@@ -15,7 +15,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 {
     private static readonly string[] Routes =
     [
-        "/api/global/summary",
         "/api/global/home",
         "/api/global/fleet",
         "/api/global/brains",
@@ -23,7 +22,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/readiness",
         "/api/global/rl",
         "/api/global/unite",
-        "/api/global/run-reports",
         "/api/global/behaviours",
         "/api/global/results",
         "/api/global/history",
@@ -66,17 +64,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
             var response = await client.GetAsync(route);
             response.StatusCode.Should().Be(HttpStatusCode.OK, $"{route} answered {(int)response.StatusCode}");
         }
-    }
-
-    private async Task Summary_ReportsTheCommittedFleet()
-    {
-        using var client = SignedIn(app);
-
-        var summary = await client.GetFromJsonAsync("/api/global/summary", GlobalJsonContext.Default.GlobalSummaryDto);
-
-        summary.Should().NotBeNull();
-        summary!.RepoCount.Should().BeGreaterThan(0);
-        summary.Generated.Should().NotBeNull();
     }
 
     private async Task Fleet_ReturnsTheRepoList()
@@ -251,12 +238,9 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         var home = await client.GetFromJsonAsync("/api/global/home", GlobalJsonContext.Default.GlobalHomeDto);
 
-        home!.FleetGenerated.Should().NotBeNull();
-        home.Trend.Should().HaveCountGreaterThan(1, "the committed station timeline holds GLOBAL's crawl history");
-        home.Now.Brains.Should().BeGreaterThan(0);
-        home.Benchmarks.Should().NotBeEmpty();
-        home.Attention.Should().OnlyContain(a => a.Text.Length > 0 && a.Href.StartsWith('/') || a.Href.StartsWith('#'));
-        home.Attention.Select(a => a.Severity).Should().OnlyContain(s => s == "fix" || s == "check" || s == "info");
+        home.Should().NotBeNull();
+        home!.Benchmarks.Should().NotBeEmpty();
+        home.Flags.Should().NotBeNull();
     }
 
     private async Task OwnerPages_RedirectAnonymousVisitorsToSignIn(string path)
@@ -304,8 +288,10 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
                      ("/global/export?model=g1", "/global/home?model=g1"),
                      ("/global/results?model=g1&behaviour=g1_walk", "/global/home?model=g1&behaviour=g1_walk"),
                      ("/global/rl", "/global/brains?view=repos"),
-                     ("/global/rl?view=history", "/global/brains?view=history"),
-                     ("/global/benchmarks", "/global/brains?view=speed"),
+                     ("/global/rl?view=history", "/global/history"),
+                     ("/global/benchmarks", "/global/history"),
+                     ("/global/deployed", "/global/brains?view=deployed"),
+                     ("/global/readiness", "/global/fleet"),
                      ("/global/unite", "/global/contract#adoption"),
                  })
         {
@@ -318,22 +304,18 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalEndpointsTests_Group01()
     {
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/summary"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/home"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/fleet"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/brains"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/rl"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/training/status"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/results"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/history"));
         await Step.RunAsync("Snapshot_IsCopiedNextToTheApp", () => Snapshot_IsCopiedNextToTheApp());
         await Step.RunAsync("EveryGlobalRoute_AnswersSignedIn", () => EveryGlobalRoute_AnswersSignedIn());
-        await Step.RunAsync("Summary_ReportsTheCommittedFleet", () => Summary_ReportsTheCommittedFleet());
         await Step.RunAsync("Fleet_ReturnsTheRepoList", () => Fleet_ReturnsTheRepoList());
     }
 

@@ -34,7 +34,7 @@ internal static partial class GlobalUniteGalleryEndpoints
     [GeneratedRegex("^[0-9a-f]{64}$")]
     internal static partial Regex PolicySha();
 
-    [GeneratedRegex(@"^(?:[a-z0-9_]{1,64}\.(?:mesh\.)?gif|runtime/[a-z0-9_]{1,64}\.gen\.js|[a-z0-9_]{1,64}/[0-9a-f]{16}\.(?:gif|ref\.json))$")]
+    [GeneratedRegex(@"^(?:[a-z0-9_]{1,64}\.(?:mesh\.)?(?:gif|webp)|runtime/[a-z0-9_]{1,64}\.gen\.js|[a-z0-9_]{1,64}/[0-9a-f]{16}\.(?:gif|webp|ref\.json))$")]
     internal static partial Regex GalleryFile();
 
     [GeneratedRegex(@"^(?:scene\.xml|creature\.xml|contract\.json|skin\.glb|meshes/[A-Za-z0-9_.-]{1,128}\.(?:obj|stl|STL|png))$")]
@@ -50,6 +50,7 @@ internal static partial class GlobalUniteGalleryEndpoints
     internal static string ContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".gif" => "image/gif",
+        ".webp" => "image/webp",
         ".js" => "text/javascript",
         ".json" => "application/json",
         ".xml" => "application/xml",
@@ -69,15 +70,10 @@ internal static partial class GlobalUniteGalleryEndpoints
         return full.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase) ? full : null;
     }
 
-    /// <summary>
-    /// Where the creature prefabs are: delegates to <see cref="UnitePaths.CreaturesRoot"/>.
-    /// </summary>
-    internal static string? CreaturesRoot(string contentRoot) => UnitePaths.CreaturesRoot(contentRoot);
-
     internal static WebApplication MapGlobalUniteGalleryEndpoints(this WebApplication app)
     {
         var galleryRoot = Path.Combine(app.Environment.ContentRootPath, "App_Data", "global", "unite_gallery");
-        var creaturesRoot = CreaturesRoot(app.Environment.ContentRootPath);
+        var creaturesRoot = UnitePaths.CreaturesRoot(app.Environment.ContentRootPath);
         var unite = app.MapGroup("/api/global/unite").WithTags("Global").RequireAuthorization();
 
         unite.MapGet("/gallery", (GlobalDataStore store) => Results.Ok(store.LoadUniteGallery()))

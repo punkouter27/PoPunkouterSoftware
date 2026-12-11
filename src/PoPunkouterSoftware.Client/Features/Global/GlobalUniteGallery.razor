@@ -72,7 +72,7 @@
                                     <span class="global-note">@(sb.Skill ?? "skill") · @sb.App@(sb.Published is { Length: > 0 } pub ? $" · {pub}" : "")</span>
                                     @if (UniteContractMajors.Plays(sb.ContractMajor, sb.CurrentContractMajor))
                                     {
-                                        <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ViewPath, sb.Creature, null, sb.Name)">Watch in 3D ›</a>
+                                        <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, sb.Creature, null, sb.Name)">Watch in 3D ›</a>
                                     }
                                 </div>
                             </li>

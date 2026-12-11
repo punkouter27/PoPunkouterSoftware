@@ -1,6 +1,3 @@
-using System.Collections.Concurrent;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using PoPunkouterSoftware.Shared;
 
@@ -71,56 +68,6 @@ public sealed partial class GlobalDataStore
     /// plus the Po git repos of the fleet crawl as the targets "Copy into repo" may use. JSON nulls
     /// from a half-written file are filled back in, and nameless rows are dropped.
     /// </summary>
-
-    public static IReadOnlyList<string> ReportNames { get; } = ["rl-overview", "rl-progress"];
-
-    /// <summary>The path of a generated report, or null for an unknown name or a missing file.</summary>
-    public string? ReportPath(string name)
-    {
-        if (!ReportNames.Contains(name, StringComparer.Ordinal))
-            return null;
-
-        var path = Path.Combine(_dir, "reports", name + ".html");
-        return File.Exists(path) ? path : null;
-    }
-
-    /// <summary>
-    /// The training run reports (UNITE R45), newest first. Entries whose slug is not a plain
-    /// lower-case name are dropped, so the index can never point the API outside <c>reports/runs</c>.
-    /// </summary>
-    public GlobalRunReportsDto LoadRunReports()
-    {
-        var index = Load(Path.Combine("reports", "runs", "index.json"), GlobalJsonContext.Default.GlobalRunReportsDto,
-            static () => new GlobalRunReportsDto());
-        var reports = (index.Reports ?? []).Where(r => r.Slug is { } slug && RunSlug().IsMatch(slug)).ToList();
-        if (CloudBrains is { } cloud)
-        {
-            var known = reports.Select(r => r.Slug).ToHashSet(StringComparer.Ordinal);
-            reports = [.. reports, .. cloud.Current.Reports.Where(r => RunSlug().IsMatch(r.Slug!) && !known.Contains(r.Slug))];
-            reports = [.. reports.OrderByDescending(r => r.Date, StringComparer.Ordinal).ThenByDescending(r => r.Slug, StringComparer.Ordinal)];
-        }
-
-        // A new object: the cached index keeps the files' own list, so cloud entries never pile up in it.
-        return new GlobalRunReportsDto { Reports = reports };
-    }
-
-    /// <summary>True when <paramref name="slug"/> is a run report the cloud brain store holds (not the crawl's folder).</summary>
-    public bool IsCloudRunReport(string slug) =>
-        RunSlug().IsMatch(slug) && CloudBrains?.Current.Reports.Any(r => r.Slug == slug) == true;
-
-    /// <summary>The path of a run report listed in the index, or null for anything else.</summary>
-    public string? RunReportPath(string slug)
-    {
-        if (!RunSlug().IsMatch(slug) || !LoadRunReports().Reports.Any(r => r.Slug == slug))
-            return null;
-
-        var path = Path.Combine(_dir, "reports", "runs", slug + ".html");
-        return File.Exists(path) ? path : null;
-    }
-
-    [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9][a-z0-9-]{0,119}$")]
-    private static partial System.Text.RegularExpressions.Regex RunSlug();
-
 
     public List<GlobalRlTimelineEntryDto> LoadRlTimeline()
     {

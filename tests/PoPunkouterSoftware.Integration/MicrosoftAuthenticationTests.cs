@@ -68,7 +68,7 @@ public class MicrosoftAuthenticationTests
         (await client.GetAsync("/global/home")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/global/fleet")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/azure")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync("/api/global/fleet")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/api/signins")).StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
         var behaviourWithoutHeader = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/stop", new { });
         behaviourWithoutHeader.StatusCode.Should().Be(HttpStatusCode.Forbidden, "writes still need the same-origin header");
@@ -90,7 +90,7 @@ public class MicrosoftAuthenticationTests
         if (forwarded)
             client.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.1");
 
-        (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.GetAsync("/api/global/fleet")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
         var behaviour = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/stop", new { });
         behaviour.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -132,7 +132,7 @@ public class MicrosoftAuthenticationTests
         await using var app = new ManagementGateApp(new() { ["MicrosoftAuth:OwnerEmail"] = ownerEmail });
         using var client = app.CreateSignedInClient();
 
-        foreach (var api in new[] { "/api/global/summary", "/api/global/training/status", "/api/signins", "/api/diag/report" })
+        foreach (var api in new[] { "/api/global/fleet", "/api/global/training/progress", "/api/signins", "/api/diag/report" })
         {
             var response = await client.GetAsync(api);
             if (allowed)
@@ -161,7 +161,7 @@ public class MicrosoftAuthenticationTests
         await using var app = new ManagementGateApp(new() { ["MicrosoftAuth:OwnerEmail"] = "" }, environment: "Production");
         using var client = app.CreateSignedInClient();
 
-        (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.GetAsync("/api/global/fleet")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await client.GetAsync("/azure")).StatusCode.Should().Be(HttpStatusCode.Redirect);
     }
 

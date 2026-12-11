@@ -50,12 +50,10 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(TrainingDeleteResultDto))]
 [JsonSerializable(typeof(GlobalHostCapabilitiesDto))]
 [JsonSerializable(typeof(GlobalUniteGalleryDto))]
-[JsonSerializable(typeof(GlobalRunReportsDto))]
-[JsonSerializable(typeof(GlobalSummaryDto))]
+[JsonSerializable(typeof(DeployedPackagesDto))]
 [JsonSerializable(typeof(GlobalReadinessDto))]
 [JsonSerializable(typeof(GlobalRlDto))]
 [JsonSerializable(typeof(TrainActionResponse))]
-[JsonSerializable(typeof(TrainingMonitorDto))]
 [JsonSerializable(typeof(PlaygroundManifestDto))]
 [JsonSerializable(typeof(PlaygroundSyncResponseDto))]
 public sealed partial class GlobalJsonContext : JsonSerializerContext;

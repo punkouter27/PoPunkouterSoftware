@@ -47,11 +47,7 @@ else if (_summary is not null)
     var narrativeTone = summary.BrokenServices > 0 ? "bad"
         : summary.ActionableCount > 0 ? "warn"
         : "good";
-    // The queue replaces the plain attention list in place once the full report is in —
-    // loaded the first time Advanced diagnostics is opened, and kept after its drawer closes.
-    var showQueue = report is not null;
-    // The headline counts the list shown under it, so the number and the list always agree (they said 2 and 4).
-    var shownAttention = showQueue ? PriorityQueue.Count : summary.AttentionItems.Count;
+    var shownAttention = summary.AttentionItems.Count;
 
     @* One pane for "what is going on": headline, the plain-English lead paragraph under it,
        and the numbers. The paragraph used to be a separate glass card in a pane of its own
@@ -159,15 +155,7 @@ else if (_summary is not null)
                               Variant="Variant.Outlined" Size="ButtonSize.Small" Click="OpenDiagnosticsAsync" />
             </div>
         </div>
-        @if (showQueue)
-        {
-            <AzurePriorityQueue Items="@PriorityQueue"
-                                ToneFor="@ActionabilityTone"
-                                OnCopyCommand="@CopyText"
-                                CanRestart="@_managementActionsEnabled"
-                                OnRestart="@RestartSiteAsync" />
-        }
-        else if (summary.AttentionItems.Count == 0)
+        @if (summary.AttentionItems.Count == 0)
         {
             <div class="azure-compact-state success"><RadzenIcon Icon="check_circle" /> No action is needed.</div>
         }
@@ -253,10 +241,12 @@ else if (_summary is not null)
         }
         else if (report is not null)
         {
-            @* One list. The "Evidence" disclosures that sat below this table (security findings,
-               downtime diagnosis, scan step timings) were removed 2026-11-07: each finding is now
-               the Detail line under its row's concern, and the step timings were owner trivia
-               already in the log and the Report JSON download. *@
+            <AzurePriorityQueue Items="@PriorityQueue"
+                                ToneFor="@ActionabilityTone"
+                                OnCopyCommand="@CopyText"
+                                CanRestart="@_managementActionsEnabled"
+                                OnRestart="@RestartSiteAsync" />
+
             <AzureResourceExplorer Items="@FilteredResourceExplorerItems"
                                    TotalCount="@ResourceExplorerItems.Count"
                                    Views="@ResourceViews"

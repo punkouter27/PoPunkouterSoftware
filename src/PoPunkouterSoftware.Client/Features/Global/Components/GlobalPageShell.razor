@@ -1,7 +1,6 @@
 @namespace PoPunkouterSoftware.Client
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
-@inject NavigationManager Nav
 
 @* Shared chrome for /global pages: sets the document title, loads global.css only on /global routes,
    renders the tabs, host-environment capabilities strip (Local PC vs Azure), optional header and optional error banner. *@
@@ -49,10 +48,6 @@
                 </div>
             </details>
         }
-        @if (UniteStepper.RedirectReason(FromQuery) is { } why)
-        {
-            <p class="global-note global-step-prompt" role="status">@why</p>
-        }
         @if (Header is not null)
         {
             <header class="global-head @HeaderClass">
@@ -69,9 +64,6 @@
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
-
-    /// <summary>The step a redirected visit came from (<c>?from=</c>, see <see cref="UniteStepper.From"/>).</summary>
-    private string? FromQuery => System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["from"];
     [Parameter] public string? CssClass { get; set; }
     [Parameter] public string? HeaderClass { get; set; }
     [Parameter] public string? Error { get; set; }

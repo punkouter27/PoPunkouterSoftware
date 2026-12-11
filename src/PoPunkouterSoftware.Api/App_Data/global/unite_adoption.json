@@ -40,12 +40,13 @@
   }
  ],
  "summary": {
-  "rl_repos": 13,
+  "rl_repos": 7,
   "on_unite": 0,
+  "consumer_only": 0,
   "unite_native": 0,
   "adopting": 7,
-  "consumer_only": 3,
-  "not_started": 3,
+  "not_started": 0,
+  "out_of_scope": 6,
   "no_rl": 9
  },
  "repos": [
@@ -631,255 +632,12 @@
    ]
   },
   {
-   "name": "PoFootball",
-   "class": "consumer only",
-   "reason": "Unity ML-Agents (Packages/manifest.json)",
-   "rl_stack": "Unity ML-Agents",
-   "passed": 0,
-   "applicable": 4,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no source file reads the UNITE contract"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": false,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no loader that refuses a sidecar mismatch"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": false,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
-    }
-   ]
-  },
-  {
-   "name": "PoSoccer",
-   "class": "consumer only",
-   "reason": "Unity ML-Agents (Packages/com.unity.ml-agents)",
-   "rl_stack": "Unity ML-Agents",
-   "passed": 0,
-   "applicable": 4,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no source file reads the UNITE contract"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": false,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no loader that refuses a sidecar mismatch"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": false,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
-    }
-   ]
-  },
-  {
-   "name": "PoSumo",
-   "class": "consumer only",
-   "reason": "Unity ML-Agents (Packages/manifest.json)",
-   "rl_stack": "Unity ML-Agents",
-   "passed": 0,
-   "applicable": 4,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no source file reads the UNITE contract"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": false,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no loader that refuses a sidecar mismatch"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": false,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
-    }
-   ]
-  },
-  {
    "name": "PoBox",
-   "class": "not started",
-   "reason": "fleet crawl marks it RL",
+   "class": "out of scope",
+   "reason": "non-UNITE RL (fleet crawl marks it RL); only Unreal apps and PoRobotTrain use UNITE",
    "rl_stack": "Unity + MuJoCo",
    "passed": 0,
-   "applicable": 6,
+   "applicable": 0,
    "on_unite": false,
    "brains": {
     "total": 0,
@@ -891,76 +649,157 @@
      "label": "Lock file",
      "part": "Part 1",
      "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "loader",
      "label": "Contract loader",
      "part": "Part 1",
      "meaning": "one module reads the UNITE contract",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no source file reads the UNITE contract"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "export_guard",
      "label": "Export guard",
      "part": "Part 2",
      "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "runtime_refusal",
      "label": "Runtime refusal",
      "part": "Part 3",
      "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no loader that refuses a sidecar mismatch"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "legacy_registry",
      "label": "Legacy registry",
      "part": "Part 5",
      "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no agents/registry.json"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "r24_line",
      "label": "R24 line",
      "part": "Part 5",
      "meaning": "training prints the contract and interface hash",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no trainer prints the contract / interface line"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    }
+   ]
+  },
+  {
+   "name": "PoFootball",
+   "class": "out of scope",
+   "reason": "Unity ML-Agents (Packages/manifest.json); Unity apps do not use UNITE",
+   "rl_stack": "Unity ML-Agents",
+   "passed": 0,
+   "applicable": 0,
+   "on_unite": false,
+   "brains": {
+    "total": 0,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     }
    ]
   },
   {
    "name": "PoMiniGames",
-   "class": "not started",
-   "reason": "tracked src/PoMiniGames.Client/wwwroot/models/boardai/connectfive.onnx",
+   "class": "out of scope",
+   "reason": "non-UNITE RL (tracked src/PoMiniGames.Client/wwwroot/models/boardai/connectfive.onnx); only Unreal apps and PoRobotTrain use UNITE",
    "rl_stack": "",
    "passed": 0,
-   "applicable": 6,
+   "applicable": 0,
    "on_unite": false,
    "brains": {
     "total": 0,
@@ -972,76 +811,76 @@
      "label": "Lock file",
      "part": "Part 1",
      "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "loader",
      "label": "Contract loader",
      "part": "Part 1",
      "meaning": "one module reads the UNITE contract",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no source file reads the UNITE contract"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "export_guard",
      "label": "Export guard",
      "part": "Part 2",
      "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "runtime_refusal",
      "label": "Runtime refusal",
      "part": "Part 3",
      "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no loader that refuses a sidecar mismatch"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "legacy_registry",
      "label": "Legacy registry",
      "part": "Part 5",
      "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no agents/registry.json"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "r24_line",
      "label": "R24 line",
      "part": "Part 5",
      "meaning": "training prints the contract and interface hash",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no training entrypoint found"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     }
    ]
   },
   {
    "name": "PoOlympic",
-   "class": "not started",
-   "reason": "fleet crawl marks it RL",
+   "class": "out of scope",
+   "reason": "non-UNITE RL (fleet crawl marks it RL); only Unreal apps and PoRobotTrain use UNITE",
    "rl_stack": "Unity + MuJoCo",
    "passed": 0,
-   "applicable": 6,
+   "applicable": 0,
    "on_unite": false,
    "brains": {
     "total": 0,
@@ -1053,66 +892,228 @@
      "label": "Lock file",
      "part": "Part 1",
      "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "loader",
      "label": "Contract loader",
      "part": "Part 1",
      "meaning": "one module reads the UNITE contract",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no source file reads the UNITE contract"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "export_guard",
      "label": "Export guard",
      "part": "Part 2",
      "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "runtime_refusal",
      "label": "Runtime refusal",
      "part": "Part 3",
      "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no loader that refuses a sidecar mismatch"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "legacy_registry",
      "label": "Legacy registry",
      "part": "Part 5",
      "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no agents/registry.json"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     },
     {
      "id": "r24_line",
      "label": "R24 line",
      "part": "Part 5",
      "meaning": "training prints the contract and interface hash",
-     "applies": true,
+     "applies": false,
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no trainer prints the contract / interface line"
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    }
+   ]
+  },
+  {
+   "name": "PoSoccer",
+   "class": "out of scope",
+   "reason": "Unity ML-Agents (Packages/com.unity.ml-agents); Unity apps do not use UNITE",
+   "rl_stack": "Unity ML-Agents",
+   "passed": 0,
+   "applicable": 0,
+   "on_unite": false,
+   "brains": {
+    "total": 0,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    }
+   ]
+  },
+  {
+   "name": "PoSumo",
+   "class": "out of scope",
+   "reason": "Unity ML-Agents (Packages/manifest.json); Unity apps do not use UNITE",
+   "rl_stack": "Unity ML-Agents",
+   "passed": 0,
+   "applicable": 0,
+   "on_unite": false,
+   "brains": {
+    "total": 0,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": false,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     }
    ]
   },

@@ -22,7 +22,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
     private const int MaxMissedPolls = 20;
 
     /// <summary>publish runs verify_policy.py (sidecar check) with its own interpreter, so it needs that tool's pinned packages.</summary>
-    private static readonly List<string> UvPython = UniteToolRunner.UvArgs("onnx==1.23.2", "numpy==2.5.5");
+    private static readonly List<string> UvPython = UniteToolRunner.UvArgs(UniteToolRunner.VerifyPackages);
     private static readonly string[] RunFiles = ["policy.onnx", "policy.json", "policy.training.json", "train_log.csv", "eval.json", "latest.pt"];
 
     /// <summary>

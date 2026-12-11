@@ -1,8 +1,10 @@
-"""The `adoption` crawler step: how far each Po repo has moved onto UNITE, as App_Data/global/unite_adoption.json.
+"""The `adoption` crawler step: UNITE adoption per repo, written to App_Data/global/unite_adoption.json.
 
-Owner direction 2026-11-30: every Po repo that trains RL ends up fully on UNITE. The checks follow
-docs/unite/RULES.md section 5 (Parts 1-5) and section 8 ("Done means"). Every sibling `Po*` folder in the workspace
-is read, never written; this repo (the home of UNITE, it trains nothing) is left out.
+Owner rule (2026-12-01 / R52): UNITE applies only to the Unreal apps (repos ending in `Unreal`) and `PoRobotTrain`.
+Unity apps (`PoFootball`, `PoSoccer`, `PoSumo`, `PoBox`, `PoOlympic`) and other Po apps do not use UNITE at all —
+neither as trainers nor as consumers — and keep their own training. The checks follow docs/unite/RULES.md section 5
+(Parts 1-5) and section 8 ("Done means"). Every sibling `Po*` folder in the workspace is read, never written; this repo
+(the home of UNITE, it trains nothing) is left out.
 
 Files are the repo's tracked files (`git ls-files`, git's own path casing); a folder that is not a git repo is
 walked instead. Only source files (.py .cs .h .hpp .cpp .ps1, at most 2 MB, outside engine/vendor folders such as
@@ -37,16 +39,13 @@ Brains: rows of docs/unite/brains.json whose `app` is the repo, and how many of 
 not a check).
 
 Classes:
-  no RL          the fleet crawl does not mark it RL, and it has no trainer, no tracked .onnx, no lock and no brains
-                 in the store.
-  consumer only  Unity ML-Agents repos (RULES.md section 5, "If this repo trains with Unity ML-Agents"): a tracked
-                 Packages/com.unity.ml-agents folder, a manifest naming com.unity.ml-agents, or the fleet crawl's
-                 rl_stack. Judged on the consumer checks only (lock, loader, runtime_refusal, legacy_registry); the
-                 export guard and the R24 line are "n/a" because its own trainer's output is legacy by rule.
-  UNITE native   every applicable check ok.
-  adopting       at least one applicable check ok.
-  not started    none.
-`on_unite` is true for UNITE native, and for a consumer-only repo whose consumer checks all pass.
+  no RL          not in UNITE scope and has no trainer, no tracked .onnx, no lock and no brains in the store.
+  out of scope   Unity or other non-UNITE RL repo (not an `*Unreal` app and not `PoRobotTrain`; RULES.md §5 & R52).
+                 All UNITE checks are "n/a" and the repo is not counted in UNITE adoption totals.
+  UNITE native   in UNITE scope and every applicable check ok.
+  adopting       in UNITE scope and at least one applicable check ok.
+  not started    in UNITE scope and no check ok.
+`on_unite` is true only for UNITE native repos.
 """
 
 from __future__ import annotations
@@ -80,7 +79,6 @@ CHECKS = (
     ("legacy_registry", "Legacy registry", "Part 5", "agents/registry.json lists the old brains"),
     ("r24_line", "R24 line", "Part 5", "training prints the contract and interface hash"),
 )
-CONSUMER_CHECKS = {"lock", "loader", "runtime_refusal", "legacy_registry"}
 HASH_KEYS = ("interface_sha256", "morphology_sha256", "physics_sha256")
 
 _UNITE_TOKENS = ("docs/unite", "contracts.lock.json", "interface_sha256", "interfacesha")
@@ -300,6 +298,11 @@ def check_r24(repo: Repo) -> dict:
 # ─── Classification ────────────────────────────────────────────────────────
 
 
+def is_unite_scope(repo_name: str) -> bool:
+    """Owner rule (2026-12-01 / R52): only Unreal apps and PoRobotTrain use UNITE."""
+    return repo_name == "PoRobotTrain" or repo_name.endswith("Unreal")
+
+
 def ml_agents_signal(repo: Repo, fleet_repo: dict) -> str | None:
     if any(f.lower().startswith("packages/com.unity.ml-agents/") for f in repo.files):
         return "Packages/com.unity.ml-agents"
@@ -334,27 +337,30 @@ def brain_counts(index: dict, repo: str) -> dict:
 
 def assess(repo: Repo, unite_dir: Path, fleet_repo: dict, index: dict) -> dict:
     brains = brain_counts(index, repo.name)
-    consumer = ml_agents_signal(repo, fleet_repo)
+    ml_agents = ml_agents_signal(repo, fleet_repo)
     rl = rl_signal(repo, fleet_repo, brains)
+    in_scope = is_unite_scope(repo.name)
     checks = [check_lock(repo, unite_dir), check_loader(repo), check_export_guard(repo),
               check_runtime_refusal(repo), check_registry(repo), check_r24(repo)]
-    if consumer:
+    if not in_scope:
         for check in checks:
-            if check["id"] not in CONSUMER_CHECKS:
-                check["applies"], check["ok"] = False, False
-                check["detail"] = "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
+            check["applies"], check["ok"] = False, False
+            check["detail"] = "n/a: Unity / non-Unreal apps do not use UNITE (owner rule)"
     applicable = [c for c in checks if c["applies"]]
     passed = sum(1 for c in applicable if c["ok"])
-    if consumer:
-        klass, reason = "consumer only", f"Unity ML-Agents ({consumer})"
-    elif rl is None:
-        klass, reason = "no RL", "no trainer, no tracked .onnx, no lock, no brains"
+    if not in_scope:
+        if ml_agents:
+            klass, reason = "out of scope", f"Unity ML-Agents ({ml_agents}); Unity apps do not use UNITE"
+        elif rl is not None:
+            klass, reason = "out of scope", f"non-UNITE RL ({rl}); only Unreal apps and PoRobotTrain use UNITE"
+        else:
+            klass, reason = "no RL", "no trainer, no tracked .onnx, no lock, no brains"
     elif passed == len(applicable):
-        klass, reason = "UNITE native", rl
+        klass, reason = "UNITE native", rl or "UNITE app"
     elif passed:
-        klass, reason = "adopting", rl
+        klass, reason = "adopting", rl or "UNITE app"
     else:
-        klass, reason = "not started", rl
+        klass, reason = "not started", rl or "UNITE app"
     return {
         "name": repo.name,
         "class": klass,
@@ -362,13 +368,13 @@ def assess(repo: Repo, unite_dir: Path, fleet_repo: dict, index: dict) -> dict:
         "rl_stack": str(fleet_repo.get("rl_stack") or ""),
         "passed": passed,
         "applicable": len(applicable),
-        "on_unite": klass == "UNITE native" or (klass == "consumer only" and passed == len(applicable)),
+        "on_unite": klass == "UNITE native",
         "brains": brains,
         "checks": checks,
     }
 
 
-ORDER = {"UNITE native": 0, "adopting": 1, "consumer only": 2, "not started": 3, "no RL": 4}
+ORDER = {"UNITE native": 0, "adopting": 1, "not started": 2, "out of scope": 3, "no RL": 4}
 
 
 def build(workspace: Path, unite_dir: Path, fleet: dict, index: dict, skip: str | None = sc.REPO.name) -> dict:
@@ -379,8 +385,8 @@ def build(workspace: Path, unite_dir: Path, fleet: dict, index: dict, skip: str 
             continue
         rows.append(assess(Repo(repo_dir), unite_dir, fleet_repos.get(repo_dir.name) or {}, index))
     rows.sort(key=lambda r: (ORDER[r["class"]], -r["passed"], r["name"].lower()))
-    rl = [r for r in rows if r["class"] != "no RL"]
-    summary = {"rl_repos": len(rl), "on_unite": sum(1 for r in rl if r["on_unite"])}
+    unite_rows = [r for r in rows if r["class"] not in ("no RL", "out of scope")]
+    summary = {"rl_repos": len(unite_rows), "on_unite": sum(1 for r in unite_rows if r["on_unite"]), "consumer_only": 0}
     for klass in ORDER:
         summary[klass.replace(" ", "_").lower()] = sum(1 for r in rows if r["class"] == klass)
     return {

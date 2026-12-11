@@ -26,7 +26,6 @@
     "docs/unite/tools/role_*.py",
     "docs/unite/tools/run_report.py",
     "docs/unite/tools/speed_ledger.py",
-    "docs/unite/tools/sync.py",
     "docs/unite/tools/test_*.py",
     "docs/unite/tools/unite*.py",
     "docs/unite/tools/validate*.py",

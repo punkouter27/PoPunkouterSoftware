@@ -28,15 +28,9 @@
     [
         new("/", "home", "Apps"),
         new("/azure", "monitor_heart", "Azure"),
-        // "speed" is in the icon-font subset (scripts/Build-IconFontSubset.py); "dns" was not, so the
-        // phone nav printed the ligature text instead of a glyph.
         new(UniteStepper.HomePath, "speed", "Unite", "/global"),
-        new("/playground", "auto_awesome", "Playground"),
-        // The workspace pages (FleetNav, owner 2026-12-08); "timeline" is in the icon-font subset.
         new(FleetNav.HomePath, "timeline", "Fleet", FleetSection),
         new("/users", "group", "Users"),
-        // No Settings slot (Po standard, 2026-11-18): settings is the gear in the header, on
-        // every width, so a second settings control here was a duplicate.
     ];
 
     protected override void OnInitialized() =>
@@ -56,6 +50,11 @@
         if (href == FleetSection || FleetNav.IsFleet(current))
         {
             return href == FleetSection && FleetNav.IsFleet(current);
+        }
+
+        if (href == "/global" && string.Equals(current, "/playground", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
         }
 
         // A section stays lit on its sub-pages (/global/fleet lights the hub); "/" matches only itself.

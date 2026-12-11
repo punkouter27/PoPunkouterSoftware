@@ -360,7 +360,7 @@ public sealed class PlaygroundStore(
         var dest = $"models/{creatureId}/";
         var files = new List<string>();
         string? skin = null;
-        foreach (var name in PackageFiles.Concat(meshes.Where(m => PlaygroundEndpoints.PlaygroundModelFile().IsMatch(m)).Order(StringComparer.Ordinal)))
+        foreach (var name in PackageFiles)
         {
             var bytes = name == "scene.xml" ? scene : await Package(name);
             if (bytes is null)
@@ -371,10 +371,29 @@ public sealed class PlaygroundStore(
             else
                 files.Add(name);
         }
+        // Skinned creatures render skin.glb and strip visual-only STLs in WASM, so skip copying meshes when skin.glb is present.
+        if (skin is null)
+        {
+            foreach (var name in meshes.Where(m => PlaygroundEndpoints.PlaygroundModelFile().IsMatch(m)).Order(StringComparer.Ordinal))
+            {
+                if (await Package(name) is not { } bytes)
+                    continue;
+                await Files.WriteAsync(dest + name, bytes, ct);
+                files.Add(name);
+            }
+        }
         await Files.WriteAsync(dest + runtimeName, runtime, ct);
-        var thumb = await Gallery($"{creatureId}.gif");
-        if (thumb is not null)
-            await Files.WriteAsync(dest + "thumb.gif", thumb, ct);
+        string? thumbName = null;
+        if (await Gallery($"{creatureId}.webp") is { } webpThumb)
+        {
+            await Files.WriteAsync(dest + "thumb.webp", webpThumb, ct);
+            thumbName = "thumb.webp";
+        }
+        else if (await Gallery($"{creatureId}.gif") is { } gifThumb)
+        {
+            await Files.WriteAsync(dest + "thumb.gif", gifThumb, ct);
+            thumbName = "thumb.gif";
+        }
 
         return new PlaygroundModelDto
         {
@@ -383,7 +402,7 @@ public sealed class PlaygroundStore(
             Kind = galleryCreature?.Kind ?? "creature",
             ControlDt = galleryCreature?.ControlDt is > 0 ? galleryCreature.ControlDt : 0.02,
             RuntimeFile = runtimeName,
-            ThumbnailFile = thumb is null ? null : "thumb.gif",
+            ThumbnailFile = thumbName,
             SkinFile = skin,
             Files = files,
             Termination = galleryCreature?.Termination,

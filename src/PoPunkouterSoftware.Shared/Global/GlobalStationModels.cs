@@ -53,37 +53,6 @@ public sealed class GlobalTrainJobDto
 }
 
 /// <summary>
-/// <c>/api/global/run-reports</c>: the plain-language before/after report of each training run
-/// (UNITE R45), newest first, from <c>App_Data/global/reports/runs/index.json</c>, which
-/// <c>docs/unite/tools/run_report.py</c> writes.
-/// </summary>
-public sealed class GlobalRunReportsDto
-{
-    public List<GlobalRunReportDto> Reports { get; set; } = [];
-}
-
-/// <summary>One run report: which brain, and whether it meets the UNITE framework.</summary>
-public sealed class GlobalRunReportDto
-{
-    public string? Slug { get; set; }
-    public string? Title { get; set; }
-    public string? Brain { get; set; }
-    public string? App { get; set; }
-    public string? Creature { get; set; }
-    public string? Skill { get; set; }
-    public string? Date { get; set; }
-
-    /// <summary>All six UNITE checks pass: the brain can be used in every app without retraining.</summary>
-    public bool Unite { get; set; }
-
-    public bool Portable { get; set; }
-    public int Passed { get; set; }
-    public int Conditions { get; set; }
-    public string? Verdict { get; set; }
-    public string? Before { get; set; }
-}
-
-/// <summary>
 /// <c>/api/global/queue</c>: the training jobs from <c>config/train_jobs.json</c>, each with
 /// the crawl's verdict on whether it could start (<c>queue.json</c>), plus whether this host
 /// can run local training directly and whether Google Cloud training is configured.
@@ -183,64 +152,6 @@ public sealed class TrainActionResponse
 
     /// <summary>Mark Complete: true when that brain was also copied into The Playground.</summary>
     public bool InPlayground { get; set; }
-}
-
-/// <summary>Live state reported by a local queue or a Google Cloud training VM.</summary>
-public sealed class TrainingRunStatusDto
-{
-    public string Id { get; set; } = "";
-    public string Location { get; set; } = "";
-    public string Job { get; set; } = "";
-    public string Status { get; set; } = "";
-    public string? StartedUtc { get; set; }
-    public string? JobStartedUtc { get; set; }
-    public double? PlannedHours { get; set; }
-    public string? Detail { get; set; }
-    public string? Log { get; set; }
-}
-
-/// <summary>Live monitor data; errors distinguish unavailable sources from an empty list.</summary>
-public sealed class TrainingMonitorDto
-{
-    public List<TrainingRunStatusDto> Runs { get; set; } = [];
-    public string? LocalMessage { get; set; }
-    public string? CloudMessage { get; set; }
-}
-
-/// <summary>On-disk state written by the local queue runner.</summary>
-public sealed class LocalTrainingStateDto
-{
-    public string RunId { get; set; } = "";
-    public string Status { get; set; } = "";
-    public string Queue { get; set; } = "";
-    public int ProcessId { get; set; }
-    public DateTimeOffset ProcessStartedUtc { get; set; }
-    public string? StartedUtc { get; set; }
-    public string? Job { get; set; }
-    public string? Log { get; set; }
-    public string? JobStartedUtc { get; set; }
-    public double? PlannedHours { get; set; }
-    public bool Dry { get; set; }
-}
-
-/// <summary>One line of <c>history/station_timeline.jsonl</c>.</summary>
-public sealed class GlobalTimelineEntryDto
-{
-    public DateTimeOffset? When { get; set; }
-    public string? Stamp { get; set; }
-    public Dictionary<string, GlobalTimelineRepoDto> Repos { get; set; } = [];
-}
-
-public sealed class GlobalTimelineRepoDto
-{
-    public long? Bytes { get; set; }
-    public int? Dirty { get; set; }
-    public int? CommitsTotal { get; set; }
-    public string? LastHash { get; set; }
-    public int? Onnx { get; set; }
-    public int? Media { get; set; }
-    public string? Ci { get; set; }
-    public bool DiskStale { get; set; }
 }
 
 public sealed class GlobalRlRepoFactDto

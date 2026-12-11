@@ -4,7 +4,7 @@ Order matters. Each phase produces something that runs and is verified before th
 starts. Do not begin an engine migration while its contract is still ambiguous — you
 would retrain twice.
 
-Legend: **[P]** = python, **[C++]** = Unreal/URLab, **[C#]** = Unity, **[doc]**, **[CI]**.
+Legend: **[P]** = python, **[C++]** = Unreal/URLab, **[doc]**, **[CI]** (Unity apps are out of UNITE scope; see Phase 5).
 
 ---
 
@@ -45,7 +45,7 @@ Goal: `pocontract`, a dependency-free-ish Python tool that writes every downstre
 | `contract.json` | every runtime | `obs_spec.json` + `<creature>_fingerprint.json` |
 | `Contract.gen.h` | UE modules | `RaceContract.gen.h`, `SlapShared.gen.h` |
 | `contract.py` | trainers | `training/constants.py` |
-| `Contract.g.cs` | C# runtimes | `PoOlympic/Assets/_Project/Core` |
+| `Contract.g.cs` | C# runtimes *(unused — Unity out of UNITE scope)* | `PoOlympic/Assets/_Project/Core` |
 | `contract.gen.js` | browser twin | `PoSlapUnreal/Web/shared.gen.js` |
 | `golden_obs.npz` / `.bin` | every runtime's parity test | `shared/golden/obs_golden.*` |
 
@@ -102,7 +102,7 @@ Goal: the trainer does not care which engine stepped the world.
    `contract.json` (obs slots, action rule, clip) and whose transport is pluggable:
    - `mujoco://` — direct `mujoco` step, N parallel envs (today's path, unchanged)
    - `urlab://` — MuJoCo inside Unreal through `UnrealRoboticsLab`
-   - `unity://` — legacy ML-Agents bridge, marked deprecated
+   - `unity://` — removed (Unity apps are out of UNITE scope)
 2. **[C++]** Transport. `PoRobotTrain` already has the pieces:
    `RobotControl/interfaces/urlab_interface.py`, `UnrealProject/Saved/URLabShm`
    (shared memory) and the direct-mode step RPC. Promote the shared-memory path to the
@@ -143,7 +143,7 @@ Goal: no policy reaches the robot, UE or a showcase without the same proof.
 
 **Exit criteria**
 - `verify` is the only path to a deployable policy, in every repo.
-- A deliberately corrupted sidecar is rejected by UE, Unity and the service.
+- A deliberately corrupted sidecar is rejected by UE, `PoRobotTrain` and the service.
 
 ---
 

@@ -58,7 +58,7 @@ class AdoptionWorkspace(unittest.TestCase):
         self.unite = root / "unite"
         _write(self.unite / "creatures" / "r1" / "contract.json", {"hashes": HASHES})
 
-        native = self.ws / "PoNative"
+        native = self.ws / "PoNativeUnreal"
         _write(native / "contracts.lock.json", {"lock_version": 2, "creatures": [{"id": "r1", "hashes": HASHES}]})
         _write(native / "training" / "contract.py", CONTRACT_PY)
         _write(native / "training" / "export.py", EXPORT_PY)
@@ -67,19 +67,19 @@ class AdoptionWorkspace(unittest.TestCase):
         _write(native / "agents" / "registry.json", {"policies": [{"name": "old"}, {"name": "older"}]})
         _write(native / "training" / "train.py", TRAIN_PY)
 
-        stale = self.ws / "PoStale"
+        stale = self.ws / "PoStaleUnreal"
         _write(stale / "contracts.lock.json",
                {"creature": "r1", "hashes": {**HASHES, "physics_sha256": "x" * 64}})  # v1 shape, physics moved on
         _write(stale / "training" / "contract.py", CONTRACT_PY)
         _write(stale / "training" / "train.py", "print('training')\n")
         _write(stale / "runtime" / "brain_loader.py", RUNTIME_PY)  # refuses, but nothing tests it
 
-        ml = self.ws / "PoMl"
+        ml = self.ws / "PoSumo"
         _write(ml / "Packages" / "com.unity.ml-agents" / "package.json", "{}")
         _write(ml / "Tools" / "r1_guest.py", CONTRACT_PY + RUNTIME_PY)
         _write(ml / "tests" / "test_r1_guest.py", "import r1_guest\n# a mismatched sidecar is refused\n")
 
-        own = self.ws / "PoOwnContract"  # its own contract.json, nothing UNITE
+        own = self.ws / "PoOwnContractUnreal"  # its own contract.json, nothing UNITE
         _write(own / "Training" / "contract.py", 'CONTRACT_JSON = ROOT / "contract.json"\n')
         _write(own / "Training" / "train.py", "print('contract v3, interface frozen')\n")
 
@@ -87,7 +87,9 @@ class AdoptionWorkspace(unittest.TestCase):
         _write(self.ws / "PoPunkouterSoftware" / "docs" / "unite" / "tools" / "train.py", TRAIN_PY)
         _write(self.ws / "NotPo" / "train.py", TRAIN_PY)
 
-        self.index = {"brains": [_brain("PoNative", True), _brain("PoNative", False), _brain("UNITE", True)]}
+        self.index = {
+            "brains": [_brain("PoNativeUnreal", True), _brain("PoNativeUnreal", False), _brain("UNITE", True)],
+        }
         self.payload = ua.build(self.ws, self.unite, {"repos": {}}, self.index, skip="PoPunkouterSoftware")
         self.rows = {r["name"]: r for r in self.payload["repos"]}
 
@@ -98,79 +100,79 @@ class AdoptionWorkspace(unittest.TestCase):
         return next(c for c in self.rows[repo]["checks"] if c["id"] == cid)
 
     def test_only_po_repos_and_not_the_unite_home(self):
-        self.assertEqual(set(self.rows), {"PoNative", "PoStale", "PoMl", "PoOwnContract", "PoWeb"})
+        self.assertEqual(set(self.rows), {"PoNativeUnreal", "PoStaleUnreal", "PoSumo", "PoOwnContractUnreal", "PoWeb"})
 
     def test_native_repo_passes_every_check_with_its_evidence(self):
-        row = self.rows["PoNative"]
+        row = self.rows["PoNativeUnreal"]
         self.assertEqual(row["class"], "UNITE native")
         self.assertTrue(row["on_unite"])
         self.assertEqual((row["passed"], row["applicable"]), (6, 6))
-        self.assertEqual(self.check("PoNative", "lock")["evidence"], "contracts.lock.json")
-        self.assertEqual(self.check("PoNative", "loader")["evidence"], "training/contract.py")
-        self.assertEqual(self.check("PoNative", "export_guard")["evidence"], "training/export.py")
-        refusal = self.check("PoNative", "runtime_refusal")
+        self.assertEqual(self.check("PoNativeUnreal", "lock")["evidence"], "contracts.lock.json")
+        self.assertEqual(self.check("PoNativeUnreal", "loader")["evidence"], "training/contract.py")
+        self.assertEqual(self.check("PoNativeUnreal", "export_guard")["evidence"], "training/export.py")
+        refusal = self.check("PoNativeUnreal", "runtime_refusal")
         self.assertEqual(refusal["evidence"], "runtime/brain_loader.py")
         self.assertEqual(refusal["extra"], ["tests/test_brain_loader.py"])
-        self.assertIn("2 policies", self.check("PoNative", "legacy_registry")["detail"])
-        self.assertEqual(self.check("PoNative", "r24_line")["evidence"], "training/train.py")
+        self.assertIn("2 policies", self.check("PoNativeUnreal", "legacy_registry")["detail"])
+        self.assertEqual(self.check("PoNativeUnreal", "r24_line")["evidence"], "training/train.py")
 
     def test_brains_count_this_repos_rows_and_portable_ones(self):
-        self.assertEqual(self.rows["PoNative"]["brains"], {"total": 2, "portable": 1})
-        self.assertEqual(self.rows["PoStale"]["brains"], {"total": 0, "portable": 0})
+        self.assertEqual(self.rows["PoNativeUnreal"]["brains"], {"total": 2, "portable": 1})
+        self.assertEqual(self.rows["PoStaleUnreal"]["brains"], {"total": 0, "portable": 0})
 
     def test_stale_lock_is_present_but_not_ok_and_names_the_moved_hash(self):
-        lock = self.check("PoStale", "lock")
+        lock = self.check("PoStaleUnreal", "lock")
         self.assertFalse(lock["ok"])
         self.assertEqual(lock["evidence"], "contracts.lock.json")
         self.assertIn("physics", lock["detail"])
         self.assertNotIn("interface", lock["detail"])
-        self.assertEqual(self.rows["PoStale"]["class"], "adopting")
+        self.assertEqual(self.rows["PoStaleUnreal"]["class"], "adopting")
 
     def test_refusal_without_a_test_is_not_ok_but_keeps_the_file(self):
-        refusal = self.check("PoStale", "runtime_refusal")
+        refusal = self.check("PoStaleUnreal", "runtime_refusal")
         self.assertFalse(refusal["ok"])
         self.assertEqual(refusal["evidence"], "runtime/brain_loader.py")
         self.assertIn("no test", refusal["detail"])
 
     def test_missing_checks_carry_null_evidence(self):
         for cid in ("export_guard", "legacy_registry", "r24_line"):
-            check = self.check("PoStale", cid)
+            check = self.check("PoStaleUnreal", cid)
             self.assertFalse(check["ok"], cid)
             self.assertIsNone(check["evidence"], cid)
 
-    def test_ml_agents_repo_is_consumer_only_and_judged_on_consumer_checks(self):
-        row = self.rows["PoMl"]
-        self.assertEqual(row["class"], "consumer only")
-        self.assertEqual(row["applicable"], 4)
-        self.assertFalse(self.check("PoMl", "export_guard")["applies"])
-        self.assertFalse(self.check("PoMl", "r24_line")["applies"])
-        self.assertTrue(self.check("PoMl", "loader")["ok"])
-        self.assertTrue(self.check("PoMl", "runtime_refusal")["ok"])
-        self.assertFalse(row["on_unite"], "no lock and no registry yet")
+    def test_unity_ml_agents_repo_is_out_of_unite_scope(self):
+        row = self.rows["PoSumo"]
+        self.assertEqual(row["class"], "out of scope")
+        self.assertEqual(row["applicable"], 0)
+        self.assertEqual(row["passed"], 0)
+        self.assertFalse(row["on_unite"])
+        self.assertTrue(all(not c["applies"] for c in row["checks"]))
 
     def test_a_repos_own_contract_is_not_a_unite_loader(self):
-        row = self.rows["PoOwnContract"]
-        self.assertFalse(self.check("PoOwnContract", "loader")["ok"])
-        self.assertFalse(self.check("PoOwnContract", "r24_line")["ok"], "'contract' without the R24 line shape")
+        row = self.rows["PoOwnContractUnreal"]
+        self.assertFalse(self.check("PoOwnContractUnreal", "loader")["ok"])
+        self.assertFalse(self.check("PoOwnContractUnreal", "r24_line")["ok"], "'contract' without the R24 line shape")
         self.assertEqual(row["class"], "not started")
         self.assertIn("trainer", row["reason"])
 
     def test_web_app_is_no_rl(self):
         self.assertEqual(self.rows["PoWeb"]["class"], "no RL")
 
-    def test_summary_counts_rl_repos_and_those_on_unite(self):
+    def test_summary_counts_unite_scoped_repos_and_excludes_unity(self):
         summary = self.payload["summary"]
-        self.assertEqual(summary["rl_repos"], 4)
+        self.assertEqual(summary["rl_repos"], 3)
         self.assertEqual(summary["on_unite"], 1)
         self.assertEqual(summary["no_rl"], 1)
-        self.assertEqual(summary["consumer_only"], 1)
-        self.assertEqual(self.payload["repos"][0]["name"], "PoNative", "native repos lead")
+        self.assertEqual(summary["out_of_scope"], 1)
+        self.assertEqual(summary["consumer_only"], 0)
+        self.assertEqual(self.payload["repos"][0]["name"], "PoNativeUnreal", "native repos lead")
 
-    def test_fleet_flag_makes_a_repo_rl(self):
+    def test_non_unite_fleet_flag_is_out_of_scope(self):
         payload = ua.build(self.ws, self.unite, {"repos": {"PoWeb": {"is_rl": True}}}, self.index,
                            skip="PoPunkouterSoftware")
         row = next(r for r in payload["repos"] if r["name"] == "PoWeb")
-        self.assertEqual(row["class"], "not started")
+        self.assertEqual(row["class"], "out of scope")
+        self.assertEqual(row["applicable"], 0)
 
     def test_payload_is_json(self):
         text = json.dumps(self.payload)

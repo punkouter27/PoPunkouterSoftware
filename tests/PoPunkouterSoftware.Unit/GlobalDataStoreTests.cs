@@ -32,20 +32,6 @@ public sealed class GlobalDataStoreTests
         File.Exists(Path.Combine(SnapshotDir(), "fleet.json")).Should().BeTrue();
     }
 
-    private static void TimelineLines_Parse()
-    {
-        var path = Path.Combine(SnapshotDir(), "history", "station_timeline.jsonl");
-        var lines = File.ReadAllLines(path).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
-        lines.Should().NotBeEmpty();
-
-        foreach (var line in lines)
-        {
-            var entry = JsonSerializer.Deserialize(line, GlobalCrawlerJsonContext.Default.GlobalTimelineEntryDto);
-            entry.Should().NotBeNull();
-            entry!.Repos.Should().NotBeEmpty();
-        }
-    }
-
     private static void RlFacts_Parse()
     {
         var path = Path.Combine(SnapshotDir(), "rl_facts.json");
@@ -209,15 +195,6 @@ public sealed class GlobalDataStoreTests
         flags.Single(f => f.Repo == "None").Why.Should().Contain("not zero");
     }
 
-    private static void Home_ComputesTheTrendFromTheTimeline()
-    {
-        var home = Store().LoadHome();
-
-        home.Trend.Should().HaveCountGreaterThan(1);
-        home.Previous.Should().NotBeNull();
-        home.Trend.Select(p => p.When).Should().BeInAscendingOrder();
-    }
-
     private static void Queue_CarriesTheCloudJobs()
     {
         var queue = Store().LoadQueue();
@@ -335,7 +312,6 @@ public sealed class GlobalDataStoreTests
     public void GlobalDataStoreTests_Group01()
     {
         Step.Run("CommittedSnapshot_IsFound", () => CommittedSnapshot_IsFound());
-        Step.Run("TimelineLines_Parse", () => TimelineLines_Parse());
         Step.Run("RlFacts_Parse", () => RlFacts_Parse());
         Step.Run("Fleet_ReadsEveryRepoWithItsNameAndGitState", () => Fleet_ReadsEveryRepoWithItsNameAndGitState());
         Step.Run("Fleet_NormalisesSectionsTheCrawlerWritesAsNull", () => Fleet_NormalisesSectionsTheCrawlerWritesAsNull());
@@ -370,7 +346,6 @@ public sealed class GlobalDataStoreTests
     [Fact]
     public void GlobalDataStoreTests_Group04()
     {
-        Step.Run("Home_ComputesTheTrendFromTheTimeline", () => Home_ComputesTheTrendFromTheTimeline());
         Step.Run("Queue_CarriesTheCloudJobs", () => Queue_CarriesTheCloudJobs());
         Step.Run("Queue_WithoutACrawl_FallsBackToTheJobListUnchecked", () => Queue_WithoutACrawl_FallsBackToTheJobListUnchecked());
     }

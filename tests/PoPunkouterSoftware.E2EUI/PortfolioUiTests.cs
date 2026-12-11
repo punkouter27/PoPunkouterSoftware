@@ -127,12 +127,9 @@ public class PortfolioUiTests : IAsyncLifetime
         var brand = (await page.Locator(ShellSpec.TitleSelector).BoundingBoxAsync())!;
         brand.X.Should().BeLessThan(width * ShellSpec.TitleMaxLeft, $"the app name sits upper-left at {label}");
         // 40s, not the 5s default: a cold /api/portfolio (first call after start) took ~10s.
-        // The home page lists one line per app (UI audit 2026-12-01); the matrix is the "How each one is built" view.
-        await Assertions.Expect(page.Locator(".portfolio-list__row").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".portfolio-stack__row")).ToHaveCountAsync(0);
-        await page.GetByText("How each one is built", new() { Exact = true }).ClickAsync();
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("view=built"));
+        // The home page is the "how each one is built" matrix, its only view (owner, 2026-12-10: no Overview toggle).
         await Assertions.Expect(page.Locator(".portfolio-stack__row").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByText("How each one is built", new() { Exact = true })).ToHaveCountAsync(0);
         // The matrix's point: every row says what it is built with, in its Tech stack cell —
         // a pinned column, so it is in every row of both tables.
         var unnamed = await page.EvaluateAsync<int>(@"() => [...document.querySelectorAll('.portfolio-stack')]
@@ -210,7 +207,7 @@ public class PortfolioUiTests : IAsyncLifetime
     {
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.WaitForSelectorAsync(".portfolio-list__row", new() { Timeout = 40_000 });
+        await page.WaitForSelectorAsync(".portfolio-stack__row", new() { Timeout = 40_000 });
 
         await page.Keyboard.PressAsync("Tab");
         (await page.EvaluateAsync<bool>("() => !!document.activeElement?.classList.contains('app-skip-link')"))
@@ -286,10 +283,10 @@ public class PortfolioUiTests : IAsyncLifetime
     {
         var page = await NewPageAsync(390, 844, isMobile: true);
         await page.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.WaitForSelectorAsync(".portfolio-list__row", new() { Timeout = 30_000 });
+        await page.WaitForSelectorAsync(".portfolio-stack__row", new() { Timeout = 30_000 });
 
         var probe = await page.EvaluateAsync<double[]>(@"() => {
-            const card = document.querySelector('.portfolio-list__row');
+            const card = document.querySelector('.portfolio-stack__row');
             const summary = document.querySelector('.portfolio-summary');
             const h1 = document.querySelector('.portfolio-header h1');
             return [

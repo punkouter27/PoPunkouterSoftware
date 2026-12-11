@@ -5,7 +5,7 @@
 
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
 import * as ort from "../../lib/unite/ort/ort.wasm.min.mjs";
-import { UniteSim, POSTURE_COMMANDS } from "./unite-sim.js";
+import { UniteSim, POSTURE_COMMANDS, stripMissingVisualMeshes } from "./unite-sim.js";
 import {
   BUMPY_HFIELD, PLAYGROUND_BOXES, PLAYGROUND_PROPS,
   buildBumpyHeights, groundHeightAt, injectPlaygroundIntoSceneXml, zoneAt,
@@ -119,9 +119,14 @@ function loadPlaygroundModel(mj, cid, files) {
       try { fs.mkdir(cur); } catch { /* exists */ }
     }
   };
-  for (const [rel, body] of Object.entries(files)) {
+  for (const [rel, rawBody] of Object.entries(files)) {
     const full = `${root}/${rel}`;
     mkdirs(full.slice(0, full.lastIndexOf("/")));
+    let body = rawBody;
+    if (rel === "creature.xml") {
+      const text = typeof rawBody === "string" ? rawBody : new TextDecoder().decode(rawBody);
+      body = stripMissingVisualMeshes(text, files);
+    }
     fs.writeFile(full, body);
   }
   const sceneRaw = typeof files["scene.xml"] === "string"
@@ -370,10 +375,14 @@ async function init(msg) {
   const modelBase = `${API}/models/${encodeURIComponent(creatureId)}`;
   const contract = await fetchOk(`${modelBase}/contract.json`);
   const files = {};
-  for (const rel of msg.model.files) {
-    if (rel === "contract.json") continue;
-    files[rel] = await fetchOk(`${modelBase}/${rel}`, "bytes");
-  }
+  const hasSkin = Boolean(msg.model.skinFile);
+  const toFetch = msg.model.files.filter((rel) => {
+    if (rel === "contract.json") return false;
+    if (hasSkin && /^meshes\/.*\.(?:stl|obj)$/i.test(rel)) return false;
+    return true;
+  });
+  const loaded = await Promise.all(toFetch.map(async (rel) => [rel, await fetchOk(`${modelBase}/${rel}`, "bytes")]));
+  for (const [rel, bytes] of loaded) files[rel] = bytes;
   const runtime = await import(`${modelBase}/${msg.model.runtimeFile}`);
   const brainBase = `${API}/brains/${encodeURIComponent(msg.brain.name)}`;
   const sidecar = await fetchOk(`${brainBase}/sidecar`);

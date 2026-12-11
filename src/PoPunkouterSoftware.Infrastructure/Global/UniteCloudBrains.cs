@@ -23,7 +23,6 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
     : IDisposable
 {
     public const string IndexBlob = "_index/brains.json";
-    public const string ReportsPrefix = "_reports/";
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim _refresh = new(1, 1);
@@ -32,9 +31,9 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
 
     public bool IsEnabled => !string.Equals(config["UniteCreatures:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
 
-    public sealed record Snapshot(IReadOnlyList<GlobalStoreBrainDto> Brains, IReadOnlyList<GlobalRunReportDto> Reports, DateTimeOffset ReadAt)
+    public sealed record Snapshot(IReadOnlyList<GlobalStoreBrainDto> Brains, DateTimeOffset ReadAt)
     {
-        public static readonly Snapshot Empty = new([], [], DateTimeOffset.MinValue);
+        public static readonly Snapshot Empty = new([], DateTimeOffset.MinValue);
     }
 
     /// <summary>The cloud brains and reports last read; empty until the first read finishes or when the store is off.</summary>
@@ -59,8 +58,7 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
         try
         {
             var brains = ParseIndex(await ReadAsync(IndexBlob, ct));
-            var reports = ParseReports(await ReadAsync(ReportsPrefix + "index.json", ct));
-            _current = new Snapshot(brains, reports, DateTimeOffset.UtcNow);
+            _current = new Snapshot(brains, DateTimeOffset.UtcNow);
         }
         catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
                                        or Azure.Identity.CredentialUnavailableException or HttpRequestException or JsonException)
@@ -73,14 +71,6 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
             _refresh.Release();
         }
         return _current;
-    }
-
-    /// <summary>A cloud run report's page, or null when the slug is not in the cloud report index.</summary>
-    public async Task<byte[]?> GetReportAsync(string slug, CancellationToken ct)
-    {
-        if (!IsEnabled || !_current.Reports.Any(r => r.Slug == slug))
-            return null;
-        return await ReadAsync($"{ReportsPrefix}{slug}.html", ct);
     }
 
     /// <summary>The entries of a <c>brains.json</c>-shaped index (snake_case, as brains.py writes it).</summary>
@@ -113,12 +103,6 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
         }
         return brains;
     }
-
-    private static List<GlobalRunReportDto> ParseReports(byte[]? json) =>
-        json is null
-            ? []
-            : (JsonSerializer.Deserialize(json, GlobalJsonContext.Default.GlobalRunReportsDto)?.Reports ?? [])
-                .Where(r => r.Slug is { Length: > 0 }).ToList();
 
     private static string? Text(JsonObject o, string key) =>
         o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;

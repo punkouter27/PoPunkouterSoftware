@@ -88,12 +88,12 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE Home", new() { Timeout = 40_000 });
 
-        // The single UNITE page (0 Home), then The Playground, Brains, Deployed packages and Reference beside it: no More menu, no views row.
+        // The single UNITE page (0 Home), then The Playground, Brains, History and Reference beside it: no More menu, no views row.
         var steps = page.Locator("nav.global-steps a.global-step");
         await Assertions.Expect(steps.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         (await page.Locator("nav.global-steps .global-step__label").AllInnerTextsAsync()).Should().Equal("Home");
         await Assertions.Expect(steps.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "step");
-        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("The Playground", "Brains", "Deployed packages", "Reference");
+        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("The Playground", "Brains", "History", "Reference");
         await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
@@ -109,7 +109,7 @@ public class GlobalUiTests : IAsyncLifetime
         await page.Locator(".po-header a.po-header__link[href='/global/fleet']").ClickAsync();
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Fleet", new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("nav.global-steps")).ToHaveCountAsync(0);
-        (await page.Locator("nav.global-fleet-tabs a").AllInnerTextsAsync()).Should().Equal("Repos & CI", "Ship board", "Showroom");
+        (await page.Locator("nav.global-fleet-tabs a").AllInnerTextsAsync()).Should().Equal("Repos & CI", "Showroom");
         await Assertions.Expect(page.Locator("nav.global-fleet-tabs a[href='/global/fleet']")).ToHaveAttributeAsync("aria-current", "page");
 
         // The old step URLs land on 0 Home with their picks; Brains is one page whose old URLs open its views.

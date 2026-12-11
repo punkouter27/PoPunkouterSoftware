@@ -2,7 +2,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Focused centered Watch 3D viewer: live 3D player + test-condition chips + Mark Complete & Fix what you see. *@
+@* Focused centered Watch 3D viewer: live 3D player (with integrated test-condition panel) + Mark Complete & Fix what you see. *@
 <div class="uwm">
     @if (Item is not null)
     {
@@ -37,30 +37,14 @@
 
         @if (!string.IsNullOrWhiteSpace(PolicySha256))
         {
-            <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}:{SelectedCorner}")"
+            <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}")"
                              BehaviourId="@BehaviourId"
                              PolicySha256="@PolicySha256"
                              CreatureId="@ModelId"
                              Corner="@SelectedCorner"
+                             CornerResults="@Item.Corners"
                              Title="@Item.Name"
                              AutoPlay="true" />
-
-            @if (Item.Corners.Count > 0)
-            {
-                <section class="uwm-section" aria-label="Test conditions">
-                    <span class="global-note"><strong>Test conditions (@Item.Corners.Count(kv => kv.Value)/@Item.Corners.Count passed)</strong> — pick one to watch it:</span>
-                    <div class="uwm-chips">
-                        @foreach (var kv in Item.Corners.OrderBy(x => x.Value ? 1 : 0).ThenBy(x => x.Key, StringComparer.Ordinal))
-                        {
-                            var cKey = kv.Key;
-                            <FilterChip On="@(string.Equals(SelectedCorner, cKey, StringComparison.Ordinal))"
-                                        Click="@(() => OnSelectCorner.InvokeAsync(cKey))">
-                                @(kv.Value ? "✓" : "✕") @GlobalBrainStore.CornerLabel(cKey)
-                            </FilterChip>
-                        }
-                    </div>
-                </section>
-            }
 
             @if (!string.IsNullOrWhiteSpace(BehaviourId))
             {
@@ -144,7 +128,6 @@
 @code {
     [Parameter] public UniteInventoryItemDto? Item { get; set; }
     [Parameter] public string? SelectedCorner { get; set; }
-    [Parameter] public EventCallback<string?> OnSelectCorner { get; set; }
     [Parameter] public BehaviourResultsDto? ResultsData { get; set; }
     [Parameter] public bool CanPublish { get; set; }
     [Parameter] public EventCallback<string> OnPublished { get; set; }

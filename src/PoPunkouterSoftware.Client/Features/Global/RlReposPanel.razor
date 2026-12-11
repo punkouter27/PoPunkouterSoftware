@@ -24,7 +24,7 @@ else
     <p class="global-stamp">@GlobalFormat.Crawled(Recorded)</p>
     <section class="global-kpis" aria-label="RL totals">
         <KpiTile Value="@(GlobalFormat.Number(_rl.Repos.Sum(r => r.VaultBrains)))" Label="shipped policies" Href="/global/brains?view=store" title="@ShippedRule" />
-        <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="@(TrainNow == 1 ? "behaviour to train now" : "behaviours to train now")" Href="@UniteStepper.ModelPath"
+        <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="@(TrainNow == 1 ? "behaviour to train now" : "behaviours to train now")" Href="@UniteStepper.HomePath"
                  title="Importance 7/10 or more and quality under 55%" />
         <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brain files updated in 7 days" Href="/global/brains?view=history" />
         <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="/global/brains?view=history" />

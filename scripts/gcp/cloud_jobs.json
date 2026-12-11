@@ -100,34 +100,6 @@
       "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU. 4 seeds in parallel (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then 10-corner eval, card and sidecar. mujoco 4.1.0 = the UNITE v3 contract pin (RULES.md R46)."
     },
     {
-      "id": "unite_r1_walk_push_cpu",
-      "label": "UNITE R1 walk, push fine-tune from r1_walk_v3 (release tier, CPU, 8 workers)",
-      "repo": "PoPunkouterSoftware",
-      "source": "PoPunkouterSoftware",
-      "extra_repos": [],
-      "device": "cpu",
-      "cwd": "docs/unite/tools",
-      "python": "3.12",
-      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu && mkdir -p ../seeds && gcloud storage cp --quiet gs://po-rl-training-7106-jobs/seeds/r1_walk_v3/latest.pt ../seeds/r1_walk_v3_latest.pt",
-      "command": "mkdir -p ../cloud_runs/{run_id} && OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 2500 --resume-from ../seeds/r1_walk_v3_latest.pt --curriculum full --push-on-prob 0.9 --out ../cloud_runs/{run_id}/walk > ../cloud_runs/{run_id}/walk.log 2>&1",
-      "hours": 8,
-      "timeout_grace_minutes": 30,
-      "self_limiting": true,
-      "artifacts": [
-        "docs/unite/cloud_runs"
-      ],
-      "excludes": [
-        "src",
-        "tests",
-        "infra",
-        "SCREENSHOTS",
-        "bin",
-        "obj",
-        "node_modules"
-      ],
-      "notes": "2026-12-03: the R1 walk brain r1_walk_v3 (9/10 corners) fails only push (1.5 falls/min: it falls when pushed backward). This fine-tunes it on the full envelope from iter 1 with pushes in 90% of episodes: 2500 iters x 64 envs x 64 steps = 10.24M steps (release tier), then the 10-corner eval, card and sidecar. The seed checkpoint (sha256 5a9bac12...) is fetched from the job bucket because docs/unite/behaviour_runs is not shipped. Runs beside the local GPU r1_stand job (scripts/global/unite_pipelines.json)."
-    },
-    {
       "id": "unite_r1_walk_backstep_cpu",
       "label": "UNITE R1 walk, backward-push fine-tune from r1_walk_push_cloud (release tier, CPU, 8 workers)",
       "repo": "PoPunkouterSoftware",
@@ -182,62 +154,6 @@
         "node_modules"
       ],
       "notes": "UNITE v3.2 posture example (RULES.md R49-R51): the R1 lying on its back holds still with low torque under the supine corners. 2500 iters x 64 envs x 64 steps = 10.2M env steps (release tier) on CPU MuJoCo 4.1.0, then the supine posture eval (7 corners), card (posture block) and sidecar (posture_portable). Pipeline twin of the GPU job r1_supine_hold."
-    },
-    {
-      "id": "unite_r1_batch_a_cpu",
-      "label": "UNITE R1 batch A: gentle-push walk + stand, gantry postures, supine hold (CPU, 8 vCPU)",
-      "repo": "PoPunkouterSoftware",
-      "source": "PoPunkouterSoftware",
-      "extra_repos": [],
-      "device": "cpu",
-      "cwd": "docs/unite/tools",
-      "python": "3.12",
-      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu && mkdir -p ../seeds && gcloud storage cp --quiet gs://po-rl-training-7106-jobs/seeds/r1_walk_v3/latest.pt ../seeds/r1_walk_v3_latest.pt",
-      "command": "mkdir -p ../cloud_runs/{run_id}; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 5000 --curriculum full --resume-from ../seeds/r1_walk_v3_latest.pt --push-on-prob 0.9 --push-back-frac 0.6 --reward-scale torque_l2=3,joint_limit=5 --out ../cloud_runs/{run_id}/r1_walk_gentle > ../cloud_runs/{run_id}/r1_walk_gentle.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill stand --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 5000 --curriculum full --resume-from ../seeds/r1_walk_v3_latest.pt --push-on-prob 0.9 --push-back-frac 0.6 --reward-scale torque_l2=3,joint_limit=5 --out ../cloud_runs/{run_id}/r1_stand_gentle > ../cloud_runs/{run_id}/r1_stand_gentle.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill air_step --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_air_step > ../cloud_runs/{run_id}/r1_air_step.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill leg_swing --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_leg_swing > ../cloud_runs/{run_id}/r1_leg_swing.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill arm_wave --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_arm_wave > ../cloud_runs/{run_id}/r1_arm_wave.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_hold --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_supine_hold > ../cloud_runs/{run_id}/r1_supine_hold.log 2>&1",
-      "hours": 20,
-      "timeout_grace_minutes": 30,
-      "self_limiting": true,
-      "artifacts": [
-        "docs/unite/cloud_runs"
-      ],
-      "excludes": [
-        "src",
-        "tests",
-        "infra",
-        "SCREENSHOTS",
-        "bin",
-        "obj",
-        "node_modules"
-      ],
-      "notes": "2026-12-03 owner: 'do all in google cloud'. Runs one after another on one self-stopping 8-vCPU Spot VM (CPUS_ALL_REGIONS quota 12). Walk and stand fine-tune from r1_walk_v3 with backward-biased pushes and torque/joint-limit penalties x3/x5 (push sweep: walk_v3 at 0.8 hit torque 1.0 and 0.36 limit hits/min). Postures 7500 iters (30.7M steps) each. Measured 2500 iters ~55 min on c2d-highcpu-8, so ~16 h. Register finished runs with scripts/global/site_runs.py adopt."
-    },
-    {
-      "id": "unite_r1_batch_b_cpu",
-      "label": "UNITE R1 batch B: supine leg cycle + arm raise (CPU, 4 vCPU)",
-      "repo": "PoPunkouterSoftware",
-      "source": "PoPunkouterSoftware",
-      "extra_repos": [],
-      "device": "cpu",
-      "cwd": "docs/unite/tools",
-      "python": "3.12",
-      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
-      "command": "mkdir -p ../cloud_runs/{run_id}; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_leg_cycle --app UNITE --cpu --workers 4 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_supine_leg_cycle > ../cloud_runs/{run_id}/r1_supine_leg_cycle.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_arm_raise --app UNITE --cpu --workers 4 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_supine_arm_raise > ../cloud_runs/{run_id}/r1_supine_arm_raise.log 2>&1",
-      "hours": 18,
-      "timeout_grace_minutes": 30,
-      "self_limiting": true,
-      "artifacts": [
-        "docs/unite/cloud_runs"
-      ],
-      "excludes": [
-        "src",
-        "tests",
-        "infra",
-        "SCREENSHOTS",
-        "bin",
-        "obj",
-        "node_modules"
-      ],
-      "notes": "2026-12-03: companion of unite_r1_batch_a_cpu on a 4-vCPU VM (run with --instance po-rl-cpu-b --machine-type c2d-highcpu-4) so both fit the 12-vCPU quota. 7500 iters each, ~12 h."
     }
   ]
 }

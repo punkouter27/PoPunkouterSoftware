@@ -29,7 +29,7 @@ $pyCountScript = @'
 import ast, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 total = 0
-for base in ('scripts/global', 'scripts/gcp', 'scripts/audit', 'docs/unite/tools'):
+for base in ('scripts/global', 'scripts/gcp', 'scripts/audit', 'scripts/unite-tools-service', 'docs/unite/tools'):
     d = root / base
     if not d.is_dir():
         continue

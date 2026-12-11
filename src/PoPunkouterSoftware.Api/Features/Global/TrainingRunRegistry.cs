@@ -318,7 +318,7 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
 
     private int? ContractMajor(string creature)
     {
-        var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
+        var root = UnitePaths.CreaturesRoot(env.ContentRootPath);
         var path = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
         return path is not null && File.Exists(path) ? CandidateEvaluator.ReadContract(File.ReadAllText(path))?.ContractMajor : null;
     }

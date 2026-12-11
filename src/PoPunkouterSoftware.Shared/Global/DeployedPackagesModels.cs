@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace PoPunkouterSoftware.Shared;
 
 /// <summary>
@@ -122,11 +120,3 @@ public sealed class DeployedStrayFileDto
     public long Bytes { get; set; }
     public DateTimeOffset Modified { get; set; }
 }
-
-/// <summary>Source-generated serializer context for <see cref="DeployedPackagesDto"/> (host and WASM client).</summary>
-[JsonSourceGenerationOptions(
-    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    PropertyNameCaseInsensitive = true,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-[JsonSerializable(typeof(DeployedPackagesDto))]
-public sealed partial class DeployedPackagesJsonContext : JsonSerializerContext;

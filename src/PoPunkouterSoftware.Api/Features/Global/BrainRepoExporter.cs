@@ -20,7 +20,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     ILogger<BrainRepoExporter> logger)
 {
     /// <summary>fetch runs verify_policy.py (sidecar check) with its own interpreter, so it needs that tool's pinned packages.</summary>
-    private static readonly List<string> UvPython = UniteToolRunner.UvArgs("onnx==1.23.2", "numpy==2.5.5");
+    private static readonly List<string> UvPython = UniteToolRunner.UvArgs(UniteToolRunner.VerifyPackages);
 
     /// <summary>True only on the PC (the app on localhost with the repo beside it).</summary>
     public bool IsAvailable => laptop.IsAvailable;

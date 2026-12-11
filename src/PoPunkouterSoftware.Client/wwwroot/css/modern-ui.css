@@ -748,9 +748,7 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
 }
 
 .app-kpi--good { box-shadow: inset 3px 0 0 var(--po-success); }
-.app-kpi--warn { box-shadow: inset 3px 0 0 var(--po-warning); }
 .app-kpi--bad { box-shadow: inset 3px 0 0 var(--po-danger); }
-.app-kpi--info { box-shadow: inset 3px 0 0 var(--po-info); }
 
 a.app-kpi.is-link {
     color: inherit;

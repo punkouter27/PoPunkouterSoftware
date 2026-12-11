@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -23,7 +22,7 @@ public sealed partial class ModelPrimitiveGenerator(
     ILogger<ModelPrimitiveGenerator> logger)
 {
     private const int MaxAttempts = 3;
-    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4"];
+    private static readonly string[] ToolPackages = [UniteToolRunner.Mujoco, UniteToolRunner.Numpy, "pyyaml==6.0.4"];
     private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     public bool IsAiAvailable => ai.IsEnabled;
@@ -73,14 +72,7 @@ public sealed partial class ModelPrimitiveGenerator(
 
             var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 8000, DeploymentOverride, imageDataUrl: null, ct: ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
-            {
-                return (null, completion.Reason switch
-                {
-                    "no-credential" => "Azure AI credentials are not configured on this host (set StatusNarrator:ApiKey, AzureOpenAI:ApiKey or sign in with az login).",
-                    "disabled" => "AI model generation is disabled.",
-                    _ => $"Azure AI could not generate the model right now ({completion.Reason ?? "unavailable"}). Try again in a moment.",
-                });
-            }
+                return (null, AiTriageService.FormatConfigError(completion.Reason, "model"));
 
             lastOutput = completion.Summary;
             var (draft, parseError) = ParseAiResponse(completion.Summary);
@@ -203,50 +195,21 @@ public sealed partial class ModelPrimitiveGenerator(
     {
         var repoRoot = local.RepoRoot!;
         var toolsDir = UnitePaths.ToolsDir(repoRoot);
-        var (exe, prefixArgs) = ResolvePython(repoRoot, toolsDir);
-
-        var psi = new ProcessStartInfo(exe)
-        {
-            WorkingDirectory = toolsDir,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var a in prefixArgs)
-            psi.ArgumentList.Add(a);
-        foreach (var a in toolArgs)
-            psi.ArgumentList.Add(a);
-        psi.Environment["PYTHONUTF8"] = "1";
-
         try
         {
-            using var process = Process.Start(psi);
-            if (process is null)
+            var run = await UniteToolRunner.RunJsonLineAsync(repoRoot, toolsDir, toolArgs, ToolPackages, ct);
+            if (!run.Started)
                 return (null, "Could not start the MuJoCo preview process.");
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(45));
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
-            var stdout = (await stdoutTask).Trim();
-            var stderr = (await stderrTask).Trim();
-
-            var lastJson = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .LastOrDefault(line => line.StartsWith('{') && line.EndsWith('}'));
-            if (lastJson is not null)
+            if (run.TimedOut)
+                return (null, "MuJoCo preview timed out after 45 s.");
+            if (run.JsonLine is not null)
             {
-                var dto = JsonSerializer.Deserialize<ModelGeneratePreviewDto>(lastJson, SnakeCase);
+                var dto = JsonSerializer.Deserialize<ModelGeneratePreviewDto>(run.JsonLine, SnakeCase);
                 if (dto is { Ok: true })
                     return (dto, null);
                 return (null, dto?.Error ?? "MuJoCo preview check failed.");
             }
-            return (null, $"MuJoCo preview failed (exit {process.ExitCode}): {TextFormat.Truncate(string.IsNullOrEmpty(stderr) ? stdout : stderr, 400)}");
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return (null, "MuJoCo preview timed out after 45 s.");
+            return (null, $"MuJoCo preview failed (exit {run.ExitCode}): {TextFormat.Truncate(string.IsNullOrEmpty(run.Stderr) ? run.Stdout : run.Stderr, 400)}");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -255,22 +218,8 @@ public sealed partial class ModelPrimitiveGenerator(
         }
     }
 
-    internal static (string Exe, List<string> PrefixArgs) ResolvePython(string repoRoot, string toolsDir)
-    {
-        var candidates = new[]
-        {
-            Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe"),
-            Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "bin", "python"),
-            Path.Combine(toolsDir, ".venv", "Scripts", "python.exe"),
-            Path.Combine(toolsDir, ".venv", "bin", "python"),
-        };
-        foreach (var c in candidates)
-        {
-            if (File.Exists(c) && UniteToolRunner.HasMujoco(c))
-                return (c, []);
-        }
-        return ("uv", UniteToolRunner.UvArgs(ToolPackages));
-    }
+    internal static (string Exe, List<string> PrefixArgs) ResolvePython(string repoRoot, string toolsDir) =>
+        UniteToolRunner.ResolvePython(repoRoot, toolsDir, ToolPackages);
 
     public sealed record ParsedDraft(string Id, string Title, string Kind, string Category, string Summary, string Mjcf);
 

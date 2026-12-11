@@ -1,4 +1,5 @@
 @page "/global/home"
+@namespace PoPunkouterSoftware.Client
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
 @using System.Globalization
@@ -8,23 +9,11 @@
 @inject PortfolioApiClient Api
 @inject DialogService Dialogs
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @inject UniteAutopilot Autopilot
 
-@* 0 · UNITE Home (owner, 2026-12-08): the single consolidated UNITE workbench combining:
-   - Model-as-parent expandable tree-grid with indented behaviours, nested runs, and Complete brains
-   - #1 Smart single "Next Step" button per row + compact secondary actions (no clipped columns)
-   - #2 The inspector on the right, with its four stages (1. Describe · 2. Train · 3. Test in 3D · 4. Ship)
-   - #3 Pinned Live Training Strip above the tree-grid whenever any run is active
-   - #4 Inline 1-line "Describe & Train" quick bar inside each expanded model
-   - #5 Inline test-condition dot strip on every run & brain (click any dot to watch that test in 3D)
-   2026-12-10 (owner's "do all 10"):
-   - The address names what is open (?model=&behaviour=&tab=&corner=), so a link or a reload comes back to it.
-   - The autopilot is a service (UniteAutopilot); its progress shows here while another row, or none, is open.
-   - Mark Complete stays on the row it was clicked on and opens 4. Ship there.
-   - A problem with one model shows on that model's card, not at the top of the page.
-   - The Add model drawer stays open when the build ends (it offers "Add a behaviour"), is not closed by a click
-     beside it, and a build whose drawer was closed is still followed here.
-   Note: Every Radzen Icon name here is verified against scripts/build_icon_font_subset.py. *@
+@* UNITE Home: single consolidated workbench (models, behaviours, training, 3D eval and ship).
+   Code-behind lives in GlobalUniteHome.razor.cs and GlobalUniteHome.Actions.cs. *@
 <GlobalPageShell Title="UNITE Home" CssClass="unite-home-page" OnHostLoaded="OnHostLoaded">
     <Header>
         <h1 title="Models, behaviours, training, 3D eval and export on one page">UNITE Home</h1>
@@ -42,7 +31,6 @@
             }
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                           class="unite-btn-subtle" Click="LoadAsync" Disabled="@(_loading || _deleting)" />
-            @* Bulk delete lives in an overflow menu, not beside Add and Refresh (UI cleanup 2026-12-08). *@
             <div class="unite-more">
                 <RadzenButton Icon="more_vert" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
                               Click="@(() => _moreOpen = !_moreOpen)" Disabled="@_deleting"
@@ -97,26 +85,16 @@
         }
         else if (_data is { } inv)
         {
-            @if (_error is not null)
+            @if (CombinedNotice(inv) is { Length: > 0 } notice)
             {
-                <p class="global-note" role="status">@_error Showing the last snapshot.</p>
-            }
-            @if (_host?.LaptopTrainingNote is { Length: > 0 } platformNote)
-            {
-                <p class="global-note" role="status">@platformNote</p>
-            }
-            @if (inv.Note is { } note)
-            {
-                <p class="global-note" role="status">@note</p>
+                <p class="global-note" role="status">@notice</p>
             }
 
-            @* The autopilot, while its behaviour's own training panel is not the one on screen. *@
             @if (ShowAutopilotStrip)
             {
                 <AutopilotStatus ShowTitle="true" OnOpen="OpenAutopilotBehaviour" OnWatchFailed="WatchAutopilotFailure" />
             }
 
-            @* #3 Pinned Live Training Strip whenever any run is actively training *@
             @if (RunningRuns.Count > 0)
             {
                 <section class="unite-live-strip" aria-label="Active training runs">
@@ -159,8 +137,6 @@
                 </section>
             }
 
-            @* The totals are the filters (UI cleanup 2026-12-08): one chip per kind with its count, zero kinds hidden.
-               Search and the deployed / not-deployed chips appear only once there are enough models to need them. *@
             <div class="global-toolbar unite-home-toolbar" role="group" aria-label="Filter UNITE workspace">
                 @foreach (var f in CountFilters(inv))
                 {
@@ -188,7 +164,6 @@
             </div>
 
             <div class="unite-wb @(_selectedItem is null ? "is-single" : null)">
-                @* ── Left: Model-as-Parent Expandable Tree-Grid ── *@
                 <section class="unite-wb__tree" aria-label="Models and their behaviours, runs and brains">
                     @if (_groups.Count == 0 && _unlinked.Count == 0)
                     {
@@ -213,10 +188,11 @@
                             <article class="unite-model-row @(isSelectedModel ? "is-selected" : null)" aria-label="@($"Robot model {modelId}")">
                                 <div class="unite-model-parent">
                                     <RadzenButton Icon="@(expanded ? "keyboard_arrow_up" : "keyboard_arrow_down")"
-                                                  Text="@ChildSummary(group.Children, "Details")"
                                                   ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                   class="unite-btn-subtle unite-expand-btn"
                                                   Click="@(() => ToggleExpand(modelId))"
+                                                  title="@($"{(expanded ? "Hide" : "Show")} {ChildSummary(group.Children, "details")}")"
+                                                  aria-expanded="@(expanded ? "true" : "false")"
                                                   aria-label="@($"{ChildSummary(group.Children, "Details")}: {(expanded ? "hide" : "show")} for {group.Model.Name}")" />
 
                                     @if (StillUrl(modelId) is { } thumb && !_brokenImages.Contains(modelId))
@@ -277,20 +253,12 @@
                                     </div>
 
                                     <div class="unite-model-actions">
-                                        @if (group.BehaviourCount == 0)
-                                        {
-                                            @* Nothing to train yet: the next step is the card's main button (UI cleanup 2026-12-08). *@
-                                            <span class="unite-next-hint">No behaviours yet →</span>
-                                            <RadzenButton Text="Add behaviour" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
-                                                          Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
-                                                          aria-label="@($"Add behaviour for {group.Model.Name}")" />
-                                        }
-                                        else
-                                        {
-                                            <RadzenButton Text="Add behaviour" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                          class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
-                                                          aria-label="@($"Add behaviour for {group.Model.Name}")" />
-                                        }
+                                        <RadzenButton Text="Add behaviour" Icon="add"
+                                                      ButtonStyle="@(group.BehaviourCount == 0 ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                                      Size="ButtonSize.ExtraSmall"
+                                                      class="@(group.BehaviourCount == 0 ? null : "unite-btn-subtle")"
+                                                      Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
+                                                      aria-label="@($"Add behaviour for {group.Model.Name}")" />
                                         @if (CanDeleteModel(group.Model))
                                         {
                                             <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
@@ -321,18 +289,15 @@
                                     </div>
                                 }
 
-                                @* What went wrong with THIS model (its delete, its Create & Train), on its own card. *@
                                 @if (_modelProblem is { } modelProblem && modelProblem.ModelId == modelId)
                                 {
                                     <p class="behaviour-problem unite-model-problem" role="alert">@modelProblem.Text</p>
                                 }
 
-                                @* Slide-out indented panel underneath parent model *@
                                 @if (expanded)
                                 {
                                     <div class="unite-model-children">
                                         <div class="unite-model-children__rail">
-                                            @* #4 Inline 1-line "Describe & Train" bar inside each expanded model *@
                                             <div class="unite-quick-train" role="group" aria-label="@($"Quick create and train for {group.Model.Name}")">
                                                 <RadzenTextBox Name="@($"qt-{modelId}")" Value="@GetQuickPrompt(modelId)"
                                                                ValueChanged="@(v => SetQuickPrompt(modelId, v))" Immediate="true"
@@ -371,39 +336,36 @@
                                                                     RowRender="@OnChildRowRender"
                                                                     AriaLabel="@($"Behaviours, training runs and brains for {group.Model.Name}")">
                                                         <Columns>
-                                                            <RadzenDataGridColumn Property="CategoryLabel" Title="Type" Width="6.25rem">
-                                                                <Template Context="item">
-                                                                    <span class="@(IsNestedRun(item, group) ? "unite-nested-indent" : null)">
-                                                                        @if (IsNestedRun(item, group))
-                                                                        {
-                                                                            <span class="unite-tree-branch" aria-hidden="true">└</span>
-                                                                        }
-                                                                        <span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span>
-                                                                    </span>
-                                                                </Template>
-                                                            </RadzenDataGridColumn>
                                                             <RadzenDataGridColumn Property="Name" Title="Item">
                                                                 <Template Context="item">
-                                                                    <span class="unite-home-name">@item.Name</span>
-                                                                    <span class="unite-home-details">@item.Details</span>
-                                                                    @* #5 One dot per test condition (click a dot to watch that test in 3D) *@
-                                                                    @if (item.Corners.Count > 0)
-                                                                    {
-                                                                        var passed = item.Corners.Count(kv => kv.Value);
-                                                                        <div class="unite-corner-dots" @onclick:stopPropagation="true" aria-label="@($"{passed} of {item.Corners.Count} test conditions passed")">
-                                                                            @foreach (var kv in item.Corners.OrderBy(c => c.Key, StringComparer.Ordinal))
+                                                                    <div class="unite-item @(IsNestedRun(item, group) ? "is-nested" : null)">
+                                                                        <div class="unite-item__head">
+                                                                            @if (IsNestedRun(item, group))
                                                                             {
-                                                                                var cKey = kv.Key;
-                                                                                var pass = kv.Value;
-                                                                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
-                                                                                              class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
-                                                                                              Click="@(() => SelectCornerIn3D(item, cKey))"
-                                                                                              title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
-                                                                                              aria-label="@($"{GlobalBrainStore.CornerLabel(cKey)} {(pass ? "passed" : "failed")}")" />
+                                                                                <span class="unite-tree-branch" aria-hidden="true">└</span>
                                                                             }
-                                                                            <span class="unite-cdot-count">@passed/@item.Corners.Count</span>
+                                                                            <span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span>
+                                                                            <span class="unite-home-name" title="@item.Name">@item.Name</span>
                                                                         </div>
-                                                                    }
+                                                                        <span class="unite-home-details" title="@ItemLine(item)">@ItemLine(item)</span>
+                                                                        @if (item.Corners.Count > 0)
+                                                                        {
+                                                                            var passed = item.Corners.Count(kv => kv.Value);
+                                                                            <div class="unite-corner-dots" @onclick:stopPropagation="true" aria-label="@($"{passed} of {item.Corners.Count} test conditions passed")">
+                                                                                @foreach (var kv in item.Corners.OrderBy(c => c.Key, StringComparer.Ordinal))
+                                                                                {
+                                                                                    var cKey = kv.Key;
+                                                                                    var pass = kv.Value;
+                                                                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
+                                                                                                  class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
+                                                                                                  Click="@(() => SelectCornerIn3D(item, cKey))"
+                                                                                                  title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
+                                                                                                  aria-label="@($"{GlobalBrainStore.CornerLabel(cKey)} {(pass ? "passed" : "failed")}")" />
+                                                                                }
+                                                                                <span class="unite-cdot-count">@passed/@item.Corners.Count</span>
+                                                                            </div>
+                                                                        }
+                                                                    </div>
                                                                 </Template>
                                                             </RadzenDataGridColumn>
                                                             <RadzenDataGridColumn Property="Status" Title="Status" Width="7.5rem">
@@ -411,12 +373,6 @@
                                                                     <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
                                                                 </Template>
                                                             </RadzenDataGridColumn>
-                                                            <RadzenDataGridColumn Property="Where" Title="Where" Width="8rem">
-                                                                <Template Context="item">
-                                                                    <span class="unite-home-details" title="@(item.DeployedTo.Count > 0 ? string.Join(", ", item.DeployedTo) : item.Where)">@item.Where</span>
-                                                                </Template>
-                                                            </RadzenDataGridColumn>
-                                                            @* #1 Smart Single "Next Step" Primary Button + Compact Secondary Icons *@
                                                             <RadzenDataGridColumn Title="Next step" Sortable="false" Width="10.5rem">
                                                                 <Template Context="item">
                                                                     @{ var next = NextStepFor(item); }
@@ -523,24 +479,21 @@
                                                     RowRender="@OnChildRowRender"
                                                     AriaLabel="Deployed brains without a local model and other items">
                                         <Columns>
-                                            <RadzenDataGridColumn Property="CategoryLabel" Title="Type" Width="5.5rem">
-                                                <Template Context="item"><span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span></Template>
-                                            </RadzenDataGridColumn>
                                             <RadzenDataGridColumn Property="Name" Title="Item">
                                                 <Template Context="item">
-                                                    <span class="unite-home-name">@item.Name</span>
-                                                    <span class="unite-home-details">@item.Details</span>
+                                                    <div class="unite-item">
+                                                        <div class="unite-item__head">
+                                                            <span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span>
+                                                            <span class="unite-home-name" title="@item.Name">@item.Name</span>
+                                                        </div>
+                                                        <span class="unite-home-details" title="@ItemLine(item)">@ItemLine(item)</span>
+                                                    </div>
                                                 </Template>
                                             </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn Property="Status" Title="Status" Width="6.75rem">
+                                            <RadzenDataGridColumn Property="Status" Title="Status" Width="7.5rem">
                                                 <Template Context="item"><SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" /></Template>
                                             </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn Property="Where" Title="Where" Width="7.5rem">
-                                                <Template Context="item">
-                                                    <span class="unite-home-details" title="@(item.DeployedTo.Count > 0 ? string.Join(", ", item.DeployedTo) : item.Where)">@item.Where</span>
-                                                </Template>
-                                            </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn Title="Next step" Sortable="false" Width="12.5rem">
+                                            <RadzenDataGridColumn Title="Next step" Sortable="false" Width="11rem">
                                                 <Template Context="item">
                                                     @{ var next = NextStepFor(item); }
                                                     <div class="unite-row-btns" @onclick:stopPropagation="true">
@@ -573,24 +526,19 @@
                     }
                 </section>
 
-                @* ── Right: #2 the inspector, with its four stages — opens when a behaviour, run or brain is selected ── *@
                 @if (_selectedItem is not null)
                 {
                     <UniteHomeInspector Item="_selectedItem"
                                         ActiveTab="@_inspectorTab"
                                         ActiveTabChanged="SetInspectorTab"
-                                        SelectedCorner="@_selectedCorner"
                                         OnSelectCorner="SetCorner"
                                         PreviewUrl="@(_selectedItem is { ModelId.Length: > 0 } s ? StillUrl(s.ModelId) : null)"
                                         AllItems="@(_data?.Items ?? [])"
                                         Behaviour="@SelectedBehaviour"
                                         ExportRepos="_exportRepos"
-                                        ResultsData="_resultsData"
-                                        CanPublish="CanPublish"
                                         CanExport="CanExport"
                                         OnAddBehaviour="OpenAddBehaviourDrawerAsync"
                                         OnEditBehaviour="OpenEditBehaviourDrawerAsync"
-                                        OnPublished="OnBrainPublishedAsync"
                                         OnWatchBrain="WatchBrain"
                                         OnChanged="OnWorkbenchChangedAsync"
                                         OnClose="CloseInspector" />
@@ -598,7 +546,6 @@
             </div>
         }
 
-        @* ── Centered Watch 3D Modal (focused 3D viewer + test conditions + Mark Complete & Fix what you see) ── *@
         <AppModal @ref="_watchModal" Title="@WatchModalTitle" Width="min(1100px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnWatchModalClosed">
             @if (_watchItem is not null)
             {
@@ -606,7 +553,6 @@
                     <UniteWatch3DModal @key="_watchKey"
                                        Item="_watchItem"
                                        SelectedCorner="@_watchCorner"
-                                       OnSelectCorner="SetWatchCorner"
                                        ResultsData="_resultsData"
                                        CanPublish="CanPublish"
                                        OnPublished="OnBrainPublishedAsync"
@@ -616,7 +562,6 @@
             }
         </AppModal>
 
-        @* ── Contextual Slide-Over Drawer (Add Model / Add or Edit Behaviour) ── *@
         <AppDrawer @ref="_drawer" Title="@_drawerTitle" CloseOnOverlayClick="false" OnClosed="OnDrawerClosed">
             @if (_drawerMode == DrawerMode.AddModel)
             {
@@ -640,1060 +585,3 @@
         </AppDrawer>
     </ChildContent>
 </GlobalPageShell>
-
-@code {
-    private enum DrawerMode { None, AddModel, EditBehaviour }
-
-    private sealed record NextStep(string Label, string Icon, ButtonStyle Style, string Tab);
-
-    private sealed record ModelGroup(UniteInventoryItemDto Model, List<UniteInventoryItemDto> Children,
-        int BehaviourCount, int RunCount, int BrainCount);
-
-    private sealed record TargetChoice(string Value, string Text);
-
-    private static readonly TargetChoice[] QuickTargets =
-    [
-        new(TrainingTargets.Laptop, TrainingTargets.Label(TrainingTargets.Laptop)),
-        new(TrainingTargets.Cloud, TrainingTargets.Label(TrainingTargets.Cloud)),
-    ];
-
-    /// <summary>The time budget of a run started from the Create &amp; Train bar: the request's own default.</summary>
-    private static readonly double QuickHours = new BehaviourTrainRequest().Hours;
-
-    private sealed record CountFilter(string Key, string Label, int Count, string? Note = null);
-
-    /// <summary>Apps listed on a model card before the "+N more" chip.</summary>
-    private const int AppsShown = 3;
-
-    /// <summary>Search and the deployed chips appear past this many models.</summary>
-    private const int SearchFromModels = 4;
-
-    /// <summary>The totals row, which is also the filter row: zero kinds are left out unless selected.</summary>
-    private IEnumerable<CountFilter> CountFilters(UniteInventoryDto inv)
-    {
-        var runNote = inv.RunningTrainingCount > 0 ? $"{inv.RunningTrainingCount} running"
-            : inv.OrphanRunCount > 0 ? $"{inv.OrphanRunCount} orphan" : null;
-        var brainNote = inv.PublishedBrainCount == 0 ? null
-            : inv.DeployedBrainCount == inv.PublishedBrainCount ? "all deployed" : $"{inv.DeployedBrainCount} deployed";
-        CountFilter[] all =
-        [
-            new("all", "All", inv.Items.Count),
-            new(UniteInventoryCategories.Model, Noun(inv.ModelCount, "Model"), inv.ModelCount),
-            new(UniteInventoryCategories.GeneratedObject, Noun(inv.GeneratedObjectCount, "Generated object"), inv.GeneratedObjectCount),
-            new(UniteInventoryCategories.Behaviour, Noun(inv.BehaviourCount, "Behaviour"), inv.BehaviourCount),
-            new(UniteInventoryCategories.Training, Noun(inv.TrainingRunCount, "Training run"), inv.TrainingRunCount, runNote),
-            new(UniteInventoryCategories.Brain, Noun(inv.PublishedBrainCount, "Brain"), inv.PublishedBrainCount, brainNote),
-            new(UniteInventoryCategories.Skill, Noun(inv.SkillCount, "AI skill"), inv.SkillCount),
-        ];
-        return all.Where(f => f.Key == "all" || f.Count > 0 || f.Key == _filter);
-    }
-
-    private bool ShowSearch(UniteInventoryDto inv) =>
-        inv.ModelCount + inv.GeneratedObjectCount > SearchFromModels
-        || !string.IsNullOrWhiteSpace(_search)
-        || _filter is "deployed" or "unused";
-
-    private static string Noun(int n, string singular) => n == 1 ? singular : singular + "s";
-
-    private static string Plural(int n, string singular) => $"{n} {Noun(n, singular)}";
-
-    /// <summary>"1 behaviour · 2 runs · 15 brains", zero kinds left out; <paramref name="empty"/> when there is nothing.</summary>
-    private static string ChildSummary(IEnumerable<UniteInventoryItemDto> children, string empty)
-    {
-        var list = children as IReadOnlyCollection<UniteInventoryItemDto> ?? [.. children];
-        var parts = new List<string>(4);
-        void Add(string cat, string noun)
-        {
-            var n = list.Count(c => c.Category == cat);
-            if (n > 0)
-                parts.Add(Plural(n, noun));
-        }
-        Add(UniteInventoryCategories.Behaviour, "behaviour");
-        Add(UniteInventoryCategories.Training, "run");
-        Add(UniteInventoryCategories.Brain, "brain");
-        var other = list.Count(c => c.Category is not (UniteInventoryCategories.Behaviour or UniteInventoryCategories.Training or UniteInventoryCategories.Brain));
-        if (other > 0)
-            parts.Add(Plural(other, "other item"));
-        return parts.Count == 0 ? empty : string.Join(" · ", parts);
-    }
-
-    private static string CountsLine(ModelGroup g)
-    {
-        var parts = new List<string>(3);
-        if (g.BehaviourCount > 0) parts.Add(Plural(g.BehaviourCount, "behaviour"));
-        if (g.RunCount > 0) parts.Add(Plural(g.RunCount, "run"));
-        if (g.BrainCount > 0) parts.Add(Plural(g.BrainCount, "brain"));
-        return string.Join(" · ", parts);
-    }
-
-    private List<UniteInventoryItemDto> RunningRuns =>
-        _data?.Items.Where(i => i.Category == UniteInventoryCategories.Training && i.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
-
-    // The address names what is open, so a link (from The Playground, from a note) or a reload comes back to it.
-    [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
-    [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
-    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
-    [SupplyParameterFromQuery(Name = "corner")] public string? CornerQuery { get; set; }
-
-    private GlobalHostCapabilitiesDto? _host;
-    private UniteInventoryDto? _data;
-    private GlobalUniteGalleryDto? _gallery;
-    private GlobalUniteDto? _unite;
-    private UniteBehaviourListDto? _behavioursList;
-    private BehaviourResultsDto? _resultsData;
-    private List<string> _exportRepos = [.. BrainExportTargets.All.Select(t => t.Repo)];
-
-    private List<ModelGroup> _groups = [];
-    private List<UniteInventoryItemDto> _unlinked = [];
-    private int _matchedChildren;
-    private readonly HashSet<string> _expandedModels = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
-    private bool _initialExpandDone;
-
-    private string _filter = "all";
-    private string _search = "";
-    private bool _loading = true;
-    private string? _error;
-
-    // Selection + Inspector state
-    private UniteInventoryItemDto? _selectedItem;
-    private string _inspectorTab = UniteStages.Describe;
-    private string? _selectedCorner;
-
-    // Centered Watch 3D modal state
-    private AppModal? _watchModal;
-    private UniteInventoryItemDto? _watchItem;
-    private string? _watchCorner;
-    private int _watchKey;
-    private string WatchModalTitle => _watchItem is null ? "Watch 3D" : $"Watch 3D · {_watchItem.Name}";
-
-    /// <summary>What the selected row's behaviour must learn, for the inspector's 1. Describe.</summary>
-    private UniteBehaviourDto? SelectedBehaviour =>
-        _selectedItem is { BehaviourId.Length: > 0 } sel ? _behavioursList?.Behaviours.FirstOrDefault(b => b.Id == sel.BehaviourId) : null;
-
-    /// <summary>The strip shows unless the autopilot's own training panel is the one on screen.</summary>
-    private bool ShowAutopilotStrip => Autopilot.HasState
-        && !(_selectedItem is { BehaviourId.Length: > 0 } sel && Autopilot.IsFor(sel.BehaviourId) && _inspectorTab == UniteStages.Train);
-
-    /// <summary>A problem with one model (its delete, its Create &amp; Train), shown on that model's card.</summary>
-    private (string ModelId, string Text)? _modelProblem;
-
-    /// <summary>A model build whose drawer may be closed before it ends: the page follows it then.</summary>
-    private (string JobId, string ModelId)? _pendingBuild;
-
-    // Quick-train per model (#4)
-    private readonly Dictionary<string, string> _quickPrompts = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _quickTargets = new(StringComparer.Ordinal);
-    private string? _quickBusyModel;
-
-    // Delete & status state
-    private bool _confirmWipe;
-    private bool _moreOpen;
-    private readonly HashSet<string> _allAppsModels = new(StringComparer.Ordinal);
-    private string? _confirmDeleteModel;
-    private UniteInventoryItemDto? _confirmDeleteBrain;
-    private bool _confirmDeleteAllOrphans;
-    private bool _unlinkedOpen = true;
-    private string? _unlinkedProblem;
-    private bool _deleting;
-    private string? _statusMessage;
-    private CancellationTokenSource? _statusTimer;
-
-    /// <summary>The result line under the header: a toast that hides itself after <see cref="StatusSeconds"/> (UI cleanup 2026-12-08).</summary>
-    private string? StatusMessage
-    {
-        get => _statusMessage;
-        set
-        {
-            _statusTimer?.Cancel();
-            _statusTimer = null;
-            _statusMessage = value;
-            if (value is null)
-                return;
-            var cts = _statusTimer = new CancellationTokenSource();
-            _ = HideStatusLaterAsync(cts.Token);
-        }
-    }
-
-    private const int StatusSeconds = 8;
-
-    private async Task HideStatusLaterAsync(CancellationToken ct)
-    {
-        try
-        {
-            await Task.Delay(TimeSpan.FromSeconds(StatusSeconds), ct);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        if (_disposed)
-            return;
-        await InvokeAsync(() =>
-        {
-            _statusMessage = null;
-            StateHasChanged();
-        });
-    }
-    private string? _deleteProblem;
-
-    // Slide-over drawer state
-    private AppDrawer? _drawer;
-    private DrawerMode _drawerMode;
-    private string _drawerTitle = "";
-    private int _drawerKey;
-    private UniteBehaviourDto? _editingBehaviour;
-    private UniteBehaviourEditRequest? _editForm;
-    private string? _editBodyType;
-
-    // SignalR live updates
-    private HubConnection? _hub;
-    private bool _disposed;
-
-    private bool CanImport => _host is { CanImportModels: true };
-    private bool CanDeleteModels => _host is { CanDeleteModels: true };
-    private bool CanDeleteBrains => CanDeleteModels || (_host is { CanDeleteCloudModels: true });
-    private bool CanPublish => _host is { CanPublish: true };
-    private bool CanExport => _host is { CanExportToRepos: true };
-    private bool CanTrainLaptop => _host is { CanTrainLaptop: true };
-    private List<UniteInventoryItemDto> DeletableUnlinkedBrains =>
-        _unlinked.Where(i => i.Category == UniteInventoryCategories.Brain && i.DeployedTo.Count == 0).ToList();
-    private string DefaultQuickTarget => UniteTrainingDefaults.Target(CanTrainLaptop, _host is { IsArm64: true });
-    private TargetChoice[] AvailableQuickTargets => CanTrainLaptop ? QuickTargets : [QuickTargets[1]];
-
-    private bool CanDeleteModel(UniteInventoryItemDto m) =>
-        m.Id != GlobalBrainStore.DefaultCreature
-        && (CanDeleteModels || (_host is { CanDeleteCloudModels: true } h && h.CloudModels.Contains(m.Id)));
-
-    private void OnHostLoaded(GlobalHostCapabilitiesDto host) => _host = host;
-
-    protected override async Task OnInitializedAsync()
-    {
-        Autopilot.Changed += OnAutopilotChanged;
-        Autopilot.InventoryChanged += OnAutopilotInventoryChanged;
-        await LoadAsync();
-        await StartSignalRAsync();
-    }
-
-    protected override void OnParametersSet() => ApplyQuery();
-
-    private void OnAutopilotChanged() => _ = InvokeAsync(StateHasChanged);
-
-    private void OnAutopilotInventoryChanged() => _ = InvokeAsync(async () =>
-    {
-        if (_disposed)
-            return;
-        Api.InvalidateGlobal();
-        await LoadAsync();
-        StateHasChanged();
-    });
-
-    /// <summary>
-    /// Opens the behaviour the address names. Only when it is not the open one already: the page writes the address
-    /// itself on every selection (<see cref="SyncUrl"/>), and that must not come back as a second selection.
-    /// </summary>
-    private void ApplyQuery()
-    {
-        if (_data is null || string.IsNullOrWhiteSpace(BehaviourQuery))
-            return;
-        if ((_selectedItem is { } open && string.Equals(open.BehaviourId, BehaviourQuery, StringComparison.Ordinal))
-            || (_watchItem is { } watching && string.Equals(watching.BehaviourId, BehaviourQuery, StringComparison.Ordinal)))
-            return;
-        var row = _data.Items.FirstOrDefault(i => i.Category == UniteInventoryCategories.Behaviour
-            && string.Equals(i.Id, BehaviourQuery, StringComparison.Ordinal));
-        if (row is null)
-            return;
-        _expandedModels.Add(row.ModelId);
-        var tab = UniteStages.IsKnown(TabQuery) ? TabQuery! : UniteStages.Next(row);
-        var corner = string.IsNullOrWhiteSpace(CornerQuery) ? null : CornerQuery;
-        if (tab == UniteStages.Test)
-        {
-            _ = OpenWatchModalAsync(row, corner);
-            return;
-        }
-        _selectedItem = row;
-        _inspectorTab = tab;
-        _selectedCorner = corner;
-    }
-
-    /// <summary>Writes what is open into the address (replacing the entry: no history step per click).</summary>
-    private void SyncUrl()
-    {
-        var sel = _watchItem ?? _selectedItem;
-        var tab = _watchItem is not null ? UniteStages.Test : _inspectorTab;
-        var corner = _watchItem is not null ? _watchCorner : _selectedCorner;
-        var url = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
-        {
-            ["model"] = sel is { ModelId.Length: > 0 } ? sel.ModelId : null,
-            ["behaviour"] = sel is { BehaviourId.Length: > 0 } ? sel.BehaviourId : null,
-            ["tab"] = sel is null ? null : tab,
-            ["corner"] = sel is null || string.IsNullOrWhiteSpace(corner) ? null : corner,
-        });
-        if (!string.Equals(url, Nav.Uri, StringComparison.Ordinal))
-            Nav.NavigateTo(url, replace: true);
-    }
-
-    private async Task StartSignalRAsync()
-    {
-        try
-        {
-            _hub = new HubConnectionBuilder()
-                .WithUrl(Nav.ToAbsoluteUri("/hubs/refresh"))
-                .WithAutomaticReconnect()
-                .Build();
-            _hub.On<object>("TrainingUpdated", _ => InvokeAsync(async () =>
-            {
-                if (!_disposed)
-                    await LoadAsync();
-            }));
-            await _hub.StartAsync();
-        }
-        catch (Exception)
-        {
-            // Non-fatal: manual Refresh still works.
-        }
-    }
-
-    private async Task LoadAsync()
-    {
-        _loading = true;
-        _error = null;
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var invTask = Api.GetGlobalInventoryAsync(cts.Token);
-            var galTask = Api.GetGlobalUniteGalleryAsync(cts.Token);
-            var behTask = Api.GetGlobalBehavioursAsync(cts.Token);
-            var uniteTask = Api.GetGlobalUniteAsync(cts.Token);
-            var resultsTask = Api.GetResultsAsync(cts.Token);
-
-            _data = await invTask;
-            _gallery = await galTask;
-            _behavioursList = await behTask;
-            _unite = await uniteTask;
-            _resultsData = await resultsTask;
-            if (_resultsData is { Targets.Count: > 0 } res)
-                _exportRepos = [.. res.Targets.Select(t => t.Repo)];
-
-            RebuildTree();
-        }
-        catch (Exception ex)
-        {
-            _error = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
-
-    private void SetFilter(string key)
-    {
-        _filter = key;
-        RebuildTree();
-    }
-
-    private void ToggleExpand(string modelId)
-    {
-        if (!_expandedModels.Add(modelId))
-            _expandedModels.Remove(modelId);
-    }
-
-    private void RebuildTree()
-    {
-        if (_data is null)
-        {
-            _groups = [];
-            _unlinked = [];
-            _matchedChildren = 0;
-            return;
-        }
-
-        var term = (_search ?? "").Trim();
-        bool MatchesSearch(UniteInventoryItemDto i) =>
-            term.Length == 0
-            || i.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || i.Id.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || i.ModelId.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || i.CategoryLabel.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || i.Status.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || i.Where.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || i.Details.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || i.DeployedTo.Any(a => a.Contains(term, StringComparison.OrdinalIgnoreCase));
-
-        bool MatchesFilter(UniteInventoryItemDto i) => _filter switch
-        {
-            "all" => true,
-            "deployed" => i.DeployedTo.Count > 0,
-            "unused" => (i.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject or UniteInventoryCategories.Brain) && i.DeployedTo.Count == 0,
-            _ => string.Equals(i.Category, _filter, StringComparison.Ordinal),
-        };
-
-        var modelItems = _data.Items
-            .Where(i => i.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject)
-            .ToList();
-        var modelIds = modelItems.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
-
-        var childItems = _data.Items
-            .Where(i => i.Category is not (UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject))
-            .ToList();
-
-        var groups = new List<ModelGroup>();
-        var totalMatchedChildren = 0;
-
-        foreach (var model in modelItems)
-        {
-            var allOwn = childItems.Where(c => string.Equals(c.ModelId, model.Id, StringComparison.Ordinal)).ToList();
-            var matchedOwn = allOwn
-                .Where(c => MatchesSearch(c) && (_filter is "all" or UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject || MatchesFilter(c)))
-                .ToList();
-
-            var modelDirectMatch = MatchesSearch(model) && MatchesFilter(model);
-            var includeGroup = _filter switch
-            {
-                "all" => term.Length == 0 || modelDirectMatch || matchedOwn.Count > 0,
-                UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject => modelDirectMatch,
-                _ => modelDirectMatch || matchedOwn.Count > 0,
-            };
-
-            if (!includeGroup)
-                continue;
-
-            var shownChildren = OrderModelChildren(_filter is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject
-                ? allOwn
-                : matchedOwn);
-
-            totalMatchedChildren += shownChildren.Count;
-            groups.Add(new ModelGroup(
-                model,
-                shownChildren,
-                allOwn.Count(c => c.Category == UniteInventoryCategories.Behaviour),
-                allOwn.Count(c => c.Category == UniteInventoryCategories.Training),
-                allOwn.Count(c => c.Category == UniteInventoryCategories.Brain)));
-        }
-
-        _groups = groups;
-        _matchedChildren = totalMatchedChildren;
-        _unlinked = childItems
-            .Where(c => string.IsNullOrWhiteSpace(c.ModelId) || !modelIds.Contains(c.ModelId))
-            .Where(c => MatchesSearch(c) && MatchesFilter(c))
-            .ToList();
-
-        if (!_initialExpandDone && _groups.Count > 0)
-        {
-            _initialExpandDone = true;
-            foreach (var g in _groups.Take(3))
-                _expandedModels.Add(g.Model.Id);
-            var preferred = !string.IsNullOrWhiteSpace(ModelQuery)
-                ? _groups.FirstOrDefault(g => string.Equals(g.Model.Id, ModelQuery, StringComparison.Ordinal))?.Model
-                : null;
-            if (preferred is not null)
-                _expandedModels.Add(preferred.Id);
-            ApplyQuery();
-        }
-        else if (_selectedItem is not null)
-        {
-            var refreshed = _data.Items.FirstOrDefault(i => i.Category == _selectedItem.Category && i.Id == _selectedItem.Id);
-            _selectedItem = refreshed;
-        }
-        if (_watchItem is not null)
-        {
-            var refreshedWatch = _data.Items.FirstOrDefault(i => i.Category == _watchItem.Category && i.Id == _watchItem.Id);
-            _watchItem = refreshedWatch;
-            if (_watchItem is null)
-                _watchModal?.Close();
-        }
-    }
-
-    private void CloseInspector()
-    {
-        _selectedItem = null;
-        _selectedCorner = null;
-        SyncUrl();
-    }
-
-    private async Task OpenWatchModalAsync(UniteInventoryItemDto item, string? corner = null)
-    {
-        _watchItem = item;
-        _watchCorner = corner;
-        _watchKey++;
-        SyncUrl();
-        StateHasChanged();
-        if (_watchModal is not null)
-            await _watchModal.OpenAsync(WatchModalTitle);
-    }
-
-    private void OnWatchModalClosed()
-    {
-        _watchItem = null;
-        _watchCorner = null;
-        SyncUrl();
-    }
-
-    private void SetWatchCorner(string? corner)
-    {
-        _watchCorner = corner;
-        SyncUrl();
-    }
-
-    private void OpenStageFromWatchModal(string stage)
-    {
-        var item = _watchItem;
-        _watchModal?.Close();
-        if (item is null)
-            return;
-        _selectedItem = item;
-        _inspectorTab = stage;
-        _selectedCorner = null;
-        SyncUrl();
-    }
-
-    private void SelectItem(UniteInventoryItemDto item, string tab)
-    {
-        if (tab == UniteStages.Test)
-        {
-            _ = OpenWatchModalAsync(item);
-            return;
-        }
-        _selectedItem = item;
-        _inspectorTab = tab;
-        _selectedCorner = null;
-        SyncUrl();
-    }
-
-    private void SelectCornerIn3D(UniteInventoryItemDto item, string corner) =>
-        _ = OpenWatchModalAsync(item, corner);
-
-    private void SetInspectorTab(string tab)
-    {
-        if (tab == UniteStages.Test && _selectedItem is not null)
-        {
-            _ = OpenWatchModalAsync(_selectedItem, _selectedCorner);
-            return;
-        }
-        _inspectorTab = tab;
-        SyncUrl();
-    }
-
-    private void SetCorner(string? corner)
-    {
-        _selectedCorner = corner;
-        SyncUrl();
-    }
-
-    /// <summary>Selects a behaviour's own row. False when it is not in the list (deleted, or filtered out of the data).</summary>
-    private bool OpenBehaviour(string behaviourId, string tab, string? corner = null)
-    {
-        var row = _data?.Items.FirstOrDefault(i => i.Category == UniteInventoryCategories.Behaviour
-            && string.Equals(i.Id, behaviourId, StringComparison.Ordinal));
-        if (row is null)
-            return false;
-        _expandedModels.Add(row.ModelId);
-        if (tab == UniteStages.Test)
-        {
-            _ = OpenWatchModalAsync(row, corner);
-            return true;
-        }
-        _selectedItem = row;
-        _inspectorTab = tab;
-        _selectedCorner = corner;
-        SyncUrl();
-        return true;
-    }
-
-    private void OpenAutopilotBehaviour(string behaviourId) => OpenBehaviour(behaviourId, UniteStages.Train);
-
-    private void WatchAutopilotFailure(string? condition) => OpenBehaviour(Autopilot.BehaviourId, UniteStages.Test, condition);
-
-    /// <summary>"Watch 3D" on a version in the training panel: that brain's own row in the centered Watch 3D modal.</summary>
-    private void WatchBrain(string policySha256)
-    {
-        var rows = _data?.Items
-            .Where(i => string.Equals(i.PolicySha256, policySha256, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
-        var row = rows.FirstOrDefault(i => i.Category == UniteInventoryCategories.Brain)
-            ?? rows.FirstOrDefault(i => i.Category == UniteInventoryCategories.Training)
-            ?? rows.FirstOrDefault();
-        if (row is null)
-        {
-            StatusMessage = "That brain is not in the list any more. Refresh and try again.";
-            return;
-        }
-        _expandedModels.Add(row.ModelId);
-        _ = OpenWatchModalAsync(row);
-    }
-
-    private void OnChildRowClick(UniteInventoryItemDto? item)
-    {
-        if (item is null)
-            return;
-        SelectItem(item, NextStepFor(item).Tab);
-    }
-
-    private void OnChildRowRender(RowRenderEventArgs<UniteInventoryItemDto> args)
-    {
-        if (_selectedItem is not null && args.Data is { } row && _selectedItem.Category == row.Category && _selectedItem.Id == row.Id)
-            args.Attributes["class"] = "is-selected-row";
-    }
-
-    // #1 Context-aware single next-step button per row
-    private static NextStep NextStepFor(UniteInventoryItemDto item)
-    {
-        if (item.Category == UniteInventoryCategories.Behaviour)
-        {
-            if (item.Status.StartsWith("Training", StringComparison.OrdinalIgnoreCase))
-                return new("Live", "speed", ButtonStyle.Info, UniteStages.Train);
-            if (!string.IsNullOrWhiteSpace(item.PolicySha256))
-                return new("Watch 3D", "visibility", ButtonStyle.Secondary, UniteStages.Test);
-            return new("Train", "speed", ButtonStyle.Primary, UniteStages.Train);
-        }
-        if (item.Category == UniteInventoryCategories.Training)
-        {
-            if (item.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase))
-                return new("Live", "speed", ButtonStyle.Info, UniteStages.Train);
-            if (!string.IsNullOrWhiteSpace(item.PolicySha256))
-                return new("Watch 3D", "visibility", ButtonStyle.Secondary, UniteStages.Test);
-            return new("Train", "speed", ButtonStyle.Light, UniteStages.Train);
-        }
-        if (item.Category == UniteInventoryCategories.Brain)
-        {
-            return new("Watch 3D", "visibility", ButtonStyle.Secondary, UniteStages.Test);
-        }
-        return new("Inspect", "visibility", ButtonStyle.Light, UniteStages.Describe);
-    }
-
-    // #4 Quick Create & Train inline per model
-    private string GetQuickPrompt(string modelId) => _quickPrompts.TryGetValue(modelId, out var p) ? p : "";
-    private void SetQuickPrompt(string modelId, string? val) => _quickPrompts[modelId] = val ?? "";
-    private string GetQuickTarget(string modelId) =>
-        _quickTargets.TryGetValue(modelId, out var t) && (CanTrainLaptop || t != TrainingTargets.Laptop) ? t : DefaultQuickTarget;
-    private void SetQuickTarget(string modelId, string? val) => _quickTargets[modelId] = string.IsNullOrWhiteSpace(val) ? DefaultQuickTarget : val;
-
-    private async Task QuickCreateAndTrainAsync(string modelId)
-    {
-        var prompt = GetQuickPrompt(modelId).Trim();
-        if (prompt.Length == 0)
-            return;
-
-        _quickBusyModel = modelId;
-        StatusMessage = null;
-        _modelProblem = null;
-        try
-        {
-            var title = prompt.Length <= 48 ? prompt : prompt[..48].Trim();
-            var target = GetQuickTarget(modelId);
-            var bodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
-            var inferred = BehaviourSkills.Infer(prompt, bodyType, _behavioursList?.Skills);
-            var skillId = inferred ?? BehaviourSkills.NewSkillId(title);
-            var req = new UniteBehaviourEditRequest
-            {
-                Id = BehaviourSkills.MakeId(modelId, title),
-                Creature = modelId,
-                Title = title,
-                Requirements = prompt,
-                Skill = skillId,
-                Importance = 5,
-            };
-            var (saved, problem) = await Api.SaveBehaviourAsync(req, isNew: true);
-            if (problem is not null || saved is null)
-            {
-                _modelProblem = (modelId, problem ?? "The behaviour could not be created.");
-                return;
-            }
-
-            if (BehaviourSkills.NeedsCode(saved.Skill) && _behavioursList?.CanGenerateSkills == true)
-            {
-                var gen = await Api.GenerateBehaviourSkillAsync(saved.Id);
-                if (!gen.Ok)
-                {
-                    _modelProblem = (modelId, $"Created '{saved.Title}', but AI could not write its reward: {gen.Message} Open the behaviour and use Edit to try again.");
-                    Api.InvalidateGlobal();
-                    await LoadAsync();
-                    return;
-                }
-            }
-
-            var train = await Api.TrainBehaviourAsync(saved.Id, new BehaviourTrainRequest
-            {
-                Target = target,
-                Pipeline = target == TrainingTargets.Laptop,
-            });
-            _quickPrompts[modelId] = "";
-            Api.InvalidateGlobal();
-            await LoadAsync();
-            OpenBehaviour(saved.Id, UniteStages.Train);
-            if (train.Ok)
-                StatusMessage = $"Created '{saved.Title}' and started training on {TrainingTargets.Label(target)}.";
-            else
-                _modelProblem = (modelId, $"Created '{saved.Title}', but training did not start: {UniteAutopilot.FirstLine(train.Output)} Start it from 2. Train.");
-        }
-        catch (Exception ex)
-        {
-            _modelProblem = (modelId, FriendlyError.Describe(ex));
-        }
-        finally
-        {
-            _quickBusyModel = null;
-        }
-    }
-
-    private async Task StopRunAsync(string behaviourId)
-    {
-        _deleting = true;
-        _deleteProblem = null;
-        try
-        {
-            var resp = await Api.StopBehaviourAsync(behaviourId);
-            if (resp.Ok)
-                StatusMessage = resp.Output;
-            else
-                _deleteProblem = resp.Output;
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            _deleteProblem = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _deleting = false;
-        }
-    }
-
-    private async Task OpenAddModelDrawerAsync()
-    {
-        _drawerMode = DrawerMode.AddModel;
-        _drawerTitle = "Add a model";
-        _drawerKey++;
-        if (_drawer is not null)
-            await _drawer.OpenAsync();
-    }
-
-    private async Task OpenAddBehaviourDrawerAsync(string modelId)
-    {
-        _editingBehaviour = null;
-        _editForm = new UniteBehaviourEditRequest
-        {
-            Creature = modelId,
-            Skill = "",
-            Importance = 5,
-        };
-        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
-        _drawerMode = DrawerMode.EditBehaviour;
-        _drawerTitle = $"Add behaviour · {UniteStepper.ModelName(modelId)}";
-        _drawerKey++;
-        if (_drawer is not null)
-            await _drawer.OpenAsync();
-    }
-
-    private async Task OpenEditBehaviourDrawerAsync(string behaviourId)
-    {
-        var existing = _behavioursList?.Behaviours.FirstOrDefault(b => b.Id == behaviourId);
-        if (existing is null)
-            return;
-        _editingBehaviour = existing;
-        _editForm = new UniteBehaviourEditRequest
-        {
-            Id = existing.Id,
-            Title = existing.Title,
-            Creature = string.IsNullOrWhiteSpace(existing.Creature) ? GlobalBrainStore.DefaultCreature : existing.Creature,
-            Skill = existing.Skill,
-            Requirements = existing.Requirements,
-            Importance = existing.Importance,
-        };
-        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == _editForm.Creature)?.Kind;
-        _drawerMode = DrawerMode.EditBehaviour;
-        _drawerTitle = $"Edit {existing.Title}";
-        _drawerKey++;
-        if (_drawer is not null)
-            await _drawer.OpenAsync();
-    }
-
-    private void CloseDrawer()
-    {
-        Dialogs.CloseSide();
-        _drawerMode = DrawerMode.None;
-    }
-
-    /// <summary>The drawer closed (its own close button, Escape, or <see cref="CloseDrawer"/>).</summary>
-    private void OnDrawerClosed()
-    {
-        _drawerMode = DrawerMode.None;
-        // The drawer's panel followed the build; it is gone now, so the page follows it to the end.
-        if (_pendingBuild is { } build)
-        {
-            _pendingBuild = null;
-            StatusMessage = $"Still building {UniteStepper.ModelName(build.ModelId)}. It appears in the list when it is ready.";
-            _ = FollowBuildAsync(build.JobId, build.ModelId);
-        }
-    }
-
-    private void OnModelBuildStarted((string JobId, string ModelId) build) => _pendingBuild = build;
-
-    private async Task FollowBuildAsync(string jobId, string modelId)
-    {
-        try
-        {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
-            // 40 minutes: longer than any build; a job the server forgot ends the loop too.
-            for (var i = 0; i < 800 && !_disposed && await timer.WaitForNextTickAsync(); i++)
-            {
-                ModelImportJobDto? job;
-                try
-                {
-                    job = await Api.GetModelImportAsync(jobId);
-                }
-                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
-                {
-                    continue;
-                }
-                if (job is { State: ModelImportStates.Running })
-                    continue;
-                if (_disposed)
-                    return;
-                // A failed build left no model, so no card: this one shows under the header.
-                if (job is { State: ModelImportStates.Done })
-                    await OnModelImportedAsync(modelId);
-                else
-                    _deleteProblem = $"Building {UniteStepper.ModelName(modelId)} failed: {job?.Error ?? "the build was lost."} Use Add model to try again.";
-                await InvokeAsync(StateHasChanged);
-                return;
-            }
-        }
-        catch (ObjectDisposedException)
-        {
-            // The page went away mid-wait.
-        }
-    }
-
-    /// <summary>A model finished building. The drawer stays open: it shows the result and offers "Add a behaviour".</summary>
-    private async Task OnModelImportedAsync(string modelId)
-    {
-        _pendingBuild = null;
-        _expandedModels.Add(modelId);
-        StatusMessage = $"Added model {UniteStepper.ModelName(modelId)}.";
-        Api.InvalidateGlobal();
-        await LoadAsync();
-    }
-
-    private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)
-    {
-        CloseDrawer();
-        var modelId = string.IsNullOrWhiteSpace(saved.Behaviour.Creature) ? GlobalBrainStore.DefaultCreature : saved.Behaviour.Creature;
-        _expandedModels.Add(modelId);
-        StatusMessage = string.IsNullOrWhiteSpace(saved.Note) ? $"Saved {saved.Behaviour.Title}." : $"Saved {saved.Behaviour.Title}. {saved.Note}";
-        Api.InvalidateGlobal();
-        await LoadAsync();
-        OpenBehaviour(saved.Behaviour.Id, UniteStages.Train);
-    }
-
-    private async Task OnBehaviourRemovedAsync(string message)
-    {
-        CloseDrawer();
-        StatusMessage = message;
-        Api.InvalidateGlobal();
-        await LoadAsync();
-    }
-
-    /// <summary>
-    /// A brain was marked Complete. The row stays the one the owner was on (it carries the Complete brain now) and
-    /// 4. Ship opens there; the result line travels with it.
-    /// </summary>
-    private async Task OnBrainPublishedAsync(string policySha256)
-    {
-        var behaviourId = _watchItem?.BehaviourId ?? _selectedItem?.BehaviourId;
-        _watchModal?.Close();
-        Api.InvalidateGlobal();
-        await LoadAsync();
-        if (_selectedItem is not null && (string.IsNullOrWhiteSpace(behaviourId) || string.Equals(_selectedItem.BehaviourId, behaviourId, StringComparison.Ordinal)))
-        {
-            _inspectorTab = UniteStages.Ship;
-            SyncUrl();
-            return;
-        }
-
-        // The row is gone from the new list (a run folded into its version): its behaviour's row, else the brain's own.
-        if (behaviourId is { Length: > 0 } && OpenBehaviour(behaviourId, UniteStages.Ship))
-            return;
-        if (_data?.Items.FirstOrDefault(i => i.Category == UniteInventoryCategories.Brain
-                && string.Equals(i.PolicySha256, policySha256, StringComparison.OrdinalIgnoreCase)) is { } brain)
-        {
-            _expandedModels.Add(brain.ModelId);
-            SelectItem(brain, UniteStages.Ship);
-        }
-    }
-
-    private async Task OnWorkbenchChangedAsync()
-    {
-        Api.InvalidateGlobal();
-        await LoadAsync();
-    }
-
-    private void PromptDeleteBrain(UniteInventoryItemDto brain)
-    {
-        _confirmDeleteAllOrphans = false;
-        _unlinkedProblem = null;
-        _confirmDeleteBrain = brain;
-    }
-
-    private void PromptDeleteAllOrphans()
-    {
-        _unlinkedOpen = true;
-        _confirmDeleteBrain = null;
-        _unlinkedProblem = null;
-        _confirmDeleteAllOrphans = true;
-    }
-
-    private async Task DeleteUnlinkedBrainAsync(UniteInventoryItemDto brain)
-    {
-        var key = !string.IsNullOrWhiteSpace(brain.PolicySha256) ? brain.PolicySha256 : brain.Name;
-        await RunUnlinkedDeleteAsync(() => Api.DeletePublishedBrainAsync(key), $"Deleted brain {brain.Name}");
-    }
-
-    private async Task DeleteAllOrphanBrainsAsync() =>
-        await RunUnlinkedDeleteAsync(() => Api.DeleteOrphanBrainsAsync(), "Deleted brains without a local model");
-
-    private async Task RunUnlinkedDeleteAsync(Func<Task<(TrainingDeleteResultDto? Result, string? Problem)>> delete, string lead)
-    {
-        _deleting = true;
-        StatusMessage = null;
-        _unlinkedProblem = null;
-        try
-        {
-            var (result, problem) = await delete();
-            if (problem is not null)
-            {
-                _unlinkedProblem = problem;
-                return;
-            }
-            _confirmDeleteBrain = null;
-            _confirmDeleteAllOrphans = false;
-            Api.InvalidateGlobal();
-            await LoadAsync();
-            StatusMessage = TrainingDeleteText.Describe(result, lead);
-        }
-        catch (Exception ex)
-        {
-            _unlinkedProblem = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _deleting = false;
-        }
-    }
-
-    private async Task DeleteModelAsync(string modelId, bool force = false) =>
-        await RunDeleteAsync(() => Api.DeleteModelAsync(modelId, force), $"Deleted {UniteStepper.ModelName(modelId)}", modelId);
-
-    private async Task WipeAllAsync() =>
-        await RunDeleteAsync(() => Api.WipeAllAsync(WipeAllRequest.Phrase), "Deleted all non-deployed training, models and brains");
-
-    /// <summary>Runs a delete; a problem shows on the model's card when it is one model's, else under the header.</summary>
-    private async Task RunDeleteAsync(Func<Task<(TrainingDeleteResultDto? Result, string? Problem)>> delete, string lead, string? modelId = null)
-    {
-        void Problem(string text)
-        {
-            if (modelId is null)
-                _deleteProblem = text;
-            else
-                _modelProblem = (modelId, text);
-        }
-
-        _deleting = true;
-        StatusMessage = null;
-        _deleteProblem = null;
-        _modelProblem = null;
-        try
-        {
-            var (result, problem) = await delete();
-            if (problem is not null)
-            {
-                Problem(problem);
-                return;
-            }
-            _confirmDeleteModel = null;
-            _confirmWipe = false;
-            Api.InvalidateGlobal();
-            await LoadAsync();
-            StatusMessage = TrainingDeleteText.Describe(result, lead);
-        }
-        catch (Exception ex)
-        {
-            Problem(FriendlyError.Describe(ex));
-        }
-        finally
-        {
-            _deleting = false;
-        }
-    }
-
-    private string? StillUrl(string modelId)
-    {
-        var stills = _gallery?.Creatures.FirstOrDefault(c => c.Id == modelId);
-        return (stills?.MeshGif ?? stills?.Gif) is { } spin ? GlobalUniteGallery.GalleryUrl(spin) : null;
-    }
-
-    private static List<UniteInventoryItemDto> OrderModelChildren(List<UniteInventoryItemDto> items)
-    {
-        var ordered = new List<UniteInventoryItemDto>(items.Count);
-        var behaviours = items.Where(i => i.Category == UniteInventoryCategories.Behaviour)
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var runsByBehaviour = items.Where(i => i.Category == UniteInventoryCategories.Training && !string.IsNullOrWhiteSpace(i.BehaviourId))
-            .GroupBy(i => i.BehaviourId, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.UpdatedAt).ToList(), StringComparer.Ordinal);
-        var placedRuns = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var b in behaviours)
-        {
-            ordered.Add(b);
-            if (runsByBehaviour.TryGetValue(b.BehaviourId, out var runs))
-            {
-                foreach (var r in runs)
-                {
-                    ordered.Add(r);
-                    placedRuns.Add(r.Id);
-                }
-            }
-        }
-
-        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Training && !placedRuns.Contains(i.Id))
-            .OrderByDescending(i => i.UpdatedAt));
-        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Brain)
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase));
-        ordered.AddRange(items.Where(i => i.Category is not (UniteInventoryCategories.Behaviour or UniteInventoryCategories.Training or UniteInventoryCategories.Brain)));
-        return ordered;
-    }
-
-    private static bool IsNestedRun(UniteInventoryItemDto item, ModelGroup group) =>
-        item.Category == UniteInventoryCategories.Training
-        && !string.IsNullOrWhiteSpace(item.BehaviourId)
-        && group.Children.Any(c => c.Category == UniteInventoryCategories.Behaviour && c.BehaviourId == item.BehaviourId);
-
-    private static string ShortCat(string cat) => cat switch
-    {
-        UniteInventoryCategories.Behaviour => "Behaviour",
-        UniteInventoryCategories.Training => "Run",
-        UniteInventoryCategories.Brain => "Brain",
-        _ => UniteInventoryCategories.Label(cat),
-    };
-
-    private static StatusTone ParseTone(string tone) => tone switch
-    {
-        "good" => StatusTone.Good,
-        "info" => StatusTone.Info,
-        "warn" => StatusTone.Warn,
-        "bad" => StatusTone.Bad,
-        _ => StatusTone.Muted,
-    };
-
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        Autopilot.Changed -= OnAutopilotChanged;
-        Autopilot.InventoryChanged -= OnAutopilotInventoryChanged;
-        _statusTimer?.Cancel();
-        if (_hub is not null)
-        {
-            try { await _hub.DisposeAsync(); } catch { }
-        }
-    }
-}

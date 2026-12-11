@@ -143,92 +143,6 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    // ─── Ship Board ─────────────────────────────────────────────────────────────
-
-    private async Task ShipBoard_EditsAreKeptLocally_CopiedAsJson_AndDiscarded()
-    {
-        var (context, page) = await NewPageAsync();
-        await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
-
-        var app = page.Locator(".rb-app").First;
-        await Assertions.Expect(app).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        var repo = (await app.Locator(".rb-hd strong").InnerTextAsync()).Trim();
-
-        // Each card's checklist opens on its own button (UI audit 2026-12-01); closed cards show none.
-        await Assertions.Expect(page.Locator(".rb-ck")).ToHaveCountAsync(0);
-        await app.Locator(".rb-open").ClickAsync();
-
-        // unknown → yes → no → unknown → yes, with the keyboard as well as the mouse.
-        var item = app.Locator(".rb-ck").First;
-        await item.ClickAsync();
-        await Assertions.Expect(item).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex(": yes\\."));
-        await item.FocusAsync();
-        await page.Keyboard.PressAsync("Enter");
-        await Assertions.Expect(item).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex(": no\\."));
-        await item.ClickAsync();
-        await Assertions.Expect(item).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex(": not answered\\."));
-        await item.ClickAsync();
-        await Assertions.Expect(page.GetByText("unsaved changes")).ToBeVisibleAsync();
-
-        // Local edits survive a reload, as on the old page.
-        await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.GetByText("unsaved changes")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        var cardAgain = page.Locator(".rb-app").Filter(new() { HasText = repo }).First;
-        await cardAgain.Locator(".rb-open").ClickAsync();
-        await Assertions.Expect(cardAgain.Locator(".rb-ck").First).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex(": yes\\."));
-
-        // The local helper is retired: the board is saved by copying readiness.json into the repo, never pushed from here.
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Save to config" })).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Push to the live site" })).ToHaveCountAsync(0);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Copy JSON" }).ClickAsync();
-        await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("readiness.json");
-        await CaptureAsync(page, "global-readiness-desktop.png");
-
-        await page.GetByRole(AriaRole.Button, new() { Name = "Discard my edits" }).ClickAsync();
-        await Assertions.Expect(page.GetByText("unsaved changes")).ToHaveCountAsync(0);
-        await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator(".rb-app").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.GetByText("unsaved changes")).ToHaveCountAsync(0);
-        await context.CloseAsync();
-    }
-
-    private async Task ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed()
-    {
-        var (context, page) = await NewPageAsync(helperConnected: false);
-        await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
-
-        var app = page.Locator(".rb-app").First;
-        await Assertions.Expect(app).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        var repo = (await app.Locator(".rb-hd strong").InnerTextAsync()).Trim();
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Save to config" })).ToHaveCountAsync(0);
-
-        await app.Locator(".rb-open").ClickAsync();
-        await RadzenUi.PickAsync(page, app.Locator(".rb-select"), "Shipped");
-        var shipped = page.GetByRole(AriaRole.Region, new() { Name = "Shipped" });
-        await Assertions.Expect(shipped.Locator(".rb-app").Filter(new() { HasText = repo })).ToHaveCountAsync(1);
-        await Assertions.Expect(page.Locator(".rb-closest li").First).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator(".rb-closest")).Not.ToContainTextAsync(repo + " ");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Discard my edits" }).ClickAsync();
-        await Assertions.Expect(page.GetByText("unsaved changes")).ToHaveCountAsync(0);
-        await context.CloseAsync();
-    }
-
-    private async Task ShipBoard_OnAPhone_TheColumnsStack_AndNothingScrollsSideways()
-    {
-        var (context, page) = await NewPageAsync(helperConnected: false, width: 390, height: 844, isMobile: true);
-        await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
-
-        await Assertions.Expect(page.Locator(".rb-app").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1);
-        // On a phone the five stage columns stack in one column, so the board never scrolls sideways either.
-        var inner = await page.Locator(".rb-board").EvaluateAsync<int>("b => b.scrollWidth - b.clientWidth");
-        inner.Should().BeLessThanOrEqualTo(1, "the stage columns stack on a phone");
-        var columnLefts = await page.Locator(".rb-col").EvaluateAllAsync<double[]>("cols => cols.map(c => Math.round(c.getBoundingClientRect().left))");
-        columnLefts.Distinct().Should().ContainSingle("every stage column starts at the same left edge when stacked");
-        await CaptureAsync(page, "global-readiness-mobile.png");
-        await context.CloseAsync();
-    }
-
     [LiveAppFact]
     public async Task GlobalStationUiTestsC_Group01()
     {
@@ -238,15 +152,5 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         _actions.Clear();
         _imageRequests.Clear();
         await Step.RunAsync("Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder", () => Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder());
-    }
-
-    [LiveAppFact]
-    public async Task GlobalStationUiTestsC_Group02()
-    {
-        await Step.RunAsync("ShipBoard_EditsAreKeptLocally_CopiedAsJson_AndDiscarded", () => ShipBoard_EditsAreKeptLocally_CopiedAsJson_AndDiscarded());
-        _actions.Clear();
-        _imageRequests.Clear();
-        await Step.RunAsync("ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed", () => ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed());
-        await Step.RunAsync("ShipBoard_OnAPhone_TheColumnsStack_AndNothingScrollsSideways", () => ShipBoard_OnAPhone_TheColumnsStack_AndNothingScrollsSideways());
     }
 }

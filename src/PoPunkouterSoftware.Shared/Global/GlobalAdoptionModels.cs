@@ -17,7 +17,7 @@ public sealed class GlobalAdoptionDto
 
     public GlobalAdoptionSummaryDto Summary { get; set; } = new();
 
-    /// <summary>One row per Po repo: native first, then adopting, consumer only, not started, no RL.</summary>
+    /// <summary>One row per Po repo: native first, then adopting, not started, out of scope, no RL.</summary>
     public List<GlobalAdoptionRepoDto> Repos { get; set; } = [];
 }
 
@@ -31,15 +31,16 @@ public sealed class GlobalAdoptionCheckInfoDto
 
 public sealed class GlobalAdoptionSummaryDto
 {
-    /// <summary>Repos that train or load RL (every class but "no RL").</summary>
+    /// <summary>UNITE-scoped repos (Unreal apps and PoRobotTrain; excludes out-of-scope Unity/other apps and no RL).</summary>
     public int RlRepos { get; set; }
 
-    /// <summary>UNITE native repos plus consumer-only repos whose consumer checks all pass.</summary>
+    /// <summary>UNITE native repos.</summary>
     public int OnUnite { get; set; }
 
     public int UniteNative { get; set; }
     public int Adopting { get; set; }
     public int ConsumerOnly { get; set; }
+    public int OutOfScope { get; set; }
     public int NotStarted { get; set; }
     public int NoRl { get; set; }
 }
@@ -74,7 +75,7 @@ public sealed class GlobalAdoptionCheckDto
     public string Part { get; set; } = "";
     public string Meaning { get; set; } = "";
 
-    /// <summary>False for checks that do not apply (export guard and R24 line on an ML-Agents repo).</summary>
+    /// <summary>False for checks that do not apply (out-of-scope Unity / non-Unreal repos).</summary>
     public bool Applies { get; set; } = true;
     public bool Ok { get; set; }
 
@@ -92,6 +93,7 @@ public static class GlobalAdoptionClass
     public const string Native = "UNITE native";
     public const string Adopting = "adopting";
     public const string ConsumerOnly = "consumer only";
+    public const string OutOfScope = "out of scope";
     public const string NotStarted = "not started";
     public const string NoRl = "no RL";
 }

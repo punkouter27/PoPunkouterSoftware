@@ -1,5 +1,5 @@
 {
- "_readme": "The Unitree R1 skills to build (hand-edited). build_global_data.py --only brains matches each skill to the brain store (docs/unite/brains.json) and to the run folders in run_globs (UNITE sidecars on this PC), and writes its status (none / dev / release / portable / robot-ready) and next action into App_Data/global/brains.json. importance 1-10. jobs = ids in config/train_jobs.json or scripts/gcp/cloud_jobs.json, or null when no trainer exists yet. skill must equal the sidecar's skill field.",
+ "_readme": "The Unitree R1 skills to build (hand-edited). build_global_data.py --only brains matches each skill to the brain store (docs/unite/brains.json) and to the run folders in run_globs (UNITE sidecars on this PC), and writes its status into App_Data/global/brains.json.",
  "run_globs": [
   "PoPunkouterSoftware/docs/unite/behaviour_runs/*/policy.json",
   "PoPunkouterSoftware/scripts/gcp/runs/*/artifacts/docs/unite/cloud_runs/*/*/policy.json",
@@ -23,7 +23,7 @@
    "title": "Walk",
    "description": "Follow a velocity command (forward, sideways, turn) on the ground, so the physical R1 can leave the stand.",
    "importance": 9,
-   "jobs": null
+   "jobs": ["unite_r1_walk_backstep_cpu"]
   },
   {
    "id": "r1_arm_wave",
@@ -32,7 +32,7 @@
    "title": "Arm wave (gantry)",
    "description": "Raise one arm sideways on the stand, wave twice with the elbow, lower it (UNITE v3.2 gantry posture).",
    "importance": 9,
-   "jobs": ["unite_r1_batch_a_cpu"]
+   "jobs": null
   },
   {
    "id": "r1_leg_swing",
@@ -41,7 +41,7 @@
    "title": "Leg swing (gantry)",
    "description": "Single-axis sweeps of the three hip joints on the stand with feet in the air (UNITE v3.2 gantry posture).",
    "importance": 9,
-   "jobs": ["unite_r1_batch_a_cpu"]
+   "jobs": null
   },
   {
    "id": "r1_supine_leg_cycle",
@@ -50,7 +50,7 @@
    "title": "Supine leg cycle",
    "description": "Lying flat on the back: pedal left leg then right leg against gravity (UNITE v3.2 supine posture).",
    "importance": 8,
-   "jobs": ["unite_r1_batch_b_cpu"]
+   "jobs": null
   }
  ]
 }

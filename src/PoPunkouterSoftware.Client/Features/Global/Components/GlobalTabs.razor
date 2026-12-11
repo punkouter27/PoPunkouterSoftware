@@ -51,14 +51,13 @@ else
 }
 
 @code {
-    /// <summary>The pages beside 0 Home.</summary>
+    /// <summary>The pages beside Home.</summary>
     private static readonly (string Path, string Label, string Title)[] Extras =
     [
         ("/playground", "The Playground", "The 3D park where your Complete brains run together"),
-        (Features.Global.GlobalBrains.BrainsPath, "Brains", "Every trained brain: store, gallery, by repo, speed & cost, history"),
-        ("/global/history", "History", "Every action taken in UNITE, with stats and charts"),
-        ("/global/deployed", "Deployed packages", "Which UNITE packages each app has deployed"),
-        ("/global/contract", "Reference", "The UNITE contract, adoption by repo and the documents"),
+        (Features.Global.GlobalBrains.BrainsPath, "Brains", "Shared brain store, gallery, per-repo status and deployed packages"),
+        ("/global/history", "History", "Training runs, speed, cloud cost and action history"),
+        ("/global/contract", "Reference", "The UNITE contract and adoption by repo"),
     ];
 
     private bool _scrollPending = true;

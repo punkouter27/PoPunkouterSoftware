@@ -485,105 +485,16 @@ a.global-card h3 { color: var(--po-accent); }
 .contract-checks li.fail { color: var(--po-danger); }
 .contract-checks li.at-complete { color: var(--po-text-muted, inherit); }
 
-/* Step 1 · Discover (/global/discover) */
-.discover-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--po-space-3); margin-bottom: var(--po-space-2); }
-.discover-model { min-width: 0; overflow-wrap: anywhere; }
-.discover-model h3 { font-size: var(--po-text-lg); }
-.discover-model .v { font-size: var(--po-text-sm); font-weight: 500; color: var(--po-text-muted); }
-/* the model's turntable (unite_gallery.py): the mesh turning around, starting from the front */
-.discover-model-still { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--po-render-bg); border-radius: var(--po-radius, 8px); margin-bottom: var(--po-space-2); }
-.discover-model-still.is-missing { display: flex; align-items: center; justify-content: center; padding: var(--po-space-2); background: var(--po-surface-2); text-align: center; }
-.discover-badges { display: flex; flex-wrap: wrap; gap: 4px; }
-.discover-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.discover-model.is-picked { border-color: var(--po-accent); box-shadow: inset 0 0 0 1px var(--po-accent); }
-.results-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.discover-actions { margin-top: auto; margin-left: auto; padding-top: var(--po-space-1); display: inline-flex; gap: 6px; }
-.discover-guide { margin: 0 0 var(--po-space-3); font-size: var(--po-text-sm); color: var(--po-text-muted); }
-.discover-guide summary { cursor: pointer; font-weight: 600; color: var(--po-text); }
-.discover-guide ol { margin: var(--po-space-2) 0 0; padding-left: 1.3em; display: grid; gap: 4px; }
-
-/* Step 5 · Results (/global/results) */
-.results-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.results-item[data-tone="good"] { border-left-color: var(--po-success); }
-.results-item[data-tone="info"] { border-left-color: var(--po-info); }
-.results-item[data-tone="warn"] { border-left-color: var(--po-warning); }
-.results-item .meta { overflow-wrap: anywhere; }
-.results-training { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--po-space-2) var(--po-space-4); }
-.results-facts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--po-space-2); margin: 0; }
-.results-facts > div { display: flex; flex-direction: column; min-width: 0; }
-.results-facts dt { font-size: var(--po-text-xs); color: var(--po-text-muted); }
-.results-facts dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-.results-curve { width: 160px; max-width: 100%; height: 40px; color: var(--po-accent); }
-.results-item .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-2); }
-.results-export { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-2) var(--po-space-3); }
 @media (max-width: 640px) {
-    .results-training { grid-template-columns: minmax(0, 1fr); }
-    .results-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .results-curve { width: 100%; }
-}
-.results-target { flex: 0 1 200px; min-width: 0; }
-.results-checks > summary { cursor: pointer; font-size: var(--po-text-sm); }
-.results-foot { margin-top: var(--po-space-4); overflow-wrap: anywhere; }
-
-/* Phones: all six steps fit on one line. Every step but the current one shows only its number (its label stays in
-   the accessibility tree, visually hidden, and in the title), so steps 4-6 are no longer scrolled off the right edge
-   mid-word. The view chips wrap onto a second line rather than hiding past the edge; Contract / More get their own line. */
-@media (max-width: 640px) {
-    .global-steps { flex-basis: 100%; overflow-x: visible; }
-    .global-steps ol { justify-content: space-between; }
-    .global-steps li + li::before { padding: 0; }
-    .global-step { padding: 6px 4px; }
-    .global-step:not(.is-active) .global-step__label,
-    .global-step:not(.is-active) .global-step__pick,
-    .global-step .global-step__pc-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-    }
-    .global-step.is-active .global-step__pick { display: none; }
-    /* When on a More / Contract page (no numbered step active), keep Step 1's label visible so the 1..6 trail is self-explanatory. */
-    .global-steps.no-active li:first-child .global-step__label {
-        position: static;
-        width: auto;
-        height: auto;
-        overflow: visible;
-        clip: auto;
-        white-space: nowrap;
-    }
     .global-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-    /* The Unite tabs (The Playground, Brains, Deployed packages, Reference) wrap too: as one unshrinkable row they were
-       ~40px wider than a 390px phone and scrolled every Unite page sideways. */
     .global-extras { margin-left: 0; flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
     .global-views { flex-wrap: wrap; }
-}
-.discover-contract { text-decoration: none; display: inline-flex; }
-
-/* Step 4 · Training status: a run with a brain opens it in the 3D viewer on click (GlobalTrainingProgress). */
-.training-progress-grid .training-row-watchable { cursor: pointer; }
-.training-progress-grid .tp-main { display: block; font-weight: 700; font-size: 1rem; }
-.training-progress-grid .tp-result { display: block; margin-top: 2px; color: var(--po-text-muted); font-size: var(--po-text-xs); }
-
-.training-progress-grid td.tp-detail, .training-progress-grid th.tp-detail { color: var(--po-text-muted); font-size: .85rem; }
-.training-progress-grid .training-row-watchable:hover td { background: var(--po-accent-soft); }
-.tp-mobile-list { display: none; }
-.tp-mobile-card { display: flex; flex-direction: column; gap: 6px; }
-.tp-mobile-card[data-tone="good"] { border-left-color: var(--po-success); }
-.tp-mobile-card[data-tone="info"] { border-left-color: var(--po-info); }
-.tp-mobile-card[data-tone="warn"] { border-left-color: var(--po-warning); }
-.tp-mobile-card[data-tone="bad"] { border-left-color: var(--po-danger); }
-@media (max-width: 768px) {
-    .tp-mobile-list { display: flex; }
-    .training-progress-grid { display: none; }
 }
 .training-history { margin-top: var(--po-space-3); padding: var(--po-space-2) var(--po-space-3); background: var(--po-surface); border: 1px solid var(--po-border); border-radius: var(--po-radius); }
 .training-history > summary { cursor: pointer; font-weight: 600; font-size: var(--po-text-md); }
 .training-history[open] > summary { margin-bottom: var(--po-space-2); }
 
 /* Add a model (ModelImportPanel, in UNITE Home's drawer) */
-.discover-models-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--po-space-2); }
 .model-import__file { max-width: 100%; width: fit-content; font: inherit; font-size: var(--po-text-sm); color: var(--po-text-muted); }
 .model-import__file::file-selector-button {
     margin-right: var(--po-space-2);
@@ -697,16 +608,6 @@ a.global-card h3 { color: var(--po-accent); }
 .global-hostbar[open] > summary::after { content: "▴"; }
 .global-hostbar__body { padding-top: 6px; }
 .global-hostbar__body p { margin: 0 0 4px; }
-.global-step__pc-only {
-    font-size: 0.7rem;
-    padding: 1px 6px;
-    border-radius: 999px;
-    border: 1px solid var(--po-border);
-    color: var(--po-text-muted);
-    margin-left: 4px;
-}
-.training-row-local-only { cursor: default; }
-.training-row-local-only td { background: var(--po-surface-2); }
 
 /* Grids that hide secondary columns on a phone say so, once, above the grid (never on wider screens). */
 .global-phone-hint { display: none; }
@@ -723,26 +624,7 @@ a.global-card h3 { color: var(--po-accent); }
     .global-datagrid .is-desktop-only { display: none; }
 }
 
-/* Step 6: the acceptance check of an exported brain (accept_app.py): verdict, checks and the filmed rollout */
-.global-page .accept-panel { margin-top: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--po-border); border-left: 4px solid var(--po-success); border-radius: 10px; background: var(--po-surface); }
-.global-page .accept-panel[data-tone="bad"] { border-left-color: var(--po-danger); }
-.global-page .accept-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.6rem; }
-.global-page .accept-body { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
-.global-page .accept-clip { width: 320px; max-width: 100%; border-radius: 8px; border: 1px solid var(--po-border); }
-.global-page .accept-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; flex: 1 1 320px; font-size: 0.9rem; }
-.global-page .accept-checks li { color: var(--po-text-muted); }
-.global-page .accept-checks li b { color: var(--po-success); margin-right: 0.35rem; }
-.global-page .accept-checks li[data-ok="false"] b { color: var(--po-danger); }
-
-/* Step 4: Re-check every brain (recheck_brains.py) */
-.global-page .recheck-panel { margin-top: 1.5rem; padding: 0.9rem 1.1rem; border: 1px solid var(--po-border); border-radius: 10px; background: var(--po-surface); display: grid; gap: 0.5rem; }
-.global-page .recheck-panel p { margin: 0; }
-.global-page .recheck-changes { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--po-text-muted); }
-.global-page .training-rounds { margin: 0.25rem 0; }
-
-/* Step 1 · Delete model / Delete ALL (2026-12-08) */
+/* Delete model / Delete ALL confirmation */
 .discover-delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-1); margin-top: var(--po-space-1); padding: var(--po-space-1); border: 1px solid var(--po-danger); border-radius: 6px; }
 .discover-delete-confirm p { flex-basis: 100%; margin: 0; }
-.discover-danger { margin-top: var(--po-space-3, 24px); padding-top: var(--po-space-2, 16px); border-top: 1px solid var(--po-danger); }
-.discover-danger h2 { color: var(--po-danger); }
 .discover-delete-done { margin: var(--po-space-1) 0; }

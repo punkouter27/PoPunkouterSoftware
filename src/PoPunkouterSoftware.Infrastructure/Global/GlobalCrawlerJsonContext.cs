@@ -22,6 +22,5 @@ namespace PoPunkouterSoftware.Infrastructure;
 [JsonSerializable(typeof(GlobalAdoptionDto))]
 [JsonSerializable(typeof(GlobalBenchmarkRunDto))]
 [JsonSerializable(typeof(Dictionary<string, GlobalRlRepoFactDto>))]
-[JsonSerializable(typeof(GlobalTimelineEntryDto))]
 [JsonSerializable(typeof(GlobalRlTimelineEntryDto))]
 public sealed partial class GlobalCrawlerJsonContext : JsonSerializerContext;

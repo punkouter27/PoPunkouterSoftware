@@ -64,12 +64,12 @@ public partial class SourceConventionsTests
     [GeneratedRegex(@"<(button|input|select|textarea)\b", RegexOptions.IgnoreCase)]
     private static partial Regex RawHtmlControl();
 
-    [GeneratedRegex(@"<Radzen(Button|DropDown|TextBox)\b(?:[^>]|=>)*?\sAriaLabel=", RegexOptions.Singleline)]
+    [GeneratedRegex(@"<Radzen(Button|DropDown|TextBox|TextArea|Slider)\b(?:[^>]|=>)*?\sAriaLabel=", RegexOptions.Singleline)]
     private static partial Regex IgnoredAriaParameter();
 
     [GeneratedRegex(@"^@page\s+""([^""]+)""", RegexOptions.Multiline)]
     private static partial Regex PageDirective();
 
-    [GeneratedRegex(@"<Radzen(CheckBox|ProgressBar)\b[^>]*\saria-label=", RegexOptions.Singleline)]
+    [GeneratedRegex(@"<Radzen(CheckBox|ProgressBar|Numeric|DataGrid)\b[^>]*\saria-label=", RegexOptions.Singleline)]
     private static partial Regex DroppedAria();
 }

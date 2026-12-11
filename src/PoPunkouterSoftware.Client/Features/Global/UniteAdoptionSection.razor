@@ -22,8 +22,9 @@
         </p>
         <p class="global-note">
             The checks are RULES.md section 5 (Parts 1–5) and section 8, read from each repo's tracked files. Open
-            "Evidence" (or hover a badge on desktop) to see the file found. ML-Agents repos are consumers only: they are judged on the lock, the loader, the refusal and
-            the registry.
+            "Evidence" (or hover a badge on desktop) to see the file found. UNITE applies only to Unreal apps and
+            PoRobotTrain; Unity apps (such as PoSumo, PoFootball, PoSoccer) and other Po apps keep their own training
+            and are out of scope.
         </p>
         <ul class="global-list adopt-list" aria-label="UNITE adoption per RL repo">
             @foreach (var repo in GlobalAdoptionView.RlRepos(_adoption))
@@ -69,22 +70,16 @@
                 </li>
             }
         </ul>
+        @if (GlobalAdoptionView.OutOfScopeNames(_adoption) is { Count: > 0 } outOfScope)
+        {
+            <p class="global-note">Out of UNITE scope — Unity / other apps (not counted): @string.Join(", ", outOfScope).</p>
+        }
         @if (GlobalAdoptionView.NoRlNames(_adoption) is { Count: > 0 } noRl)
         {
             <p class="global-note">No RL (not counted): @string.Join(", ", noRl).</p>
         }
     }
 </section>
-
-<details>
-    <summary>Documents (@Unite.Documents.Count)</summary>
-    <ul class="global-list">
-        @foreach (var document in Unite.Documents)
-        {
-            <li class="global-mono">@document.Path</li>
-        }
-    </ul>
-</details>
 
 @code {
     /// <summary>The UNITE catalogue the Reference page already loaded (its documents list).</summary>

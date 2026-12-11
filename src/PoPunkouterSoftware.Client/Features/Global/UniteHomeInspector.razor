@@ -145,133 +145,11 @@
                 }
             }
 
-            @* ── 3. TEST IN 3D: watch it, fix it, mark it Complete ── *@
-            else if (ActiveTab == UniteStages.Test)
-            {
-                @if (!string.IsNullOrWhiteSpace(PolicySha256))
-                {
-                    <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}:{SelectedCorner}")"
-                                     BehaviourId="@BehaviourId"
-                                     PolicySha256="@PolicySha256"
-                                     CreatureId="@ModelId"
-                                     Corner="@SelectedCorner"
-                                     Title="@Item.Name"
-                                     AutoPlay="true" />
-
-                    @if (Item.Corners.Count > 0)
-                    {
-                        <div class="ui-section">
-                            <span class="global-note"><strong>Test conditions (@Item.Corners.Count(kv => kv.Value)/@Item.Corners.Count passed)</strong> — pick one to watch it:</span>
-                            <div class="ui-chips">
-                                @foreach (var kv in Item.Corners.OrderBy(x => x.Value ? 1 : 0).ThenBy(x => x.Key, StringComparer.Ordinal))
-                                {
-                                    var cKey = kv.Key;
-                                    <FilterChip On="@(string.Equals(SelectedCorner, cKey, StringComparison.Ordinal))"
-                                                Click="@(() => OnSelectCorner.InvokeAsync(cKey))">
-                                        @(kv.Value ? "✓" : "✕") @GlobalBrainStore.CornerLabel(cKey)
-                                    </FilterChip>
-                                }
-                            </div>
-                        </div>
-                    }
-
-                    @* Mark Complete: only while the brain being watched is not the Complete one already. *@
-                    @if (!string.IsNullOrWhiteSpace(BehaviourId))
-                    {
-                        <section class="ui-section" aria-label="Mark Complete">
-                            <h3>Mark Complete</h3>
-                            @if (UniteStages.CurrentIsPublished(Item))
-                            {
-                                <p class="global-note">
-                                    ✓ This brain is Complete: <code>@ShipBrain</code> is in the brain store@(Item.InPlayground ? " and in The Playground" : "").
-                                </p>
-                                <div class="ui-actions">
-                                    <RadzenButton Text="Open 4. Ship" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
-                                                  Click="@(() => SetTab(UniteStages.Ship))" />
-                                </div>
-                            }
-                            else
-                            {
-                                @if (CurrentResult?.Result.MeetsContract == false)
-                                {
-                                    <p class="global-note">A draft: it does not pass every test yet. Marking it Complete saves it so you can try it in The Playground, not for other apps.</p>
-                                }
-                                else
-                                {
-                                    <p class="global-note">Saves this brain to the brain store and adds it to The Playground. From there it can be copied to apps.</p>
-                                }
-                                <div class="ui-actions">
-                                    <RadzenButton Text="Mark Complete" Icon="check_circle" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
-                                                  Click="CompleteSelectedAsync" Disabled="@(_busy || !CanPublish)"
-                                                  IsBusy="@(_busy && _busyKind == "complete")" BusyText="Saving…" />
-                                    @if (!CanPublish)
-                                    {
-                                        <span class="global-note">Not available on this host.</span>
-                                    }
-                                </div>
-                            }
-                            @if (_result is { Kind: "complete" } completed)
-                            {
-                                <ActionResult Ok="@completed.Ok" Summary="@completed.Summary" Details="@completed.Details" />
-                            }
-                        </section>
-
-                        <section class="ui-section" aria-label="Fix what you see with AI and re-train">
-                            <h3>Fix what you see</h3>
-                            <div class="ui-tune-row">
-                                <RadzenTextBox Name="ui-tune-box" @bind-Value="_tuneFeedback" Immediate="true"
-                                               Placeholder="e.g. leans too far forward on slopes, lift knees higher…"
-                                               class="global-search" aria-label="Describe what to fix" />
-                                <RadzenButton Text="Fix &amp; re-train" Icon="auto_awesome" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
-                                              Click="TuneAndRetrainAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_tuneFeedback))"
-                                              IsBusy="@(_busy && _busyKind == "tune")" BusyText="Working…" />
-                            </div>
-                            <span class="global-note">AI rewrites the reward from your words, then a new run starts where this behaviour last trained. To choose where and how long, use 2. Train.</span>
-                            @if (_result is { Kind: "tune" } tuned)
-                            {
-                                <ActionResult Ok="@tuned.Ok" Summary="@tuned.Summary" Details="@tuned.Details" />
-                            }
-                        </section>
-                    }
-
-                    @if (CurrentResult is { } curRes && CompareAll.Count > 0)
-                    {
-                        <section class="ui-section" aria-label="Compare brains">
-                            <div class="ui-compare-head">
-                                <h3>Compare with @CompareAll.Count other brain@(CompareAll.Count == 1 ? "" : "s")</h3>
-                                <FilterChip On="@_showCompare" Click="@(() => _showCompare = !_showCompare)">
-                                    @(_showCompare ? "Hide" : "Compare")
-                                </FilterChip>
-                            </div>
-                            @if (_showCompare)
-                            {
-                                <BrainComparePanel Current="curRes" Candidates="CompareCandidates" All="CompareAll" CanWatchCurrent="true" />
-                            }
-                        </section>
-                    }
-                }
-                else
-                {
-                    <div class="ui-section">
-                        <p class="global-note">There is no brain to watch yet for <strong>@Item.Name</strong>: a training run has to finish first.</p>
-                        <div class="ui-actions">
-                            <RadzenButton Text="Open 2. Train" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                                          Click="@(() => SetTab(UniteStages.Train))" />
-                        </div>
-                    </div>
-                }
-            }
-
-            @* ── 4. SHIP: The Playground, then other apps ── *@
+            @* ── 4. SHIP: The Playground, then other apps (3. Test in 3D opens UniteWatch3DModal directly) ── *@
             else if (ActiveTab == UniteStages.Ship)
             {
                 @if (ShipBrain.Length > 0)
                 {
-                    @if (_result is { Kind: "complete" } justCompleted)
-                    {
-                        <ActionResult Ok="@justCompleted.Ok" Summary="@justCompleted.Summary" Details="@justCompleted.Details" />
-                    }
-
                     <section class="ui-section" aria-label="The Playground">
                         <h3>The Playground</h3>
                         @if (Item.InPlayground)
@@ -421,14 +299,9 @@
     [Parameter] public UniteBehaviourDto? Behaviour { get; set; }
 
     [Parameter] public IReadOnlyList<string> ExportRepos { get; set; } = [];
-    [Parameter] public BehaviourResultsDto? ResultsData { get; set; }
-    [Parameter] public bool CanPublish { get; set; }
     [Parameter] public bool CanExport { get; set; }
     [Parameter] public EventCallback<string> OnAddBehaviour { get; set; }
     [Parameter] public EventCallback<string> OnEditBehaviour { get; set; }
-
-    /// <summary>A brain was marked Complete (its policy hash): the page reloads and opens Ship on this same row.</summary>
-    [Parameter] public EventCallback<string> OnPublished { get; set; }
 
     /// <summary>Watch another brain in 3D (its policy hash): the page selects that brain's row.</summary>
     [Parameter] public EventCallback<string> OnWatchBrain { get; set; }
@@ -441,7 +314,6 @@
 
     private string ModelId => Item?.ModelId is { Length: > 0 } m ? m : "";
     private string BehaviourId => Item?.BehaviourId is { Length: > 0 } b ? b : "";
-    private string PolicySha256 => Item?.PolicySha256 is { Length: > 0 } s ? s : "";
 
     /// <summary>The brain Ship works with: the row's own (a brain row) or its Complete version's (a behaviour or run row).</summary>
     private string ShipBrain => Item is null ? ""
@@ -450,8 +322,6 @@
 
     private string? _lastItemKey;
     private bool _previewBroken;
-    private string _tuneFeedback = "";
-    private bool _showCompare;
 
     private readonly HashSet<string> _selectedExportRepos = new(StringComparer.OrdinalIgnoreCase);
     private bool _exportAdopt = true;
@@ -463,18 +333,6 @@
     private string? _busyKind;
     private InspectorResult? _result;
 
-    private BehaviourResultDto? CurrentResult =>
-        ResultsData?.Results.FirstOrDefault(r => !string.IsNullOrWhiteSpace(PolicySha256)
-            && string.Equals(r.Result.PolicySha256, PolicySha256, StringComparison.OrdinalIgnoreCase));
-
-    private IReadOnlyList<BehaviourResultDto> CompareAll =>
-        CurrentResult is not { } cur || ResultsData is null ? []
-        : ResultsData.Results.Where(r => string.Equals(r.Creature, cur.Creature, StringComparison.Ordinal)
-            && !string.Equals(r.Result.PolicySha256, cur.Result.PolicySha256, StringComparison.OrdinalIgnoreCase)).ToList();
-
-    private IReadOnlyList<BehaviourResultDto> CompareCandidates =>
-        CompareAll.Where(r => r.Result.Corners.Count > 0).ToList() is { Count: > 0 } c ? c : CompareAll;
-
     protected override void OnParametersSet()
     {
         var key = Item is null ? null : $"{Item.Category}:{Item.Id}";
@@ -484,8 +342,6 @@
         _previewBroken = false;
         _result = null;
         _acceptance = null;
-        _showCompare = false;
-        _tuneFeedback = "";
         _selectedExportRepos.Clear();
         if (ExportRepos.Count > 0)
             _selectedExportRepos.Add(Item?.DeployedTo.FirstOrDefault(d => ExportRepos.Contains(d, StringComparer.OrdinalIgnoreCase)) ?? ExportRepos[0]);
@@ -530,84 +386,6 @@
     {
         if (on) _selectedExportRepos.Add(repo);
         else _selectedExportRepos.Remove(repo);
-    }
-
-    private async Task CompleteSelectedAsync()
-    {
-        if (string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(PolicySha256))
-            return;
-        var behaviourId = BehaviourId;
-        var publishedSha = PolicySha256;
-        _busy = true;
-        _busyKind = "complete";
-        _result = null;
-        try
-        {
-            var allowDraft = CurrentResult is null || !CurrentResult.Result.MeetsContract;
-            var resp = await Api.CompleteBehaviourAsync(behaviourId, publishedSha, allowDraft: allowDraft);
-            _result = new("complete", resp.Ok, UniteAutopilot.FirstLine(resp.Output)
-                + (resp.Ok ? resp.InPlayground ? " It is in The Playground too." : " It is not in The Playground yet: add it below." : ""), resp.Output);
-            if (resp.Ok)
-            {
-                if (OnPublished.HasDelegate)
-                    await OnPublished.InvokeAsync(publishedSha);
-                else
-                    await OnChanged.InvokeAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            _result = new("complete", false, FriendlyError.Describe(ex), null);
-        }
-        finally
-        {
-            _busy = false;
-            _busyKind = null;
-        }
-    }
-
-    private async Task TuneAndRetrainAsync()
-    {
-        if (string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(_tuneFeedback))
-            return;
-        var behaviourId = BehaviourId;
-        _busy = true;
-        _busyKind = "tune";
-        _result = null;
-        try
-        {
-            var gen = await Api.GenerateBehaviourSkillAsync(behaviourId, _tuneFeedback.Trim());
-            if (!gen.Ok)
-            {
-                _result = new("tune", false, gen.Message ?? "The reward could not be rewritten.", null);
-                return;
-            }
-
-            // The same place the training panel would pick (UniteTrainingDefaults), not "the laptop whenever there is one".
-            var detail = await Api.GetBehaviourAsync(behaviourId);
-            var target = detail is null ? TrainingTargets.Cloud : UniteTrainingDefaults.Target(detail);
-            var request = new BehaviourTrainRequest { Target = target, Pipeline = target == TrainingTargets.Laptop };
-            var train = await Api.TrainBehaviourAsync(behaviourId, request);
-            _result = new("tune", train.Ok,
-                train.Ok
-                    ? $"Reward rewritten and a new run started. {UniteTrainingDefaults.Describe(target, request.Hours)}."
-                    : $"The reward was rewritten, but the run did not start: {UniteAutopilot.FirstLine(train.Output)}",
-                $"{gen.Message}\n\n{train.Output}".Trim());
-            if (train.Ok)
-            {
-                _tuneFeedback = "";
-                await OnChanged.InvokeAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            _result = new("tune", false, FriendlyError.Describe(ex), null);
-        }
-        finally
-        {
-            _busy = false;
-            _busyKind = null;
-        }
     }
 
     private async Task ExportToPlaygroundAsync()

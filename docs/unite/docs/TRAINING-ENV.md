@@ -179,4 +179,4 @@ Release and robot cards carry `steps_per_s` from the repo's `benchmark.ps1` kit.
 - **Cross-creature correctness.** A brain is correct on the creature it was trained for.
 - **Walking anywhere on Earth.** Stairs, ice, sand, deep grass and steep hills are outside v2. A skill
   for them is app-specific until a later envelope covers them.
-- **Unity ML-Agents repos.** They remain consumers only.
+- **Unity apps (`PoSumo`, `PoFootball`, `PoSoccer`, `PoBox`, `PoOlympic`) and other non-Unreal Po apps.** Out of UNITE scope entirely — they neither train with nor consume UNITE brains; only Unreal apps and `PoRobotTrain` use UNITE.

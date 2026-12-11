@@ -5,9 +5,13 @@ namespace PoPunkouterSoftware.Client;
 /// <summary>The "Adoption by repo" section's logic on /global/unite, kept out of the markup so the Unit tier can test it.</summary>
 public static class GlobalAdoptionView
 {
-    /// <summary>The repos that train or load RL (every class but "no RL"), in the crawler's order.</summary>
+    /// <summary>UNITE-scoped repos (Unreal apps and PoRobotTrain), in the crawler's order.</summary>
     public static List<GlobalAdoptionRepoDto> RlRepos(GlobalAdoptionDto adoption) =>
-        adoption.Repos.Where(r => r.Class != GlobalAdoptionClass.NoRl).ToList();
+        adoption.Repos.Where(r => r.Class is not GlobalAdoptionClass.NoRl and not GlobalAdoptionClass.OutOfScope).ToList();
+
+    /// <summary>Unity and other non-UNITE RL repos (excluded from UNITE adoption totals), by name.</summary>
+    public static List<string> OutOfScopeNames(GlobalAdoptionDto adoption) =>
+        adoption.Repos.Where(r => r.Class == GlobalAdoptionClass.OutOfScope).Select(r => r.Name).ToList();
 
     /// <summary>The repos with no RL at all, by name.</summary>
     public static List<string> NoRlNames(GlobalAdoptionDto adoption) =>

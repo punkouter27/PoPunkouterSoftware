@@ -1,16 +1,23 @@
 using System.Diagnostics;
 using PoPunkouterSoftware.Infrastructure;
+using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Runs a UNITE tool from <c>docs/unite/tools</c> on the PC: Mark Complete (<c>brains.py publish</c>,
-/// <c>run_report.py</c>) and Export to repo (<c>brains.py fetch</c>, <c>adopt_creature.py</c>, <c>accept_app.py</c>).
-/// Prefers the pre-installed <c>scripts/global/.local/envs/robottrain</c> Python when present (zero <c>uv</c>
-/// cold-resolve overhead), falling back to <c>uv run --no-project --python 3.12 [--with …] python …</c>.
+/// Single source of truth for pinned UNITE v3 Python packages and subprocess execution on the PC.
+/// Prefers the pre-installed <c>scripts/global/.local/envs/robottrain</c> (or <c>docs/unite/tools/.venv</c>)
+/// Python when present, falling back to <c>uv run --no-project --python 3.12 [--with …] python …</c>.
 /// </summary>
 internal static class UniteToolRunner
 {
+    internal const string Mujoco = "mujoco==4.1.0";
+    internal const string Numpy = "numpy==2.5.5";
+    internal const string Onnx = "onnx==1.23.2";
+
+    internal static readonly string[] VerifyPackages = [Onnx, Numpy];
+    internal static readonly string[] MujocoPackages = [Mujoco, Numpy];
+
     /// <summary>
     /// The <c>uv</c> arguments before the tool: Python 3.12 (the x64 build on Windows ARM, as the trainer uses, because
     /// mujoco has no win_arm64 wheel and its source build fails), plus <paramref name="with"/> packages for the run.
@@ -24,11 +31,7 @@ internal static class UniteToolRunner
         return args;
     }
 
-    /// <summary>
-    /// True when the venv that <paramref name="venvPython"/> belongs to has mujoco installed. A half-made venv (say a
-    /// <c>uv sync</c> of <c>docs/unite/tools</c> with the ARM64 Python, which cannot install mujoco) still has a
-    /// python.exe; using it would fail every tool with "No module named numpy", so it is skipped for <c>uv</c>.
-    /// </summary>
+    /// <summary>True when the venv that <paramref name="venvPython"/> belongs to has mujoco installed.</summary>
     internal static bool HasMujoco(string venvPython)
     {
         var bin = Path.GetDirectoryName(venvPython);
@@ -58,6 +61,67 @@ internal static class UniteToolRunner
         return null;
     }
 
+    /// <summary>Resolves <c>robottrain</c>, <c>docs/unite/tools/.venv</c>, or <c>uv run</c> with <paramref name="fallbackPackages"/>.</summary>
+    internal static (string Exe, List<string> PrefixArgs) ResolvePython(string repoRoot, string toolsDir, params string[] fallbackPackages)
+    {
+        var candidates = new[]
+        {
+            Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe"),
+            Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "bin", "python"),
+            Path.Combine(toolsDir, ".venv", "Scripts", "python.exe"),
+            Path.Combine(toolsDir, ".venv", "bin", "python"),
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c) && HasMujoco(c))
+                return (c, []);
+        }
+
+        return ("uv", UvArgs(fallbackPackages));
+    }
+
+    /// <summary>Runs a short Python tool that prints a final JSON line on stdout (45 s timeout).</summary>
+    internal static async Task<(bool Started, int ExitCode, string? JsonLine, string Stdout, string Stderr, bool TimedOut)> RunJsonLineAsync(
+        string repoRoot, string toolsDir, IReadOnlyList<string> toolArgs, string[] fallbackPackages, CancellationToken ct, int timeoutSeconds = 45)
+    {
+        var (exe, prefixArgs) = ResolvePython(repoRoot, toolsDir, fallbackPackages);
+        var psi = new ProcessStartInfo(exe)
+        {
+            WorkingDirectory = toolsDir,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var a in prefixArgs)
+            psi.ArgumentList.Add(a);
+        foreach (var a in toolArgs)
+            psi.ArgumentList.Add(a);
+        psi.Environment["PYTHONUTF8"] = "1";
+
+        using var process = Process.Start(psi);
+        if (process is null)
+            return (false, -1, null, "", "", false);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        try
+        {
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            var stdout = (await stdoutTask).Trim();
+            var stderr = (await stderrTask).Trim();
+            var jsonLine = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .LastOrDefault(line => line.StartsWith('{') && line.EndsWith('}'));
+            return (true, process.ExitCode, jsonLine, stdout, stderr, false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (true, -1, null, "", "", true);
+        }
+    }
+
     /// <summary>Runs the tool via local <c>robottrain</c> Python when available, else <c>uv</c>; returns (exit code 0, stdout + stderr).</summary>
     internal static async Task<(bool Ok, string Output)> RunAsync(string workingDirectory, IEnumerable<string> uvArgs, IEnumerable<string> args,
         ILogger logger, CancellationToken ct)
@@ -71,11 +135,11 @@ internal static class UniteToolRunner
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        if (PoPunkouterSoftware.Shared.UniteSandbox.IsEnabled)
+        if (UniteSandbox.IsEnabled)
         {
-            Directory.CreateDirectory(PoPunkouterSoftware.Shared.UniteSandbox.RootDir);
-            psi.Environment["UNITE_BRAINS_INDEX"] = PoPunkouterSoftware.Shared.UniteSandbox.BrainsIndexPath;
-            psi.Environment["UNITE_BRAINS_CACHE"] = PoPunkouterSoftware.Shared.UniteSandbox.BrainsCacheDir;
+            Directory.CreateDirectory(UniteSandbox.RootDir);
+            psi.Environment["UNITE_BRAINS_INDEX"] = UniteSandbox.BrainsIndexPath;
+            psi.Environment["UNITE_BRAINS_CACHE"] = UniteSandbox.BrainsCacheDir;
             psi.Environment["UNITE_LOCAL_STORE"] = "1";
         }
         if (localPy is not null)

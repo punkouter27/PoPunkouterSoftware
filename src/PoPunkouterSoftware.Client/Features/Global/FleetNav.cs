@@ -12,7 +12,6 @@ public static class FleetNav
     public static readonly (string Path, string Label)[] Pages =
     [
         (HomePath, "Repos & CI"),
-        ("/global/readiness", "Ship board"),
         ("/global/showroom", "Showroom"),
     ];
 

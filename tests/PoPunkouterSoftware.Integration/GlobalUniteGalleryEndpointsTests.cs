@@ -42,11 +42,11 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     {
         using var client = SignedIn();
 
-        var gif = await client.GetAsync("/api/global/unite/gallery/unitree_r1_a5.gif");
+        var img = await client.GetAsync("/api/global/unite/gallery/unitree_r1_a5.webp");
         var runtime = await client.GetAsync("/api/global/unite/gallery/runtime/unitree_r1_a5.gen.js");
 
-        gif.StatusCode.Should().Be(HttpStatusCode.OK);
-        gif.Content.Headers.ContentType!.MediaType.Should().Be("image/gif");
+        img.StatusCode.Should().Be(HttpStatusCode.OK);
+        img.Content.Headers.ContentType!.MediaType.Should().Be("image/webp");
         runtime.StatusCode.Should().Be(HttpStatusCode.OK);
         runtime.Content.Headers.ContentType!.MediaType.Should().Be("text/javascript");
         (await runtime.Content.ReadAsStringAsync()).Should().Contain("export function buildObs");
@@ -178,7 +178,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     public async Task GlobalUniteGalleryEndpointsTests_Group01()
     {
         await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery"));
-        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery/unitree_r1_a5.gif"));
+        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery/unitree_r1_a5.webp"));
         await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/creatures/unitree_r1_a5/scene.xml"));
         await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx"));
         await Step.RunAsync("Gallery_ListsTheCreatures", () => Gallery_ListsTheCreatures());

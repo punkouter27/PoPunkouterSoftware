@@ -1,7 +1,3 @@
-using System.Collections.Concurrent;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Infrastructure;
@@ -19,18 +15,7 @@ public sealed partial class GlobalDataStore
         foreach (var creature in unite.Creatures)
             creature.Files ??= [];
 
-        // The cached file object is shared: rebuild the list from its repo models each time, then add the cloud ones.
-        // A repo model keeps its id: a cloud copy of the same id is ignored.
-        if (CloudCreatures?.Current is { Unite.Count: > 0 } cloud)
-        {
-            var repo = unite.Creatures.Where(c => !c.Cloud).ToList();
-            var ids = repo.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-            unite.Creatures = [.. repo, .. cloud.Unite.Where(c => !ids.Contains(c.Id))];
-        }
-        else if (unite.Creatures.Any(c => c.Cloud))
-        {
-            unite.Creatures = unite.Creatures.Where(c => !c.Cloud).ToList();
-        }
+        unite.Creatures = OverlayCloud(unite.Creatures, CloudCreatures?.Current.Unite, c => c.Id, c => c.Cloud);
 
         // The brain list comes from the store index (brains.json, rewritten on every publish) rather than unite.json's
         // copy, which only the 07:00 crawl refreshes: otherwise /global/unite said "0 brains in the store" all day
@@ -79,18 +64,21 @@ public sealed partial class GlobalDataStore
             creature.Termination ??= new GlobalUniteTerminationDto();
         }
 
-        if (CloudCreatures?.Current is { Gallery.Count: > 0 } cloud)
-        {
-            var repo = gallery.Creatures.Where(c => !c.Cloud).ToList();
-            var ids = repo.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-            gallery.Creatures = [.. repo, .. cloud.Gallery.Where(c => !ids.Contains(c.Id))];
-        }
-        else if (gallery.Creatures.Any(c => c.Cloud))
-        {
-            gallery.Creatures = gallery.Creatures.Where(c => !c.Cloud).ToList();
-        }
+        gallery.Creatures = OverlayCloud(gallery.Creatures, CloudCreatures?.Current.Gallery, c => c.Id, c => c.Cloud);
 
         return gallery;
+    }
+
+    private static List<T> OverlayCloud<T>(List<T> current, IReadOnlyList<T>? cloud, Func<T, string> getId, Func<T, bool> isCloud)
+    {
+        if (cloud is { Count: > 0 })
+        {
+            var repo = current.Where(c => !isCloud(c)).ToList();
+            var ids = repo.Select(getId).ToHashSet(StringComparer.Ordinal);
+            return [.. repo, .. cloud.Where(c => !ids.Contains(getId(c)))];
+        }
+
+        return current.Any(isCloud) ? current.Where(c => !isCloud(c)).ToList() : current;
     }
 
     /// <summary>The gallery entry of the brain whose policy hash is <paramref name="sha256"/>, or null.</summary>

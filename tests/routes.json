@@ -1,8 +1,7 @@
 {
   "$comment": "Every page route, read by the E2EUI axe gates, scripts/screenshots.ps1 -AllRoutes and scripts/audit-ui.ps1. 'ready' is the selector that means the page has rendered. Add a route here when you add an @page.",
   "routes": [
-    { "path": "/", "group": "core", "ready": ".portfolio-list__row" },
-    { "path": "/?view=built", "group": "core", "ready": ".portfolio-stack__row" },
+    { "path": "/", "group": "core", "ready": ".portfolio-stack__row" },
     { "path": "/azure", "group": "core", "ready": ".azure-uptime" },
     { "path": "/users", "group": "core", "ready": "main h1" },
     { "path": "/diag", "group": "core", "ready": ".po-diag__card" },
@@ -10,12 +9,11 @@
     { "path": "/not-found", "group": "public", "ready": "main h1" },
     { "path": "/global/brains", "group": "global", "ready": "main h1" },
     { "path": "/global/brains?view=repos", "group": "global", "ready": "main h1" },
+    { "path": "/global/brains?view=deployed", "group": "global", "ready": "main h1" },
     { "path": "/global/contract", "group": "global", "ready": "main h1" },
-    { "path": "/global/deployed", "group": "global", "ready": "main h1" },
     { "path": "/global/fleet", "group": "global", "ready": "main h1" },
     { "path": "/global/home", "group": "global", "ready": "main h1" },
     { "path": "/global/history", "group": "global", "ready": "main h1" },
-    { "path": "/global/readiness", "group": "global", "ready": "main h1" },
     { "path": "/global/showroom", "group": "global", "ready": "main h1" },
     { "path": "/playground", "group": "global", "ready": "main h1" }
   ]

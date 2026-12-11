@@ -59,7 +59,6 @@ try
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
     // Validators by type, not an assembly scan: the same explicit list as the Client (trim-safe, greppable).
-    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.SignInSearchFilter>, PoPunkouterSoftware.Shared.SignInSearchFilterValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.AiTriageAdHocRequest>, PoPunkouterSoftware.Shared.AiTriageAdHocRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.UniteBehaviourEditRequest>, PoPunkouterSoftware.Shared.UniteBehaviourEditRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.TrainingRunRegisterRequest>, PoPunkouterSoftware.Shared.TrainingRunRegisterRequestValidator>();
@@ -377,15 +376,22 @@ try
     app.MapGet("/global/rl", (string? view) =>
         Results.Redirect(view switch
         {
-            "full" or "overview" => "/global/brains?view=report",
-            "history" or "progress" => "/global/brains?view=history",
+            "history" or "progress" => "/global/history",
             "runs" => "/global/home",
             _ => "/global/brains?view=repos",
         }, permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/benchmarks", () =>
-        Results.Redirect("/global/brains?view=speed", permanent: false))
+        Results.Redirect("/global/history", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/deployed", () =>
+        Results.Redirect("/global/brains?view=deployed", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/readiness", () =>
+        Results.Redirect("/global/fleet", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/unite", () =>

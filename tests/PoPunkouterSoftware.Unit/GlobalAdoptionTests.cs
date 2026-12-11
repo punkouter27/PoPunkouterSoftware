@@ -43,9 +43,14 @@ public sealed class GlobalAdoptionTests : IDisposable
         adoption.Repos.Select(r => r.Class).Should().OnlyContain(c => new[]
         {
             GlobalAdoptionClass.Native, GlobalAdoptionClass.Adopting, GlobalAdoptionClass.ConsumerOnly,
-            GlobalAdoptionClass.NotStarted, GlobalAdoptionClass.NoRl,
+            GlobalAdoptionClass.OutOfScope, GlobalAdoptionClass.NotStarted, GlobalAdoptionClass.NoRl,
         }.Contains(c));
-        adoption.Summary.RlRepos.Should().Be(adoption.Repos.Count(r => r.Class != GlobalAdoptionClass.NoRl), "rl_repos is a snake_case key");
+        adoption.Summary.RlRepos.Should().Be(
+            adoption.Repos.Count(r => r.Class is not GlobalAdoptionClass.NoRl and not GlobalAdoptionClass.OutOfScope),
+            "rl_repos counts only UNITE-scoped repos (Unreal apps and PoRobotTrain)");
+        adoption.Repos.Where(r => r.Name is "PoSumo" or "PoFootball" or "PoSoccer")
+            .Should().OnlyContain(r => r.Class == GlobalAdoptionClass.OutOfScope && r.Applicable == 0 && !r.OnUnite,
+                "Unity apps are not supported by UNITE");
         adoption.Summary.OnUnite.Should().Be(adoption.Repos.Count(r => r.OnUnite));
         adoption.Repos.SelectMany(r => r.Checks).Where(c => c.Ok).Should().OnlyContain(c => !string.IsNullOrEmpty(c.Evidence),
             "a passed check names the file it found");
@@ -105,19 +110,20 @@ public sealed class GlobalAdoptionTests : IDisposable
         GlobalAdoptionView.Headline(new GlobalAdoptionSummaryDto { RlRepos = 1 }).Should().Be("0 of 1 RL repo on UNITE");
     }
 
-    private static void RlRepos_LeaveOutNoRl()
+    private static void RlRepos_LeaveOutNoRlAndOutOfScope()
     {
         var adoption = new GlobalAdoptionDto
         {
             Repos =
             [
-                new() { Name = "PoA", Class = GlobalAdoptionClass.Native },
+                new() { Name = "PoAUnreal", Class = GlobalAdoptionClass.Native },
                 new() { Name = "PoWeb", Class = GlobalAdoptionClass.NoRl },
-                new() { Name = "PoMl", Class = GlobalAdoptionClass.ConsumerOnly },
+                new() { Name = "PoSumo", Class = GlobalAdoptionClass.OutOfScope },
             ],
         };
 
-        GlobalAdoptionView.RlRepos(adoption).Select(r => r.Name).Should().Equal("PoA", "PoMl");
+        GlobalAdoptionView.RlRepos(adoption).Select(r => r.Name).Should().Equal("PoAUnreal");
+        GlobalAdoptionView.OutOfScopeNames(adoption).Should().Equal("PoSumo");
         GlobalAdoptionView.NoRlNames(adoption).Should().Equal("PoWeb");
     }
 
@@ -160,7 +166,7 @@ public sealed class GlobalAdoptionTests : IDisposable
     {
         Step.Run("NullFields_AreFilledBackInAndNamelessRowsDropped", () => NullFields_AreFilledBackInAndNamelessRowsDropped());
         Step.Run("Headline_AndBreakdown_CountOnlyClassesThatHaveRepos", () => Headline_AndBreakdown_CountOnlyClassesThatHaveRepos());
-        Step.Run("RlRepos_LeaveOutNoRl", () => RlRepos_LeaveOutNoRl());
+        Step.Run("RlRepos_LeaveOutNoRlAndOutOfScope", () => RlRepos_LeaveOutNoRlAndOutOfScope());
     }
 
     [Fact]
@@ -169,7 +175,7 @@ public sealed class GlobalAdoptionTests : IDisposable
         Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.Native, StatusTone.Good));
         Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.Adopting, StatusTone.Info));
         Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.NotStarted, StatusTone.Warn));
-        Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.ConsumerOnly, StatusTone.Muted));
+        Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.OutOfScope, StatusTone.Muted));
         Step.Run("Tick_StateMarkAndTitle_NameTheEvidence", () => Tick_StateMarkAndTitle_NameTheEvidence());
     }
 

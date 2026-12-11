@@ -52,9 +52,6 @@ constants — that is R28.
 
 **Profile C also keeps these existing checks** — unchanged, still PASS/FAIL:
 
-- Unity: `Assets/_Project/{Agents,Core,Data,Environments,RL_Models,Scenes,UI}` + `/Training`, moved with
-  `git mv` plus `.meta`. Tests in batchmode with `-force-d3d11`, `CI=true`, `UNITY_MCP_KEEP_CONNECTED=false`.
-
 - Unreal: `/Game/Project/{Agents,Core,DataAssets,Environments,RL_Policies,UI}`, moved only through
   UnrealEditor-Cmd Python rename plus redirector fixup. Verify 0 redirectors and 0 load failures, or leave
   the project untouched. UI tests must render (no `-nullrhi`).

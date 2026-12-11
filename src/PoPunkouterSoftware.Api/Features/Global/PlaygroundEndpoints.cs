@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 internal static partial class PlaygroundEndpoints
 {
-    [GeneratedRegex(@"^(?:scene\.xml|creature\.xml|contract\.json|skin\.glb|thumb\.gif|[a-z0-9_]{1,64}\.gen\.js|meshes/[A-Za-z0-9_.-]{1,128}\.(?:obj|stl|STL|png))$")]
+    [GeneratedRegex(@"^(?:scene\.xml|creature\.xml|contract\.json|skin\.glb|thumb\.(?:gif|webp)|[a-z0-9_]{1,64}\.gen\.js|meshes/[A-Za-z0-9_.-]{1,128}\.(?:obj|stl|STL|png))$")]
     internal static partial Regex PlaygroundModelFile();
 
     internal static WebApplication MapPlaygroundEndpoints(this WebApplication app)

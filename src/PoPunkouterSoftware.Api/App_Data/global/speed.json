@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T07:07:02-05:00",
+ "generated": "2026-12-10T20:49:08-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -13,11 +13,11 @@
    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
    "cloudMachineType": null,
    "zone": null,
-   "runs": 65,
-   "envSteps": 1989869568,
-   "hours": 11.61,
-   "medianStepsPerS": 69035.8,
-   "bestStepsPerS": 176808.0,
+   "runs": 60,
+   "envSteps": 1927249920,
+   "hours": 11.43,
+   "medianStepsPerS": 68824.7,
+   "bestStepsPerS": 113795.1,
    "hoursPer10M": 0.04,
    "usdPer10M": 0.0,
    "lastUsed": "2026-12-10T01:13:42+00:00",
@@ -44,26 +44,6 @@
    "derivedRuns": 0
   },
   {
-   "name": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "kind": "laptop",
-   "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
-   "logicalCores": 24,
-   "ramGb": 31.7,
-   "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-   "cloudMachineType": null,
-   "zone": null,
-   "runs": 20,
-   "envSteps": 276764160,
-   "hours": 20.02,
-   "medianStepsPerS": 4349.2,
-   "bestStepsPerS": 112299.9,
-   "hoursPer10M": 0.64,
-   "usdPer10M": 0.0,
-   "lastUsed": "2026-12-09T22:28:22+00:00",
-   "derivedRuns": 12
-  },
-  {
    "name": "Google Cloud c2d-highcpu-8 (us-central1-a)",
    "backend": "cpu",
    "kind": "cloud",
@@ -73,13 +53,13 @@
    "gpu": null,
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
-   "runs": 8,
-   "envSteps": 73267200,
-   "hours": 5.3,
-   "medianStepsPerS": 3588.3,
-   "bestStepsPerS": 6505.0,
-   "hoursPer10M": 0.77,
-   "usdPer10M": 0.062,
+   "runs": 5,
+   "envSteps": 61491200,
+   "hours": 4.72,
+   "medianStepsPerS": 3322.9,
+   "bestStepsPerS": 4928.4,
+   "hoursPer10M": 0.84,
+   "usdPer10M": 0.067,
    "lastUsed": "2026-12-08T04:08:20+00:00",
    "derivedRuns": 0
   },
@@ -102,6 +82,26 @@
    "usdPer10M": 0.068,
    "lastUsed": "2026-12-01T21:40:46Z",
    "derivedRuns": 15
+  },
+  {
+   "name": "WIN-C2ANEVBHN6Q",
+   "backend": "cpu",
+   "kind": "laptop",
+   "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+   "logicalCores": 24,
+   "ramGb": 31.7,
+   "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+   "cloudMachineType": null,
+   "zone": null,
+   "runs": 10,
+   "envSteps": 170566656,
+   "hours": 16.91,
+   "medianStepsPerS": 3134.6,
+   "bestStepsPerS": 6048.7,
+   "hoursPer10M": 0.89,
+   "usdPer10M": 0.0,
+   "lastUsed": "2026-12-04T17:39:48+00:00",
+   "derivedRuns": 5
   },
   {
    "name": "Google Cloud c2d-highcpu-4 (us-central1-a)",
@@ -133,46 +133,18 @@
    "gpu": null,
    "cloudMachineType": null,
    "zone": null,
-   "runs": 2,
-   "envSteps": 4928256,
-   "hours": 1.73,
-   "medianStepsPerS": 715.5,
-   "bestStepsPerS": 791.0,
-   "hoursPer10M": 3.88,
+   "runs": 1,
+   "envSteps": 768,
+   "hours": 0.0,
+   "medianStepsPerS": 640.0,
+   "bestStepsPerS": 640.0,
+   "hoursPer10M": 4.34,
    "usdPer10M": 0.0,
    "lastUsed": "2026-11-30T20:22:17+00:00",
-   "derivedRuns": 2
+   "derivedRuns": 1
   }
  ],
  "runs": [
-  {
-   "runId": "worm2_fix1",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "warp",
-   "creature": "worm2",
-   "skill": "crawl",
-   "numEnvs": 4096,
-   "envSteps": 10321920,
-   "wallS": 58.4,
-   "stepsPerS": 176808.0,
-   "started": "2026-12-02T21:17:15+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/worm2_fix1/speed.json"
-  },
-  {
-   "runId": "worm2_crawl_v3",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "warp",
-   "creature": "worm2",
-   "skill": "crawl",
-   "numEnvs": 4096,
-   "envSteps": 10321920,
-   "wallS": 76.4,
-   "stepsPerS": 135168.3,
-   "started": "2026-12-03T11:20:04+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/worm2_crawl_v3/speed.json"
-  },
   {
    "runId": "r1_elbow_curl_q1206b",
    "place": "WIN-C2ANEVBHN6Q",
@@ -200,20 +172,6 @@
    "started": "2026-12-07T05:04:24+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_wrist_turn_q1206c/speed.json"
-  },
-  {
-   "runId": "r1_waist_twist_q1206",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": null,
-   "skill": null,
-   "numEnvs": null,
-   "envSteps": 9338880,
-   "wallS": 76.0,
-   "stepsPerS": 112299.9,
-   "started": "2026-12-07T03:06:44+00:00",
-   "derived": true,
-   "source": "docs/unite/behaviour_runs/r1_waist_twist_q1206/train_log.csv"
   },
   {
    "runId": "r1_air_march_q1206c",
@@ -284,20 +242,6 @@
    "started": "2026-12-07T04:14:12+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_wrist_turn_q1206b/speed.json"
-  },
-  {
-   "runId": "worm_crawl_v3",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "warp",
-   "creature": "worm",
-   "skill": "crawl",
-   "numEnvs": 4096,
-   "envSteps": 29491200,
-   "wallS": 275.6,
-   "stepsPerS": 107017.0,
-   "started": "2026-12-03T11:22:24+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/worm_crawl_v3/speed.json"
   },
   {
    "runId": "r1_ankle_flex_q1206b",
@@ -412,20 +356,6 @@
    "source": "docs/unite/behaviour_runs/r1_arm_wave_20261205_043658/speed.json"
   },
   {
-   "runId": "r1_cheer_q1206",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": null,
-   "skill": null,
-   "numEnvs": null,
-   "envSteps": 10223616,
-   "wallS": 94.8,
-   "stepsPerS": 99344.8,
-   "started": "2026-12-07T03:21:45+00:00",
-   "derived": true,
-   "source": "docs/unite/behaviour_runs/r1_cheer_q1206/train_log.csv"
-  },
-  {
    "runId": "r1_arm_wave_20261205_044851",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -494,34 +424,6 @@
    "started": "2026-12-07T02:52:57+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_head_look_q1206/speed.json"
-  },
-  {
-   "runId": "r1_arm_wave_20261205_041715",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": null,
-   "skill": null,
-   "numEnvs": null,
-   "envSteps": 21921792,
-   "wallS": 229.8,
-   "stepsPerS": 96666.8,
-   "started": "2026-12-05T04:17:33+00:00",
-   "derived": true,
-   "source": "docs/unite/behaviour_runs/r1_arm_wave_20261205_041715/train_log.csv"
-  },
-  {
-   "runId": "r1_arm_wave_v11",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": null,
-   "skill": null,
-   "numEnvs": null,
-   "envSteps": 21331968,
-   "wallS": 227.4,
-   "stepsPerS": 95069.0,
-   "started": "2026-12-07T02:18:05+00:00",
-   "derived": true,
-   "source": "docs/unite/behaviour_runs/r1_arm_wave_v11/train_log.csv"
   },
   {
    "runId": "r1_head_look_v1",
@@ -762,20 +664,6 @@
    "source": "docs/unite/behaviour_runs/r1_footwork_q1206c/speed.json"
   },
   {
-   "runId": "grandma_stand_gpu_quick",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "warp",
-   "creature": "grandma",
-   "skill": "stand",
-   "numEnvs": 4096,
-   "envSteps": 2457600,
-   "wallS": 40.6,
-   "stepsPerS": 60584.7,
-   "started": "2026-12-03T01:33:58+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/grandma_stand_gpu_quick/speed.json"
-  },
-  {
    "runId": "r1_arm_wave_v6",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -818,20 +706,6 @@
    "source": "docs/unite/behaviour_runs/r1_arm_wave_v9/speed.json"
   },
   {
-   "runId": "unitree_r1_a5_glute_bridge_20261209_221500",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": null,
-   "skill": null,
-   "numEnvs": null,
-   "envSteps": 8552448,
-   "wallS": 157.5,
-   "stepsPerS": 58272.3,
-   "started": "2026-12-09T22:28:22+00:00",
-   "derived": true,
-   "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_221500/train_log.csv"
-  },
-  {
    "runId": "unitree_r1_a5_glute_bridge_20261209_223854",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -844,20 +718,6 @@
    "started": "2026-12-09T22:54:05+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_223854/speed.json"
-  },
-  {
-   "runId": "grandma_stand_gpu_release",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "warp",
-   "creature": "grandma",
-   "skill": "stand",
-   "numEnvs": 4096,
-   "envSteps": 10027008,
-   "wallS": 208.4,
-   "stepsPerS": 48115.5,
-   "started": "2026-12-03T03:59:08+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/grandma_stand_gpu_release/speed.json"
   },
   {
    "runId": "footwork_r1_gpu10",
@@ -1140,20 +1000,6 @@
    "source": "docs/unite/tasks/poboxunreal/runs/stand_r1_gpu120/train_log.csv"
   },
   {
-   "runId": "worm4_crawl_v1",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": "worm4",
-   "skill": "crawl",
-   "numEnvs": 64,
-   "envSteps": 4096000,
-   "wallS": 481.6,
-   "stepsPerS": 8505.4,
-   "started": "2026-12-02T21:08:58+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/worm4_crawl_v1/speed.json"
-  },
-  {
    "runId": "r1_stand_20261203_194334",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -1166,20 +1012,6 @@
    "started": "2026-12-03T19:43:52+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_stand_20261203_194334/speed.json"
-  },
-  {
-   "runId": "worm2_crawl",
-   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
-   "backend": "cpu",
-   "creature": "worm2",
-   "skill": "crawl",
-   "numEnvs": 64,
-   "envSteps": 1024000,
-   "wallS": 157.4,
-   "stepsPerS": 6505.0,
-   "started": "2026-12-02T21:05:56+00:00",
-   "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/worm2_m5_cloud/docs/unite/cloud_runs/worm2_m5_cloud/worm2_crawl/speed.json"
   },
   {
    "runId": "_benchmark",
@@ -1196,20 +1028,6 @@
    "source": "docs/unite/tasks/poboxunreal/runs/_benchmark/train_log.csv"
   },
   {
-   "runId": "worm_crawl",
-   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
-   "backend": "cpu",
-   "creature": "worm",
-   "skill": "crawl",
-   "numEnvs": 64,
-   "envSteps": 10240000,
-   "wallS": 1807.6,
-   "stepsPerS": 5665.1,
-   "started": "2026-12-02T21:22:06+00:00",
-   "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/worm5_crawl_cloud/docs/unite/cloud_runs/worm5_crawl_cloud/worm_crawl/speed.json"
-  },
-  {
    "runId": "bhv_worm3_jump_20261208_033319",
    "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
    "backend": "cpu",
@@ -1222,20 +1040,6 @@
    "started": "2026-12-08T03:34:29+00:00",
    "derived": false,
    "source": "gs://po-rl-training-7106-jobs/jobs/bhv_worm3_jump_20261208_033319/docs/unite/cloud_runs/bhv_worm3_jump_20261208_033319/speed.json"
-  },
-  {
-   "runId": "grandma_balance_20261203_011647",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": "grandma",
-   "skill": "hold_centre",
-   "numEnvs": 40,
-   "envSteps": 1502720,
-   "wallS": 336.5,
-   "stepsPerS": 4465.5,
-   "started": "2026-12-03T01:16:55+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/grandma_balance_20261203_011647/speed.json"
   },
   {
    "runId": "r1_leg_swing_v1",
@@ -1264,20 +1068,6 @@
    "started": "2026-12-01T02:05:16+00:00",
    "derived": true,
    "source": "docs/unite/behaviour_runs/r1_stand_20261201_020509/train_log.csv"
-  },
-  {
-   "runId": "grandma_balance_20261203_012617",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": "grandma",
-   "skill": "hold_centre",
-   "numEnvs": 40,
-   "envSteps": 512000,
-   "wallS": 118.2,
-   "stepsPerS": 4332.9,
-   "started": "2026-12-03T01:26:22+00:00",
-   "derived": false,
-   "source": "docs/unite/behaviour_runs/grandma_balance_20261203_012617/speed.json"
   },
   {
    "runId": "pbu-261128-191436",
@@ -1362,20 +1152,6 @@
    "started": "2026-12-04T02:55:22+00:00",
    "derived": false,
    "source": "gs://po-rl-training-7106-jobs/jobs/r1_batch_a_20261203/docs/unite/cloud_runs/r1_batch_a_20261203/r1_air_step/speed.json"
-  },
-  {
-   "runId": "bhv_kim_stand_still_20261203_012745",
-   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
-   "backend": "cpu",
-   "creature": "kim",
-   "skill": "stand",
-   "numEnvs": 40,
-   "envSteps": 512000,
-   "wallS": 142.7,
-   "stepsPerS": 3587.8,
-   "started": "2026-12-03T01:29:00+00:00",
-   "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/bhv_kim_stand_still_20261203_012745/docs/unite/cloud_runs/bhv_kim_stand_still_20261203_012745/speed.json"
   },
   {
    "runId": "pbu-261128-184550",
@@ -1560,34 +1336,6 @@
    "source": "gs://po-rl-training-7106-jobs/jobs/bhv_r1_stand_20261201_202507/docs/unite/cloud_runs/bhv_r1_stand_20261201_202507/train_log.csv"
   },
   {
-   "runId": "r1_footwork_v2s1_20261202_0019",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": null,
-   "skill": "footwork",
-   "numEnvs": null,
-   "envSteps": 14464000,
-   "wallS": 4737.9,
-   "stepsPerS": 3054.2,
-   "started": "2026-12-02T10:44:10+00:00",
-   "derived": true,
-   "source": "docs/unite/behaviour_runs/r1_footwork_v2s1_20261202_0019/train_log.csv"
-  },
-  {
-   "runId": "r1_hold_centre_v2s0_20261202_0019",
-   "place": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "creature": null,
-   "skill": null,
-   "numEnvs": null,
-   "envSteps": 14254080,
-   "wallS": 4737.9,
-   "stepsPerS": 3009.8,
-   "started": "2026-12-02T10:44:10+00:00",
-   "derived": true,
-   "source": "docs/unite/behaviour_runs/r1_hold_centre_v2s0_20261202_0019/train_log.csv"
-  },
-  {
    "runId": "r1_stand_v2s1_20261202_0019",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "cpu",
@@ -1684,20 +1432,6 @@
    "started": null,
    "derived": true,
    "source": "gs://po-rl-training-7106-jobs/jobs/unite_r1_stand_release_20261130_180808/docs/unite/cloud_runs/unite_r1_stand_release_20261130_180808/seed0/train_log.csv"
-  },
-  {
-   "runId": "r1_stand_v1",
-   "place": "Machine not recorded (before speed tracking)",
-   "backend": "cpu",
-   "creature": null,
-   "skill": "stand",
-   "numEnvs": null,
-   "envSteps": 4927488,
-   "wallS": 6229.9,
-   "stepsPerS": 791.0,
-   "started": "2026-11-30T18:38:28+00:00",
-   "derived": true,
-   "source": "docs/unite/runs/r1_stand_v1/train_log.csv"
   },
   {
    "runId": "footwork_r1",

@@ -293,7 +293,7 @@ internal static partial class GlobalBehaviourEndpoints
         if (pending.Count == 0)
             return candidates;
 
-        var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
+        var root = UnitePaths.CreaturesRoot(env.ContentRootPath);
         var creature = UniteCreatures.OrDefault(record.Creature);
         var contractPath = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
         var envelopePath = root is null ? null : Path.Combine(Path.GetDirectoryName(root.TrimEnd('/', '\\'))!, "training-envelope.json");
@@ -386,7 +386,7 @@ internal static partial class GlobalBehaviourEndpoints
         var id = string.IsNullOrEmpty(creature) ? UniteBehaviourCatalog.R1 : creature;
         if (data.LoadUnite().Creatures.FirstOrDefault(c => c.Id == id) is { Kind.Length: > 0 } known)
             return known.Kind;
-        if (!BehaviourIds.IsValid(id) || GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath) is not { } root)
+        if (!BehaviourIds.IsValid(id) || UnitePaths.CreaturesRoot(env.ContentRootPath) is not { } root)
             return null;
         var contract = Path.Combine(root, id, "contract.json");
         if (!File.Exists(contract))
@@ -422,7 +422,7 @@ internal static partial class GlobalBehaviourEndpoints
         if (creature == UniteBehaviourCatalog.R1 || data.LoadUnite().Creatures.Any(c => c.Id == creature))
             return true;
         return BehaviourIds.IsValid(creature)
-            && GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath) is { } root
+            && UnitePaths.CreaturesRoot(env.ContentRootPath) is { } root
             && File.Exists(Path.Combine(root, creature, "contract.json"));
     }
 

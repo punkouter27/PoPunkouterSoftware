@@ -1,15 +1,10 @@
 @namespace PoPunkouterSoftware.Client
-@using Microsoft.JSInterop
 @using PoPunkouterSoftware.Shared
 @implements IAsyncDisposable
 @inject PortfolioApiClient Api
 @inject UniteAutopilot Autopilot
 
-@* Train one behaviour (slice 3): start, continue the newest stopped session, or stop the running one, on Google Cloud
-   or (when this app runs on the laptop) the laptop. Every read re-checks a running session on the server.
-   One way to start (owner, 2026-12-10): Where, how long, what it starts from, then ONE Start button; the autopilot is
-   a checkbox on that same start, and Preview, Start from scratch and the speed table sit under "More options".
-   Each button's result shows right under it (ActionResult), not in one log at the bottom. *@
+@* Train one behaviour: start, continue the newest stopped session, or stop the running one. Code-behind lives in BehaviourTrainingPanel.razor.cs. *@
 @if (_loading && _detail is null)
 {
     <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading the training sessions" />
@@ -41,30 +36,15 @@ else if (_detail is { } d)
 
         @if (d.GeneratedSkill is { } gs)
         {
-            <details class="training-ai-skill" open="@(_result is { Kind: "tune" } ? true : null)">
+            <details class="training-ai-skill">
                 <summary>
                     <strong>AI-generated reward</strong> · base <code>@gs.Base</code> · @(gs.SmokeVerified ? "MuJoCo verified" : "AST checked") · <code>@gs.CodeSha256[..Math.Min(10, gs.CodeSha256.Length)]</code>
                 </summary>
                 <p class="global-note">
                     Generated with <code>@gs.Model</code>@if (gs.SmokeTerms.Count > 0) { <span> · terms: <code>@string.Join(", ", gs.SmokeTerms)</code></span> }.
+                    To tune this reward, open <strong>Watch 3D</strong> and use <strong>Fix what you see</strong>.
                 </p>
                 <pre class="global-code" tabindex="0"><code>@gs.Code</code></pre>
-                @if (running is null && d.CanGenerateSkill)
-                {
-                    <div class="behaviour-field">
-                        <RadzenLabel Component="tp-tune" Text="Tune this reward with AI" />
-                        <RadzenTextArea Name="tp-tune" @bind-Value="_tuneFeedback" Rows="2" MaxLength="1000"
-                                        Placeholder="e.g. Lift the knee higher and keep the arms closer to the sides" class="global-search" />
-                    </div>
-                    <div class="behaviour-actions">
-                        <RadzenButton Text="Regenerate reward" Icon="auto_awesome" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
-                                      Click="TuneSkillAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_tuneFeedback))" IsBusy="@_busy" />
-                    </div>
-                }
-                @if (_result is { Kind: "tune" } tuned)
-                {
-                    <ActionResult Ok="@tuned.Ok" Summary="@tuned.Summary" Details="@tuned.Details" />
-                }
             </details>
         }
 
@@ -264,7 +244,7 @@ else if (_detail is { } d)
                     @if (SpeedRows.Count > 0)
                     {
                         <div class="training-speed" aria-label="Measured training speed">
-                            <span class="global-note">Measured speed so far (all models; every machine is on <a href="/global/brains?view=speed">Brains › Speed &amp; cost</a>), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
+                            <span class="global-note">Measured speed so far (all models; run log on <a href="/global/history">History</a>), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
                             <ul>
                                 @foreach (var (label, place, target) in SpeedRows)
                                 {
@@ -347,20 +327,8 @@ else if (_detail is { } d)
                                 <RadzenButton Text="Watch 3D" Icon="visibility" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                               aria-label="@($"Watch 3D: {v.BrainName}")" Click="@(() => OnWatch.InvokeAsync(v.PolicySha256))" />
                             }
-                            <RadzenButton Text="Add to the Playground" Icon="upload" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                          aria-label="@($"Add to the Playground: {v.BrainName}")" Click="@(() => ExportToPlaygroundAsync(v.BrainName))"
-                                          Disabled="@_busy" />
                         </div>
                         <div class="text"><strong>Complete against:</strong> @v.Requirements</div>
-                        @if (_result is { Kind: "playground" } added && added.BrainName == v.BrainName)
-                        {
-                            <ActionResult Ok="@added.Ok" Summary="@added.Summary" Details="@added.Details">
-                                @if (added.Ok)
-                                {
-                                    <a class="po-link-btn small" href="@PlaygroundLinks.For(v.BrainName)">Watch it in The Playground ›</a>
-                                }
-                            </ActionResult>
-                        }
                     </li>
                 }
             </ul>
@@ -382,443 +350,44 @@ else if (_detail is { } d)
 
         <details class="training-history">
             <summary class="training-head">Past training sessions (@d.Sessions.Count)</summary>
-        @if (d.Sessions.Count == 0)
-        {
-            <p class="global-note">No training yet.</p>
-        }
-        else
-        {
-            <ul class="global-list">
-                @foreach (var s in d.Sessions)
-                {
-                    <li class="global-item">
-                        <div class="brains-row">
-                            <SeverityBadge Tone="@GlobalBrainStore.SessionTone(s.State)" Text="@SessionStates.Label(s.State)" />
-                            <span>@TrainingTargets.Label(s.Target)</span>
-                            <span class="global-mono">@s.RunId</span>
-                        </div>
-                        <div class="meta">
-                            started @GlobalFormat.Ago(s.StartedAt)
-                            @if (s.EndedAt is { } ended)
-                            {
-                                <span> · ended @GlobalFormat.Ago(ended)</span>
-                            }
-                            @if (s.ContinuedFrom is { } from)
-                            {
-                                <span> · continued <span class="global-mono">@from</span></span>
-                            }
-                            @if (s.HasCheckpoint)
-                            {
-                                <span> · checkpoint saved</span>
-                            }
-                        </div>
-                        @if (s.Note is { } note)
-                        {
-                            <div class="text">@note</div>
-                        }
-                    </li>
-                }
-            </ul>
-        }
-        </details>
-    </div>
-}
-
-@code {
-    [Parameter, EditorRequired] public string BehaviourId { get; set; } = "";
-
-    /// <summary>Raised after a start or stop, so the page can reload its list (the status may have moved).</summary>
-    [Parameter] public EventCallback OnChanged { get; set; }
-
-    /// <summary>True when this host can copy a brain into the app repos (the PC): the autopilot then offers it.</summary>
-    [Parameter] public bool CanExport { get; set; }
-
-    [Parameter] public IReadOnlyList<string> ExportRepos { get; set; } = [];
-
-    /// <summary>Watch one Complete version in 3D (its policy hash).</summary>
-    [Parameter] public EventCallback<string> OnWatch { get; set; }
-
-    /// <summary>Open the 3D tab on this behaviour's newest brain, in one test condition when given.</summary>
-    [Parameter] public EventCallback<string?> OnOpenTest { get; set; }
-
-    /// <summary>What the last button did, and which section shows it.</summary>
-    private sealed record PanelResult(string Kind, bool Ok, string Summary, string? Details, string? BrainName = null, bool OpenDetails = false);
-
-    private const string NoCopy = "No app (The Playground only)";
-
-    private PanelResult? _result;
-    private bool _autopilot;
-    private string _copyRepo = NoCopy;
-    private bool _targetChosen;
-
-    private IEnumerable<string> CopyChoices => [NoCopy, .. ExportRepos];
-
-    private Task OnWatchFailedTest(string? condition) => OnOpenTest.InvokeAsync(condition);
-
-    /// <summary>What pressing Start costs, in one line beside the button.</summary>
-    private string StartSummary => _request.Target == TrainingTargets.Cloud
-        ? UniteTrainingDefaults.Describe(TrainingTargets.Cloud, _request.Hours)
-        : UniteTrainingDefaults.Describe(TrainingTargets.Laptop, _request.Hours) + (Estimate is { } e ? $", about {SpeedFormat.Duration(e.Hours)}" : "");
-
-    private UniteBehaviourDetailDto? _detail;
-
-    /// <summary>The behaviour's model, for the stepper links (?model=); the R1 for a record from before models were stored.</summary>
-    private string? Model => _detail?.Behaviour.Creature is { Length: > 0 } c ? c : _detail is null ? null : GlobalBrainStore.DefaultCreature;
-    private BehaviourTrainRequest _request = new() { Pipeline = true };
-    private GlobalSpeedDto? _speed;
-
-    private int ScheduleIterations => TrainingSchedule.PlannedIterations(OnGpu, _request.Quick);
-
-    private long ScheduleSteps => ScheduleIterations * TrainingSchedule.StepsPerIteration(OnGpu);
-
-    /// <summary>What Start fine-tunes on the chosen target (the server picks it), or null: Start trains from scratch.</summary>
-    private BehaviourSeedDto? Seed => _detail?.StartFrom.FirstOrDefault(f => f.Target == _request.Target);
-
-    private const string ScratchWarning =
-        "From scratch: a short run will not learn. The R1 stand from scratch on 10M steps (102 GPU iterations, 2026-12-03) passed 6 of 10 test conditions and fell 31 times a minute.";
-
-    private static string SeedText(BehaviourSeedDto seed) =>
-        (seed.Kind switch
-        {
-            "version" => $"v{seed.Version} (run {seed.RunId}), the Complete version this improves",
-            "own" => $"{seed.RunId}, this behaviour's best brain",
-            "archetype" => $"{seed.RunId}, cross-model transfer from {UniteStepper.ModelName(seed.Creature ?? "")} ({seed.BehaviourTitle}, skill {seed.Skill})",
-            _ => $"{seed.RunId}, the best brain of the same model ({seed.BehaviourTitle}, skill {seed.Skill})",
-        }) + (seed.CornersHeld is { } held && seed.Corners is { } of ? $", {held}/{of} test conditions passed" : "");
-
-    /// <summary>
-    /// How long this run takes: at this model's own recorded speed on the same kind of place and backend (the median of
-    /// its runs in docs/unite/speed), else at the place's median over all models.
-    /// </summary>
-    private (double Hours, string Basis)? Estimate
-    {
-        get
-        {
-            if (_speed is null || _detail is null)
-                return null;
-            var backend = OnGpu ? "warp" : "cpu";
-            bool KindMatches(string? kind) => _request.Target == TrainingTargets.Cloud ? kind == "cloud" : kind is "laptop" or "pc";
-            var kinds = _speed.Places.GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Kind);
-            var own = _speed.Runs
-                .Where(r => r.Creature == Model && r.Backend == backend && r.StepsPerS > 0 && KindMatches(kinds.GetValueOrDefault(r.Place)))
-                .Select(r => r.StepsPerS)
-                .Order()
-                .ToList();
-            if (own.Count > 0)
+            @if (d.Sessions.Count == 0)
             {
-                var median = own[own.Count / 2];
-                return (ScheduleSteps / median / 3600, $"this model's recorded speed ({SpeedFormat.Rate(median)}, {own.Count} run{(own.Count == 1 ? "" : "s")})");
-            }
-
-            return SpeedRows.FirstOrDefault(r => r.Target == _request.Target) is { Place: { MedianStepsPerS: > 0 } place }
-                ? (ScheduleSteps / place.MedianStepsPerS / 3600, $"{place.Name}'s median speed (all models)")
-                : null;
-        }
-    }
-
-    /// <summary>True when Start would train on the laptop GPU (the server decides per behaviour: GPU present, skill supported).</summary>
-    private bool OnGpu => _request.Target == TrainingTargets.Laptop && _detail is { LaptopGpu: true };
-
-    /// <summary>True when the chosen training target is unavailable on this host (e.g. Laptop on Azure, or unconfigured Cloud).</summary>
-    private bool TargetUnavailable =>
-        (_request.Target == TrainingTargets.Laptop && _detail is not { LaptopAvailable: true })
-        || (_request.Target == TrainingTargets.Cloud && _detail?.CloudMode == "unconfigured");
-
-    private string ScheduleText => OnGpu
-        ? (_request.Quick ? TrainingSchedule.GpuQuickSummary : TrainingSchedule.GpuSummary)
-        : (_request.Quick ? TrainingSchedule.QuickSummary : TrainingSchedule.Summary);
-
-    /// <summary>The fastest measured place of each kind (Training speed): the cloud CPU VM, a laptop/PC on CPU (what
-    /// "This laptop" runs here) and the GPU (MuJoCo Warp: what "This laptop" uses when it has an NVIDIA GPU and the skill runs there).</summary>
-    private GlobalSpeedPlaceDto? CloudPlace => Best(p => p.Kind == "cloud" && p.Backend == "cpu");
-
-    private List<(string Label, GlobalSpeedPlaceDto Place, string? Target)> SpeedRows
-    {
-        get
-        {
-            var rows = new List<(string, GlobalSpeedPlaceDto, string?)>();
-            if (CloudPlace is { } cloud) rows.Add(("Google Cloud", cloud, TrainingTargets.Cloud));
-            var laptopGpu = _detail is { LaptopGpu: true };
-            if (Best(p => p.Kind is "laptop" or "pc" && p.Backend == "cpu") is { } laptop) rows.Add(("Laptop CPU", laptop, laptopGpu ? null : TrainingTargets.Laptop));
-            if (Best(p => p.Backend == "warp") is { } gpu) rows.Add(("Laptop GPU", gpu, laptopGpu ? TrainingTargets.Laptop : null));
-            return rows;
-        }
-    }
-
-    private GlobalSpeedPlaceDto? Best(Func<GlobalSpeedPlaceDto, bool> match) =>
-        _speed?.Places.Where(p => p.MedianStepsPerS > 0 && match(p)).MaxBy(p => p.MedianStepsPerS);
-    // Live active-run progress polling while a session is running
-    private readonly CancellationTokenSource _dispose = new();
-    private Task? _livePoll;
-    private BehaviourRunProgressDto? _liveProgress;
-
-    private bool _loading = true;
-    private bool _busy;
-    private string? _error;
-
-    protected override async Task OnParametersSetAsync() => await LoadAsync();
-
-    private async Task RefreshNowAsync()
-    {
-        await LoadAsync();
-        await RefreshLiveAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        _loading = true;
-        _error = null;
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            _detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
-            // The default place is chosen once: every later reload (a parent render, a finished run) keeps the owner's pick.
-            if (_detail is { } d && !_targetChosen)
-            {
-                _request.Target = UniteTrainingDefaults.Target(d);
-                _targetChosen = true;
-            }
-            else if (_detail is { LaptopAvailable: false })
-            {
-                _request.Target = TrainingTargets.Cloud;
-            }
-            try
-            {
-                _speed = await Api.GetGlobalSpeedAsync(cts.Token);  // optional: the hint just hides without it
-            }
-            catch (Exception) when (!cts.IsCancellationRequested)
-            {
-                _speed = null;
-            }
-            if (_detail?.Sessions.Any(s => s.State == SessionStates.Running) == true)
-            {
-                await RefreshLiveAsync();
-                _livePoll ??= PollLiveAsync();
+                <p class="global-note">No training yet.</p>
             }
             else
             {
-                _liveProgress = null;
+                <ul class="global-list">
+                    @foreach (var s in d.Sessions)
+                    {
+                        <li class="global-item">
+                            <div class="brains-row">
+                                <SeverityBadge Tone="@GlobalBrainStore.SessionTone(s.State)" Text="@SessionStates.Label(s.State)" />
+                                <span>@TrainingTargets.Label(s.Target)</span>
+                                <span class="global-mono">@s.RunId</span>
+                            </div>
+                            <div class="meta">
+                                started @GlobalFormat.Ago(s.StartedAt)
+                                @if (s.EndedAt is { } ended)
+                                {
+                                    <span> · ended @GlobalFormat.Ago(ended)</span>
+                                }
+                                @if (s.ContinuedFrom is { } from)
+                                {
+                                    <span> · continued <span class="global-mono">@from</span></span>
+                                }
+                                @if (s.HasCheckpoint)
+                                {
+                                    <span> · checkpoint saved</span>
+                                }
+                            </div>
+                            @if (s.Note is { } note)
+                            {
+                                <div class="text">@note</div>
+                            }
+                        </li>
+                    }
+                </ul>
             }
-        }
-        catch (Exception ex)
-        {
-            _error = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
-
-    private async Task PollLiveAsync()
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
-        try
-        {
-            while (await timer.WaitForNextTickAsync(_dispose.Token))
-            {
-                if (_detail?.Sessions.Any(s => s.State == SessionStates.Running) != true)
-                    continue;
-                await InvokeAsync(async () =>
-                {
-                    await RefreshLiveAsync();
-                    StateHasChanged();
-                });
-            }
-        }
-        catch (OperationCanceledException) when (_dispose.IsCancellationRequested) { }
-    }
-
-    private async Task RefreshLiveAsync()
-    {
-        var running = _detail?.Sessions.FirstOrDefault(s => s.State == SessionStates.Running);
-        if (running is null)
-            return;
-        try
-        {
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(_dispose.Token);
-            cts.CancelAfter(TimeSpan.FromSeconds(30));
-            var progress = await Api.GetTrainingProgressAsync(cts.Token);
-            _liveProgress = progress?.Runs.FirstOrDefault(r => r.RunId == running.RunId);
-        }
-        catch (Exception) when (!_dispose.IsCancellationRequested)
-        {
-            // Keep last known live numbers on transient polling errors.
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _dispose.Cancel();
-        if (_livePoll is not null)
-            await _livePoll;
-        _dispose.Dispose();
-    }
-
-    private async Task TrainAsync(bool continueRun, bool dry, bool scratch = false)
-    {
-        if (_busy)
-            return;
-        _busy = true;
-        _result = null;
-        try
-        {
-            var request = new BehaviourTrainRequest
-            {
-                Target = _request.Target,
-                Hours = _request.Hours,
-                Continue = continueRun,
-                Dry = dry,
-                Quick = _request.Quick && !continueRun,
-                Scratch = scratch && !continueRun,
-                Pipeline = _request.Pipeline && _request.Target == TrainingTargets.Laptop && !continueRun && !_request.Quick,
-            };
-            var withAutopilot = _autopilot && !dry;
-            var result = withAutopilot
-                ? await Autopilot.StartAsync(BehaviourId, _detail?.Behaviour.Title ?? BehaviourId, request,
-                    CanExport && _copyRepo != NoCopy ? _copyRepo : null)
-                : await Api.TrainBehaviourAsync(BehaviourId, request);
-            _result = dry
-                ? new("run", result.Ok, result.Ok ? "Preview only: nothing was started." : UniteAutopilot.FirstLine(result.Output), result.Output, OpenDetails: true)
-                : new("run", result.Ok,
-                    result.Ok
-                        ? $"Training started on {TrainingTargets.Label(request.Target)}{(result.RunId is { Length: > 0 } run ? $" (run {run})" : "")}{(withAutopilot ? ", with the autopilot" : "")}."
-                        : UniteAutopilot.FirstLine(result.Output),
-                    result.Output);
-            if (result.Ok && !dry)
-            {
-                _autopilot = false;
-                await LoadAsync();
-                await OnChanged.InvokeAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            _result = new("run", false, FriendlyError.Describe(ex), null);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task StopAsync()
-    {
-        if (_busy)
-            return;
-        _busy = true;
-        try
-        {
-            var result = await Api.StopBehaviourAsync(BehaviourId);
-            _result = new("run", result.Ok, UniteAutopilot.FirstLine(result.Output), result.Output);
-            await LoadAsync();
-            await OnChanged.InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            _result = new("run", false, FriendlyError.Describe(ex), null);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task ExportAsync()
-    {
-        if (_busy)
-            return;
-        _busy = true;
-        try
-        {
-            var result = await Api.ExportBehaviourAsync(BehaviourId);
-            _result = new("make", result.Ok, UniteAutopilot.FirstLine(result.Output), result.Output);
-            await LoadAsync();
-            await OnChanged.InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            _result = new("make", false, FriendlyError.Describe(ex), null);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private string? _improve;
-    private string? _tuneFeedback;
-
-    private async Task TuneSkillAsync()
-    {
-        if (_busy || string.IsNullOrWhiteSpace(_tuneFeedback))
-            return;
-        _busy = true;
-        _result = null;
-        try
-        {
-            var res = await Api.GenerateBehaviourSkillAsync(BehaviourId, _tuneFeedback);
-            _result = new("tune", res.Ok, res.Message ?? (res.Ok ? "Updated the reward plug-in." : "Could not update the reward plug-in."), null);
-            if (res.Ok)
-                _tuneFeedback = null;
-            await LoadAsync();
-            await OnChanged.InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            _result = new("tune", false, FriendlyError.Describe(ex), null);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task ExportToPlaygroundAsync(string brainName)
-    {
-        if (_busy)
-            return;
-        _busy = true;
-        _result = null;
-        try
-        {
-            var result = await Api.ExportToPlaygroundAsync(brainName);
-            _result = new("playground", result.Ok, result.Message, null, brainName);
-            if (result.Ok)
-                await OnChanged.InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            _result = new("playground", false, FriendlyError.Describe(ex), null, brainName);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task ImproveAsync()
-    {
-        if (_busy || string.IsNullOrWhiteSpace(_improve))
-            return;
-        _busy = true;
-        try
-        {
-            var result = await Api.ImproveBehaviourAsync(BehaviourId, _improve);
-            _result = new("improve", result.Ok, UniteAutopilot.FirstLine(result.Output), result.Output);
-            if (result.Ok)
-                _improve = null;
-            await LoadAsync();
-            await OnChanged.InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            _result = new("improve", false, FriendlyError.Describe(ex), null);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
+        </details>
+    </div>
 }

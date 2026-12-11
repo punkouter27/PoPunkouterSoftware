@@ -252,17 +252,17 @@
     color: var(--po-text-muted);
 }
 
-.pg-copy-meta {
-    padding: var(--po-space-2) var(--po-space-3);
+.pg-sliders-more {
+    margin-top: var(--po-space-1);
 }
 
-.pg-copy-meta > summary {
+.pg-sliders-more > summary {
     cursor: pointer;
-    font-size: var(--po-text-sm);
+    font-size: var(--po-text-xs);
     color: var(--po-text-muted);
 }
 
-.pg-copy-meta[open] > summary {
+.pg-sliders-more[open] > summary {
     margin-bottom: var(--po-space-2);
 }
 

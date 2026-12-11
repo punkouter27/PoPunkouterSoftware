@@ -2,114 +2,140 @@
 @using System.Globalization
 @using System.Text.Json
 
-@* The live player's test conditions (owner, 2026-12-02: "a few presets that give subtle changes to the environment").
-   The presets are milder than the eval corners, for watching how a brain copes with everyday differences. The
-   eval corners and the per-knob sliders are still there under "Fine-tune" for a portability check. Each change
-   restarts the episode, as each eval episode starts fresh. *@
+@* The live player's test conditions: everyday presets + certified 10-corner eval conditions (with pass/fail ticks
+   when available) and per-knob sliders under "Fine-tune". Each change restarts the run. *@
 <section class="ucp" aria-labelledby="ucp-title">
     <div class="ucp-head">
-        <h2 id="ucp-title">Environment</h2>
+        <h2 id="ucp-title">Test conditions</h2>
         <span class="global-note">each change restarts the run</span>
     </div>
 
-    <div class="global-actions ucp-corners" role="group" aria-label="Environment presets">
-        @foreach (var preset in UniteConditions.Presets)
-        {
-            <FilterChip Disabled="@Disabled" On="@(preset.Conditions == Value)" Click="() => Set(preset.Conditions)"
-                        Title="@preset.Hint">@preset.Name</FilterChip>
-        }
-    </div>
-    <p class="global-note">@(UniteConditions.Presets.FirstOrDefault(p => p.Conditions == Value)?.Hint
-        ?? (Value.CornerName(Corners) is { } corner ? $"Eval corner \"{corner}\"." : "Custom mix."))</p>
+    @if (CornerResults is { Count: > 0 } results)
+    {
+        <p class="global-note"><strong>@results.Count(kv => kv.Value)/@results.Count passed</strong> — click a condition to watch it:</p>
+        <div class="global-actions ucp-corners" role="group" aria-label="Certified test conditions">
+            @foreach (var (name, spec) in Corners.OrderBy(kv => results.TryGetValue(kv.Key, out var ok) && ok ? 1 : 0).ThenBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                var conditions = UniteConditions.FromCorner(spec);
+                var hasResult = results.TryGetValue(name, out var passed);
+                <FilterChip Disabled="@Disabled" On="@(conditions == Value)" Click="() => Set(conditions)"
+                            Title="@Describe(spec)">
+                    @(hasResult ? (passed ? "✓ " : "✕ ") : "")@GlobalBrainStore.CornerLabel(name)
+                </FilterChip>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="global-actions ucp-corners" role="group" aria-label="Environment presets">
+            @foreach (var preset in UniteConditions.Presets)
+            {
+                <FilterChip Disabled="@Disabled" On="@(preset.Conditions == Value)" Click="() => Set(preset.Conditions)"
+                            Title="@preset.Hint">@preset.Name</FilterChip>
+            }
+        </div>
+        <p class="global-note">@(UniteConditions.Presets.FirstOrDefault(p => p.Conditions == Value)?.Hint
+            ?? (Value.CornerName(Corners) is { } corner ? $"Eval corner \"{corner}\"." : "Custom mix."))</p>
+    }
 
     <details class="ucp-more">
-        <summary>Fine-tune (test conditions and every knob)</summary>
+        <summary>Fine-tune (presets and every knob)</summary>
 
-    <div class="global-actions ucp-corners" role="group" aria-label="Eval corners">
-        @foreach (var (name, spec) in Corners)
+        @if (CornerResults is { Count: > 0 })
         {
-            var conditions = UniteConditions.FromCorner(spec);
-            <FilterChip Disabled="@Disabled" On="@(conditions == Value)" Click="() => Set(conditions)"
-                        Title="@Describe(spec)">@name</FilterChip>
+            <div class="global-actions ucp-corners" role="group" aria-label="Environment presets">
+                @foreach (var preset in UniteConditions.Presets)
+                {
+                    <FilterChip Disabled="@Disabled" On="@(preset.Conditions == Value)" Click="() => Set(preset.Conditions)"
+                                Title="@preset.Hint">@preset.Name</FilterChip>
+                }
+            </div>
         }
-    </div>
+        else
+        {
+            <div class="global-actions ucp-corners" role="group" aria-label="Eval corners">
+                @foreach (var (name, spec) in Corners)
+                {
+                    var conditions = UniteConditions.FromCorner(spec);
+                    <FilterChip Disabled="@Disabled" On="@(conditions == Value)" Click="() => Set(conditions)"
+                                Title="@Describe(spec)">@GlobalBrainStore.CornerLabel(name)</FilterChip>
+                }
+            </div>
+        }
 
-    <div class="ucp-grid">
-        <div class="ucp-row">
-            <span>Floor friction</span>
-            <RadzenSlider TValue="double" Min="0.1m" Max="2m" Step="0.05" Disabled="@Disabled" aria-label="Floor friction"
-                          Value="@(Value.Friction ?? 1.0)" Change="@(v => Set(Value with { Friction = v }))" />
-            <span class="global-mono">@(Value.Friction is { } f ? f.ToString("0.00", CultureInfo.InvariantCulture) : "model")</span>
-            <span class="ucp-hint">eval 0.3 · 1.5</span>
+        <div class="ucp-grid">
+            <div class="ucp-row">
+                <span>Floor friction</span>
+                <RadzenSlider TValue="double" Min="0.1m" Max="2m" Step="0.05" Disabled="@Disabled" aria-label="Floor friction"
+                              Value="@(Value.Friction ?? 1.0)" Change="@(v => Set(Value with { Friction = v }))" />
+                <span class="global-mono">@(Value.Friction is { } f ? f.ToString("0.00", CultureInfo.InvariantCulture) : "model")</span>
+                <span class="ucp-hint">eval 0.3 · 1.5</span>
+            </div>
+            <div class="ucp-row">
+                <span>Payload</span>
+                <RadzenSlider TValue="double" Min="-0.05m" Max="0.30m" Step="0.05" Disabled="@Disabled" aria-label="Payload as fraction of body mass"
+                              Value="@Value.PayloadMassFrac" Change="@(v => Set(Value with { PayloadMassFrac = v }))" />
+                <span class="global-mono">@((Value.PayloadMassFrac * 100).ToString("+0;-0;0", CultureInfo.InvariantCulture)) %</span>
+                <span class="ucp-hint">eval +15 %</span>
+            </div>
+            <div class="ucp-row">
+                <span>Motor strength</span>
+                <RadzenSlider TValue="double" Min="0.5m" Max="1m" Step="0.05" Disabled="@Disabled" aria-label="Motor strength"
+                              Value="@Value.MotorScale" Change="@(v => Set(Value with { MotorScale = v }))" />
+                <span class="global-mono">@((Value.MotorScale * 100).ToString("0", CultureInfo.InvariantCulture)) %</span>
+                <span class="ucp-hint">eval 80 %</span>
+            </div>
+            <div class="ucp-row">
+                <span>Action latency</span>
+                <RadzenSlider TValue="double" Min="0m" Max="60m" Step="5" Disabled="@Disabled" aria-label="Action latency in milliseconds"
+                              Value="@Value.LatencyMs" Change="@(v => Set(Value with { LatencyMs = v }))" />
+                <span class="global-mono">@Value.LatencyMs.ToString("0", CultureInfo.InvariantCulture) ms</span>
+                <span class="ucp-hint" title="Rounded to whole 20 ms control steps, as the eval does">eval 25 ms</span>
+            </div>
+            <div class="ucp-row">
+                <span>Slope</span>
+                <RadzenSlider TValue="double" Min="0m" Max="15m" Step="1" Disabled="@Disabled" aria-label="Slope in degrees"
+                              Value="@Value.SlopeDeg" Change="@(v => Set(Value with { SlopeDeg = v }))" />
+                <span class="global-mono">@Value.SlopeDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
+                <span class="ucp-hint" title="As in the eval, a slope is gravity tilted under a flat floor; the view turns so gravity points down">eval 8°</span>
+            </div>
+            <div class="ucp-row">
+                <span>Slope faces</span>
+                <RadzenSlider TValue="double" Min="0m" Max="345m" Step="15" Disabled="@(Disabled || Value.SlopeDeg == 0)" aria-label="Slope heading in degrees"
+                              Value="@Value.SlopeHeadingDeg" Change="@(v => Set(Value with { SlopeHeadingDeg = v }))" />
+                <span class="global-mono">@Value.SlopeHeadingDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
+                <span class="ucp-hint">eval: random</span>
+            </div>
+            <div class="ucp-row">
+                <span>Push every 5 s</span>
+                <RadzenSlider TValue="double" Min="0m" Max="1.5m" Step="0.1" Disabled="@Disabled" aria-label="Push speed in metres per second"
+                              Value="@Value.PushMps" Change="@(v => Set(Value with { PushMps = v }))" />
+                <span class="global-mono">@Value.PushMps.ToString("0.0", CultureInfo.InvariantCulture) m/s</span>
+                <span class="ucp-hint">eval 0.8 m/s</span>
+            </div>
+            <div class="ucp-row">
+                <span>Rough ground</span>
+                <RadzenSlider TValue="double" Min="0m" Max="0.06m" Step="0.005" Disabled="@Disabled" aria-label="Rough ground height in metres"
+                              Value="@Value.RoughM" Change="@(v => Set(Value with { RoughM = v }))" />
+                <span class="global-mono">@((Value.RoughM * 100).ToString("0.0", CultureInfo.InvariantCulture)) cm</span>
+                <span class="ucp-hint" title="The eval drops the body from up to this height at the start">eval 3 cm drop</span>
+            </div>
+            <div class="ucp-row">
+                <span>Sensor noise</span>
+                <RadzenCheckBox TValue="bool" Name="ucp-noise" Disabled="@Disabled" Value="@Value.Noise" AriaLabel="Sensor noise"
+                                Change="@(v => Set(Value with { Noise = v }))" />
+                <span class="global-mono">@(Value.Noise ? "on" : "off")</span>
+                <span class="ucp-hint">eval on</span>
+            </div>
         </div>
-        <div class="ucp-row">
-            <span>Payload</span>
-            <RadzenSlider TValue="double" Min="-0.05m" Max="0.30m" Step="0.05" Disabled="@Disabled" aria-label="Payload as fraction of body mass"
-                          Value="@Value.PayloadMassFrac" Change="@(v => Set(Value with { PayloadMassFrac = v }))" />
-            <span class="global-mono">@((Value.PayloadMassFrac * 100).ToString("+0;-0;0", CultureInfo.InvariantCulture)) %</span>
-            <span class="ucp-hint">eval +15 %</span>
-        </div>
-        <div class="ucp-row">
-            <span>Motor strength</span>
-            <RadzenSlider TValue="double" Min="0.5m" Max="1m" Step="0.05" Disabled="@Disabled" aria-label="Motor strength"
-                          Value="@Value.MotorScale" Change="@(v => Set(Value with { MotorScale = v }))" />
-            <span class="global-mono">@((Value.MotorScale * 100).ToString("0", CultureInfo.InvariantCulture)) %</span>
-            <span class="ucp-hint">eval 80 %</span>
-        </div>
-        <div class="ucp-row">
-            <span>Action latency</span>
-            <RadzenSlider TValue="double" Min="0m" Max="60m" Step="5" Disabled="@Disabled" aria-label="Action latency in milliseconds"
-                          Value="@Value.LatencyMs" Change="@(v => Set(Value with { LatencyMs = v }))" />
-            <span class="global-mono">@Value.LatencyMs.ToString("0", CultureInfo.InvariantCulture) ms</span>
-            <span class="ucp-hint" title="Rounded to whole 20 ms control steps, as the eval does">eval 25 ms</span>
-        </div>
-        <div class="ucp-row">
-            <span>Slope</span>
-            <RadzenSlider TValue="double" Min="0m" Max="15m" Step="1" Disabled="@Disabled" aria-label="Slope in degrees"
-                          Value="@Value.SlopeDeg" Change="@(v => Set(Value with { SlopeDeg = v }))" />
-            <span class="global-mono">@Value.SlopeDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
-            <span class="ucp-hint" title="As in the eval, a slope is gravity tilted under a flat floor; the view turns so gravity points down">eval 8°</span>
-        </div>
-        <div class="ucp-row">
-            <span>Slope faces</span>
-            <RadzenSlider TValue="double" Min="0m" Max="345m" Step="15" Disabled="@(Disabled || Value.SlopeDeg == 0)" aria-label="Slope heading in degrees"
-                          Value="@Value.SlopeHeadingDeg" Change="@(v => Set(Value with { SlopeHeadingDeg = v }))" />
-            <span class="global-mono">@Value.SlopeHeadingDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
-            <span class="ucp-hint">eval: random</span>
-        </div>
-        <div class="ucp-row">
-            <span>Push every 5 s</span>
-            <RadzenSlider TValue="double" Min="0m" Max="1.5m" Step="0.1" Disabled="@Disabled" aria-label="Push speed in metres per second"
-                          Value="@Value.PushMps" Change="@(v => Set(Value with { PushMps = v }))" />
-            <span class="global-mono">@Value.PushMps.ToString("0.0", CultureInfo.InvariantCulture) m/s</span>
-            <span class="ucp-hint">eval 0.8 m/s</span>
-        </div>
-        <div class="ucp-row">
-            <span>Rough ground</span>
-            <RadzenSlider TValue="double" Min="0m" Max="0.06m" Step="0.005" Disabled="@Disabled" aria-label="Rough ground height in metres"
-                          Value="@Value.RoughM" Change="@(v => Set(Value with { RoughM = v }))" />
-            <span class="global-mono">@((Value.RoughM * 100).ToString("0.0", CultureInfo.InvariantCulture)) cm</span>
-            <span class="ucp-hint" title="The eval drops the body from up to this height at the start">eval 3 cm drop</span>
-        </div>
-        <div class="ucp-row">
-            <span>Sensor noise</span>
-            <RadzenCheckBox TValue="bool" Name="ucp-noise" Disabled="@Disabled" Value="@Value.Noise" AriaLabel="Sensor noise"
-                            Change="@(v => Set(Value with { Noise = v }))" />
-            <span class="global-mono">@(Value.Noise ? "on" : "off")</span>
-            <span class="ucp-hint">eval on</span>
-        </div>
-    </div>
     </details>
 </section>
 
 @code {
-    /// <summary>The 10 eval corners, name to spec, from the gallery index.</summary>
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, Dictionary<string, JsonElement>> Corners { get; set; } = new Dictionary<string, Dictionary<string, JsonElement>>();
-
+    [Parameter] public IReadOnlyDictionary<string, bool>? CornerResults { get; set; }
     [Parameter, EditorRequired] public UniteConditions Value { get; set; } = UniteConditions.Nominal;
-
     [Parameter] public EventCallback<UniteConditions> ValueChanged { get; set; }
-
     [Parameter] public bool Disabled { get; set; }
 
     private static string Describe(Dictionary<string, JsonElement> spec) =>

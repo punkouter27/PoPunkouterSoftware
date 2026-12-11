@@ -70,16 +70,12 @@ public sealed class UniteCloudCreaturesTests : IDisposable
         index[0].Portable.Should().BeTrue();
         index[0].Files.Should().Equal("policy.onnx", "policy.json");
 
-        cloud.Use(new UniteCloudBrains.Snapshot(index, [new GlobalRunReportDto { Slug = "spider-walk-v1", Date = "2026-12-10" }], DateTimeOffset.UtcNow));
+        cloud.Use(new UniteCloudBrains.Snapshot(index, DateTimeOffset.UtcNow));
         store.LoadBrains();
         store.LoadBrains().Brains.Select(b => b.Name).Should().Equal(["r1_stand_v1", "spider_walk_v1"], "the repo's entry wins for the same hash, without piling up");
-        store.LoadRunReports().Reports.Select(r => r.Slug).Should().Equal("spider-walk-v1", "r1-stand-v1");
-        store.IsCloudRunReport("spider-walk-v1").Should().BeTrue();
-        store.IsCloudRunReport("r1-stand-v1").Should().BeFalse();
 
         cloud.Use(UniteCloudBrains.Snapshot.Empty);
         store.LoadBrains().Brains.Select(b => b.Name).Should().Equal("r1_stand_v1");
-        store.LoadRunReports().Reports.Select(r => r.Slug).Should().Equal("r1-stand-v1");
     }
 
     [Fact]

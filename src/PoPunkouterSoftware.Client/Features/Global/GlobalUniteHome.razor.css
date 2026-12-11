@@ -77,8 +77,15 @@
     border-color: var(--po-accent) !important;
 }
 
-.unite-expand-btn {
+/* A round chevron. ::deep: the class sits on a RadzenButton, which scoped CSS cannot reach on its own (the plain
+   rule never applied, so the old text button shrank, wrapped onto three lines and was cut off by the thumbnail). */
+::deep .unite-expand-btn.rz-button {
     flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    min-width: 2rem;
+    padding: 0;
+    border-radius: 50%;
 }
 
 .unite-wipe-confirm,
@@ -150,17 +157,22 @@
     border-radius: var(--po-radius-md);
     background: var(--po-surface);
     overflow: hidden;
+    /* The card lays itself out by its own width (the inspector beside it narrows it, not only the window). */
+    container-type: inline-size;
 }
 
 .unite-model-row.is-selected {
     border-color: var(--po-accent);
 }
 
+/* chevron | thumbnail | name and details | actions. Narrow cards move the actions under the details. */
 .unite-model-parent {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--po-space-2);
-    padding: var(--po-space-2) var(--po-space-3);
+    column-gap: var(--po-space-3);
+    row-gap: var(--po-space-2);
+    padding: var(--po-space-3);
     background: var(--po-surface);
 }
 
@@ -184,7 +196,6 @@
 }
 
 .unite-model-meta {
-    flex: 1 1 auto;
     min-width: 0;
     cursor: pointer;
 }
@@ -203,7 +214,8 @@
 .unite-model-sub {
     font-size: var(--po-text-xs);
     color: var(--po-text-muted);
-    margin-top: 2px;
+    line-height: 1.45;
+    margin-top: 4px;
 }
 
 .unite-model-apps {
@@ -226,18 +238,39 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
+    justify-content: flex-end;
+    gap: var(--po-space-2);
+}
+
+@container (max-width: 680px) {
+    .unite-model-actions {
+        grid-column: 3 / -1;
+        justify-content: flex-start;
+    }
+}
+
+@container (max-width: 420px) {
+    .unite-model-parent {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .unite-model-thumb {
+        display: none;
+    }
+
+    .unite-model-actions {
+        grid-column: 2 / -1;
+    }
 }
 
 .unite-model-children {
     border-top: 1px solid var(--po-border);
     background: var(--po-surface-2);
-    padding: var(--po-space-2) var(--po-space-3) var(--po-space-3);
+    padding: var(--po-space-3);
 }
 
 .unite-model-children__rail {
-    margin-left: 1.5rem;
+    margin-left: 0.95rem; /* under the chevron's centre */
     padding-left: var(--po-space-3);
     border-left: 2px solid var(--po-accent);
     display: flex;
@@ -246,9 +279,11 @@
 }
 
 /* #4 Inline Quick-Train bar */
+/* description | where | button on one line; on a narrow card the description takes its own line. ::deep: the
+   classes sit on Radzen components (the old width rules never reached them). */
 .unite-quick-train {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 10rem auto;
     align-items: center;
     gap: var(--po-space-2);
     padding: var(--po-space-2);
@@ -257,13 +292,20 @@
     background: var(--po-surface);
 }
 
-.unite-quick-train__input {
-    flex: 1 1 14rem;
+::deep .unite-quick-train__input,
+::deep .unite-quick-train__target {
+    width: 100%;
     min-width: 0;
 }
 
-.unite-quick-train__target {
-    width: 9.5rem;
+@container (max-width: 560px) {
+    .unite-quick-train {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    ::deep .unite-quick-train__input {
+        grid-column: 1 / -1;
+    }
 }
 
 .unite-quick-train__note {
@@ -284,15 +326,55 @@
     overflow-x: auto;
 }
 
-.unite-child-grid ::deep tr.is-selected-row {
+/* ::deep before the class: .unite-child-grid is on the RadzenDataGrid itself, which carries no scope attribute. */
+::deep .unite-child-grid tr.is-selected-row > td {
     background: var(--po-accent-soft);
 }
 
-.unite-nested-indent {
-    display: inline-flex;
+/* Fixed layout: the sized columns (Status, Next step) keep their width and Item takes what is left, so a long run
+   name is cut with an ellipsis instead of widening the table past its box (which hid Status and Next step). */
+::deep .unite-child-grid table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 30rem; /* on a phone the grid scrolls sideways rather than squeezing Item to nothing */
+}
+
+::deep .unite-child-grid td {
+    vertical-align: middle;
+}
+
+/* The Item cell: [└] type chip and name, then details · where (one line, cut with an ellipsis, full text on hover),
+   then the test-condition dots. */
+.unite-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+    padding: 2px 0;
+}
+
+.unite-item.is-nested {
+    padding-left: 1rem;
+}
+
+.unite-item__head {
+    display: flex;
     align-items: center;
-    gap: 4px;
-    padding-left: 0.75rem;
+    gap: var(--po-space-2);
+    min-width: 0;
+}
+
+.unite-item__head .unite-home-cat {
+    flex-shrink: 0;
+}
+
+.unite-item .unite-home-name,
+.unite-item .unite-home-details {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .unite-tree-branch {
@@ -422,14 +504,6 @@
 }
 
 @media (max-width: 720px) {
-    .unite-model-parent {
-        flex-wrap: wrap;
-    }
-
-    .unite-model-actions {
-        width: 100%;
-    }
-
     .unite-model-children__rail {
         margin-left: 0.5rem;
         padding-left: var(--po-space-2);

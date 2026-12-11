@@ -19,17 +19,6 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </remarks>
 public sealed partial class GlobalDataStore
 {
-    private static readonly string[] Stages = ["prototype", "playable", "polishing", "ready", "shipped"];
-
-    private static readonly Dictionary<string, string> StageLabels = new(StringComparer.Ordinal)
-    {
-        ["prototype"] = "Prototype",
-        ["playable"] = "Playable",
-        ["polishing"] = "Polishing",
-        ["ready"] = "Ready to ship",
-        ["shipped"] = "Shipped",
-    };
-
     private static readonly (string Key, string Label)[] Checks =
     [
         ("core_loop", "Core loop is fun and complete"),
@@ -116,18 +105,6 @@ public sealed partial class GlobalDataStore
                 .ToList(),
         };
     }
-
-
-    public List<GlobalTimelineEntryDto> LoadStationTimeline()
-    {
-        var entries = LoadJsonLines(Path.Combine("history", "station_timeline.jsonl"),
-            GlobalCrawlerJsonContext.Default.GlobalTimelineEntryDto);
-        foreach (var entry in entries)
-            entry.Repos ??= [];
-
-        return entries;
-    }
-
 
 
     // ─── Helpers ────────────────────────────────────────────────────────────

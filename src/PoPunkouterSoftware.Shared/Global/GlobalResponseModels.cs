@@ -98,42 +98,14 @@ public sealed class GlobalRlRepoViewDto
     public string LatestBrainUnite { get; set; } = GlobalUniteStatus.None;
 }
 
-// ─── Hub (the Central Station home page) ─────────────────────────────────────
-
 /// <summary>
-/// <c>/api/global/home</c>: everything the old <c>GLOBAL/index.html</c> showed beyond the summary
-/// counts — freshness, the "needs attention" list, the latest benchmark attempt, the change since
-/// the previous crawl, the trend over time, and the RL data-quality flags and benchmark context.
+/// <c>/api/global/home</c>: latest benchmark attempt, RL speed data-quality flags, and per-repo benchmarks.
 /// </summary>
 public sealed class GlobalHomeDto
 {
-    public DateTimeOffset? FleetGenerated { get; set; }
-    public DateTimeOffset? RlRecorded { get; set; }
-    public List<GlobalAttentionDto> Attention { get; set; } = [];
     public GlobalBenchmarkRunDto? Benchmark { get; set; }
-    public GlobalTrendPointDto Now { get; set; } = new();
-    public GlobalTrendPointDto? Previous { get; set; }
-    public List<GlobalTrendPointDto> Trend { get; set; } = [];
     public List<GlobalRlFlagDto> Flags { get; set; } = [];
     public List<GlobalRlRepoViewDto> Benchmarks { get; set; } = [];
-}
-
-public sealed class GlobalAttentionDto
-{
-    /// <summary><c>fix</c> (broken now), <c>check</c>, or <c>info</c>.</summary>
-    public string Severity { get; set; } = "info";
-    public string Text { get; set; } = "";
-    public string Href { get; set; } = "/global";
-}
-
-/// <summary>Fleet totals at one crawl (one line of <c>history/station_timeline.jsonl</c>).</summary>
-public sealed class GlobalTrendPointDto
-{
-    public DateTimeOffset? When { get; set; }
-    public int Brains { get; set; }
-    public long DiskBytes { get; set; }
-    public int Dirty { get; set; }
-    public int CiFailing { get; set; }
 }
 
 public sealed class GlobalRlFlagDto

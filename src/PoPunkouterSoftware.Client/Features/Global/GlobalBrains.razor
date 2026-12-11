@@ -48,23 +48,9 @@
         <TrainNextPanel />
         <RlReposPanel />
     }
-    else if (_view == SpeedView)
+    else if (_view == DeployedView)
     {
-        <TrainingSpeedPanel />
-    }
-    else if (_view is HistoryView or ReportView)
-    {
-        <p class="global-note">
-            @(_view == ReportView
-                ? "The full comparison: what to train next with the priority map, 0–2 hour actions, transfers, the portability matrix, skill scores and a deep dive per repo."
-                : "Brains and training speed over time, run-over-run deltas, the newest trained brains and every recorded snapshot.")
-            Rebuilt with the snapshot; screenshots load from GitHub.
-        </p>
-        @* Keyed by view so switching reports replaces the frame instead of navigating it. *@
-        <iframe @key="_view" class="global-report" src="/api/global/reports/@(_view == ReportView ? "rl-overview" : "rl-progress")"
-                title="@(_view == ReportView ? "RL full report: comparison and triage" : "RL history: progress over time")"
-                sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
-                referrerpolicy="no-referrer"></iframe>
+        <DeployedPackagesPanel />
     }
     else
     {
@@ -155,7 +141,7 @@
                             <div class="global-actions">
                                 @if (UniteContractMajors.Plays(brain.ContractMajor, brain.CurrentContractMajor))
                                 {
-                                    <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ViewPath, brain.Creature, null, brain.Name)"
+                                    <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null, brain.Name)"
                                        aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
                                 }
                                 <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null)"
@@ -232,21 +218,17 @@
     private const string StoreView = "store";
     private const string GalleryView = "gallery";
     private const string ReposView = "repos";
-    private const string HistoryView = "history";
-    private const string ReportView = "report";
-    private const string SpeedView = "speed";
+    private const string DeployedView = "deployed";
 
-    /// <summary>The view chips; the full report opens from the By repo view's What to train next.</summary>
     private static readonly (string Key, string Label)[] Views =
     [
         (StoreView, "Store"),
         (GalleryView, "Gallery"),
         (ReposView, "By repo"),
-        (SpeedView, "Speed & cost"),
-        (HistoryView, "History"),
+        (DeployedView, "Deployed packages"),
     ];
 
-    private static readonly string[] AllViews = [StoreView, GalleryView, ReposView, SpeedView, HistoryView, ReportView];
+    private static readonly string[] AllViews = [StoreView, GalleryView, ReposView, DeployedView];
 
     private string _view = StoreView;
 

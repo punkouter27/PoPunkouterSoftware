@@ -11,9 +11,6 @@ public sealed partial class PortfolioApiClient
     // Every one of these reads a committed crawl of the owner's workspace; the API answers
     // 401 to an anonymous caller, so the pages carry [Authorize] like /azure and /users.
 
-    public Task<GlobalSummaryDto?> GetGlobalSummaryAsync(CancellationToken ct = default) =>
-        Cached("/api/global/summary", GlobalJsonContext.Default.GlobalSummaryDto, ct);
-
     public Task<GlobalHomeDto?> GetGlobalHomeAsync(CancellationToken ct = default) =>
         Cached("/api/global/home", GlobalJsonContext.Default.GlobalHomeDto, ct);
 
@@ -28,9 +25,6 @@ public sealed partial class PortfolioApiClient
 
     public Task<GlobalRlDto?> GetGlobalRlAsync(CancellationToken ct = default) =>
         Cached("/api/global/rl", GlobalJsonContext.Default.GlobalRlDto, ct);
-
-    public Task<TrainingMonitorDto?> GetTrainingStatusAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/training/status", GlobalJsonContext.Default.TrainingMonitorDto, ct);
 
     public Task<GlobalUniteDto?> GetGlobalUniteAsync(CancellationToken ct = default) =>
         Cached("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);

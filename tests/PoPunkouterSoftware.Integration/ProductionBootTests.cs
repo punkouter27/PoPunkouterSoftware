@@ -150,15 +150,17 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
 
     /// <summary>
     /// Validators are registered one by one (Program.cs), not by an assembly scan, so a trimmed or
-    /// reordered assembly cannot silently drop one. Both endpoints that validate resolve theirs here.
+    /// reordered assembly cannot silently drop one. Server endpoints that validate resolve theirs here.
     /// </summary>
     private void Validators_AreRegisteredByType()
     {
         using var scope = _factory.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<SignInSearchFilter>>()
-            .Should().BeOfType<SignInSearchFilterValidator>();
         scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<AiTriageAdHocRequest>>()
             .Should().BeOfType<AiTriageAdHocRequestValidator>();
+        scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<UniteBehaviourEditRequest>>()
+            .Should().BeOfType<UniteBehaviourEditRequestValidator>();
+        scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<TrainingRunRegisterRequest>>()
+            .Should().BeOfType<TrainingRunRegisterRequestValidator>();
     }
 
     /// <summary>

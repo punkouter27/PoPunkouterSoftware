@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using PoPunkouterSoftware.Infrastructure;
@@ -70,14 +69,7 @@ public sealed class BehaviourSkillGenerator(
             var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: MaxCompletionTokens,
                 DeploymentOverride, validKeyframe, bypassCache: true, ct: ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
-            {
-                return (null, completion.Reason switch
-                {
-                    "no-credential" => "Azure AI credentials are not configured on this host (set StatusNarrator:ApiKey, AzureOpenAI:ApiKey or sign in with az login).",
-                    "disabled" => "AI skill generation is disabled.",
-                    _ => $"Azure AI could not generate the reward right now ({completion.Reason ?? "unavailable"}). Try again in a moment.",
-                });
-            }
+                return (null, AiTriageService.FormatConfigError(completion.Reason, "reward"));
 
             lastOutput = completion.Summary;
             var (candidate, parseError) = SkillPluginValidator.ParseAndValidate(
@@ -229,27 +221,6 @@ public sealed class BehaviourSkillGenerator(
                 : (false, false, [], null);
         }
 
-        var venvPython = Path.Combine(toolsDir, ".venv", "Scripts", "python.exe");
-        var unixVenvPython = Path.Combine(toolsDir, ".venv", "bin", "python");
-        string exe;
-        List<string> args;
-        if (File.Exists(venvPython) && UniteToolRunner.HasMujoco(venvPython))
-        {
-            exe = venvPython;
-            args = [validator];
-        }
-        else if (File.Exists(unixVenvPython) && UniteToolRunner.HasMujoco(unixVenvPython))
-        {
-            exe = unixVenvPython;
-            args = [validator];
-        }
-        else
-        {
-            exe = "uv";
-            args = UniteToolRunner.UvArgs("mujoco==4.1.0", "numpy==2.5.5");
-            args.Add(validator);
-        }
-
         var tmpDir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "unite-skill-smoke", Guid.NewGuid().ToString("N")[..12])).FullName;
         try
         {
@@ -260,35 +231,19 @@ public sealed class BehaviourSkillGenerator(
             var specPath = Path.Combine(tmpDir, $"{skill.SkillId}.json");
             await File.WriteAllTextAsync(specPath, skill.ToTrainerSpecJson(pyFile), utf8, ct);
 
-            args.AddRange(["--smoke", "--creature", creature, "--skill", skill.SkillId, "--spec", specPath, "--json"]);
-            var psi = new ProcessStartInfo(exe)
-            {
-                WorkingDirectory = toolsDir,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var a in args)
-                psi.ArgumentList.Add(a);
-            psi.Environment["PYTHONUTF8"] = "1";
-
-            using var process = Process.Start(psi);
-            if (process is null)
+            var run = await UniteToolRunner.RunJsonLineAsync(
+                repoRoot,
+                toolsDir,
+                [validator, "--smoke", "--creature", creature, "--skill", skill.SkillId, "--spec", specPath, "--json"],
+                UniteToolRunner.MujocoPackages,
+                ct);
+            if (!run.Started)
                 return (false, false, [], null);
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(45));
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
-            var stdout = (await stdoutTask).Trim();
-            var stderr = (await stderrTask).Trim();
-
-            var lastLine = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "";
-            if (lastLine.StartsWith('{') && lastLine.EndsWith('}'))
+            if (run.TimedOut)
+                return (true, false, [], "MuJoCo smoke check timed out after 45 s.");
+            if (run.JsonLine is not null)
             {
-                using var doc = JsonDocument.Parse(lastLine);
+                using var doc = JsonDocument.Parse(run.JsonLine);
                 var ok = doc.RootElement.TryGetProperty("ok", out var okEl) && okEl.GetBoolean();
                 if (ok)
                 {
@@ -301,11 +256,7 @@ public sealed class BehaviourSkillGenerator(
                 return (true, false, [], err);
             }
 
-            return (true, false, [], $"Smoke check exited {process.ExitCode}: {TextFormat.Truncate(string.IsNullOrEmpty(stderr) ? stdout : stderr, 400)}");
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return (true, false, [], "MuJoCo smoke check timed out after 45 s.");
+            return (true, false, [], $"Smoke check exited {run.ExitCode}: {TextFormat.Truncate(string.IsNullOrEmpty(run.Stderr) ? run.Stdout : run.Stderr, 400)}");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

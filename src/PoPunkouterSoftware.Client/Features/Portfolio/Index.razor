@@ -5,7 +5,6 @@
 @implements IAsyncDisposable
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
-@inject NavigationManager Nav
 
 <PageTitle>Web apps · PoPunkouterSoftware</PageTitle>
 
@@ -14,7 +13,7 @@
         @* No "PoPunkouterSoftware" eyebrow: the topbar wordmark directly above says it. *@
         <div>
             <h1>Web apps</h1>
-            <p>Small tools and experiments built with .NET and Azure.@(Built ? " Read across a row to see how one app is made, or down a column to compare them." : "")</p>
+            <p>Small tools and experiments built with .NET and Azure. Read across a row to see how one app is made, or down a column to compare them.</p>
         </div>
         @* The count and freshness sit on the title row. They had a bordered bar of their
            own beside a search box; the search went (owner's call, 2026-10-19 — eleven cards,
@@ -76,18 +75,8 @@
     }
     else if (data is not null)
     {
-        <div class="global-actions portfolio-view" role="group" aria-label="How to list the apps">
-            <FilterChip On="@(!Built)" Click="@(() => Nav.NavigateTo("/"))">Overview</FilterChip>
-            <FilterChip On="@Built" Click="@(() => Nav.NavigateTo("/?view=built"))">How each one is built</FilterChip>
-        </div>
-        @if (Built)
-        {
-            <PortfolioStackTable Apps="_webApps" Label="Web applications: how each one is built" GroupNoun="web apps" FirstIsLcp="true" />
-        }
-        else
-        {
-            <PortfolioAppList Apps="_webApps" Label="Web applications" />
-        }
+        @* One view, "how each one is built" (owner, 2026-12-10): the Overview list and its toggle went. *@
+        <PortfolioStackTable Apps="_webApps" Label="Web applications: how each one is built" GroupNoun="web apps" FirstIsLcp="true" />
         @if (_rlApps.Count > 0)
         {
             @* The Unity games: agents trained with reinforcement learning, playable in the
@@ -96,14 +85,7 @@
                 <h2 id="rl-training">RL training</h2>
                 <p>Games whose players are trained with reinforcement learning, running in the browser.</p>
             </header>
-            @if (Built)
-            {
-                <PortfolioStackTable Apps="_rlApps" Label="RL training games: how each one is built" GroupNoun="RL games" />
-            }
-            else
-            {
-                <PortfolioAppList Apps="_rlApps" Label="RL training games" />
-            }
+            <PortfolioStackTable Apps="_rlApps" Label="RL training games: how each one is built" GroupNoun="RL games" />
         }
     }
 </main>
@@ -111,13 +93,6 @@
 @code {
     private PortfolioResponse? data;
 
-    /// <summary>
-    /// ?view=built shows the full "how each one is built" matrix; the default is one line per app (UI audit
-    /// 2026-12-01: the matrix alone was ~4,900 words before the first scroll ended).
-    /// </summary>
-    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
-
-    private bool Built => string.Equals(View, "built", StringComparison.OrdinalIgnoreCase);
     // Built once per response, not per render: PortfolioStackTable guards on list identity.
     private IReadOnlyList<PortfolioApp> _webApps = [];
     private IReadOnlyList<PortfolioApp> _rlApps = [];

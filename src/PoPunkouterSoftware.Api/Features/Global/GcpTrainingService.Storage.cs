@@ -1,0 +1,278 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using PoPunkouterSoftware.Infrastructure;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Api;
+
+public sealed partial class GcpTrainingService
+{
+    /// <summary>
+    /// Deletes every object of a run (<c>jobs/&lt;run&gt;/</c>) from the bucket and any copy <c>gcp_queue.py pull</c> left
+    /// on this PC (Delete behaviour / Delete all, owner 2026-12-08). Null when the run is gone, else why some files stayed
+    /// (GCP unconfigured here, or the bucket refused): the caller reports it, it never blocks the delete.
+    /// </summary>
+    public async Task<string?> DeleteRunFilesAsync(string runId, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId))
+            return null;
+        _runDirs.TryRemove(runId, out _);
+
+        string? problem = null;
+        if (RepoRoot is { } repo && Path.Combine(repo, PulledRunsDir, runId) is var pulled && Directory.Exists(pulled))
+        {
+            try
+            {
+                Directory.Delete(pulled, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = $"The copy of {runId} pulled to this PC could not be deleted ({ex.Message}).";
+            }
+        }
+
+        if (Mode == "unconfigured")
+            return problem ?? $"Google Cloud is not set up here, so the bucket files of {runId} were left in place.";
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var prefix = $"jobs/{runId}/";
+            var failed = 0;
+            string? pageToken = null;
+            do
+            {
+                var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o?prefix={Uri.EscapeDataString(prefix)}" +
+                          "&fields=items(name),nextPageToken" + (pageToken is null ? "" : $"&pageToken={Uri.EscapeDataString(pageToken)}");
+                using var list = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+                if (!list.IsSuccessStatusCode)
+                    return $"The bucket files of {runId} could not be listed ({(int)list.StatusCode}).";
+
+                var page = JsonNode.Parse(await list.Content.ReadAsStringAsync(ct));
+                foreach (var name in page?["items"]?.AsArray().Select(i => i?["name"]?.GetValue<string>()).OfType<string>() ?? [])
+                {
+                    var delete = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}";
+                    using var resp = await SendGcpAsync(HttpMethod.Delete, delete, token, body: null, ct);
+                    if (!resp.IsSuccessStatusCode && resp.StatusCode != HttpStatusCode.NotFound)
+                        failed++;
+                }
+
+                pageToken = page?["nextPageToken"]?.GetValue<string>();
+            }
+            while (pageToken is not null);
+
+            return failed == 0 ? problem : $"{failed} bucket file(s) of {runId} could not be deleted (check the account's Storage Object Admin role).";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not delete the bucket files of cloud run {RunId}", runId);
+            return $"The bucket files of {runId} could not be deleted: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Where a behaviour's cloud run stands, read from the bucket and the VM list; null when GCP cannot be asked
+    /// (unconfigured or an error), so the caller keeps the session as it was. A finished copy pulled to this PC
+    /// (<c>gcp_queue.py pull</c>) answers without asking GCP.
+    /// </summary>
+    public async Task<CloudRunProbe?> ProbeRunAsync(string runId, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId))
+            return null;
+        if (PulledRunDir(runId) is { } pulled)
+        {
+            var card = Path.Combine(pulled, "policy.training.json");
+            return new CloudRunProbe(SessionStates.Finished, File.Exists(Path.Combine(pulled, "checkpoint.pt")),
+                "Finished: the brain, card and 10-environment results are in the bucket (and pulled to this PC).",
+                new DateTimeOffset(File.GetLastWriteTimeUtc(card), TimeSpan.Zero));
+        }
+
+        if (Mode == "unconfigured")
+            return null;
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var runDir = await RunDirAsync(token, runId, ct);
+            var checkpoint = await ObjectUpdatedAsync(token, $"{runDir}/checkpoint.pt", ct) is not null;
+            if (await ObjectUpdatedAsync(token, $"{runDir}/policy.training.json", ct) is { } finished)
+                return new CloudRunProbe(SessionStates.Finished, checkpoint, "Finished the whole schedule: the brain, card and 10-environment results are in the bucket.", finished);
+            if (await ObjectUpdatedAsync(token, $"{runDir}/stopped.json", ct) is { } stopped)
+                return new CloudRunProbe(SessionStates.Stopped, checkpoint, "Stopped with a checkpoint (by you or at the time limit).", stopped);
+            if (await ObjectUpdatedAsync(token, $"jobs/{runId}/SUMMARY.txt", ct) is { } ended)
+                return new CloudRunProbe(SessionStates.Failed, checkpoint, $"Ended without a result: see gs://{Bucket}/jobs/{runId}/SUMMARY.txt.", ended);
+
+            var label = TrainingPayloadBuilder.LabelValue(runId);
+            if ((await ListTrainingVmsAsync(token, ct)).Any(v => v.IsActive && v.RunId == label))
+                return new CloudRunProbe(SessionStates.Running, checkpoint, null);
+
+            // gcp_queue.py runs on its long-lived runner VM (no per-run label): its progress log, synced every 5 minutes, says it is alive.
+            if (await ObjectUpdatedAsync(token, $"jobs/{runId}/progress.log", ct) is { } progress && DateTimeOffset.UtcNow - progress <= QueueSilenceLimit)
+                return new CloudRunProbe(SessionStates.Running, checkpoint, "Training on the gcp_queue.py runner VM (files sync every 5 minutes).");
+
+            return new CloudRunProbe(SessionStates.Failed, checkpoint,
+                "The VM is gone without a summary (a Spot reclaim, or deleted by hand)." +
+                (checkpoint ? " Its last checkpoint (synced every 5 minutes) can be continued." : ""));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not probe cloud run {RunId}", runId);
+            return null;
+        }
+    }
+
+    /// <summary>A gcp_queue.py run whose progress log has not moved this long is presumed gone (it syncs every 5 minutes).</summary>
+    public static readonly TimeSpan QueueSilenceLimit = TimeSpan.FromMinutes(20);
+
+    /// <summary>A small text file of a behaviour run (sidecar, card, eval) from the bucket; null when absent or unreadable.</summary>
+    public async Task<string?> ReadRunFileAsync(string runId, string fileName, CancellationToken ct) =>
+        await ReadRunBytesAsync(runId, fileName, ct) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
+
+    /// <summary>
+    /// A file of a behaviour run (the .onnx for the live player); null when absent or unreadable. A finished copy pulled
+    /// to this PC is read first, then the bucket.
+    /// </summary>
+    public async Task<byte[]?> ReadRunBytesAsync(string runId, string fileName, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId))
+            return null;
+        if (PulledRunDir(runId) is { } pulled)
+        {
+            var local = Path.Combine(pulled, fileName);
+            if (File.Exists(local))
+                return await File.ReadAllBytesAsync(local, ct);
+        }
+
+        if (Mode == "unconfigured")
+            return null;
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var name = $"{await RunDirAsync(token, runId, ct)}/{fileName}";
+            var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}?alt=media";
+            using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+            return resp.IsSuccessStatusCode ? await resp.Content.ReadAsByteArrayAsync(ct) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read {File} of cloud run {RunId}", fileName, runId);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// For the UNITE tools service, which publishes a finished cloud run (Mark Complete in Azure): each named file of the
+    /// run as its Cloud Storage download link, and a read-only token (<c>devstorage.read_only</c>, one hour) to fetch them
+    /// with. Null when GCP is not configured here or cannot be asked. The service checks the brain's hash itself.
+    /// </summary>
+    public async Task<(Dictionary<string, string> Links, string Token)?> RunFileLinksAsync(string runId, IEnumerable<string> files, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId) || Mode == "unconfigured")
+            return null;
+        try
+        {
+            var dir = await RunDirAsync(await GetAccessTokenAsync(ct), runId, ct);
+            var links = files.ToDictionary(f => f, f => ObjectMediaUrl($"{dir}/{f}"), StringComparer.Ordinal);
+            var token = string.IsNullOrWhiteSpace(ServiceAccountJson)
+                ? await GetGcloudTokenAsync(ct)
+                : await GetServiceAccountTokenAsync(ReadOnlyStorageScope, ct);
+            return (links, token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not prepare the files of cloud run {RunId} for publishing", runId);
+            return null;
+        }
+    }
+
+    /// <summary>A run's file in the bucket as a download link (the path the VM syncs it to).</summary>
+    public async Task<string?> RunFileLinkAsync(string runId, string file, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId) || Mode == "unconfigured")
+            return null;
+        try
+        {
+            return ObjectMediaUrl($"{await RunDirAsync(await GetAccessTokenAsync(ct), runId, ct)}/{file}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not find the folder of cloud run {RunId}", runId);
+            return null;
+        }
+    }
+
+    private string ObjectMediaUrl(string name) =>
+        $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}?alt=media";
+
+    private const string ReadOnlyStorageScope = "https://www.googleapis.com/auth/devstorage.read_only";
+
+    /// <summary>Run folders already found in the bucket: a run's layout never changes once its files exist.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _runDirs = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A run's folder in the bucket. The site's own jobs train into <c>cloud_runs/&lt;run&gt;/</c>; catalog jobs
+    /// (cloud_jobs.json, gcp_queue.py) into a folder below it (<c>--out ../cloud_runs/{run_id}/walk</c>). Whichever
+    /// holds the files is used; before any file exists the site's layout is assumed (and not remembered).
+    /// </summary>
+    private async Task<string> RunDirAsync(string token, string runId, CancellationToken ct)
+    {
+        if (_runDirs.TryGetValue(runId, out var known))
+            return known;
+
+        var root = $"jobs/{runId}/{BehaviourTrainingPlan.CloudRunsDir}/{runId}";
+        var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o?prefix={Uri.EscapeDataString(root + "/")}" +
+                  "&delimiter=%2F&fields=items(name),prefixes";
+        using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+        if (!resp.IsSuccessStatusCode)
+            return root;
+
+        var listing = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct));
+        var dir = BehaviourRunAdoption.RunDirFromListing(root, listing);
+        if (dir is not null)
+            _runDirs[runId] = dir;
+        return dir ?? root;
+    }
+
+    /// <summary>
+    /// The folder of a finished run pulled to this PC by <c>gcp_queue.py pull</c>
+    /// (<c>scripts/gcp/runs/&lt;run&gt;/artifacts/docs/unite/cloud_runs/&lt;run&gt;[/&lt;sub&gt;]</c>), only when it
+    /// holds the card (a copy pulled mid-run would be stale); null on Azure or when there is none.
+    /// </summary>
+    public string? PulledRunDir(string runId)
+    {
+        if (!_env.IsDevelopment() || !BehaviourRunAdoption.IsRunId(runId) || _repoRoot.Value is not { } repo)
+            return null;
+        var root = Path.Combine(repo, PulledRunsDir, runId, "artifacts", BehaviourTrainingPlan.CloudRunsDir, runId);
+        if (!Directory.Exists(root))
+            return null;
+        if (File.Exists(Path.Combine(root, "policy.training.json")))
+            return root;
+        return Directory.GetDirectories(root)
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault(d => File.Exists(Path.Combine(d, "policy.training.json")));
+    }
+
+    /// <summary>Where gcp_queue.py keeps each run (job.env, and pulled artifacts), relative to the repo.</summary>
+    public const string PulledRunsDir = "scripts/gcp/runs";
+
+    /// <summary>The repo on this PC (Development only), for runs pulled by gcp_queue.py.</summary>
+    public string? RepoRoot => _env.IsDevelopment() ? _repoRoot.Value : null;
+
+    /// <summary>When the object was last written, or null when it does not exist.</summary>
+    private async Task<DateTimeOffset?> ObjectUpdatedAsync(string token, string name, CancellationToken ct)
+    {
+        var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}?fields=name,updated";
+        using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"reading {name} failed ({(int)resp.StatusCode})");
+        var updated = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct))?["updated"]?.GetValue<string>();
+        return DateTimeOffset.TryParse(updated, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : DateTimeOffset.UtcNow;
+    }
+
+}

@@ -21,10 +21,6 @@
 // check measures; the eval draws random headings and noise, so a corner here is one sample of it.
 
 // training-envelope.json env.termination (v3); overridden per creature by contract.locomotion.termination.
-import {
-  AsyncActionBuffer, computeSupportMarginM, evaluateJointLimitProximity, predictFallImminence,
-} from "./unite-autonomy.js";
-
 const FALL_DEFAULTS = { fallHeightFrac: 0.55, fallUprightMin: 0.3 };
 
 /** Nominal Earth: every condition off. */
@@ -280,6 +276,31 @@ function fillTerrain(mujoco, model, meta, heights) {
 }
 
 /**
+ * Strip visual-only <mesh> assets and their <geom class="visual" ... mesh="..."/> elements whose backing mesh
+ * files were omitted (e.g. skinned creatures where Three.js renders skin.glb and physics uses collision capsules).
+ */
+export function stripMissingVisualMeshes(creatureXml, files) {
+  const missing = new Set();
+  let xml = creatureXml.replace(/<mesh\b([^>]*)\/>/gi, (full, attrs) => {
+    const fileMatch = attrs.match(/\bfile=["']([^"']+)["']/i);
+    if (!fileMatch) return full;
+    const rel = fileMatch[1].replace(/^\.\//, "");
+    if (files[rel]) return full;
+    const nameMatch = attrs.match(/\bname=["']([^"']+)["']/i);
+    const stem = rel.split("/").pop().replace(/\.[^.]+$/, "");
+    missing.add(nameMatch ? nameMatch[1] : stem);
+    return "";
+  });
+  if (missing.size === 0) return creatureXml;
+  xml = xml.replace(/<geom\b([^>]*)\/>/gi, (full, attrs) => {
+    const meshMatch = attrs.match(/\bmesh=["']([^"']+)["']/i);
+    if (!meshMatch || !missing.has(meshMatch[1])) return full;
+    return "";
+  });
+  return xml;
+}
+
+/**
  * Write the creature's files into the WASM file system under /unite/<id>/ and load scene.xml.
  * terrain = { meta: terrain.json, heights: Uint16Array } adds the rocky ground (see TERRAIN_NAME); null = bare scene.
  * posture = "standing" | "gantry" | "supine" (UNITE v3.2): gantry appends the mocap anchor + pelvis weld.
@@ -294,9 +315,14 @@ export function loadModel(mujoco, creatureId, files, terrain = null, posture = "
       try { fs.mkdir(cur); } catch { /* exists */ }
     }
   };
-  for (const [rel, body] of Object.entries(files)) {
+  for (const [rel, rawBody] of Object.entries(files)) {
     const full = `${root}/${rel}`;
     mkdirs(full.slice(0, full.lastIndexOf("/")));
+    let body = rawBody;
+    if (rel === "creature.xml") {
+      const text = typeof rawBody === "string" ? rawBody : new TextDecoder().decode(rawBody);
+      body = stripMissingVisualMeshes(text, files);
+    }
     fs.writeFile(full, body);
   }
   const needGantry = posture === "gantry";
@@ -444,13 +470,10 @@ export class UniteSim {
     };
     this.safetySling = false;
     this.hardwareFidelity = false;
-    this.autonomyGuard = false;
     this.arenaPreset = "lab";
     this.baseHeights = null;
     this.lastAction = new Float32Array(n);
     this.jitterEma = 0;
-    this.actionBuf = new AsyncActionBuffer(n, this.maps.def, 16.0);
-    this.safeStopActive = false;
     this._bioEnergyJ = 0;
     this._bioDistM = 0;
     this._bioPrevX = null;
@@ -654,23 +677,7 @@ export class UniteSim {
   async step() {
     const { mujoco, model, data, maps } = this;
     const obs = this.observe();
-    let act;
-    if (this.policy) {
-      if (this.autonomyGuard) {
-        const seq = this.actionBuf.nextDispatchSeq();
-        const t0 = typeof performance !== "undefined" ? performance.now() : 0;
-        const raw = await this.policy(obs);
-        const dtMs = typeof performance !== "undefined" ? performance.now() - t0 : 0;
-        const fresh = this.actionBuf.ingest(seq, raw, dtMs);
-        const res = this.actionBuf.consume(fresh);
-        act = res.action;
-        this.safeStopActive = res.safeStop;
-      } else {
-        act = await this.policy(obs);
-      }
-    } else {
-      act = new Float32Array(maps.n);
-    }
+    const act = this.policy ? await this.policy(obs) : new Float32Array(maps.n);
     // Latency: the eval's deque of delay + 1 actions, oldest applied. With no delay it is the action itself.
     let applied = act;
     if (this.queue.length > 0) {
@@ -686,13 +693,6 @@ export class UniteSim {
         ctrl[ai] = maps.def[i];
       } else {
         let a = Math.min(maps.clipHi, Math.max(maps.clipLo, applied[i]));
-        // Optional #1 deterministic action slew-rate safety filter (strictly off during parity())
-        if (this.autonomyGuard) {
-          const maxDelta = 0.45;
-          const diff = a - this.lastAction[i];
-          if (diff > maxDelta) a = this.lastAction[i] + maxDelta;
-          else if (diff < -maxDelta) a = this.lastAction[i] - maxDelta;
-        }
         // Optional R1 hardware fidelity: gearbox backlash deadband + BEMF actuator_forcerange roll-off
         if (this.hardwareFidelity) {
           if (Math.abs(a - this.lastAction[i]) < 0.015) a = this.lastAction[i];
@@ -797,14 +797,7 @@ export class UniteSim {
     }
   }
 
-  /** Toggle bounded autonomy safety guard (slew-rate limiter + async deadline watchdog + 3-tier stale fallback). */
-  setAutonomyGuard(enabled) {
-    this.autonomyGuard = !!enabled;
-    this.actionBuf.reset();
-    this.safeStopActive = false;
-  }
-
-  /** Update the UNITE contract's velocity_commands slot ([vx, vy, wz]) from autonomy or posture presets. */
+  /** Update the UNITE contract's velocity_commands slot ([vx, vy, wz]) from posture presets. */
   setCommand(vx, vy, wz) {
     if (Array.isArray(vx) || ArrayBuffer.isView(vx)) {
       [vx, vy, wz] = vx;
@@ -958,10 +951,6 @@ export class UniteSim {
       }
     }
     const zmp = zmpW > 1e-3 ? [zmpX / zmpW, zmpY / zmpW] : null;
-    const marginM = computeSupportMarginM(com, contacts);
-    const rootVel = model.nv >= 3 ? [data.qvel[0], data.qvel[1], data.qvel[2]] : [0, 0, 0];
-    const pred = predictFallImminence(com, rootVel, this.homeZ, marginM, this.cond.slopeDeg);
-    const lim = evaluateJointLimitProximity(data.qpos, maps);
     // Root yaw from pelvis quaternion (qpos[3..6] = w,x,y,z)
     let rootYaw = 0;
     if (model.nq >= 7) {
@@ -970,11 +959,7 @@ export class UniteSim {
     }
     return {
       com, zmp, contacts, peakTorqueRatio, jointTorqueRatios, meanJointVel, maxSlip, jitter: this.jitterEma,
-      marginM, fallRisk: pred.fallRisk, imminentFall: pred.imminentFall,
-      worstLimitProx: lim.worstLimitProx, rootYaw,
-      cot, gaitSymmetryPct, stepPowerW: Math.round(stepPowerW * 10) / 10,
-      safeStop: this.safeStopActive,
-      asyncStats: this.actionBuf.stats(),
+      rootYaw, cot, gaitSymmetryPct, stepPowerW: Math.round(stepPowerW * 10) / 10,
     };
   }
 
@@ -995,10 +980,8 @@ export class UniteSim {
  */
 export async function parity(sim, ref, steps = Math.min(ref.steps, 100)) {
   const held = sim.conditions;
-  const heldGuard = sim.autonomyGuard;
   const heldHw = sim.hardwareFidelity;
   const heldSling = sim.safetySling;
-  sim.autonomyGuard = false;
   sim.hardwareFidelity = false;
   sim.safetySling = false;
   sim.setConditions(NOMINAL); // the reference is nominal Earth
@@ -1020,7 +1003,6 @@ export async function parity(sim, ref, steps = Math.min(ref.steps, 100)) {
     check(t);
   }
   const fell = sim.fellAtStep;
-  sim.autonomyGuard = heldGuard;
   sim.hardwareFidelity = heldHw;
   sim.safetySling = heldSling;
   sim.setConditions(held);

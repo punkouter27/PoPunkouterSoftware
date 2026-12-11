@@ -22,6 +22,8 @@ try {
             python -m unittest discover -s scripts/global -p 'test_*.py'
             if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/gcp -p 'test_*.py' }
             if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/audit -p 'test_*.py' }
+            if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/unite-tools-service -p 'test_*.py' }
+            if ($LASTEXITCODE -eq 0) { python -m unittest docs/unite/tools/test_task_plugins.py }
             if ($LASTEXITCODE -eq 0) { python scripts/audit/prune_audit.py --check }
         }
         'format'       = { dotnet format PoPunkouterSoftware.slnx --verify-no-changes }

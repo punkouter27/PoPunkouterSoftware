@@ -364,8 +364,8 @@ src/PoPunkouterSoftware.Api/App_Data/global/     committed, under the CONTENT ro
 PortfolioApiClient   one fetch per /api/global path per session (10 min), shared by every page;
                      InvalidateGlobal() after a refresh, a ship-board save or push
         ▼
-Client/Features/Global/*.razor   (/global, /fleet, /showroom, /readiness, /rl, /benchmarks, /unite,
-                                  /brains, /contract, steps /discover … /export)
+Client/Features/Global/*.razor   (/global/home, /playground, /global/brains, /global/history,
+                                  /global/contract, /global/fleet, /global/showroom; legacy routes redirect)
 ```
 
 The pages share one set of pieces instead of per-page copies: `GlobalFormat` (stamps, the
@@ -397,11 +397,25 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
 
 ### UNITE gallery and live player (`/global/unite/gallery`, the player on Step 5 `/global/results?run=`)
 
-- **Gallery = baked.** `scripts/global/unite_gallery.py` (the `gallery` step) calls
+- **Gallery = baked (WebP).** `scripts/global/unite_gallery.py` (the `gallery` step) calls
   `docs/unite/tools/render_brain.py` per creature (turntable) and per brain (6 s on nominal Earth, plus a
   reference trajectory: qpos after every control step). Brains are fetched from the private store into a cache
-  outside the repo; the folder `App_Data/global/unite_gallery` holds GIFs, refs, generated runtimes and
-  `gallery.json`, never an `.onnx` (UNITE R44, `GlobalUniteGalleryTests`).
+  outside the repo; the folder `App_Data/global/unite_gallery` holds animated WebP previews (converted from GIF
+  in the 2026-12-10 cleanup, 11.1 MB → 3.5 MB), refs, generated runtimes and `gallery.json`, never an `.onnx`
+  (UNITE R44, `GlobalUniteGalleryTests`).
+- **Visual STL stripping for skinned WASM models (2026-12-10).** When a creature has `skin.glb`, `unite-worker.js`
+  and `unite-playground-worker.js` skip downloading `meshes/*.stl|obj`, and `unite-sim.js` strips those unused
+  visual mesh references from the MJCF XML before MuJoCo WASM loads it. `unitree_r1_a5/meshes/**` is excluded
+  from publish (-21.8 MB) while keeping the source files on disk for local Python trainers.
+- **2026-12-10 Cleanup & UI Simplification Audit (owner's "do all"):** retired `/global/readiness` (redirects to
+  `/global/fleet`), folded `/global/deployed` into `/global/brains?view=deployed`, retired static RL HTML report
+  iframes (`scripts/global/rl_reports/`, `/api/global/reports/{name}`), removed dead endpoints (`/api/global/summary`,
+  `/api/global/training/status`, `/api/global/run-reports*`), removed Lab tools & Sim Audio JS (`UniteLivePlayer.Lab.cs`
+  + 12 JS modules), deduplicated Watch 3D test conditions into `UniteConditionsPanel` and reward tuning into
+  Watch 3D's "Fix what you see", auto-selected the first Playground creature, moved `ReportRefreshRunner` to
+  `Features/Diag`, split `HealthChecks.cs` / `ModelImportModels.cs` / `DeployedPackagesService.cs`, and split
+  large backend services and Razor monoliths (`GlobalUniteHome`, `ModelImportPanel`, `BehaviourTrainingPanel`,
+  `Playground`) into aspect partials / code-behind files.
 - **Live = the trainer's step, in the browser.** `wwwroot/js/unite/unite-sim.js` reimplements
   `RealEarthEnv.step` at `dr_scale = 0`: contract physics option reapplied, deterministic reset, the generated
   `buildObs`, clip → default + a·scale → soft limits in float64, `decimation` mj_steps. It has no DOM, so
