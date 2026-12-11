@@ -14,8 +14,9 @@ v4.0 (2026-12-11) changed how a brain is identified and described, not what it c
 1. Done 2026-12-11: all 15 stored brains re-certified with `tools/recheck_brains.py migrate`
    ([`MIGRATE-V4.md`](MIGRATE-V4.md), [`../migrations/v3-to-v4.json`](../migrations/v3-to-v4.json)) with unchanged
    verdicts, and published with the v4 model snapshot. No retraining.
-2. **Deploy the v4 site.** Until then the live site, still v3, shows the stored brains as built for another version.
-3. **Re-adopt in each app**: `tools/adopt_creature.py unitree_r1_a5` (new lock and generated runtime), then Step 6
+2. Done 2026-12-11: the v4 site is deployed.
+3. **Re-adopt in each app** ([`NOTES-OTHER-PC.md`](NOTES-OTHER-PC.md) has the PoRobotTrain steps and the checks
+   that need that PC): `tools/adopt_creature.py unitree_r1_a5` (new lock and generated runtime), then Step 6
    "Export to repo" for the model and its brains. PoRobotTrain first, then each Unreal app. The loaders change in two
    places: motor slots come from the contract's `hardware` block, and the sidecar says `scope` and `ready`.
 
