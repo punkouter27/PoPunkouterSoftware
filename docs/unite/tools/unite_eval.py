@@ -434,7 +434,7 @@ def evaluate_policy(
     mujoco.mj_forward(m, d)
     home_z = float(d.qpos[2]) if m.nq >= 3 else 0.7
 
-    loco = L.resolve_locomotion(contract, env_def)
+    loco = L.resolve_locomotion(c, env_def)
     term = loco["termination"]
     fall_h = float(term["fall_height_frac"]) * home_z
     fall_gz = float(term["fall_upright_min"])

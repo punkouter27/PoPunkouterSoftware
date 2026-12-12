@@ -411,8 +411,7 @@ public partial class GlobalUniteHome
         if (!_initialExpandDone && _groups.Count > 0)
         {
             _initialExpandDone = true;
-            foreach (var g in _groups.Take(3))
-                _expandedModels.Add(g.Model.Id);
+            // Model rows start closed (owner, 2026-12-12); only a ?model= deep link opens its row.
             var preferred = !string.IsNullOrWhiteSpace(ModelQuery)
                 ? _groups.FirstOrDefault(g => string.Equals(g.Model.Id, ModelQuery, StringComparison.Ordinal))?.Model
                 : null;
