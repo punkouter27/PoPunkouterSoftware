@@ -15,7 +15,6 @@
     @if (Item is not null)
     {
         var stages = UniteStages.For(Item);
-        var next = stages.FirstOrDefault(s => s.State is StageState.Current or StageState.Problem);
         <div class="ui-card">
             <div class="ui-head">
                 <div class="ui-head-text">
@@ -59,14 +58,6 @@
                     </FilterChip>
                 }
             </div>
-            @if (next is not null && next.Key != ActiveTab)
-            {
-                <div class="ui-next" role="status">
-                    <span><strong>Next:</strong> @NextHint(next)</span>
-                    <RadzenButton Text="@($"Open {next.Number}. {next.Label}")" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
-                                  Click="@(() => SetTab(next.Key))" />
-                </div>
-            }
 
             @* ── 1. DESCRIBE: what it is and what it must learn ── *@
             @if (ActiveTab == UniteStages.Describe)
@@ -90,11 +81,6 @@
                     {
                         <RadzenButton Text="Edit behaviour" Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
                                       Click="@(() => OnEditBehaviour.InvokeAsync(BehaviourId))" />
-                    }
-                    @if (!string.IsNullOrWhiteSpace(ModelId))
-                    {
-                        <RadzenButton Text="Add another behaviour" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
-                                      Click="@(() => OnAddBehaviour.InvokeAsync(ModelId))" />
                     }
                 </div>
 
@@ -369,17 +355,6 @@
         StageState.Current => stage.Note is { Length: > 0 } n ? $"next, {n}" : "next",
         StageState.Problem => $"needs fixing, {stage.Note} test conditions passed",
         _ => "not yet",
-    };
-
-    private string NextHint(UniteStage next) => next.Key switch
-    {
-        UniteStages.Train => Item is not null && UniteStages.IsTraining(Item) ? "training is running." : "train it.",
-        UniteStages.Test => next.State == StageState.Problem
-            ? $"it passed {next.Note} test conditions. Watch the failed ones, then fix and re-train (or keep it as a draft)."
-            : next.Note is { Length: > 0 } ? "it passed every test condition. Watch it in 3D, then mark it Complete."
-            : "watch it in 3D, then mark it Complete.",
-        UniteStages.Ship => "watch it in The Playground, or copy it to an app.",
-        _ => "",
     };
 
     private void ToggleExportRepo(string repo, bool on)

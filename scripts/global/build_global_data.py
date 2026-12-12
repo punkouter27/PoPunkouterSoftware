@@ -487,7 +487,7 @@ def build_speed() -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
-    steps = ["fleet", "thumbs", "rl", "unite", "gallery", "queue", "brains", "benchmark",
+    steps = ["fleet", "rl", "unite", "gallery", "queue", "brains", "benchmark",
              "adoption", "speed", "contracts"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
@@ -498,8 +498,6 @@ def main() -> int:
 
     if only in (None, "fleet"):
         _run("collect_fleet.py", *(["--no-gh"] if args.no_gh else []))
-    if only in (None, "fleet", "thumbs"):
-        _run("showroom_thumbs.py")
     if only in (None, "rl"):
         _run("collect_rl_facts.py")
         _run("record_rl_history.py")

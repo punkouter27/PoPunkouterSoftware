@@ -70,13 +70,15 @@ public class AiTriageServiceTests
         return new AiTriageService(factory, config, NullLogger<AiTriageService>.Instance);
     }
 
+    private static StatusFacts Facts(params string[] items) => new() { AttentionItems = items };
+
     private static async Task GenerateSummaryAsync_FirstScan_CallsTheModel_SourceIsAi()
     {
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
 
         var result = await service.GenerateSummaryAsync(
-            StatusFacts.FromAttentionItems(["app-one is unavailable"]), previous: null, CancellationToken.None);
+            Facts("app-one is unavailable"), previous: null, CancellationToken.None);
 
         result.Source.Should().Be("ai");
         result.Text.Should().Be("All systems normal.");
@@ -87,7 +89,7 @@ public class AiTriageServiceTests
     {
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
-        var facts = StatusFacts.FromAttentionItems(["app-one is unavailable"]);
+        var facts = Facts("app-one is unavailable");
 
         var first = await service.GenerateSummaryAsync(facts, previous: null, CancellationToken.None);
         var second = await service.GenerateSummaryAsync(facts, previous: first, CancellationToken.None);
@@ -104,9 +106,9 @@ public class AiTriageServiceTests
         var service = CreateService(handler, enabled: true);
 
         var first = await service.GenerateSummaryAsync(
-            StatusFacts.FromAttentionItems(["app-one is unavailable"]), previous: null, CancellationToken.None);
+            Facts("app-one is unavailable"), previous: null, CancellationToken.None);
         var second = await service.GenerateSummaryAsync(
-            StatusFacts.FromAttentionItems(["app-two is unavailable"]), previous: first, CancellationToken.None);
+            Facts("app-two is unavailable"), previous: first, CancellationToken.None);
 
         second.Source.Should().Be("ai");
         handler.CallCount.Should().Be(2);
@@ -118,7 +120,7 @@ public class AiTriageServiceTests
         // cache entry even if the hash matches — only a real "ai" generation may be reused.
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
-        var facts = StatusFacts.FromAttentionItems(["app-one is unavailable"]);
+        var facts = Facts("app-one is unavailable");
         var hash = AiTriageService.ComputeAttentionHash(facts.ToHashInputs());
         var fallbackPrevious = new PoPunkouterSoftware.Shared.AiSummaryResult
         {

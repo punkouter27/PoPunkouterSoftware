@@ -145,14 +145,6 @@ window.appScrollToRule = function (id) {
     });
 };
 
-/**
- * Move keyboard focus to the first element matching a CSS selector (e.g. ARIA tablist arrow keys).
- */
-window.appFocusSelector = function (selector) {
-    const el = document.querySelector(selector);
-    if (el && typeof el.focus === 'function') el.focus();
-};
-
 /* ═════════════════════════════════════════════════════════════════════════════
    Radzen markup repairs — accessibility only, no visual effect.
 

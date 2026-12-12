@@ -19,16 +19,6 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </remarks>
 public sealed partial class GlobalDataStore
 {
-    private static readonly (string Key, string Label)[] Checks =
-    [
-        ("core_loop", "Core loop is fun and complete"),
-        ("controls", "Controls / input feel right"),
-        ("ui_polish", "UI polished (home corners, /diag, phone width)"),
-        ("audio_fx", "Audio & FX in place"),
-        ("perf", "Runs smoothly on the target (web / mobile / desktop)"),
-        ("no_critical_bugs", "No known critical bugs"),
-    ];
-
     private readonly string _dir;
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
 

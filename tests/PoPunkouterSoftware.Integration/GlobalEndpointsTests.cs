@@ -19,7 +19,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/fleet",
         "/api/global/brains",
         "/api/global/unite-adoption",
-        "/api/global/readiness",
         "/api/global/rl",
         "/api/global/unite",
         "/api/global/behaviours",
@@ -280,19 +279,13 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.Content.ReadAsStringAsync()).Should().Contain("Global");
 
-        // Pages merged into one workflow (2026-12-08) keep their bookmarks: the steps land on UNITE Home with their picks,
-        // the RL pages on the Brains view that took them over.
+        // Top-level legacy aliases keep bookmarks working.
         foreach (var (old, target) in new[]
                  {
                      ("/global", "/global/home"),
-                     ("/global/export?model=g1", "/global/home?model=g1"),
-                     ("/global/results?model=g1&behaviour=g1_walk", "/global/home?model=g1&behaviour=g1_walk"),
+                     ("/global/unite/gallery", "/global/brains"),
                      ("/global/rl", "/global/brains?view=repos"),
                      ("/global/rl?view=history", "/global/history"),
-                     ("/global/benchmarks", "/global/history"),
-                     ("/global/deployed", "/global/brains?view=deployed"),
-                     ("/global/readiness", "/global/fleet"),
-                     ("/global/unite", "/global/contract#adoption"),
                  })
         {
             var moved = await signedIn.GetAsync(old);
@@ -308,7 +301,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/fleet"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/brains"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/rl"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours"));

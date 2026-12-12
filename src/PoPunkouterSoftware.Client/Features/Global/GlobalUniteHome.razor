@@ -178,17 +178,21 @@
                         @foreach (var group in _groups)
                         {
                             var modelId = group.Model.Id;
-                            var expanded = _expandedModels.Contains(modelId);
+                            var singleModel = _groups.Count == 1;
+                            var expanded = singleModel || _expandedModels.Contains(modelId);
                             var isSelectedModel = _selectedItem is not null && string.Equals(_selectedItem.ModelId, modelId, StringComparison.Ordinal);
                             <article class="unite-model-row @(isSelectedModel ? "is-selected" : null)" aria-label="@($"Robot model {modelId}")">
                                 <div class="unite-model-parent">
-                                    <RadzenButton Icon="@(expanded ? "keyboard_arrow_up" : "keyboard_arrow_down")"
-                                                  ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                  class="unite-btn-subtle unite-expand-btn"
-                                                  Click="@(() => ToggleExpand(modelId))"
-                                                  title="@($"{(expanded ? "Hide" : "Show")} {ChildSummary(group.Children, "details")}")"
-                                                  aria-expanded="@(expanded ? "true" : "false")"
-                                                  aria-label="@($"{ChildSummary(group.Children, "Details")}: {(expanded ? "hide" : "show")} for {group.Model.Name}")" />
+                                    @if (!singleModel)
+                                    {
+                                        <RadzenButton Icon="@(expanded ? "keyboard_arrow_up" : "keyboard_arrow_down")"
+                                                      ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                      class="unite-btn-subtle unite-expand-btn"
+                                                      Click="@(() => ToggleExpand(modelId))"
+                                                      title="@($"{(expanded ? "Hide" : "Show")} {ChildSummary(group.Children, "details")}")"
+                                                      aria-expanded="@(expanded ? "true" : "false")"
+                                                      aria-label="@($"{ChildSummary(group.Children, "Details")}: {(expanded ? "hide" : "show")} for {group.Model.Name}")" />
+                                    }
 
                                     @if (StillUrl(modelId) is { } thumb && !_brokenImages.Contains(modelId))
                                     {
@@ -200,7 +204,7 @@
                                         <span class="unite-model-thumb is-empty" aria-hidden="true">3D</span>
                                     }
 
-                                    <div class="unite-model-meta" @onclick="@(() => ToggleExpand(modelId))">
+                                    <div class="unite-model-meta" @onclick="@(() => { if (!singleModel) ToggleExpand(modelId); })">
                                         <div class="unite-model-title-line">
                                             <strong class="unite-model-name">@group.Model.Name</strong>
                                             <span class="global-mono global-note">@modelId</span>
@@ -248,12 +252,6 @@
                                     </div>
 
                                     <div class="unite-model-actions">
-                                        <RadzenButton Text="Add behaviour" Icon="add"
-                                                      ButtonStyle="@(group.BehaviourCount == 0 ? ButtonStyle.Primary : ButtonStyle.Light)"
-                                                      Size="ButtonSize.ExtraSmall"
-                                                      class="@(group.BehaviourCount == 0 ? null : "unite-btn-subtle")"
-                                                      Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
-                                                      aria-label="@($"Add behaviour for {group.Model.Name}")" />
                                         <RadzenButton Text="Copy pack" Icon="content_copy" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                       class="unite-btn-subtle" Click="@(() => TogglePack(modelId))" Disabled="@(_deleting || _packBusy)"
                                                       title="Copy this model and a brain for each of its skills into apps"
@@ -398,6 +396,10 @@
                                                               Click="@(() => QuickCreateAndTrainAsync(modelId))"
                                                               Disabled="@(_quickBusyModel == modelId || string.IsNullOrWhiteSpace(GetQuickPrompt(modelId)))"
                                                               IsBusy="@(_quickBusyModel == modelId)" BusyText="Starting…" />
+                                                <RadzenButton Text="Custom…" Icon="tune" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                              class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
+                                                              title="Open the full behaviour form to pick a skill or save without training yet"
+                                                              aria-label="@($"Add custom behaviour for {group.Model.Name}")" />
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(GetQuickPrompt(modelId)))
                                             {
@@ -409,7 +411,7 @@
                                             @if (group.Children.Count == 0)
                                             {
                                                 <p class="unite-children-empty global-note">
-                                                    No behaviours, runs or brains yet for @group.Model.Name. Describe one above, or click <strong>Add behaviour</strong>.
+                                                    No behaviours, runs or brains yet for @group.Model.Name. Describe one above, or click <strong>Custom…</strong>.
                                                 </p>
                                             }
                                             else

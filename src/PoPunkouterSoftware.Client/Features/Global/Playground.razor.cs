@@ -85,7 +85,6 @@ public partial class Playground
 
     private bool _playing = true;
     private string _cameraMode = "overview";
-    private string _clickMode = "select";
     private string? _selectedAgentId;
     private readonly HashSet<string> _activeBrains = new(StringComparer.Ordinal);
     private List<TelemetryRow> _telemetry = [];
@@ -369,13 +368,6 @@ public partial class Playground
         _cameraMode = mode;
         if (_pgId is not null && _module is not null)
             await _module.InvokeVoidAsync("setCameraMode", _pgId.Value, mode);
-    }
-
-    private async Task SetClickModeAsync(string mode)
-    {
-        _clickMode = mode;
-        if (_pgId is not null && _module is not null)
-            await _module.InvokeVoidAsync("setClickMode", _pgId.Value, mode);
     }
 
     private async Task TogglePlayAsync()

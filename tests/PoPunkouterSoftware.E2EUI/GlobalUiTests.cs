@@ -88,36 +88,30 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE Home", new() { Timeout = 40_000 });
 
-        // The single UNITE page (0 Home), then The Playground, Brains, History and Reference beside it: no More menu, no views row.
-        var steps = page.Locator("nav.global-steps a.global-step");
-        await Assertions.Expect(steps.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await page.Locator("nav.global-steps .global-step__label").AllInnerTextsAsync()).Should().Equal("Home");
-        await Assertions.Expect(steps.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "step");
-        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("The Playground", "Brains", "History", "Reference");
-        await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
+        // One flat UNITE navigation bar: Home, The Playground, Brains, History and Reference.
+        var navLinks = page.Locator("nav.unite-nav a");
+        await Assertions.Expect(navLinks.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Brains", "History", "Reference");
+        await Assertions.Expect(navLinks.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "page");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
         await CaptureAsync(page, "global-step-home.png");
 
         // Reference is the contract with adoption by repo and the documents under it.
-        await page.Locator("nav.global-extras a.global-extra", new() { HasText = "Reference" }).ClickAsync();
+        await page.Locator("nav.unite-nav a", new() { HasText = "Reference" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE reference", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("Reference");
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Reference");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Adoption by repo", Exact = true })).ToBeVisibleAsync(new() { Timeout = 40_000 });
 
-        // Fleet has its own header link and tabs instead of the Unite bar.
+        // Fleet has its own header link instead of the Unite bar.
         await page.Locator(".po-header a.po-header__link[href='/global/fleet']").ClickAsync();
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Fleet", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.global-steps")).ToHaveCountAsync(0);
-        (await page.Locator("nav.global-fleet-tabs a").AllInnerTextsAsync()).Should().Equal("Repos & CI", "Showroom");
-        await Assertions.Expect(page.Locator("nav.global-fleet-tabs a[href='/global/fleet']")).ToHaveAttributeAsync("aria-current", "page");
+        await Assertions.Expect(page.Locator("nav.unite-nav")).ToHaveCountAsync(0);
 
-        // The old step URLs land on 0 Home with their picks; Brains is one page whose old URLs open its views.
-        await page.GotoAsync($"{BaseUrl}/global/results?model=g1&behaviour=g1_walk", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/home\?model=g1&behaviour=g1_walk$"), new() { Timeout = 40_000 });
+        // /global/unite/gallery lands on the merged Brains Store view.
         await page.GotoAsync($"{BaseUrl}/global/unite/gallery", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator("nav.brains-views a[href='/global/brains?view=gallery']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("Brains");
+        await Assertions.Expect(page.Locator("nav.brains-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Brains");
     }
 
 

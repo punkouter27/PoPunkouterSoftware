@@ -1,21 +1,16 @@
 @page "/global/history"
+@namespace PoPunkouterSoftware.Client
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
-@implements IAsyncDisposable
 @using System.Globalization
-@using Microsoft.AspNetCore.SignalR.Client
-@using Microsoft.JSInterop
 @using PoPunkouterSoftware.Shared
-@using Radzen
-@using Radzen.Blazor
+@implements IAsyncDisposable
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* History (owner 2026-12-10): every action taken in UNITE — training runs, Complete/Improve, model builds, AI skills,
-   exports and deletes — in one grid, with the stat tiles and charts that summarise them. Rows come from the behaviour
-   table and the history log (UniteEvents), which also keeps what a delete removed. Live: reloads on HistoryUpdated and
-   TrainingUpdated over /hubs/refresh. *@
+@* History: every action taken in UNITE — training runs, Complete/Improve, model builds, AI skills,
+   exports and deletes. Code-behind lives in GlobalHistory.razor.cs. *@
 <GlobalPageShell Title="History" CssClass="history-page">
     <Header>
         <div>
@@ -46,7 +41,7 @@
 
         @if (_loading && _data is null)
         {
-            <LoadingSkeleton Variant="summary" TileCount="6" AriaLabel="Loading the history" />
+            <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading the history" />
         }
         else if (_error is not null && _data is null)
         {
@@ -61,54 +56,24 @@
 
             var s = data.Summary;
             var ended = s.Finished + s.Stopped + s.Failed;
+            var multiModel = _modelChoices.Count > 2;
+
             <section class="global-kpis history-kpis" aria-label="History totals">
                 <KpiTile Value="@GlobalFormat.Number(s.TotalActions)" Label="@($"actions · {s.TrainingRuns} training run{Plural(s.TrainingRuns)}")" />
                 <KpiTile Value="@GlobalFormat.Number(s.Completes)" Label="@($"Complete / Improve version{Plural(s.Completes)}")"
                          Tone="@(s.Completes > 0 ? StatusTone.Good : (StatusTone?)null)" />
                 <KpiTile Value="@(s.SuccessRate is { } rate ? rate.ToString("P0", CultureInfo.InvariantCulture) : "—")"
-                         Label="@(ended == 0 ? "no training run has ended yet" : $"runs finished ({s.Finished} of {ended}) · {s.Stopped} stopped · {s.Failed} failed")"
+                         Label="@(ended == 0 ? "no training run ended yet" : $"finished ({s.Finished}/{ended}) · {s.Stopped} stopped · {s.Failed} failed")"
                          Tone="@SuccessTone(s.SuccessRate)" />
                 <KpiTile Value="@Hours(s.CloudHours + s.LaptopHours)"
-                         Label="@($"training · {Hours(s.CloudHours)} cloud · {Hours(s.LaptopHours)} laptop · {Steps(s.EnvSteps)} env steps")" />
-                @if (s.CloudCostUsd is { } cost)
-                {
-                    <KpiTile Value="@cost.ToString("C2", Usd)"
-                             Label="@($"cloud cost, estimated at {data.CloudUsdPerHour?.ToString("C2", Usd)}/h")" />
-                }
-                <KpiTile Value="@(s.MedianHoursToComplete is { } m ? Hours(m) : "—")"
-                         Label="@(s.BehavioursCompleted == 0 ? "first run → Complete: none Completed in range" : $"median first run → Complete ({s.BehavioursCompleted} behaviour{Plural(s.BehavioursCompleted)})")" />
+                         Label="@($"{Hours(s.CloudHours)} cloud · {Hours(s.LaptopHours)} laptop · {Steps(s.EnvSteps)} steps{(s.CloudCostUsd is { } cost ? $" · ~{cost.ToString("C2", Usd)}" : "")}")" />
                 @if (s.Running > 0)
                 {
-                    <KpiTile Value="@GlobalFormat.Number(s.Running)" Label="@($"training now")" Tone="StatusTone.Info" />
+                    <KpiTile Value="@GlobalFormat.Number(s.Running)" Label="training now" Tone="StatusTone.Info" />
                 }
             </section>
 
             <section class="history-charts" aria-label="Charts">
-                <article class="app-card history-chart">
-                    <h2 class="app-card-title">Actions over time</h2>
-                    <p class="app-note">Per @data.Bucket, by type.</p>
-                    @if (data.ActionsOverTime.Count == 0)
-                    {
-                        <EmptyState>No actions in this range.</EmptyState>
-                    }
-                    else
-                    {
-                        <RadzenChart>
-                            @foreach (var series in data.ActionsOverTime)
-                            {
-                                <RadzenStackedColumnSeries TItem="UniteHistoryPointDto" Data="@series.Points" Title="@series.Name"
-                                                           CategoryProperty="Bucket" ValueProperty="Value" />
-                            }
-                            <RadzenCategoryAxis FormatString="@AxisFormat(data.Bucket)" />
-                            <RadzenValueAxis FormatString="{0:N0}" />
-                            <RadzenLegend Position="LegendPosition.Bottom" />
-                        </RadzenChart>
-                        <p class="app-sr-only">
-                            Actions per @data.Bucket: @string.Join("; ", data.ActionsOverTime.Select(x => $"{x.Name}: {x.Points.Sum(p => p.Value):N0}"))
-                        </p>
-                    }
-                </article>
-
                 <article class="app-card history-chart">
                     <h2 class="app-card-title">Training outcomes</h2>
                     <p class="app-note">Runs started per @data.Bucket, by how they ended.</p>
@@ -134,9 +99,9 @@
                     }
                 </article>
 
-                <article class="app-card history-chart history-chart--tall">
+                <article class="app-card history-chart">
                     <h2 class="app-card-title">Training speed</h2>
-                    <p class="app-note">Env steps per second, each run in the speed ledger, on the busiest machines.</p>
+                    <p class="app-note">Env steps per second, each run in the speed ledger.</p>
                     @if (data.Speed.Count == 0)
                     {
                         <EmptyState>No runs in the speed ledger for this range.</EmptyState>
@@ -153,32 +118,11 @@
                             }
                             <RadzenCategoryAxis FormatString="{0:MMM d}" />
                             <RadzenValueAxis Formatter="@StepsAxis" />
-                            @* Above the plot: long machine names under it ran over the date labels. *@
                             <RadzenLegend Position="LegendPosition.Top" />
                         </RadzenChart>
                         <p class="app-sr-only">
                             Training speed: @string.Join("; ", data.Speed.Select(x => $"{x.Place}: {x.Points.Count} runs, median {Median(x.Points.Select(p => p.StepsPerS)):N0} steps per second"))
                         </p>
-                    }
-                </article>
-
-                <article class="app-card history-chart">
-                    <h2 class="app-card-title">Most trained</h2>
-                    @if (data.TopCreatures.Count == 0)
-                    {
-                        <EmptyState>No training runs in this range.</EmptyState>
-                    }
-                    else
-                    {
-                        <h3 class="history-sub">Runs per model</h3>
-                        <MetricBars Points="data.TopCreatures" Format="count" />
-                        <p class="app-sr-only">Runs per model: @string.Join("; ", data.TopCreatures.Select(p => $"{p.Label} {p.Value:N0}"))</p>
-                        @if (data.TopBehaviours.Count > 0)
-                        {
-                            <h3 class="history-sub">Hours per behaviour</h3>
-                            <MetricBars Points="data.TopBehaviours" Format="hours" Tone="warm" />
-                            <p class="app-sr-only">Hours per behaviour: @string.Join("; ", data.TopBehaviours.Select(p => $"{p.Label} {p.Value:N1} hours"))</p>
-                        }
                     }
                 </article>
             </section>
@@ -194,18 +138,19 @@
                                     @bind-Value="_outcome" @bind-Value:after="Refilter" aria-label="Filter by outcome" class="history-select" />
                     <RadzenDropDown TValue="string" Name="history-target" Data="@TargetChoices" TextProperty="Text" ValueProperty="Value"
                                     @bind-Value="_target" @bind-Value:after="Refilter" aria-label="Filter by where it ran" class="history-select" />
-                    <RadzenDropDown TValue="string" Name="history-model" Data="@_modelChoices" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_model" @bind-Value:after="Refilter" aria-label="Filter by model" class="history-select" />
-                    <FilterChip On="_grouped" Click="ToggleGroupAsync" Title="Roll each behaviour's actions up together" Class="is-desktop-chip">Group by behaviour</FilterChip>
+                    @if (multiModel)
+                    {
+                        <RadzenDropDown TValue="string" Name="history-model" Data="@_modelChoices" TextProperty="Text" ValueProperty="Value"
+                                        @bind-Value="_model" @bind-Value:after="Refilter" aria-label="Filter by model" class="history-select" />
+                    }
                     <RadzenButton Text="Download CSV" Icon="download" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Variant="Variant.Outlined"
                                   Click="DownloadCsvAsync" Disabled="@(_visible.Count == 0)" aria-label="Download the rows shown as CSV" />
                     <span class="global-count" role="status">@_visible.Count of @data.Entries.Count</span>
                 </div>
 
                 <div class="history-grid">
-                    <RadzenDataGrid @ref="_grid" TItem="Row" Data="@_visible" class="global-datagrid" Density="Density.Compact"
-                                    AllowSorting="true" AllowPaging="true" PageSize="25" AllowGrouping="@_grouped"
-                                    GroupPanelText="Drag a column here to group by it" HideGroupedColumn="true"
+                    <RadzenDataGrid TItem="Row" Data="@_visible" class="global-datagrid" Density="Density.Compact"
+                                    AllowSorting="true" AllowPaging="true" PageSize="25"
                                     RowClick="@(args => args.Data is { } r ? OpenAsync(r) : Task.CompletedTask)" EmptyText="No actions match these filters."
                                     AriaLabel="Every UNITE action in the range, newest first">
                         <Columns>
@@ -224,7 +169,10 @@
                                 </Template>
                             </RadzenDataGridColumn>
                             <RadzenDataGridColumn Property="Behaviour" Title="Behaviour" Width="11rem" />
-                            <RadzenDataGridColumn Property="Model" Title="Model" Width="9rem" />
+                            @if (multiModel)
+                            {
+                                <RadzenDataGridColumn Property="Model" Title="Model" Width="9rem" />
+                            }
                             <RadzenDataGridColumn Property="Where" Title="Where" Width="6rem" />
                             <RadzenDataGridColumn Property="Outcome" Title="Outcome" Width="7rem">
                                 <Template Context="row"><SeverityBadge Tone="@OutcomeTone(row.Entry.Outcome)" Text="@row.Outcome" /></Template>
@@ -245,7 +193,6 @@
                     </RadzenDataGrid>
                 </div>
 
-                @* Phones (≤ 640px): cards instead of a ten-column table that would scroll sideways. *@
                 <ul class="history-cards" aria-label="Every UNITE action, newest first">
                     @foreach (var row in _visible.Take(_cardCount))
                     {
@@ -337,301 +284,3 @@
         </AppDrawer>
     </ChildContent>
 </GlobalPageShell>
-
-@code {
-    private static readonly CultureInfo Usd = CultureInfo.GetCultureInfo("en-US");
-    private const int CardPage = 30;
-
-    private static readonly (int Days, string Label)[] RangeChoices = [(7, "7 days"), (30, "30 days"), (90, "90 days"), (0, "All time")];
-
-    private sealed record Choice(string Value, string Text);
-
-    private static readonly List<Choice> KindChoices =
-        [new("", "All types"), .. HistoryKinds.All.Select(k => new Choice(k, HistoryKinds.Label(k)))];
-
-    private static readonly List<Choice> OutcomeChoices =
-        [new("", "Any outcome"), .. HistoryOutcomes.All.Select(o => new Choice(o, HistoryOutcomes.Label(o)))];
-
-    private static readonly List<Choice> TargetChoices =
-        [new("", "Anywhere"), new(TrainingTargets.Cloud, "Google Cloud"), new(TrainingTargets.Laptop, "Laptop")];
-
-    /// <summary>One grid row: the entry plus the flat, sortable values its columns bind to.</summary>
-    private sealed class Row(UniteHistoryEntryDto entry)
-    {
-        public UniteHistoryEntryDto Entry { get; } = entry;
-        public DateTimeOffset At { get; } = entry.At;
-        public string Type { get; } = HistoryKinds.Label(entry.Kind);
-        public string Action { get; } = entry.Action;
-        /// <summary>The behaviour's title (its id when the title is unknown); "—" for actions on no behaviour, which also names their group.</summary>
-        public string Behaviour { get; } = entry.BehaviourTitle ?? entry.BehaviourId ?? "—";
-        public bool HasBehaviour => Entry.BehaviourTitle is not null || Entry.BehaviourId is not null;
-        public string Model { get; } = entry.Creature ?? "";
-        public string Where { get; } = entry.Target switch
-        {
-            TrainingTargets.Cloud => "Cloud",
-            TrainingTargets.Laptop => "Laptop",
-            _ => "",
-        };
-        public string Outcome { get; } = HistoryOutcomes.Label(entry.Outcome);
-        public double? Hours { get; } = entry.Hours;
-        public long? Steps { get; } = entry.EnvSteps;
-        public double? Cost { get; } = entry.CostUsd;
-
-        /// <summary>Everything the search box looks through, lower-cased once.</summary>
-        public string Haystack { get; } = string.Join(' ', new[] { entry.Action, entry.BehaviourTitle, entry.BehaviourId, entry.Creature,
-            entry.Skill, entry.RunId, HistoryKinds.Label(entry.Kind) }.Concat(entry.Details)).ToLowerInvariant();
-    }
-
-    private UniteHistoryDto? _data;
-    private bool _loading = true;
-    private string? _error;
-    private int _days = 30;
-    private bool _live;
-
-    private string _search = "";
-    private string _kind = "";
-    private string _outcome = "";
-    private string _target = "";
-    private string _model = "";
-    private bool _grouped;
-    private int _cardCount = CardPage;
-
-    private List<Row> _rows = [];
-    private List<Row> _visible = [];
-    private List<Choice> _modelChoices = [new("", "Any model")];
-
-    private RadzenDataGrid<Row>? _grid;
-    private AppDrawer? _drawer;
-    private Row? _selected;
-
-    private HubConnection? _hub;
-    private CancellationTokenSource? _reloadDebounce;
-    private bool _disposed;
-
-    protected override async Task OnInitializedAsync()
-    {
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
-        if (int.TryParse(query["days"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var days)
-            && RangeChoices.Any(r => r.Days == days))
-            _days = days;
-        await LoadAsync();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender && OperatingSystem.IsBrowser())
-            await StartSignalRAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        _loading = true;
-        _error = null;
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            _data = await Api.GetHistoryAsync(_days, cts.Token);
-            Index();
-        }
-        catch (Exception ex)
-        {
-            _error = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
-
-    /// <summary>Rebuilds the rows and the model filter's choices from a fresh load; keeps the filters as they were.</summary>
-    private void Index()
-    {
-        _rows = _data is null ? [] : [.. _data.Entries.Select(e => new Row(e))];
-        _modelChoices =
-        [
-            new("", "Any model"),
-            .. _rows.Select(r => r.Model).Where(m => m.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
-                .Select(m => new Choice(m, m)),
-        ];
-        if (_model.Length > 0 && _modelChoices.All(c => c.Value != _model))
-            _model = "";
-        Refilter();
-    }
-
-    private void Refilter()
-    {
-        var needle = _search.Trim().ToLowerInvariant();
-        _visible = [.. _rows.Where(r =>
-            (_kind.Length == 0 || r.Entry.Kind == _kind)
-            && (_outcome.Length == 0 || r.Entry.Outcome == _outcome)
-            && (_target.Length == 0 || r.Entry.Target == _target)
-            && (_model.Length == 0 || r.Model == _model)
-            && (needle.Length == 0 || r.Haystack.Contains(needle, StringComparison.Ordinal)))];
-        _cardCount = CardPage;
-    }
-
-    private async Task SetRangeAsync(int days)
-    {
-        if (_days == days)
-            return;
-        _days = days;
-        Nav.NavigateTo(Nav.GetUriWithQueryParameter("days", days == 30 ? null : days), replace: true);
-        await LoadAsync();
-    }
-
-    private async Task ToggleGroupAsync()
-    {
-        _grouped = !_grouped;
-        if (_grid is null)
-            return;
-        _grid.Groups.Clear();
-        if (_grouped)
-            _grid.Groups.Add(new GroupDescriptor { Property = nameof(Row.Behaviour), Title = "Behaviour", SortOrder = SortOrder.Ascending });
-        await _grid.Reload();
-    }
-
-    private async Task OpenAsync(Row row)
-    {
-        _selected = row;
-        StateHasChanged();
-        if (_drawer is not null)
-            await _drawer.OpenAsync();
-    }
-
-    private async Task DownloadCsvAsync()
-    {
-        var csv = UniteHistoryCsv.Build(_visible.Select(r => r.Entry));
-        var name = $"unite-history-{DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv";
-        try
-        {
-            await JS.InvokeVoidAsync("downloadTextFile", name, csv, "text/csv;charset=utf-8");
-        }
-        catch (JSException)
-        {
-            // The helper is in js/helpers.js, loaded by the host page; without it nothing can be downloaded.
-        }
-    }
-
-    private async Task StartSignalRAsync()
-    {
-        try
-        {
-            _hub = new HubConnectionBuilder()
-                .WithUrl(Nav.ToAbsoluteUri("/hubs/refresh"))
-                .WithAutomaticReconnect()
-                .Build();
-            _hub.On<object>("HistoryUpdated", _ => ReloadSoon());
-            _hub.On<object>("TrainingUpdated", _ => ReloadSoon());
-            _hub.Reconnected += _ => InvokeAsync(() => { _live = true; StateHasChanged(); });
-            _hub.Reconnecting += _ => InvokeAsync(() => { _live = false; StateHasChanged(); });
-            await _hub.StartAsync();
-            _live = true;
-            StateHasChanged();
-        }
-        catch (Exception)
-        {
-            // Non-fatal: Refresh still works.
-        }
-    }
-
-    /// <summary>A burst of updates (Delete ALL archives dozens of rows) reloads once, two seconds after the last.</summary>
-    private Task ReloadSoon()
-    {
-        _reloadDebounce?.Cancel();
-        _reloadDebounce?.Dispose();
-        var cts = _reloadDebounce = new CancellationTokenSource();
-        _ = Task.Delay(TimeSpan.FromSeconds(2), cts.Token).ContinueWith(t =>
-        {
-            if (t.IsCanceled || _disposed)
-                return Task.CompletedTask;
-            return InvokeAsync(async () =>
-            {
-                await LoadAsync();
-                StateHasChanged();
-            });
-        }, TaskScheduler.Default);
-        return Task.CompletedTask;
-    }
-
-    // ─── Formatting ──────────────────────────────────────────────────────────
-
-    private static string Plural(int n) => n == 1 ? "" : "s";
-
-    private static string Hours(double h) => h switch
-    {
-        < 1 => $"{Math.Max(1, Math.Round(h * 60)):N0} min",
-        < 48 => $"{h.ToString("0.#", CultureInfo.InvariantCulture)} h",
-        _ => $"{(h / 24).ToString("0.#", CultureInfo.InvariantCulture)} days",
-    };
-
-    private static string Steps(long n) => n switch
-    {
-        >= 1_000_000_000 => (n / 1e9).ToString("0.#", CultureInfo.InvariantCulture) + "B",
-        >= 1_000_000 => (n / 1e6).ToString("0.#", CultureInfo.InvariantCulture) + "M",
-        >= 1_000 => (n / 1e3).ToString("0.#", CultureInfo.InvariantCulture) + "k",
-        _ => n.ToString(CultureInfo.InvariantCulture),
-    };
-
-    /// <summary>"20k" rather than "20,000": a six-digit label was clipped at the chart's left edge.</summary>
-    private static string StepsAxis(object value) =>
-        Convert.ToDouble(value, CultureInfo.InvariantCulture) is var v && v >= 1000 ? $"{v / 1000:0.#}k" : $"{value:N0}";
-
-    private static string AxisFormat(string bucket) => bucket == "month" ? "{0:MMM yyyy}" : "{0:MMM d}";
-
-    private static double Median(IEnumerable<double> values)
-    {
-        var sorted = values.Order().ToList();
-        if (sorted.Count == 0)
-            return 0;
-        var mid = sorted.Count / 2;
-        return sorted.Count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-    }
-
-    private static StatusTone? SuccessTone(double? rate) => rate switch
-    {
-        null => null,
-        >= 0.7 => StatusTone.Good,
-        >= 0.4 => StatusTone.Warn,
-        _ => StatusTone.Bad,
-    };
-
-    private static StatusTone OutcomeTone(string outcome) => outcome switch
-    {
-        HistoryOutcomes.Ok => StatusTone.Good,
-        HistoryOutcomes.Running => StatusTone.Info,
-        HistoryOutcomes.Stopped => StatusTone.Warn,
-        HistoryOutcomes.Failed => StatusTone.Bad,
-        _ => StatusTone.Info,
-    };
-
-    /// <summary>Where UNITE Home shows this action: its behaviour, else its model; null when Home has nothing to open.</summary>
-    private static string? HomeLink(UniteHistoryEntryDto e)
-    {
-        if (e.BehaviourId is { Length: > 0 } bid)
-        {
-            var model = e.Creature is { Length: > 0 } c ? $"model={Uri.EscapeDataString(c)}&" : "";
-            return $"/global/home?{model}behaviour={Uri.EscapeDataString(bid)}";
-        }
-        return e.Kind == HistoryKinds.Model && e.Creature is { Length: > 0 } m && e.Outcome == HistoryOutcomes.Ok
-            ? $"/global/home?model={Uri.EscapeDataString(m)}"
-            : null;
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        _reloadDebounce?.Cancel();
-        _reloadDebounce?.Dispose();
-        if (_hub is not null)
-        {
-            try
-            {
-                await _hub.DisposeAsync();
-            }
-            catch (Exception)
-            {
-                // Already closed.
-            }
-        }
-    }
-}

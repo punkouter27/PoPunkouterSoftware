@@ -5,18 +5,6 @@ namespace PoPunkouterSoftware.Shared;
 
 // ─── Station readings ───────────────────────────────────────────────────────
 
-public sealed class GlobalReadinessFileDto
-{
-    public Dictionary<string, GlobalReadinessEntryDto> Apps { get; set; } = [];
-}
-
-public sealed class GlobalReadinessEntryDto
-{
-    public string? Stage { get; set; }
-    public string? Notes { get; set; }
-    public Dictionary<string, bool> Checklist { get; set; } = [];
-}
-
 public sealed class GlobalTrainJobsFileDto
 {
     public List<GlobalTrainJobDto> Jobs { get; set; } = [];

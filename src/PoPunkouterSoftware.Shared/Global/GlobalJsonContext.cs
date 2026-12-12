@@ -13,7 +13,6 @@ namespace PoPunkouterSoftware.Shared;
     PropertyNameCaseInsensitive = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(GlobalFleetDto))]
-[JsonSerializable(typeof(GlobalReadinessFileDto))]
 [JsonSerializable(typeof(GlobalBrainsDto))]
 [JsonSerializable(typeof(UniteBehaviourListDto))]
 [JsonSerializable(typeof(UniteBehaviourDto))]
@@ -44,7 +43,6 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(GlobalHostCapabilitiesDto))]
 [JsonSerializable(typeof(GlobalUniteGalleryDto))]
 [JsonSerializable(typeof(DeployedPackagesDto))]
-[JsonSerializable(typeof(GlobalReadinessDto))]
 [JsonSerializable(typeof(GlobalRlDto))]
 [JsonSerializable(typeof(TrainActionResponse))]
 [JsonSerializable(typeof(PlaygroundManifestDto))]

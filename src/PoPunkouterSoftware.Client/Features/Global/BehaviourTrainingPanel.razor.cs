@@ -44,8 +44,6 @@ public partial class BehaviourTrainingPanel
 
     private IEnumerable<string> CopyChoices => [NoCopy, .. ExportRepos];
 
-    private Task OnWatchFailedTest(string? condition) => OnOpenTest.InvokeAsync(condition);
-
     private string StartSummary => _request.Target == TrainingTargets.Cloud
         ? UniteTrainingDefaults.Describe(TrainingTargets.Cloud, _request.Hours)
         : UniteTrainingDefaults.Describe(TrainingTargets.Laptop, _request.Hours) + (Estimate is { } e ? $", about {SpeedFormat.Duration(e.Hours)}" : "");

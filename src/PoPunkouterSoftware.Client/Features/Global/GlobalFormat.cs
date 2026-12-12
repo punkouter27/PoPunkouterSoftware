@@ -65,12 +65,4 @@ public static class GlobalFormat
         var path = r[prefix.Length..].TrimEnd('/');
         return path.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
     }
-
-    public static StatusTone StageTone(string stage) => stage switch
-    {
-        "shipped" or "ready" => StatusTone.Good,
-        "polishing" => StatusTone.Warn,
-        "playable" => StatusTone.Info,
-        _ => StatusTone.Muted,
-    };
 }

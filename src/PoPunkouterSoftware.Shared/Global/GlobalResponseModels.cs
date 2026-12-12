@@ -18,45 +18,6 @@ public sealed class GlobalSummaryDto
     public int MediaCount { get; set; }
 }
 
-public sealed class GlobalReadinessDto
-{
-    public List<GlobalReadinessAppDto> Apps { get; set; } = [];
-}
-
-public sealed class GlobalReadinessAppDto
-{
-    public string Name { get; set; } = "";
-    public string Kind { get; set; } = "";
-    public bool IsRl { get; set; }
-    public string Stage { get; set; } = "";
-    public string Suggested { get; set; } = "";
-    public string Why { get; set; } = "";
-    public string Effective { get; set; } = "";
-    public bool StageIsSet { get; set; }
-    public string? Notes { get; set; }
-    public string? LiveUrl { get; set; }
-    public string? Ci { get; set; }
-    public bool HasTests { get; set; }
-    public double? DaysSinceCommit { get; set; }
-    public int Dirty { get; set; }
-    public int Done { get; set; }
-    public int Total { get; set; }
-    public List<GlobalChecklistItemDto> Checklist { get; set; } = [];
-
-    /// <summary>Captures in the repo's SCREENSHOTS folder (feeds the "has a capture reel" suggestion).</summary>
-    public int MediaCount { get; set; }
-}
-
-public sealed class GlobalChecklistItemDto
-{
-    public string Key { get; set; } = "";
-    public string Label { get; set; } = "";
-    public bool Done { get; set; }
-
-    /// <summary>Tri-state as readiness.json holds it: true (yes), false (no), null (not answered).</summary>
-    public bool? Value { get; set; }
-}
-
 public sealed class GlobalRlDto
 {
     public List<GlobalRlRepoViewDto> Repos { get; set; } = [];

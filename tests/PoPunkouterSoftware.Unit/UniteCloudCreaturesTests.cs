@@ -102,9 +102,10 @@ public sealed class UniteCloudCreaturesTests : IDisposable
             Log = ["Building spider_test..."],
         };
 
-        var entity = UniteBehaviourStore.ModelJobToEntity(job);
-        entity.PartitionKey.Should().Be(UniteBehaviourStore.ModelJobsPartition);
-        entity.RowKey.Should().Be(UniteBehaviourStore.ModelJobPrefix + job.Id);
+        var entity = new Azure.Data.Tables.TableEntity(UniteBehaviourStore.ModelJobsPartition, UniteBehaviourStore.ModelJobPrefix + job.Id)
+        {
+            ["Json"] = System.Text.Json.JsonSerializer.Serialize(job, GlobalJsonContext.Default.ModelImportJobDto),
+        };
 
         var loaded = UniteBehaviourStore.ModelJobFromEntity(entity);
         loaded.Should().NotBeNull();

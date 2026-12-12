@@ -83,15 +83,6 @@ public sealed class GlobalDataStoreTests
         summary.BrainCount.Should().BeGreaterThan(summary.ShippedBrainCount);
     }
 
-    private static void Readiness_SuggestsAStageForEveryGitRepo()
-    {
-        var readiness = Store().LoadReadiness();
-
-        readiness.Apps.Should().NotBeEmpty();
-        readiness.Apps.Should().OnlyContain(a => a.Stage.Length > 0 && a.Effective.Length > 0);
-        readiness.Apps.Should().OnlyContain(a => a.Checklist.Count == 6);
-    }
-
     private static void Rl_ReadsFactsAndHistory()
     {
         var rl = Store().LoadRl();
@@ -245,7 +236,6 @@ public sealed class GlobalDataStoreTests
         var store = new GlobalDataStore(Path.Combine(Path.GetTempPath(), "po-global-missing", Guid.NewGuid().ToString("N")));
 
         store.LoadFleetView().Repos.Should().BeEmpty();
-        store.LoadReadiness().Apps.Should().BeEmpty();
         store.LoadRl().Repos.Should().BeEmpty();
         store.LoadSummary().RepoCount.Should().Be(0);
         store.LoadUnite().Creatures.Should().BeEmpty();
@@ -269,45 +259,6 @@ public sealed class GlobalDataStoreTests
         }
     }
 
-    private static void Readiness_PrefersASetStageOverTheSuggestion()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "po-global-ready", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(dir, "config"));
-        try
-        {
-            File.WriteAllText(Path.Combine(dir, "fleet.json"), """
-                {
-                  "generated": "2026-01-01T00:00:00Z",
-                  "repos": {
-                    "PoDemo": {
-                      "name": "PoDemo",
-                      "kind": "unity",
-                      "git": { "is_git": true, "dirty_count": 0 },
-                      "ci": { "latest_run": { "conclusion": "success" } },
-                      "docs": { "live_url": "https://example.test", "tests": ["tests"] },
-                      "media": { "count": 9 }
-                    }
-                  }
-                }
-                """);
-            File.WriteAllText(Path.Combine(dir, "config", "readiness.json"),
-                """{"apps":{"PoDemo":{"stage":"shipped","checklist":{"core_loop":true,"controls":true}}}}""");
-
-            var app = new GlobalDataStore(dir).LoadReadiness().Apps.Should().ContainSingle().Subject;
-
-            app.StageIsSet.Should().BeTrue();
-            app.Stage.Should().Be("shipped");
-            app.Effective.Should().Be("Shipped");
-            app.Done.Should().Be(2);
-            app.Total.Should().Be(6);
-            app.Suggested.Should().Be("playable");
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
     [Fact]
     public void GlobalDataStoreTests_Group01()
     {
@@ -321,7 +272,6 @@ public sealed class GlobalDataStoreTests
     [Fact]
     public void GlobalDataStoreTests_Group02()
     {
-        Step.Run("Readiness_SuggestsAStageForEveryGitRepo", () => Readiness_SuggestsAStageForEveryGitRepo());
         Step.Run("Rl_ReadsFactsAndHistory", () => Rl_ReadsFactsAndHistory());
         Step.Run("Rl_LeadsWithWhatToTrainNext_AndEachRepoLatestBrain", () => Rl_LeadsWithWhatToTrainNext_AndEachRepoLatestBrain());
         Step.Run("Unite_CarriesTheBrainStoreIndex", () => Unite_CarriesTheBrainStoreIndex());
@@ -355,7 +305,6 @@ public sealed class GlobalDataStoreTests
     {
         Step.Run("MissingSnapshot_DegradesToEmptyInsteadOfThrowing", () => MissingSnapshot_DegradesToEmptyInsteadOfThrowing());
         Step.Run("CorruptSnapshot_DegradesToEmptyInsteadOfThrowing", () => CorruptSnapshot_DegradesToEmptyInsteadOfThrowing());
-        Step.Run("Readiness_PrefersASetStageOverTheSuggestion", () => Readiness_PrefersASetStageOverTheSuggestion());
     }
 
 }

@@ -29,11 +29,6 @@ else if (_detail is { } d)
             <p class="text"><strong>Must:</strong> @d.Behaviour.Requirements</p>
         }
 
-        @if (Autopilot.IsFor(BehaviourId))
-        {
-            <AutopilotStatus OnWatchFailed="OnWatchFailedTest" />
-        }
-
         @if (d.GeneratedSkill is { } gs)
         {
             <details class="training-ai-skill">
@@ -224,11 +219,6 @@ else if (_detail is { } d)
                                             class="global-select" aria-label="App the autopilot copies the brain to" />
                         </div>
                     }
-                    <div class="behaviour-actions">
-                        <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light"
-                                      Click="@(() => TrainAsync(continueRun: canContinue, dry: true))" Disabled="@(_busy || TargetUnavailable)" />
-                        <span class="global-note">Shows the command, machine and cost. Nothing starts.</span>
-                    </div>
                     @if (seed is not null)
                     {
                         <div class="behaviour-actions training-scratch">
@@ -240,25 +230,6 @@ else if (_detail is { } d)
                     else
                     {
                         <p class="global-note">@ScratchWarning</p>
-                    }
-                    @if (SpeedRows.Count > 0)
-                    {
-                        <div class="training-speed" aria-label="Measured training speed">
-                            <span class="global-note">Measured speed so far (all models; run log on <a href="/global/history">History</a>), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
-                            <ul>
-                                @foreach (var (label, place, target) in SpeedRows)
-                                {
-                                    var hours = ScheduleSteps / place.MedianStepsPerS / 3600;
-                                    <li class="@(target == _request.Target ? "is-chosen" : null)">
-                                        <strong>@label</strong>
-                                        <span class="global-note">@place.Name</span>
-                                        · @SpeedFormat.Rate(place.MedianStepsPerS)
-                                        · takes ≈ @SpeedFormat.Duration(hours)
-                                        · @(place.UsdPer10M is { } usd && usd > 0 ? $"≈ ${usd * ScheduleSteps / 1e7:0.00}" : "free")
-                                    </li>
-                                }
-                            </ul>
-                        </div>
                     }
                 </details>
             </section>

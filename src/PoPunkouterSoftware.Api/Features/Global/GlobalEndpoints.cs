@@ -24,9 +24,6 @@ internal static class GlobalEndpoints
         global.MapGet("/unite-adoption", (GlobalDataStore store) => Results.Ok(store.LoadAdoption()))
             .WithName("GetGlobalUniteAdoption");
 
-        global.MapGet("/readiness", (GlobalDataStore store) => Results.Ok(store.LoadReadiness()))
-            .WithName("GetGlobalReadiness");
-
         global.MapGet("/rl", (GlobalDataStore store) => Results.Ok(store.LoadRl()))
             .WithName("GetGlobalRl");
 

@@ -20,9 +20,6 @@ public sealed partial class PortfolioApiClient
     public Task<GlobalBrainsDto?> GetGlobalBrainsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto, ct);
 
-    public Task<GlobalReadinessDto?> GetGlobalReadinessAsync(CancellationToken ct = default) =>
-        Cached("/api/global/readiness", GlobalJsonContext.Default.GlobalReadinessDto, ct);
-
     public Task<GlobalRlDto?> GetGlobalRlAsync(CancellationToken ct = default) =>
         Cached("/api/global/rl", GlobalJsonContext.Default.GlobalRlDto, ct);
 

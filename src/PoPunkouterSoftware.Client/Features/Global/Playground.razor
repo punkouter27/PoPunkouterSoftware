@@ -53,16 +53,12 @@
 
         <div class="pg-layout">
             <section class="pg-stage-col" aria-label="3D Playground landscape">
-                <div class="pg-toolbar" role="toolbar" aria-label="Camera, interaction, and props">
+                <div class="pg-toolbar" role="toolbar" aria-label="Camera and props">
                     <div class="pg-tool-group">
                         <span class="pg-tool-label">Camera</span>
                         <RadzenButton Text="Overview" ButtonStyle="@(_cameraMode == "overview" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "overview" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("overview"))" />
-                        <RadzenButton Text="Follow" ButtonStyle="@(_cameraMode == "follow" ? ButtonStyle.Primary : ButtonStyle.Light)"
-                                      Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "follow" ? null : "pg-btn-subtle")"
-                                      Click="@(() => SetCameraAsync("follow"))" Disabled="@(_selectedAgentId is null)"
-                                      title="@NeedsSelection" />
                         <RadzenButton Text="Zoom in" Icon="zoom_in" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="ZoomInAsync" Disabled="@(_selectedAgentId is null)"
                                       title="@(_selectedAgentId is null ? NeedsSelection : "Fill the view with the selected creature and follow it")" />
@@ -72,26 +68,14 @@
                     </div>
 
                     <div class="pg-tool-group">
-                        <span class="pg-tool-label">Click</span>
-                        <RadzenButton Text="Select" title="A click on a creature selects it"
-                                      ButtonStyle="@(_clickMode == "select" ? ButtonStyle.Secondary : ButtonStyle.Light)"
-                                      Size="ButtonSize.ExtraSmall" class="@(_clickMode == "select" ? null : "pg-btn-subtle")"
-                                      Click="@(() => SetClickModeAsync("select"))" />
-                        <RadzenButton Text="Shove"
-                                      ButtonStyle="@(_clickMode == "shove" ? ButtonStyle.Danger : ButtonStyle.Light)"
-                                      Size="ButtonSize.ExtraSmall" class="@(_clickMode == "shove" ? null : "pg-btn-subtle")"
-                                      Click="@(() => SetClickModeAsync("shove"))" title="A click on a creature pushes it" />
-                    </div>
-
-                    <div class="pg-tool-group">
-                        <span class="pg-tool-label">Props</span>
+                        <span class="pg-tool-label">Interact</span>
                         <RadzenButton Text="Drop crate" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => DropPropAsync("box"))"
                                       Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
                         <RadzenButton Text="Roll ball" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => DropPropAsync("sphere"))"
                                       Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
-                        <RadzenButton Text="Shove it now" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
+                        <RadzenButton Text="Shove" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
                                       Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
                     </div>
                 </div>
@@ -155,22 +139,27 @@
                     }
                     else
                     {
+                        var creatureGroups = _manifest.Brains.GroupBy(b => b.CreatureId).OrderByDescending(g => g.Any(b => IsRequested(b.Name))).ToList();
+                        var showGroupHeads = creatureGroups.Count > 1;
                         <div class="pg-roster">
-                            @foreach (var grp in _manifest.Brains.GroupBy(b => b.CreatureId).OrderByDescending(g => g.Any(b => IsRequested(b.Name))))
+                            @foreach (var grp in creatureGroups)
                             {
                                 var model = _manifest.Models.FirstOrDefault(m => m.Id == grp.Key);
                                 <div class="pg-creature-group">
-                                    <div class="pg-creature-head">
-                                        @if (model?.ThumbnailFile is { Length: > 0 } thumb)
-                                        {
-                                            <img class="pg-thumb" src="@($"/api/global/playground/models/{Uri.EscapeDataString(model.Id)}/{thumb}")"
-                                                 alt="@(model.Name)" width="42" height="32" />
-                                        }
-                                        <div>
-                                            <strong>@(model?.Name ?? grp.Key)</strong>
-                                            <div class="global-note global-mono">@grp.Key · @grp.Count() brain@(grp.Count() == 1 ? "" : "s")</div>
+                                    @if (showGroupHeads)
+                                    {
+                                        <div class="pg-creature-head">
+                                            @if (model?.ThumbnailFile is { Length: > 0 } thumb)
+                                            {
+                                                <img class="pg-thumb" src="@($"/api/global/playground/models/{Uri.EscapeDataString(model.Id)}/{thumb}")"
+                                                     alt="@(model.Name)" width="42" height="32" />
+                                            }
+                                            <div>
+                                                <strong>@(model?.Name ?? grp.Key)</strong>
+                                                <div class="global-note global-mono">@grp.Key · @grp.Count() brain@(grp.Count() == 1 ? "" : "s")</div>
+                                            </div>
                                         </div>
-                                    </div>
+                                    }
 
                                     @foreach (var brain in grp.OrderByDescending(b => IsRequested(b.Name)))
                                     {

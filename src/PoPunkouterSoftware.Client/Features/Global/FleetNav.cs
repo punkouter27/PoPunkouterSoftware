@@ -12,7 +12,6 @@ public static class FleetNav
     public static readonly (string Path, string Label)[] Pages =
     [
         (HomePath, "Repos & CI"),
-        ("/global/showroom", "Showroom"),
     ];
 
     /// <summary>True when <paramref name="absolutePath"/> (no query, any trailing slash) is a Fleet page.</summary>

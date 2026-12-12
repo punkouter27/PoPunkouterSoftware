@@ -7,22 +7,14 @@
 @inject ClipboardService Clipboard
 @inject NavigationManager Nav
 
-
-@* Brains: one library for every trained brain, beside UNITE Home (owner, 2026-12-08: "consolidate these pages into a
-   single workflow"). Mark Complete and Copy to apps live on UNITE Home. Views, by ?view=:
-   - store (default): the shared UNITE brain store (docs/unite/brains.json, R44). gallery: the creature gallery.
-   - repos: what to train next, brains, benchmarks and data-quality flags per RL repo (TrainNextPanel + RlReposPanel;
-     was the RL dashboard and half of Benchmarks).
-   - speed: where to train, machine speed and cost (TrainingSpeedPanel; the other half of Benchmarks).
-   - history / report: GLOBAL's own RL reports (rl-progress / rl-overview, scripts/global/build_rl_reports.py) in a
-     sandboxed frame, loaded only when chosen.
-   /global/rl and /global/benchmarks redirect here (Program.cs). *@
+@* Brains: one library for every trained brain (store + animated previews + corner strips), beside UNITE Home.
+   Views (?view=): store (default), repos (TrainNextPanel + RlReposPanel), deployed (DeployedPackagesPanel). *@
 <GlobalPageShell Title="Brains">
     <Header>
         <div>
             <h1>Brains</h1>
             <p class="app-note">
-                Every trained brain: the shared store, the gallery, how each RL repo stands and where to train next. Copying a brain to an app is on UNITE Home.
+                Every trained brain across all models, with animated previews, test-condition strips, per-repo status and deployed packages.
             </p>
         </div>
         @if (_view == StoreView && _data?.Generated is { } generated)
@@ -39,11 +31,7 @@
         }
     </nav>
 
-    @if (_view == GalleryView)
-    {
-        <GlobalUniteGallery />
-    }
-    else if (_view == ReposView)
+    @if (_view == ReposView)
     {
         <TrainNextPanel />
         <RlReposPanel />
@@ -54,179 +42,184 @@
     }
     else
     {
-
-    @if (_loading)
-    {
-        <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading the brain store" />
-    }
-    else if (_error is not null)
-    {
-        <ErrorRetryBanner Title="The brain store could not be loaded" Message="@_error" OnRetry="LoadAsync" />
-    }
-    else if (_data is null || _data.Brains.Count == 0)
-    {
-        <EmptyState>No brain store snapshot yet. Run <code>python scripts/global/build_global_data.py --only brains</code>.</EmptyState>
-    }
-    else
-    {
-        <h2>Brains in the store</h2>
-        <p class="global-note brains-r41">
-            Only <strong>portable</strong> brains passed all 10 test conditions and can load into any UNITE app (rule R41).
-            Use <strong>Watch in 3D</strong> to test a brain in the browser, or copy it into a repo.
-        </p>
-
-        <div class="global-toolbar">
-            <span class="global-field">
-                <RadzenCheckBox TValue="bool" Name="brains-portable" @bind-Value="_portableOnly" AriaLabel="Portable brains only" />
-                <RadzenLabel Component="brains-portable" Text="Portable only" />
-            </span>
-            <span class="global-count">@Visible.Count of @_data.Brains.Count shown</span>
-        </div>
-
-        @if (_output is not null)
+        @if (_loading)
         {
-            <pre class="global-code global-output" tabindex="0" role="status" aria-live="polite"><code>@_output</code></pre>
+            <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading the brain store" />
         }
-
-        @if (Visible.Count == 0)
+        else if (_error is not null)
         {
-            <p class="global-note">
-                No brain matches. @(_portableOnly ? "No brain is portable yet." : "The store holds no Unitree R1 brain yet.")
-            </p>
+            <ErrorRetryBanner Title="The brain store could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+        }
+        else if (_data is null || _data.Brains.Count == 0)
+        {
+            <EmptyState>No brain store snapshot yet. Run <code>python scripts/global/build_global_data.py --only brains</code>.</EmptyState>
         }
         else
         {
-            <ul class="global-list" aria-label="Brains">
-                @foreach (var brain in Visible)
-                {
-                    var sha = brain.PolicySha256;
-                    <li class="global-item brains-brain">
-                        <div class="brains-main">
-                        <div class="brains-row">
-                            <strong class="brains-name">@brain.Name</strong>
-                            <SeverityBadge Tone="@GlobalBrainStore.TierTone(brain.Status)" Text="@brain.Status" />
-                            <SeverityBadge Tone="@(Scoped(brain).Ready ? StatusTone.Good : StatusTone.Muted)"
-                                           Text="@UniteBrainScope.Describe(Scoped(brain).Scope, Scoped(brain).Ready, brain.RobotReady, null, brain.App)" />
-                            @if (UniteContractMajors.Problem(brain.ContractMajor, brain.CurrentContractMajor) is { } retrain)
-                            {
-                                <SeverityBadge Tone="StatusTone.Warn" Text="@retrain"
-                                               title="@($"Every UNITE major changes the physics hash (R46): v{brain.CurrentContractMajor} apps and the 3D viewer refuse it.")" />
-                            }
-                            @if (GlobalBrainStore.Corners(brain.CornersPassed, brain.CornersTotal) is { } corners)
-                            {
-                                <SeverityBadge Tone="@GlobalBrainStore.CornersTone(brain.CornersPassed, brain.CornersTotal)" Text="@($"corners {corners}")"
-                                               title="@(brain.FailingCorners.Count > 0 ? "failing: " + string.Join(", ", brain.FailingCorners) : "all corners pass")" />
-                            }
-                        </div>
-                        <div class="meta">
-                            @brain.Creature · skill @(brain.Skill ?? "–") · trained by @brain.App ·
-                            <span class="global-mono" title="@sha">@GlobalBrainStore.ShortSha(sha)</span>
-                            @if (brain.Published is { Length: > 0 } published)
-                            {
-                                <span> · @published</span>
-                            }
-                        </div>
-                        @if (brain.Note is { Length: > 0 } note)
-                        {
-                            <div class="meta">@note</div>
-                        }
+            <h2>Brains in the store</h2>
+            <p class="global-note brains-r41">
+                Only <strong>portable</strong> brains passed all 10 test conditions and can load into any UNITE app (rule R41).
+                Use <strong>Watch in 3D</strong> to test a brain in the browser, or copy it into a repo.
+            </p>
 
-                        @if (GlobalBrainStore.CanCopy(brain))
-                        {
-                            <div class="global-actions">
-                                @if (UniteContractMajors.Plays(brain.ContractMajor, brain.CurrentContractMajor))
-                                {
-                                    <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null, brain.Name)"
-                                       aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
-                                }
-                                <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null)"
-                                   aria-label="@($"Copy to apps: {brain.Name} (UNITE Home)")">Copy to apps ›</a>
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
-                                              aria-label="@($"Copy command: fetch {brain.Name}")">Copy command</RadzenButton>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="meta">Legacy: kept as evidence, every loader refuses it.</div>
-                        }
-                        </div>
-                        @* the model this brain drives: its mesh turning around (the physics turntable when it has no mesh) *@
-                        @if (ModelPicture(brain.Creature) is { } picture && !_brokenImages.Contains(brain.Creature))
-                        {
-                            <img class="brains-model" src="@GlobalUniteGallery.GalleryUrl(picture)" loading="lazy" width="120" height="90"
-                                 @onerror="@(() => _brokenImages.Add(brain.Creature))"
-                                 alt="@($"{UniteStepper.ModelName(brain.Creature)}, the model this brain drives")" />
-                        }
-                    </li>
+            <div class="global-toolbar">
+                @if (Creatures.Count > 1)
+                {
+                    <FilterChip On="@(_creature == "")" Click="@(() => _creature = "")">All models</FilterChip>
+                    @foreach (var cid in Creatures)
+                    {
+                        var id = cid;
+                        <FilterChip On="@(_creature == id)" Click="@(() => _creature = id)">@UniteStepper.ModelName(id)</FilterChip>
+                    }
                 }
-            </ul>
+                <span class="global-field">
+                    <RadzenCheckBox TValue="bool" Name="brains-portable" @bind-Value="_portableOnly" AriaLabel="Portable brains only" />
+                    <RadzenLabel Component="brains-portable" Text="Portable only" />
+                </span>
+                <span class="global-count">@Visible.Count of @_data.Brains.Count shown</span>
+            </div>
+
+            @if (_output is not null)
+            {
+                <pre class="global-code global-output" tabindex="0" role="status" aria-live="polite"><code>@_output</code></pre>
+            }
+
+            @if (Visible.Count == 0)
+            {
+                <p class="global-note">
+                    No brain matches. @(_portableOnly ? "No brain is portable yet." : "The store holds no matching brain yet.")
+                </p>
+            }
+            else
+            {
+                <ul class="global-list" aria-label="Brains">
+                    @foreach (var brain in Visible)
+                    {
+                        var sha = brain.PolicySha256;
+                        var gb = GalleryBrain(brain);
+                        var previewKey = $"{brain.Creature}:{brain.Name}";
+                        var picture = gb?.Gif ?? ModelPicture(brain.Creature);
+                        <li class="global-item brains-brain">
+                            <div class="brains-main">
+                                <div class="brains-row">
+                                    <strong class="brains-name">@brain.Name</strong>
+                                    <SeverityBadge Tone="@GlobalBrainStore.TierTone(brain.Status)" Text="@brain.Status" />
+                                    <SeverityBadge Tone="@(Scoped(brain).Ready ? StatusTone.Good : StatusTone.Muted)"
+                                                   Text="@UniteBrainScope.Describe(Scoped(brain).Scope, Scoped(brain).Ready, brain.RobotReady, null, brain.App)" />
+                                    @if (UniteContractMajors.Problem(brain.ContractMajor, brain.CurrentContractMajor) is { } retrain)
+                                    {
+                                        <SeverityBadge Tone="StatusTone.Warn" Text="@retrain"
+                                                       title="@($"Every UNITE major changes the physics hash (R46): v{brain.CurrentContractMajor} apps and the 3D viewer refuse it.")" />
+                                    }
+                                    @if (gb?.Gif is not null)
+                                    {
+                                        <SeverityBadge Tone="@(gb.FellAtSeconds is null ? StatusTone.Good : StatusTone.Warn)"
+                                                       Text="@(gb.FellAtSeconds is { } fell ? $"fell at {fell:0.0} s" : "stayed up 6 s")" />
+                                    }
+                                    else if (GlobalBrainStore.Corners(brain.CornersPassed, brain.CornersTotal) is { } corners)
+                                    {
+                                        <SeverityBadge Tone="@GlobalBrainStore.CornersTone(brain.CornersPassed, brain.CornersTotal)" Text="@($"corners {corners}")"
+                                                       title="@(brain.FailingCorners.Count > 0 ? "failing: " + string.Join(", ", brain.FailingCorners) : "all corners pass")" />
+                                    }
+                                </div>
+                                <div class="meta">
+                                    @UniteStepper.ModelName(brain.Creature) · skill @(brain.Skill ?? "–") · trained by @brain.App ·
+                                    <span class="global-mono" title="@sha">@GlobalBrainStore.ShortSha(sha)</span>
+                                    @if (brain.Published is { Length: > 0 } published)
+                                    {
+                                        <span> · @published</span>
+                                    }
+                                </div>
+                                @if (gb?.Corners is { Count: > 0 } stripCorners)
+                                {
+                                    <UniteCornerStrip Corners="@stripCorners" Source="@gb.CornersSource" />
+                                }
+                                @if (brain.Note is { Length: > 0 } note)
+                                {
+                                    <div class="meta">@note</div>
+                                }
+
+                                @if (GlobalBrainStore.CanCopy(brain))
+                                {
+                                    <div class="global-actions">
+                                        @if (UniteContractMajors.Plays(brain.ContractMajor, brain.CurrentContractMajor))
+                                        {
+                                            <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null, brain.Name)"
+                                               aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
+                                        }
+                                        <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null)"
+                                           aria-label="@($"Copy to apps: {brain.Name} (UNITE Home)")">Copy to apps ›</a>
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
+                                                      aria-label="@($"Copy command: fetch {brain.Name}")">Copy command</RadzenButton>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="meta">Legacy: kept as evidence, every loader refuses it.</div>
+                                }
+                            </div>
+                            @if (picture is not null && !_brokenImages.Contains(previewKey))
+                            {
+                                <img class="brains-model" src="@GlobalBrainStore.GalleryUrl(picture)" loading="lazy" width="160" height="120"
+                                     @onerror="@(() => _brokenImages.Add(previewKey))"
+                                     alt="@(gb?.Gif is not null ? $"{brain.Name} running for 6 seconds" : $"{UniteStepper.ModelName(brain.Creature)}, the model this brain drives")" />
+                            }
+                        </li>
+                    }
+                </ul>
+            }
         }
-    }
     }
     </ChildContent>
 </GlobalPageShell>
 
 @code {
-    private GlobalBrainsDto? _data;
-    private bool _loading = true;
-    private string? _error;
-    private string? _output;
-
-    private const string OnlyCreature = GlobalBrainStore.DefaultCreature;
-    private bool _portableOnly;
-
-    private static (string Scope, bool Ready) Scoped(GlobalStoreBrainDto b) => UniteBrainScope.Of(b.Scope, b.Ready, b.Portable);
-
-    private GlobalUniteGalleryDto? _gallery;
-    private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
-
-    /// <summary>The model's baked turntable (unite_gallery.py): the mesh when it has one, else the physics bodies; null when none is baked.</summary>
-    private string? ModelPicture(string creature) =>
-        _gallery?.Creatures.FirstOrDefault(c => c.Id == creature) is { } c ? c.MeshGif ?? c.Gif : null;
-
-    /// <summary>The pictures are extra: without the gallery index the list still loads.</summary>
-    private async Task<GlobalUniteGalleryDto?> LoadGalleryAsync(CancellationToken ct)
-    {
-        try
-        {
-            return await Api.GetGlobalUniteGalleryAsync(ct);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    private List<GlobalStoreBrainDto> Visible => GlobalBrainStore.Filter(_data?.Brains ?? [], OnlyCreature, _portableOnly);
-
-    private async Task CopyCommand(string sha)
-    {
-        var command = GlobalBrainStore.FetchCommand(sha, null);
-        var copied = await Clipboard.CopyAsync(command);
-        _output = copied
-            ? $"Copied. Run it from the PoPunkouterSoftware folder (needs az signed in, Storage Blob Data Reader on stpobrains):\n{command}"
-            : $"Copy failed. The command:\n{command}";
-    }
-
-    /// <summary>This page's path (FleetNav-style constant; UniteStepper paths all point at UNITE Home now).</summary>
     public const string BrainsPath = "/global/brains";
 
     private const string StoreView = "store";
-    private const string GalleryView = "gallery";
     private const string ReposView = "repos";
     private const string DeployedView = "deployed";
 
     private static readonly (string Key, string Label)[] Views =
     [
         (StoreView, "Store"),
-        (GalleryView, "Gallery"),
         (ReposView, "By repo"),
         (DeployedView, "Deployed packages"),
     ];
 
-    private static readonly string[] AllViews = [StoreView, GalleryView, ReposView, DeployedView];
+    private static readonly string[] AllViews = [StoreView, ReposView, DeployedView];
 
+    private GlobalBrainsDto? _data;
+    private GlobalUniteGalleryDto? _gallery;
+    private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
+    private bool _loading = true;
+    private string? _error;
+    private string? _output;
+    private string _creature = "";
+    private bool _portableOnly;
     private string _view = StoreView;
+
+    private static (string Scope, bool Ready) Scoped(GlobalStoreBrainDto b) => UniteBrainScope.Of(b.Scope, b.Ready, b.Portable);
+
+    private List<string> Creatures => (_data?.Brains ?? [])
+        .Select(b => b.Creature)
+        .Where(c => !string.IsNullOrWhiteSpace(c))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Order(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private GlobalUniteGalleryBrainDto? GalleryBrain(GlobalStoreBrainDto brain) =>
+        _gallery?.Creatures
+            .FirstOrDefault(c => string.Equals(c.Id, brain.Creature, StringComparison.OrdinalIgnoreCase))?
+            .Brains.FirstOrDefault(b => string.Equals(b.Name, brain.Name, StringComparison.OrdinalIgnoreCase));
+
+    private string? ModelPicture(string creature) =>
+        _gallery?.Creatures.FirstOrDefault(c => string.Equals(c.Id, creature, StringComparison.OrdinalIgnoreCase)) is { } c
+            ? c.MeshGif ?? c.Gif
+            : null;
+
+    private List<GlobalStoreBrainDto> Visible =>
+        GlobalBrainStore.Filter(_data?.Brains ?? [], _creature, _portableOnly);
 
     private static string ViewHref(string view) => view == StoreView ? BrainsPath : $"{BrainsPath}?view={view}";
 
@@ -243,7 +236,6 @@
         _ = InvokeAsync(async () => { await ShowAsync(); StateHasChanged(); });
     }
 
-    /// <summary>The view comes from ?view= (Store when absent); the store loads the first time it is shown.</summary>
     private async Task ShowAsync()
     {
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
@@ -255,7 +247,6 @@
 
     public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 
-    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()
     {
         _loading = true;
@@ -275,5 +266,20 @@
         {
             _loading = false;
         }
+    }
+
+    private async Task<GlobalUniteGalleryDto?> LoadGalleryAsync(CancellationToken ct)
+    {
+        try { return await Api.GetGlobalUniteGalleryAsync(ct); }
+        catch (Exception) { return null; }
+    }
+
+    private async Task CopyCommand(string sha)
+    {
+        var command = GlobalBrainStore.FetchCommand(sha, null);
+        var copied = await Clipboard.CopyAsync(command);
+        _output = copied
+            ? $"Copied. Run it from the PoPunkouterSoftware folder (needs az signed in, Storage Blob Data Reader on stpobrains):\n{command}"
+            : $"Copy failed. The command:\n{command}";
     }
 }

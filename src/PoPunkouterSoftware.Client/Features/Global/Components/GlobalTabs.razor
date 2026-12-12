@@ -4,66 +4,44 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* The bar across the top of every /global page (owner, 2026-12-08). Unite pages: 0 Home (UniteStepper: the single-page
-   UNITE studio, every model, behaviour, run, 3D eval and export) and beside it Brains (store, gallery, by repo, speed,
-   history), History (every action taken, 2026-12-10), Deployed packages and Reference (the contract, adoption and documents). Fleet pages (FleetNav: repos & CI,
-   ship board, showroom) show their own tabs instead; the header's Fleet link opens them. *@
+@* Top navigation bar for /global and /playground pages. Fleet shows tabs only when it has multiple pages;
+   UNITE shows one flat nav strip (Home, The Playground, Brains, History, Reference). *@
 @if (_fleet)
 {
-    <nav class="global-views global-fleet-tabs" aria-label="Fleet pages">
-        @foreach (var (path, label) in FleetNav.Pages)
-        {
-            var on = IsPath(path);
-            <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)">@label</a>
-        }
-    </nav>
+    @if (FleetNav.Pages.Length > 1)
+    {
+        <nav class="global-views global-fleet-tabs" aria-label="Fleet pages">
+            @foreach (var (path, label) in FleetNav.Pages)
+            {
+                var on = IsPath(path);
+                <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)">@label</a>
+            }
+        </nav>
+    }
 }
 else
 {
-<div class="global-stepbar">
-    <nav class="global-steps @(AnyStepActive ? "has-active" : "no-active")" aria-label="Unite steps">
-        <ol>
-            @foreach (var step in UniteStepper.Steps)
-            {
-                var active = step.Paths.Any(IsPath);
-                <li>
-                    <a href="@step.Path" class="global-step @(active ? "is-active" : null)"
-                       aria-current="@(active ? "step" : null)">
-                        @if (UniteStepper.Steps.Length > 1)
-                        {
-                            @* A lone "0" before the only step read as a counter (UI cleanup 2026-12-08). *@
-                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
-                        }
-                        <span class="global-step__label">@step.Label</span>
-                    </a>
-                </li>
-            }
-        </ol>
-    </nav>
-    <nav class="global-extras" aria-label="Other Unite pages">
-        @foreach (var (path, label, title) in Extras)
+    <nav class="global-views unite-nav" aria-label="UNITE pages">
+        @foreach (var (path, label, title) in UnitePages)
         {
             var on = IsPath(path);
-            <a href="@path" class="global-extra @(on ? "is-active" : null)" aria-current="@(on ? "page" : null)" title="@title">@label</a>
+            <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)" title="@title">@label</a>
         }
     </nav>
-</div>
 }
 
 @code {
-    /// <summary>The pages beside Home.</summary>
-    private static readonly (string Path, string Label, string Title)[] Extras =
+    private static readonly (string Path, string Label, string Title)[] UnitePages =
     [
+        (UniteStepper.HomePath, "Home", "Models, behaviours, training, 3D eval and ship on one page"),
         ("/playground", "The Playground", "The 3D park where your Complete brains run together"),
-        (Features.Global.GlobalBrains.BrainsPath, "Brains", "Shared brain store, gallery, per-repo status and deployed packages"),
+        (Features.Global.GlobalBrains.BrainsPath, "Brains", "Shared brain store, per-repo status and deployed packages"),
         ("/global/history", "History", "Training runs, speed, cloud cost and action history"),
         ("/global/contract", "Reference", "The UNITE contract and adoption by repo"),
     ];
 
     private bool _scrollPending = true;
     private bool _fleet;
-
-    private bool AnyStepActive => UniteStepper.Steps.Any(s => s.Paths.Any(IsPath));
 
     protected override void OnInitialized()
     {

@@ -127,7 +127,6 @@ try
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<PlaygroundStore>();
-    builder.Services.AddSingleton<UniteUploadStaging>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<TrainingWiper>();
@@ -339,7 +338,6 @@ try
     app.MapPortfolioEndpoints();
     app.MapSignInEndpoints();
     app.MapGlobalEndpoints();
-    app.MapGlobalShowroomEndpoints();
     app.MapGlobalUniteGalleryEndpoints();
     app.MapPlaygroundEndpoints();
     app.MapGlobalBehaviourEndpoints();
@@ -349,45 +347,17 @@ try
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 
-    // Legacy UNITE page aliases -> canonical routes (keeps bookmarks working without duplicating @page sweeps).
-    // The six step pages and the hub are one page now, UNITE Home (owner, 2026-12-08): their URLs land there with the
-    // query (?model=&behaviour=&run=) kept. Export, the RL dashboard and Benchmarks: the RL parts are views of Brains;
-    // UNITE reference is part of /global/contract.
-    foreach (var legacy in new[] { "/global", "/global/discover", "/global/behaviours", "/global/start", "/global/training",
-                                   "/global/results", "/global/unite/live", "/global/export" })
-    {
-        app.MapGet(legacy, (HttpContext ctx) =>
+    // Legacy top-level UNITE aliases -> canonical routes.
+    app.MapGet("/global", (HttpContext ctx) =>
             Results.Redirect($"/global/home{ctx.Request.QueryString}", permanent: false))
-            .RequireAuthorization()
-            .ExcludeFromDescription();
-    }
+        .RequireAuthorization()
+        .ExcludeFromDescription();
     app.MapGet("/global/unite/gallery", () =>
-        Results.Redirect("/global/brains?view=gallery", permanent: false))
+        Results.Redirect("/global/brains", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/rl", (string? view) =>
-        Results.Redirect(view switch
-        {
-            "history" or "progress" => "/global/history",
-            "runs" => "/global/home",
-            _ => "/global/brains?view=repos",
-        }, permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/benchmarks", () =>
-        Results.Redirect("/global/history", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/deployed", () =>
-        Results.Redirect("/global/brains?view=deployed", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/readiness", () =>
-        Results.Redirect("/global/fleet", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/unite", () =>
-        Results.Redirect("/global/contract#adoption", permanent: false))
+        Results.Redirect(view is "history" or "progress" ? "/global/history" : "/global/brains?view=repos", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
 

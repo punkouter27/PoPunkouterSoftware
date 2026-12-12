@@ -359,13 +359,12 @@ src/PoPunkouterSoftware.Api/App_Data/global/     committed, under the CONTENT ro
         │  GlobalDataStore (Infrastructure/Global) — timestamp-cached per file, degrades to empty
         ▼
 /api/global/*   (Features/Global/GlobalEndpoints.cs, RequireAuthorization)
-/api/global/showroom/{name}   (GlobalShowroomEndpoints.cs: crawl-time WebP thumbnails, immutable cache)
         ▼
 PortfolioApiClient   one fetch per /api/global path per session (10 min), shared by every page;
                      InvalidateGlobal() after a refresh, a ship-board save or push
         ▼
 Client/Features/Global/*.razor   (/global/home, /playground, /global/brains, /global/history,
-                                  /global/contract, /global/fleet, /global/showroom; legacy routes redirect)
+                                  /global/contract, /global/fleet; top-level legacy routes redirect)
 ```
 
 The pages share one set of pieces instead of per-page copies: `GlobalFormat` (stamps, the
@@ -416,6 +415,7 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   `Features/Diag`, split `HealthChecks.cs` / `ModelImportModels.cs` / `DeployedPackagesService.cs`, and split
   large backend services and Razor monoliths (`GlobalUniteHome`, `ModelImportPanel`, `BehaviourTrainingPanel`,
   `Playground`) into aspect partials / code-behind files.
+- **2026-12-12 Cleanup, Optimization & UI Simplification Audit:** retired `/global/showroom` (and its 64 WebP thumbnails, `/api/global/showroom`, `/api/global/readiness`, `StageBadge`, `ShowroomImage`, `GlobalReadinessRules`, `showroom_thumbs.py`), deleted dead code (`UniteUploadStaging`, `JsonWriteHelpers`, `appFocusSelector`, unused model-import store methods, orphaned `App_Data/global/reports/runs/`, `docs/repoconsistant-v6-report.html`, `NOTES-OTHER-PC.md`, ~190 lines of dead `global.css`), merged `/global/brains` Gallery into Store with multi-model filtering, flattened `GlobalTabs` into one UNITE nav bar, simplified `/global/home` (auto-expanded single-model view + unified creation bar while preserving full multi-model support for R1, skinned meshes, and programmatic agents like worms), `/global/history`, and `/playground`, and split `GlobalHistory`, `GlobalFleet`, and `DeployedPackagesPanel` into `.razor.cs` code-behind files.
 - **Live = the trainer's step, in the browser.** `wwwroot/js/unite/unite-sim.js` reimplements
   `RealEarthEnv.step` at `dr_scale = 0`: contract physics option reapplied, deterministic reset, the generated
   `buildObs`, clip → default + a·scale → soft limits in float64, `decimation` mj_steps. It has no DOM, so

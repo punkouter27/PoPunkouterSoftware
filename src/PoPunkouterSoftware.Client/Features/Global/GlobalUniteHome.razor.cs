@@ -555,7 +555,7 @@ public partial class GlobalUniteHome
     private string? StillUrl(string modelId)
     {
         var stills = _gallery?.Creatures.FirstOrDefault(c => c.Id == modelId);
-        return (stills?.MeshGif ?? stills?.Gif) is { } spin ? GlobalUniteGallery.GalleryUrl(spin) : null;
+        return (stills?.MeshGif ?? stills?.Gif) is { } spin ? GlobalBrainStore.GalleryUrl(spin) : null;
     }
 
     private static string Noun(int n, string singular) => n == 1 ? singular : singular + "s";

@@ -11,6 +11,8 @@ public static class GlobalBrainStore
     /// <summary>Where <c>brains.py fetch</c> puts a brain inside the target repo (UNITE R52).</summary>
     public const string DestinationFolder = "unite/brains";
 
+    public static string GalleryUrl(string relative) => $"/api/global/unite/gallery/{relative}";
+
     /// <summary>Brains of one creature (empty = all), optionally portable only; portable first, then newest.</summary>
     public static List<GlobalStoreBrainDto> Filter(IEnumerable<GlobalStoreBrainDto> brains, string creature, bool portableOnly) =>
         brains

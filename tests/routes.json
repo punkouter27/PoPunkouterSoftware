@@ -14,7 +14,6 @@
     { "path": "/global/fleet", "group": "global", "ready": "main h1" },
     { "path": "/global/home", "group": "global", "ready": "main h1" },
     { "path": "/global/history", "group": "global", "ready": "main h1" },
-    { "path": "/global/showroom", "group": "global", "ready": "main h1" },
     { "path": "/playground", "group": "global", "ready": "main h1" }
   ]
 }

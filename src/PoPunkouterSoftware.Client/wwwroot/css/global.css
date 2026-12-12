@@ -28,50 +28,6 @@
     margin: var(--po-space-3) 0;
 }
 
-.global-tile {
-    display: flex;
-    flex-direction: column;
-    gap: var(--po-space-2);
-    min-width: 0;
-    padding: var(--po-space-3);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-    color: inherit;
-    text-decoration: none;
-    overflow-wrap: anywhere;
-}
-
-.global-tile:hover,
-.global-tile:focus-visible {
-    border-color: var(--po-accent);
-    text-decoration: none;
-}
-
-.global-tile h2,
-.global-tile h3 {
-    margin: 0;
-    font-size: var(--po-text-md);
-}
-
-.global-fresh-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2);
-    margin: var(--po-space-2) 0 0;
-}
-
-.global-tile .v {
-    font-size: var(--po-text-lg);
-    font-weight: 700;
-}
-
-.global-tile .n {
-    color: var(--po-text-muted);
-    font-size: var(--po-text-xs);
-}
-
 .global-toolbar {
     display: flex;
     align-items: center;
@@ -283,110 +239,16 @@
     overflow-wrap: anywhere;
 }
 
-/* The station tabs: seven sections, wrapping rather than scrolling sideways, and a row of
-   views under the tabs that group several pages. */
-.global-stepbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2) var(--po-space-3);
-    margin: 0 0 var(--po-space-2);
-    padding-bottom: 4px;
-    border-bottom: 1px solid var(--po-border);
-}
-
-/* The numbered steps: one row, "›" between them; it scrolls inside itself when it does not fit (never the page). */
-.global-steps { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; scroll-padding-inline: 16px; }
-.global-steps ol { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.global-steps li { display: flex; align-items: center; flex: 0 0 auto; }
-.global-steps li + li::before { content: "›"; padding: 0 2px; color: var(--po-text-muted); }
-
-.global-step {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: var(--po-radius-sm);
-    color: var(--po-text-muted);
-    font-size: var(--po-text-sm);
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.global-step__n {
-    display: inline-grid;
-    place-items: center;
-    width: 1.5em;
-    height: 1.5em;
-    border-radius: 50%;
-    border: 1px solid var(--po-border);
-    background: var(--po-surface);
-    font-size: var(--po-text-xs);
-    font-weight: 600;
-}
-
-.global-step__pick {
-    max-width: 10em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--po-surface-2);
-    color: var(--po-text);
-    font-size: var(--po-text-xs);
-}
-
-/* A step that has its pick shows the pick in place of its label once you have moved on ("① Unitree R1 › ② r1_walk ›
-   ③ Start training"): the row reads as a trail and fits a laptop without its own scrollbar. The label stays for
-   screen readers and in the title. */
-.global-step.is-picked:not(.is-active) .global-step__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
-.global-step:hover { color: var(--po-text); background: var(--po-surface-2); }
-.global-step:focus-visible, .global-extra:focus-visible { outline: 2px solid var(--po-accent); outline-offset: -2px; }
-.global-step.is-locked, .global-step.is-locked:hover { opacity: 0.45; cursor: not-allowed; background: none; color: var(--po-text-muted); }
-.global-step.is-picked .global-step__n { border-color: var(--po-accent); color: var(--po-accent); }
-.global-step.is-active { color: var(--po-text); background: var(--po-surface); font-weight: 600; box-shadow: inset 0 -2px 0 var(--po-accent); }
-.global-step.is-active .global-step__n { background: var(--po-accent); border-color: var(--po-accent); color: var(--po-surface); }
-
-/* The training jobs pill and Reference: beside the steps, outside the numbering. */
-.global-extras { display: flex; gap: var(--po-space-3); margin-left: auto; flex: 0 0 auto; }
-.global-extras { align-items: center; gap: var(--po-space-2); }
-/* Reference looks like the button it is (they were small grey underlined words that people missed). */
-.global-extra {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    padding: 3px 10px;
-    border: 1px solid var(--po-border);
-    border-radius: 999px;
-    background: var(--po-surface);
-    color: var(--po-text);
-    font-size: var(--po-text-xs);
-    text-decoration: none;
-    white-space: nowrap;
-}
-.global-extra:hover { border-color: var(--po-accent); }
-.global-extra.is-active { border-color: var(--po-accent); color: var(--po-accent); font-weight: 600; }
-
-/* A page's own view switch (Brain store: UNITE store / Gallery; RL dashboard: Summary / Full report / …): a gap before
-   the heading under it, which it touched. */
+/* Top nav & sub-view pills */
 .global-subviews { margin-bottom: var(--po-space-3); }
-
-/* A step opened without the pick it needs: a short pointer back to the step that picks it. */
-.global-step-prompt { margin: var(--po-space-3) 0; }
 
 .global-views {
     display: flex;
     flex-wrap: wrap;
     gap: var(--po-space-2);
     margin: 0 0 var(--po-space-3);
+    padding-bottom: var(--po-space-2);
+    border-bottom: 1px solid var(--po-border);
 }
 
 .global-views .global-chip { text-decoration: none; color: inherit; }
@@ -394,34 +256,10 @@
 .global-tag.is-unite { background: var(--po-accent-soft); color: var(--po-accent); font-weight: 600; }
 .global-tag.is-not-unite { background: var(--po-surface-2); color: var(--po-text-muted); }
 
-@media (max-width: 480px) {
-    .global-step { padding: 6px 6px; }
-}
-
 /* Hub */
 .global-item.is-attention { border-left-color: var(--po-warning); }
-.global-delta { margin-top: 2px; font-size: var(--po-text-xs); color: var(--po-text-muted); }
-.global-delta.is-bad, .global-delta.is-good { color: var(--po-text); font-weight: 600; }
-.global-delta.is-bad::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--po-danger); }
-.global-delta.is-good::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--po-success); }
 
-/* GLOBAL's RL reports, in a sandboxed frame (/global/rl) */
-.global-report {
-    display: block;
-    width: 100%;
-    height: calc(100vh - 220px);
-    min-height: 520px;
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-    background: var(--po-surface);
-}
-@media (max-width: 640px) {
-    .global-report { min-height: 360px; height: 65vh; }
-}
-
-/* The one card on the /global pages: surface + 1px border + radius. Pages used to rewrite this by hand
-   (.rb-col, .rb-app, .rb-closest, .sr-card, .inc-panel, .inc-rec …); put class="global-card" on the
-   element and keep only layout in the page's .razor.css. */
+/* Shared /global card container */
 .global-card {
     background: var(--po-surface);
     border: 1px solid var(--po-border);
@@ -430,10 +268,6 @@
 }
 .global-card > h2,
 .global-card > h3 { margin: 0 0 var(--po-space-2); font-size: var(--po-text-md); }
-
-/* Title row that ellipsizes (cards on Ship board, Showroom) */
-.global-title-row { display: flex; align-items: center; gap: var(--po-space-2); min-width: 0; }
-.global-title-row > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 /* A Radzen button that should look like the outlined link buttons beside it (Watch in 3D / Hide 3D, View progress):
    the ppk-plain reset wiped .po-link-btn's border, padding and colour, leaving bare text in a box. */
@@ -459,35 +293,15 @@ a.global-card:hover::after, a.global-card:focus-visible::after { opacity: 1; }
 a.global-card:active { transform: scale(0.99); }
 a.global-card h3 { color: var(--po-accent); }
 
-/* A finished brain (Train drawer and Results): its tone, its 10 environments (each a link into the 3D viewer) and its
-   contract checks. */
+/* Candidate brain border tone */
 .candidate[data-tone="good"] { border-left-color: var(--po-success); }
 .candidate[data-tone="warn"] { border-left-color: var(--po-warning); }
-.corner-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--po-space-1); margin: var(--po-space-2) 0; }
-.corner-grid > span[role="listitem"] { display: flex; min-width: 0; }
-.corner { width: 100%; text-align: center; font-size: var(--app-step--2); padding: var(--po-space-1) var(--po-space-2); border-radius: var(--po-radius-sm); border: 1px solid var(--po-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 120ms ease, opacity 120ms ease; }
-.corner.held { border-color: var(--po-success); }
-.corner.fell { border-color: var(--po-danger); color: var(--po-danger); }
-/* Step 5: an environment chip is a RadzenButton that opens the 3D player there */
-.rz-button.ppk-plain.corner { display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: var(--app-step--2); background: transparent; color: inherit; cursor: pointer; min-height: 32px; border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); padding: var(--po-space-1) var(--po-space-2); }
-.rz-button.ppk-plain.corner:active { transform: scale(0.97); }
-.rz-button.ppk-plain.corner.held { border-color: var(--po-success); }
-.rz-button.ppk-plain.corner.fell { border-color: var(--po-danger); color: var(--po-danger); }
-.rz-button.ppk-plain.corner:hover, .rz-button.ppk-plain.corner.is-on { background: var(--po-surface-2); }
-.rz-button.ppk-plain.corner.is-on { outline: 2px solid var(--po-focus, currentColor); outline-offset: 1px; }
-@media (max-width: 640px) {
-    .corner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--po-space-2); }
-    a.corner { display: flex; align-items: center; justify-content: center; min-height: 40px; }
-    .rz-button.ppk-plain.corner { min-height: 44px; }
-}
 .contract-checks { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.85em; }
 .contract-checks li { overflow-wrap: anywhere; }
 .contract-checks li.fail { color: var(--po-danger); }
-.contract-checks li.at-complete { color: var(--po-text-muted, inherit); }
 
 @media (max-width: 640px) {
     .global-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .global-extras { margin-left: 0; flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
     .global-views { flex-wrap: wrap; }
 }
 .training-history { margin-top: var(--po-space-3); padding: var(--po-space-2) var(--po-space-3); background: var(--po-surface); border: 1px solid var(--po-border); border-radius: var(--po-radius); }

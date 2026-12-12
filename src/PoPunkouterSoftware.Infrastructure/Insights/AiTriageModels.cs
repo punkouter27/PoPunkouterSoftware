@@ -34,12 +34,6 @@ public sealed record StatusFacts
     public IReadOnlyList<string> TopCostDrivers { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> SlowestEndpoints { get; init; } = Array.Empty<string>();
 
-    /// <summary>
-    /// Minimal facts from the attention-item list alone (used by tests).
-    /// </summary>
-    public static StatusFacts FromAttentionItems(IReadOnlyList<string>? attentionItems) =>
-        new() { AttentionItems = attentionItems ?? Array.Empty<string>() };
-
     /// <summary>The user-message body: a compact labelled block, not JSON — cheaper in tokens and easier for a small model to follow.</summary>
     public string ToPrompt()
     {

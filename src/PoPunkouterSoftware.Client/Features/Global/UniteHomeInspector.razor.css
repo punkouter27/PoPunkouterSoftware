@@ -66,18 +66,6 @@
     opacity: 0.85;
 }
 
-.ui-next {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--po-space-2);
-    padding: 6px var(--po-space-2);
-    border-radius: var(--po-radius-sm);
-    background: var(--po-accent-soft);
-    font-size: var(--po-text-sm);
-}
-
 .ui-must {
     margin: 0;
     font-size: var(--po-text-sm);
