@@ -1,32 +1,9 @@
 {
   "PoBasketballUnreal": {
     "benchmark": null,
-    "onnx_total_found": 3,
-    "onnx_shipped_count": 3,
+    "onnx_total_found": 2,
+    "onnx_shipped_count": 2,
     "onnx_samples": [
-      {
-        "rel": "PoBasketballUnreal/unite/brains/folding_chair_walk/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 446.9,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              55
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              9
-            ]
-          ]
-        ]
-      },
       {
         "rel": "PoBasketballUnreal/unite/brains/r1_stand_v5_portable/policy.onnx",
         "name": "policy.onnx",
@@ -278,9 +255,21 @@
     "onnx_total_found": 0,
     "onnx_shipped_count": 0,
     "onnx_samples": [],
-    "mjcf_count": 0,
-    "mjcf_samples": [],
-    "yaml_configs": [],
+    "mjcf_count": 1,
+    "mjcf_samples": [
+      {
+        "rel": "PoHillKingUnreal/Plugins/UnrealRoboticsLab/Content/TestData/issue72_includes/parent.xml",
+        "bodies": 1,
+        "joints_total": 1,
+        "free_joints": 1,
+        "actuated_joints": 0,
+        "actuators": 0,
+        "timestep": null
+      }
+    ],
+    "yaml_configs": [
+      "PoHillKingUnreal/Plugins/UnrealRoboticsLab/mkdocs.yml"
+    ],
     "reward_configs": [],
     "visuals": []
   },
@@ -336,9 +325,21 @@
         ]
       }
     ],
-    "mjcf_count": 0,
-    "mjcf_samples": [],
-    "yaml_configs": [],
+    "mjcf_count": 1,
+    "mjcf_samples": [
+      {
+        "rel": "PoOlympicUnreal/Plugins/UnrealRoboticsLab/Content/TestData/issue72_includes/parent.xml",
+        "bodies": 1,
+        "joints_total": 1,
+        "free_joints": 1,
+        "actuated_joints": 0,
+        "actuators": 0,
+        "timestep": null
+      }
+    ],
+    "yaml_configs": [
+      "PoOlympicUnreal/Plugins/UnrealRoboticsLab/mkdocs.yml"
+    ],
     "reward_configs": [],
     "visuals": [
       {
