@@ -31,7 +31,12 @@
     },
     "kind": {
       "enum": [
-        "humanoid"
+        "humanoid",
+        "quadruped",
+        "arachnid",
+        "worm",
+        "wheeled",
+        "free"
       ]
     },
     "notes": {
@@ -257,7 +262,11 @@
         "archetype": {
           "type": "string",
           "enum": [
-            "humanoid"
+            "humanoid",
+            "quadruped",
+            "arachnid",
+            "worm",
+            "free"
           ]
         },
         "canonical_order": {
@@ -420,6 +429,12 @@
       ],
       "description": "Body size for the trainer, evaluator and live player. When an episode ends is a training rule: training-envelope.json env.termination.",
       "properties": {
+        "profile": {
+          "enum": [
+            "upright_legged",
+            "limbless_crawler"
+          ]
+        },
         "default_skill": {
           "type": "string"
         },

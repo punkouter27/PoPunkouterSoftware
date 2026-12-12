@@ -57,6 +57,8 @@ SKILL_TASKS = {
     "stand": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "hold_centre": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "walk": {"kind": "locomotion", "vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5], "still_prob": 0.0},
+    "crawl": {"kind": "locomotion", "vx": [0.08, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
+              "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
 }
 
@@ -166,9 +168,8 @@ TRACK_SIGMA_MPS = 0.5  # the speed-tracking reward's tolerance: exp(-err^2 / sig
 
 
 def track_sigma_sq(skill: str) -> float:
-    """sigma^2 of the linear speed-tracking reward: 0.25 (TRACK_SIGMA_MPS squared) for every skill. One number for
-    the CPU and the GPU trainer."""
-    return TRACK_SIGMA_MPS ** 2
+    """sigma^2 of the linear speed-tracking reward: 0.25 unless the skill sets track_sigma_mps (e.g. crawl)."""
+    return float(skill_task(skill).get("track_sigma_mps", TRACK_SIGMA_MPS)) ** 2
 
 
 def sample_command(skill: str, rng: np.random.Generator) -> np.ndarray:
@@ -433,11 +434,13 @@ def evaluate_policy(
     mujoco.mj_forward(m, d)
     home_z = float(d.qpos[2]) if m.nq >= 3 else 0.7
 
-    term = env_def["env"]["termination"]
+    loco = L.resolve_locomotion(contract, env_def)
+    term = loco["termination"]
     fall_h = float(term["fall_height_frac"]) * home_z
     fall_gz = float(term["fall_upright_min"])
     noise_std = env_def["obs_noise_min_std"]
     passing = env_def["eval"]["pass"]
+    progress_min = skill_task(command_mode).get("progress_frac_min")
 
     sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
     inp_name = sess.get_inputs()[0].name
@@ -453,6 +456,8 @@ def evaluate_policy(
         limit_hits = 0
         err_sum = 0.0
         err_n = 0
+        along_sum = 0.0
+        cmd_sum = 0.0
         peak_torque = 0.0
         total_steps = episodes * steps_per_ep
         app_tot = {"bounces": 0.0, "clean": 0.0, "touches": 0.0, "lost": 0}
@@ -580,6 +585,10 @@ def evaluate_policy(
                         vx, vy = math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy
                     err_sum += math.hypot(cmd[0] - vx, cmd[1] - vy)
                     err_n += 1
+                    speed = math.hypot(cmd[0], cmd[1])
+                    if speed > 1e-6:
+                        along_sum += (vx * cmd[0] + vy * cmd[1]) / speed
+                        cmd_sum += speed
 
                 if fallen:
                     falls += 1
@@ -605,6 +614,9 @@ def evaluate_policy(
             and peak_t <= passing["peak_torque_frac_max"]
             and hits_pm <= passing["joint_limit_hits_per_min_max"]
         )
+        progress = round(along_sum / cmd_sum, 4) if cmd_sum > 0.0 else None
+        if progress_min is not None:
+            ok = ok and progress is not None and progress >= float(progress_min)
         results[corner_name] = {
             "episodes": int(episodes),
             "falls_per_min": falls_pm,
@@ -615,6 +627,8 @@ def evaluate_policy(
             "sim_minutes": round(minutes, 3),
             "pass": bool(ok),
         }
+        if progress is not None:
+            results[corner_name]["progress_frac"] = progress
         if capp is not None:
             app_reset()
             results[corner_name]["app"] = {

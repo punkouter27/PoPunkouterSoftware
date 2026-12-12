@@ -177,8 +177,9 @@ def check(cid, spec):
             if j["name"] not in slots:
                 errs.append(f"hardware creature: joint {j['name']} has no motor slot")
 
-    # R47: the rig + skinned mesh (skin.glb) matches this physics
-    errs += [f"skin: {e}" for e in SK.check(cid)]
+    # R47: the rig + skinned mesh (skin.glb) matches this physics (code-made primitive creatures have no skin)
+    if not L.is_primitive(cid):
+        errs += [f"skin: {e}" for e in SK.check(cid)]
     return errs, standalone, mapped, len(contract["roles"]["canonical_order"])
 
 

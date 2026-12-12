@@ -19,13 +19,15 @@ internal static partial class GlobalBehaviourEndpoints
     {
         app.MapGet("/api/global/host", (IWebHostEnvironment env, LocalTrainingService local,
                 BehaviourLaptopTrainer laptop, GcpTrainingService cloud, BehaviourPublisher publisher,
-                BrainRepoExporter exporter, BehaviourSkillGenerator generator, TrainingWiper wiper) =>
+                BrainRepoExporter exporter, BehaviourSkillGenerator generator, ModelImporter importer, TrainingWiper wiper) =>
             {
                 var isLocal = env.IsDevelopment() && local.RepoRoot is not null;
                 return Results.Ok(new GlobalHostCapabilitiesDto
                 {
                     IsLocalPc = isLocal,
                     EnvironmentLabel = isLocal ? "Local PC" : "Azure",
+                    CanImportModels = importer.PrimitiveUnavailable is null,
+                    ImportUnavailableReason = importer.PrimitiveUnavailable,
                     CanDeleteModels = wiper.ModelDeleteUnavailable is null,
                     DeleteModelsUnavailableReason = wiper.ModelDeleteUnavailable,
                     CanDeleteCloudModels = wiper.CloudModelDeleteUnavailable is null,

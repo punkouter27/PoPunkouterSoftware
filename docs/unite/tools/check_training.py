@@ -297,11 +297,18 @@ def _validate_card(card, card_dir, env, contract, E, N):
         if tier in env["benchmark"]["required_for"] and not card.get("benchmark", {}).get(env["benchmark"]["field"]):
             N.append(f"no benchmark.{env['benchmark']['field']} from {env['benchmark']['tool']}")
         return E, N
+    # a slow skill's own rule (crawl): the body must cover this share of the commanded distance, so a creature that
+    # lies still cannot pass on a small speed error alone. Imported here: unite_eval imports this module.
+    import unite_eval as UE
+    progress_min = UE.skill_task(card["skill"]["name"]).get("progress_frac_min") if locomotion else None
     for corner in env_ev["corners"]:
         res = ev.get(corner)
         if res is None:
             N.append(f"eval corner {corner!r} not run")
             continue
+        if progress_min is not None and float(res.get("progress_frac", -1e9)) < float(progress_min):
+            N.append(f"eval {corner}: progress_frac {res.get('progress_frac')} < {progress_min} "
+                     f"(covers too little of the commanded distance)")
         if int(res.get("episodes", 0)) < env_ev["episodes_min"]:
             N.append(f"eval {corner}: {res.get('episodes')} episodes < {env_ev['episodes_min']}")
         if float(res.get("falls_per_min", 1e9)) > env_ev["pass"]["falls_per_min_max"]:

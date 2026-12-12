@@ -463,7 +463,7 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   `build_global_data.py --only unite`, then deploy (`docs/unite/docs/MIGRATE-V4.md`). The gallery bake drops the
   picture of a brain that does not fit the current contract, so it must not run while the store holds old sidecars.
 
-### The UNITE tools service (2026-12-09; model creation removed in v3.4, 2026-12-11)
+### The UNITE tools service (2026-12-09; multi-model creation restored in v4.0, 2026-12-12)
 
 The F1 site cannot run Python or MuJoCo, so the Python the Azure site needs runs in **`ca-unite-tools`**, an
 Azure Container App on the Consumption plan that scales to zero (about $0 a month inside the free grant), in PoShared
@@ -471,10 +471,11 @@ Azure Container App on the Consumption plan that scales to zero (about $0 a mont
 and `scripts/global`, is pushed to GHCR (`popunkoutersoftware-unite-tools`, public) by `deploy.yml`, and the same
 workflow rolls the app to each new image.
 
-- **What it does:** the reward plug-in smoke test (`/skills/smoke`), Mark Complete (`/brains/publish`, polled through
-  `/models/jobs/<id>`), brain removal (`/brains/remove`) and deleting a cloud model (`DELETE /models/<id>`). Until
-  v3.4 it also previewed and built new models (`/preview/*`, `POST /models`); UNITE is now the R1 only, so those
-  routes, the model-creation UI and the import tools are gone.
+- **What it does:** MuJoCo previews (`/preview/preset`, `/preview/mjcf`) and builds of models made from code,
+  plain-English descriptions, or uploaded skinned meshes (`/models`), plus the reward plug-in smoke test
+  (`/skills/smoke`), Mark Complete (`/brains/publish`, polled through `/models/jobs/<id>`), brain removal
+  (`/brains/remove`) and deleting a cloud model (`DELETE /models/<id>`). Built models save to
+  **`stpobrains/creatures/<id>/`** (`files/…`, `gallery/…`, then `unite.json` and `gallery.json`, written last).
 - **The site:** `UniteToolsClient` calls it with `X-Unite-Key` (`UniteTools:BaseUrl` app setting,
   `PoPunkouterSoftware--UniteTools--ApiKey` in Key Vault). `UniteCloudCreatures` reads the store (Storage Blob Data Reader on stpobrains) and
   `GlobalDataStore` lays it over `unite.json` and `gallery.json` (`Cloud = true`), so behaviours and the live

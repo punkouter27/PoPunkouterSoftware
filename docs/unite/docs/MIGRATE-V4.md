@@ -7,7 +7,7 @@ two minutes on a laptop CPU.
 
 **State on 2026-12-11:** steps 1 to 3 are done. All 15 stored brains were re-certified with the same verdicts they
 had (2 portable, 13 posture, every corner passing) and published; `brains.py check --remote` is clean. The v4 site
-is deployed. What is left is step 4 in each app ([`NOTES-OTHER-PC.md`](NOTES-OTHER-PC.md) for PoRobotTrain). The
+is deployed. What is left is step 4 in each app (including PoRobotTrain). The
 steps stay here for the next major of this kind.
 
 Commands run from the repo root. `$t` is `docs/unite/tools`; the Azure CLI must be signed in.

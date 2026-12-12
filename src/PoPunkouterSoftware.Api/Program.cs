@@ -61,6 +61,11 @@ try
     // Validators by type, not an assembly scan: the same explicit list as the Client (trim-safe, greppable).
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.UniteBehaviourEditRequest>, PoPunkouterSoftware.Shared.UniteBehaviourEditRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.TrainingRunRegisterRequest>, PoPunkouterSoftware.Shared.TrainingRunRegisterRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelPrimitiveRequest>, PoPunkouterSoftware.Shared.ModelPrimitiveRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelGenerateRequest>, PoPunkouterSoftware.Shared.ModelGenerateRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelPreviewMjcfRequest>, PoPunkouterSoftware.Shared.ModelPreviewMjcfRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelPreviewPresetRequest>, PoPunkouterSoftware.Shared.ModelPreviewPresetRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelCustomCreateRequest>, PoPunkouterSoftware.Shared.ModelCustomCreateRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.WipeAllRequest>, PoPunkouterSoftware.Shared.WipeAllRequestValidator>();
     builder.AddAppLogging();
 
@@ -126,7 +131,10 @@ try
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
+    builder.Services.AddSingleton<ModelImporter>();
+    builder.Services.AddSingleton<ModelPrimitiveGenerator>();
     builder.Services.AddSingleton<PlaygroundStore>();
+    builder.Services.AddSingleton<UniteUploadStaging>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<TrainingWiper>();
@@ -342,7 +350,7 @@ try
     app.MapPlaygroundEndpoints();
     app.MapGlobalBehaviourEndpoints();
     app.MapGlobalHistoryEndpoints();
-    app.MapModelDeleteEndpoints();
+    app.MapModelImportEndpoints();
     app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();

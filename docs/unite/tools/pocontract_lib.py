@@ -23,35 +23,72 @@ CONTRACT_VERSION_LABEL = f"v{CONTRACT_MAJOR}.{CONTRACT_MINOR}"
 UNITE = Path(__file__).resolve().parent.parent
 CREATURES = UNITE / "creatures"
 
-# The one canonical role order (the humanoid's). Reordering it is a major version bump.
+# Per-archetype canonical role orders. Reordering an archetype's list is a major version bump.
+ARCHETYPE_ROLES = {
+    "humanoid": [
+        "hip_pitch_l", "hip_roll_l", "hip_yaw_l", "knee_l", "ankle_pitch_l", "ankle_roll_l", "toe_l",
+        "hip_pitch_r", "hip_roll_r", "hip_yaw_r", "knee_r", "ankle_pitch_r", "ankle_roll_r", "toe_r",
+        "waist_roll", "waist_yaw",
+        "shoulder_pitch_l", "shoulder_roll_l", "shoulder_yaw_l", "elbow_l", "wrist_l",
+        "shoulder_pitch_r", "shoulder_roll_r", "shoulder_yaw_r", "elbow_r", "wrist_r",
+        "head_pitch", "head_yaw",
+    ],
+    "quadruped": [
+        "fl_hip", "fl_thigh", "fl_calf",
+        "fr_hip", "fr_thigh", "fr_calf",
+        "rl_hip", "rl_thigh", "rl_calf",
+        "rr_hip", "rr_thigh", "rr_calf",
+    ],
+    "arachnid": [
+        f"{side}{leg}_{part}"
+        for side in ("l", "r")
+        for leg in (1, 2, 3, 4)
+        for part in ("coxa", "femur", "tibia")
+    ],
+    "worm": [
+        f"seg{i}_{axis}"
+        for i in range(1, 7)
+        for axis in ("pitch", "yaw")
+    ],
+}
+
 ARCHETYPE = "humanoid"
-CANONICAL_ROLES = [
-    "hip_pitch_l", "hip_roll_l", "hip_yaw_l", "knee_l", "ankle_pitch_l", "ankle_roll_l", "toe_l",
-    "hip_pitch_r", "hip_roll_r", "hip_yaw_r", "knee_r", "ankle_pitch_r", "ankle_roll_r", "toe_r",
-    "waist_roll", "waist_yaw",
-    "shoulder_pitch_l", "shoulder_roll_l", "shoulder_yaw_l", "elbow_l", "wrist_l",
-    "shoulder_pitch_r", "shoulder_roll_r", "shoulder_yaw_r", "elbow_r", "wrist_r",
-    "head_pitch", "head_yaw",
-]
+CANONICAL_ROLES = ARCHETYPE_ROLES["humanoid"]
 N_ROLES = len(CANONICAL_ROLES)
 
 
+def is_primitive(cid: str) -> bool:
+    """True for a creature made from code by tools/unite_primitive.py (import.json "primitive": true): MuJoCo shapes
+    only, so it has no rig + skinned mesh and its missing skin.glb is intended (RULES.md R47)."""
+    meta = CREATURES / cid / "import" / "import.json"
+    try:
+        return bool(json.loads(meta.read_text(encoding="utf-8")).get("primitive"))
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
 def archetype_for(kind: str) -> str:
-    """The contract's archetype for a kind. UNITE has one creature kind, the humanoid (Unitree R1)."""
-    if kind != ARCHETYPE:
-        raise SystemExit(f"kind {kind!r}: UNITE has one creature kind, {ARCHETYPE!r} (the Unitree R1)")
-    return ARCHETYPE
+    """The contract's archetype for a kind (humanoid, quadruped, arachnid, worm, or free)."""
+    return kind if kind in ARCHETYPE_ROLES else "free"
 
 
 def canonical_roles_for(kind: str, joint_names=None) -> list[str]:
-    archetype_for(kind)
-    return list(CANONICAL_ROLES)
+    arch = archetype_for(kind)
+    if arch in ARCHETYPE_ROLES:
+        return list(ARCHETYPE_ROLES[arch])
+    names = list(joint_names or [])
+    return [f"joint_{i}" for i in range(len(names))]
 
 
 def locomotion_block(kind: str, body_mass_kg: float, body_scale_m: float) -> dict:
-    """The contract's locomotion block: what the trainer needs to know about the body besides its joints. When an
-    episode ends (termination) is a training rule, so it lives in training-envelope.json (env.termination), not here."""
-    archetype_for(kind)
+    """The contract's locomotion block: what the trainer needs to know about the body besides its joints."""
+    if kind == "worm":
+        return {
+            "profile": "limbless_crawler",
+            "default_skill": "crawl",
+            "body_mass_kg": round(float(body_mass_kg), 6),
+            "body_scale_m": round(float(body_scale_m), 6),
+        }
     return {
         "default_skill": "stand",
         "body_mass_kg": round(float(body_mass_kg), 6),
@@ -68,11 +105,15 @@ def resolve_locomotion(contract: dict | None, env_def: dict) -> dict:
     """
     loco = (contract or {}).get("locomotion") or {}
     body_scale_m = float(loco.get("body_scale_m") or 0.7)
+    if loco.get("profile") == "limbless_crawler":
+        term = {"fall_height_frac": 0.0, "fall_upright_min": 0.0, "timeout_is_truncation": True}
+    else:
+        term = dict(env_def["env"]["termination"])
     return {
-        "termination": dict(env_def["env"]["termination"]),
+        "termination": term,
         "body_mass_kg": float(loco.get("body_mass_kg") or 29.0),
         "body_scale_m": body_scale_m,
-        # 1.0 for humanoid-scale bodies (>= 0.5 m), scaled down to [0.15, 1.0] for smaller bodies.
+        # 1.0 for humanoid-scale bodies (>= 0.5 m), scaled down to [0.15, 1.0] for smaller bodies (worms/spiders).
         "size_scale": min(1.0, max(0.15, body_scale_m / 0.5)),
     }
 
@@ -112,6 +153,18 @@ ROLE_PATTERNS = [
     (r"head\s*yaw|neck\s*yaw", "head_yaw"),
 ]
 
+# Quadruped native socket: (leg_prefix, joint_keyword) -> quadruped role
+QUAD_NATIVE = {
+    ("fl", "hip"): "fl_hip", ("fl", "thigh"): "fl_thigh", ("fl", "calf"): "fl_calf",
+    ("fr", "hip"): "fr_hip", ("fr", "thigh"): "fr_thigh", ("fr", "calf"): "fr_calf",
+    ("rl", "hip"): "rl_hip", ("rl", "thigh"): "rl_thigh", ("rl", "calf"): "rl_calf",
+    ("rr", "hip"): "rr_hip", ("rr", "thigh"): "rr_thigh", ("rr", "calf"): "rr_calf",
+    ("l", "hip"): "fl_hip", ("l", "thigh"): "fl_thigh", ("l", "calf"): "fl_calf",
+    ("r", "hip"): "fr_hip", ("r", "thigh"): "fr_thigh", ("r", "calf"): "fr_calf",
+    ("lr", "hip"): "rl_hip", ("lr", "thigh"): "rl_thigh", ("lr", "calf"): "rl_calf",
+}
+
+
 def _side(name):
     n = name.lower()
     for prefix, side in SIDE_PREFIX.items():
@@ -128,10 +181,33 @@ def _side(name):
 
 def auto_role(joint_name, kind="humanoid"):
     """Best-effort mapping from a joint name to a canonical role. None when unsure."""
-    archetype_for(kind)
     n = re.sub(r"_joint$", "", joint_name.lower())
     flat = n.replace("_", " ")
     side = _side(n)
+
+    if kind == "quadruped":
+        head = re.split(r"[_-]", n)[0]
+        for kw in ("hip", "thigh", "calf"):
+            if re.search(rf"\b{kw}\b", flat):
+                return QUAD_NATIVE.get((head, kw))
+        return None
+
+    if kind == "worm":
+        m = re.match(r"seg(\d+)[_-]?(pitch|yaw)", n)
+        if m:
+            cand = f"seg{m.group(1)}_{m.group(2)}"
+            return cand if cand in ARCHETYPE_ROLES["worm"] else None
+        return None
+
+    if kind == "arachnid":
+        m = re.match(r"([lr][1-4])[_-]?(coxa|femur|tibia)", n)
+        if m:
+            cand = f"{m.group(1)}_{m.group(2)}"
+            return cand if cand in ARCHETYPE_ROLES["arachnid"] else None
+        return None
+
+    if kind == "free":
+        return None
 
     for pat, role in ROLE_PATTERNS:
         if re.search(pat, flat):
@@ -321,16 +397,22 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         home = np.array(m.key_qpos[0], dtype=np.float64)
 
     archetype = archetype_for(kind)
-    canonical_order = canonical_roles_for(kind)
+    non_free_names = [
+        jname for jname, jd in mj_joints.items()
+        if jd["type"] != int(mujoco.mjtJoint.mjJNT_FREE)
+    ]
+    canonical_order = canonical_roles_for(kind, non_free_names)
     n_roles = len(canonical_order)
 
     joints = []
+    free_idx = 0
     for jname, jd in mj_joints.items():
         if jd["type"] == int(mujoco.mjtJoint.mjJNT_FREE):
             continue
         role = role_map.get(jname, "unspecified")
         if role == "unspecified":
-            role = auto_role(jname, kind)
+            role = f"joint_{free_idx}" if archetype == "free" else auto_role(jname, kind)
+        free_idx += 1
         act_name, act = ctrl_by_joint.get(jname, (None, {}))
         kp = None
         if act:
