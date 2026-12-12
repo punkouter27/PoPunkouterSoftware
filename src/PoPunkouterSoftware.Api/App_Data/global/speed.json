@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T20:49:08-05:00",
+ "generated": "2026-12-12T07:05:06-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -53,15 +53,35 @@
    "gpu": null,
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
-   "runs": 5,
-   "envSteps": 61491200,
-   "hours": 4.72,
-   "medianStepsPerS": 3322.9,
-   "bestStepsPerS": 4928.4,
-   "hoursPer10M": 0.84,
-   "usdPer10M": 0.067,
+   "runs": 8,
+   "envSteps": 73267200,
+   "hours": 5.3,
+   "medianStepsPerS": 3588.3,
+   "bestStepsPerS": 6505.0,
+   "hoursPer10M": 0.77,
+   "usdPer10M": 0.062,
    "lastUsed": "2026-12-08T04:08:20+00:00",
    "derivedRuns": 0
+  },
+  {
+   "name": "WIN-C2ANEVBHN6Q",
+   "backend": "cpu",
+   "kind": "laptop",
+   "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+   "logicalCores": 24,
+   "ramGb": 31.7,
+   "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+   "cloudMachineType": null,
+   "zone": null,
+   "runs": 11,
+   "envSteps": 179119104,
+   "hours": 16.95,
+   "medianStepsPerS": 3261.5,
+   "bestStepsPerS": 58272.3,
+   "hoursPer10M": 0.85,
+   "usdPer10M": 0.0,
+   "lastUsed": "2026-12-09T22:28:22+00:00",
+   "derivedRuns": 6
   },
   {
    "name": "Google Cloud 8-vCPU Spot VM",
@@ -82,26 +102,6 @@
    "usdPer10M": 0.068,
    "lastUsed": "2026-12-01T21:40:46Z",
    "derivedRuns": 15
-  },
-  {
-   "name": "WIN-C2ANEVBHN6Q",
-   "backend": "cpu",
-   "kind": "laptop",
-   "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
-   "logicalCores": 24,
-   "ramGb": 31.7,
-   "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-   "cloudMachineType": null,
-   "zone": null,
-   "runs": 10,
-   "envSteps": 170566656,
-   "hours": 16.91,
-   "medianStepsPerS": 3134.6,
-   "bestStepsPerS": 6048.7,
-   "hoursPer10M": 0.89,
-   "usdPer10M": 0.0,
-   "lastUsed": "2026-12-04T17:39:48+00:00",
-   "derivedRuns": 5
   },
   {
    "name": "Google Cloud c2d-highcpu-4 (us-central1-a)",
@@ -706,6 +706,20 @@
    "source": "docs/unite/behaviour_runs/r1_arm_wave_v9/speed.json"
   },
   {
+   "runId": "unitree_r1_a5_glute_bridge_20261209_221500",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "cpu",
+   "creature": null,
+   "skill": null,
+   "numEnvs": null,
+   "envSteps": 8552448,
+   "wallS": 157.5,
+   "stepsPerS": 58272.3,
+   "started": "2026-12-09T22:28:22+00:00",
+   "derived": true,
+   "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_221500/train_log.csv"
+  },
+  {
    "runId": "unitree_r1_a5_glute_bridge_20261209_223854",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -1014,6 +1028,20 @@
    "source": "docs/unite/behaviour_runs/r1_stand_20261203_194334/speed.json"
   },
   {
+   "runId": "worm2_crawl",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "worm2",
+   "skill": "crawl",
+   "numEnvs": 64,
+   "envSteps": 1024000,
+   "wallS": 157.4,
+   "stepsPerS": 6505.0,
+   "started": "2026-12-02T21:05:56+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/worm2_m5_cloud/docs/unite/cloud_runs/worm2_m5_cloud/worm2_crawl/speed.json"
+  },
+  {
    "runId": "_benchmark",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "cpu",
@@ -1026,6 +1054,20 @@
    "started": "2026-11-28T18:02:08+00:00",
    "derived": true,
    "source": "docs/unite/tasks/poboxunreal/runs/_benchmark/train_log.csv"
+  },
+  {
+   "runId": "worm_crawl",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "worm",
+   "skill": "crawl",
+   "numEnvs": 64,
+   "envSteps": 10240000,
+   "wallS": 1807.6,
+   "stepsPerS": 5665.1,
+   "started": "2026-12-02T21:22:06+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/worm5_crawl_cloud/docs/unite/cloud_runs/worm5_crawl_cloud/worm_crawl/speed.json"
   },
   {
    "runId": "bhv_worm3_jump_20261208_033319",
@@ -1152,6 +1194,20 @@
    "started": "2026-12-04T02:55:22+00:00",
    "derived": false,
    "source": "gs://po-rl-training-7106-jobs/jobs/r1_batch_a_20261203/docs/unite/cloud_runs/r1_batch_a_20261203/r1_air_step/speed.json"
+  },
+  {
+   "runId": "bhv_kim_stand_still_20261203_012745",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "kim",
+   "skill": "stand",
+   "numEnvs": 40,
+   "envSteps": 512000,
+   "wallS": 142.7,
+   "stepsPerS": 3587.8,
+   "started": "2026-12-03T01:29:00+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/bhv_kim_stand_still_20261203_012745/docs/unite/cloud_runs/bhv_kim_stand_still_20261203_012745/speed.json"
   },
   {
    "runId": "pbu-261128-184550",
