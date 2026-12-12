@@ -36,7 +36,7 @@
                 <FilterChip On="@(_days == d)" Click="() => SetRangeAsync(d)">@label</FilterChip>
             }
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Variant="Variant.Text"
-                          Click="LoadAsync" Disabled="_loading" aria-label="Reload the history" />
+                          Click="LoadAsync" Disabled="_loading" aria-label="Refresh history" />
         </div>
 
         @if (_loading && _data is null)
@@ -144,7 +144,7 @@
                                         @bind-Value="_model" @bind-Value:after="Refilter" aria-label="Filter by model" class="history-select" />
                     }
                     <RadzenButton Text="Download CSV" Icon="download" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Variant="Variant.Outlined"
-                                  Click="DownloadCsvAsync" Disabled="@(_visible.Count == 0)" aria-label="Download the rows shown as CSV" />
+                                  Click="DownloadCsvAsync" Disabled="@(_visible.Count == 0)" aria-label="Download CSV of visible rows" />
                     <span class="global-count" role="status">@_visible.Count of @data.Entries.Count</span>
                 </div>
 
