@@ -6,9 +6,6 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// One storage client (a table or a blob container), created lazily and then cached: a single-flight
 /// lock so a cold start makes one client, and a 30 s failure cooldown so a storage outage costs one
 /// retry walk per window instead of every request paying a full connect timeout.
-///
-/// <para>Until 2026-11-28 this logic was written out three times (TableClientProvider,
-/// AzureReportStore and AppScreenshotStore); all three now hold one of these.</para>
 /// </summary>
 public sealed class CachedStorageClient<T>(Func<CancellationToken, Task<T?>> create, ILogger logger, string what)
     : IDisposable where T : class

@@ -155,8 +155,6 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     private void Validators_AreRegisteredByType()
     {
         using var scope = _factory.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<AiTriageAdHocRequest>>()
-            .Should().BeOfType<AiTriageAdHocRequestValidator>();
         scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<UniteBehaviourEditRequest>>()
             .Should().BeOfType<UniteBehaviourEditRequestValidator>();
         scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<TrainingRunRegisterRequest>>()
@@ -184,7 +182,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
         root.TryGetProperty("config", out _).Should().BeFalse();
         var checks = root.GetProperty("checks").EnumerateArray().ToList();
         checks.Select(c => c.GetProperty("name").GetString()).Should()
-            .Contain(["server", "KeyVault", "TableStorage", "AzureInventory", "ApplicationInsights", "ai", "screenshots",
+            .Contain(["server", "KeyVault", "TableStorage", "AzureInventory", "ApplicationInsights", "ai",
                 "uniteBrains", "uniteBehaviours", "globalSnapshot", "microsoftAuth", "alerts", "gcpTraining",
                 "AzureResourceManager", "GitHub", "NuGet", "OSV", "AzurePrices", "RDAP"])
             .And.OnlyHaveUniqueItems();
@@ -212,14 +210,6 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
                 "Endpoint=", "vault.azure", "core.windows", "/subscriptions/", "@", "Exception:", "   at ");
         body.Should().NotMatchRegex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
         body.Should().NotMatchRegex(@"[A-Za-z]:\\\\");
-
-        // The Rewrite button's FluentValidation rules also guard the endpoint: an oversized
-        // list is a 400 validation problem, never a paid completion.
-        var tooMany = Enumerable.Repeat("x", AiTriageAdHocRequestValidator.MaxItems + 1).ToArray();
-        using var signedIn = _factory.CreateSignedInClient();
-        var rewrite = await signedIn.PostAsJsonAsync("/api/diag/ai", new { attentionItems = tooMany });
-        rewrite.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await rewrite.Content.ReadAsStringAsync()).Should().Contain("\"errors\"").And.Contain("AttentionItems");
     }
 
     /// <summary>

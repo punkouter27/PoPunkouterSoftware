@@ -6,8 +6,9 @@ import * as THREE from "../../lib/unite/three/three.module.min.js";
 import { OrbitControls } from "../../lib/unite/three/OrbitControls.js";
 import { GLTFLoader } from "../../lib/unite/three/GLTFLoader.js";
 import {
-  BUMPY_HFIELD, PLAYGROUND_BOXES, PLAYGROUND_ZONES, sampleBumpyNorm,
+  BUMPY_HFIELD, GANTRY_STAND_ROW, PLAYGROUND_BOXES, PLAYGROUND_ZONES, sampleBumpyNorm,
 } from "./unite-playground-terrain.js";
+import { buildGantryStand, buildSupineMat } from "./unite-gantry-stand.js";
 
 const WORKER_URL = new URL("./unite-playground-worker.js", import.meta.url);
 const GEOM = { PLANE: 0, SPHERE: 2, CAPSULE: 3, ELLIPSOID: 4, CYLINDER: 5, BOX: 6, MESH: 7 };
@@ -139,6 +140,23 @@ function buildPlaygroundLandscape(world) {
   plazaRing.position.set(0, 0, 0.008);
   world.add(plazaRing);
 
+  // Painted Gantry Stands bay strip (south of Flat Plaza, where stand-only behaviors line up)
+  const bayW = GANTRY_STAND_ROW.padWidth;
+  const bayD = GANTRY_STAND_ROW.padDepth;
+  const bayBorder = new THREE.Mesh(
+    new THREE.PlaneGeometry(bayW + 0.16, bayD + 0.16),
+    new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide }),
+  );
+  bayBorder.position.set(0, GANTRY_STAND_ROW.y, 0.004);
+  world.add(bayBorder);
+  const bayDeck = new THREE.Mesh(
+    new THREE.PlaneGeometry(bayW, bayD),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, metalness: 0.05 }),
+  );
+  bayDeck.position.set(0, GANTRY_STAND_ROW.y, 0.006);
+  bayDeck.receiveShadow = true;
+  world.add(bayDeck);
+
   // East Zone: Bumpy rough-terrain heightfield mesh (exact 1:1 match with MuJoCo hfield)
   const hf = BUMPY_HFIELD;
   const segs = hf.n - 1;
@@ -197,6 +215,7 @@ function buildPlaygroundLandscape(world) {
   // Floating zone signs above each testing area
   const signPositions = {
     flat: [0, 4.8, 1.8],
+    stands: [-10.0, GANTRY_STAND_ROW.y, 1.8],
     bumpy: [12.0, 4.8, 1.9],
     ramps: [-12.0, 4.2, 2.3],
     stairs: [0, 14.5, 2.0],
@@ -243,6 +262,45 @@ function disposeObjectTree(root) {
   });
 }
 
+function updateAgentStand(pg, agent, stand) {
+  if (!stand) {
+    if (agent.stand) {
+      pg.world.remove(agent.stand);
+      disposeObjectTree(agent.stand);
+      agent.stand = null;
+    }
+    return;
+  }
+  const anchorRelZ = Math.max(0.45, stand.anchorZ - stand.groundZ);
+  if (!agent.stand || Math.abs((agent.stand.userData.anchorRelZ ?? 0) - anchorRelZ) > 0.01) {
+    if (agent.stand) {
+      pg.world.remove(agent.stand);
+      disposeObjectTree(agent.stand);
+    }
+    agent.stand = buildGantryStand(THREE, anchorRelZ);
+    pg.world.add(agent.stand);
+  }
+  agent.stand.position.set(stand.x, stand.y, stand.groundZ);
+  agent.stand.rotation.set(0, 0, stand.yaw || 0);
+}
+
+function updateAgentMat(pg, agent, mat) {
+  if (!mat) {
+    if (agent.mat) {
+      pg.world.remove(agent.mat);
+      disposeObjectTree(agent.mat);
+      agent.mat = null;
+    }
+    return;
+  }
+  if (!agent.mat) {
+    agent.mat = buildSupineMat(THREE);
+    pg.world.add(agent.mat);
+  }
+  agent.mat.position.set(mat.x, mat.y, mat.groundZ);
+  agent.mat.rotation.set(0, 0, mat.yaw || 0);
+}
+
 function removeAgentVisuals(pg, agent) {
   for (const obj of agent.objects.values()) {
     pg.world.remove(obj);
@@ -253,6 +311,16 @@ function removeAgentVisuals(pg, agent) {
     pg.world.remove(agent.skin.root);
     disposeObjectTree(agent.skin.root);
     agent.skin = null;
+  }
+  if (agent.stand) {
+    pg.world.remove(agent.stand);
+    disposeObjectTree(agent.stand);
+    agent.stand = null;
+  }
+  if (agent.mat) {
+    pg.world.remove(agent.mat);
+    disposeObjectTree(agent.mat);
+    agent.mat = null;
   }
   for (const obj of agent.propMeshes.values()) {
     pg.world.remove(obj);
@@ -292,6 +360,9 @@ function applyAgentFrame(pg, agent, msg) {
   agent.zone = msg.zone;
   agent.fell = msg.fellAtStep !== null;
   agent.time = msg.time;
+  if (msg.posture) agent.posture = msg.posture;
+  if (msg.stand !== undefined) updateAgentStand(pg, agent, msg.stand);
+  if (msg.mat !== undefined) updateAgentMat(pg, agent, msg.mat);
 
   for (const [gid, obj] of agent.objects) {
     obj.matrix.copy(worldMatrix(tmpM, msg.xpos, msg.xmat, gid));
@@ -539,6 +610,7 @@ function pushTelemetry(pg, force) {
       brainName: ag.brainName,
       creatureId: ag.creatureId,
       skill: ag.skill,
+      posture: ag.posture ?? "standing",
       zone: ag.zone ?? "Flat Plaza",
       speed: Math.round((ag.speed ?? 0) * 100) / 100,
       fell: !!ag.fell,
@@ -564,7 +636,10 @@ export function spawnAgent(instanceId, agentId, model, brain, spawnPos, spawnYaw
     objects: new Map(),
     propMeshes: new Map(),
     skin: null,
+    stand: null,
+    mat: null,
     badge: null,
+    posture: "standing",
     rootPos: new THREE.Vector3(...(spawnPos ?? [0, 0, 0.5])),
     homeZ: 0.5,
     zone: "Flat Plaza",
@@ -582,6 +657,9 @@ export function spawnAgent(instanceId, agentId, model, brain, spawnPos, spawnYaw
     if (msg.type === "ready") {
       ag.ready = true;
       ag.homeZ = msg.homeZ || 0.5;
+      ag.posture = msg.posture ?? "standing";
+      updateAgentStand(pg, ag, msg.stand ?? null);
+      updateAgentMat(pg, ag, msg.mat ?? null);
       for (const d of msg.geoms) {
         const geo = geometryFor(d);
         if (!geo) continue;
@@ -666,6 +744,8 @@ function selectedBox(pg, ag) {
   const box = new THREE.Box3();
   pg.world.updateMatrixWorld(true);
   for (const obj of ag.objects.values()) box.expandByObject(obj);
+  if (ag.stand) box.expandByObject(ag.stand);
+  if (ag.mat) box.expandByObject(ag.mat);
   if (box.isEmpty()) {
     const c = ag.rootPos.clone().applyQuaternion(pg.world.quaternion);
     box.setFromCenterAndSize(c, new THREE.Vector3(0.6, 0.6, 0.6));

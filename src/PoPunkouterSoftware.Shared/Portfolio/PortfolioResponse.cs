@@ -15,9 +15,6 @@ public record PortfolioResponse
     /// <summary>True while a background inventory refresh is running server-side.</summary>
     public bool RefreshInProgress { get; init; }
 
-    /// <summary>Server build fingerprint — lets the client detect stale-WASM-but-fresh-API state.</summary>
-    public long BuildId { get; init; }
-
     public List<PortfolioApp> Apps { get; init; } = new();
 }
 

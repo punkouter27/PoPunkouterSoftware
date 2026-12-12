@@ -3,7 +3,6 @@ using Azure;
 using Azure.Core;
 using Azure.ResourceManager;
 using Azure.ResourceManager.AppService;
-using FluentValidation;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
@@ -146,40 +145,6 @@ internal static class DiagEndpoints
         .RequireManagementActions()
         .WithName("CancelDiagRefresh");
 
-        // ── AI triage ─────────────────────────────────────────────────────────
-        // NET_RULES UPDATE: cheapest viable AI service. The /api/diag/ai
-        // endpoint takes a list of attention items and returns a
-        // one-paragraph plain-English triage. Disabled by default; the
-        // FeatureFlags:EnableAiSummary switch controls availability. The
-        // UI never blocks on this — it renders a disabled "AI summary"
-        // expander when the feature is off or the upstream model is down.
-        //
-        // This is the ad-hoc consumer only: the AzureStatusNarrative component's "Rewrite"
-        // button calls this route directly to get a fresh, unpersisted paragraph without a
-        // full Azure rescan. The persisted-per-scan summary shown by default on the dashboard
-        // is precomputed by ReportRefreshRunner via AiTriageService.GenerateSummaryAsync (which
-        // calls AiTriageService.SummarizeAsync in-process, not this HTTP route) and flows
-        // through AzureReport.AiSummary / OpsSummary.AiSummary — see docs/architecture.md.
-        diag.MapPost("/ai", async (
-            AiTriageAdHocRequest req, IValidator<AiTriageAdHocRequest> validator, AiTriageService ai,
-            CancellationToken ct) =>
-        {
-            // Same rules the Rewrite button applies before sending (Shared, so they cannot drift).
-            var validation = await validator.ValidateAsync(req, ct);
-            if (!validation.IsValid)
-                return Results.ValidationProblem(validation.ToDictionary());
-
-            var result = await ai.SummarizeAsync(new AiTriageRequest(req.AttentionItems), ct);
-            return Results.Json(result);
-        })
-        .RequireRateLimiting(RateLimits.AiRewrite)
-        .RequireAuthorization()
-        .WithName("AiTriage")
-        .Produces<AiTriageResult>(StatusCodes.Status200OK)
-        .ProducesValidationProblem()
-        .Produces(StatusCodes.Status429TooManyRequests);
-
-
         return app;
     }
 
@@ -263,12 +228,11 @@ internal static class DiagEndpoints
             AiSummary = report.AiSummary,
 
             // Sparkline series for the hero tiles. Same window and ordering as CostHistory so
-            // all three tiles describe the same span of time; the client hides any series with
+            // both tiles describe the same span of time; the client hides any series with
             // fewer than two points rather than drawing a single dot.
             HealthHistory = TrendSeries(history, h => h.TotalServices > 0
                 ? Math.Round(h.ActiveServices * 100d / h.TotalServices)
                 : 100),
-            ResourceHistory = TrendSeries(history, h => h.TotalResources),
 
             Changes = DashboardInsightsBuilder.BuildDelta(report, history, PortfolioIdentity.IsSelf),
             Forecast = DashboardInsightsBuilder.BuildForecast(report, history, budgetUsd),

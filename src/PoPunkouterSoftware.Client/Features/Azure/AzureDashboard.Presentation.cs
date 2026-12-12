@@ -1,11 +1,6 @@
 namespace PoPunkouterSoftware.Client;
 
-// Partial class — display-only mapping: raw domain strings to the labels, badge styles
-// and CSS classes the markup renders. Nothing here reads or mutates page state, so a
-// visual tweak never risks touching behaviour.
-//
-// (Named .Charts.cs until 2026-07, by which point it contained no chart code at all —
-// every chart-data property in it had been orphaned by the compact-dashboard redesign.)
+// Display-only mapping from domain strings to tones and CSS classes. Reads no page state.
 public partial class AzureDashboard
 {
     private static StatusTone ActionabilityTone(string? tier) => tier switch

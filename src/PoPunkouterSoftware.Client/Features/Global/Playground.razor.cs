@@ -11,11 +11,40 @@ public partial class Playground
     private static readonly ZoneDef[] Zones =
     [
         new("flat", "Flat Plaza", [0, 0, 0.02], 0),
+        new("stands", "Gantry Stands", [0, -6.7, 0.0], -Math.PI / 2),
         new("bumpy", "Bumpy Hills", [11.0, 0, 0.14], Math.PI),
         new("ramps", "8°–12° Ramps", [-11.8, 0, 0.62], 0),
         new("stairs", "Stairs & Curbs", [0, 12.2, 0.22], -Math.PI / 2),
         new("obstacles", "Obstacle Yard", [0, -10.5, 0.02], Math.PI / 2),
     ];
+
+    // Stand-only (gantry) UNITE posture skills (docs/unite/postures.json); lined up side by side in the Gantry Stands bay.
+    private static readonly HashSet<string> GantrySkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "air_kick", "air_march", "air_squat", "air_step", "ankle_flex", "arm_reach", "arm_wave",
+        "cheer", "elbow_curl", "gantry_hold", "head_look", "leg_swing", "waist_twist", "wrist_turn",
+    };
+
+    private const double StandRowY = -6.7;
+    private const double StandRowSpacing = 1.35;
+    private const double StandRowYaw = -Math.PI / 2;
+
+    private static bool IsGantryBrain(PlaygroundBrainDto brain) => GantrySkills.Contains(brain.Skill);
+
+    private (double[] Spawn, double Yaw) StandSlotFor(PlaygroundBrainDto brain)
+    {
+        var gantryBrains = (_manifest?.Brains ?? [])
+            .Where(IsGantryBrain)
+            .OrderBy(b => b.Skill, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var index = gantryBrains.FindIndex(b => string.Equals(b.Name, brain.Name, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+            index = gantryBrains.Count;
+        var count = Math.Max(1, gantryBrains.Count);
+        var x = (index - (count - 1) / 2.0) * StandRowSpacing;
+        return ([x, StandRowY, 0.0], StandRowYaw);
+    }
 
     public sealed class TelemetryRow
     {
@@ -23,6 +52,7 @@ public partial class Playground
         public string BrainName { get; set; } = "";
         public string CreatureId { get; set; } = "";
         public string Skill { get; set; } = "";
+        public string Posture { get; set; } = "standing";
         public string Zone { get; set; } = "Flat Plaza";
         public double Speed { get; set; }
         public bool Fell { get; set; }
@@ -162,7 +192,15 @@ public partial class Playground
             _missingBrain = BrainQuery;
             return false;
         }
-        await SpawnBrainAsync(brain, Zones[0].Spawn, Zones[0].Yaw);
+        if (IsGantryBrain(brain))
+        {
+            var slot = StandSlotFor(brain);
+            await SpawnBrainAsync(brain, slot.Spawn, slot.Yaw);
+        }
+        else
+        {
+            await SpawnBrainAsync(brain, Zones[0].Spawn, Zones[0].Yaw);
+        }
         if (!_activeBrains.Contains(brain.Name))
             return false;
         await FollowAgentAsync(brain.Name);
@@ -226,7 +264,10 @@ public partial class Playground
     {
         if (_manifest is null || _pgId is null)
             return;
-        var picks = _manifest.Brains
+
+        // 1. Spawn the best free-roam brain per creature on Flat Plaza (walkers stay inside the blue ring).
+        var freeRoamPicks = _manifest.Brains
+            .Where(b => !IsGantryBrain(b))
             .GroupBy(b => b.CreatureId)
             .Select(g => g.OrderByDescending(b => b.Skill == "walk" ? 2 : b.Skill == "stand" ? 1 : 0)
                 .ThenByDescending(b => b.CornersPassed)
@@ -234,10 +275,23 @@ public partial class Playground
             .Take(4)
             .ToList();
 
-        for (var i = 0; i < picks.Count; i++)
+        var roamZones = Zones.Where(z => z.Id != "stands").ToArray();
+        for (var i = 0; i < freeRoamPicks.Count; i++)
         {
-            var z = Zones[i % Zones.Length];
-            await SpawnBrainAsync(picks[i], z.Spawn, z.Yaw);
+            var z = roamZones[i % roamZones.Length];
+            await SpawnBrainAsync(freeRoamPicks[i], z.Spawn, z.Yaw);
+        }
+
+        // 2. Line up all stand-only (gantry) behaviors adjacent to each other on their stands.
+        var gantryBrains = _manifest.Brains
+            .Where(IsGantryBrain)
+            .OrderBy(b => b.Skill, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        for (var i = 0; i < gantryBrains.Count; i++)
+        {
+            var x = (i - (gantryBrains.Count - 1) / 2.0) * StandRowSpacing;
+            await SpawnBrainAsync(gantryBrains[i], [x, StandRowY, 0.0], StandRowYaw);
         }
 
         // Auto-select the first spawned creature (keeping Overview camera) so Follow/Props/Shove/Teleport work immediately.
@@ -267,9 +321,17 @@ public partial class Playground
             await EnsureSelectionAsync();
             return;
         }
+        if (IsGantryBrain(brain))
+        {
+            var standSlot = StandSlotFor(brain);
+            await SpawnBrainAsync(brain, standSlot.Spawn, standSlot.Yaw);
+            await EnsureSelectionAsync();
+            return;
+        }
+        var roamZones = Zones.Where(z => z.Id != "stands").ToArray();
         var slot = _activeBrains.Count;
-        var zone = Zones[slot % Zones.Length];
-        double[] pos = [zone.Spawn[0] + (slot / Zones.Length) * 1.4, zone.Spawn[1] + (slot % 2) * 1.1, zone.Spawn[2]];
+        var zone = roamZones[slot % roamZones.Length];
+        double[] pos = [zone.Spawn[0] + (slot / roamZones.Length) * 1.4, zone.Spawn[1] + (slot % 2) * 1.1, zone.Spawn[2]];
         await SpawnBrainAsync(brain, pos, zone.Yaw);
         await EnsureSelectionAsync();
     }

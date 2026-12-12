@@ -59,7 +59,6 @@ try
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
     // Validators by type, not an assembly scan: the same explicit list as the Client (trim-safe, greppable).
-    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.AiTriageAdHocRequest>, PoPunkouterSoftware.Shared.AiTriageAdHocRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.UniteBehaviourEditRequest>, PoPunkouterSoftware.Shared.UniteBehaviourEditRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.TrainingRunRegisterRequest>, PoPunkouterSoftware.Shared.TrainingRunRegisterRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.WipeAllRequest>, PoPunkouterSoftware.Shared.WipeAllRequestValidator>();
@@ -134,7 +133,6 @@ try
     builder.Services.AddSingleton<TrainingWiper>();
     builder.Services.AddSingleton<UniteInventoryService>();
     builder.Services.AddSingleton<DeployedPackagesService>();
-    builder.Services.AddSingleton<AppScreenshotStore>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();
     builder.Services.AddSingleton<ServicePingerService>();

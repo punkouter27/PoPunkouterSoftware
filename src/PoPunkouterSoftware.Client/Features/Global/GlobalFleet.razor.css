@@ -1,19 +1,5 @@
 .fleet-name { font-weight: 600; }
 
-.fleet-row-actions {
-    flex-wrap: nowrap;
-    gap: 4px;
-    margin-top: 4px;
-}
-
-.fleet-row-actions ::deep .rz-button.global-chip {
-    padding: 1px 8px;
-    font-size: var(--po-text-xs);
-    text-transform: none;
-    letter-spacing: 0;
-    white-space: nowrap;
-}
-
 .fleet-alerts {
     display: flex;
     flex-wrap: wrap;
@@ -37,23 +23,7 @@
 .fleet-dot.is-bad { background: var(--po-danger); }
 .fleet-dot.is-warn { background: var(--po-warning); }
 
-.fleet-h { margin-top: var(--po-space-4); }
-
-.fleet-dirty-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 28em), 1fr));
-    gap: var(--po-space-3);
-    align-items: start;
-}
-
-.fleet-dirty {
-    max-height: 16em;
-    margin-top: 6px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-/* Eight columns at desktop width: keep the long ones from pushing CI off the edge. */
+/* Keep the long commit message from pushing CI off the edge. */
 .fleet-commit {
     max-width: 18em;
     overflow: hidden;

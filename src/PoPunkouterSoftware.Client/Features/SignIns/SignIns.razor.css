@@ -1,24 +1,10 @@
-/* Every rule below the page-root block MUST use the `.signins-page ::deep …` form, base
-   rules and media-query overrides alike — see docs/architecture.md and the same note in
-   AzureDashboard.razor.css. Two reasons, and the second one is the one that bites:
-
-     · Most of this markup lives in child components (SignInRoster, SignInFeed,
-       SignInTrend), and Blazor stamps the scope attribute only on a component's OWN
-       elements, so a bare selector would style nothing there.
-     · `::deep` moves the scope attribute leftward. `.signins-page ::deep .signin-chip`
-       compiles to `.signins-page[b-x] .signin-chip` (0,3,0) while a bare `.signin-chip`
-       compiles to `.signin-chip[b-x]` (0,2,0). Media queries add no specificity, so a bare
-       override loses to its own base rule and the layout silently never reflows. */
+/* Every rule below the page root uses `.signins-page ::deep …`: most markup lives in child
+   components (SignInRoster, SignInFeed), and a bare media override loses to its base rule on
+   specificity (see docs/architecture.md). */
 
 .signins-page {
     display: grid;
-    /* minmax(0, 1fr), NOT the default `auto` track. An auto track is floored at the
-       min-content width of its widest item, so the RadzenChart in the trend disclosure — which
-       carries an intrinsic minimum once its legend is laid out — pushed the single column to
-       441px inside a 390px viewport. Every child then stretched with it and the page was
-       quietly cropped on the right: the header, the KPI tiles and the card borders all ran off
-       screen. It did not show up as a horizontal scrollbar because the overflow was CLIPPED,
-       which is why the E2E test now measures element bounds rather than document.scrollWidth. */
+    /* minmax(0, 1fr), not `auto`: an auto track floors at its widest child and crops the page at 390px. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--app-space-md);
     align-content: start;
@@ -124,37 +110,12 @@
     margin-bottom: var(--app-space-xs);
 }
 
-.signins-page ::deep .signins-panel__controls {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--app-space-xs);
-}
-
-.signins-page ::deep .signins-filter-toggle {
-    height: 32px;
-    padding: 0 var(--app-space-sm);
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-pill);
-    background: var(--app-surface-soft);
-    color: var(--app-text-muted);
-    font-size: var(--app-step--2);
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.signins-page ::deep .signins-filter-toggle:hover,
-.signins-page ::deep .signins-filter-toggle:focus-visible {
-    border-color: var(--app-accent);
-    color: var(--app-text);
-}
-
-.signins-page ::deep .signins-filter-toggle.is-active {
-    border-color: var(--app-accent);
-    background: var(--app-accent-soft, var(--app-surface-soft));
-    color: var(--app-text);
-    font-weight: 600;
+.signins-page ::deep .signins-anon-toggle {
+    margin-left: auto;
+    color: var(--app-accent);
+    font-size: var(--app-step--1);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .signins-page ::deep .signins-search-wrap {
@@ -327,13 +288,7 @@
     }
 }
 
-/* ── Disclosures (trend, raw feed) ────────────────────────────────────────── */
-
-/* Disclosure chrome is the shared `.app-disclosure` in modern-ui.css. */
-.signins-page ::deep .app-disclosure .rz-chart {
-    min-width: 0;
-    height: 260px;
-}
+/* ── Raw feed disclosure (chrome is the shared `.app-disclosure`) ──────────── */
 
 .signins-page ::deep .signin-empty {
     color: var(--app-text-soft);
@@ -400,7 +355,7 @@
     overflow-wrap: anywhere;
 }
 
-/* "Show more" under the roster and the feed (paged after the UI audit, 2026-12-01). */
+/* "Show more" under the roster and the feed. */
 .signins-page ::deep .signins-more {
     display: flex;
     align-items: center;

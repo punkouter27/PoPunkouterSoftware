@@ -4,18 +4,10 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
 
-/// <summary>
-/// State and loading for the <c>/users</c> roster. The markup is in SignIns.razor and the
-/// three blocks it composes are sibling components, following the same split AzureDashboard
-/// uses.
-/// </summary>
+/// <summary>State and loading for the <c>/users</c> roster; markup in SignIns.razor.</summary>
 public partial class SignIns
 {
-    /// <summary>
-    /// 90 is not a taste call: it is the retention on the shared Application Insights
-    /// component, and <c>SignInQueryService.MaxWindowDays</c> clamps to it server-side. A
-    /// fourth, longer choice would offer history that does not exist.
-    /// </summary>
+    /// <summary>90 is the Application Insights retention; <c>SignInQueryService.MaxWindowDays</c> clamps to it.</summary>
     private static readonly int[] WindowChoices = [7, 30, 90];
 
     private SignInReport? _report;
@@ -27,7 +19,7 @@ public partial class SignIns
     private int _windowDays = 30;
     private string _personSearch = string.Empty;
     private string? _searchValidationError;
-    private bool _hideAnonymous;
+    private bool _showAnonymous;
 
     private void OnSearchInput(ChangeEventArgs e)
     {
@@ -43,7 +35,7 @@ public partial class SignIns
         _searchValidationError = null;
     }
 
-    private void ToggleHideAnonymous() => _hideAnonymous = !_hideAnonymous;
+    private void ToggleAnonymous() => _showAnonymous = !_showAnonymous;
 
     private static bool IsAnonymous(SignInPerson person) =>
         person.Providers.Count > 0
@@ -51,7 +43,7 @@ public partial class SignIns
 
     private int AnonymousCount => _report?.People.Count(IsAnonymous) ?? 0;
 
-    // Users was 10,925 px tall (UI audit 2026-12-01): the roster and the feed now grow a page at a time.
+    // The roster and the feed grow a page at a time.
     private const int PeoplePage = 25;
     private const int EventsPage = 50;
     private int _peopleShown = PeoplePage;
@@ -65,7 +57,7 @@ public partial class SignIns
                 return [];
 
             IEnumerable<SignInPerson> query = _report.People;
-            if (_hideAnonymous)
+            if (!_showAnonymous)
                 query = query.Where(p => !IsAnonymous(p));
 
             if (!string.IsNullOrWhiteSpace(_personSearch))
@@ -77,7 +69,7 @@ public partial class SignIns
                     p.Apps.Any(a => a.Contains(_personSearch, StringComparison.OrdinalIgnoreCase)));
             }
 
-            return !_hideAnonymous && string.IsNullOrWhiteSpace(_personSearch)
+            return _showAnonymous && string.IsNullOrWhiteSpace(_personSearch)
                 ? _report.People
                 : query.ToList();
         }
@@ -85,11 +77,10 @@ public partial class SignIns
 
     private IReadOnlyList<SignInEvent> FilteredEvents =>
         _report?.Recent is null ? []
-        : !_hideAnonymous ? _report.Recent
+        : _showAnonymous ? _report.Recent
         : _report.Recent.Where(e => !e.Provider.Equals("anonymous", StringComparison.OrdinalIgnoreCase)).ToList();
 
-    /// <summary>The $/person column only when some app's own group billed something — on the
-    /// live estate every value was $0.00, a column of zeros.</summary>
+    /// <summary>Cost per person only when some app's own group billed something.</summary>
     private bool ShowCost => _report?.Apps.Any(a => a.CostPerPerson is > 0) == true;
 
     /// <summary>Bar width under each app name: its reach as a share of the widest app's.</summary>
@@ -99,11 +90,7 @@ public partial class SignIns
         return max == 0 ? 0 : (int)Math.Round(app.People * 100d / max);
     }
 
-    /// <summary>
-    /// The window a visitor last picked, remembered in this browser only. This replaced the
-    /// "Default sign-in window" setting on the deleted /settings page: the same preference,
-    /// learned from the picker instead of configured on a page of its own.
-    /// </summary>
+    /// <summary>The window a visitor last picked, remembered in this browser.</summary>
     private const string WindowKey = "popunkoutersoftware:signin-days";
 
     protected override async Task OnInitializedAsync()
@@ -144,15 +131,12 @@ public partial class SignIns
 
         try
         {
-            // Per-call budget. The shared HttpClient's timeout is sized for the huge report
-            // endpoint; the server already caps this query at 20s and degrades rather than
-            // hanging, so anything past 30s here is the network, not the query.
+            // The server caps the query at 20 s, so anything past 30 s is the network.
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
             var loaded = await Api.GetSignInsAsync(_windowDays, cts.Token);
 
-            // Replace, never mutate: every ShouldRender guard on this page is reference
-            // identity on these lists, and an in-place edit would be invisible to all of them.
+            // Replace, never mutate: the ShouldRender guards compare list identity.
             if (loaded is not null)
             {
                 _report = loaded;
@@ -160,8 +144,7 @@ public partial class SignIns
         }
         catch (Exception ex)
         {
-            // A failed reload leaves _report populated on purpose — see the banner comment in
-            // the markup. Only a first load with nothing to fall back on renders empty.
+            // _report is left alone: the banner shows above the last result.
             _loadError = ex.Message;
         }
         finally

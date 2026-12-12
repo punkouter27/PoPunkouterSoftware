@@ -62,24 +62,13 @@
 .portfolio-stack__table td.is-wrap { white-space: normal; min-width: 7rem; max-width: 11rem; }
 .portfolio-stack__table td.is-empty { color: var(--app-text-soft); }
 
-/* ── App cell: thumbnail beside name, description and status ─────────────────
-   position: relative so the name's stretched link covers the thumbnail too. */
+/* ── App cell: name, status, description and links ───────────────────────────
+   position: relative so the name's stretched link covers the whole cell. */
 .portfolio-stack__app {
     position: relative;
     width: 16rem;
     min-width: 16rem;
     font-weight: 400;
-}
-
-.portfolio-stack__app-grid {
-    display: grid;
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    gap: var(--app-space-sm);
-}
-
-/* No stored picture (none are captured any more): the name takes the whole cell. */
-.portfolio-stack__app-grid:not(:has(.portfolio-stack__thumb)) {
-    grid-template-columns: minmax(0, 1fr);
 }
 
 /* (0,3,1) to beat the shared `th` padding rule above. Pinned: the columns scroll under it.
@@ -104,22 +93,6 @@
 .portfolio-stack__row:hover > th.portfolio-stack__app {
     background: linear-gradient(var(--app-hover-wash), var(--app-hover-wash)),
                 linear-gradient(var(--app-surface), var(--app-surface)), var(--app-bg);
-}
-
-.portfolio-stack__thumb {
-    aspect-ratio: 16 / 10;
-    overflow: hidden;
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-sm);
-    background: linear-gradient(135deg, var(--app-accent-wash) 0%, transparent 60%), var(--app-surface-soft);
-}
-
-.portfolio-stack__thumb img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
 }
 
 .portfolio-stack__id {
@@ -159,7 +132,7 @@
 
 .portfolio-stack__row:hover .portfolio-stack__link { color: var(--app-accent); }
 
-/* The full sentence, under the picture and name, across the whole cell. Unclamped. */
+/* The full description, unclamped. */
 .portfolio-stack__copy {
     margin: var(--app-space-xs) 0 0;
     color: var(--app-text-muted);
@@ -193,22 +166,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--app-space-2xs) var(--app-space-xs);
-}
-
-.portfolio-stack__meta:empty { display: none; }
-
-.portfolio-stack__streak {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--app-space-3xs);
-    color: var(--app-text-muted);
-    font-size: var(--app-step--2);
-    font-variant-numeric: tabular-nums;
-}
-
-.portfolio-stack__streak ::deep .rz-icon {
-    font-size: 0.95rem;
-    color: var(--app-accent-warm);
 }
 
 /* ── "Shared by all N": the columns every app agrees on, once ──────────────────
@@ -401,8 +358,6 @@
         min-width: 0;
         margin-bottom: var(--app-space-xs);
     }
-
-    .portfolio-stack__app-grid { grid-template-columns: 5.5rem minmax(0, 1fr); }
 
     .portfolio-stack__table td {
         display: grid;

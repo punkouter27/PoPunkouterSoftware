@@ -3,12 +3,10 @@
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
-@inject ClipboardService Clipboard
 @inject NavigationManager Nav
 
-
-@* Fleet Health & Git Radar: every git repo's uncommitted work, sync state, latest GitHub
-   Actions run, test folders and staleness, failing and uncommitted first. *@
+@* Fleet health: every git repo's sync state, latest CI run and staleness, failing and
+   uncommitted first. The filter lives in ?filter=, so the KPI tiles are plain links to it. *@
 <GlobalPageShell Title="Fleet health">
     <Header>
         <div>
@@ -21,11 +19,6 @@
         }
     </Header>
     <ChildContent>
-
-    @if (_output is not null)
-    {
-        <pre class="global-code global-output" tabindex="0" role="status" aria-live="polite"><code>@_output</code></pre>
-    }
 
     @if (_loading)
     {
@@ -41,63 +34,59 @@
     }
     else
     {
-        <section class="global-kpis" aria-label="Fleet totals">
+        <section class="global-kpis" aria-label="Fleet totals. Each tile filters the table.">
             <KpiTile Value="@($"{_ciFailing.Count}")" Label="@("CI failing" + (_ciFailing.Count > 0 ? ": " + string.Join(", ", _ciFailing) : ""))"
-                     Tone="@(_ciFailing.Count > 0 ? StatusTone.Bad : StatusTone.Good)" />
-            <KpiTile Value="@($"{_dirty.Count}")" Label="repos with uncommitted work" Tone="@(_dirty.Count > 0 ? StatusTone.Warn : StatusTone.Good)" />
-            <KpiTile Value="@($"{_unpushed}")" Label="repos with unpushed commits" Tone="@(_unpushed > 0 ? StatusTone.Warn : StatusTone.Good)" />
-            <KpiTile Value="@($"{_stale}")" Label="@($"stale (> {StaleDays} days)")" Tone="@(_stale > 0 ? StatusTone.Warn : StatusTone.Good)" />
+                     Tone="@(_ciFailing.Count > 0 ? StatusTone.Bad : StatusTone.Good)" Href="@FilterHref("ci")" aria-current="@Current("ci")" />
+            <KpiTile Value="@($"{_dirty}")" Label="repos with uncommitted work"
+                     Tone="@(_dirty > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FilterHref("dirty")" aria-current="@Current("dirty")" />
+            <KpiTile Value="@($"{_unpushed}")" Label="repos with unpushed commits"
+                     Tone="@(_unpushed > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FilterHref("unpushed")" aria-current="@Current("unpushed")" />
+            <KpiTile Value="@($"{_stale}")" Label="@($"stale (> {StaleDays} days)")"
+                     Tone="@(_stale > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FilterHref("stale")" aria-current="@Current("stale")" />
         </section>
 
         <div class="global-toolbar">
             <RadzenTextBox Name="fleet-search" type="search" class="global-search" Placeholder="Filter repos, branches or commit messages…" Immediate="true"
                            @bind-Value="_search" @bind-Value:after="Refilter" aria-label="Filter repos" />
-            @foreach (var (key, label) in Filters)
+            @foreach (var (key, label) in Chips)
             {
                 var k = key;
                 <FilterChip On="@(_filter == k)" Click="() => SetFilter(k)">@label</FilterChip>
             }
-            <span class="global-count">@_visible.Count of @_rows.Count</span>
+            <span class="global-count">@_visible.Count of @_rows.Count@(TileFilters.GetValueOrDefault(_filter) is { } tile ? $" · {tile}" : "")</span>
         </div>
 
-        <p class="global-phone-hint">Showing repo, CI and alerts. Git branch, last commit and tests show on a wider screen.</p>
+        @* On a phone the Git and Last commit columns hide (is-secondary); Repo, Alerts and CI stay. *@
         <RadzenDataGrid TItem="Row" Data="@_visible" class="global-datagrid fleet-table" Density="Density.Compact"
                         AriaLabel="Fleet health per repository, failing and uncommitted first">
             <Columns>
                 <RadzenDataGridColumn Title="Repo" Width="13rem">
                     <Template Context="row">
-                        @{
-                            var repo = row.Repo;
-                            var name = repo.Name;
-                        }
-                        <div class="fleet-name">@repo.Name</div>
+                        <div class="fleet-name">@row.Repo.Name</div>
                         <div class="global-count">
-                            @GlobalFormat.KindLabel(repo.Kind)
-                            @if (!string.IsNullOrEmpty(repo.RlStack))
+                            @GlobalFormat.KindLabel(row.Repo.Kind)
+                            @if (!string.IsNullOrEmpty(row.Repo.RlStack))
                             {
-                                <span> · @repo.RlStack</span>
+                                <span> · @row.Repo.RlStack</span>
                             }
-                            @if (!string.IsNullOrEmpty(repo.Docs.LiveUrl))
+                            @if (!string.IsNullOrEmpty(row.Repo.Docs.LiveUrl))
                             {
-                                <span> · </span><a href="@repo.Docs.LiveUrl" target="_blank" rel="noopener noreferrer">live ↗</a>
+                                <span> · </span><a href="@row.Repo.Docs.LiveUrl" target="_blank" rel="noopener noreferrer">live ↗</a>
                             }
-                        </div>
-                        <div class="global-actions fleet-row-actions is-desktop-only">
-                            <FilterChip Click="() => CopyOpen(name)" Title="Copies a command that opens this repo in VS Code">Copy VS Code command</FilterChip>
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Alerts" Width="7.5rem">
                     <Template Context="row">
                         @{
-                            var hasPhoneBadge = row.CiFailing
-                                || string.Equals(row.Ci, "cancelled", StringComparison.OrdinalIgnoreCase)
-                                || row.Repo.Git.DirtyCount > 0;
+                            var ciBad = row.CiFailing || string.Equals(row.Ci, "cancelled", StringComparison.OrdinalIgnoreCase);
+                            var hasPhoneBadge = ciBad || row.Repo.Git.DirtyCount > 0;
                         }
                         @if (row.Alerts.Count > 0 || hasPhoneBadge)
                         {
                             <div class="fleet-alerts">
-                                @if (row.CiFailing || string.Equals(row.Ci, "cancelled", StringComparison.OrdinalIgnoreCase))
+                                @* CI and uncommitted have their own columns on a desktop; a phone shows them here. *@
+                                @if (ciBad)
                                 {
                                     <span class="is-phone-only">
                                         @if (!string.IsNullOrEmpty(row.Repo.Ci.LatestRun?.Url))
@@ -120,9 +109,9 @@
                                 }
                                 @foreach (var alert in row.Alerts)
                                 {
-                                    <SeverityBadge Tone="@alert.Tone" Text="@($"{alert.Text}")" />
+                                    <SeverityBadge Tone="@alert.Tone" Text="@alert.Text" />
                                 }
-                                @if (row.Alerts.Count == 0 && hasPhoneBadge)
+                                @if (row.Alerts.Count == 0)
                                 {
                                     <span class="global-note is-desktop-only">—</span>
                                 }
@@ -138,8 +127,6 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                @* Branch, uncommitted count and commit activity share one column (it was four), so CI and Tests fit at desktop
-                   width; on a phone this column and Tests hide (is-secondary) and Repo, Alerts and CI stay. *@
                 <RadzenDataGridColumn Title="Git" CssClass="is-secondary" HeaderCssClass="is-secondary">
                     <Template Context="row">
                         <code class="is-nowrap">@(row.Repo.Git.Branch ?? "—")</code>
@@ -197,37 +184,8 @@
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Tests" CssClass="is-secondary" HeaderCssClass="is-secondary">
-                    <Template Context="row">
-                        @if (row.Repo.Docs.Tests.Count > 0)
-                        {
-                            <SeverityBadge Tone="StatusTone.Good" Text="yes" title="@string.Join(", ", row.Repo.Docs.Tests)" />
-                        }
-                        else
-                        {
-                            <SeverityBadge Tone="StatusTone.Warn" Text="none" />
-                        }
-                    </Template>
-                </RadzenDataGridColumn>
             </Columns>
         </RadzenDataGrid>
-
-        <section aria-label="Uncommitted files">
-            <h2 class="fleet-h">Uncommitted files</h2>
-            @if (_dirty.Count == 0)
-            {
-                <p class="global-note">No repo has uncommitted changes.</p>
-            }
-            <div class="fleet-dirty-list">
-                @foreach (var repo in _dirty)
-                {
-                    <div class="global-item">
-                        <div class="text"><strong>@repo.Name</strong> <span class="global-count">@repo.Git.DirtyCount @(repo.Git.DirtyCount == 1 ? "file" : "files")</span></div>
-                        <pre class="global-code fleet-dirty" tabindex="0" aria-label="Uncommitted files"><code>@string.Join("\n", repo.Git.DirtyFiles)</code></pre>
-                    </div>
-                }
-            </div>
-        </section>
     }
     </ChildContent>
 </GlobalPageShell>
@@ -236,20 +194,27 @@
     /// <summary>GLOBAL's threshold for "stale": no commit for this many days.</summary>
     private const int StaleDays = 14;
 
-    private static readonly (string Key, string Label)[] Filters =
+    /// <summary>The filter chips. The KPI tiles add the filters in <see cref="TileFilters"/>.</summary>
+    private static readonly (string Key, string Label)[] Chips =
     [
         ("all", "All"),
         ("rl", "RL games"),
         ("apps", "Apps & tools"),
         ("alerts", "Needs attention"),
-        ("ci", "CI failing"),
-        ("dirty", "Uncommitted"),
     ];
+
+    /// <summary>Filters reached from a KPI tile, with the label the count line shows.</summary>
+    private static readonly Dictionary<string, string> TileFilters = new()
+    {
+        ["ci"] = "CI failing",
+        ["dirty"] = "uncommitted",
+        ["unpushed"] = "unpushed",
+        ["stale"] = "stale",
+    };
 
     private GlobalFleetDto? _fleet;
     private bool _loading = true;
     private string? _error;
-    private string? _output;
     private string _search = "";
     private string _filter = "all";
 
@@ -257,7 +222,7 @@
     private List<Row> _rows = [];
     private List<Row> _visible = [];
     private List<string> _ciFailing = [];
-    private List<GlobalRepoDto> _dirty = [];
+    private int _dirty;
     private int _unpushed;
     private int _stale;
 
@@ -267,8 +232,8 @@
     private sealed record Row(GlobalRepoDto Repo, List<Alert> Alerts, string? Ci, bool CiFailing, int Weight);
 
     /// <summary>
-    /// Badges only for what no column shows (sync state, staleness, a missing workflow); dirty files, tests and
-    /// the CI result have their own columns. Amber = check, blue = information.
+    /// Badges only for what no column shows: sync state, staleness, a missing workflow or tests.
+    /// Amber = check, blue = information.
     /// </summary>
     private static List<Alert> Alerts(GlobalRepoDto repo)
     {
@@ -282,10 +247,14 @@
             alerts.Add(new(StatusTone.Info, $"{git.Behind} behind remote", 0));
         if (repo.Ci.Workflows.Count == 0)
             alerts.Add(new(StatusTone.Warn, "no CI workflow", 1));
-        if ((git.DaysSinceCommit ?? 0) > StaleDays)
+        if (repo.Docs.Tests.Count == 0)
+            alerts.Add(new(StatusTone.Warn, "no tests", 1));
+        if (IsStale(git))
             alerts.Add(new(StatusTone.Info, $"stale {(int)git.DaysSinceCommit!.Value}d", 0));
         return alerts;
     }
+
+    private static bool IsStale(GlobalGitDto git) => (git.DaysSinceCommit ?? 0) > StaleDays;
 
     private static Row ToRow(GlobalRepoDto repo)
     {
@@ -295,8 +264,7 @@
         var weight = alerts.Sum(a => a.Weight)
             + (failing ? 3 : 0)
             + (string.Equals(ci, "cancelled", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
-            + (repo.Git.DirtyCount > 0 ? 1 : 0)
-            + (repo.Docs.Tests.Count == 0 ? 1 : 0);
+            + (repo.Git.DirtyCount > 0 ? 1 : 0);
         return new Row(repo, alerts, ci, failing, weight);
     }
 
@@ -312,17 +280,18 @@
             .ThenBy(r => r.Repo.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         _ciFailing = _rows.Where(r => r.CiFailing).Select(r => r.Repo.Name).ToList();
-        _dirty = git.Where(r => r.Git.DirtyCount > 0).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        _dirty = git.Count(r => r.Git.DirtyCount > 0);
         _unpushed = git.Count(r => r.Git.Ahead > 0);
-        _stale = git.Count(r => (r.Git.DaysSinceCommit ?? 0) > StaleDays);
+        _stale = git.Count(r => IsStale(r.Git));
         Refilter();
     }
 
-    private void SetFilter(string key)
-    {
-        _filter = key;
-        Refilter();
-    }
+    private static string FilterHref(string key) =>
+        key == "all" ? FleetNav.HomePath : $"{FleetNav.HomePath}?filter={key}";
+
+    private string? Current(string key) => _filter == key ? "true" : null;
+
+    private void SetFilter(string key) => Nav.NavigateTo(FilterHref(key), replace: true);
 
     private void Refilter()
     {
@@ -334,6 +303,8 @@
             // GlobalCi.IsFailing, the same rule as the hub's "CI runs not passing" number.
             "ci" => _rows.Where(r => r.CiFailing),
             "dirty" => _rows.Where(r => r.Repo.Git.DirtyCount > 0),
+            "unpushed" => _rows.Where(r => r.Repo.Git.Ahead > 0),
+            "stale" => _rows.Where(r => IsStale(r.Repo.Git)),
             _ => _rows,
         };
 
@@ -351,27 +322,14 @@
         _visible = rows.ToList();
     }
 
-    private async Task CopyOpen(string repo)
-    {
-        var command = $"code \"{repo}\"";
-        var copied = await Clipboard.CopyAsync(command);
-
-        _output = copied
-            ? $"Copied: {command}  (run it from the workspace folder)"
-            : $"Could not copy. Run this yourself: {command}";
-    }
-
     [SupplyParameterFromQuery(Name = "filter")] public string? FilterQuery { get; set; }
-
-    private string? _appliedFilterQuery;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!string.Equals(_appliedFilterQuery, FilterQuery, StringComparison.Ordinal))
+        var filter = FilterQuery is { } q && (Chips.Any(c => c.Key == q) || TileFilters.ContainsKey(q)) ? q : "all";
+        if (filter != _filter)
         {
-            _appliedFilterQuery = FilterQuery;
-            if (!string.IsNullOrEmpty(FilterQuery) && Filters.Any(f => f.Key == FilterQuery))
-                _filter = FilterQuery;
+            _filter = filter;
             if (_fleet is not null)
                 Refilter();
         }

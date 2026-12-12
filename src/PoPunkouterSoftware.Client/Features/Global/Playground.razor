@@ -203,7 +203,7 @@
                                                         else
                                                         {
                                                             <SeverityBadge Tone="@(tel.Fell ? StatusTone.Warn : StatusTone.Good)"
-                                                                           Text="@(tel.Fell ? "Fell" : tel.Zone)" />
+                                                                           Text="@(tel.Fell ? "Fell" : tel.Posture == "gantry" ? "On stand" : tel.Posture == "supine" ? "On mat" : tel.Zone)" />
                                                             <span class="global-note">@($"{tel.Speed:0.00} m/s")</span>
                                                         }
                                                     </div>

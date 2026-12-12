@@ -25,10 +25,7 @@
 <section class="azure-anchor-section">
     <div class="azure-section-heading azure-resource-heading">
         <h2>Resources</h2>
-        <div class="azure-resource-heading__tools">
-            <span class="azure-result-count">@Items.Count of @TotalCount</span>
-            @HeadingActions
-        </div>
+        <span class="azure-result-count">@Items.Count of @TotalCount</span>
     </div>
 
     @* Segmented control as a plain `role="group"` of buttons. RadzenSelectBar does not
@@ -114,10 +111,6 @@
 
     [Parameter, EditorRequired] public Func<string, StatusTone> StatusToneFor { get; set; } = default!;
     [Parameter, EditorRequired] public Func<string, string> RiskClassFor { get; set; } = default!;
-
-    /// <summary>Controls for the heading row (the page's download button). Not part of the
-    /// ShouldRender comparison: a RenderFragment is a fresh delegate every parent render.</summary>
-    [Parameter] public RenderFragment? HeadingActions { get; set; }
 
     private IReadOnlyList<ResourceExplorerItem>? _renderedItems;
     private int _renderedTotal;

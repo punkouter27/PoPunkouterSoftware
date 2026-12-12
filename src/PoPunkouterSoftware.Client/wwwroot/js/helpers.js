@@ -1,9 +1,9 @@
 /**
  * Trigger a browser file download with the given text content.
- * @param {string} filename  - suggested filename (e.g. "azure-report-2026-05-14.json")
+ * @param {string} filename  - suggested filename
  * @param {string} content   - file content (JSON string)
  * @param {string} mimeType  - MIME type (default: application/json)
- * Used by /azure's report export and the GPU queue's "Download queue JSON".
+ * Used by /global/history's CSV export.
  */
 window.downloadTextFile = function (filename, content, mimeType) {
     mimeType = mimeType || 'application/json';
@@ -151,18 +151,6 @@ window.appScrollToRule = function (id) {
 window.appFocusSelector = function (selector) {
     const el = document.querySelector(selector);
     if (el && typeof el.focus === 'function') el.focus();
-};
-
-/**
- * Force a cache-busting reload when the server BuildId no longer matches the loaded
- * WASM bundle. Replaces a JS `eval` string that was assembled in C#.
- */
-window.appHardReload = function () {
-    if (window.location.search.indexOf('reload=1') === -1) {
-        window.location.replace(window.location.pathname + '?reload=1&t=' + Date.now());
-    } else {
-        window.location.reload();
-    }
 };
 
 /* ═════════════════════════════════════════════════════════════════════════════

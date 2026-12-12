@@ -120,7 +120,7 @@ local JSON report file (`ReportFileCache`); a corrupt cache degrades to "no repo
 `wwwroot/data/apps.json` is authoritative for the home page — live Azure inventory only *decorates*
 entries, so a probe failure never removes an app from the portfolio.
 **Degrading has to be FAST too, or it is an outage.** Every storage bootstrap (both table
-stores and the screenshot blob container) caps its CreateIfNotExists probe at
+stores and the blob containers) caps its CreateIfNotExists probe at
 `TableClientProvider.BootstrapTimeout` (10s) and then sits out a 30s cooldown. Until
 2026-10-20 the blob container had no cooldown and no probe had a cap: with local Azurite not
 running, the SDK retried a refused port (~2s each on Windows) and `/api/portfolio` took 70-90s
@@ -214,7 +214,7 @@ future leak with a static-file exclusion when the file simply does not belong th
 `App_Data/` is gitignored; the Integration fixture seeds its own copy (see below).
 Local screenshot captures lived there too (`App_Data/screenshots`, removed 2026-11-07 with in-process capture): they sat
 in the Client's `wwwroot/screenshots`, were committed, churned the tree on every local capture,
-and were served statically beside `/api/portfolio/screenshots/{host}`. Production reads blobs.
+and were served statically. The home page has shown no screenshots since 2026-12-12.
 
 **Each fact appears once on `/azure`.** The page carries one `.azure-glance-grid` of three cards
 (forecast, cost-by-resource-group, response times) with the uptime heatmap below it.
@@ -223,8 +223,8 @@ are a **top-N ranking** (`Take(5)` / `Take(6)`, pre-sorted server-side), and a c
 shape for one three times over: it rebuilt an SVG scene graph on every parent render, it carried a
 fixed pixel height with a horizontal category axis that could not survive 390px without an
 `overflow-x` escape hatch, and it spent most of its ink on axis furniture around five numbers that
-are now simply printed on the row. Reach for `RadzenChart` when a series is continuous
-(`SignInTrend` on `/users` does); reach for `MetricBars` when it is a ranking. A `MetricBars` bar
+are now simply printed on the row. Reach for `RadzenChart` when a series is continuous;
+reach for `MetricBars` when it is a ranking. A `MetricBars` bar
 column has a 2.5rem floor: with `minmax(0, 1fr)` grid gave the label its full 11rem first and
 every bar in a ~190px card resolved to 0px.
 There used to be a second grid and a fourth card: a donut restating the healthy/total ratio the hero
@@ -249,7 +249,7 @@ evidence" disclosure is gone (every row was already a "Remove Candidate" in the 
 second snooze button), and so is the 30-day history disclosure with its `/api/diag/history`
 endpoint (both charts were the hero sparklines' series). The resource explorer is a table, not
 a card per resource, and opens on "Needs a look" (rows with a concern; "All" is the other
-chip) — 2026-11-07, when "All" was 58 rows around 8 worth reading. Each row prints its finding under the concern (`ResourceExplorerItem.Detail`: downtime cause and fix, storage and config issues), which replaced the drawer's "Evidence" disclosures; scan step timings left the UI (log + Report JSON). The scan no longer flags
+chip) — 2026-11-07, when "All" was 58 rows around 8 worth reading. Each row prints its finding under the concern (`ResourceExplorerItem.Detail`: downtime cause and fix, storage and config issues), which replaced the drawer's "Evidence" disclosures; scan step timings left the UI (log only; the Report JSON download went on 2026-12-12). The scan no longer flags
 Always-On on F1/D1 plans, which cannot enable it: it marked every Po app "Drift". Methodology and owner-facing config text (uptime method, budget key,
 management flag, cold starts) lives in an icon-only `AppHint`, not a paragraph.
 
@@ -697,7 +697,7 @@ Six small files in [wwwroot/js/](../src/PoPunkouterSoftware.Client/wwwroot/js/),
 
 | File | Role |
 |---|---|
-| `helpers.js` | Topbar scroll state, clipboard, file download, `appRevealFocus` (the `/azure?focus=` scroll), `appHardReload`, and the Radzen accessibility repairs (`appRepairRadzenA11y`). |
+| `helpers.js` | Topbar scroll state, clipboard, file download, `appRevealFocus` (the `/azure?focus=` scroll), and the Radzen accessibility repairs (`appRepairRadzenA11y`). |
 | `app-boot.js` | Host-page boot: dismisses the loading splash, drives the nav progress bar, filters hot-reload console noise. |
 | `blazor-hooks.js` | Registers the enhanced-navigation callbacks. Must load **after** `blazor.web.js`, which defines `Blazor`. |
 | `command-palette.js` | Ctrl+K / Cmd+K overlay: navigation, "Open developer window", and a launcher — open / copy link / show uptime / repo / GitHub Actions for every app (from `/api/portfolio`, fetched on first open; only `http(s)` links). No Azure portal row: a portal deep link carries the subscription id every anonymous endpoint here masks. "Rescan Azure" appears when management actions are on. |
@@ -803,19 +803,19 @@ it and the PWA `manifest.json` were deleted 2026-11-07.
   Tracker state is in-memory: an app still down when this site restarts is re-alerted.
   Every sender is in the app; the GitHub Actions senders (Lighthouse drops in `screenshots.yml`,
   the Monday `weekly-digest.yml`) were dropped with those workflows on 2026-11-20.
-- **Two anonymous endpoints are rate-limited, globally.** `Host/RateLimits.cs`: `/api/signins`
-  (live Log Analytics) 30/min, `POST /api/diag/ai` (paid completion) 20/hour. Global windows,
+- **Paid endpoints are rate-limited, globally.** `Host/RateLimits.cs`: `/api/signins`
+  (live Log Analytics) 30/min, `RateLimits.AiRewrite` (the UNITE skill generator's paid completion) 20/hour. Global windows,
   not per-IP, on purpose — a hard cost ceiling IP rotation cannot beat, and no trust in
   `X-Forwarded-For`. Rejections are 429 + `Retry-After`. `ProductionBootTests` pins it.
 - **`/api/portfolio/badge/{id}.svg` is consumed from OUTSIDE this repo** — each app's GitHub
   README embeds it. It is the one endpoint whose caller is not the WASM client, which is why
   the "every endpoint needs a consumer" rule is satisfied by a README, not by a component.
   Built from the same `BuildApps` list as the cards plus `BuildUptime`, with none of
-  `GetPortfolio`'s side effects (no auto-rescan, no screenshot capture) — crawlers fetch it.
+  `GetPortfolio`'s side effects (no auto-rescan) — crawlers fetch it.
   It carries the clean streak ("up 12d · 99% 30d"): `UptimeRow.CleanDays`, OBSERVED days since
   the row's last down/degraded day — an unobserved day is not a clean one (it used to count
-  them, so every card claimed "30d+" off one day of data) — which `/api/portfolio` also puts on each card
-  (`PortfolioApp.CleanDays`, the flame chip in the row's app cell).
+  them, so every card claimed "30d+" off one day of data). The home page's flame chip that repeated
+  it was removed on 2026-12-12; `/azure` uptime and this badge carry it.
 - **Every scanned service carries its last deploy.** GitHub correlation now runs for all services,
   not only broken ones, and asks for the latest **push**-event run on the default branch (a
   scheduled workflow would otherwise read as a deploy every night). It becomes
@@ -872,21 +872,15 @@ it and the PWA `manifest.json` were deleted 2026-11-07.
   Development/Testing, otherwise opt-in), authenticated access, and `X-Management-Request: 1`.
   Cross-site forms cannot set that header, CORS is disabled, and any supplied Origin must match
   the host. `/api/config` reports controls available only to authenticated users.
-  The former `X-Management-Key` gate is no longer used. `/api/diag/ai` also requires sign-in.
+  The former `X-Management-Key` gate is no longer used.
   Restart resolves the site from the STORED report, never from the caller, so it can only touch
   a site the scan found; it starts a stopped site and restarts a running one. In Azure it also
   needs Website Contributor, which infra deliberately does not grant — it 403s cleanly there.
   Note a local Development run restarts the REAL site with your `az login`.
-- **The one submitting control is "Rewrite", and it validates with FluentValidation (2026-11-17).**
-  The app has no data-entry form; the only control that POSTs a body is the Rewrite button on
-  `/azure` (`AzureStatusNarrative` → `POST /api/diag/ai`). Its rules live in Shared
-  (`AiTriageAdHocRequestValidator`: a list, at most 50 items, none blank or over 500 chars — a
-  cost guard on an anonymous paid completion). The button validates before sending and shows the
-  first error inline beside itself (`role="alert"`, no browser dialogs); the endpoint runs the same
-  validator and answers `Results.ValidationProblem`. The button is disabled while the request is
-  in flight and the handler returns early on re-entry. The `/users` filter box also uses a Shared
-  validator, but it is a filter, not a form. Any future form follows the estate pattern
-  (PoTraffic's `FluentValidationValidator` bridge on a `RadzenTemplateForm`).
+- **Validation is FluentValidation, by type, in Shared.** The `/azure` "Rewrite" button and its
+  `POST /api/diag/ai` endpoint were removed on 2026-12-12 (a rescan writes a fresh narrative).
+  The `/users` filter box and the UNITE behaviour editor use Shared validators; any new form
+  follows the estate pattern (PoTraffic's `FluentValidationValidator` bridge on a `RadzenTemplateForm`).
 - **Build stamp.** Every page shows `vYYMMDD` as the estate's `.po-version`, fixed in the
   lower-right corner (lifted above the bottom nav at ≤768px by `--po-stamp-lift`). YYMMDD is the
   UTC date of the HEAD commit (UTC build date without git), computed by the `PoBuildStamp` target in
@@ -915,10 +909,9 @@ it and the PWA `manifest.json` were deleted 2026-11-07.
   2026-11-23 the probes and the four health checks (each registered with a 10 s timeout, failing
   as Degraded) run as ONE round in `DiagSnapshotCache` (Infrastructure `Diag/`), kept 60 s and served
   to both `/health` and `/api/diag` (`CheckedAt` = when the round ran), so an anonymous visitor or a
-  monitor cannot use either route to drive traffic: screenshot blob
-  container, ARM, Application Insights (a `print` query), the AI endpoint's free model list,
+  monitor cannot use either route to drive traffic: ARM, Application Insights (a `print` query), the AI endpoint's free model list,
   GitHub `/rate_limit`, NuGet, OSV, Azure retail prices, RDAP and ntfy `/v1/health`. Rows carry
-  fixed sentences only. Before that, four rows (AI, screenshots, ntfy, App Insights) only read
+  fixed sentences only. Before that, four rows (AI, screenshots — since removed, ntfy, App Insights) only read
   configuration and showed "Healthy" with 0 ms.
 - **An unmatched path gets the app, not JSON.** A browser that mistypes a URL, or follows a link
   to an app that was renamed, must land on the app's own chrome: shell, header, skip link, a way
@@ -1061,7 +1054,7 @@ served until the facts happen to change. It produces the
   (`BuildNarrativeFallback`), never a dead "unavailable" state. The per-scan paragraph is
   precomputed by `ReportRefreshRunner` and attached to the report before
   `AzureReportStore.SaveAsync`, so it round-trips through the existing storage paths;
-  `POST /api/diag/ai` serves only the on-demand "Rewrite this" button. Regeneration is skipped
+  A rescan is the only way to regenerate it. Regeneration is skipped
   (`Source: "cached"`) when the fact hash is unchanged. There is deliberately exactly **one** AI
   client — this replaced the Hugging Face `flan-t5-base` integration wholesale.
   **Auth order:** `StatusNarrator:ApiKey` → Entra ID via the shared `TokenCredential` → the app's
@@ -1194,7 +1187,7 @@ served until the facts happen to change. It produces the
   `TickDistance` — 30 day-labels on `/users` ran into each other and 90 were a solid grey band,
   through two attempts at thinning them from the markup. Give the axis `DateTime` values and a
   `FormatString`, and it thins its own ticks to the available width at every viewport with no
-  breakpoint. `SignInTrendPoint.Day` is a `DateTime` for exactly this reason.
+  breakpoint. (`/users` drew such a trend until 2026-12-12.)
 - **A page root that is `display: grid` needs `grid-template-columns: minmax(0, 1fr)`.** The
   default `auto` track is floored at the min-content width of its widest item, so one child with
   an intrinsic minimum — a `RadzenChart` with a legend — pushed `/users` to 441px inside a 390px
@@ -1238,13 +1231,8 @@ served until the facts happen to change. It produces the
 - **UI tests must cover both viewports.** `PortfolioUiTests` drives every test at mobile-portrait
   (390×844) and desktop-landscape (1440×1000) through the shared `Viewports` theory data. Visual
   parity is a hard rule, not a preference.
-- **Screenshots are no longer captured; the app shows the last ones.** `screenshots.yml` was the
-  only writer of the `app-screenshots` blob container (one PNG per host, plus PageSpeed scores) and
-  was dropped on 2026-11-20 by the owner's choice, together with the PageSpeed score chips it fed
-  (production never held a score: anonymous PageSpeed calls answered 429). `AppScreenshotStore`
-  still reads the stored PNGs, so cards show the last captured picture and the home page says the
-  pictures are no longer updated; a new app shows its placeholder. In-process capture (Playwright)
-  was removed on 2026-11-07 and must not come back: the F1 sandbox has no Chromium (an install once
-  filled the worker disk and broke every deploy, 2026-07-10), and it put a headless browser behind
-  an anonymous URL. Serving the blobs needs `AzureBlobStorage:Endpoint` in Azure, without which
-  `GetContainerAsync` returns null and stored images never appear.
+- **No app screenshots.** `screenshots.yml` (the only writer of the `app-screenshots` blob
+  container) was dropped on 2026-11-20, and the home page thumbnails, `/api/portfolio/screenshots`,
+  `AppScreenshotStore` and its `/diag` probe went on 2026-12-12. In-process capture (Playwright)
+  must not come back: the F1 sandbox has no Chromium (an install once filled the worker disk and
+  broke every deploy, 2026-07-10), and it put a headless browser behind an anonymous URL.

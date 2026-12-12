@@ -4,11 +4,21 @@
 
 export const PLAYGROUND_ZONES = Object.freeze([
   { id: "flat", label: "Flat Plaza", spawn: [0, 0, 0.02], yaw: 0, color: 0x3b82f6, desc: "Nominal flat ground" },
+  { id: "stands", label: "Gantry Stands", spawn: [0, -6.7, 0.0], yaw: -Math.PI / 2, color: 0xf59e0b, desc: "Row of mounted test stands" },
   { id: "bumpy", label: "Bumpy Hills", spawn: [11.0, 0, 0.14], yaw: Math.PI, color: 0xd97706, desc: "Rough undulating terrain" },
   { id: "ramps", label: "8°–12° Ramps", spawn: [-11.8, 0, 0.62], yaw: 0, color: 0x10b981, desc: "8° incline & 12° slope" },
   { id: "stairs", label: "Stairs & Curbs", spawn: [0, 12.2, 0.22], yaw: -Math.PI / 2, color: 0x8b5cf6, desc: "Progressive curb steps" },
   { id: "obstacles", label: "Obstacle Yard", spawn: [0, -10.5, 0.02], yaw: Math.PI / 2, color: 0xec4899, desc: "Pillars, hurdles & props" },
 ]);
+
+/** Adjacent row where all stand-only (gantry) behaviors line up side by side. */
+export const GANTRY_STAND_ROW = Object.freeze({
+  y: -6.7,
+  spacing: 1.35,
+  yaw: -Math.PI / 2,
+  padWidth: 18.6,
+  padDepth: 1.45,
+});
 
 /** Bumpy rough-terrain heightfield config (East zone, centered at x=12, y=0). */
 export const BUMPY_HFIELD = Object.freeze({
@@ -87,10 +97,11 @@ export const PLAYGROUND_PROPS = Object.freeze([
 
 /** Which named Playground zone contains MuJoCo (x, y). */
 export function zoneAt(x, y) {
-  if (x >= 6.0 && y >= -6.5 && y <= 6.5) return "Bumpy Hills";
+  if (y >= -7.45 && y <= -5.85 && x >= -10.5 && x <= 10.5) return "Gantry Stands";
+  if (x >= 6.0 && y >= -5.7 && y <= 6.5) return "Bumpy Hills";
   if (x <= -6.5 && y >= -5.0 && y <= 5.0) return "8°–12° Ramps";
   if (y >= 6.5 && x >= -5.5 && x <= 5.5) return "Stairs & Curbs";
-  if (y <= -6.5 && x >= -8.0 && x <= 8.0) return "Obstacle Yard";
+  if (y <= -7.5 && x >= -8.0 && x <= 8.0) return "Obstacle Yard";
   return "Flat Plaza";
 }
 

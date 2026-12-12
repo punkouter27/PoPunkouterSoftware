@@ -117,14 +117,6 @@ public sealed class AiTriageService
 
     // ─── Model call ──────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// The ad-hoc entry point behind <c>POST /api/diag/ai</c> ("Regenerate now"). Takes only
-    /// the attention-item list, so it produces a thinner paragraph than the scan-time path —
-    /// that path passes full <see cref="StatusFacts"/> via <see cref="SummarizeAsync(StatusFacts, CancellationToken)"/>.
-    /// </summary>
-    public Task<AiTriageResult> SummarizeAsync(AiTriageRequest req, CancellationToken ct) =>
-        SummarizeAsync(StatusFacts.FromAttentionItems(req.AttentionItems), ct);
-
     /// <summary>Generates the narrative from the full fact set. Never throws for an upstream failure.</summary>
     public Task<AiTriageResult> SummarizeAsync(StatusFacts facts, CancellationToken ct) =>
         CompleteAsync(SystemPrompt, facts.ToPrompt(), maxCompletionTokens: 900, deploymentOverride: null, imageDataUrl: null, ct: ct);

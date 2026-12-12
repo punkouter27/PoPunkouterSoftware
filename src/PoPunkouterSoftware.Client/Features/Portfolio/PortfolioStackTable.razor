@@ -2,36 +2,16 @@
 @using PoPunkouterSoftware.Shared
 @using Radzen
 
-@* The home page catalogue as a matrix: one row per app, one column per technical piece, so a
-   visitor reads across a row to see how one app is made and down a column to compare all of
-   them. It replaced a grid of screenshot cards (2026-11-03, owner's ask) that said what each
-   app was but never what it was built from.
+@* The home page catalogue as a matrix: one row per app, one column per technical piece — read
+   across to see how one app is made, down to compare them.
 
-   A column that is empty on every row of this table is not drawn — the RL games have no
-   backend, sign-in or delivery to list, and a column of dashes is noise, not information.
-   A column IDENTICAL on every row is not drawn either: it moves into the "Shared by all N"
-   strip above the table, so the grid shows only what differs (owner's ask, 2026-11-03).
-   It is worked out per table on every new response, so the day one app changes backend,
-   the Backend column comes back on its own. Only an IDENTICAL column moves: an "all but
-   one, named as the exception" rule was tried for Sign-in and removed the same day (owner's
-   call, 2026-11-03) — apps differ in sign-in, and some will drop login altogether, which a
-   footnote would hide. What a shared column hid per app — SignalR,
-   the Google Maps API — lives in the rightmost "Unique tech" column, which names the
-   libraries and APIs only that app uses (three.js, LibGit2Sharp, WebLLM…).
-
-   Cells are SHORT labels ("Table + Blob", "Azure OpenAI") so a column scans at a glance;
-   the full wording is sr-only text after it. No tooltips or ⓘ icons anywhere in this table
-   (owner's call, 2026-11-23, replacing the 2026-11-03 "a hint on everything" ask).
-
-   Above 640px it stays a real table: when the columns outgrow the card the card scrolls
-   sideways and the app column stays pinned (owner's call, 2026-11-03 — comparing down a
-   column was the point, and the 1200px stacking breakpoint took that away in any window
-   narrower than a desktop). The scroller is tabindex="0" + role="group", the uptime grid's
-   treatment, so a keyboard can scroll it. At 640px and below, and in any portrait window up
-   to 1024px (owner's ask, 2026-11-23), each row becomes a stacked block of label: value lines. Explicit table roles keep the semantics a `display: block`
-   table otherwise loses in some browsers.
-
-   ONE link per row: the app name, stretched over the row's app cell by `::after`. *@
+   - A column empty on every row is not drawn; one IDENTICAL on every row moves to the
+     "Shared by all N" strip, so the grid shows only what differs. Worked out per response.
+   - Cells are short labels; the fuller wording is sr-only text after them. No tooltips.
+   - Above 640px it is a real table that scrolls sideways with the app column pinned; at 640px
+     and below (and portrait up to 1024px) each row stacks as label: value lines. Explicit table
+     roles keep the semantics a `display: block` table loses.
+   - ONE link per row: the app name, stretched over the app cell by `::after`. *@
 <div class="app-card portfolio-stack">
     @if (_shared.Length > 0)
     {
@@ -63,29 +43,10 @@
             </tr>
         </thead>
         <tbody role="rowgroup">
-            @for (var i = 0; i < Apps.Count; i++)
+            @foreach (var app in Apps)
             {
-                var app = Apps[i];
-                var first = i == 0 && FirstIsLcp;
                 <tr @key="app.Id" role="row" class="portfolio-stack__row">
                     <th scope="row" role="rowheader" class="portfolio-stack__app">
-                        @* The grid is on this wrapper, not the <th>: a display:grid cell stops
-                           being a table cell, so it no longer stretches to the row's height and
-                           the pinned column's opaque background ended halfway down the row. *@
-                        <div class="portfolio-stack__app-grid">
-                        @* width/height are the box the CSS draws (16:10), not the phone-shaped
-                           source, so nothing shifts when the stylesheet arrives. The first row's
-                           image is the LCP element and loads eagerly; the rest are lazy. *@
-                        @* Only when a stored picture exists: nothing captures new ones since 2026-11-20, so an
-                           app without one gets no thumbnail column rather than an empty placeholder box. *@
-                        @if (!string.IsNullOrEmpty(app.ScreenshotUrl) && !_failedScreenshots.Contains(app.Id))
-                        {
-                            <div class="portfolio-stack__thumb" aria-hidden="true">
-                                <img src="@app.ScreenshotUrl" alt="" width="160" height="100"
-                                     loading="@(first ? "eager" : "lazy")" fetchpriority="@(first ? "high" : "auto")"
-                                     decoding="async" @onerror="() => _failedScreenshots.Add(app.Id)" />
-                            </div>
-                        }
                         <div class="portfolio-stack__id">
                             <h2 class="portfolio-stack__name">
                                 @if (string.IsNullOrWhiteSpace(app.Url))
@@ -97,31 +58,19 @@
                                     <a class="portfolio-stack__link" href="@app.Url" target="_blank" rel="noopener noreferrer">@app.Name</a>
                                 }
                             </h2>
-                            <div class="portfolio-stack__meta">
-                                @* Live status only when it is news — see the streak beside it. *@
-                                @if (app.Status is "unavailable" or "degraded")
-                                {
+                            @* Live status only when it is news. *@
+                            @if (app.Status is "unavailable" or "degraded")
+                            {
+                                <div class="portfolio-stack__meta">
                                     <RadzenBadge Text="@(app.Status == "unavailable" ? "Down" : "Degraded")" IsPill="true"
                                                  BadgeStyle="@(app.Status == "unavailable" ? BadgeStyle.Danger : BadgeStyle.Warning)" />
-                                }
-                                @if (app.CleanDays is > 0 and var days)
-                                {
-                                    <span class="portfolio-stack__streak">
-                                        <RadzenIcon Icon="local_fire_department" /><span aria-hidden="true">@(days >= 30 ? "30d+" : $"{days}d")</span>
-                                        <span class="app-sr-only">@(days >= 30 ? "No outage in 30 days" : $"{days} {(days == 1 ? "day" : "days")} without an outage")</span>
-                                    </span>
-                                }
-                            </div>
+                                </div>
+                            }
                         </div>
-                        </div>
-                        @* Below the picture, across the whole cell, never clamped: the space
-                           under the thumbnail was empty, and a two-line clamp beside it cut
-                           every description mid-sentence (owner's ask, 2026-11-03). *@
                         <p class="portfolio-stack__copy">@app.Description</p>
                         @if (app.SourceUrl is not null || app.PlayStoreUrl is not null)
                         {
-                            @* Above the name's stretched link (z-index in the CSS), or the
-                               whole-cell overlay would swallow these clicks. *@
+                            @* Above the name's stretched link (z-index in the CSS). *@
                             <p class="portfolio-stack__links">
                                 @if (app.SourceUrl is { } source)
                                 {
@@ -140,9 +89,7 @@
                         <td role="cell" data-label="@column.Label" class="@(value is null ? "is-empty" : null) @(column.Key is "ai" or "techstack" ? "is-wide" : null) @(column.Key is "extras" or "delivery" ? "is-wrap" : null)">
                             @if (column.Key == "ai" && app.Stack.AiServices.Count > 0)
                             {
-                                @* The AI column lists every model, grouped by where it runs:
-                                   Azure, Google, In-app. What each is for is sr-only text;
-                                   "optional" marks one wired in the code but off by default. *@
+                                @* Every model, grouped by where it runs; "optional" = wired in but off by default. *@
                                 <ul class="portfolio-stack__ai">
                                     @foreach (var group in app.Stack.AiServices.GroupBy(a => a.Cloud))
                                     {
@@ -163,10 +110,7 @@
                             }
                             else if (column.Key == "techstack")
                             {
-                                @* Everything technical in one cell, as labelled lines: Frontend /
-                                   Backend / Real-time / Data for a web app, Engine / Physics /
-                                   RL training / Data for a game. RL training keeps its link
-                                   to the training code. *@
+                                @* Labelled lines; RL training links to its training code. *@
                                 <dl class="portfolio-stack__tech">
                                     @foreach (var part in TechParts(app.Stack))
                                     {
@@ -225,12 +169,8 @@
     /// <summary>Plural noun used in the "Shared by all N …" strip, e.g. "web apps" or "RL games".</summary>
     [Parameter] public string GroupNoun { get; set; } = "apps";
 
-    /// <summary>True for the table holding the page's LCP image — its first row loads eagerly.</summary>
-    [Parameter] public bool FirstIsLcp { get; set; }
-
     /// <summary>Key is the property's camelCase JSON name, which is also its <see cref="AppStack.Details"/> key.
-    /// <paramref name="Pinned"/>: always a column, in both tables, even when every row agrees —
-    /// so the two tables open with the same four columns (owner's call, 2026-11-03).</summary>
+    /// <paramref name="Pinned"/>: always a column, even when every row agrees, so both tables open alike.</summary>
     private sealed record Column(string Key, string Label, Func<AppStack, string?> Value, bool Pinned = false);
 
     private sealed record TechPart(string Key, string Label, string Value);
@@ -310,8 +250,7 @@
         return new(column.Key, column.Label, column.Value(first)!, details is [{ } only] ? only : null);
     }
 
-    // ── Notes. No visible tooltips (owner's call, 2026-11-23). A value's note says only how
-    // THIS app uses it (its stack.details note) and is sr-only text after the value.
+    // ── Notes: a value's stack.details note, as sr-only text after it.
 
     private string CaptionText => string.Join(" ",
         new[] { "app" }.Concat(_columns.Select(c => c.Key))
@@ -354,7 +293,4 @@
             }
         </span>
     };
-
-    private readonly HashSet<string> _failedScreenshots = new(StringComparer.OrdinalIgnoreCase);
-
 }

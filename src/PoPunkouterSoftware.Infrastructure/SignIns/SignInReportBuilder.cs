@@ -10,15 +10,10 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class SignInReportBuilder
 {
-    /// <summary>Apps drawn as their own line on the trend chart. The rest fold into "Other".</summary>
-    private const int MaxTrendSeries = 6;
-
     /// <summary>Rows in the raw feed. The workbook's own cap.</summary>
     private const int MaxRecentEvents = 100;
 
     private const string UnknownApp = "(unknown app)";
-
-    private const string OtherSeries = "Other";
 
     /// <summary>
     /// The degraded shape: a report that says why it is empty. Every caller-visible failure
@@ -54,7 +49,6 @@ public static class SignInReportBuilder
             TotalApps = clean.Select(r => r.App).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
             People = people,
             Apps = BuildReach(clean),
-            Trend = BuildTrend(clean, now, windowDays),
             Recent = BuildRecent(clean),
         };
     }
@@ -192,55 +186,6 @@ public static class SignInReportBuilder
             .ThenByDescending(a => a.SignIns)
             .ThenBy(a => a.App, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
-    /// <summary>
-    /// A dense day grid shared by every series. Sparse points would let a chart join Monday
-    /// to Friday as one straight segment and draw three quiet days as a trend; the zeroes are
-    /// the signal. The busiest apps get their own line and the tail is summed into "Other", so
-    /// a fleet of eleven apps does not produce eleven indistinguishable lines.
-    /// </summary>
-    private static List<SignInTrendSeries> BuildTrend(
-        List<SignInRecord> records, DateTimeOffset now, int windowDays)
-    {
-        if (records.Count == 0)
-            return new List<SignInTrendSeries>();
-
-        var lastDay = now.UtcDateTime.Date;
-        var days = Enumerable.Range(0, windowDays)
-            .Select(i => lastDay.AddDays(i - (windowDays - 1)))
-            .ToList();
-
-        var named = records
-            .GroupBy(r => r.App, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(g => g.Count())
-            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.Key)
-            .Take(MaxTrendSeries)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var buckets = records
-            .GroupBy(r => (Series: named.Contains(r.App) ? r.App : OtherSeries, Day: r.Timestamp.Date))
-            .ToDictionary(g => g.Key, g => g.Count());
-
-        var seriesNames = buckets.Keys
-            .Select(k => k.Series)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(s => s == OtherSeries)                    // the catch-all sorts last
-            .ThenBy(s => s, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        return seriesNames
-            .Select(name => new SignInTrendSeries
-            {
-                App = name,
-                Points = days.Select(d => new SignInTrendPoint
-                {
-                    Day = d,
-                    SignIns = buckets.TryGetValue((name, d), out var n) ? n : 0,
-                }).ToList(),
-            })
-            .ToList();
-    }
 
     private static List<SignInEvent> BuildRecent(List<SignInRecord> records) =>
         records

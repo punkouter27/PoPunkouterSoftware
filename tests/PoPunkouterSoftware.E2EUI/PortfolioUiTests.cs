@@ -760,10 +760,8 @@ public class PortfolioUiTests : IAsyncLifetime
             addresses.Should().NotBeEmpty("the roster shows at least one address");
             addresses.Should().OnlyContain(a => a.Contains('*'), "every address on screen is masked");
 
-            // Open both disclosures: a RadzenChart that never paints reports no error and
-            // leaves an empty box, so the SVG has to be asserted rather than the container.
+            // The raw feed starts closed; open it before measuring the widest state.
             await page.EvaluateAsync("() => document.querySelectorAll('details.app-disclosure').forEach(d => d.open = true)");
-            await Assertions.Expect(page.Locator(".app-disclosure .rz-chart svg").First).ToBeVisibleAsync();
             await Assertions.Expect(page.Locator(".app-disclosure .app-table").First).ToBeVisibleAsync();
         }
 

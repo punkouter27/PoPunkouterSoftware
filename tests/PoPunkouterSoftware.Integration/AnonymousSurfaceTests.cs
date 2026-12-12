@@ -18,7 +18,6 @@ public class AnonymousSurfaceTests(ProductionApp app) : IClassFixture<Production
         "/api/diag/",
         "/api/portfolio/",
         "/api/portfolio/badge/{id}.svg",
-        "/api/portfolio/screenshots/{host}",
         "/api/visit",
         "/api/{**rest}",
         "/auth/error",

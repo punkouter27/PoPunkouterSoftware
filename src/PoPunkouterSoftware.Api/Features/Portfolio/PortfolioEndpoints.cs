@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -9,7 +8,7 @@ namespace PoPunkouterSoftware.Api;
 /// Serves a stable portfolio catalog decorated with live Azure inventory. The catalog
 /// remains visible during an outage; services never disappear merely because a probe fails.
 /// </summary>
-internal static partial class PortfolioEndpoints
+internal static class PortfolioEndpoints
 {
     internal static WebApplication MapPortfolioEndpoints(this WebApplication app)
     {
@@ -18,9 +17,6 @@ internal static partial class PortfolioEndpoints
         portfolio.MapGet("", GetPortfolio)
             .RequireRateLimiting(RateLimits.PublicRead)
             .WithName("GetPortfolio");
-
-        portfolio.MapGet("/screenshots/{host}", GetScreenshot)
-            .WithName("GetPortfolioScreenshot");
 
         // Consumer: the README of each app's GitHub repo, as
         // ![status](https://app-popunkoutersoftware2.azurewebsites.net/api/portfolio/badge/<id>.svg)
@@ -31,18 +27,14 @@ internal static partial class PortfolioEndpoints
     }
 
     internal static async Task<IResult> GetPortfolio(
-        IWebHostEnvironment env, IConfiguration config, AzureReportStore store, AppScreenshotStore screenshots,
-        UptimeSampleStore uptimeSamples, TimeProvider clock,
+        IWebHostEnvironment env, IConfiguration config, AzureReportStore store,
         ReportRefreshRunner refreshRunner, ILogger<Program> logger, CancellationToken ct)
     {
         var inventoryTask = LoadInventoryAsync(env, store, logger, ct);
         var metadataTask = LoadMetadataAsync(env, logger, ct);
-        var screenshotVersionsTask = screenshots.ListVersionsAsync(ct);
-        var uptimeTask = LoadUptimeAsync(store, uptimeSamples, clock, ct);
-        await Task.WhenAll(inventoryTask, metadataTask, screenshotVersionsTask, uptimeTask);
+        await Task.WhenAll(inventoryTask, metadataTask);
         var (report, services) = inventoryTask.Result;
         var metadata = metadataTask.Result;
-        var screenshotVersions = screenshotVersionsTask.Result;
 
         var stale = PortfolioFreshness.IsStale(report?.GeneratedAt, DateTime.UtcNow);
 
@@ -54,23 +46,13 @@ internal static partial class PortfolioEndpoints
             if (refreshRunner.TryStartAuto())
                 logger.LogInformation("Inventory is stale — background Azure rescan started");
         }
-        // The streak chip: days since each card's last bad day on the /azure uptime grid —
-        // the same row, so the card can never claim a streak the grid contradicts.
-        var apps = BuildApps(services, metadata, screenshotVersions,
-                StorageGroups(report), report?.PublicLinks)
-            .Select(a => a with { CleanDays = RowFor(uptimeTask.Result, a)?.CleanDays })
-            .ToList();
+        var apps = BuildApps(services, metadata, StorageGroups(report), report?.PublicLinks);
 
         return Results.Json(new PortfolioResponse
         {
             GeneratedAt = report?.GeneratedAt,
             Stale = stale,
             RefreshInProgress = refreshRunner.IsRunning,
-            // Stable for the lifetime of the server process; lets the client detect
-            // "this WASM bundle was built against inventory that is older than the API".
-            BuildId = (long)(System.Reflection.Assembly.GetEntryAssembly()?.Location is { } loc && File.Exists(loc)
-                ? new DateTimeOffset(File.GetLastWriteTimeUtc(loc)).ToUnixTimeSeconds()
-                : DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
             Apps = apps,
         });
     }
@@ -81,7 +63,6 @@ internal static partial class PortfolioEndpoints
     /// </summary>
     private static List<PortfolioApp> BuildApps(
         List<WebService> services, List<AppMeta> metadata,
-        IReadOnlyDictionary<string, long> screenshotVersions,
         IReadOnlySet<string>? storageGroups = null, IReadOnlyList<PublicLinkCheck>? publicLinks = null)
     {
         storageGroups ??= NoGroups;
@@ -111,7 +92,7 @@ internal static partial class PortfolioEndpoints
                 g =>
                 {
                     metaByName.TryGetValue(g.Key, out var meta);
-                    return ToPortfolioApp(meta, PickLiveService(g, meta), screenshotVersions, storageGroups, links);
+                    return ToPortfolioApp(meta, PickLiveService(g, meta), storageGroups, links);
                 },
                 StringComparer.OrdinalIgnoreCase);
 
@@ -123,7 +104,7 @@ internal static partial class PortfolioEndpoints
             // Catalog entries marked active are the stable showcase, visible even when
             // Azure inventory is stale or unavailable. Only added when no live service
             // already claimed the key — otherwise the live entry's status wins.
-            appsByName.TryAdd(key, ToPortfolioApp(meta, null, screenshotVersions, storageGroups, links));
+            appsByName.TryAdd(key, ToPortfolioApp(meta, null, storageGroups, links));
         }
 
         return appsByName.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -151,7 +132,7 @@ internal static partial class PortfolioEndpoints
     /// Status plus 30-day uptime as an SVG badge, for each app's README. Read-only and cheap:
     /// the stored report, the history summary rows and the pinger tallies — exactly what the
     /// /azure uptime grid is built from — and none of the side effects GetPortfolio has (no
-    /// auto-rescan, no screenshot capture), because a README is fetched by crawlers and CDNs
+    /// auto-rescan), because a README is fetched by crawlers and CDNs
     /// that must not be able to start work on this server.
     /// </summary>
     private static async Task<IResult> GetBadge(
@@ -161,7 +142,7 @@ internal static partial class PortfolioEndpoints
         var (_, services) = await LoadInventoryAsync(env, store, logger, ct);
         var metadata = await LoadMetadataAsync(env, logger, ct);
         var key = NameMatching.Normalize(id);
-        var app = BuildApps(services, metadata, EmptyVersions)
+        var app = BuildApps(services, metadata)
             .FirstOrDefault(a => NameMatching.Normalize(a.Id) == key || NameMatching.Normalize(a.Name) == key);
         if (app is null)
             return Results.NotFound();
@@ -207,28 +188,6 @@ internal static partial class PortfolioEndpoints
     private static UptimeRow? RowFor(UptimeHeatmap uptime, PortfolioApp app) =>
         uptime.Rows.FirstOrDefault(r => NameMatching.Normalize(r.Name) == NameMatching.Normalize(app.Name));
 
-    private static readonly IReadOnlyDictionary<string, long> EmptyVersions = new Dictionary<string, long>();
-
-    private static async Task<IResult> GetScreenshot(
-        string host, AppScreenshotStore screenshots, HttpContext http, CancellationToken ct)
-    {
-        if (!HostPattern().IsMatch(host))
-            return Results.BadRequest(new { error = "Invalid host." });
-
-        // Read-only: nothing writes these any more (the nightly capture was dropped on 2026-11-20). On-demand
-        // capture lived here until 2026-11-07 and launched a headless browser behind an anonymous URL.
-        var stream = await screenshots.OpenReadAsync(host, ct);
-        if (stream is null)
-            return Results.NotFound();
-
-        // The stored pictures no longer change; let browsers cache for an hour.
-        http.Response.Headers.CacheControl = "public, max-age=3600";
-        return Results.Stream(stream, "image/png");
-    }
-
-    [GeneratedRegex(@"^[a-z0-9][a-z0-9.-]{0,253}$", RegexOptions.IgnoreCase)]
-    private static partial Regex HostPattern();
-
     /// <summary>
     /// Active services from the latest Azure report — same predicate the Ops dashboard
     /// counts as Operational (HttpStatus == "active"). Falls back to the cached report
@@ -264,16 +223,13 @@ internal static partial class PortfolioEndpoints
     }
 
     private static PortfolioApp ToPortfolioApp(
-        AppMeta? meta, WebService? service, IReadOnlyDictionary<string, long> screenshotVersions,
+        AppMeta? meta, WebService? service,
         IReadOnlySet<string> storageGroups, IReadOnlyDictionary<string, PublicLinkCheck> links)
     {
         var name = meta?.Name ?? service?.FriendlyName ?? service?.Name ?? "Unnamed app";
         // The curated catalog URL wins over the scanned one: inventory can lag reality by
         // hours (or weeks), and a card must never send visitors to a decommissioned host.
         var url = !string.IsNullOrWhiteSpace(meta?.Url) ? meta.Url : service?.Url ?? "";
-        var host = AppScreenshotStore.HostOf(url);
-        long version = 0;
-        var hasScreenshot = host is not null && screenshotVersions.TryGetValue(host, out version);
         var status = service is null ? "not-monitored" :
             ServiceHealth.IsHealthy(service.HttpStatus) ? "healthy" : "unavailable";
 
@@ -286,7 +242,6 @@ internal static partial class PortfolioEndpoints
                 !string.IsNullOrWhiteSpace(service?.Description) ? service.Description : $"Open {name}.",
             Url = url,
             Status = status,
-            ScreenshotUrl = hasScreenshot ? $"/api/portfolio/screenshots/{host}?v={version}" : null,
             GithubRepo = string.IsNullOrWhiteSpace(meta?.GithubRepo) ? null : meta.GithubRepo,
             // Source: hidden only when the scan SAW the repo answer 404 (private). No check yet
             // (a fresh deploy, a failed request) still links — a public repo is the norm here.

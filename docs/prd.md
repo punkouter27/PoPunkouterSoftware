@@ -18,7 +18,7 @@ no clear moment where a behaviour goes from "still training" to "approved and sh
 
 **Solution.** PoPunkouterSoftware is the owner's home base, with two faces:
 
-- **Public front door.** Anyone can browse the owner's apps: what each one is, how it is built, screenshots and a link.
+- **Public front door.** Anyone can browse the owner's apps: what each one is, how it is built, and a link.
 - **Private home base** (owner only). Fleet management for the apps and Azure resources, plus the **behaviour
   workshop**: every UNITE behaviour is planned, trained in a sandbox, watched in 3D across slightly different
   environments, approved by the owner, versioned, and exported as a complete package into another UNITE app.
@@ -39,12 +39,11 @@ Priority: **P0** = MVP, **P1** = soon after, **P2** = later.
 
 ### Epic A — Public app showcase
 
-- **A1 (P0)** As a visitor, I want to browse all the owner's apps with a description, tech details and screenshots,
+- **A1 (P0)** As a visitor, I want to browse all the owner's apps with a description and tech details,
   so that I understand what each one does and how it is built.
-  - *AC:* every listed app shows name, one-line pitch, tech details, at least one screenshot (or a clear "no screenshot
-    yet"), and a live link when one exists.
+  - *AC:* every listed app shows name, one-line pitch, tech details, and a live link when one exists.
   - *AC:* nothing about behaviours, training, fleet health or costs is visible while signed out.
-- **A2 (P1)** As the owner, I want to refresh an app's screenshots on demand, so the showcase doesn't go stale.
+- **A2** Dropped 2026-12-12: the home page shows no screenshots.
 
 ### Epic B — Behaviour catalogue (owner)
 

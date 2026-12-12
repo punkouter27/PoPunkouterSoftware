@@ -192,8 +192,9 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
     // A behaviour's candidate carries its own URLs (served from its run); a store brain is fetched by hash.
     progress(`Loading brain ${brain.name}${brain.onnxUrl ? "" : " from the brain store"}…`);
     const sidecar = await fetchOk(brain.sidecarUrl ?? `${API}/brains/${brain.policySha256}/sidecar`);
-    if (sidecar.posture) posture = sidecar.posture;
     if (sidecar.skill) skill = sidecar.skill;
+    if (sidecar.posture) posture = sidecar.posture;
+    else if (POSTURE_COMMANDS[skill]) posture = skill.startsWith("supine_") ? "supine" : "gantry";
     // R46: a brain loads only under the contract major it was built for. Say so before the hash check, which would
     // refuse it anyway (every major changes physics_sha256) but cannot say why.
     const want = Number.isInteger(contract.contract_version) ? contract.contract_version : 1;

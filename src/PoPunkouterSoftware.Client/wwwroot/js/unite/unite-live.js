@@ -3,6 +3,7 @@
 import * as THREE from "../../lib/unite/three/three.module.min.js";
 import { OrbitControls } from "../../lib/unite/three/OrbitControls.js";
 import { GLTFLoader } from "../../lib/unite/three/GLTFLoader.js";
+import { buildGantryStand, buildSupineMat } from "./unite-gantry-stand.js";
 
 const API = "/api/global/unite";
 const players = new Map();
@@ -118,6 +119,23 @@ function buildScene(p, geoms, homeZ, posture = "standing") {
     p.objects.set(d.id, obj);
   }
   p.homeZ = homeZ || 0.8;
+  if (p.stand) {
+    world.remove(p.stand);
+    disposeObjectTree(p.stand);
+    p.stand = null;
+  }
+  if (p.mat) {
+    world.remove(p.mat);
+    disposeObjectTree(p.mat);
+    p.mat = null;
+  }
+  if (posture === "gantry") {
+    p.stand = buildGantryStand(THREE, p.homeZ);
+    world.add(p.stand);
+  } else if (posture === "supine") {
+    p.mat = buildSupineMat(THREE);
+    world.add(p.mat);
+  }
   if (posture === "supine") {
     p.camera.position.set(1.25, -1.65, 1.15);
     p.controls.target.set(0, 0, 0.16);
@@ -288,7 +306,7 @@ export function start(canvas, opts, dotnet) {
   const id = nextId++;
   const p = {
     id, canvas, renderer, scene, world, camera, controls, sun, worker,
-    floorMat: null, terrain: null, objects: new Map(), follow: new THREE.Vector3(),
+    floorMat: null, terrain: null, stand: null, mat: null, objects: new Map(), follow: new THREE.Vector3(),
     raf: 0, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
     skin: null, view: { skin: opts.view?.skin ?? true, physics: opts.view?.physics ?? false },
   };
@@ -443,6 +461,8 @@ export function dispose(id) {
   for (const obj of p.objects.values()) disposeObjectTree(obj, p.floorMat);
   p.objects.clear();
   if (p.terrain) disposeObjectTree(p.terrain.mesh);
+  if (p.stand) disposeObjectTree(p.stand);
+  if (p.mat) disposeObjectTree(p.mat);
   if (p.skin) disposeObjectTree(p.skin.root);
   if (p.floorMat) disposeMaterial(p.floorMat);
   p.controls.dispose();

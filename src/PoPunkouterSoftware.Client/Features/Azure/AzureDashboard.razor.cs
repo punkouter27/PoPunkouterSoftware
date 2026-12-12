@@ -4,8 +4,6 @@ using Microsoft.JSInterop;
 using PoPunkouterSoftware.Client;
 using PoPunkouterSoftware.Shared;
 using Radzen;
-using Radzen.Blazor;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace PoPunkouterSoftware.Client;
@@ -31,41 +29,24 @@ public partial class AzureDashboard
     private SignInReport? _signIns;
     private bool _signInsRequested;
 
-    // ── Status narrative (see AzureStatusNarrative.razor) ───────────────────────
-    // The persisted per-scan summary comes from whichever of the two read contracts is
-    // freshest in view: the full report once advanced diagnostics has been opened, otherwise
-    // the compact first-paint summary — both project the identical AzureReport.AiSummary
-    // field, so this never disagrees with what the server most recently computed.
+    // The full report's summary once Advanced diagnostics has loaded it, else first paint's; both are AzureReport.AiSummary.
     private AiSummaryResult? CurrentAiSummary => report?.AiSummary ?? _summary?.AiSummary;
 
-    // ── Memoized analysis model ────────────────────────────────────────────────
-    // These were previously expression-bodied properties that re-ran the full
-    // GroupBy/median/sort pipeline on EVERY property access — and the markup reads
-    // them several times per render, with a render per SignalR progress tick. On the
-    // single WASM thread that meant ~10 full model rebuilds per progress update.
-    // They are now computed exactly once per report load (RebuildDerivedState) and
-    // once per filter change (ApplyResourceFilter).
-    private List<ConsolidatedService> _consolidatedServices = new();
+    // Built once per report load and per filter change, never per render (SignalR ticks render often).
     private List<PriorityQueueItem> _priorityQueue = new();
     private List<ResourceExplorerItem> _resourceExplorerItems = new();
     private List<ResourceExplorerItem> _filteredResourceExplorerItems = new();
 
-    private List<PriorityQueueItem> PriorityQueue => _priorityQueue;
-    private List<ResourceExplorerItem> ResourceExplorerItems => _resourceExplorerItems;
-    private List<ResourceExplorerItem> FilteredResourceExplorerItems => _filteredResourceExplorerItems;
-
-    // Opens on the flagged rows only: "All" was 58 rows of storage accounts, plans and
-    // healthy sites around a handful worth reading. Per-concern chips went with it — the
-    // Concern column already names each row's reason, and the flagged list is short.
+    // Opens on the flagged rows only; "All" is mostly healthy storage, plans and sites.
     private const string FlaggedView = "Needs a look";
     private static readonly string[] ResourceViews = [FlaggedView, "All"];
     private string _resourceView = FlaggedView;
 
     private void RebuildDerivedState()
     {
-        _consolidatedServices = DashboardDerivations.BuildConsolidatedServices(report);
-        _priorityQueue = DashboardDerivations.BuildPriorityQueue(report, _consolidatedServices, safeToRemove);
-        _resourceExplorerItems = DashboardDerivations.BuildResourceExplorerItems(report, _consolidatedServices, safeToRemove);
+        var services = DashboardDerivations.BuildConsolidatedServices(report);
+        _priorityQueue = DashboardDerivations.BuildPriorityQueue(report, services, safeToRemove);
+        _resourceExplorerItems = DashboardDerivations.BuildResourceExplorerItems(report, services, safeToRemove);
         ApplyResourceFilter();
     }
 
@@ -82,8 +63,7 @@ public partial class AzureDashboard
 
     private bool _refreshing;
 
-    // The live progress strip, addressed directly so a hub tick does not re-render the page.
-    // See AzureRefreshProgress.razor and the RefreshProgress handler in EnsureHubConnectedAsync.
+    // The progress strip, updated directly so a hub tick does not re-render the page.
     private AzureRefreshProgress? _progressUi;
 
     private int _progressPercent;
@@ -94,25 +74,8 @@ public partial class AzureDashboard
     private CancellationTokenSource? _refreshCts;
     private const int RefreshTimeoutSeconds = 120;
 
-    // Whether the server allows management actions (POST /refresh etc.). In Production the
-    // ManagementActionFilter rejects them with 403 unless explicitly enabled — showing an
-    // active Refresh button that can only ever fail is a lie, so it is hidden instead.
+    // Production rejects management actions (403) unless enabled; the Rescan button hides rather than fail.
     private bool _managementActionsEnabled = true;
-
-    private async Task DownloadReportAsync()
-    {
-        if (report is null)
-            await LoadReportAsync();
-        if (report is null)
-            return;
-
-        var json = JsonSerializer.Serialize(report, AppJsonContext.Default.AzureReport);
-        var timestamp = (report.GeneratedAt ?? DateTime.UtcNow).ToString("yyyy-MM-dd_HHmm", System.Globalization.CultureInfo.InvariantCulture);
-        var filename = $"azure-report-{timestamp}.json";
-
-        if (!await SafeJsInterop.TryInvokeVoidAsync(JS, "downloadTextFile", filename, json, "application/json"))
-            Notifications.Notify(NotificationSeverity.Error, "Download failed", "The browser blocked the report download.");
-    }
 
     private Task CopyText(string text) =>
         Clipboard.CopyAndNotifyAsync(text, "Azure CLI command copied to the clipboard.",
@@ -136,10 +99,7 @@ public partial class AzureDashboard
         }
     }
 
-    // ── Deep link: /azure?focus=<service> ──────────────────────────────────────
-    // What an outage notification links to (ServicePingerService.NotifyTransitionsAsync): the
-    // named service's uptime row is highlighted and scrolled into view once, on the first
-    // render that has a summary to show it in.
+    // /azure?focus=<service>, the outage notification's link: highlight and scroll to that uptime row once.
     [SupplyParameterFromQuery] public string? Focus { get; set; }
     private bool _focusRevealed;
 
@@ -193,12 +153,7 @@ public partial class AzureDashboard
         }
         catch (Exception ex)
         {
-            // _summary is deliberately LEFT ALONE. This method runs on every rescan, so
-            // nulling it meant one failed post-scan reload deleted the hero, all six panes and
-            // the open advanced tree and replaced them with a banner — throwing away data still
-            // held in memory. A reload that fails is a stale dashboard, not an empty one; the
-            // markup renders the banner above whatever is still there. Same rule Index.razor
-            // already follows for the catalog.
+            // _summary is left alone: a failed reload is a stale dashboard, not an empty one.
             _loadError = FriendlyError.Describe(ex);
             Console.Error.WriteLine($"Azure summary load error: {ex}");
         }
@@ -262,10 +217,7 @@ public partial class AzureDashboard
         }
         catch (Exception ex)
         {
-            // The previously loaded report, its derived queue and its explorer rows are left
-            // in place for the same reason LoadSummaryAsync leaves _summary alone: this runs
-            // again after every rescan, and a failed reload that wipes the tree the visitor was
-            // reading is strictly worse than one that leaves it standing under a banner.
+            // The previous report and its derived lists stay, as in LoadSummaryAsync.
             _advancedError = FriendlyError.Describe(ex);
             Console.Error.WriteLine($"Azure dashboard load error: {ex}");
         }
@@ -287,8 +239,6 @@ public partial class AzureDashboard
         _userCancelled = false;
         _progressPercent = 0;
         _progressStep = start ? "Starting…" : "Scan already running…";
-        // Keep the previous report in view during the scan — do not null it here.
-        // The report will be replaced once the scan completes and LoadReportAsync is called again.
         _refreshCts = new CancellationTokenSource(TimeSpan.FromSeconds(RefreshTimeoutSeconds));
         StateHasChanged();
 
@@ -301,9 +251,7 @@ public partial class AzureDashboard
             using var resp = start ? await Api.StartRefreshAsync() : null;
             if (resp is { IsSuccessStatusCode: false } && resp.StatusCode != System.Net.HttpStatusCode.Conflict)
             {
-                // 403 (management actions disabled), 401 (bad key), 5xx — previously only 409
-                // was handled, so these fell into the polling loop and were misreported as a
-                // 120-second "timeout" every single time.
+                // 403/401/5xx: report the rejection now rather than poll into a timeout.
                 var detail = await ProblemDetailsParser.TryReadDetailAsync(resp);
                 Notifications.Notify(NotificationSeverity.Error, "Refresh rejected",
                     detail ?? $"The server rejected the refresh request ({(int)resp.StatusCode}).");
@@ -321,12 +269,7 @@ public partial class AzureDashboard
                 await WaitForRefreshCompletionAsync(_refreshCts!.Token, delayMs: 1500);
             }
 
-            // The user-cancelled race: when Cancel lands between the wait's last poll and
-            // the next yield, the wait exits cleanly (no OperationCanceledException) and the
-            // original code fell into LoadSummaryAsync, overwriting `_summary` with the new
-            // report the scan wrote after the user said "stop". _userCancelled is set by
-            // CancelRefreshAsync and is NOT reset by the wait, so checking it here honours
-            // the user's intent regardless of which path the wait took to get out.
+            // Cancel can land after the wait's last poll, so the wait exits cleanly; honour it here too.
             if (!_userCancelled)
             {
                 await LoadSummaryAsync();
@@ -344,13 +287,11 @@ public partial class AzureDashboard
         }
         catch (OperationCanceledException) when (_userCancelled)
         {
-            // The user clicked Cancel — the cancellation toast was already shown; a second,
-            // contradictory "Timeout" toast here would tell them it timed out instead.
+            // Cancelled by the user: that toast was already shown.
         }
         catch (OperationCanceledException)
         {
-            // Client-side timeout. The server scan would otherwise keep running (and keep the
-            // refresh lock) for up to 10 minutes — tell it to stop instead of walking away.
+            // Client-side timeout: stop the server scan too, or it holds the refresh lock for minutes.
             try
             { (await Api.CancelRefreshAsync()).Dispose(); }
             catch { }
@@ -420,9 +361,7 @@ public partial class AzureDashboard
             return;
         if (_hub is not null)
         { await _hub.DisposeAsync(); }
-        // Navigating away during a Rescan disposes the page while RunRefreshAsync is still
-        // awaiting; without this check it built a fresh connection after DisposeAsync had
-        // already run, and nothing would ever dispose that one.
+        // The page may have been disposed while awaiting; a connection built now would leak.
         if (_disposed)
             return;
 
@@ -431,8 +370,7 @@ public partial class AzureDashboard
             .WithAutomaticReconnect()
             .Build();
 
-        // Bind the hub payload straight to a JsonElement — no reflection-based
-        // re-serialise round-trip, which keeps this trim-safe.
+        // JsonElement payload: no reflection round-trip, so it stays trim-safe.
         _hub.On<JsonElement>("RefreshProgress", root =>
         {
             var wasRefreshing = _refreshing;
@@ -453,19 +391,8 @@ public partial class AzureDashboard
             }
             catch { }
 
-            // Route the tick to the progress strip ALONE.
-            //
-            // This used to be a bare InvokeAsync(StateHasChanged) on the page. A scan emits
-            // roughly twenty of these over thirty seconds, and each one re-rendered the hero,
-            // four sparklines, both metric panels, the 30-day uptime grid and — whenever
-            // Advanced diagnostics was open — the whole priority queue and the virtualized
-            // resource explorer, on the single WASM thread, to move one bar. None of that
-            // markup depends on a percentage.
-            //
-            // The page still renders on the transition that ENDS the scan (`done`), because
-            // that is when _refreshing flips and the strip has to come out of the tree; and it
-            // still renders if the strip has not been assigned yet, which is the window
-            // between _refreshing going true and its first render completing.
+            // Ticks update the progress strip alone; the page renders only when the scan ends
+            // (the strip leaves the tree) or before the strip has rendered once.
             var terminal = wasRefreshing && !_refreshing;
             InvokeAsync(() =>
             {

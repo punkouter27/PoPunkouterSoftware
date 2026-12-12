@@ -99,9 +99,6 @@ internal sealed class ExternalServiceProbes(
 
     private Spec[] Specs() =>
     [
-        new("screenshots", "data", "Screenshot storage",
-            "Blob container holding each app card's last captured screenshot (no longer updated since 2026-11-20).",
-            ProbeScreenshotsAsync),
         new("uniteBrains", "data", "UNITE brain store",
             "Private blob container holding published UNITE .onnx brains and sidecars for the live player.",
             ProbeUniteBrainsAsync),
@@ -155,24 +152,6 @@ internal sealed class ExternalServiceProbes(
                 ? "Off — no GCP service account is set on this server, so cloud training runs are disabled."
                 : null),
     ];
-
-    private async Task<Verdict> ProbeScreenshotsAsync(CancellationToken ct)
-    {
-        var connectionString = config["AzureTableStorage:ConnectionString"];
-        var endpoint = config["AzureBlobStorage:Endpoint"];
-        BlobServiceClient service;
-        if (!string.IsNullOrWhiteSpace(connectionString) && !TableClientProvider.IsLocalEmulator(connectionString))
-            service = new BlobServiceClient(connectionString);
-        else if (Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && !TableClientProvider.IsLocalEmulator(endpoint))
-            service = new BlobServiceClient(uri, credential);
-        else
-            return NotSetUp("app cards show placeholders.");
-
-        var exists = await service.GetBlobContainerClient("app-screenshots").ExistsAsync(ct);
-        return exists.Value
-            ? Ok("Working — the app read from it just now.")
-            : Bad("Reachable, but the screenshot container is missing — app cards show placeholders.");
-    }
 
     private async Task<Verdict> ProbeUniteBrainsAsync(CancellationToken ct)
     {

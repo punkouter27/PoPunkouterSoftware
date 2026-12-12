@@ -5,7 +5,9 @@
 
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
 import * as ort from "../../lib/unite/ort/ort.wasm.min.mjs";
-import { UniteSim, POSTURE_COMMANDS, stripMissingVisualMeshes } from "./unite-sim.js";
+import {
+  UniteSim, POSTURE_COMMANDS, GANTRY_BODY, sceneWithGantry, stripMissingVisualMeshes,
+} from "./unite-sim.js";
 import {
   BUMPY_HFIELD, PLAYGROUND_BOXES, PLAYGROUND_PROPS,
   buildBumpyHeights, groundHeightAt, injectPlaygroundIntoSceneXml, zoneAt,
@@ -31,6 +33,9 @@ let msgQueue = Promise.resolve();
 // Spawn & live environment state
 let spawnPos = [0, 0, 0.02];
 let spawnYaw = 0;
+let stayInFlatPlaza = false;
+let standPose = null; // { x, y, groundZ, anchorZ, yaw } when mounted on a gantry stand
+let matPose = null; // { x, y, groundZ, yaw } when lying on a supine floor mat
 let envState = {
   gravityScale: 1.0,
   friction: 1.0,
@@ -104,12 +109,22 @@ function bodyNames(model) {
     const start = model.name_bodyadr[b];
     let end = start;
     while (end < raw.length && raw[end] !== 0) end++;
-    out[b] = dec.decode(raw.subarray(start, end));
+    const name = dec.decode(raw.subarray(start, end));
+    out[b] = name === GANTRY_BODY ? "" : name;
   }
   return out;
 }
 
-function loadPlaygroundModel(mj, cid, files) {
+function findRootBody(contract, files) {
+  if (contract?.morphology?.root_body) return contract.morphology.root_body;
+  const raw = files["creature.xml"] ?? files["scene.xml"];
+  if (!raw) return null;
+  const xml = typeof raw === "string" ? raw : new TextDecoder().decode(raw);
+  const m = xml.match(/<worldbody\b[^>]*>[\s\S]*?<body\b[^>]*\bname=["']([^"']+)["']/);
+  return m ? m[1] : null;
+}
+
+function loadPlaygroundModel(mj, cid, files, modelPosture = "standing", rootBody = null) {
   const root = `/pg/${cid}`;
   const fs = mj.FS;
   const mkdirs = (dir) => {
@@ -132,7 +147,11 @@ function loadPlaygroundModel(mj, cid, files) {
   const sceneRaw = typeof files["scene.xml"] === "string"
     ? files["scene.xml"]
     : new TextDecoder().decode(files["scene.xml"]);
-  const patched = injectPlaygroundIntoSceneXml(sceneRaw);
+  let patched = injectPlaygroundIntoSceneXml(sceneRaw);
+  if (modelPosture === "gantry") {
+    if (!rootBody) throw new Error("gantry posture: could not find root body name in creature.xml");
+    patched = sceneWithGantry(patched, rootBody);
+  }
   const patchedPath = `${root}/__pg_scene.xml`;
   fs.writeFile(patchedPath, patched);
   const model = mj.MjModel.from_xml_path(patchedPath);
@@ -202,20 +221,53 @@ function placeAtSpawn(pos, yaw) {
   if (!sim) return;
   spawnPos = pos.slice();
   spawnYaw = yaw;
+  stayInFlatPlaza = sim.posture === "standing" && Math.hypot(pos[0], pos[1]) < 5.0;
   sim.reset();
   const d = sim.data;
   const gz = groundHeightAt(pos[0], pos[1]);
-  const baseZ = Math.max(pos[2], gz) + (sim.homeZ > 0.05 ? sim.homeZ : 0.08);
+  const isGantry = sim.posture === "gantry";
+  const baseZ = isGantry
+    ? gz + (sim.homeZ > 0.05 ? sim.homeZ : 0.91)
+    : Math.max(pos[2], gz) + (sim.homeZ > 0.05 ? sim.homeZ : 0.08);
   if (sim.model.nq >= 7) {
     d.qpos[0] = pos[0];
     d.qpos[1] = pos[1];
-    d.qpos[2] = baseZ;
-    const half = yaw * 0.5;
-    d.qpos[3] = Math.cos(half);
-    d.qpos[4] = 0;
-    d.qpos[5] = 0;
-    d.qpos[6] = Math.sin(half);
+    if (sim.posture === "supine") {
+      d.qpos[2] += gz;
+      const half = yaw * 0.5;
+      const cw = Math.cos(half), cz = Math.sin(half);
+      const w = d.qpos[3], x = d.qpos[4], y = d.qpos[5], z = d.qpos[6];
+      d.qpos[3] = cw * w - cz * z;
+      d.qpos[4] = cw * x - cz * y;
+      d.qpos[5] = cw * y + cz * x;
+      d.qpos[6] = cw * z + cz * w;
+    } else {
+      d.qpos[2] = baseZ;
+      const half = yaw * 0.5;
+      d.qpos[3] = Math.cos(half);
+      d.qpos[4] = 0;
+      d.qpos[5] = 0;
+      d.qpos[6] = Math.sin(half);
+    }
     for (let i = 0; i < Math.min(6, sim.model.nv); i++) d.qvel[i] = 0;
+  }
+  if (isGantry && sim.gantryMocap >= 0 && sim.model.nq >= 7) {
+    const m3 = sim.gantryMocap * 3, m4 = sim.gantryMocap * 4;
+    d.mocap_pos[m3] = d.qpos[0];
+    d.mocap_pos[m3 + 1] = d.qpos[1];
+    d.mocap_pos[m3 + 2] = d.qpos[2];
+    d.mocap_quat[m4] = d.qpos[3];
+    d.mocap_quat[m4 + 1] = d.qpos[4];
+    d.mocap_quat[m4 + 2] = d.qpos[5];
+    d.mocap_quat[m4 + 3] = d.qpos[6];
+    standPose = { x: d.qpos[0], y: d.qpos[1], groundZ: gz, anchorZ: d.qpos[2], yaw };
+  } else {
+    standPose = null;
+  }
+  if (sim.posture === "supine" && sim.model.nq >= 7) {
+    matPose = { x: d.qpos[0], y: d.qpos[1], groundZ: gz, yaw };
+  } else {
+    matPose = null;
   }
   parkAllProps();
   mujoco.mj_forward(sim.model, sim.data);
@@ -289,15 +341,19 @@ function updateArenaSteering() {
   const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0;
   const distFromCenter = Math.hypot(rx, ry);
   const baseCmd = defaultCommandFor(skill);
-  if (distFromCenter > 15.5) {
-    // Gently steer back toward the center of the playground so agents never wander off the map
+  const turnRadius = stayInFlatPlaza ? 2.5 : 15.5;
+  if (distFromCenter > turnRadius) {
+    // Gently steer back toward the center so Flat Plaza walkers patrol inside the blue ring
+    // (avoiding the 4 cm stair lip) and free-roam walkers never wander off the map.
     const w = d.qpos[3] ?? 1, x = d.qpos[4] ?? 0, y = d.qpos[5] ?? 0, z = d.qpos[6] ?? 0;
     const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
     const desired = Math.atan2(-ry, -rx);
     let err = desired - yaw;
     while (err > Math.PI) err -= 2 * Math.PI;
     while (err < -Math.PI) err += 2 * Math.PI;
-    sim.setCommand(baseCmd[0], 0, Math.max(-0.7, Math.min(0.7, err * 0.9)));
+    const wz = Math.max(-0.5, Math.min(0.5, err * 0.85));
+    const vx = Math.abs(err) > 1.2 ? baseCmd[0] * 0.65 : baseCmd[0];
+    sim.setCommand(vx, 0, wz);
   } else {
     sim.setCommand(baseCmd[0], baseCmd[1], baseCmd[2]);
   }
@@ -323,6 +379,9 @@ function emitFrame() {
     agentId,
     time: sim.time,
     fellAtStep: sim.fellAtStep,
+    posture,
+    stand: standPose,
+    mat: matPose,
     rootPos: [rx, ry, rz],
     speed: Math.hypot(vx, vy),
     zone: zoneAt(rx, ry),
@@ -342,7 +401,7 @@ async function tick() {
     let stepped = false;
     while (budget >= sim.controlDt) {
       updateArenaSteering();
-      if (envState.windMps > 0.05 && sim.time >= nextGustTime) {
+      if (posture === "standing" && envState.windMps > 0.05 && sim.time >= nextGustTime) {
         const ang = (sim.time * 1.7) % (Math.PI * 2);
         sim.push(Math.cos(ang) * envState.windMps, Math.sin(ang) * envState.windMps);
         nextGustTime = sim.time + 4.2;
@@ -386,8 +445,15 @@ async function init(msg) {
   const runtime = await import(`${modelBase}/${msg.model.runtimeFile}`);
   const brainBase = `${API}/brains/${encodeURIComponent(msg.brain.name)}`;
   const sidecar = await fetchOk(`${brainBase}/sidecar`);
-  if (sidecar.posture) posture = sidecar.posture;
+  posture = "standing";
+  standPose = null;
+  matPose = null;
   if (sidecar.skill) skill = sidecar.skill;
+  if (sidecar.posture) {
+    posture = sidecar.posture;
+  } else if (POSTURE_COMMANDS[skill]) {
+    posture = skill.startsWith("supine_") ? "supine" : "gantry";
+  }
 
   const onnx = await fetchOk(`${brainBase}/onnx`, "bytes");
   ort.env.wasm.numThreads = 1;
@@ -404,11 +470,12 @@ async function init(msg) {
     (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
 
   sim?.dispose();
-  const model = loadPlaygroundModel(mujoco, creatureId, files);
+  const rootBody = findRootBody(contract, files);
+  const model = loadPlaygroundModel(mujoco, creatureId, files, posture, rootBody);
   const initialCmd = defaultCommandFor(skill);
   sim = new UniteSim({
     mujoco, model, contract, runtime, policy,
-    posture: posture === "gantry" ? "standing" : posture, // Free-roam in playground
+    posture,
     command: initialCmd,
     termination: msg.model.termination,
   });
@@ -422,6 +489,9 @@ async function init(msg) {
     creatureId,
     brainName: msg.brain.name,
     skill,
+    posture,
+    stand: standPose,
+    mat: matPose,
     geoms: describeCreatureGeoms(model),
     bodies: bodyNames(model),
     controlDt: sim.controlDt,
@@ -473,7 +543,7 @@ async function handleMessage(msg) {
       emitFrame();
       break;
     case "push":
-      if (!sim) break;
+      if (!sim || posture === "gantry") break;
       sim.push(msg.vx ?? 0.8, msg.vy ?? 0);
       break;
     case "env":

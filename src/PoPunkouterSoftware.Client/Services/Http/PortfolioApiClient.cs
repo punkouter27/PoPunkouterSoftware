@@ -80,23 +80,6 @@ public sealed partial class PortfolioApiClient
     public Task<HttpResponseMessage> RestartSiteAsync(string name, CancellationToken ct = default) =>
         _http.PostAsync($"/api/diag/restart/{Uri.EscapeDataString(name)}", content: null, ct);
 
-    public async Task<AiTriageAdHocResponse> RewriteAiSummaryAsync(IReadOnlyList<string> attentionItems, CancellationToken ct = default)
-    {
-        var payload = JsonSerializer.Serialize(
-            new AiTriageAdHocRequest(attentionItems),
-            AppJsonContext.Default.AiTriageAdHocRequest);
-        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync("/api/diag/ai", content, ct);
-        if (!resp.IsSuccessStatusCode)
-        {
-            var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct);
-            throw new HttpRequestException(detail ?? $"Rewrite failed ({(int)resp.StatusCode}).");
-        }
-
-        return await resp.Content.ReadFromJsonAsync(AppJsonContext.Default.AiTriageAdHocResponse, ct)
-            ?? new AiTriageAdHocResponse(false, null);
-    }
-
     private static async Task<TrainActionResponse> ReadTrainingResponseAsync(
         HttpResponseMessage resp, string kind, CancellationToken ct)
     {

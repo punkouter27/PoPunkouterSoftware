@@ -32,7 +32,6 @@ builder.Services.AddScoped<UniteAutopilot>();
 // constructor and /users rendered nothing in production ("NoConstructorMatch"). A generic registration
 // tells the trimmer to keep the constructor.
 builder.Services.AddScoped<IValidator<SignInSearchFilter>, SignInSearchFilterValidator>();
-builder.Services.AddScoped<IValidator<AiTriageAdHocRequest>, AiTriageAdHocRequestValidator>();
 builder.Services.AddScoped<IValidator<UniteBehaviourEditRequest>, UniteBehaviourEditRequestValidator>();
 
 // ─── Radzen UI services ───────────────────────────────────────────────────────

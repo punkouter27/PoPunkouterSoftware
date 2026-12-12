@@ -42,9 +42,6 @@ public sealed record SignInReport
     /// <summary>Widest reach first.</summary>
     public List<SignInAppReach> Apps { get; init; } = new();
 
-    /// <summary>One series per app over a dense day grid — see <see cref="SignInTrendSeries"/>.</summary>
-    public List<SignInTrendSeries> Trend { get; init; } = new();
-
     /// <summary>Newest first, capped at 100.</summary>
     public List<SignInEvent> Recent { get; init; } = new();
 
@@ -104,32 +101,6 @@ public sealed record SignInAppReach
 
     /// <summary><see cref="Cost30Days"/> ÷ <see cref="People"/>.</summary>
     public double? CostPerPerson { get; init; }
-}
-
-/// <summary>One app's daily sign-in count over the window.</summary>
-/// <remarks>
-/// The points are a DENSE grid — every day in the window is present, zeroes included — so
-/// every series shares one category axis and a quiet week reads as a flat line rather than
-/// as a gap the chart silently closes up.
-/// </remarks>
-public sealed record SignInTrendSeries
-{
-    public string App { get; init; } = "";
-
-    public List<SignInTrendPoint> Points { get; init; } = new();
-}
-
-public sealed record SignInTrendPoint
-{
-    /// <summary>
-    /// The day itself, UTC midnight — a date, not a pre-formatted label. A chart given string
-    /// categories draws a tick per category and honours neither <c>Step</c> nor
-    /// <c>TickDistance</c>, so 30 day-labels (let alone 90) collapsed into an unreadable
-    /// smear. Handed a date, the axis thins its own ticks and formats them itself.
-    /// </summary>
-    public DateTime Day { get; init; }
-
-    public int SignIns { get; init; }
 }
 
 /// <summary>A single sign-in, for the raw reverse-chronological feed.</summary>

@@ -23,13 +23,6 @@ public record PortfolioApp
     public string Description { get; init; } = "";
     public string Url { get; init; } = "";
     public string Status { get; init; } = "unknown";
-    /// <summary>API path of the last captured home-page screenshot (no longer updated); null when none exists.</summary>
-    public string? ScreenshotUrl { get; init; }
-    /// <summary>
-    /// Observed days since this app's last down or degraded day on the 30-day uptime grid; 30
-    /// means every day of the window was seen and clean. Null when the app was never observed — no streak to claim.
-    /// </summary>
-    public int? CleanDays { get; init; }
     /// <summary>"owner/repo" from the catalog — the Ctrl+K palette's repo and Actions links. Null when the catalog names none.</summary>
     public string? GithubRepo { get; init; }
     /// <summary>github.com link to the app's source; null when the catalog names no repo or the

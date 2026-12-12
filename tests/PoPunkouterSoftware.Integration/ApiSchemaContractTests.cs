@@ -23,7 +23,7 @@ public class ApiSchemaContractTests
 
     private static readonly string[] HealthProperties = ["status", "application", "timestamp", "checks", "environment", "config"];
     private static readonly string[] SummaryProperties = ["generatedAt", "isStale", "healthPercent", "attentionCount"];
-    private static readonly string[] SignInProperties = ["generatedAt", "windowDays", "available", "totalPeople", "totalSignIns", "people", "apps", "trend", "recent"];
+    private static readonly string[] SignInProperties = ["generatedAt", "windowDays", "available", "totalPeople", "totalSignIns", "people", "apps", "recent"];
     private static readonly string[] ReportProperties = ["generatedAt", "webServices", "subscription"];
 
     private async Task Health_ExposesItsContractInCamelCase()

@@ -18,7 +18,5 @@ namespace PoPunkouterSoftware.Client;
 [JsonSerializable(typeof(SignInReport))]
 [JsonSerializable(typeof(ConfigResponse))]
 [JsonSerializable(typeof(ProblemResponse))]
-[JsonSerializable(typeof(AiTriageAdHocRequest))]
-[JsonSerializable(typeof(AiTriageAdHocResponse))]
 [JsonSerializable(typeof(DiagReportDto))]
 internal sealed partial class AppJsonContext : JsonSerializerContext;

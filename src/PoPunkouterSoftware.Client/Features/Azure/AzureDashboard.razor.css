@@ -6,35 +6,15 @@
 
 .azure-ops-page ::deep .azure-glance-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--app-space-sm);
 }
 
-/* Every rule in this file MUST use the `.azure-ops-page ::deep …` form, base rules and
-   media-query overrides alike — see docs/architecture.md. It is not only about crossing component
-   boundaries: `::deep` moves the scope attribute onto `.azure-ops-page`, so a bare
-   `.azure-glance-grid` compiles to `.azure-glance-grid[b-x]` (specificity 0,2,0) while the
-   base rule compiles to `.azure-ops-page[b-x] .azure-glance-grid` (0,3,0). Media queries add
-   no specificity, so a bare override silently loses to its own base rule and the layout
-   never reflows. That is exactly what pinned the glance grid to three columns at 390px. */
+/* Every rule here, media overrides included, uses `.azure-ops-page ::deep …`: a bare override
+   has lower specificity than its base rule and silently loses (see docs/architecture.md). */
 .azure-ops-page ::deep .azure-glance-grid > .app-card { min-width: 0; padding: var(--app-space-sm); }
 .azure-ops-page ::deep .azure-glance-grid h2 { margin: 0; font-size: var(--app-step-1); }
 
-/* Chart heights moved out of `Style="height:210px"` inline attributes. The .app-card
-   parent owns the frame; .rz-chart is frameless (see modern-ui.components.css). */
-.azure-ops-page ::deep .azure-glance-grid .rz-chart {
-    min-width: 0;
-    height: 210px;
-    padding: var(--app-space-3xs);
-}
-
-/* Each chart card now has a one-line subtitle so the tile says what it measures.
-
-   `--app-step--2`, not `.72rem`. This page carried a second, parallel type scale in literal
-   rems — eleven declarations between .68 and .75rem — and after the ladder's floor moved up
-   to 0.76rem those literals became the smallest text in the app, which is the exact thing
-   the floor exists to prevent. Every one of them is a small caption, a key or a column
-   label, which is what the bottom step is for now. */
 .azure-ops-page ::deep .azure-glance-title { font-family: var(--app-headline-font); letter-spacing: -.02em; }
 .azure-ops-page ::deep .azure-glance-subtitle { color: var(--app-text-soft); font-size: var(--app-step--2); margin: 0 0 .35rem; letter-spacing: .03em; }
 
@@ -127,14 +107,8 @@
     font-size: var(--app-step--1);
 }
 
-/* Shimmer sweep over the whole refresh card. This section only renders while a scan is
-   running (see `@if (_refreshing)` in AzureDashboard.razor), so no extra state class is
-   needed here — mounted means in-progress. It matters most for the indeterminate
-   RadzenProgressBar branch: percent only arrives over the SignalR hub, so on the
-   HTTP-polling fallback the bar itself has no motion to read as "working" beyond
-   Radzen's own internal sliding highlight. `background-position` only — no layout, no
-   new paint geometry — same cost discipline as gpu-backdrop.js and the shimmer this
-   mirrors in LoadingSkeleton.razor.css. Static (no sweep) under reduced motion. */
+/* Shimmer over the refresh card while a scan runs (it only renders then). background-position
+   only, static under reduced motion. */
 .azure-ops-page ::deep .azure-refresh-progress::after {
     content: "";
     position: absolute;
@@ -306,14 +280,8 @@
     margin-bottom: .8rem;
 }
 
-/* The segmented control is now built from plain buttons with `aria-pressed` (see
-   AzureResourceExplorer.razor). Radzen's selected-button treatment is `rz-state-active` —
-   re-declared here so the look matches what the RadzenSelectBar used to render, instead
-   of leaving the active button indistinguishable from its siblings.
-
-   The unselected rule is needed too: the markup's `rz-button-text` is not a class Radzen 10
-   emits or styles (its variants are `rz-variant-*`), so every UNselected filter fell back to
-   the filled primary button and read as more selected than the selected one. */
+/* Segmented control from plain buttons with aria-pressed (AzureResourceExplorer). Both states
+   are declared: Radzen styles neither the active nor the unselected look for this markup. */
 .azure-ops-page ::deep .azure-filter-bar .rz-button {
     color: var(--app-text-muted);
     background: transparent;
@@ -330,13 +298,6 @@
 /* The explorer is a table (the shared .app-table); these are its row cells. Below 640px
    the two metric columns fold into the name cell, the same move the /users roster makes
    with its dates, so exactly one copy of each is in the accessibility tree at any width. */
-.azure-ops-page ::deep .azure-resource-heading__tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--app-space-xs);
-    align-items: center;
-}
-
 .azure-ops-page ::deep .azure-resource-row__name {
     display: block;
     color: var(--app-text);
@@ -380,15 +341,8 @@
     font-weight: 400;
 }
 
-/* Contrast: this renders both nested inside an already-opaque panel (.app-card,
-   .app-disclosure, .azure-attention-summary — all var(--app-surface)) AND, in
-   AzurePriorityQueue's empty state, directly inside .azure-anchor-section with no opaque
-   ancestor at all — i.e. straight over the GPU aurora backdrop (gpu-backdrop.js, both pages).
-   --app-surface-soft is a ~3.5-4% wash, tuned for the nested case; used bare it lets the
-   backdrop's drifting glow lighten the background enough to drop var(--app-text-muted) text
-   below the 4.5:1 AA floor at the glow's peak. Using the opaque --app-surface here (same token
-   the sibling panels already use) fixes the exposed case and is a no-op visually everywhere
-   else, since it was already sitting on that same colour through the opaque ancestor. */
+/* Opaque --app-surface: in the priority queue's empty state this sits straight over the
+   animated backdrop, where the soft wash dropped muted text below 4.5:1. */
 .azure-ops-page ::deep .azure-compact-state {
     display: flex;
     gap: .5rem;
@@ -404,17 +358,6 @@
 .azure-ops-page ::deep .azure-compact-state.success {
     color: var(--app-accent);
     border-color: var(--app-accent-edge);
-}
-
-/* The "30-day cost" chart's category labels (e.g. "Azure App Service
-   (porepolinetracker)") are long enough that in the 3-column layout's ~1000-1180px window
-   the remaining plot area is too narrow for the value-axis tick labels to avoid colliding —
-   "$0" and "$20" render on top of each other as unreadable text. Verified empirically:
-   overlapping at 1090px, clean at 1120px+. This drops to 2 columns before that happens;
-   the glance-grid rule below in the 1000px block would otherwise be redundant with this one. */
-@media (max-width: 1180px) {
-    .azure-ops-page ::deep .azure-glance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .azure-ops-page ::deep .azure-glance-grid > :last-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 1000px) {
@@ -433,7 +376,6 @@
 
 @media (max-width: 720px) {
     .azure-ops-page ::deep .azure-glance-grid { grid-template-columns: 1fr; }
-    .azure-ops-page ::deep .azure-glance-grid > :last-child { grid-column: auto; }
     .azure-ops-page ::deep .azure-command-header {
         display: block;
         padding: 1rem;
@@ -527,29 +469,9 @@
     }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   Status narrative, sparklines, what-changed, cost forecast, uptime heatmap.
-
-   Every rule below follows the `.azure-ops-page ::deep …` form required by this
-   file — media-query overrides included. The only exception is the token block
-   on `.azure-ops-page` itself, which is this component's own root element and so
-   is correctly scoped without `::deep` (see the top of this file).
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-/* Page-local tone tokens. The palette has no "good" green — `--app-accent` is the
-   blue that stands in for success elsewhere — but a red/green uptime grid is the
-   one place the universal convention beats house style, so a green is defined
-   here rather than added to the global palette it is not needed in.
-
-   Keyed on the visitor's theme rather than on the media query alone, which matters more
-   here than anywhere else in the app: these are DATA-VIZ strokes, and they are graded
-   against a 3:1 non-text floor. The theme follows the OS for everyone (2026-11-17), so the
-   one media query below is the same condition the global palette uses.
-
-   `#217a52` for the light green where `#2f7d55` used to be: it measures 5.29:1 on white
-   AND 3.17:1 on the dark card, so it is legible on either ground even if a future theme
-   case misses this block. The dark green already clears both (5.75 / #141e2d) and is
-   unchanged. */
+/* ── Status narrative, sparklines, what-changed, cost forecast, uptime heatmap ─────────────
+   Page-local tone tokens: a red/green uptime grid is the one place the green is needed.
+   Graded against the 3:1 non-text floor on both themes. */
 .azure-ops-page {
     --tone-good: #4ea87b;
     --tone-warn: var(--app-accent-warm);
@@ -572,7 +494,6 @@
    pre-attentive before a word of the paragraph is read. */
 .azure-ops-page ::deep .azure-narrative {
     display: grid;
-    gap: var(--app-space-2xs);
     justify-items: start;
     margin-top: var(--app-space-xs);
     padding-left: var(--app-space-sm);
@@ -583,13 +504,6 @@
 .azure-ops-page ::deep .azure-narrative.is-warn { border-left-color: var(--tone-warn); }
 .azure-ops-page ::deep .azure-narrative.is-bad { border-left-color: var(--tone-bad); }
 
-.azure-ops-page ::deep .azure-narrative__meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--app-space-2xs);
-    align-items: center;
-}
-
 .azure-ops-page ::deep .azure-narrative__text {
     margin: 0;
     max-width: 78ch;
@@ -599,7 +513,6 @@
 }
 
 .azure-ops-page ::deep .azure-narrative__text--muted { color: var(--app-text-muted); }
-.azure-ops-page ::deep .azure-narrative__error { color: var(--tone-bad); }
 
 /* ── KPI sparklines ────────────────────────────────────────────────────────── */
 
@@ -683,10 +596,6 @@
 .azure-ops-page ::deep .azure-change.dir-neutral .rz-icon { color: var(--app-text-soft); }
 
 /* ── Cost forecast ring ───────────────────────────────────────────────────── */
-/* The forecast card is now a cell of .azure-glance-grid and the uptime heatmap is a
-   full-width row of its own, so the two-column .azure-insight-grid that used to pair
-   them is gone along with its responsive override. */
-
 .azure-ops-page ::deep .azure-forecast__body {
     display: flex;
     flex-wrap: wrap;
@@ -790,14 +699,8 @@
 
 /* ── Uptime heatmap ───────────────────────────────────────────────────────── */
 
-/* 30 columns cannot fit a 390px viewport. The grid scrolls inside its own
-   container so the page body never scrolls horizontally.
-
-   `min-width: 0` is what makes that true rather than merely intended: this is a grid item,
-   and a grid item defaults to refusing to shrink below its content's min-content width - so
-   the 30-column grid inside was sizing the CARD, which sized the pane, which pushed every
-   other section on the screen sideways under it. The overflow-x here only starts doing its
-   job once the box is allowed to be narrower than what it holds. */
+/* 30 columns cannot fit 390px: the grid scrolls in its own container. `min-width: 0` lets this
+   grid item shrink below its content, or it would push the whole page sideways. */
 /* `direction: rtl` on the scroller (and ltr back on the grid) makes its scroll START the
    right edge: a phone opens on today, not on the oldest day. It opened on 2026-09-20 —
    sixteen empty columns, with the one day that had data sitting off-screen to the right. */
@@ -828,14 +731,8 @@
     min-width: min-content;
 }
 
-/* Sticky at both edges of the scroller. The grid is wider than the card at every phone
-   width, and both of the columns that say WHAT a row is and HOW GOOD it is used to scroll
-   away with the days: at 390px the label survived only because it happens to be leftmost,
-   while the uptime percentage - the one number in the whole card - sat at x=441 in a 323px
-   box, off-screen and unreachable without a horizontal swipe nothing advertised.
-
-   `background` is not decoration here: a sticky cell with a transparent background lets the
-   day cells slide visibly underneath it. It has to match the card, which is --app-surface. */
+/* Sticky label and percentage at both edges of the scroller. The background must match the
+   card, or day cells slide visibly underneath. */
 /* A <button> since 2026-10-19 — it opens the app's drawer — so the button chrome is reset
    and the underline on hover/focus is the only cue it is one. */
 .azure-ops-page ::deep .azure-uptime__label {
@@ -990,15 +887,8 @@
     }
 }
 
-/* ── Desktop landscape: one column, four full-width panes ────────────────────
-   There was a two-column block here from 2026-09 to 2026-10-19. Its only half-width pair
-   was uptime beside "what changed" — a 129px card next to a 342px one, ~210px of nothing
-   on every visit — and every other pane already spanned both columns. With "what changed"
-   folded into the hero there is no pair left, so the block went. What stays is the order:
-   status, actions, spend, uptime — what is going on, what to do about it, then the evidence.
-
-   Uptime cells are taller here because the row now has the whole width: the day columns
-   stretch (minmax(cell, 1fr)) and a 10px-tall bar 40px wide read as a dash. */
+/* ── Desktop landscape: one column, four full-width panes (status, actions, spend, uptime).
+   Uptime cells are taller here because the day columns stretch to the full width. */
 @media (min-width: 1100px) {
     .azure-ops-page {
         --uptime-cell: 14px;

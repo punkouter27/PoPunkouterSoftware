@@ -26,7 +26,7 @@ public partial class AzureReportService
         var http = _httpClientFactory.CreateClient(PublicApiClientName);
         var checkedServices = await BoundedParallelAsync(services, maxConcurrency: 6, async svc =>
         {
-            if (AppScreenshotStore.HostOf(svc.Url ?? "") is not { } host
+            if (HostOf(svc.Url) is not { } host
                 || !expectations.TryGetValue(host, out var expect))
                 return svc;
             return svc with { ContentCheck = await CheckPageAsync(http, svc.Url!, expect, ct) };
@@ -77,7 +77,7 @@ public partial class AzureReportService
                 SharedCaseInsensitiveJsonOptions);
             foreach (var app in file?.Apps ?? [])
             {
-                if (!string.IsNullOrWhiteSpace(app.Expect) && AppScreenshotStore.HostOf(app.Url ?? "") is { } host)
+                if (!string.IsNullOrWhiteSpace(app.Expect) && HostOf(app.Url) is { } host)
                     result[host] = app.Expect;
             }
         }
@@ -87,4 +87,8 @@ public partial class AzureReportService
         }
         return result;
     }
+
+    /// <summary>Lowercased host from a URL, or null when the URL is missing or invalid.</summary>
+    private static string? HostOf(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host.ToLowerInvariant() : null;
 }

@@ -47,9 +47,7 @@ internal static class HealthResponseWriter
                 config["AzureTableStorage:ConnectionString"]),
             ["AzureTableStorage:Endpoint"] = SecretMasking.MaskValue(
                 config["AzureTableStorage:Endpoint"]),
-            // Screenshots resolve their container from this key when no connection string is
-            // set. It was absent from this block, so "blob storage unavailable — screenshots
-            // disabled" was undiagnosable from the outside.
+            // Blob features (Playground, UNITE uploads, run archive) resolve their account from this key.
             ["AzureBlobStorage:Endpoint"] = SecretMasking.MaskValue(
                 config["AzureBlobStorage:Endpoint"]),
             // Never the masked prefix for App Insights: even four characters of a connection

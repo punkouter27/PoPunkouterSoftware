@@ -171,7 +171,7 @@ module inventoryReader 'modules/subscription-inventory-reader.bicep' = {
 // operations are governed by their own roles, and the app authenticates to them with
 // the same managed identity (AzureTableStorage:Endpoint / AzureBlobStorage:Endpoint set,
 // no connection string). Table = the gzipped latest report (one binary property), report
-// history, uptime samples and UNITE behaviours; Blob = the app-screenshots container.
+// history, uptime samples and UNITE behaviours; Blob = Playground files, UNITE upload staging, run archive.
 var storageTableDataContributorRoleId = '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'
 var storageBlobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 

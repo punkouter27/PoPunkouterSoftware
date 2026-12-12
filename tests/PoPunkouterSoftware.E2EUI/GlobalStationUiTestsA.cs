@@ -68,18 +68,17 @@ public class GlobalStationUiTestsA : IAsyncLifetime
 
     // ─── Fleet Health ────────────────────────────────────────────────────────
 
-    private async Task Fleet_ShowsAlertsKpisFeedAndUncommittedFiles(string label, int width, int height, bool isMobile)
+    private async Task Fleet_ShowsAlertsAndKpiFilters(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(connected: false, width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // Four actionable tiles; disk lives on Disk only.
+        // Four actionable tiles, each a link that filters the table; disk lives on Disk only.
         await Assertions.Expect(page.GetByText("repos with unpushed commits")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".global-kpis .app-kpi")).ToHaveCountAsync(4);
+        await Assertions.Expect(page.Locator(".global-kpis a.app-kpi")).ToHaveCountAsync(4);
         await Assertions.Expect(page.GetByText("on disk (all folders)")).ToHaveCountAsync(0);
-        // Branch, uncommitted count and commit activity share the Git column; on a phone Git, Last commit and Tests hide
-        // (is-secondary) so Repo, Alerts and CI fit without sideways scrolling.
-        var secondary = new[] { "CI (latest)", "Git", "Last commit", "Tests" };
+        // On a phone Git, Last commit and CI hide (is-secondary); "no tests" is an alert badge, not a column.
+        var secondary = new[] { "CI (latest)", "Git", "Last commit" };
         foreach (var header in new[] { "Alerts" })
             await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true })).ToBeVisibleAsync();
         foreach (var header in secondary)
@@ -91,18 +90,11 @@ public class GlobalStationUiTestsA : IAsyncLifetime
                 await Assertions.Expect(cell).ToBeVisibleAsync();
         }
         await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Disk", Exact = true })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Tests", Exact = true })).ToHaveCountAsync(0);
 
         await Assertions.Expect(page.GetByText("Latest commits across the fleet")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Uncommitted files" })).ToBeVisibleAsync();
-
-        // Without the helper each row offers a copyable "code <path>" instead of the PC buttons.
-        // (a desktop action: on a phone there is no VS Code to open it in)
-        var copy = page.GetByRole(AriaRole.Button, new() { Name = "Copy VS Code command" }).First;
-        if (isMobile)
-            await Assertions.Expect(copy).ToBeHiddenAsync();
-        else
-            await Assertions.Expect(copy).ToBeVisibleAsync();
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Code", Exact = true })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Uncommitted files" })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Copy VS Code command" })).ToHaveCountAsync(0);
 
         var all = await page.Locator(".fleet-table tbody tr").CountAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "RL games", Exact = true }).ClickAsync();
@@ -114,6 +106,10 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         (await flagged.CountAsync()).Should().BeGreaterThan(0);
         (await flagged.Locator("text=all clear").CountAsync()).Should().Be(0, "every row under Needs attention has something to look at");
 
+        // A KPI tile is the filter: the unpushed tile narrows the table to repos with unpushed commits.
+        await page.Locator(".global-kpis a.app-kpi[href$='filter=unpushed']").ClickAsync();
+        await Assertions.Expect(page.Locator(".global-kpis a.app-kpi[aria-current='true']")).ToHaveCountAsync(1);
+
         await AssertNoSidewaysScrollAsync(page, label);
         await CaptureAsync(page, $"global-fleet-{label}.png");
     }
@@ -121,8 +117,8 @@ public class GlobalStationUiTestsA : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalStationUiTestsA_Group01()
     {
-        await Step.RunAsync("Fleet_ShowsAlertsKpisFeedAndUncommittedFiles", () => Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("desktop", 1440, 1000, false));
+        await Step.RunAsync("Fleet_ShowsAlertsAndKpiFilters", () => Fleet_ShowsAlertsAndKpiFilters("desktop", 1440, 1000, false));
         _actions.Clear();
-        await Step.RunAsync("Fleet_ShowsAlertsKpisFeedAndUncommittedFiles", () => Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("mobile", 390, 844, true));
+        await Step.RunAsync("Fleet_ShowsAlertsAndKpiFilters", () => Fleet_ShowsAlertsAndKpiFilters("mobile", 390, 844, true));
     }
 }

@@ -35,8 +35,7 @@ public sealed record StatusFacts
     public IReadOnlyList<string> SlowestEndpoints { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// Minimal facts for callers that only have the attention-item list (the ad-hoc
-    /// <c>POST /api/diag/ai</c> path). The narrative is thinner, but the code path is the same.
+    /// Minimal facts from the attention-item list alone (used by tests).
     /// </summary>
     public static StatusFacts FromAttentionItems(IReadOnlyList<string>? attentionItems) =>
         new() { AttentionItems = attentionItems ?? Array.Empty<string>() };
@@ -107,9 +106,6 @@ public sealed record StatusFacts
         return inputs;
     }
 }
-
-public sealed record AiTriageRequest(
-    [property: JsonPropertyName("attentionItems")] IReadOnlyList<string>? AttentionItems);
 
 public sealed record AiTriageResult(
     [property: JsonPropertyName("available")] bool Available,

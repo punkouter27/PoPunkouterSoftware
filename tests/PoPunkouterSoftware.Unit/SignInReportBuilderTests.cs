@@ -33,7 +33,7 @@ public class SignInReportBuilderTests
     ];
 
     [Fact]
-    public void Build_GroupsPeopleByAddress_MasksEveryAddress_AndFillsTheTrendGrid()
+    public void Build_GroupsPeopleByAddress_MasksEveryAddress_AndRanksReach()
     {
         var report = SignInReportBuilder.Build(Records, Now, windowDays: 7, truncated: false);
 
@@ -67,17 +67,6 @@ public class SignInReportBuilderTests
         report.Apps[0].SignIns.Should().Be(2);
         report.Apps.Select(a => a.App).Should().BeEquivalentTo(
             ["PoTraffic", "PoWatch", "PoRedoImage", "PoLocalCompare"]);
-
-        // One dense series per app: every day in the window is present on every series, so the
-        // chart shares one category axis and a quiet day draws as a zero rather than a gap.
-        report.Trend.Should().HaveCount(4);
-        report.Trend.Should().OnlyContain(s => s.Points.Count == 7);
-        report.Trend.Should().OnlyContain(s => s.Points[0].Day == new DateTime(2026, 9, 6));
-        report.Trend.Should().OnlyContain(s => s.Points[6].Day == new DateTime(2026, 9, 12));
-        report.Trend.Single(s => s.App == "PoTraffic").Points
-            .Single(p => p.Day == new DateTime(2026, 9, 12)).SignIns.Should().Be(1);
-        report.Trend.Single(s => s.App == "PoWatch").Points
-            .Single(p => p.Day == new DateTime(2026, 9, 12)).SignIns.Should().Be(0);
 
         report.Recent.Should().HaveCount(5);
         report.Recent[0].App.Should().Be("PoTraffic");
@@ -130,7 +119,6 @@ public class SignInReportBuilderTests
         empty.Available.Should().BeTrue(because: "nobody signing in is a real answer, not a fault");
         empty.Unavailable.Should().BeNull();
         empty.TotalPeople.Should().Be(0);
-        empty.Trend.Should().BeEmpty();
 
         var broken = SignInReportBuilder.Unavailable(Now, windowDays: 30, "no Monitoring Reader role");
 

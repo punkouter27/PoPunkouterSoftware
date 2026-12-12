@@ -1,7 +1,4 @@
-/* ── Page + header ────────────────────────────────────────────────────────────
-   Adding a class to
-   Index.razor means adding its rule here; a `grep` for the class name is the
-   check that it is not dangling. */
+/* ── Page + header ──────────────────────────────────────────────────────────── */
 .portfolio-page {
     display: grid;
     gap: var(--app-space-lg);
@@ -18,9 +15,6 @@
 
 .portfolio-header h1 {
     margin: var(--app-space-3xs) 0 0;
-    /* --app-step-5, not a local clamp(2rem, 5vw, 3.5rem). The old curve grew at 5vw while
-       /azure's hero grew at 3vw, so the two pages' headings crossed somewhere mid-range
-       and neither size was ever chosen on purpose. */
     font-size: var(--app-step-5);
     line-height: 1;
 }
@@ -45,9 +39,7 @@
     max-width: 60ch;
 }
 
-/* ── Freshness summary row ───────────────────────────────────────────────────
-   `display: flex` + `gap` is the rule that keeps the count, the "updated N ago"
-   text and the auto-update note apart. */
+/* ── Count and freshness, on the title row ────────────────────────────────── */
 .portfolio-summary {
     display: flex;
     align-items: center;
@@ -69,74 +61,10 @@
     font-weight: 600;
 }
 
-/* ── Build-mismatch banner ───────────────────────────────────────────────────
-   Shown when the server BuildId moved on since the WASM bundle loaded. */
-.portfolio-build-banner {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-sm);
-    padding: var(--app-space-sm) var(--app-space-sm);
-    border: 1px solid var(--app-border-strong);
-    border-left: 3px solid var(--app-accent);
-    border-radius: var(--app-radius-md);
-    background: var(--app-surface);
-    color: var(--app-text-muted);
-}
-
-.portfolio-build-banner .material-symbols-outlined,
-.portfolio-build-banner .rz-icon {
-    color: var(--app-accent);
-}
-
-.portfolio-build-banner__copy {
-    display: grid;
-    gap: 0.15rem;
-    line-height: 1.3;
-    flex: 1 1 auto;
-}
-
-.portfolio-build-banner__copy strong {
-    color: var(--app-text);
-}
-
-.portfolio-build-banner__copy span {
-    font-size: var(--app-step--1);
-}
-
-.portfolio-build-banner ::deep .rz-button.portfolio-build-banner__action {
-    padding: var(--app-space-2xs) var(--app-space-sm);
-    border: 1px solid var(--app-accent);
-    border-radius: var(--app-radius-pill);
-    background: transparent;
-    color: var(--app-accent);
-    cursor: pointer;
-    font-size: var(--app-step--1);
-    font-weight: 600;
-    transition: background-color var(--app-dur-fast) var(--app-ease-smooth);
-}
-
-.portfolio-build-banner ::deep .rz-button.portfolio-build-banner__action:hover {
-    background: var(--app-accent-wash);
-}
-
-.portfolio-build-banner ::deep .rz-button.portfolio-build-banner__dismiss {
-    background: transparent;
-    border: 0;
-    color: var(--app-text-muted);
-    font-size: 1.2rem;
-    cursor: pointer;
-    line-height: 1;
-    padding: var(--app-space-3xs) var(--app-space-2xs);
-}
-
-.portfolio-build-banner ::deep .rz-button.portfolio-build-banner__dismiss:hover {
-    color: var(--app-text);
-}
-
 /* ── First-screen contract (mobile portrait) ─────────────────────────────────────
    A 24-item catalogue is a list, and paging a list fights the reader — so `/` keeps
    ordinary scrolling and instead guarantees that the FIRST SCREEN is complete:
-   title, the freshness/reload row, and a whole first app row, inside 844px minus the
+   title, the freshness row, and a whole first app row, inside 844px minus the
    chrome. That budget is what the numbers below are sized against, and
    `PortfolioUiTests.Home_FirstScreen_ShowsAWholeRow` is what stops them drifting.
 
@@ -160,10 +88,6 @@
 
     .portfolio-page {
         gap: var(--app-space-sm);
-    }
-
-    .portfolio-build-banner__copy span {
-        display: none;
     }
 }
 
