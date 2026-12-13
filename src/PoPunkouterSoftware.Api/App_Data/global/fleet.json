@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-12T07:00:14-05:00",
- "stamp": "20261212_070014",
+ "generated": "2026-12-13T07:00:17-05:00",
+ "stamp": "20261213_070017",
  "root": "C:\\Users\\punko\\Downloads\\_CODEMATT",
  "used_gh": true,
  "repos": {
@@ -23,9 +23,9 @@
     "last_commit_iso": "2026-12-11T00:03:55-05:00",
     "last_commit_msg": "court: add an IsSky sky dome so the phone draws the atmosphere",
     "last_commit_hash": "68ff316",
-    "days_since_commit": 1.3,
-    "commits_7d": 20,
-    "commits_30d": 144,
+    "days_since_commit": 2.3,
+    "commits_7d": 19,
+    "commits_30d": 141,
     "commits_total": 201,
     "remote": "https://github.com/punkouter27/PoBasketballUnreal.git",
     "slug": "punkouter27/PoBasketballUnreal",
@@ -300,9 +300,9 @@
     "last_commit_iso": "2026-12-11T12:10:55-05:00",
     "last_commit_msg": "Update roster and Unity project/URP settings",
     "last_commit_hash": "fd79faf",
-    "days_since_commit": 0.8,
-    "commits_7d": 37,
-    "commits_30d": 179,
+    "days_since_commit": 1.8,
+    "commits_7d": 33,
+    "commits_30d": 178,
     "commits_total": 522,
     "remote": "https://github.com/punkouter27/PoBox.git",
     "slug": "punkouter27/PoBox",
@@ -1721,8 +1721,8 @@
     "last_commit_iso": "2026-12-10T20:22:39-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "675b06d",
-    "days_since_commit": 1.4,
-    "commits_7d": 9,
+    "days_since_commit": 2.4,
+    "commits_7d": 8,
     "commits_30d": 30,
     "commits_total": 30,
     "remote": "https://github.com/punkouter27/PoBoxUnreal.git",
@@ -1989,8 +1989,8 @@
     "last_commit_iso": "2026-12-11T13:36:04-05:00",
     "last_commit_msg": "fix(mobile): stop SLAP crashes and tidy portrait forms",
     "last_commit_hash": "9d52c00",
-    "days_since_commit": 0.7,
-    "commits_7d": 8,
+    "days_since_commit": 1.7,
+    "commits_7d": 6,
     "commits_30d": 49,
     "commits_total": 361,
     "remote": "https://github.com/punkouter27/PoFightJudge.git",
@@ -2137,9 +2137,9 @@
     ]
    },
    "disk": {
-    "total_bytes": 2596068987,
+    "total_bytes": 2596068988,
     "categories": {
-     "git": 27763587,
+     "git": 27763588,
      "media": 1205306,
      "dotnet_build": 2555184571,
      "source_other": 11915523
@@ -2219,7 +2219,7 @@
       "rel": "PoFightJudge/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 27763587,
+      "bytes": 27763588,
       "files": 822
      }
     ],
@@ -2246,7 +2246,7 @@
     "last_commit_iso": "2026-12-11T11:35:33-05:00",
     "last_commit_msg": "Update PlayerSettings: remove UNITY_MCP_READY from Android and add SENTIS_ANALYTICS_ENABLED to WebGL",
     "last_commit_hash": "5f35ee0",
-    "days_since_commit": 0.8,
+    "days_since_commit": 1.8,
     "commits_7d": 13,
     "commits_30d": 62,
     "commits_total": 186,
@@ -9444,7 +9444,7 @@
     "last_commit_iso": "2026-12-10T20:22:41-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "d15829d",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 4,
     "commits_30d": 12,
     "commits_total": 12,
@@ -9602,7 +9602,7 @@
     "last_commit_iso": "2026-12-10T20:22:42-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "5ae6deb",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 3,
     "commits_30d": 46,
     "commits_total": 225,
@@ -9756,9 +9756,9 @@
     ]
    },
    "disk": {
-    "total_bytes": 2070113363,
+    "total_bytes": 2070113364,
     "categories": {
-     "git": 49512329,
+     "git": 49512330,
      "media": 10861700,
      "dotnet_build": 2000275483,
      "source_other": 9463851
@@ -9831,7 +9831,7 @@
       "rel": "PoLocalCompare/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 49512329,
+      "bytes": 49512330,
       "files": 771
      }
     ],
@@ -9858,9 +9858,9 @@
     "last_commit_iso": "2026-12-10T20:22:42-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "dbb69afd",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 3,
-    "commits_30d": 322,
+    "commits_30d": 300,
     "commits_total": 991,
     "remote": "https://github.com/punkouter27/PoMiniGames.git",
     "slug": "punkouter27/PoMiniGames",
@@ -9949,9 +9949,9 @@
     "showcase": []
    },
    "disk": {
-    "total_bytes": 6944119263,
+    "total_bytes": 6944119262,
     "categories": {
-     "git": 682100491,
+     "git": 682100490,
      "dotnet_build": 4885865278,
      "node": 34160584,
      "source_other": 1341992910
@@ -9982,7 +9982,7 @@
       "rel": "PoMiniGames/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 682100491,
+      "bytes": 682100490,
       "files": 145
      },
      {
@@ -10051,8 +10051,8 @@
     "last_commit_iso": "2026-12-11T12:11:02-05:00",
     "last_commit_msg": "Update Android audio, mobile UI pages, and ModeEvidenceBuilder",
     "last_commit_hash": "66bb850",
-    "days_since_commit": 0.8,
-    "commits_7d": 8,
+    "days_since_commit": 1.8,
+    "commits_7d": 6,
     "commits_30d": 56,
     "commits_total": 246,
     "remote": "https://github.com/punkouter27/PoMode.git",
@@ -10293,63 +10293,62 @@
    "git": {
     "is_git": true,
     "branch": "master",
-    "dirty_count": 3,
+    "dirty_count": 2,
     "dirty_files": [
-     "M Training/poolympic/tasks/__init__.py",
-     "?? training/assets/scene_track8_tmtztgtk.xml",
-     "?? training/assets/track8_tmtztgtk_layout.json"
+     "M Assets/_Project/Core/Tests/Editor/BroadcastFxTests.cs",
+     " M Assets/_Project/Core/Tests/Editor/PortraitLayoutTests.cs"
     ],
     "ahead": 0,
-    "behind": 0,
-    "last_commit_iso": "2026-12-11T19:07:24-05:00",
-    "last_commit_msg": "ci: manual GameCI trial to build the WebGL player on a GitHub-hosted runner",
-    "last_commit_hash": "e7fb060",
-    "days_since_commit": 0.5,
-    "commits_7d": 20,
-    "commits_30d": 76,
-    "commits_total": 260,
+    "behind": 1,
+    "last_commit_iso": "2026-12-12T11:25:29-05:00",
+    "last_commit_msg": "test: audit expects the v6 hurdle observation tails (86 actor, 94 critic)",
+    "last_commit_hash": "8491d87",
+    "days_since_commit": 0.8,
+    "commits_7d": 29,
+    "commits_30d": 75,
+    "commits_total": 269,
     "remote": "https://github.com/punkouter27/PoOlympic.git",
     "slug": "punkouter27/PoOlympic",
     "recent_commits": [
      {
-      "iso": "2026-12-11T19:07:24-05:00",
-      "hash": "e7fb060",
-      "msg": "ci: manual GameCI trial to build the WebGL player on a GitHub-hosted runner"
+      "iso": "2026-12-12T11:25:29-05:00",
+      "hash": "8491d87",
+      "msg": "test: audit expects the v6 hurdle observation tails (86 actor, 94 critic)"
      },
      {
-      "iso": "2026-12-11T18:05:17-05:00",
-      "hash": "d521a83",
-      "msg": "Refactor tests and add SeriesResult functionality"
+      "iso": "2026-12-12T11:21:52-05:00",
+      "hash": "1521065",
+      "msg": "Re-bake lighting for Events 15, 16, 17 and 20 after hiding the phantom stadium obstacles"
      },
      {
-      "iso": "2026-12-11T13:34:56-05:00",
-      "hash": "2498f35",
-      "msg": "Store baked lighting in Git LFS"
+      "iso": "2026-12-12T11:19:15-05:00",
+      "hash": "89532a5",
+      "msg": "style: ruff format three Training files (CI format check)"
      },
      {
-      "iso": "2026-12-11T13:34:47-05:00",
-      "hash": "124f3f3",
-      "msg": "Tidy the repo root and docs"
+      "iso": "2026-12-12T11:08:24-05:00",
+      "hash": "c1fb01a",
+      "msg": "Add method to batch re-bake event scenes for improved lighting management"
      },
      {
-      "iso": "2026-12-11T13:34:38-05:00",
-      "hash": "813364c",
-      "msg": "Remove dead code, stale scenes, unused assets and packages"
+      "iso": "2026-12-12T11:07:29-05:00",
+      "hash": "c3586e9",
+      "msg": "Refactor code structure for improved readability and maintainability"
      },
      {
-      "iso": "2026-12-11T13:34:17-05:00",
-      "hash": "4d2f81c",
-      "msg": "Clean up Training and SourceArt"
+      "iso": "2026-12-12T10:18:41-05:00",
+      "hash": "0d64f76",
+      "msg": "Merge origin/master: TONG slope brain for Event 14 alongside the Event 20 hurdle brains"
      },
      {
-      "iso": "2026-12-11T13:33:57-05:00",
-      "hash": "e7291da",
-      "msg": "fix: reuse one audio source for the champion's celebration"
+      "iso": "2026-12-12T10:17:11-05:00",
+      "hash": "e9b340a",
+      "msg": "Add hurdle task implementation and associated assets"
      },
      {
-      "iso": "2026-12-11T13:33:51-05:00",
-      "hash": "bc1c09f",
-      "msg": "Simplify the player UI: less debug clutter, clearer navigation"
+      "iso": "2026-12-12T10:16:50-05:00",
+      "hash": "e378fb7",
+      "msg": "Put TONG in Event 14 (The Alpine Ramp) with the new slope_tong brain"
      }
     ]
    },
@@ -10359,18 +10358,18 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-12-12T04:19:22Z",
+     "createdAt": "2026-12-12T20:43:12Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoOlympic/actions/runs/48930067284",
+     "url": "https://github.com/punkouter27/PoOlympic/actions/runs/49023934145",
      "workflowName": "Deploy WebGL",
      "recent": [
       "success",
       "success",
-      "success",
       "failure",
-      "success"
+      "success",
+      "failure"
      ]
     }
    },
@@ -10396,6 +10395,460 @@
     "showcase": []
    },
    "onnx": [
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/hurdle_grandma.onnx",
+     "name": "hurdle_grandma.onnx",
+     "kb": 837.6,
+     "mtime": 1797092180,
+     "sha1": "63bf2a0ffa2b",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        86
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 86,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/hurdle_kim.onnx",
+     "name": "hurdle_kim.onnx",
+     "kb": 837.6,
+     "mtime": 1797092180,
+     "sha1": "d138ac73690c",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        86
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 86,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/hurdle_matt.onnx",
+     "name": "hurdle_matt.onnx",
+     "kb": 837.4,
+     "mtime": 1797092180,
+     "sha1": "af243d10e38b",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        86
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 86,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/hurdle_zombie.onnx",
+     "name": "hurdle_zombie.onnx",
+     "kb": 837.7,
+     "mtime": 1797092180,
+     "sha1": "b8b587a29713",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        86
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 86,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_tong.critic.onnx",
+     "name": "slope_tong.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797088441,
+     "sha1": "f08795789789",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/parity/brains/slope_tong.critic.onnx",
+     "name": "slope_tong.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797088441,
+     "sha1": "f08795789789",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_tong.onnx",
+     "name": "slope_tong.onnx",
+     "kb": 833.4,
+     "mtime": 1797088438,
+     "sha1": "79e3ef89f8dc",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/parity/brains/slope_tong.onnx",
+     "name": "slope_tong.onnx",
+     "kb": 833.4,
+     "mtime": 1797088438,
+     "sha1": "79e3ef89f8dc",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/parity/brains/ts15c_v3_it299.onnx",
+     "name": "ts15c_v3_it299.onnx",
+     "kb": 833.4,
+     "mtime": 1797080851,
+     "sha1": "c65381967a3b",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/parity/brains/ts15c_v3_it150.onnx",
+     "name": "ts15c_v3_it150.onnx",
+     "kb": 833.4,
+     "mtime": 1797080814,
+     "sha1": "6b4621b47c90",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/parity/brains/ts11c_v5_it299.onnx",
+     "name": "ts11c_v5_it299.onnx",
+     "kb": 833.4,
+     "mtime": 1797080749,
+     "sha1": "a2e5d9bb3bb8",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/parity/brains/ts8c_v1_it249.onnx",
+     "name": "ts8c_v1_it249.onnx",
+     "kb": 833.4,
+     "mtime": 1797080691,
+     "sha1": "656dd4a303cc",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/parity/brains/ts5c_v1_it299.onnx",
+     "name": "ts5c_v1_it299.onnx",
+     "kb": 833.4,
+     "mtime": 1797080628,
+     "sha1": "219006300cda",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
     {
      "rel": "PoOlympic/parity/brains/ts5c_v1_it50.onnx",
      "name": "ts5c_v1_it50.onnx",
@@ -10510,6 +10963,497 @@
      "kb": 833.4,
      "mtime": 1797042039,
      "sha1": "7c593c5901fa",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_kim.critic.onnx",
+     "name": "slope_kim.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039845,
+     "sha1": "8a9098c3bd42",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_kim.onnx",
+     "name": "slope_kim.onnx",
+     "kb": 833.3,
+     "mtime": 1797039845,
+     "sha1": "a62452ee2756",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_matt.critic.onnx",
+     "name": "slope_matt.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039845,
+     "sha1": "275eb645f559",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_matt.onnx",
+     "name": "slope_matt.onnx",
+     "kb": 833.2,
+     "mtime": 1797039845,
+     "sha1": "32e2c4fb15fe",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_zombie.critic.onnx",
+     "name": "slope_zombie.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039845,
+     "sha1": "cdb45ffb91aa",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_zombie.onnx",
+     "name": "slope_zombie.onnx",
+     "kb": 833.4,
+     "mtime": 1797039845,
+     "sha1": "2f05cd45472d",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung0.critic.onnx",
+     "name": "tong_rung0.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039845,
+     "sha1": "a3dec5c1c11e",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung0.onnx",
+     "name": "tong_rung0.onnx",
+     "kb": 833.4,
+     "mtime": 1797039845,
+     "sha1": "4bcfdf2f28fd",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung2.critic.onnx",
+     "name": "tong_rung2.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039845,
+     "sha1": "d809254589f1",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung2.onnx",
+     "name": "tong_rung2.onnx",
+     "kb": 833.4,
+     "mtime": 1797039845,
+     "sha1": "1ded01464787",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zero_brain.onnx",
+     "name": "zero_brain.onnx",
+     "kb": 832.8,
+     "mtime": 1797039845,
+     "sha1": "f6c57a214793",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung0.critic.onnx",
+     "name": "zombie_rung0.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039845,
+     "sha1": "316f8e8cf49c",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung0.onnx",
+     "name": "zombie_rung0.onnx",
+     "kb": 832.8,
+     "mtime": 1797039845,
+     "sha1": "5896b592458e",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung2.critic.onnx",
+     "name": "zombie_rung2.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039845,
+     "sha1": "d4b8ace9f53a",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung2.onnx",
+     "name": "zombie_rung2.onnx",
+     "kb": 832.8,
+     "mtime": 1797039845,
+     "sha1": "e0743dac16bd",
      "shipped": true,
      "inputs": [
       [
@@ -11001,6 +11945,1146 @@
      "kb": 832.8,
      "mtime": 1797039845,
      "sha1": "e0743dac16bd",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_matt.onnx",
+     "name": "crawl_matt.onnx",
+     "kb": 833.2,
+     "mtime": 1797039844,
+     "sha1": "f5c4b0708072",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_zombie.critic.onnx",
+     "name": "crawl_zombie.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "f536105a7c5e",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_zombie.onnx",
+     "name": "crawl_zombie.onnx",
+     "kb": 832.8,
+     "mtime": 1797039844,
+     "sha1": "8174419838ce",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_grandma.onnx",
+     "name": "getup_grandma.onnx",
+     "kb": 833.4,
+     "mtime": 1797039844,
+     "sha1": "7a5bb8f18f0d",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_kim.onnx",
+     "name": "getup_kim.onnx",
+     "kb": 833.4,
+     "mtime": 1797039844,
+     "sha1": "042991fc2413",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_matt.onnx",
+     "name": "getup_matt.onnx",
+     "kb": 833.2,
+     "mtime": 1797039844,
+     "sha1": "445e4a39c41a",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_tong.onnx",
+     "name": "getup_tong.onnx",
+     "kb": 833.4,
+     "mtime": 1797039844,
+     "sha1": "aab1819b810d",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_zombie.onnx",
+     "name": "getup_zombie.onnx",
+     "kb": 833.4,
+     "mtime": 1797039844,
+     "sha1": "82e854ea94a8",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung0.critic.onnx",
+     "name": "grandma_rung0.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "0a9a9d929552",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung0.onnx",
+     "name": "grandma_rung0.onnx",
+     "kb": 833.3,
+     "mtime": 1797039844,
+     "sha1": "81551ed089b9",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung2.critic.onnx",
+     "name": "grandma_rung2.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "177b122fb205",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung2.onnx",
+     "name": "grandma_rung2.onnx",
+     "kb": 833.4,
+     "mtime": 1797039844,
+     "sha1": "46671198364d",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung0.critic.onnx",
+     "name": "kim_rung0.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "5213f1fea2f5",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung0.onnx",
+     "name": "kim_rung0.onnx",
+     "kb": 833.4,
+     "mtime": 1797039844,
+     "sha1": "d7a624d6c348",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung2.critic.onnx",
+     "name": "kim_rung2.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "cf86f02b63b0",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung2.onnx",
+     "name": "kim_rung2.onnx",
+     "kb": 833.3,
+     "mtime": 1797039844,
+     "sha1": "c363d1e04534",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r0_v2_it1000.critic.onnx",
+     "name": "r0_v2_it1000.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "b954d5a5f9ba",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r0_v2_it1000.onnx",
+     "name": "r0_v2_it1000.onnx",
+     "kb": 832.6,
+     "mtime": 1797039844,
+     "sha1": "9fd792f03d18",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r2f_v3_it100.critic.onnx",
+     "name": "r2f_v3_it100.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "3a2d0a8c444f",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r2f_v3_it100.onnx",
+     "name": "r2f_v3_it100.onnx",
+     "kb": 832.6,
+     "mtime": 1797039844,
+     "sha1": "c34ce3ef36b9",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/random_brain.onnx",
+     "name": "random_brain.onnx",
+     "kb": 832.8,
+     "mtime": 1797039844,
+     "sha1": "0d1af6abbd31",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/random_brain_v4.onnx",
+     "name": "random_brain_v4.onnx",
+     "kb": 855.4,
+     "mtime": 1797039844,
+     "sha1": "603c8607b288",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rsq_v2_it500.critic.onnx",
+     "name": "rsq_v2_it500.critic.onnx",
+     "kb": 836.3,
+     "mtime": 1797039844,
+     "sha1": "fa8f65ac0668",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rsq_v2_it500.onnx",
+     "name": "rsq_v2_it500.onnx",
+     "kb": 855.3,
+     "mtime": 1797039844,
+     "sha1": "bc1b11906a83",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_reach_v1_it1199.onnx",
+     "name": "rs_reach_v1_it1199.onnx",
+     "kb": 855.3,
+     "mtime": 1797039844,
+     "sha1": "bb3fa7506303",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v5_it2300.onnx",
+     "name": "rs_v5_it2300.onnx",
+     "kb": 855.3,
+     "mtime": 1797039844,
+     "sha1": "e30ca0f3b8af",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v6_it2550.critic.onnx",
+     "name": "rs_v6_it2550.critic.onnx",
+     "kb": 836.3,
+     "mtime": 1797039844,
+     "sha1": "b948e60612da",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v6_it2550.onnx",
+     "name": "rs_v6_it2550.onnx",
+     "kb": 855.3,
+     "mtime": 1797039844,
+     "sha1": "17f58997b700",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v8_it1199.critic.onnx",
+     "name": "rs_v8_it1199.critic.onnx",
+     "kb": 836.3,
+     "mtime": 1797039844,
+     "sha1": "07694cd1b5ac",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v8_it1199.onnx",
+     "name": "rs_v8_it1199.onnx",
+     "kb": 855.3,
+     "mtime": 1797039844,
+     "sha1": "e18c50840986",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        95
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 95,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rung2.critic.onnx",
+     "name": "rung2.critic.onnx",
+     "kb": 814.1,
+     "mtime": 1797039844,
+     "sha1": "b4f42169651a",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rung2.onnx",
+     "name": "rung2.onnx",
+     "kb": 832.6,
+     "mtime": 1797039844,
+     "sha1": "92fb10221e34",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_grandma.critic.onnx",
+     "name": "slope_grandma.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039844,
+     "sha1": "b1d248f3ef5f",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_grandma.onnx",
+     "name": "slope_grandma.onnx",
+     "kb": 833.4,
+     "mtime": 1797039844,
+     "sha1": "527459bc3a56",
      "shipped": true,
      "inputs": [
       [
@@ -12172,6 +14256,165 @@
      "act": 23
     },
     {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_grandma.critic.onnx",
+     "name": "crawl_grandma.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039843,
+     "sha1": "015899cc68f1",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_grandma.onnx",
+     "name": "crawl_grandma.onnx",
+     "kb": 833.4,
+     "mtime": 1797039843,
+     "sha1": "89c6903f9da5",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_kim.critic.onnx",
+     "name": "crawl_kim.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039843,
+     "sha1": "6cb7db418366",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_kim.onnx",
+     "name": "crawl_kim.onnx",
+     "kb": 833.3,
+     "mtime": 1797039843,
+     "sha1": "d094653853b0",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "ctrl",
+       [
+        1,
+        23
+       ]
+      ],
+      [
+       "action_raw",
+       [
+        1,
+        23
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 23
+    },
+    {
+     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_matt.critic.onnx",
+     "name": "crawl_matt.critic.onnx",
+     "kb": 814.2,
+     "mtime": 1797039843,
+     "sha1": "3bad81c925c2",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        84
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 84,
+     "act": 1
+    },
+    {
      "rel": "PoOlympic/parity/brains/crawl_grandma.critic.onnx",
      "name": "crawl_grandma.critic.onnx",
      "kb": 814.2,
@@ -12329,1815 +14572,25 @@
      "opset": 17,
      "obs": 84,
      "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung0.critic.onnx",
-     "name": "tong_rung0.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1796661951,
-     "sha1": "a3dec5c1c11e",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung0.onnx",
-     "name": "tong_rung0.onnx",
-     "kb": 833.4,
-     "mtime": 1796661951,
-     "sha1": "4bcfdf2f28fd",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung2.critic.onnx",
-     "name": "tong_rung2.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1796661951,
-     "sha1": "d809254589f1",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/tong_rung2.onnx",
-     "name": "tong_rung2.onnx",
-     "kb": 833.4,
-     "mtime": 1796661950,
-     "sha1": "1ded01464787",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_tong.onnx",
-     "name": "getup_tong.onnx",
-     "kb": 833.4,
-     "mtime": 1796661948,
-     "sha1": "aab1819b810d",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rsq_v2_it500.critic.onnx",
-     "name": "rsq_v2_it500.critic.onnx",
-     "kb": 836.3,
-     "mtime": 1795387544,
-     "sha1": "fa8f65ac0668",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rsq_v2_it500.onnx",
-     "name": "rsq_v2_it500.onnx",
-     "kb": 855.3,
-     "mtime": 1795387544,
-     "sha1": "bc1b11906a83",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v8_it1199.critic.onnx",
-     "name": "rs_v8_it1199.critic.onnx",
-     "kb": 836.3,
-     "mtime": 1795387544,
-     "sha1": "07694cd1b5ac",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v8_it1199.onnx",
-     "name": "rs_v8_it1199.onnx",
-     "kb": 855.3,
-     "mtime": 1795387544,
-     "sha1": "e18c50840986",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rung2.critic.onnx",
-     "name": "rung2.critic.onnx",
-     "kb": 814.1,
-     "mtime": 1795387544,
-     "sha1": "b4f42169651a",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rung2.onnx",
-     "name": "rung2.onnx",
-     "kb": 832.6,
-     "mtime": 1795387544,
-     "sha1": "92fb10221e34",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_grandma.critic.onnx",
-     "name": "slope_grandma.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387544,
-     "sha1": "b1d248f3ef5f",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_grandma.onnx",
-     "name": "slope_grandma.onnx",
-     "kb": 833.4,
-     "mtime": 1795387544,
-     "sha1": "527459bc3a56",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_kim.critic.onnx",
-     "name": "slope_kim.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387544,
-     "sha1": "8a9098c3bd42",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_kim.onnx",
-     "name": "slope_kim.onnx",
-     "kb": 833.3,
-     "mtime": 1795387544,
-     "sha1": "a62452ee2756",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_matt.critic.onnx",
-     "name": "slope_matt.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387544,
-     "sha1": "275eb645f559",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_matt.onnx",
-     "name": "slope_matt.onnx",
-     "kb": 833.2,
-     "mtime": 1795387544,
-     "sha1": "32e2c4fb15fe",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_zombie.critic.onnx",
-     "name": "slope_zombie.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387544,
-     "sha1": "cdb45ffb91aa",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/slope_zombie.onnx",
-     "name": "slope_zombie.onnx",
-     "kb": 833.4,
-     "mtime": 1795387544,
-     "sha1": "2f05cd45472d",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zero_brain.onnx",
-     "name": "zero_brain.onnx",
-     "kb": 832.8,
-     "mtime": 1795387544,
-     "sha1": "f6c57a214793",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung0.critic.onnx",
-     "name": "zombie_rung0.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387544,
-     "sha1": "316f8e8cf49c",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung0.onnx",
-     "name": "zombie_rung0.onnx",
-     "kb": 832.8,
-     "mtime": 1795387544,
-     "sha1": "5896b592458e",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung2.critic.onnx",
-     "name": "zombie_rung2.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387544,
-     "sha1": "d4b8ace9f53a",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/zombie_rung2.onnx",
-     "name": "zombie_rung2.onnx",
-     "kb": 832.8,
-     "mtime": 1795387544,
-     "sha1": "e0743dac16bd",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_grandma.critic.onnx",
-     "name": "crawl_grandma.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "015899cc68f1",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_grandma.onnx",
-     "name": "crawl_grandma.onnx",
-     "kb": 833.4,
-     "mtime": 1795387543,
-     "sha1": "89c6903f9da5",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_kim.critic.onnx",
-     "name": "crawl_kim.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "6cb7db418366",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_kim.onnx",
-     "name": "crawl_kim.onnx",
-     "kb": 833.3,
-     "mtime": 1795387543,
-     "sha1": "d094653853b0",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_matt.critic.onnx",
-     "name": "crawl_matt.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "3bad81c925c2",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_matt.onnx",
-     "name": "crawl_matt.onnx",
-     "kb": 833.2,
-     "mtime": 1795387543,
-     "sha1": "f5c4b0708072",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_zombie.critic.onnx",
-     "name": "crawl_zombie.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "f536105a7c5e",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_zombie.onnx",
-     "name": "crawl_zombie.onnx",
-     "kb": 832.8,
-     "mtime": 1795387543,
-     "sha1": "8174419838ce",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_grandma.onnx",
-     "name": "getup_grandma.onnx",
-     "kb": 833.4,
-     "mtime": 1795387543,
-     "sha1": "7a5bb8f18f0d",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_kim.onnx",
-     "name": "getup_kim.onnx",
-     "kb": 833.4,
-     "mtime": 1795387543,
-     "sha1": "042991fc2413",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_matt.onnx",
-     "name": "getup_matt.onnx",
-     "kb": 833.2,
-     "mtime": 1795387543,
-     "sha1": "445e4a39c41a",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/getup_zombie.onnx",
-     "name": "getup_zombie.onnx",
-     "kb": 833.4,
-     "mtime": 1795387543,
-     "sha1": "82e854ea94a8",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung0.critic.onnx",
-     "name": "grandma_rung0.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "0a9a9d929552",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung0.onnx",
-     "name": "grandma_rung0.onnx",
-     "kb": 833.3,
-     "mtime": 1795387543,
-     "sha1": "81551ed089b9",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung2.critic.onnx",
-     "name": "grandma_rung2.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "177b122fb205",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/grandma_rung2.onnx",
-     "name": "grandma_rung2.onnx",
-     "kb": 833.4,
-     "mtime": 1795387543,
-     "sha1": "46671198364d",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung0.critic.onnx",
-     "name": "kim_rung0.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "5213f1fea2f5",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung0.onnx",
-     "name": "kim_rung0.onnx",
-     "kb": 833.4,
-     "mtime": 1795387543,
-     "sha1": "d7a624d6c348",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung2.critic.onnx",
-     "name": "kim_rung2.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "cf86f02b63b0",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/kim_rung2.onnx",
-     "name": "kim_rung2.onnx",
-     "kb": 833.3,
-     "mtime": 1795387543,
-     "sha1": "c363d1e04534",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r0_v2_it1000.critic.onnx",
-     "name": "r0_v2_it1000.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "b954d5a5f9ba",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r0_v2_it1000.onnx",
-     "name": "r0_v2_it1000.onnx",
-     "kb": 832.6,
-     "mtime": 1795387543,
-     "sha1": "9fd792f03d18",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r2f_v3_it100.critic.onnx",
-     "name": "r2f_v3_it100.critic.onnx",
-     "kb": 814.2,
-     "mtime": 1795387543,
-     "sha1": "3a2d0a8c444f",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/r2f_v3_it100.onnx",
-     "name": "r2f_v3_it100.onnx",
-     "kb": 832.6,
-     "mtime": 1795387543,
-     "sha1": "c34ce3ef36b9",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/random_brain.onnx",
-     "name": "random_brain.onnx",
-     "kb": 832.8,
-     "mtime": 1795387543,
-     "sha1": "0d1af6abbd31",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        84
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 84,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/random_brain_v4.onnx",
-     "name": "random_brain_v4.onnx",
-     "kb": 855.4,
-     "mtime": 1795387543,
-     "sha1": "603c8607b288",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_reach_v1_it1199.onnx",
-     "name": "rs_reach_v1_it1199.onnx",
-     "kb": 855.3,
-     "mtime": 1795387543,
-     "sha1": "bb3fa7506303",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v5_it2300.onnx",
-     "name": "rs_v5_it2300.onnx",
-     "kb": 855.3,
-     "mtime": 1795387543,
-     "sha1": "e30ca0f3b8af",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 23
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v6_it2550.critic.onnx",
-     "name": "rs_v6_it2550.critic.onnx",
-     "kb": 836.3,
-     "mtime": 1795387543,
-     "sha1": "b948e60612da",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 1
-    },
-    {
-     "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/rs_v6_it2550.onnx",
-     "name": "rs_v6_it2550.onnx",
-     "kb": 855.3,
-     "mtime": 1795387543,
-     "sha1": "17f58997b700",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        95
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "ctrl",
-       [
-        1,
-        23
-       ]
-      ],
-      [
-       "action_raw",
-       [
-        1,
-        23
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 95,
-     "act": 23
     }
    ],
    "disk": {
-    "total_bytes": 31831689860,
+    "total_bytes": 32188026002,
     "categories": {
-     "git": 2669009813,
+     "git": 2744850258,
      "python_env": 4214347576,
-     "builds": 1634032945,
-     "unity_cache": 21583350924,
-     "training_output": 753196748,
-     "source_other": 977751854
+     "builds": 1634502802,
+     "unity_cache": 21764104070,
+     "training_output": 841268356,
+     "source_other": 988952940
     },
     "heavy_dirs": [
      {
       "rel": "PoOlympic/Library",
       "category": "unity_cache",
       "safety": "slow_rebuild",
-      "bytes": 21583326694,
-      "files": 65453
+      "bytes": 21763029161,
+      "files": 64193
      },
      {
       "rel": "PoOlympic/training/.venv",
@@ -14150,22 +14603,22 @@
       "rel": "PoOlympic/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 2669009813,
-      "files": 678
+      "bytes": 2744850258,
+      "files": 854
      },
      {
       "rel": "PoOlympic/Builds",
       "category": "builds",
       "safety": "review",
-      "bytes": 1634032945,
-      "files": 771
+      "bytes": 1634502802,
+      "files": 772
      },
      {
       "rel": "PoOlympic/training/runs",
       "category": "training_output",
       "safety": "review",
-      "bytes": 753196710,
-      "files": 292
+      "bytes": 841268318,
+      "files": 317
      },
      {
       "rel": "PoOlympic/build/outputs",
@@ -14198,7 +14651,7 @@
     "last_commit_iso": "2026-12-10T21:54:05-05:00",
     "last_commit_msg": "feat: add downloader components for OBB file management",
     "last_commit_hash": "0cd34d1",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 6,
     "commits_30d": 10,
     "commits_total": 10,
@@ -14377,17 +14830,22 @@
     "dirty_count": 0,
     "dirty_files": [],
     "ahead": 0,
-    "behind": 0,
-    "last_commit_iso": "2026-12-11T14:30:24-05:00",
-    "last_commit_msg": "UNITE docs: notes for the PC that has PoRobotTrain and the GPU",
-    "last_commit_hash": "836dda37",
-    "days_since_commit": 0.7,
-    "commits_7d": 98,
-    "commits_30d": 387,
-    "commits_total": 720,
+    "behind": 2,
+    "last_commit_iso": "2026-12-12T07:05:07-05:00",
+    "last_commit_msg": "Refresh GLOBAL snapshot 2026-12-12 07:05",
+    "last_commit_hash": "b31d1f6f",
+    "days_since_commit": 1.0,
+    "commits_7d": 94,
+    "commits_30d": 388,
+    "commits_total": 721,
     "remote": "https://github.com/punkouter27/PoPunkouterSoftware.git",
     "slug": "punkouter27/PoPunkouterSoftware",
     "recent_commits": [
+     {
+      "iso": "2026-12-12T07:05:07-05:00",
+      "hash": "b31d1f6f",
+      "msg": "Refresh GLOBAL snapshot 2026-12-12 07:05"
+     },
      {
       "iso": "2026-12-11T14:30:24-05:00",
       "hash": "836dda37",
@@ -14422,11 +14880,6 @@
       "iso": "2026-12-11T11:57:01-05:00",
       "hash": "9861d180",
       "msg": "Add CURRY frozen-base residual mode and SuperMimic world-model SHAC to UNITE"
-     },
-     {
-      "iso": "2026-12-11T11:20:08-05:00",
-      "hash": "bcdaf3d1",
-      "msg": "feat: Copy pack on UNITE Home copies a model and a brain for each of its skills to apps"
      }
     ]
    },
@@ -14436,16 +14889,16 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-12-11T19:30:34Z",
+     "createdAt": "2026-12-12T21:52:17Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoPunkouterSoftware/actions/runs/48858926211",
+     "url": "https://github.com/punkouter27/PoPunkouterSoftware/actions/runs/49030892620",
      "workflowName": "Build & Deploy",
      "recent": [
       "success",
-      "success",
-      "success",
+      "failure",
+      "failure",
       "failure",
       "success"
      ]
@@ -14482,69 +14935,62 @@
       "ext": ".png",
       "kb": 82.3,
       "mtime": 1797031700,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "4f792216dc7b91e5-t.webp",
-      "hero": "4f792216dc7b91e5-h.webp"
+      "pushed": false,
+      "lfs": false
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261211-unite-v4-status.png",
       "ext": ".png",
       "kb": 218.5,
       "mtime": 1797031700,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "a805995fbfa6e320-t.webp"
+      "pushed": false,
+      "lfs": false
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261211-unite-v4-status-assets/brains_1366x768-after.webp",
       "ext": ".webp",
       "kb": 82.3,
       "mtime": 1797031700,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "36db6ea96afe4d5e-t.webp"
+      "pushed": false,
+      "lfs": false
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261211-unite-v4-status-assets/brains_1366x768-before.webp",
       "ext": ".webp",
       "kb": 77.0,
       "mtime": 1797031700,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "4817429604a4f245-t.webp"
+      "pushed": false,
+      "lfs": false
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261211-unite-behaviour-row-delete.png",
       "ext": ".png",
       "kb": 191.1,
       "mtime": 1797008186,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "997244005428f520-t.webp"
+      "pushed": false,
+      "lfs": false
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261211-unite-child-grid-phone.png",
       "ext": ".png",
       "kb": 188.5,
       "mtime": 1797008186,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "baf0c1f89633ff6e-t.webp"
+      "pushed": false,
+      "lfs": false
      }
     ]
    },
    "disk": {
-    "total_bytes": 6197186590,
+    "total_bytes": 6197588705,
     "categories": {
-     "git": 415263455,
+     "git": 415390537,
      "media": 2954948,
-     "dotnet_build": 1070583507,
+     "dotnet_build": 1070583235,
      "training_output": 219324,
      "node": 134243865,
      "builds": 7170258,
      "python_env": 737344682,
-     "source_other": 3829406551
+     "source_other": 3829681856
     },
     "heavy_dirs": [
      {
@@ -14558,8 +15004,8 @@
       "rel": "PoPunkouterSoftware/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 415263455,
-      "files": 115
+      "bytes": 415390537,
+      "files": 147
      },
      {
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.E2EUI/bin",
@@ -14572,7 +15018,7 @@
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 213740329,
+      "bytes": 213740057,
       "files": 1772
      },
      {
@@ -14655,7 +15101,7 @@
     "last_commit_iso": "2026-12-10T20:22:45-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "c3ce8bf",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 7,
     "commits_30d": 50,
     "commits_total": 60,
@@ -14983,9 +15429,9 @@
     "last_commit_iso": "2026-12-11T13:39:50-05:00",
     "last_commit_msg": "infra: allow any Microsoft account to sign in",
     "last_commit_hash": "ccc15a7",
-    "days_since_commit": 0.7,
-    "commits_7d": 10,
-    "commits_30d": 70,
+    "days_since_commit": 1.7,
+    "commits_7d": 5,
+    "commits_30d": 69,
     "commits_total": 161,
     "remote": "https://github.com/punkouter27/PoRedoMedia.git",
     "slug": "punkouter27/PoRedoMedia",
@@ -15161,9 +15607,9 @@
     "last_commit_iso": "2026-12-10T20:22:46-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "f6bc042",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 12,
-    "commits_30d": 69,
+    "commits_30d": 68,
     "commits_total": 347,
     "remote": "https://github.com/punkouter27/PoRepoLineTracker.git",
     "slug": "punkouter27/PoRepoLineTracker",
@@ -15332,7 +15778,7 @@
     "last_commit_iso": "2026-12-10T21:11:37-05:00",
     "last_commit_msg": "Twin3D: pass syncCameras as string option and read it before camera setup",
     "last_commit_hash": "f009f05",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 21,
     "commits_30d": 115,
     "commits_total": 117,
@@ -16381,9 +16827,9 @@
     }
    ],
    "disk": {
-    "total_bytes": 7288275249,
+    "total_bytes": 7288275248,
     "categories": {
-     "git": 364177668,
+     "git": 364177667,
      "python_env": 231553399,
      "builds": 1136465537,
      "media": 3663038,
@@ -16431,7 +16877,7 @@
       "rel": "PoRobotTrain/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 179625959,
+      "bytes": 179625958,
       "files": 3357
      },
      {
@@ -16507,9 +16953,9 @@
     "last_commit_iso": "2026-12-10T20:22:47-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "a76731d",
-    "days_since_commit": 1.4,
-    "commits_7d": 5,
-    "commits_30d": 40,
+    "days_since_commit": 2.4,
+    "commits_7d": 3,
+    "commits_30d": 39,
     "commits_total": 226,
     "remote": "https://github.com/punkouter27/PoSeeReview.git",
     "slug": "punkouter27/PoSeeReview",
@@ -16702,9 +17148,9 @@
     "last_commit_iso": "2026-12-10T20:22:47-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "cc1b214",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 4,
-    "commits_30d": 80,
+    "commits_30d": 78,
     "commits_total": 369,
     "remote": "https://github.com/punkouter27/PoSlapUnreal.git",
     "slug": "punkouter27/PoSlapUnreal",
@@ -17127,7 +17573,7 @@
     "last_commit_iso": "2026-12-10T20:22:48-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "d273888",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 7,
     "commits_30d": 61,
     "commits_total": 288,
@@ -18144,7 +18590,7 @@
     "last_commit_iso": "2026-12-10T20:22:49-05:00",
     "last_commit_msg": "chore: update AGENTS.md for _REPOCONSISTANT v6",
     "last_commit_hash": "2449e1f",
-    "days_since_commit": 1.4,
+    "days_since_commit": 2.4,
     "commits_7d": 6,
     "commits_30d": 60,
     "commits_total": 251,
@@ -18821,8 +19267,8 @@
     "last_commit_iso": "2026-12-11T12:11:13-05:00",
     "last_commit_msg": "Remove PoTraffic.Mobile project and mobile auth/CI wiring",
     "last_commit_hash": "a6ac401",
-    "days_since_commit": 0.8,
-    "commits_7d": 6,
+    "days_since_commit": 1.8,
+    "commits_7d": 4,
     "commits_30d": 44,
     "commits_total": 242,
     "remote": "https://github.com/punkouter27/PoTraffic.git",
@@ -18968,9 +19414,9 @@
     ]
    },
    "disk": {
-    "total_bytes": 1458251766,
+    "total_bytes": 1458251768,
     "categories": {
-     "git": 13223608,
+     "git": 13223610,
      "media": 1909411,
      "dotnet_build": 957304584,
      "source_other": 485814163
@@ -19049,9 +19495,9 @@
     "last_commit_iso": "2026-12-11T12:11:17-05:00",
     "last_commit_msg": "Update mobile UI, Android camera/manifest, and API auth setup",
     "last_commit_hash": "347b8d0",
-    "days_since_commit": 0.8,
-    "commits_7d": 25,
-    "commits_30d": 117,
+    "days_since_commit": 1.8,
+    "commits_7d": 16,
+    "commits_30d": 116,
     "commits_total": 363,
     "remote": "https://github.com/punkouter27/PoWatch.git",
     "slug": "punkouter27/PoWatch",
