@@ -11,6 +11,7 @@ import {
 import { buildGantryStand, buildSupineMat } from "./unite-gantry-stand.js";
 
 const WORKER_URL = new URL("./unite-playground-worker.js", import.meta.url);
+const MAX_WORKERS = 2;
 const GEOM = { PLANE: 0, SPHERE: 2, CAPSULE: 3, ELLIPSOID: 4, CYLINDER: 5, BOX: 6, MESH: 7 };
 const instances = new Map();
 let nextInstanceId = 1;
@@ -322,9 +323,13 @@ function removeAgentVisuals(pg, agent) {
     disposeObjectTree(agent.mat);
     agent.mat = null;
   }
-  for (const obj of agent.propMeshes.values()) {
-    pg.world.remove(obj);
-    disposeObjectTree(obj);
+  for (const [name, obj] of agent.propMeshes) {
+    if (name.startsWith("pg_crate_")) {
+      pg.retainedCrates.push(obj);
+    } else {
+      pg.world.remove(obj);
+      disposeObjectTree(obj);
+    }
   }
   agent.propMeshes.clear();
   if (agent.badge) {
@@ -408,7 +413,7 @@ function applyAgentFrame(pg, agent, msg) {
     mesh.matrixWorldNeedsUpdate = true;
   }
   for (const [name, mesh] of agent.propMeshes) {
-    if (!seenProps.has(name)) {
+    if (!seenProps.has(name) && !name.startsWith("pg_crate_")) {
       pg.world.remove(mesh);
       disposeObjectTree(mesh);
       agent.propMeshes.delete(name);
@@ -483,9 +488,13 @@ export function createPlayground(canvas, dotNetRef) {
   const pg = {
     id, canvas, dotNetRef, renderer, scene, world, camera, controls,
     selectRing, shoveArrow, shoveHideAt: 0,
-    agents: new Map(), // agentId -> { worker, objects, skin, propMeshes, badge, rootPos, ... }
+    agents: new Map(), // agentId -> { workerEntry, objects, skin, propMeshes, badge, rootPos, ... }
+    workerPool: [], // [{ worker, agentIds: Set }]
+    skinBufferCache: new Map(), // skinUrl -> Promise<ArrayBuffer>
+    retainedCrates: [], // crate meshes kept in scene even if their spawning agent is removed
     followOffset: new THREE.Vector3(), // Follow aims at rootPos + this (scene space); Zoom in sets it to the body's centre
     selectedAgentId: null,
+    pendingZoomAgentId: null,
     cameraMode: "overview", // "overview" | "follow" | "free"
     clickMode: "select", // "select" | "shove"
     playing: true,
@@ -542,7 +551,7 @@ export function createPlayground(canvas, dotNetRef) {
         camera.getWorldDirection(tmpV);
         const vx = tmpV.x, vy = -tmpV.z;
         const len = Math.hypot(vx, vy) || 1;
-        ag.worker.postMessage({ type: "push", vx: (vx / len) * 1.15, vy: (vy / len) * 1.15 });
+        ag.workerEntry.worker.postMessage({ type: "push", agentId: hitAgentId, vx: (vx / len) * 1.15, vy: (vy / len) * 1.15 });
         tmpPos.copy(ag.rootPos).applyQuaternion(world.quaternion);
         shoveArrow.position.copy(tmpPos).add(new THREE.Vector3(0, 0.35, 0));
         shoveArrow.setDirection(new THREE.Vector3(vx / len, 0, -vy / len).normalize());
@@ -621,18 +630,117 @@ function pushTelemetry(pg, force) {
   pg.dotNetRef.invokeMethodAsync("OnPlaygroundTelemetry", pg.selectedAgentId, pg.cameraMode, rows).catch(() => {});
 }
 
+function fetchSkinBuffer(pg, skinUrl) {
+  let pending = pg.skinBufferCache.get(skinUrl);
+  if (!pending) {
+    pending = fetch(skinUrl, { credentials: "same-origin" })
+      .then((r) => {
+        if (!r.ok) throw new Error(`${skinUrl}: HTTP ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .catch((err) => {
+        pg.skinBufferCache.delete(skinUrl);
+        throw err;
+      });
+    pg.skinBufferCache.set(skinUrl, pending);
+  }
+  return pending;
+}
+
+function handleWorkerMessage(pg, entry, msg) {
+  if (pg.disposed) return;
+  const ag = pg.agents.get(msg.agentId);
+  if (!ag || ag.workerEntry !== entry) return;
+  if (msg.type === "ready") {
+    ag.ready = true;
+    ag.homeZ = msg.homeZ || 0.5;
+    ag.posture = msg.posture ?? "standing";
+    updateAgentStand(pg, ag, msg.stand ?? null);
+    updateAgentMat(pg, ag, msg.mat ?? null);
+    for (const d of msg.geoms) {
+      const geo = geometryFor(d);
+      if (!geo) continue;
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(d.color[0], d.color[1], d.color[2]),
+        roughness: 0.52,
+        metalness: 0.14,
+        transparent: d.color[3] < 0.99,
+        opacity: d.color[3],
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      pg.world.add(mesh);
+      ag.objects.set(d.id, mesh);
+    }
+    ag.badge = makeAgentLabel(`${msg.brainName}`);
+    pg.world.add(ag.badge);
+    if (msg.skinUrl) {
+      fetchSkinBuffer(pg, msg.skinUrl)
+        .then((buf) => {
+          if (pg.disposed || pg.agents.get(msg.agentId) !== ag) return;
+          pg.loader.parse(buf, "", (gltf) => {
+            if (pg.disposed || pg.agents.get(msg.agentId) !== ag) return;
+            const sk = attachAgentSkin(pg.world, gltf, msg.bodies);
+            if (sk) {
+              ag.skin = sk;
+              for (const obj of ag.objects.values()) obj.visible = false;
+            }
+          }, () => { /* keep physics geoms if skin fails */ });
+        })
+        .catch(() => { /* keep physics geoms if skin fails */ });
+    }
+    pushTelemetry(pg, true);
+  } else if (msg.type === "frame") {
+    applyAgentFrame(pg, ag, msg);
+    if (pg.pendingZoomAgentId === msg.agentId && ag.ready) {
+      pg.pendingZoomAgentId = null;
+      zoomToSelected(pg.id);
+    }
+  } else if (msg.type === "error") {
+    ag.error = msg.text;
+    pushTelemetry(pg, true);
+  }
+}
+
+function acquireWorkerEntry(pg) {
+  if (pg.workerPool.length < MAX_WORKERS) {
+    const worker = new Worker(WORKER_URL, { type: "module" });
+    const entry = { worker, agentIds: new Set() };
+    worker.onmessage = (e) => handleWorkerMessage(pg, entry, e.data);
+    worker.onerror = (err) => {
+      if (pg.disposed) return;
+      const text = String(err?.message ?? "Worker failed");
+      for (const aid of entry.agentIds) {
+        const ag = pg.agents.get(aid);
+        if (ag && ag.workerEntry === entry) ag.error = text;
+      }
+      pushTelemetry(pg, true);
+    };
+    pg.workerPool.push(entry);
+    return entry;
+  }
+  let best = pg.workerPool[0];
+  for (const entry of pg.workerPool) {
+    if (entry.agentIds.size < best.agentIds.size) best = entry;
+  }
+  return best;
+}
+
 export function spawnAgent(instanceId, agentId, model, brain, spawnPos, spawnYaw) {
   const pg = instances.get(instanceId);
   if (!pg || pg.disposed) return;
   despawnAgent(instanceId, agentId);
 
-  const worker = new Worker(WORKER_URL, { type: "module" });
+  const workerEntry = acquireWorkerEntry(pg);
+  workerEntry.agentIds.add(agentId);
   const ag = {
     agentId,
     creatureId: model.id,
     brainName: brain.name,
     skill: brain.skill,
-    worker,
+    workerEntry,
     objects: new Map(),
     propMeshes: new Map(),
     skin: null,
@@ -651,58 +759,7 @@ export function spawnAgent(instanceId, agentId, model, brain, spawnPos, spawnYaw
   pg.agents.set(agentId, ag);
   if (!pg.selectedAgentId) pg.selectedAgentId = agentId;
 
-  worker.onmessage = (e) => {
-    const msg = e.data;
-    if (pg.disposed || pg.agents.get(agentId) !== ag) return;
-    if (msg.type === "ready") {
-      ag.ready = true;
-      ag.homeZ = msg.homeZ || 0.5;
-      ag.posture = msg.posture ?? "standing";
-      updateAgentStand(pg, ag, msg.stand ?? null);
-      updateAgentMat(pg, ag, msg.mat ?? null);
-      for (const d of msg.geoms) {
-        const geo = geometryFor(d);
-        if (!geo) continue;
-        const mat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(d.color[0], d.color[1], d.color[2]),
-          roughness: 0.52,
-          metalness: 0.14,
-          transparent: d.color[3] < 0.99,
-          opacity: d.color[3],
-        });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.matrixAutoUpdate = false;
-        pg.world.add(mesh);
-        ag.objects.set(d.id, mesh);
-      }
-      ag.badge = makeAgentLabel(`${msg.brainName}`);
-      pg.world.add(ag.badge);
-      if (msg.skinUrl) {
-        pg.loader.load(msg.skinUrl, (gltf) => {
-          if (pg.disposed || pg.agents.get(agentId) !== ag) return;
-          const sk = attachAgentSkin(pg.world, gltf, msg.bodies);
-          if (sk) {
-            ag.skin = sk;
-            for (const obj of ag.objects.values()) obj.visible = false;
-          }
-        }, undefined, () => { /* keep physics geoms if skin fails */ });
-      }
-      pushTelemetry(pg, true);
-    } else if (msg.type === "frame") {
-      applyAgentFrame(pg, ag, msg);
-    } else if (msg.type === "error") {
-      ag.error = msg.text;
-      pushTelemetry(pg, true);
-    }
-  };
-  worker.onerror = (err) => {
-    ag.error = String(err?.message ?? "Worker failed");
-    pushTelemetry(pg, true);
-  };
-
-  worker.postMessage({
+  workerEntry.worker.postMessage({
     type: "init",
     agentId,
     model,
@@ -720,8 +777,8 @@ export function despawnAgent(instanceId, agentId) {
   if (!pg) return;
   const ag = pg.agents.get(agentId);
   if (!ag) return;
-  try { ag.worker.postMessage({ type: "dispose" }); } catch { /* ignore */ }
-  try { ag.worker.terminate(); } catch { /* ignore */ }
+  ag.workerEntry.agentIds.delete(agentId);
+  try { ag.workerEntry.worker.postMessage({ type: "despawn", agentId }); } catch { /* ignore */ }
   removeAgentVisuals(pg, ag);
   pg.agents.delete(agentId);
   if (pg.selectedAgentId === agentId) {
@@ -735,7 +792,18 @@ export function selectAgent(instanceId, agentId, follow = true) {
   if (!pg || !pg.agents.has(agentId)) return;
   pg.selectedAgentId = agentId;
   pg.followOffset.set(0, 0, 0);
-  if (follow) pg.cameraMode = "follow";
+  if (follow) {
+    pg.cameraMode = "follow";
+    const ag = pg.agents.get(agentId);
+    if (ag?.ready) {
+      pg.pendingZoomAgentId = null;
+      zoomToSelected(instanceId);
+      return;
+    }
+    pg.pendingZoomAgentId = agentId;
+  } else {
+    pg.pendingZoomAgentId = null;
+  }
   pushTelemetry(pg, true);
 }
 
@@ -825,16 +893,16 @@ export function setPlaying(instanceId, play) {
   const pg = instances.get(instanceId);
   if (!pg) return;
   pg.playing = !!play;
-  for (const ag of pg.agents.values()) {
-    ag.worker.postMessage({ type: pg.playing ? "play" : "pause" });
+  for (const entry of pg.workerPool) {
+    entry.worker.postMessage({ type: pg.playing ? "play" : "pause" });
   }
 }
 
 export function resetAll(instanceId) {
   const pg = instances.get(instanceId);
   if (!pg) return;
-  for (const ag of pg.agents.values()) {
-    ag.worker.postMessage({ type: "reset" });
+  for (const entry of pg.workerPool) {
+    entry.worker.postMessage({ type: "reset" });
   }
 }
 
@@ -842,8 +910,8 @@ export function setEnvironment(instanceId, env) {
   const pg = instances.get(instanceId);
   if (!pg) return;
   pg.env = { ...pg.env, ...env };
-  for (const ag of pg.agents.values()) {
-    ag.worker.postMessage({ type: "env", env: pg.env });
+  for (const entry of pg.workerPool) {
+    entry.worker.postMessage({ type: "env", env: pg.env });
   }
 }
 
@@ -853,7 +921,7 @@ export function teleportSelected(instanceId, zoneId) {
   const ag = pg.agents.get(pg.selectedAgentId);
   const z = PLAYGROUND_ZONES.find((item) => item.id === zoneId);
   if (!ag || !z) return;
-  ag.worker.postMessage({ type: "teleport", pos: z.spawn, yaw: z.yaw });
+  ag.workerEntry.worker.postMessage({ type: "teleport", agentId: ag.agentId, pos: z.spawn, yaw: z.yaw });
   pg.cameraMode = "follow";
   pg.followOffset.set(0, 0, 0);
   tmpPos.set(z.spawn[0], z.spawn[1], z.spawn[2] + 0.6).applyQuaternion(pg.world.quaternion);
@@ -867,7 +935,7 @@ export function dropPropOnSelected(instanceId, kind) {
   if (!pg || !pg.selectedAgentId) return;
   const ag = pg.agents.get(pg.selectedAgentId);
   if (!ag) return;
-  ag.worker.postMessage({ type: "dropProp", kind });
+  ag.workerEntry.worker.postMessage({ type: "dropProp", agentId: ag.agentId, kind });
 }
 
 export function shoveSelected(instanceId) {
@@ -875,7 +943,7 @@ export function shoveSelected(instanceId) {
   if (!pg || !pg.selectedAgentId) return;
   const ag = pg.agents.get(pg.selectedAgentId);
   if (!ag) return;
-  ag.worker.postMessage({ type: "push", vx: 1.1, vy: 0.35 });
+  ag.workerEntry.worker.postMessage({ type: "push", agentId: ag.agentId, vx: 1.1, vy: 0.35 });
 }
 
 export function disposePlayground(instanceId) {
@@ -888,6 +956,17 @@ export function disposePlayground(instanceId) {
   for (const aid of Array.from(pg.agents.keys())) {
     despawnAgent(instanceId, aid);
   }
+  for (const obj of pg.retainedCrates) {
+    pg.world.remove(obj);
+    disposeObjectTree(obj);
+  }
+  pg.retainedCrates.length = 0;
+  for (const entry of pg.workerPool) {
+    try { entry.worker.postMessage({ type: "dispose" }); } catch { /* ignore */ }
+    try { entry.worker.terminate(); } catch { /* ignore */ }
+  }
+  pg.workerPool.length = 0;
+  pg.skinBufferCache.clear();
   pg.controls?.dispose();
   pg.renderer?.dispose();
   instances.delete(instanceId);

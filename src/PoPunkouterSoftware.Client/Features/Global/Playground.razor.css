@@ -134,6 +134,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--po-space-2);
+    flex: 1 1 auto;
 }
 
 .pg-card__head {
@@ -224,46 +225,6 @@
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
-}
-
-.pg-presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--po-space-1);
-}
-
-.pg-sliders {
-    display: flex;
-    flex-direction: column;
-    gap: var(--po-space-2);
-    padding-top: var(--po-space-1);
-}
-
-.pg-slider-row {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.pg-slider-head {
-    display: flex;
-    justify-content: space-between;
-    font-size: var(--po-text-xs);
-    color: var(--po-text-muted);
-}
-
-.pg-sliders-more {
-    margin-top: var(--po-space-1);
-}
-
-.pg-sliders-more > summary {
-    cursor: pointer;
-    font-size: var(--po-text-xs);
-    color: var(--po-text-muted);
-}
-
-.pg-sliders-more[open] > summary {
-    margin-bottom: var(--po-space-2);
 }
 
 /* What is selected, or how to select: the controls beside it need a selected creature. */

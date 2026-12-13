@@ -87,13 +87,34 @@ export const PLAYGROUND_BOXES = Object.freeze([
   { name: "pg_pillar_4", pos: [4.6, -14.2, 0.75], size: [0.35, 0.35, 0.75], eulerDeg: [0, 0, 0], rgba: [0.42, 0.48, 0.56, 1] },
 ]);
 
-/** Dynamic rigid-body props pooled in each worker (parked at z=-12 until dropped via UI). */
-export const PLAYGROUND_PROPS = Object.freeze([
-  { name: "pg_crate_0", kind: "box", size: [0.22, 0.22, 0.22], mass: 3.5, rgba: [0.88, 0.56, 0.22, 1] },
-  { name: "pg_crate_1", kind: "box", size: [0.26, 0.26, 0.26], mass: 5.0, rgba: [0.76, 0.44, 0.18, 1] },
+const CRATE_VARIANTS = Object.freeze([
+  { size: [0.22, 0.22, 0.22], mass: 3.5, rgba: [0.88, 0.56, 0.22, 1] },
+  { size: [0.26, 0.26, 0.26], mass: 5.0, rgba: [0.76, 0.44, 0.18, 1] },
+  { size: [0.20, 0.20, 0.20], mass: 2.8, rgba: [0.82, 0.50, 0.20, 1] },
+  { size: [0.24, 0.24, 0.24], mass: 4.2, rgba: [0.70, 0.40, 0.16, 1] },
+]);
+
+const BALL_PROPS = Object.freeze([
   { name: "pg_ball_0", kind: "sphere", size: [0.22], mass: 1.6, rgba: [0.95, 0.34, 0.26, 1] },
   { name: "pg_ball_1", kind: "sphere", size: [0.26], mass: 2.2, rgba: [0.20, 0.72, 0.92, 1] },
 ]);
+
+export const DEFAULT_CRATE_COUNT = 4;
+
+/** Build the dynamic prop specs for a given crate capacity (plus the two pooled balls). */
+export function buildPlaygroundProps(crateCount = DEFAULT_CRATE_COUNT) {
+  const n = Math.max(1, Math.floor(crateCount));
+  const props = [];
+  for (let i = 0; i < n; i++) {
+    const v = CRATE_VARIANTS[i % CRATE_VARIANTS.length];
+    props.push({ name: `pg_crate_${i}`, kind: "box", size: v.size, mass: v.mass, rgba: v.rgba });
+  }
+  props.push(...BALL_PROPS);
+  return props;
+}
+
+/** Dynamic rigid-body props pooled in each worker (parked at z=-12 until dropped via UI). */
+export const PLAYGROUND_PROPS = Object.freeze(buildPlaygroundProps(DEFAULT_CRATE_COUNT));
 
 /** Which named Playground zone contains MuJoCo (x, y). */
 export function zoneAt(x, y) {
@@ -136,7 +157,7 @@ export function groundHeightAt(x, y) {
  * Injects the entire Playground landscape (bumpy hfield + ramps + stairs + obstacles + pooled props)
  * into a creature's MuJoCo scene.xml (appended last so all creature body/joint/geom indices stay intact).
  */
-export function injectPlaygroundIntoSceneXml(sceneXml) {
+export function injectPlaygroundIntoSceneXml(sceneXml, crateCount = DEFAULT_CRATE_COUNT) {
   const hf = BUMPY_HFIELD;
   const assetAdd =
     `<asset><hfield name="${hf.name}" nrow="${hf.n}" ncol="${hf.n}" ` +
@@ -148,11 +169,12 @@ export function injectPlaygroundIntoSceneXml(sceneXml) {
       `rgba="${b.rgba.join(" ")}" friction="1.0 0.005 0.0001"/>`;
   }).join("");
 
-  const propXml = PLAYGROUND_PROPS.map((p, idx) => {
+  const props = buildPlaygroundProps(crateCount);
+  const propXml = props.map((p, idx) => {
     const geom = p.kind === "sphere"
       ? `<geom name="${p.name}_g" type="sphere" size="${p.size[0]}" mass="${p.mass}" rgba="${p.rgba.join(" ")}" friction="0.8 0.01 0.001"/>`
       : `<geom name="${p.name}_g" type="box" size="${p.size.join(" ")}" mass="${p.mass}" rgba="${p.rgba.join(" ")}" friction="0.9 0.01 0.001"/>`;
-    return `<body name="${p.name}" pos="${18 + idx} 18 -12"><freejoint name="${p.name}_fj"/>${geom}</body>`;
+    return `<body name="${p.name}" pos="${18 + (idx % 12)} ${18 + Math.floor(idx / 12)} -12"><freejoint name="${p.name}_fj"/>${geom}</body>`;
   }).join("");
 
   const worldAdd =

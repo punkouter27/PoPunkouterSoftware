@@ -1,6 +1,6 @@
-// THE PLAYGROUND per-agent physics worker: runs one finished creature + ONNX brain inside the
-// shared multi-zone Playground MuJoCo world (flat plaza, bumpy heightfield, 8-12 deg ramps,
-// stairs/curbs, obstacle yard, and pooled dynamic props).
+// THE PLAYGROUND multi-agent physics worker: hosts multiple live MuJoCo+ONNX creatures
+// inside one shared MuJoCo WASM + ONNX Runtime WASM module so spawning 14+ brains uses
+// a tiny worker pool instead of crashing the browser renderer with per-brain WASM heaps.
 // Served with its own worker-only CSP ('unsafe-eval' for MuJoCo Embind) in SecurityHeaders.cs.
 
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
@@ -9,49 +9,45 @@ import {
   UniteSim, POSTURE_COMMANDS, GANTRY_BODY, sceneWithGantry, stripMissingVisualMeshes,
 } from "./unite-sim.js";
 import {
-  BUMPY_HFIELD, PLAYGROUND_BOXES, PLAYGROUND_PROPS,
-  buildBumpyHeights, groundHeightAt, injectPlaygroundIntoSceneXml, zoneAt,
+  BUMPY_HFIELD, DEFAULT_CRATE_COUNT, PLAYGROUND_BOXES,
+  buildBumpyHeights, buildPlaygroundProps, groundHeightAt, injectPlaygroundIntoSceneXml, zoneAt,
 } from "./unite-playground-terrain.js";
 
 const API = "/api/global/playground";
 
 let mujoco = null;
-let sim = null;
-let ortSession = null;
-let agentId = "";
-let creatureId = "";
-let skill = "stand";
-let posture = "standing";
-let playing = false;
+let mujocoPromise = null;
+let ortConfigured = false;
+let bumpyHeights = null;
+
+const creatureCache = new Map(); // creatureId -> Promise<{ contract, files, runtime, rootBody }>
+const fsWrittenCreatures = new Set();
+const fsWrittenScenes = new Set();
+const agents = new Map(); // agentId -> agentState
+
 let timer = 0;
-let lastWall = 0;
-let budget = 0;
-let timeScale = 1.0;
+let tickActive = false;
 let stepInFlight = Promise.resolve();
 let msgQueue = Promise.resolve();
 
-// Spawn & live environment state
-let spawnPos = [0, 0, 0.02];
-let spawnYaw = 0;
-let stayInFlatPlaza = false;
-let standPose = null; // { x, y, groundZ, anchorZ, yaw } when mounted on a gantry stand
-let matPose = null; // { x, y, groundZ, yaw } when lying on a supine floor mat
-let envState = {
-  gravityScale: 1.0,
-  friction: 1.0,
-  windMps: 0.0,
-  noiseScale: 0.0,
-  motorScale: 1.0,
-};
-let nextGustTime = 3.5;
-
-// Pooled dynamic prop body/qpos/qvel indices
-let propInfos = []; // [{ name, kind, size, rgba, bodyId, qposAdr, qvelAdr, active }]
-let nextCrateIdx = 0;
-let nextBallIdx = 0;
-let playgroundGeomIds = new Set();
-
 const post = (msg, transfer) => self.postMessage(msg, transfer ?? []);
+
+async function ensureMujoco() {
+  if (mujoco) return mujoco;
+  mujocoPromise ??= loadMujoco().then((m) => {
+    mujoco = m;
+    return m;
+  });
+  return mujocoPromise;
+}
+
+function ensureOrtConfigured() {
+  if (ortConfigured) return;
+  ort.env.wasm.numThreads = 1;
+  ort.env.logLevel = "error";
+  ort.env.wasm.wasmPaths = new URL("../../lib/unite/ort/", import.meta.url).href;
+  ortConfigured = true;
+}
 
 async function fetchOk(url, as = "json") {
   const r = await fetch(url, { credentials: "same-origin" });
@@ -71,7 +67,7 @@ function defaultCommandFor(s) {
   return [0, 0, 0];
 }
 
-function describeCreatureGeoms(model) {
+function describeCreatureGeoms(model, playgroundGeomIds) {
   const geoms = [];
   const type = model.geom_type, size = model.geom_size, rgba = model.geom_rgba, group = model.geom_group;
   const matid = model.geom_matid, matRgba = model.mat_rgba, dataid = model.geom_dataid, body = model.geom_bodyid;
@@ -124,7 +120,34 @@ function findRootBody(contract, files) {
   return m ? m[1] : null;
 }
 
-function loadPlaygroundModel(mj, cid, files, modelPosture = "standing", rootBody = null) {
+function loadCreatureBundle(cid, modelInfo) {
+  let pending = creatureCache.get(cid);
+  if (!pending) {
+    pending = (async () => {
+      const modelBase = `${API}/models/${encodeURIComponent(cid)}`;
+      const contract = await fetchOk(`${modelBase}/contract.json`);
+      const files = {};
+      const hasSkin = Boolean(modelInfo.skinFile);
+      const toFetch = modelInfo.files.filter((rel) => {
+        if (rel === "contract.json") return false;
+        if (hasSkin && /^meshes\/.*\.(?:stl|obj)$/i.test(rel)) return false;
+        return true;
+      });
+      const loaded = await Promise.all(toFetch.map(async (rel) => [rel, await fetchOk(`${modelBase}/${rel}`, "bytes")]));
+      for (const [rel, bytes] of loaded) files[rel] = bytes;
+      const runtime = await import(`${modelBase}/${modelInfo.runtimeFile}`);
+      const rootBody = findRootBody(contract, files);
+      return { modelBase, contract, files, runtime, rootBody };
+    })().catch((err) => {
+      creatureCache.delete(cid);
+      throw err;
+    });
+    creatureCache.set(cid, pending);
+  }
+  return pending;
+}
+
+function loadPlaygroundModel(mj, cid, files, modelPosture = "standing", rootBody = null, crateCount = DEFAULT_CRATE_COUNT) {
   const root = `/pg/${cid}`;
   const fs = mj.FS;
   const mkdirs = (dir) => {
@@ -134,45 +157,54 @@ function loadPlaygroundModel(mj, cid, files, modelPosture = "standing", rootBody
       try { fs.mkdir(cur); } catch { /* exists */ }
     }
   };
-  for (const [rel, rawBody] of Object.entries(files)) {
-    const full = `${root}/${rel}`;
-    mkdirs(full.slice(0, full.lastIndexOf("/")));
-    let body = rawBody;
-    if (rel === "creature.xml") {
-      const text = typeof rawBody === "string" ? rawBody : new TextDecoder().decode(rawBody);
-      body = stripMissingVisualMeshes(text, files);
+  if (!fsWrittenCreatures.has(cid)) {
+    for (const [rel, rawBody] of Object.entries(files)) {
+      const full = `${root}/${rel}`;
+      mkdirs(full.slice(0, full.lastIndexOf("/")));
+      let body = rawBody;
+      if (rel === "creature.xml") {
+        const text = typeof rawBody === "string" ? rawBody : new TextDecoder().decode(rawBody);
+        body = stripMissingVisualMeshes(text, files);
+      }
+      fs.writeFile(full, body);
     }
-    fs.writeFile(full, body);
+    fsWrittenCreatures.add(cid);
   }
-  const sceneRaw = typeof files["scene.xml"] === "string"
-    ? files["scene.xml"]
-    : new TextDecoder().decode(files["scene.xml"]);
-  let patched = injectPlaygroundIntoSceneXml(sceneRaw);
-  if (modelPosture === "gantry") {
-    if (!rootBody) throw new Error("gantry posture: could not find root body name in creature.xml");
-    patched = sceneWithGantry(patched, rootBody);
+  const sceneKey = `${cid}:${modelPosture}:${crateCount}`;
+  const patchedPath = `${root}/__pg_scene_${modelPosture}_c${crateCount}.xml`;
+  if (!fsWrittenScenes.has(sceneKey)) {
+    const sceneRaw = typeof files["scene.xml"] === "string"
+      ? files["scene.xml"]
+      : new TextDecoder().decode(files["scene.xml"]);
+    let patched = injectPlaygroundIntoSceneXml(sceneRaw, crateCount);
+    if (modelPosture === "gantry") {
+      if (!rootBody) throw new Error("gantry posture: could not find root body name in creature.xml");
+      patched = sceneWithGantry(patched, rootBody);
+    }
+    fs.writeFile(patchedPath, patched);
+    fsWrittenScenes.add(sceneKey);
   }
-  const patchedPath = `${root}/__pg_scene.xml`;
-  fs.writeFile(patchedPath, patched);
   const model = mj.MjModel.from_xml_path(patchedPath);
 
   // Fill the bumpy rough-terrain heightfield data
   const hid = mj.mj_name2id(model, mj.mjtObj.mjOBJ_HFIELD.value, BUMPY_HFIELD.name);
   if (hid >= 0) {
     const adr = model.hfield_adr[hid];
-    const heights = buildBumpyHeights();
-    for (let i = 0; i < heights.length; i++) {
-      model.hfield_data[adr + i] = heights[i];
+    bumpyHeights ??= buildBumpyHeights();
+    for (let i = 0; i < bumpyHeights.length; i++) {
+      model.hfield_data[adr + i] = bumpyHeights[i];
     }
   }
 
+  const propSpecs = buildPlaygroundProps(crateCount);
+
   // Record playground static + prop geom IDs so we don't duplicate them as creature meshes
-  playgroundGeomIds = new Set();
+  const playgroundGeomIds = new Set();
   const skipNames = [
     "floor",
     BUMPY_HFIELD.name,
     ...PLAYGROUND_BOXES.map((b) => b.name),
-    ...PLAYGROUND_PROPS.map((p) => `${p.name}_g`),
+    ...propSpecs.map((p) => `${p.name}_g`),
   ];
   for (const n of skipNames) {
     const gid = mj.mj_name2id(model, mj.mjtObj.mjOBJ_GEOM.value, n);
@@ -180,8 +212,8 @@ function loadPlaygroundModel(mj, cid, files, modelPosture = "standing", rootBody
   }
 
   // Locate pooled dynamic prop bodies
-  propInfos = [];
-  for (const p of PLAYGROUND_PROPS) {
+  const propInfos = [];
+  for (const p of propSpecs) {
     const bid = mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, p.name);
     const jid = mj.mj_name2id(model, mj.mjtObj.mjOBJ_JOINT.value, `${p.name}_fj`);
     if (bid >= 0 && jid >= 0) {
@@ -197,17 +229,46 @@ function loadPlaygroundModel(mj, cid, files, modelPosture = "standing", rootBody
       });
     }
   }
-  return model;
+  return { model, playgroundGeomIds, propInfos };
 }
 
-function parkAllProps() {
-  if (!sim) return;
-  const d = sim.data;
-  for (let i = 0; i < propInfos.length; i++) {
-    const p = propInfos[i];
+function snapshotActiveProps(ag, onlyKind = null) {
+  if (!ag.sim) return [];
+  const d = ag.sim.data;
+  const saved = [];
+  for (const p of ag.propInfos) {
+    if (!p.active) continue;
+    if (onlyKind && p.kind !== onlyKind) continue;
+    saved.push({
+      name: p.name,
+      qpos: Float64Array.from(d.qpos.subarray(p.qposAdr, p.qposAdr + 7)),
+      qvel: Float64Array.from(d.qvel.subarray(p.qvelAdr, p.qvelAdr + 6)),
+    });
+  }
+  return saved;
+}
+
+function restoreSavedProps(ag, saved) {
+  if (!ag.sim || !saved.length) return;
+  const d = ag.sim.data;
+  const byName = new Map(ag.propInfos.map((p) => [p.name, p]));
+  for (const s of saved) {
+    const p = byName.get(s.name);
+    if (!p) continue;
+    p.active = true;
+    d.qpos.set(s.qpos, p.qposAdr);
+    d.qvel.set(s.qvel, p.qvelAdr);
+  }
+}
+
+function parkAllProps(ag) {
+  if (!ag.sim) return;
+  const d = ag.sim.data;
+  for (let i = 0; i < ag.propInfos.length; i++) {
+    const p = ag.propInfos[i];
     p.active = false;
-    d.qpos[p.qposAdr] = 18 + i;
-    d.qpos[p.qposAdr + 1] = 18;
+    d.qpos[p.qposAdr] = 18 + (i % 12);
+    d.qpos[p.qposAdr + 1] = 18 + Math.floor(i / 12);
     d.qpos[p.qposAdr + 2] = -12;
     d.qpos[p.qposAdr + 3] = 1;
     d.qpos[p.qposAdr + 4] = 0;
@@ -217,22 +278,23 @@ function parkAllProps() {
   }
 }
 
-function placeAtSpawn(pos, yaw) {
-  if (!sim) return;
-  spawnPos = pos.slice();
-  spawnYaw = yaw;
-  stayInFlatPlaza = sim.posture === "standing" && Math.hypot(pos[0], pos[1]) < 5.0;
-  sim.reset();
-  const d = sim.data;
+function placeAtSpawn(ag, pos, yaw, preserveCrates = true) {
+  if (!ag.sim) return;
+  const savedCrates = preserveCrates ? snapshotActiveProps(ag, "box") : [];
+  ag.spawnPos = pos.slice();
+  ag.spawnYaw = yaw;
+  ag.stayInFlatPlaza = ag.sim.posture === "standing" && Math.hypot(pos[0], pos[1]) < 5.0;
+  ag.sim.reset();
+  const d = ag.sim.data;
   const gz = groundHeightAt(pos[0], pos[1]);
-  const isGantry = sim.posture === "gantry";
+  const isGantry = ag.sim.posture === "gantry";
   const baseZ = isGantry
-    ? gz + (sim.homeZ > 0.05 ? sim.homeZ : 0.91)
-    : Math.max(pos[2], gz) + (sim.homeZ > 0.05 ? sim.homeZ : 0.08);
-  if (sim.model.nq >= 7) {
+    ? gz + (ag.sim.homeZ > 0.05 ? ag.sim.homeZ : 0.91)
+    : Math.max(pos[2], gz) + (ag.sim.homeZ > 0.05 ? ag.sim.homeZ : 0.08);
+  if (ag.sim.model.nq >= 7) {
     d.qpos[0] = pos[0];
     d.qpos[1] = pos[1];
-    if (sim.posture === "supine") {
+    if (ag.sim.posture === "supine") {
       d.qpos[2] += gz;
       const half = yaw * 0.5;
       const cw = Math.cos(half), cz = Math.sin(half);
@@ -249,10 +311,10 @@ function placeAtSpawn(pos, yaw) {
       d.qpos[5] = 0;
       d.qpos[6] = Math.sin(half);
     }
-    for (let i = 0; i < Math.min(6, sim.model.nv); i++) d.qvel[i] = 0;
+    for (let i = 0; i < Math.min(6, ag.sim.model.nv); i++) d.qvel[i] = 0;
   }
-  if (isGantry && sim.gantryMocap >= 0 && sim.model.nq >= 7) {
-    const m3 = sim.gantryMocap * 3, m4 = sim.gantryMocap * 4;
+  if (isGantry && ag.sim.gantryMocap >= 0 && ag.sim.model.nq >= 7) {
+    const m3 = ag.sim.gantryMocap * 3, m4 = ag.sim.gantryMocap * 4;
     d.mocap_pos[m3] = d.qpos[0];
     d.mocap_pos[m3 + 1] = d.qpos[1];
     d.mocap_pos[m3 + 2] = d.qpos[2];
@@ -260,91 +322,164 @@ function placeAtSpawn(pos, yaw) {
     d.mocap_quat[m4 + 1] = d.qpos[4];
     d.mocap_quat[m4 + 2] = d.qpos[5];
     d.mocap_quat[m4 + 3] = d.qpos[6];
-    standPose = { x: d.qpos[0], y: d.qpos[1], groundZ: gz, anchorZ: d.qpos[2], yaw };
+    ag.standPose = { x: d.qpos[0], y: d.qpos[1], groundZ: gz, anchorZ: d.qpos[2], yaw };
   } else {
-    standPose = null;
+    ag.standPose = null;
   }
-  if (sim.posture === "supine" && sim.model.nq >= 7) {
-    matPose = { x: d.qpos[0], y: d.qpos[1], groundZ: gz, yaw };
+  if (ag.sim.posture === "supine" && ag.sim.model.nq >= 7) {
+    ag.matPose = { x: d.qpos[0], y: d.qpos[1], groundZ: gz, yaw };
   } else {
-    matPose = null;
+    ag.matPose = null;
   }
-  parkAllProps();
-  mujoco.mj_forward(sim.model, sim.data);
+  parkAllProps(ag);
+  restoreSavedProps(ag, savedCrates);
+  mujoco.mj_forward(ag.sim.model, ag.sim.data);
 }
 
-function applyEnvironment(nextEnv) {
-  envState = { ...envState, ...nextEnv };
-  if (!sim) return;
-  const m = sim.model;
+/** Dynamically expand an agent's MuJoCo model to hold more crates without disturbing the robot or any existing props. */
+function expandCrateCapacity(ag, minCrates) {
+  const nextCap = Math.max(minCrates, ag.crateCapacity + 8);
+  const oldSim = ag.sim;
+  const oldData = oldSim.data;
+  const firstProp = ag.propInfos[0];
+  const robotNq = firstProp ? firstProp.qposAdr : oldSim.model.nq;
+  const robotNv = firstProp ? firstProp.qvelAdr : oldSim.model.nv;
+
+  const robotQpos = Float64Array.from(oldData.qpos.subarray(0, robotNq));
+  const robotQvel = Float64Array.from(oldData.qvel.subarray(0, robotNv));
+  const robotCtrl = Float64Array.from(oldData.ctrl);
+  const prevAction = Float32Array.from(oldSim.prevAction);
+  const lastAction = Float32Array.from(oldSim.lastAction);
+  const command = Float64Array.from(oldSim.command);
+  const savedTime = oldData.time;
+  const savedSteps = oldSim.steps;
+  const savedGaitPhase = oldSim.gaitPhase;
+  const savedFellAtStep = oldSim.fellAtStep;
+  const savedMocapPos = oldSim.gantryMocap >= 0
+    ? Float64Array.from(oldData.mocap_pos.subarray(oldSim.gantryMocap * 3, oldSim.gantryMocap * 3 + 3))
+    : null;
+  const savedMocapQuat = oldSim.gantryMocap >= 0
+    ? Float64Array.from(oldData.mocap_quat.subarray(oldSim.gantryMocap * 4, oldSim.gantryMocap * 4 + 4))
+    : null;
+  const savedProps = snapshotActiveProps(ag);
+
+  const { model, playgroundGeomIds, propInfos } = loadPlaygroundModel(
+    mujoco, ag.creatureId, ag.bundle.files, ag.posture, ag.bundle.rootBody, nextCap,
+  );
+  const newSim = new UniteSim({
+    mujoco, model, contract: ag.bundle.contract, runtime: ag.bundle.runtime, policy: ag.policy,
+    posture: ag.posture,
+    command,
+    termination: ag.termination,
+  });
+
+  ag.sim = newSim;
+  ag.playgroundGeomIds = playgroundGeomIds;
+  ag.propInfos = propInfos;
+  ag.crateCapacity = nextCap;
+
+  newSim.data.qpos.set(robotQpos, 0);
+  newSim.data.qvel.set(robotQvel, 0);
+  newSim.data.ctrl.set(robotCtrl, 0);
+  newSim.data.time = savedTime;
+  newSim.prevAction.set(prevAction);
+  newSim.lastAction.set(lastAction);
+  newSim.steps = savedSteps;
+  newSim.gaitPhase = savedGaitPhase;
+  newSim.fellAtStep = savedFellAtStep;
+  if (savedMocapPos && newSim.gantryMocap >= 0) {
+    newSim.data.mocap_pos.set(savedMocapPos, newSim.gantryMocap * 3);
+    newSim.data.mocap_quat.set(savedMocapQuat, newSim.gantryMocap * 4);
+  }
+
+  parkAllProps(ag);
+  restoreSavedProps(ag, savedProps);
+  applyEnvironment(ag, ag.envState);
+  mujoco.mj_forward(newSim.model, newSim.data);
+  oldSim.dispose();
+}
+
+function applyEnvironment(ag, nextEnv) {
+  ag.envState = { ...ag.envState, ...nextEnv };
+  if (!ag.sim) return;
+  const m = ag.sim.model;
 
   // Gravity scale
   m.opt.gravity[0] = 0;
   m.opt.gravity[1] = 0;
-  m.opt.gravity[2] = -9.81 * Math.max(0.2, Math.min(2.0, envState.gravityScale));
+  m.opt.gravity[2] = -9.81 * Math.max(0.2, Math.min(2.0, ag.envState.gravityScale));
 
   // Friction on floor + bumpy hfield + ramps/stairs/obstacles
-  const fric = Math.max(0.15, Math.min(2.5, envState.friction));
-  for (const gid of playgroundGeomIds) {
+  const fric = Math.max(0.15, Math.min(2.5, ag.envState.friction));
+  for (const gid of ag.playgroundGeomIds) {
     m.geom_friction[gid * 3] = fric;
   }
 
   // Motor strength scale + sensor noise via UniteSim conditions (without resetting position!)
-  if (sim.baseForceRange) {
-    const ms = Math.max(0.4, Math.min(1.2, envState.motorScale));
-    for (let i = 0; i < sim.baseForceRange.length; i++) {
-      m.actuator_forcerange[i] = sim.baseForceRange[i] * ms;
+  const baseForceRange = ag.sim.base?.forcerange ?? ag.sim.baseForceRange;
+  if (baseForceRange) {
+    const ms = Math.max(0.4, Math.min(1.2, ag.envState.motorScale));
+    for (let i = 0; i < baseForceRange.length; i++) {
+      m.actuator_forcerange[i] = baseForceRange[i] * ms;
     }
   }
-  if (sim.conditions) {
-    sim.conditions.noise = envState.noiseScale > 0.001;
-    sim.conditions.motorScale = envState.motorScale;
-    sim.conditions.friction = fric;
+  if (ag.sim.cond) {
+    ag.sim.cond.noise = ag.envState.noiseScale > 0.001;
+    ag.sim.cond.motorScale = ag.envState.motorScale;
+    ag.sim.cond.friction = fric;
   }
 }
 
-function dropProp(kind) {
-  if (!sim) return;
-  const pool = propInfos.filter((p) => p.kind === kind);
-  if (!pool.length) return;
-  const idx = kind === "box" ? (nextCrateIdx++ % pool.length) : (nextBallIdx++ % pool.length);
-  const p = pool[idx];
-  const d = sim.data;
-  // Place ~1.2m in front of the creature based on current yaw
+function dropProp(ag, kind) {
+  if (!ag.sim) return;
+  let p;
+  if (kind === "box") {
+    let crates = ag.propInfos.filter((item) => item.kind === "box");
+    if (ag.nextCrateIdx >= crates.length) {
+      expandCrateCapacity(ag, ag.nextCrateIdx + 1);
+      crates = ag.propInfos.filter((item) => item.kind === "box");
+    }
+    p = crates[ag.nextCrateIdx++];
+  } else {
+    const pool = ag.propInfos.filter((item) => item.kind === kind);
+    if (!pool.length) return;
+    p = pool[ag.nextBallIdx++ % pool.length];
+  }
+  if (!p) return;
+  const d = ag.sim.data;
   const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0, rz = d.qpos[2] ?? 0.5;
   const w = d.qpos[3] ?? 1, x = d.qpos[4] ?? 0, y = d.qpos[5] ?? 0, z = d.qpos[6] ?? 0;
   const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
   const dist = kind === "sphere" ? 1.8 : 1.15;
-  const px = rx + Math.cos(yaw) * dist;
-  const py = ry + Math.sin(yaw) * dist;
+  const jitterX = kind === "box" ? (Math.random() - 0.5) * 0.18 : 0;
+  const jitterY = kind === "box" ? (Math.random() - 0.5) * 0.18 : 0;
+  const px = rx + Math.cos(yaw) * dist + jitterX;
+  const py = ry + Math.sin(yaw) * dist + jitterY;
   const gz = groundHeightAt(px, py);
   p.active = true;
   d.qpos[p.qposAdr] = px;
   d.qpos[p.qposAdr + 1] = py;
-  d.qpos[p.qposAdr + 2] = Math.max(gz, rz) + (kind === "box" ? 0.9 : 0.35);
+  d.qpos[p.qposAdr + 2] = Math.max(gz, rz) + (kind === "box" ? 0.95 : 0.35);
   d.qpos[p.qposAdr + 3] = 1;
   d.qpos[p.qposAdr + 4] = 0;
   d.qpos[p.qposAdr + 5] = 0;
   d.qpos[p.qposAdr + 6] = 0;
   for (let k = 0; k < 6; k++) d.qvel[p.qvelAdr + k] = 0;
   if (kind === "sphere") {
-    // Roll ball gently toward the agent
     d.qvel[p.qvelAdr] = -Math.cos(yaw) * 2.2;
     d.qvel[p.qvelAdr + 1] = -Math.sin(yaw) * 2.2;
   }
-  mujoco.mj_forward(sim.model, sim.data);
+  mujoco.mj_forward(ag.sim.model, ag.sim.data);
 }
 
-function updateArenaSteering() {
-  if (!sim || !isLocomotionSkill(skill)) return;
-  const d = sim.data;
+function updateArenaSteering(ag) {
+  if (!ag.sim || !isLocomotionSkill(ag.skill)) return;
+  const d = ag.sim.data;
   const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0;
   const distFromCenter = Math.hypot(rx, ry);
-  const baseCmd = defaultCommandFor(skill);
-  const turnRadius = stayInFlatPlaza ? 2.5 : 15.5;
+  const baseCmd = defaultCommandFor(ag.skill);
+  const turnRadius = ag.stayInFlatPlaza ? 2.5 : 15.5;
   if (distFromCenter > turnRadius) {
-    // Gently steer back toward the center so Flat Plaza walkers patrol inside the blue ring
-    // (avoiding the 4 cm stair lip) and free-roam walkers never wander off the map.
     const w = d.qpos[3] ?? 1, x = d.qpos[4] ?? 0, y = d.qpos[5] ?? 0, z = d.qpos[6] ?? 0;
     const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
     const desired = Math.atan2(-ry, -rx);
@@ -353,20 +488,20 @@ function updateArenaSteering() {
     while (err < -Math.PI) err += 2 * Math.PI;
     const wz = Math.max(-0.5, Math.min(0.5, err * 0.85));
     const vx = Math.abs(err) > 1.2 ? baseCmd[0] * 0.65 : baseCmd[0];
-    sim.setCommand(vx, 0, wz);
+    ag.sim.setCommand(vx, 0, wz);
   } else {
-    sim.setCommand(baseCmd[0], baseCmd[1], baseCmd[2]);
+    ag.sim.setCommand(baseCmd[0], baseCmd[1], baseCmd[2]);
   }
 }
 
-function emitFrame() {
-  const xpos = new Float32Array(sim.data.geom_xpos);
-  const xmat = new Float32Array(sim.data.geom_xmat);
-  const bxpos = new Float32Array(sim.data.xpos);
-  const bxmat = new Float32Array(sim.data.xmat);
-  const rx = sim.data.qpos[0] ?? 0, ry = sim.data.qpos[1] ?? 0, rz = sim.data.qpos[2] ?? 0;
-  const vx = sim.data.qvel[0] ?? 0, vy = sim.data.qvel[1] ?? 0;
-  const activeProps = propInfos.filter((p) => p.active).map((p) => ({
+function emitFrame(ag) {
+  const xpos = new Float32Array(ag.sim.data.geom_xpos);
+  const xmat = new Float32Array(ag.sim.data.geom_xmat);
+  const bxpos = new Float32Array(ag.sim.data.xpos);
+  const bxmat = new Float32Array(ag.sim.data.xmat);
+  const rx = ag.sim.data.qpos[0] ?? 0, ry = ag.sim.data.qpos[1] ?? 0, rz = ag.sim.data.qpos[2] ?? 0;
+  const vx = ag.sim.data.qvel[0] ?? 0, vy = ag.sim.data.qvel[1] ?? 0;
+  const activeProps = ag.propInfos.filter((p) => p.active).map((p) => ({
     name: p.name,
     kind: p.kind,
     size: p.size,
@@ -376,12 +511,12 @@ function emitFrame() {
   }));
   post({
     type: "frame",
-    agentId,
-    time: sim.time,
-    fellAtStep: sim.fellAtStep,
-    posture,
-    stand: standPose,
-    mat: matPose,
+    agentId: ag.agentId,
+    time: ag.sim.time,
+    fellAtStep: ag.sim.fellAtStep,
+    posture: ag.posture,
+    stand: ag.standPose,
+    mat: ag.matPose,
     rootPos: [rx, ry, rz],
     speed: Math.hypot(vx, vy),
     zone: zoneAt(rx, ry),
@@ -390,64 +525,93 @@ function emitFrame() {
   }, [xpos.buffer, xmat.buffer, bxpos.buffer, bxmat.buffer]);
 }
 
+function anyAgentPlaying() {
+  for (const ag of agents.values()) {
+    if (ag.playing && ag.sim) return true;
+  }
+  return false;
+}
+
+function ensureTicking() {
+  if (tickActive || !anyAgentPlaying()) return;
+  tickActive = true;
+  timer = setTimeout(tick, 1000 / 45);
+}
+
+function stopTicking() {
+  tickActive = false;
+  clearTimeout(timer);
+  timer = 0;
+}
+
 async function tick() {
-  if (!playing || !sim) return;
+  if (!tickActive) return;
   let resolveStep;
   stepInFlight = new Promise((r) => { resolveStep = r; });
   try {
     const now = performance.now();
-    budget = Math.min(budget + ((now - lastWall) / 1000) * timeScale, sim.controlDt * 2);
-    lastWall = now;
-    let stepped = false;
-    while (budget >= sim.controlDt) {
-      updateArenaSteering();
-      if (posture === "standing" && envState.windMps > 0.05 && sim.time >= nextGustTime) {
-        const ang = (sim.time * 1.7) % (Math.PI * 2);
-        sim.push(Math.cos(ang) * envState.windMps, Math.sin(ang) * envState.windMps);
-        nextGustTime = sim.time + 4.2;
+    for (const ag of Array.from(agents.values())) {
+      if (!ag.playing || !ag.sim) continue;
+      try {
+        ag.budget = Math.min(ag.budget + ((now - ag.lastWall) / 1000) * ag.timeScale, ag.sim.controlDt * 2);
+        ag.lastWall = now;
+        let stepped = false;
+        while (ag.budget >= ag.sim.controlDt) {
+          updateArenaSteering(ag);
+          if (ag.posture === "standing" && ag.envState.windMps > 0.05 && ag.sim.time >= ag.nextGustTime) {
+            const ang = (ag.sim.time * 1.7) % (Math.PI * 2);
+            ag.sim.push(Math.cos(ang) * ag.envState.windMps, Math.sin(ang) * ag.envState.windMps);
+            ag.nextGustTime = ag.sim.time + 4.2;
+          }
+          await ag.sim.step();
+          ag.budget -= ag.sim.controlDt;
+          stepped = true;
+        }
+        if (stepped && agents.get(ag.agentId) === ag) emitFrame(ag);
+      } catch (err) {
+        ag.playing = false;
+        post({ type: "error", agentId: ag.agentId, text: String(err?.message ?? err) });
       }
-      await sim.step();
-      budget -= sim.controlDt;
-      stepped = true;
     }
-    if (stepped) emitFrame();
-    if (playing) timer = setTimeout(tick, 1000 / 45);
-  } catch (err) {
-    playing = false;
-    clearTimeout(timer);
-    post({ type: "error", agentId, text: String(err?.message ?? err) });
   } finally {
     resolveStep();
   }
+  if (tickActive && anyAgentPlaying()) {
+    timer = setTimeout(tick, 1000 / 45);
+  } else {
+    tickActive = false;
+    timer = 0;
+  }
 }
 
-async function init(msg) {
-  agentId = msg.agentId;
-  creatureId = msg.model.id;
-  skill = msg.brain.skill || "stand";
-  spawnPos = msg.spawnPos ?? [0, 0, 0.02];
-  spawnYaw = msg.spawnYaw ?? 0;
-  envState = { ...envState, ...(msg.env ?? {}) };
+async function disposeAgent(ag) {
+  if (!ag) return;
+  ag.playing = false;
+  ag.sim?.dispose();
+  ag.sim = null;
+  if (ag.ortSession) {
+    try { await ag.ortSession.release?.(); } catch { /* ignore */ }
+    ag.ortSession = null;
+  }
+}
 
-  mujoco ??= await loadMujoco();
+async function initAgent(msg) {
+  const agentId = msg.agentId;
+  const creatureId = msg.model.id;
+  let skill = msg.brain.skill || "stand";
 
-  const modelBase = `${API}/models/${encodeURIComponent(creatureId)}`;
-  const contract = await fetchOk(`${modelBase}/contract.json`);
-  const files = {};
-  const hasSkin = Boolean(msg.model.skinFile);
-  const toFetch = msg.model.files.filter((rel) => {
-    if (rel === "contract.json") return false;
-    if (hasSkin && /^meshes\/.*\.(?:stl|obj)$/i.test(rel)) return false;
-    return true;
-  });
-  const loaded = await Promise.all(toFetch.map(async (rel) => [rel, await fetchOk(`${modelBase}/${rel}`, "bytes")]));
-  for (const [rel, bytes] of loaded) files[rel] = bytes;
-  const runtime = await import(`${modelBase}/${msg.model.runtimeFile}`);
+  // Fetch all network assets while any existing agents keep ticking smoothly.
+  const mjPromise = ensureMujoco();
+  const bundlePromise = loadCreatureBundle(creatureId, msg.model);
   const brainBase = `${API}/brains/${encodeURIComponent(msg.brain.name)}`;
-  const sidecar = await fetchOk(`${brainBase}/sidecar`);
-  posture = "standing";
-  standPose = null;
-  matPose = null;
+  const [mj, bundle, sidecar, onnx] = await Promise.all([
+    mjPromise,
+    bundlePromise,
+    fetchOk(`${brainBase}/sidecar`),
+    fetchOk(`${brainBase}/onnx`, "bytes"),
+  ]);
+
+  let posture = "standing";
   if (sidecar.skill) skill = sidecar.skill;
   if (sidecar.posture) {
     posture = sidecar.posture;
@@ -455,123 +619,204 @@ async function init(msg) {
     posture = skill.startsWith("supine_") ? "supine" : "gantry";
   }
 
-  const onnx = await fetchOk(`${brainBase}/onnx`, "bytes");
-  ort.env.wasm.numThreads = 1;
-  ort.env.logLevel = "error";
-  ort.env.wasm.wasmPaths = new URL("../../lib/unite/ort/", import.meta.url).href;
-  if (ortSession) {
-    try { await ortSession.release?.(); } catch { /* ignore */ }
-    ortSession = null;
+  // Pause ticking briefly while constructing ORT session + MuJoCo model so WASM calls never interleave.
+  const wasTicking = tickActive;
+  stopTicking();
+  await stepInFlight;
+
+  try {
+    const prev = agents.get(agentId);
+    if (prev) {
+      agents.delete(agentId);
+      await disposeAgent(prev);
+    }
+
+    ensureOrtConfigured();
+    const session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
+    const inName = session.inputNames[0], outName = session.outputNames[0];
+    const policy = async (obs) =>
+      (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
+
+    const { model, playgroundGeomIds, propInfos } = loadPlaygroundModel(
+      mj, creatureId, bundle.files, posture, bundle.rootBody, DEFAULT_CRATE_COUNT,
+    );
+    const initialCmd = defaultCommandFor(skill);
+    const sim = new UniteSim({
+      mujoco: mj, model, contract: bundle.contract, runtime: bundle.runtime, policy,
+      posture,
+      command: initialCmd,
+      termination: msg.model.termination,
+    });
+
+    const ag = {
+      agentId,
+      creatureId,
+      skill,
+      posture,
+      bundle,
+      policy,
+      termination: msg.model.termination,
+      sim,
+      ortSession: session,
+      playgroundGeomIds,
+      propInfos,
+      crateCapacity: DEFAULT_CRATE_COUNT,
+      nextCrateIdx: 0,
+      nextBallIdx: 0,
+      spawnPos: (msg.spawnPos ?? [0, 0, 0.02]).slice(),
+      spawnYaw: msg.spawnYaw ?? 0,
+      stayInFlatPlaza: false,
+      standPose: null,
+      matPose: null,
+      envState: {
+        gravityScale: 1.0,
+        friction: 1.0,
+        windMps: 0.0,
+        noiseScale: 0.0,
+        motorScale: 1.0,
+        ...(msg.env ?? {}),
+      },
+      nextGustTime: 3.5,
+      playing: msg.autoPlay !== false,
+      lastWall: performance.now(),
+      budget: 0,
+      timeScale: 1.0,
+    };
+
+    placeAtSpawn(ag, ag.spawnPos, ag.spawnYaw, false);
+    applyEnvironment(ag, ag.envState);
+    agents.set(agentId, ag);
+
+    post({
+      type: "ready",
+      agentId,
+      creatureId,
+      brainName: msg.brain.name,
+      skill,
+      posture,
+      stand: ag.standPose,
+      mat: ag.matPose,
+      geoms: describeCreatureGeoms(model, playgroundGeomIds),
+      bodies: bodyNames(model),
+      controlDt: sim.controlDt,
+      homeZ: sim.homeZ,
+      skinUrl: msg.model.skinFile ? `${bundle.modelBase}/${msg.model.skinFile}` : null,
+    });
+    emitFrame(ag);
+  } finally {
+    if (wasTicking || anyAgentPlaying()) ensureTicking();
   }
-  const session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
-  ortSession = session;
-  const inName = session.inputNames[0], outName = session.outputNames[0];
-  const policy = async (obs) =>
-    (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
+}
 
-  sim?.dispose();
-  const rootBody = findRootBody(contract, files);
-  const model = loadPlaygroundModel(mujoco, creatureId, files, posture, rootBody);
-  const initialCmd = defaultCommandFor(skill);
-  sim = new UniteSim({
-    mujoco, model, contract, runtime, policy,
-    posture,
-    command: initialCmd,
-    termination: msg.model.termination,
-  });
-
-  placeAtSpawn(spawnPos, spawnYaw);
-  applyEnvironment(envState);
-
-  post({
-    type: "ready",
-    agentId,
-    creatureId,
-    brainName: msg.brain.name,
-    skill,
-    posture,
-    stand: standPose,
-    mat: matPose,
-    geoms: describeCreatureGeoms(model),
-    bodies: bodyNames(model),
-    controlDt: sim.controlDt,
-    homeZ: sim.homeZ,
-    skinUrl: msg.model.skinFile ? `${modelBase}/${msg.model.skinFile}` : null,
-  });
-  emitFrame();
-
-  if (msg.autoPlay !== false) {
-    playing = true;
-    lastWall = performance.now();
-    budget = 0;
-    timer = setTimeout(tick, 1000 / 45);
+function targetAgents(agentId) {
+  if (agentId) {
+    const ag = agents.get(agentId);
+    return ag ? [ag] : [];
   }
+  return Array.from(agents.values());
 }
 
 async function handleMessage(msg) {
   switch (msg.type) {
     case "init":
-      playing = false;
-      clearTimeout(timer);
+      await initAgent(msg);
+      break;
+    case "despawn": {
+      const ag = agents.get(msg.agentId);
+      if (!ag) break;
+      const wasTicking = tickActive;
+      stopTicking();
       await stepInFlight;
-      await init(msg);
+      agents.delete(msg.agentId);
+      await disposeAgent(ag);
+      if (wasTicking && anyAgentPlaying()) ensureTicking();
       break;
-    case "play":
-      if (!sim || playing) break;
-      playing = true;
-      lastWall = performance.now();
-      budget = 0;
-      timer = setTimeout(tick, 1000 / 45);
+    }
+    case "play": {
+      const now = performance.now();
+      for (const ag of targetAgents(msg.agentId)) {
+        if (!ag.sim || ag.playing) continue;
+        ag.playing = true;
+        ag.lastWall = now;
+        ag.budget = 0;
+      }
+      ensureTicking();
       break;
+    }
     case "pause":
-      playing = false;
-      clearTimeout(timer);
+      for (const ag of targetAgents(msg.agentId)) ag.playing = false;
+      if (!anyAgentPlaying()) stopTicking();
       break;
-    case "reset":
-      if (!sim) break;
+    case "reset": {
+      const list = targetAgents(msg.agentId);
+      if (!list.length) break;
+      const wasTicking = tickActive;
+      stopTicking();
       await stepInFlight;
-      placeAtSpawn(spawnPos, spawnYaw);
-      applyEnvironment(envState);
-      nextGustTime = 3.5;
-      emitFrame();
+      for (const ag of list) {
+        if (!ag.sim) continue;
+        placeAtSpawn(ag, ag.spawnPos, ag.spawnYaw);
+        applyEnvironment(ag, ag.envState);
+        ag.nextGustTime = 3.5;
+        emitFrame(ag);
+      }
+      if (wasTicking && anyAgentPlaying()) ensureTicking();
       break;
-    case "teleport":
-      if (!sim) break;
+    }
+    case "teleport": {
+      const ag = agents.get(msg.agentId);
+      if (!ag?.sim) break;
+      const wasTicking = tickActive;
+      stopTicking();
       await stepInFlight;
-      placeAtSpawn(msg.pos, msg.yaw ?? 0);
-      applyEnvironment(envState);
-      emitFrame();
+      placeAtSpawn(ag, msg.pos, msg.yaw ?? 0);
+      applyEnvironment(ag, ag.envState);
+      emitFrame(ag);
+      if (wasTicking && anyAgentPlaying()) ensureTicking();
       break;
-    case "push":
-      if (!sim || posture === "gantry") break;
-      sim.push(msg.vx ?? 0.8, msg.vy ?? 0);
+    }
+    case "push": {
+      const ag = agents.get(msg.agentId);
+      if (!ag?.sim || ag.posture === "gantry") break;
+      ag.sim.push(msg.vx ?? 0.8, msg.vy ?? 0);
       break;
+    }
     case "env":
-      applyEnvironment(msg.env ?? {});
+      for (const ag of targetAgents(msg.agentId)) {
+        applyEnvironment(ag, msg.env ?? {});
+      }
       break;
-    case "dropProp":
-      if (!sim) break;
+    case "dropProp": {
+      const ag = agents.get(msg.agentId);
+      if (!ag?.sim) break;
+      const wasTicking = tickActive;
+      stopTicking();
       await stepInFlight;
-      dropProp(msg.kind === "sphere" ? "sphere" : "box");
-      emitFrame();
+      dropProp(ag, msg.kind === "sphere" ? "sphere" : "box");
+      emitFrame(ag);
+      if (wasTicking && anyAgentPlaying()) ensureTicking();
       break;
-    case "timeScale":
-      timeScale = Math.max(0.25, Math.min(2.0, Number(msg.scale) || 1.0));
+    }
+    case "timeScale": {
+      const scale = Math.max(0.25, Math.min(2.0, Number(msg.scale) || 1.0));
+      for (const ag of targetAgents(msg.agentId)) ag.timeScale = scale;
       break;
+    }
     case "dispose":
-      playing = false;
-      clearTimeout(timer);
+      stopTicking();
       await stepInFlight;
-      sim?.dispose();
-      sim = null;
-      if (ortSession) { try { await ortSession.release?.(); } catch { /* ignore */ } ortSession = null; }
+      for (const ag of Array.from(agents.values())) {
+        await disposeAgent(ag);
+      }
+      agents.clear();
       self.close();
       break;
   }
 }
 
 self.onmessage = (e) => {
-  msgQueue = msgQueue.then(() => handleMessage(e.data)).catch((err) => {
-    post({ type: "error", agentId, text: String(err?.message ?? err) });
+  const msg = e.data;
+  msgQueue = msgQueue.then(() => handleMessage(msg)).catch((err) => {
+    post({ type: "error", agentId: msg?.agentId ?? "", text: String(err?.message ?? err) });
   });
 };

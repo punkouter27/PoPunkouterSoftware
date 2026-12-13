@@ -1,0 +1,24 @@
+{
+  "_comment": "unite_primitive.py provenance for this non-skinned model; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_primitive.py",
+  "tool_version": "2.0.0",
+  "primitive": true,
+  "category": "object",
+  "params": {
+    "kind": "chair",
+    "armrests": true
+  },
+  "convention": "primitive",
+  "kind": "free",
+  "root_body": "chair_root",
+  "morphology_id": 1,
+  "height_m": 0.93,
+  "length_m": 0.44,
+  "width_m": 0.458,
+  "mass_kg": 5.5,
+  "assumptions": [
+    "frame: MuJoCo Z-up, metres, resting on z = 0 under real-Earth gravity",
+    "no rig and no skinned mesh: the MuJoCo shapes are its only visuals (owner, 2026-12-05)"
+  ],
+  "notes": "Made by tools/unite_primitive.py (object, free): 1 bodies, 0 joints, 0 actuators, 5.50 kg, 0.44x0.46x0.93 m. No skin.glb: its MuJoCo shapes are its only visuals."
+}

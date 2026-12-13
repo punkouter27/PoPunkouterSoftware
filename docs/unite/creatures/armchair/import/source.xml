@@ -1,0 +1,33 @@
+<mujoco model="armchair">
+  <compiler angle="radian" autolimits="true" />
+  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81" />
+  <default>
+    <geom friction="0.8 0.005 0.0001" condim="3" contype="1" conaffinity="1" />
+    <joint damping="0.1" armature="0.005" limited="true" />
+  </default>
+  <worldbody>
+    <body name="chair_root" pos="0 0 0.45">
+      <freejoint name="root" />
+      <inertial pos="-0.03 0 -0.02" mass="5.5" diaginertia="0.22 0.22 0.16" />
+      <geom name="seat" type="box" pos="0 0 0" size="0.22 0.22 0.022" rgba="0.58 0.39 0.22 1" />
+      <geom name="cushion" type="box" pos="0.01 0 0.030" size="0.195 0.195 0.014" rgba="0.26 0.34 0.44 1" />
+      <geom name="leg_fl" type="box" pos="0.185 0.185 -0.235" size="0.022 0.022 0.215" rgba="0.45 0.29 0.16 1" />
+      <geom name="leg_fr" type="box" pos="0.185 -0.185 -0.235" size="0.022 0.022 0.215" rgba="0.45 0.29 0.16 1" />
+      <geom name="leg_rl" type="box" pos="-0.185 0.185 -0.235" size="0.022 0.022 0.215" rgba="0.45 0.29 0.16 1" />
+      <geom name="leg_rr" type="box" pos="-0.185 -0.185 -0.235" size="0.022 0.022 0.215" rgba="0.45 0.29 0.16 1" />
+      <geom name="stretcher_l" type="box" pos="0 0.185 -0.26" size="0.17 0.014 0.014" rgba="0.45 0.29 0.16 1" />
+      <geom name="stretcher_r" type="box" pos="0 -0.185 -0.26" size="0.17 0.014 0.014" rgba="0.45 0.29 0.16 1" />
+      <geom name="back_post_l" type="box" pos="-0.195 0.185 0.24" size="0.020 0.020 0.24" rgba="0.45 0.29 0.16 1" />
+      <geom name="back_post_r" type="box" pos="-0.195 -0.185 0.24" size="0.020 0.020 0.24" rgba="0.45 0.29 0.16 1" />
+      <geom name="back_slat_top" type="box" pos="-0.195 0 0.42" size="0.016 0.17 0.055" rgba="0.58 0.39 0.22 1" />
+      <geom name="back_slat_mid" type="box" pos="-0.195 0 0.24" size="0.014 0.17 0.040" rgba="0.58 0.39 0.22 1" />
+      <geom name="arm_post_l" type="box" pos="0.14 0.205 0.11" size="0.016 0.016 0.11" rgba="0.45 0.29 0.16 1" />
+      <geom name="arm_post_r" type="box" pos="0.14 -0.205 0.11" size="0.016 0.016 0.11" rgba="0.45 0.29 0.16 1" />
+      <geom name="arm_rest_l" type="box" pos="-0.02 0.205 0.22" size="0.19 0.024 0.014" rgba="0.58 0.39 0.22 1" />
+      <geom name="arm_rest_r" type="box" pos="-0.02 -0.205 0.22" size="0.19 0.024 0.014" rgba="0.58 0.39 0.22 1" />
+    </body>
+  </worldbody>
+  <keyframe>
+    <key name="home" qpos="0 0 0.45 1 0 0 0" />
+  </keyframe>
+</mujoco>

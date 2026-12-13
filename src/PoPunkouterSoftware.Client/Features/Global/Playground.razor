@@ -59,9 +59,6 @@
                         <RadzenButton Text="Overview" ButtonStyle="@(_cameraMode == "overview" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "overview" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("overview"))" />
-                        <RadzenButton Text="Zoom in" Icon="zoom_in" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="pg-btn-subtle" Click="ZoomInAsync" Disabled="@(_selectedAgentId is null)"
-                                      title="@(_selectedAgentId is null ? NeedsSelection : "Fill the view with the selected creature and follow it")" />
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
@@ -113,7 +110,7 @@
                 </div>
             </section>
 
-            <aside class="pg-side" aria-label="Playground brains and test conditions">
+            <aside class="pg-side" aria-label="Playground brains">
                 <section class="pg-card" aria-label="Brains in The Playground">
                     <div class="pg-card__head">
                         <h2>Brains in The Playground</h2>
@@ -214,7 +211,7 @@
                                                                   ButtonStyle="@(selected ? ButtonStyle.Primary : ButtonStyle.Light)"
                                                                   Size="ButtonSize.ExtraSmall" class="@(selected ? null : "pg-btn-subtle")"
                                                                   Click="@(() => FollowAgentAsync(b.Name))"
-                                                                  aria-label="@($"{(selected ? "Following" : "Follow")} {b.Name}")" title="Select it and follow it with the camera" />
+                                                                  aria-label="@($"{(selected ? "Following" : "Follow")} {b.Name}")" title="Select it and zoom in to follow it with the camera" />
                                                 }
                                                 <RadzenButton @key="@($"spawn-{b.Name}")"
                                                               Text="@(spawned ? "Remove" : "Spawn")"
@@ -236,57 +233,6 @@
                             }
                         </div>
                     }
-                </section>
-
-                <section class="pg-card" aria-label="Test conditions">
-                    <div class="pg-card__head">
-                        <h2>Test conditions</h2>
-                        <RadzenButton Text="Back to normal" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("nominal"))" />
-                    </div>
-                    <span class="global-note">Changes apply to every creature in the park at once.</span>
-
-                    <div class="pg-presets" role="group" aria-label="Test condition presets">
-                        <RadzenButton Text="Ice (low friction)" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("ice"))" />
-                        <RadzenButton Text="Heavy gravity" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("heavy"))" />
-                        <RadzenButton Text="Wind gusts" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("wind"))" />
-                        <RadzenButton Text="Weak motors + noise" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("weak"))" />
-                    </div>
-
-                    <details class="pg-sliders-more">
-                        <summary class="global-note">Fine-tune sliders</summary>
-                        <div class="pg-sliders">
-                            <div class="pg-slider-row">
-                                <div class="pg-slider-head"><span>Gravity</span><span class="global-mono">@($"{_gravityScale:0.00}× g")</span></div>
-                                <RadzenSlider TValue="double" Value="@_gravityScale" Min="0.5m" Max="1.5m" Step="0.05"
-                                              Change="@(v => OnEnvChangedAsync(gravity: v))" aria-label="Gravity scale" />
-                            </div>
-                            <div class="pg-slider-row">
-                                <div class="pg-slider-head"><span>Ground Friction</span><span class="global-mono">@($"{_friction:0.00}")</span></div>
-                                <RadzenSlider TValue="double" Value="@_friction" Min="0.3m" Max="1.8m" Step="0.05"
-                                              Change="@(v => OnEnvChangedAsync(friction: v))" aria-label="Ground friction" />
-                            </div>
-                            <div class="pg-slider-row">
-                                <div class="pg-slider-head"><span>Wind / Push Gusts</span><span class="global-mono">@($"{_windMps:0.00} m/s")</span></div>
-                                <RadzenSlider TValue="double" Value="@_windMps" Min="0m" Max="1.2m" Step="0.1"
-                                              Change="@(v => OnEnvChangedAsync(wind: v))" aria-label="Wind push gusts" />
-                            </div>
-                            <div class="pg-slider-row">
-                                <div class="pg-slider-head"><span>Motor Strength</span><span class="global-mono">@($"{_motorScale * 100:0}%")</span></div>
-                                <RadzenSlider TValue="double" Value="@_motorScale" Min="0.6m" Max="1.0m" Step="0.05"
-                                              Change="@(v => OnEnvChangedAsync(motor: v))" aria-label="Motor strength scale" />
-                            </div>
-                            <div class="pg-slider-row">
-                                <div class="pg-slider-head"><span>Sensor Noise</span><span class="global-mono">@(_noiseScale > 0.001 ? "On" : "Off")</span></div>
-                                <RadzenSlider TValue="double" Value="@_noiseScale" Min="0m" Max="0.05m" Step="0.01"
-                                              Change="@(v => OnEnvChangedAsync(noise: v))" aria-label="Sensor noise level" />
-                            </div>
-                        </div>
-                    </details>
                 </section>
             </aside>
         </div>

@@ -1,7 +1,30 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-13T07:02:58-05:00",
+ "generated": "2026-12-13T10:54:15-05:00",
  "creatures": [
+  {
+   "id": "armchair",
+   "kind": "free",
+   "morphology16": "da34917dadcdf433",
+   "interface16": "2fe348fc8ce23d9b",
+   "mujocoVersion": "4.1.0",
+   "gif": "armchair.webp",
+   "meshGif": null,
+   "runtime": "runtime/armchair.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
   {
    "id": "unitree_r1_a5",
    "kind": "humanoid",

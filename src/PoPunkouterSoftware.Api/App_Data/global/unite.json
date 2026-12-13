@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-12T07:01:56-05:00",
+ "generated": "2026-12-13T10:54:16-05:00",
  "contract": {
   "major": 4,
   "minor": 0,
@@ -29,7 +29,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 2041
+   "bytes": 2918
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -49,12 +49,7 @@
   {
    "path": "docs/unite/docs/MIGRATE-V4.md",
    "name": "MIGRATE-V4.md",
-   "bytes": 4755
-  },
-  {
-   "path": "docs/unite/docs/NOTES-OTHER-PC.md",
-   "name": "NOTES-OTHER-PC.md",
-   "bytes": 6320
+   "bytes": 4720
   },
   {
    "path": "docs/unite/docs/PORTABILITY.md",
@@ -64,7 +59,7 @@
   {
    "path": "docs/unite/docs/ROADMAP.md",
    "name": "ROADMAP.md",
-   "bytes": 3573
+   "bytes": 3467
   },
   {
    "path": "docs/unite/docs/TRAINING-ENV.md",
@@ -105,169 +100,36 @@
    "path": "docs/unite/skills/README.md",
    "name": "README.md",
    "bytes": 5752
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/accelerated/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 13055
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/references/benchmarks.md",
-   "name": "benchmarks.md",
-   "bytes": 35237
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/references/mjwarp.md",
-   "name": "mjwarp.md",
-   "bytes": 11691
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 36473
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/gui/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 23642
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/parity/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 27979
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/python/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 23704
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/README.md",
-   "name": "README.md",
-   "bytes": 7835
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/rendering/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 12741
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/spec_editing/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 17929
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/studio/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 29469
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_core-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_studio-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_studio_wasm-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy/random/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 3582
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1542
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1523
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 3582
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 2805
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 2986
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1176
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1540
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1253
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 340
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/Privacy.md",
-   "name": "Privacy.md",
-   "bytes": 6635
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/coreml_supported_mlprogram_ops.md",
-   "name": "coreml_supported_mlprogram_ops.md",
-   "bytes": 3114
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/coreml_supported_neuralnetwork_ops.md",
-   "name": "coreml_supported_neuralnetwork_ops.md",
-   "bytes": 1958
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/nnapi_supported_ops.md",
-   "name": "nnapi_supported_ops.md",
-   "bytes": 2385
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/concurrentqueue/moodycamel/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 3328
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/fbgemm/external/asmjit/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 879
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/pocketfft/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1523
   }
  ],
  "creatures": [
+  {
+   "id": "armchair",
+   "contractVersion": 4,
+   "kind": "free",
+   "joints": 0,
+   "rolesTotal": 0,
+   "rolesMapped": 0,
+   "heldOutside": [],
+   "obs": 19,
+   "action": 0,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/armchair/import/source.xml",
+   "generatedAt": "2026-12-13T15:53:33Z",
+   "notes": "Made by tools/unite_primitive.py (object, free): 1 bodies, 0 joints, 0 actuators, 5.50 kg, 0.44x0.46x0.93 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+   "interfaceSha": "2fe348fc8ce23d9b",
+   "meshes": 0,
+   "skinned": [],
+   "files": {
+    "contract.json": 4829,
+    "creature.xml": 2739,
+    "golden_role_obs.npz": 20818,
+    "role_map.json": 187,
+    "scene.xml": 1002
+   }
+  },
   {
    "id": "unitree_r1_a5",
    "contractVersion": 4,

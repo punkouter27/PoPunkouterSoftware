@@ -84,12 +84,6 @@ public partial class Playground
     private List<TelemetryRow> _telemetry = [];
     private bool _initialSpawnDone;
 
-    private double _gravityScale = 1.0;
-    private double _friction = 1.0;
-    private double _windMps;
-    private double _motorScale = 1.0;
-    private double _noiseScale;
-
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -349,14 +343,6 @@ public partial class Playground
         await _module.InvokeVoidAsync("selectAgent", _pgId.Value, agentId, true);
     }
 
-    private async Task ZoomInAsync()
-    {
-        if (_pgId is null || _module is null || _selectedAgentId is null)
-            return;
-        if (await _module.InvokeAsync<bool>("zoomToSelected", _pgId.Value))
-            _cameraMode = "follow";
-    }
-
     private async Task SetCameraAsync(string mode)
     {
         _cameraMode = mode;
@@ -393,54 +379,6 @@ public partial class Playground
     {
         if (_pgId is not null && _module is not null)
             await _module.InvokeVoidAsync("shoveSelected", _pgId.Value);
-    }
-
-    private async Task ApplyPresetAsync(string preset)
-    {
-        switch (preset)
-        {
-            case "ice":
-                _gravityScale = 1.0; _friction = 0.35; _windMps = 0.0; _motorScale = 1.0; _noiseScale = 0.0;
-                break;
-            case "heavy":
-                _gravityScale = 1.3; _friction = 1.0; _windMps = 0.0; _motorScale = 0.9; _noiseScale = 0.0;
-                break;
-            case "wind":
-                _gravityScale = 1.0; _friction = 1.0; _windMps = 0.9; _motorScale = 1.0; _noiseScale = 0.0;
-                break;
-            case "weak":
-                _gravityScale = 1.0; _friction = 0.85; _windMps = 0.3; _motorScale = 0.75; _noiseScale = 0.03;
-                break;
-            default:
-                _gravityScale = 1.0; _friction = 1.0; _windMps = 0.0; _motorScale = 1.0; _noiseScale = 0.0;
-                break;
-        }
-        await PushEnvironmentAsync();
-    }
-
-    private async Task OnEnvChangedAsync(double? gravity = null, double? friction = null, double? wind = null,
-        double? motor = null, double? noise = null)
-    {
-        if (gravity is { } g) _gravityScale = g;
-        if (friction is { } f) _friction = f;
-        if (wind is { } w) _windMps = w;
-        if (motor is { } m) _motorScale = m;
-        if (noise is { } n) _noiseScale = n;
-        await PushEnvironmentAsync();
-    }
-
-    private async Task PushEnvironmentAsync()
-    {
-        if (_pgId is null || _module is null)
-            return;
-        await _module.InvokeVoidAsync("setEnvironment", _pgId.Value, new
-        {
-            gravityScale = _gravityScale,
-            friction = _friction,
-            windMps = _windMps,
-            motorScale = _motorScale,
-            noiseScale = _noiseScale,
-        });
     }
 
     [JSInvokable]
