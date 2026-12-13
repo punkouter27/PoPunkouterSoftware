@@ -92,3 +92,36 @@ public sealed class UniteInventoryItemDto
     public string? Href { get; set; }
     public string? ActionLabel { get; set; }
 }
+
+/// <summary>
+/// Badge text and severity tone for a training run row. Finished runs whose evaluated test conditions all failed
+/// (e.g. 0/7) get a warning "No pass" badge rather than green "Finished" so passing runs stand out immediately.
+/// </summary>
+public static class UniteRunStatus
+{
+    public static (string Status, string Tone) Resolve(string state, double? progressPercent,
+        IReadOnlyDictionary<string, bool>? corners)
+    {
+        if (state == SessionStates.Running)
+        {
+            var label = progressPercent is { } pct
+                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Running · {pct:0}%")
+                : SessionStates.Label(state);
+            return (label, "info");
+        }
+
+        if (state == SessionStates.Finished)
+        {
+            if (corners is { Count: > 0 } && corners.Values.All(pass => !pass))
+                return ("No pass", "warn");
+            return ("Finished", "good");
+        }
+
+        return state switch
+        {
+            SessionStates.Stopped => ("Stopped", "warn"),
+            SessionStates.Failed => ("Failed", "bad"),
+            _ => (SessionStates.Label(state), "muted"),
+        };
+    }
+}

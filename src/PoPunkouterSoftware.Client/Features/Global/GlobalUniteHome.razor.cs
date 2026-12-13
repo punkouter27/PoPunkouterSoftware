@@ -13,7 +13,7 @@ public partial class GlobalUniteHome
     private sealed record NextStep(string Label, string Icon, ButtonStyle Style, string Tab);
 
     private sealed record ModelGroup(UniteInventoryItemDto Model, List<UniteInventoryItemDto> Children,
-        int BehaviourCount, int RunCount, int BrainCount);
+        int BehaviourCount, int RunCount, int BrainCount, IReadOnlyDictionary<string, int> RunsByBehaviour);
 
     private sealed record TargetChoice(string Value, string Text);
 
@@ -46,6 +46,7 @@ public partial class GlobalUniteHome
     private List<ModelGroup> _groups = [];
     private List<UniteInventoryItemDto> _unlinked = [];
     private readonly HashSet<string> _expandedModels = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedRuns = new(StringComparer.Ordinal);
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private bool _initialExpandDone;
 
@@ -335,6 +336,33 @@ public partial class GlobalUniteHome
             _expandedModels.Remove(modelId);
     }
 
+    private bool RunsForcedOpen => UniteHomeTree.ForcesRunsOpen(_filter, _search);
+
+    private void ToggleBehaviourRuns(string behaviourId)
+    {
+        if (!_expandedRuns.Add(behaviourId))
+            _expandedRuns.Remove(behaviourId);
+        RebuildTree();
+    }
+
+    private static int BehaviourRunCount(UniteInventoryItemDto item, ModelGroup group) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && !string.IsNullOrWhiteSpace(item.BehaviourId)
+        && group.RunsByBehaviour.TryGetValue(item.BehaviourId, out var count)
+            ? count
+            : 0;
+
+    private static int HiddenRunCount(UniteInventoryItemDto item, ModelGroup group)
+    {
+        var total = BehaviourRunCount(item, group);
+        if (total == 0)
+            return 0;
+        var visible = group.Children.Count(c =>
+            c.Category == UniteInventoryCategories.Training
+            && string.Equals(c.BehaviourId, item.BehaviourId, StringComparison.Ordinal));
+        return Math.Max(0, total - visible);
+    }
+
     private void RebuildTree()
     {
         if (_data is null)
@@ -390,16 +418,25 @@ public partial class GlobalUniteHome
             if (!includeGroup)
                 continue;
 
-            var shownChildren = OrderModelChildren(_filter is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject
+            var sourceChildren = _filter is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject
                 ? allOwn
-                : matchedOwn);
+                : matchedOwn;
+            var pinnedRunId = _selectedItem is { Category: UniteInventoryCategories.Training } selRun ? selRun.Id
+                : _watchItem is { Category: UniteInventoryCategories.Training } watchRun ? watchRun.Id
+                : null;
+            var shownChildren = UniteHomeTree.OrderChildren(sourceChildren, _filter, _search, _expandedRuns, pinnedRunId);
+            var runsByBehaviourCount = sourceChildren
+                .Where(c => c.Category == UniteInventoryCategories.Training && !string.IsNullOrWhiteSpace(c.BehaviourId))
+                .GroupBy(c => c.BehaviourId, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
 
             groups.Add(new ModelGroup(
                 model,
                 shownChildren,
                 allOwn.Count(c => c.Category == UniteInventoryCategories.Behaviour),
                 allOwn.Count(c => c.Category == UniteInventoryCategories.Training),
-                allOwn.Count(c => c.Category == UniteInventoryCategories.Brain)));
+                allOwn.Count(c => c.Category == UniteInventoryCategories.Brain),
+                runsByBehaviourCount));
         }
 
         _groups = groups;
@@ -591,11 +628,7 @@ public partial class GlobalUniteHome
         return string.Join(" · ", parts);
     }
 
-    private static string ItemLine(UniteInventoryItemDto item)
-    {
-        var where = item.DeployedTo.Count > 0 ? $"in {string.Join(", ", item.DeployedTo)}" : item.Where;
-        return string.Join(" · ", new[] { item.Details, where }.Where(p => !string.IsNullOrWhiteSpace(p)));
-    }
+    private static string ItemLine(UniteInventoryItemDto item) => UniteHomeTree.ItemLine(item, isNestedRun: false);
 
     private static NextStep NextStepFor(UniteInventoryItemDto item)
     {
@@ -618,37 +651,6 @@ public partial class GlobalUniteHome
         if (item.Category == UniteInventoryCategories.Brain)
             return new("Watch 3D", "visibility", ButtonStyle.Secondary, UniteStages.Test);
         return new("Inspect", "visibility", ButtonStyle.Light, UniteStages.Describe);
-    }
-
-    private static List<UniteInventoryItemDto> OrderModelChildren(List<UniteInventoryItemDto> items)
-    {
-        var ordered = new List<UniteInventoryItemDto>(items.Count);
-        var behaviours = items.Where(i => i.Category == UniteInventoryCategories.Behaviour)
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var runsByBehaviour = items.Where(i => i.Category == UniteInventoryCategories.Training && !string.IsNullOrWhiteSpace(i.BehaviourId))
-            .GroupBy(i => i.BehaviourId, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.UpdatedAt).ToList(), StringComparer.Ordinal);
-        var placedRuns = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var b in behaviours)
-        {
-            ordered.Add(b);
-            if (runsByBehaviour.TryGetValue(b.BehaviourId, out var runs))
-            {
-                foreach (var r in runs)
-                {
-                    ordered.Add(r);
-                    placedRuns.Add(r.Id);
-                }
-            }
-        }
-
-        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Training && !placedRuns.Contains(i.Id))
-            .OrderByDescending(i => i.UpdatedAt));
-        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Brain)
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase));
-        ordered.AddRange(items.Where(i => i.Category is not (UniteInventoryCategories.Behaviour or UniteInventoryCategories.Training or UniteInventoryCategories.Brain)));
-        return ordered;
     }
 
     private static bool IsNestedRun(UniteInventoryItemDto item, ModelGroup group) =>

@@ -18,18 +18,12 @@ public partial class Playground
         new("obstacles", "Obstacle Yard", [0, -10.5, 0.02], Math.PI / 2),
     ];
 
-    // Stand-only (gantry) UNITE posture skills (docs/unite/postures.json); lined up side by side in the Gantry Stands bay.
-    private static readonly HashSet<string> GantrySkills = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "air_kick", "air_march", "air_squat", "air_step", "ankle_flex", "arm_reach", "arm_wave",
-        "cheer", "elbow_curl", "gantry_hold", "head_look", "leg_swing", "waist_twist", "wrist_turn",
-    };
-
     private const double StandRowY = -6.7;
     private const double StandRowSpacing = 1.35;
     private const double StandRowYaw = -Math.PI / 2;
 
-    private static bool IsGantryBrain(PlaygroundBrainDto brain) => GantrySkills.Contains(brain.Skill);
+    // Stand-only (gantry) brains are lined up side by side in the Gantry Stands bay.
+    private static bool IsGantryBrain(PlaygroundBrainDto brain) => UnitePostures.Of(brain.Skill) == UnitePostures.Gantry;
 
     private (double[] Spawn, double Yaw) StandSlotFor(PlaygroundBrainDto brain)
     {

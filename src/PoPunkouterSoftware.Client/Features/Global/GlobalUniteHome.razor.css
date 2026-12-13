@@ -365,8 +365,19 @@
     min-width: 0;
 }
 
-.unite-item__head .unite-home-cat {
+.unite-item__head .unite-home-cat,
+.unite-item__head .unite-home-posture {
     flex-shrink: 0;
+}
+
+/* How the R1 is held (UnitePostures): plain text on the page colour, so it reads apart from the bordered category chip. */
+.unite-home-posture {
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--po-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .unite-item .unite-home-name,
@@ -462,6 +473,40 @@
     display: block;
     font-size: var(--po-text-xs);
     color: var(--po-text-muted);
+}
+
+.unite-item__sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--po-space-2);
+    min-width: 0;
+}
+
+.unite-runs-toggle-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+::deep .unite-runs-toggle.rz-button {
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+    color: var(--po-text) !important;
+    background: var(--po-surface-2) !important;
+    border: 1px solid var(--po-border) !important;
+    border-radius: var(--po-radius-pill);
+    padding: 0 7px 0 3px !important;
+    min-height: 20px;
+    line-height: 1.4;
+}
+
+::deep .unite-runs-toggle.rz-button .rzi {
+    font-size: 0.95rem;
+}
+
+::deep .unite-runs-toggle.rz-button:hover {
+    border-color: var(--po-accent) !important;
 }
 
 .unite-unlinked {

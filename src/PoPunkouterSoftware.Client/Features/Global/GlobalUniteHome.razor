@@ -426,16 +426,52 @@
                                                         <Columns>
                                                             <RadzenDataGridColumn Property="Name" Title="Item">
                                                                 <Template Context="item">
-                                                                    <div class="unite-item @(IsNestedRun(item, group) ? "is-nested" : null)">
+                                                                    @{
+                                                                        var isNested = IsNestedRun(item, group);
+                                                                        var displayName = UniteHomeTree.DisplayName(item, isNested);
+                                                                        var detailsLine = UniteHomeTree.ItemLine(item, isNested);
+                                                                        var runCount = BehaviourRunCount(item, group);
+                                                                        var runsOpen = item.Category == UniteInventoryCategories.Behaviour && _expandedRuns.Contains(item.BehaviourId);
+                                                                        var hiddenRuns = HiddenRunCount(item, group);
+                                                                        var showRunToggle = runCount > 0 && !RunsForcedOpen && (runsOpen || hiddenRuns > 0);
+                                                                    }
+                                                                    <div class="unite-item @(isNested ? "is-nested" : null)" data-run-id="@(item.Category == UniteInventoryCategories.Training ? item.Id : null)">
                                                                         <div class="unite-item__head">
-                                                                            @if (IsNestedRun(item, group))
+                                                                            @if (isNested)
                                                                             {
                                                                                 <span class="unite-tree-branch" aria-hidden="true">└</span>
                                                                             }
                                                                             <span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span>
-                                                                            <span class="unite-home-name" title="@item.Name">@item.Name</span>
+                                                                            @if (!isNested && UnitePostures.Of(item.Skill) is { } treePosture)
+                                                                            {
+                                                                                <span class="unite-home-posture" data-posture="@treePosture">@UnitePostures.Label(treePosture)</span>
+                                                                            }
+                                                                            <span class="unite-home-name" title="@(isNested ? item.Id : item.Name)">@displayName</span>
                                                                         </div>
-                                                                        <span class="unite-home-details" title="@ItemLine(item)">@ItemLine(item)</span>
+                                                                        @if (!string.IsNullOrWhiteSpace(detailsLine) || showRunToggle)
+                                                                        {
+                                                                            <div class="unite-item__sub">
+                                                                                @if (!string.IsNullOrWhiteSpace(detailsLine))
+                                                                                {
+                                                                                    <span class="unite-home-details" title="@detailsLine">@detailsLine</span>
+                                                                                }
+                                                                                @if (showRunToggle)
+                                                                                {
+                                                                                    var toggleLabel = runsOpen ? Plural(runCount, "run")
+                                                                                        : hiddenRuns < runCount ? Plural(hiddenRuns, "older run")
+                                                                                        : Plural(runCount, "run");
+                                                                                    <span class="unite-runs-toggle-wrap" @onclick:stopPropagation="true">
+                                                                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" Size="ButtonSize.ExtraSmall"
+                                                                                                      class="ppk-plain unite-runs-toggle"
+                                                                                                      Icon="@(runsOpen ? "expand_more" : "chevron_right")"
+                                                                                                      Text="@toggleLabel"
+                                                                                                      Click="@(() => ToggleBehaviourRuns(item.BehaviourId))"
+                                                                                                      AriaLabel="@($"{(runsOpen ? "Hide" : "Show")} {toggleLabel} for {item.Name}")"
+                                                                                                      aria-expanded="@(runsOpen ? "true" : "false")" />
+                                                                                    </span>
+                                                                                }
+                                                                            </div>
+                                                                        }
                                                                         @if (item.Corners.Count > 0)
                                                                         {
                                                                             var passed = item.Corners.Count(kv => kv.Value);
@@ -575,6 +611,10 @@
                                                     <div class="unite-item">
                                                         <div class="unite-item__head">
                                                             <span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span>
+                                                            @if (UnitePostures.Of(item.Skill) is { } gridPosture)
+                                                            {
+                                                                <span class="unite-home-posture" data-posture="@gridPosture">@UnitePostures.Label(gridPosture)</span>
+                                                            }
                                                             <span class="unite-home-name" title="@item.Name">@item.Name</span>
                                                         </div>
                                                         <span class="unite-home-details" title="@ItemLine(item)">@ItemLine(item)</span>

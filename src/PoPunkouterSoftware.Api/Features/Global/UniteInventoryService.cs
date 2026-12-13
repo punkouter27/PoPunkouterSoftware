@@ -157,7 +157,6 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             publishedByName.TryGetValue(latestBrain, out var latestRow);
 
             var versionPart = b.LatestVersion > 0 ? $"v{b.LatestVersion}" : "no version yet";
-            var runPart = sessions.Count == 1 ? "1 run" : $"{sessions.Count} runs";
             items.Add(new UniteInventoryItemDto
             {
                 Category = UniteInventoryCategories.Behaviour,
@@ -175,8 +174,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Status = bStatus,
                 Tone = bTone,
                 Corners = newestCandidate?.Corners is { Count: > 0 } bc ? new Dictionary<string, bool>(bc, StringComparer.Ordinal) : [],
-                Where = "Azure Table",
-                Details = $"{b.Skill} · {versionPart} · {runPart}",
+                Where = "",
+                Details = $"{b.Skill} · {versionPart}",
                 UpdatedAt = b.UpdatedAt,
                 Href = hasRunning
                     ? $"/global/training?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}"
@@ -212,21 +211,12 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     : null;
                 var progress = BehaviourProgress.Build(b, s, logCsv, launchTxt);
 
-                var runStatus = s.State == SessionStates.Running && progress.Percent is { } pct
-                    ? string.Create(CultureInfo.InvariantCulture, $"Running · {pct:0}%")
-                    : SessionStates.Label(s.State);
-
-                var runTone = s.State switch
-                {
-                    SessionStates.Running => "info",
-                    SessionStates.Finished => "good",
-                    SessionStates.Stopped => "warn",
-                    SessionStates.Failed => "bad",
-                    _ => "muted",
-                };
-
                 var runDetails = BuildRunDetails(s, progress);
                 candidateByRun.TryGetValue(s.RunId, out var runCandidate);
+                var runCorners = runCandidate?.Corners is { Count: > 0 } rc
+                    ? new Dictionary<string, bool>(rc, StringComparer.Ordinal)
+                    : [];
+                var (runStatus, runTone) = UniteRunStatus.Resolve(s.State, progress.Percent, runCorners);
                 var runPublished = runCandidate is not null && publishedBySha.TryGetValue(runCandidate.PolicySha256, out var hit) ? hit : null;
                 items.Add(new UniteInventoryItemDto
                 {
@@ -243,7 +233,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     Skill = b.Skill,
                     Status = runStatus,
                     Tone = runTone,
-                    Corners = runCandidate?.Corners is { Count: > 0 } rc ? new Dictionary<string, bool>(rc, StringComparer.Ordinal) : [],
+                    Corners = runCorners,
                     TrainingTarget = s.Target,
                     ProgressPercent = progress.Percent,
                     EnvSteps = progress.EnvSteps,

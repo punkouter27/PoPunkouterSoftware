@@ -272,7 +272,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
             // ── 3. Watch it in 3D, then Mark Complete ──
             Log("Step 3: Watching in 3D and Marking Complete...");
-            var finishedRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasText = runId }).First;
+            var finishedRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasText = host.BehaviourTitle }).First;
             await finishedRow.GetByRole(AriaRole.Button, new() { Name = "Watch 3D" }).ClickAsync();
             // Watch 3D opens the centred viewer (UniteWatch3DModal): the player and Mark Complete are in it.
             var watch = page.Locator(".uwm");
@@ -435,18 +435,31 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         var last = "";
         while (DateTimeOffset.UtcNow < deadline)
         {
-            var runRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasText = runId }).First;
+            var runRow = modelCard.Locator($".unite-child-grid tbody tr:has([data-run-id='{runId}'])").First;
+            var behRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasText = host.BehaviourTitle }).First;
             if (await runRow.CountAsync() > 0)
             {
                 var rowText = (await runRow.InnerTextAsync()).Replace('\n', ' ').Trim();
                 if (rowText != last)
                     Log($"  [{DateTimeOffset.UtcNow:HH:mm:ss}] {rowText}");
                 last = rowText;
-                if (rowText.Contains("Finished", StringComparison.OrdinalIgnoreCase)
+                if ((rowText.Contains("Finished", StringComparison.OrdinalIgnoreCase)
+                     || rowText.Contains("No pass", StringComparison.OrdinalIgnoreCase))
                     && await runRow.GetByRole(AriaRole.Button, new() { Name = "Watch 3D" }).CountAsync() > 0)
                     return;
                 if (rowText.Contains("Failed", StringComparison.OrdinalIgnoreCase) || rowText.Contains("Stopped", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"Training did not finish cleanly: {rowText}");
+            }
+            else if (await behRow.CountAsync() > 0)
+            {
+                // Completed runs collapse under their Behaviour row by default; once the behaviour gets Watch 3D, the run finished.
+                var behText = (await behRow.InnerTextAsync()).Replace('\n', ' ').Trim();
+                if (behText != last)
+                    Log($"  [{DateTimeOffset.UtcNow:HH:mm:ss}] {behText}");
+                last = behText;
+                if (!behText.Contains("Training now", StringComparison.OrdinalIgnoreCase)
+                    && await behRow.GetByRole(AriaRole.Button, new() { Name = "Watch 3D" }).CountAsync() > 0)
+                    return;
             }
 
             await Task.Delay(host.PollEvery);
