@@ -626,8 +626,8 @@
   },
   "PoRobotTrain": {
     "benchmark": null,
-    "onnx_total_found": 31,
-    "onnx_shipped_count": 30,
+    "onnx_total_found": 33,
+    "onnx_shipped_count": 32,
     "onnx_samples": [
       {
         "rel": "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx",
