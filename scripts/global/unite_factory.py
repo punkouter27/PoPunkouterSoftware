@@ -438,7 +438,8 @@ def spend(state: State, charter: dict, training: list) -> dict:
             "gpu_usd_per_hour": b["gpu_usd_per_hour"]}  # fmt: skip
 
 
-DEFAULT_HEIGHT_M = 1.65  # when a mesh's own scale is implausible and its file name gives no height
+DEFAULT_HEIGHT_M = 1.70  # owner 2026-12-14: the characters are all about 5 ft 7 in; used when a mesh's own
+# scale is implausible (AccuRig exports read 1.14 m) and its file name gives no height (e.g. _163cm)
 MESH_EXTS = (".fbx", ".glb")  # what unite_import.py reads (a .zip is kept for the owner to unpack)
 NAME_NOISE = re.compile(
     r"(?i)\b(non)?rigged\b|\baccurig\b|\bunreal\b|\bblender\b|\bmixamo\b|\bue5\b|\bcc\d?\b|\d{2,3}\s*cm\b"

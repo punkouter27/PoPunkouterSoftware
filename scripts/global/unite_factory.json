@@ -8,7 +8,7 @@
   "job_template": "unite_r1_walk_slow_cpu",
   "blender": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
   "characters": {
-    "_comment": "Owner 2026-12-14: every submitted human mesh is a UNIQUE character with its own body (there is only one R1 mesh). The factory imports each rigged .fbx/.glb from docs/unite/intake/meshes/<request>/ with docs/unite/tools/unite_import.py as a new creature (its height from a '_163cm' in the file name if given), then trains these skills for it, in order.",
+    "_comment": "Owner 2026-12-14: every submitted human mesh is a UNIQUE character with its own body (there is only one R1 mesh). The factory imports each rigged .fbx/.glb from docs/unite/intake/meshes/<request>/ with docs/unite/tools/unite_import.py as a new creature (its height from a '_163cm' in the file name if given, else 1.70 m: the owner's characters are all about 5 ft 7 in), then trains these skills for it, in order.",
     "skills": [{"skill": "stand", "score": 6.5}, {"skill": "walk", "score": 5.5}]
   },
   "schedule": "hourly",
