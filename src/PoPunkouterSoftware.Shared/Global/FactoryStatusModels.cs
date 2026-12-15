@@ -1,0 +1,218 @@
+namespace PoPunkouterSoftware.Shared;
+
+/// <summary>
+/// <c>GET /api/global/factory</c> (owner 2026-12-14): what the UNITE training factory is doing, read from
+/// <c>scripts/global/.local/unite_factory/status.json</c> (contract version 1; every field may be missing).
+/// When the file is missing or unreadable <see cref="HasRun"/> is false and <see cref="Message"/> says why.
+/// </summary>
+public sealed class FactoryStatusDto
+{
+    /// <summary>False when the factory has not written a status file yet (or it could not be read).</summary>
+    public bool HasRun { get; set; }
+
+    /// <summary>A plain sentence for the empty state ("The factory has not run yet.") or the read error; null when fine.</summary>
+    public string? Message { get; set; }
+
+    public DateTimeOffset? GeneratedAt { get; set; }
+    public FactoryInfoDto Factory { get; set; } = new();
+    public FactoryBudgetDto Budget { get; set; } = new();
+    public List<FactoryTrainingDto> Training { get; set; } = [];
+    public List<FactoryQueueDto> Queue { get; set; } = [];
+    public List<FactoryResultDto> Results { get; set; } = [];
+    public List<FactoryEventDto> Recent { get; set; } = [];
+    public List<FactoryProposalDto> Proposals { get; set; } = [];
+    public List<FactoryModelDto> Models { get; set; } = [];
+
+    /// <summary>Things the factory needs a human to supply.</summary>
+    public List<FactoryRequestDto> Requests { get; set; } = [];
+
+    /// <summary>The owner's saved order, or null when none is saved.</summary>
+    public FactoryPrioritiesDto? Priorities { get; set; }
+}
+
+/// <summary>Something only the owner can provide. <see cref="Kind"/> is asset | decision | hardware | access; <see cref="Status"/> is open | done | dismissed.</summary>
+public sealed class FactoryRequestDto
+{
+    public string? Id { get; set; }
+    public string? Kind { get; set; }
+    public string? Title { get; set; }
+    public string? Detail { get; set; }
+    public string? App { get; set; }
+    public List<string> Blocks { get; set; } = [];
+    public DateTimeOffset? CreatedAt { get; set; }
+    public string? Status { get; set; }
+
+    /// <summary>Plain-language requirements for the thing being asked for.</summary>
+    public string? Spec { get; set; }
+
+    /// <summary>File types an <c>asset</c> request takes (".fbx", ".glb", ...); empty means the default list.</summary>
+    public List<string> Accept { get; set; } = [];
+
+    /// <summary>The owner's answer, shown under a done decision.</summary>
+    public string? Answer { get; set; }
+
+    /// <summary>Creature ids imported from this request's files.</summary>
+    public List<string> Characters { get; set; } = [];
+
+    /// <summary>Files already received for this request.</summary>
+    public List<FactoryFileDto> Submitted { get; set; } = [];
+
+    public bool IsOpen => !string.Equals(Status, "done", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(Status, "dismissed", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>The factory's own state: <c>training | idle | paused | over_budget | off</c>.</summary>
+public sealed class FactoryInfoDto
+{
+    public bool? Enabled { get; set; }
+    public string? Mode { get; set; }
+    public string? Note { get; set; }
+    public string? Schedule { get; set; }
+    public DateTimeOffset? LastCycleAt { get; set; }
+    public DateTimeOffset? NextCycleAt { get; set; }
+}
+
+public sealed class FactoryBudgetDto
+{
+    public double? DayUsd { get; set; }
+    public double? DayCapUsd { get; set; }
+    public double? MonthUsd { get; set; }
+    public double? MonthCapUsd { get; set; }
+    public double? CpuUsdPerHour { get; set; }
+    public double? GpuUsdPerHour { get; set; }
+}
+
+/// <summary>One run training right now.</summary>
+public sealed class FactoryTrainingDto
+{
+    public string? RunId { get; set; }
+    public string? Behaviour { get; set; }
+    public string? Skill { get; set; }
+    public string? Creature { get; set; }
+    public string? Owner { get; set; }
+    public string? Device { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public double? ElapsedS { get; set; }
+    public double? HoursBudget { get; set; }
+    public long? Iter { get; set; }
+    public long? Iters { get; set; }
+    public string? LastLine { get; set; }
+}
+
+/// <summary>One item of the factory's work list (the contract's <c>queue</c>), already in the factory's order.</summary>
+public sealed class FactoryQueueDto
+{
+    /// <summary><c>kind:name</c>, e.g. <c>behaviour:unitree_r1_a5_walk_slow</c>; what the owner's order refers to.</summary>
+    public string? Id { get; set; }
+    public string? Title { get; set; }
+
+    /// <summary>behaviour | proposal | audience.</summary>
+    public string? Kind { get; set; }
+    public string? Behaviour { get; set; }
+    public string? Skill { get; set; }
+    public string? Creature { get; set; }
+    public double? Score { get; set; }
+
+    /// <summary>The owner's saved rank (1 = first), when set.</summary>
+    public int? OwnerRank { get; set; }
+    public double? Importance { get; set; }
+    public int? Attempts { get; set; }
+    public int? MaxAttempts { get; set; }
+
+    /// <summary>queued | training | blocked | gave_up; null reads as queued.</summary>
+    public string? Status { get; set; }
+    public string? Reason { get; set; }
+
+    /// <summary>True when the owner can still move it (not training, blocked or given up).</summary>
+    public bool CanMove => Status is null or "" or "queued";
+}
+
+/// <summary>The owner's saved order (<c>priorities.json</c>); the factory reads it on its next cycle.</summary>
+public sealed class FactoryPrioritiesDto
+{
+    public List<string> Order { get; set; } = [];
+    public DateTimeOffset? UpdatedAt { get; set; }
+}
+
+/// <summary><c>POST /api/global/factory/priorities</c> body; an empty order resets to the factory's own order.</summary>
+public sealed class FactoryPrioritiesRequest
+{
+    public List<string> Order { get; set; } = [];
+}
+
+/// <summary>A finished run. <see cref="Verdict"/> is <c>promote | retry | give_up</c>.</summary>
+public sealed class FactoryResultDto
+{
+    public string? RunId { get; set; }
+    public string? Behaviour { get; set; }
+    public string? Skill { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+    public int? CornersPassed { get; set; }
+    public int? CornersTotal { get; set; }
+    public List<string> Failing { get; set; } = [];
+    public bool? Accepted { get; set; }
+
+    /// <summary>Rehearsal stage name to its result text ("pass" or "fail: reason"), in file order.</summary>
+    public List<FactoryStageDto> Rehearsal { get; set; } = [];
+
+    public string? Verdict { get; set; }
+    public string? Summary { get; set; }
+}
+
+public sealed class FactoryStageDto
+{
+    public string Stage { get; set; } = "";
+    public string Result { get; set; } = "";
+    public bool Passed => Result.Trim().Equals("pass", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>One activity line. <see cref="Kind"/> is launched | finished | accepted | rejected | proposed | scouted | skipped | error | info.</summary>
+public sealed class FactoryEventDto
+{
+    public DateTimeOffset? At { get; set; }
+    public string? Kind { get; set; }
+    public string? Behaviour { get; set; }
+    public string? RunId { get; set; }
+    public bool? Ok { get; set; }
+    public string? Summary { get; set; }
+}
+
+public sealed class FactoryProposalDto
+{
+    public string? Skill { get; set; }
+    public string? Title { get; set; }
+    public double? Score { get; set; }
+    public string? Why { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed class FactoryModelDto
+{
+    public string? Name { get; set; }
+    public string? Source { get; set; }
+    public string? Url { get; set; }
+    public string? Status { get; set; }
+}
+
+
+/// <summary>A file received for a request.</summary>
+public sealed class FactoryFileDto
+{
+    public string File { get; set; } = "";
+    public long? Size { get; set; }
+    public DateTimeOffset? At { get; set; }
+}
+
+/// <summary><c>POST /api/global/factory/requests/{id}/files</c>: what was saved now and everything now in the request's folder.</summary>
+public sealed class FactoryUploadResultDto
+{
+    public List<FactoryFileDto> Saved { get; set; } = [];
+    public List<FactoryFileDto> Files { get; set; } = [];
+}
+
+/// <summary>Limits shared by the Factory page and its upload endpoint.</summary>
+public static class FactoryUploads
+{
+    public const long MaxFileBytes = 500L * 1024 * 1024;
+    public static readonly string[] DefaultAccept = [".fbx", ".glb", ".gltf", ".zip"];
+}

@@ -1,0 +1,106 @@
+/* Factory (/global/factory): one status line, then short lists. Every colour is a --po-* token. */
+
+.factory-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2) var(--po-space-3);
+    margin-bottom: var(--po-space-3);
+}
+
+.factory-section {
+    margin: var(--po-space-4) 0;
+}
+
+.factory-section h2 {
+    margin: 0 0 var(--po-space-2);
+}
+
+.factory-section .app-note {
+    margin: 0 0 var(--po-space-2);
+}
+
+.factory-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.factory-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1) var(--po-space-3);
+    padding: var(--po-space-2) 0;
+    border-bottom: 1px solid var(--po-border);
+}
+
+.factory-list li:last-child {
+    border-bottom: none;
+}
+
+.factory-list__main {
+    flex: 1 1 16rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1) var(--po-space-2);
+    min-width: 0;
+}
+
+.factory-list__sub {
+    flex-basis: 100%;
+    color: var(--po-text-muted);
+    font-size: var(--po-text-sm);
+}
+
+.factory-list__when {
+    min-width: 6rem;
+    color: var(--po-text-muted);
+    font-size: var(--po-text-sm);
+}
+
+.factory-list--muted {
+    opacity: 0.6;
+}
+
+.factory-arrows {
+    display: inline-flex;
+}
+
+.factory-upload {
+    display: inline-flex;
+    align-items: center;
+}
+
+.factory-section ::deep .factory-bar {
+    flex: 0 1 12rem;
+    min-width: 6rem;
+}
+
+.factory-order-bar {
+    margin: 0 0 var(--po-space-1);
+    align-items: center;
+}
+
+.factory-order-bar .app-note {
+    margin: 0;
+}
+
+.factory-more {
+    margin-top: var(--po-space-2);
+}
+
+.factory-more summary {
+    cursor: pointer;
+    color: var(--po-text-muted);
+}
+
+.factory-models {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-1) var(--po-space-3);
+    margin: var(--po-space-2) 0 0;
+}

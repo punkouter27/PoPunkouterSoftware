@@ -50,6 +50,31 @@ public sealed partial class PortfolioApiClient
     public Task<UniteHistoryDto?> GetHistoryAsync(int days, CancellationToken ct = default) =>
         _http.GetFromJsonAsync($"/api/global/history?days={days}", GlobalJsonContext.Default.UniteHistoryDto, ct);
 
+    /// <summary>What the training factory is doing now and did recently (Factory page).</summary>
+    public Task<FactoryStatusDto?> GetFactoryAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/factory", GlobalJsonContext.Default.FactoryStatusDto, ct);
+
+    /// <summary>Sends mesh files for an open <c>asset</c> request (Factory page); the server keeps them under docs/unite/intake/meshes/{id}.</summary>
+    public async Task<(FactoryUploadResultDto? Result, string? Problem)> UploadFactoryFilesAsync(
+        string requestId, IReadOnlyList<(Stream Stream, string Name)> files, CancellationToken ct = default)
+    {
+        using var form = new MultipartFormDataContent();
+        foreach (var (stream, name) in files)
+            form.Add(new StreamContent(stream), "files", name);
+        using var resp = await _http.PostAsync($"/api/global/factory/requests/{Uri.EscapeDataString(requestId)}/files", form, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.FactoryUploadResultDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The upload failed ({(int)resp.StatusCode}).");
+    }
+
+    /// <summary>Saves the owner's order for the factory's work list; an empty list resets it. Returns null on success, else the problem text.</summary>
+    public async Task<string?> SaveFactoryPrioritiesAsync(IReadOnlyList<string> order, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsJsonAsync("/api/global/factory/priorities", new FactoryPrioritiesRequest { Order = [.. order] },
+            GlobalJsonContext.Default.FactoryPrioritiesRequest, ct);
+        return resp.IsSuccessStatusCode ? null : await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).";
+    }
+
     /// <summary>Every finished brain across the behaviours, newest first (the Results page).</summary>
     public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);

@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Infrastructure;
+
+/// <summary>
+/// The owner's order for the factory's work list: validation and the <c>priorities.json</c> file next to status.json.
+/// The site writes only this file; the factory reads it on its next cycle.
+/// </summary>
+public static partial class FactoryPriorities
+{
+    public const int MaxItems = 200;
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    public const string FileName = "priorities.json";
+
+    [GeneratedRegex("^[a-z]+:[a-z0-9_-]{1,64}$")]
+    private static partial Regex IdPattern();
+
+    public static bool IsValidId(string? id) => id is not null && IdPattern().IsMatch(id);
+
+    /// <summary>Problems with an order (empty list = fine). An empty order is valid: it means reset.</summary>
+    public static List<string> Validate(IReadOnlyList<string>? order, IReadOnlyCollection<string> knownIds)
+    {
+        var problems = new List<string>();
+        if (order is null)
+            return ["Send an order list."];
+        if (order.Count > MaxItems)
+            problems.Add($"At most {MaxItems} items can be ordered.");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in order.Take(MaxItems + 1))
+        {
+            if (!IsValidId(id))
+                problems.Add($"'{id}' is not a valid item id.");
+            else if (!seen.Add(id))
+                problems.Add($"'{id}' appears more than once.");
+            else if (!knownIds.Contains(id))
+                problems.Add($"'{id}' is not in the factory's list.");
+        }
+        return problems;
+    }
+
+    private static string PathIn(string repoRoot) =>
+        Path.Combine(repoRoot, "scripts", "global", ".local", "unite_factory", FileName);
+
+    public static FactoryPrioritiesDto? Read(string repoRoot)
+    {
+        try
+        {
+            var path = PathIn(repoRoot);
+            if (!File.Exists(path))
+                return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("order", out var order) || order.ValueKind != JsonValueKind.Array)
+                return null;
+            DateTimeOffset? at = doc.RootElement.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String
+                && DateTimeOffset.TryParse(u.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
+            return new FactoryPrioritiesDto
+            {
+                Order = [.. order.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!)],
+                UpdatedAt = at,
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Saves the order atomically (temp file, then replace); an empty order deletes the file.</summary>
+    public static FactoryPrioritiesDto? Save(string repoRoot, IReadOnlyList<string> order, DateTimeOffset now)
+    {
+        var path = PathIn(repoRoot);
+        if (order.Count == 0)
+        {
+            File.Delete(path);
+            return null;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var json = JsonSerializer.Serialize(new { order, updated_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), by = "owner" },
+            Indented);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(temp, json);
+        File.Move(temp, path, overwrite: true);
+        return new FactoryPrioritiesDto { Order = [.. order], UpdatedAt = now };
+    }
+}

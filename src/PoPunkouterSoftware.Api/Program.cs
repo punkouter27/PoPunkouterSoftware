@@ -350,6 +350,7 @@ try
     app.MapPlaygroundEndpoints();
     app.MapGlobalBehaviourEndpoints();
     app.MapGlobalHistoryEndpoints();
+    app.MapGlobalFactoryEndpoints();
     app.MapModelImportEndpoints();
     app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();
