@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T12:01:26+00:00",
+ "generated": "2026-12-15T12:01:15+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -201,13 +201,6 @@
    "repo": "PoOlympic",
    "path": "Training/tools/train_queue.ps1",
    "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoOlympic",
-   "path": "Training/tools/train_shac.py",
-   "kind": "trainer",
    "in_catalog": false,
    "job_ids": []
   },
