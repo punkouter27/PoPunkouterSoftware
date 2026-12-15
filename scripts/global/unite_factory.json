@@ -11,7 +11,7 @@
     "_comment": "Owner 2026-12-14: every submitted human mesh is a UNIQUE character with its own body (there is only one R1 mesh). The factory imports each rigged .fbx/.glb from docs/unite/intake/meshes/<request>/ with docs/unite/tools/unite_import.py as a new creature (its height from a '_163cm' in the file name if given, else 1.70 m: the owner's characters are all about 5 ft 7 in), then trains these skills for it, in order.",
     "skills": [{"skill": "stand", "score": 6.5}, {"skill": "walk", "score": 5.5}]
   },
-  "schedule": "hourly",
+  "cycle_minutes": 15,
   "creature": "unitree_r1_a5",
   "budget": {
     "usd_per_day": 3.0,

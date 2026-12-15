@@ -1,10 +1,10 @@
 """The UNITE factory: watches every cloud training run, tests each finished brain like the robot would, keeps the
 spend inside the charter's budget, and asks the owner for what only a person can give (skinned meshes, decisions).
 
-    python scripts/global/unite_factory.py cycle          # one pass (the scheduled task runs this hourly)
+    python scripts/global/unite_factory.py cycle          # one pass (the scheduled task runs this every cycle_minutes)
     python scripts/global/unite_factory.py status         # print the last status in plain words
     python scripts/global/unite_factory.py next           # what it would start next, and how (starts nothing)
-    python scripts/global/unite_factory.py register       # Windows scheduled task: run `cycle` every hour
+    python scripts/global/unite_factory.py register       # Windows scheduled task: `cycle` every cycle_minutes
     python scripts/global/unite_factory.py unregister
 
 The charter is scripts/global/unite_factory.json (owner-edited). A cycle:
@@ -908,9 +908,9 @@ def _cycle(charter: dict) -> int:
             "enabled": bool(charter.get("enabled", True)),
             "mode": mode,
             "note": note,
-            "schedule": charter.get("schedule", "hourly"),
+            "schedule": f"every {cycle_minutes(charter)} min",
             "last_cycle_at": iso(started_at),
-            "next_cycle_at": iso(started_at + dt.timedelta(hours=1)),
+            "next_cycle_at": iso(started_at + dt.timedelta(minutes=cycle_minutes(charter))),
         },  # fmt: skip
         "budget": budget,
         "requests": requests(state, charter),
@@ -964,12 +964,22 @@ def show_next(args) -> int:
     return 0
 
 
+def cycle_minutes(charter: dict) -> int:
+    """How often the scheduled task runs a cycle (the charter's cycle_minutes; 5 to 1440, default 15)."""
+    try:
+        return min(1440, max(5, int(charter.get("cycle_minutes", 15))))
+    except (TypeError, ValueError):
+        return 15
+
+
 def register(args) -> int:
+    minutes = cycle_minutes(load_charter())
     py = sys.executable
     script = Path(__file__).resolve()
     ps = (
         f"$a = New-ScheduledTaskAction -Execute '{py}' -Argument '\"{script}\" cycle' -WorkingDirectory '{REPO}';"
-        "$t = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Hours 1);"
+        "$t = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) "
+        f"-RepetitionInterval (New-TimeSpan -Minutes {minutes});"
         "$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew "
         "-ExecutionTimeLimit (New-TimeSpan -Hours 3) -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries;"
         f"Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Trigger $t -Settings $s "
