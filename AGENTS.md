@@ -13,7 +13,7 @@ Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training start
 ## Build & Test
 - Never `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (`-Stop` to stop) and verify `/health/live` is `200`.
 - Local gate: `pwsh ./scripts/verify.ps1`; UI audit: `pwsh ./scripts/audit-ui.ps1`.
-- Every `@page` goes in `tests/routes.json`. Radzen controls take `AriaLabel=`, not `aria-label`.
+- Every `@page` goes in `tests/routes.json`. Radzen: `AriaLabel=` on CheckBox/ProgressBar, `aria-label=` on Button/DropDown/TextBox.
 - Never test against live (F1 quota). Live checks: ≤6 page loads, `/diag`, `X-Commit`.
 
 ## Rules
