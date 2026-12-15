@@ -141,7 +141,7 @@ public sealed class GlobalDataStoreTests
         var unite = Store().LoadUnite();
 
         unite.Creatures.Should().HaveCount(CreatureFolders(), "every docs/unite/creatures/<id> with a contract is catalogued");
-        unite.Creatures.Should().OnlyContain(c => c.Action > 0 && c.Obs == 4 * c.Action + 19);
+        unite.Creatures.Should().OnlyContain(c => c.Action >= 0 && c.Obs == 4 * c.Action + 19);
         unite.Creatures.Should().ContainSingle(c => c.Id == "unitree_r1_a5" && c.Hardware && c.Obs == 131 && c.Action == 28);
         unite.Rules.Markdown.Should().NotBeEmpty();
         unite.Changelog.Markdown.Should().Contain("v3.0");

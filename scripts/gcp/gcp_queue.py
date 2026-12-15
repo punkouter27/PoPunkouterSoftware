@@ -633,7 +633,7 @@ def launch(s, job, hours, run_id, self_stop, extra_excludes=()):
         f"mkdir -p {remote_dir} && cd {remote_dir}"
         f" && tar -xzf /tmp/{run_id}.{tarball.name}"
         f" && cp /tmp/{run_id}.{env_path.name} ./job.env"
-        " && nohup bash /tmp/po-run-job.sh job.env > runner.log 2>&1 < /dev/null & echo started"
+        " && (nohup setsid bash /tmp/po-run-job.sh job.env > runner.log 2>&1 < /dev/null &) && echo started"
     )
     ssh(s, command, capture=False)
     print(f"[run ] {run_id} -> {s.gcs_job_uri(run_id)}", flush=True)

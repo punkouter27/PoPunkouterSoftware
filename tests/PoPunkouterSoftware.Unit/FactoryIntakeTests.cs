@@ -19,15 +19,13 @@ public sealed class FactoryIntakeTests
         FactoryIntake.SanitizeFileName(null).Should().Be("file");
 
         FactoryIntake.IsAllowedExtension("x.FBX", null).Should().BeTrue();
+        FactoryIntake.IsAllowedExtension("x.zip", null).Should().BeTrue();
+        FactoryIntake.IsAllowedExtension("x.gltf", null).Should().BeFalse();
         FactoryIntake.IsAllowedExtension("x.exe", null).Should().BeFalse();
         FactoryIntake.IsAllowedExtension("x", null).Should().BeFalse();
         FactoryIntake.IsAllowedExtension("x.glb", [".fbx"]).Should().BeFalse();
         FactoryIntake.IsAllowedExtension("x.fbx", ["fbx"]).Should().BeTrue();
-    }
 
-    [Fact]
-    public void CreateUnique_NeverOverwrites_AndAddsANumber()
-    {
         var dir = Path.Combine(Path.GetTempPath(), "factory-intake-" + Guid.NewGuid().ToString("N"));
         try
         {

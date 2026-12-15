@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import unite_factory as F
@@ -65,10 +66,42 @@ class FactoryHelpers(unittest.TestCase):
             self.assertEqual([(f["file"], f["size"]) for f in files], [("Boxer_180cm.fbx", 10)])
             self.assertEqual(F.intake_files("../etc", root), [])
             self.assertEqual(F.intake_files("mesh-none", root), [])
+            # Safe zip auto-extraction finds .fbx/.glb and rejects traversal
+            z = root / "mesh-box-boxer-a" / "pack.zip"
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("sub/Hero_175cm.fbx", b"fbx")
+                zf.writestr("__MACOSX/._Hero_175cm.fbx", b"junk")
+            meshes, err = F.extract_mesh_zip(z)
+            self.assertIsNone(err)
+            self.assertEqual([m.name for m in meshes], ["Hero_175cm.fbx"])
+            empty_z = root / "mesh-box-boxer-a" / "empty.zip"
+            with zipfile.ZipFile(empty_z, "w") as zf:
+                zf.writestr("readme.txt", b"hi")
+            meshes2, err2 = F.extract_mesh_zip(empty_z)
+            self.assertEqual(meshes2, [])
+            self.assertIn("no .fbx or .glb", err2)
+        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", set()), "grandma")
+        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", {"grandma"}), "grandma_2")
+        self.assertEqual(F.character_id({"character": "kim"}, "whatever.glb", set()), "kim")
+        self.assertEqual(F.character_id({}, "2nd_Boxer_180cm.fbx", set()), "c_2nd_boxer")
+        self.assertEqual(F.height_from_name("Boxer_180cm.fbx"), 1.8)
+        self.assertIsNone(F.height_from_name("Boxer.fbx"))
 
     def test_verdict_and_rehearsal_chips(self):
         self.assertEqual(F.verdict_of(10, 10, True, True), "promote")
         self.assertEqual(F.verdict_of(10, 10, True, False), "retry")
+        self.assertEqual(F.verdict_of(8, 10, False, False, attempts=3, max_attempts=3), "give_up")
+        with tempfile.TemporaryDirectory() as d:
+            st = F.State(Path(d))
+            seed = Path(d) / "latest.pt"
+            self.assertTrue(F.should_update_seed(st, "grandma", "stand", False, 7, seed))
+            seed.write_bytes(b"v1")
+            self.assertFalse(F.should_update_seed(st, "grandma", "stand", False, 5, seed), "never regress seed")
+            self.assertTrue(F.should_update_seed(st, "grandma", "stand", False, 9, seed))
+            st.event("info", "one")
+            st.save()
+            st.save()
+            self.assertEqual(len(st.recent()), 1, "repeated save() in one cycle never duplicates events")
         chips = F.rehearsal_chips(
             {
                 "rehearsal": {
@@ -97,16 +130,7 @@ class FactoryHelpers(unittest.TestCase):
         self.assertEqual(props, sorted(props, key=lambda p: -p["score"]), "best proposal first")
         self.assertTrue(any(p["skill"].startswith("audience:") for p in props), "audience members are proposed")
         self.assertTrue(any(r["kind"] == "decision" for r in c["requests"]))
-
-
-class Characters(unittest.TestCase):
-    def test_each_mesh_gets_a_unique_character_id_and_its_height(self):
-        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", set()), "grandma")
-        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", {"grandma"}), "grandma_2")
-        self.assertEqual(F.character_id({"character": "kim"}, "whatever.glb", set()), "kim")
-        self.assertEqual(F.character_id({}, "2nd_Boxer_180cm.fbx", set()), "c_2nd_boxer")
-        self.assertEqual(F.height_from_name("Boxer_180cm.fbx"), 1.8)
-        self.assertIsNone(F.height_from_name("Boxer.fbx"))
+        self.assertEqual(F.azure_blob_account(), "stpopunkoutersoftware2")
 
 
 class WorkListAndRecipes(unittest.TestCase):
@@ -138,6 +162,15 @@ class WorkListAndRecipes(unittest.TestCase):
             F.owner_order.__defaults__ = (orig,)
         self.assertEqual(work[0]["id"], "audience:audience_worm3")
         self.assertEqual(work[0]["owner_rank"], 1)
+        # Priority aliases keep owner rank even when an item transitions between behaviour:* and proposal:*/audience:*
+        prio.write_text('{"order": ["behaviour:unitree_r1_a5_hold_centre"]}', encoding="utf-8")
+        try:
+            F.owner_order.__defaults__ = (prio,)
+            work_offline = F.work_items(self.state, self.charter, {}, [])
+        finally:
+            F.owner_order.__defaults__ = (orig,)
+        self.assertEqual(work_offline[0]["id"], "proposal:hold_centre")
+        self.assertEqual(work_offline[0]["owner_rank"], 1)
         rest = [w for w in work if w["owner_rank"] is None]
         self.assertEqual(rest, sorted(rest, key=lambda w: -w["score"]))
         get_up = next(w for w in work if w["id"] == "proposal:get_up")
@@ -174,6 +207,37 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(F.trainer_args(job["command"].replace("{run_id}", "r"))["skill"], "walk_slow")
         worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
         self.assertNotIn("--reward-scale", worm["flags"])
+        # Non-R1 adapts on failed retry; app_scene (dribble) avoids R1 push-heavy balance flags
+        self.state.data["runs"]["g1"] = {
+            "plan": {"creature": "grandma", "skill": "stand"},
+            "result": {"run_id": "g1", "skill": "stand", "failing": ["push"], "verdict": "retry", "finished_at": "x"},
+        }
+        g_retry = F.recipe({"creature": "grandma", "skill": "stand"}, self.state, self.charter)
+        self.assertIn("--push-on-prob", g_retry["flags"])
+        self.assertEqual(g_retry["hours"], 4.0)
+        dribble = F.recipe({"creature": "unitree_r1_a5", "skill": "dribble"}, self.state, self.charter)
+        self.assertNotIn("--push-on-prob", dribble["flags"])
+        # Per-job tarball excludes prune unrelated creatures and seed folders
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "creatures" / "grandma").mkdir(parents=True)
+            (root / "creatures" / "unitree_r1_a5").mkdir(parents=True)
+            (root / "guard_seeds" / "r1_stand_guarded_1").mkdir(parents=True)
+            (root / "factory_seeds" / "grandma__stand").mkdir(parents=True)
+            (root / "factory_seeds" / "other__walk").mkdir(parents=True)
+            seed = root / "factory_seeds" / "grandma__stand" / "latest.pt"
+            seed.write_bytes(b"pt")
+            ex = F.job_excludes(
+                {"creature": "grandma", "seed": seed},
+                root / "creatures",
+                root / "guard_seeds",
+                root / "factory_seeds",
+            )
+            self.assertIn("PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5", ex)
+            self.assertNotIn("PoPunkouterSoftware/docs/unite/creatures/grandma", ex)
+            self.assertIn("PoPunkouterSoftware/docs/unite/guard_seeds", ex)
+            self.assertIn("PoPunkouterSoftware/docs/unite/factory_seeds/other__walk", ex)
+            self.assertNotIn("PoPunkouterSoftware/docs/unite/factory_seeds/grandma__stand", ex)
 
 
 if __name__ == "__main__":

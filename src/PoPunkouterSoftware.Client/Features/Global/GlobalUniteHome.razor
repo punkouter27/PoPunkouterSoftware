@@ -466,7 +466,7 @@
                                                                                                       Icon="@(runsOpen ? "expand_more" : "chevron_right")"
                                                                                                       Text="@toggleLabel"
                                                                                                       Click="@(() => ToggleBehaviourRuns(item.BehaviourId))"
-                                                                                                      AriaLabel="@($"{(runsOpen ? "Hide" : "Show")} {toggleLabel} for {item.Name}")"
+                                                                                                      aria-label="@($"{(runsOpen ? "Hide" : "Show")} {toggleLabel} for {item.Name}")"
                                                                                                       aria-expanded="@(runsOpen ? "true" : "false")" />
                                                                                     </span>
                                                                                 }

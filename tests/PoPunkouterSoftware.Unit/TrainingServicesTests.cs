@@ -656,7 +656,7 @@ public sealed class TrainingServicesTests
             .And.OnlyHaveUniqueItems();
         BehaviourSkills.Catalog.Should().OnlyContain(s => BehaviourIds.IsValid(s.Id) && s.BodyTypes.Count > 0 && s.Label.Length > 0);
 
-        BehaviourSkills.For("worm").Select(s => s.Id).Should().Equal("crawl");
+        BehaviourSkills.For("worm").Select(s => s.Id).Should().Equal("crawl", "crawl_patrol");
         BehaviourSkills.For("humanoid").Select(s => s.Id).Should().Contain("footwork").And.NotContain("crawl");
         BehaviourSkills.Fits("walk", "quadruped").Should().BeTrue();
         BehaviourSkills.Fits("footwork", "quadruped").Should().BeFalse();

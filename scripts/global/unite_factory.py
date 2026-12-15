@@ -40,6 +40,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -162,10 +163,19 @@ def intake_files(request_id: str, root: Path = INTAKE) -> list[dict]:
     return out
 
 
-def verdict_of(corners_passed: int | None, corners_total: int | None, ready: bool | None, accepted: bool | None) -> str:
-    """promote: passes every cloud condition and PoRobotTrain accepts it; else retry (launching decides how)."""
+def verdict_of(
+    corners_passed: int | None,
+    corners_total: int | None,
+    ready: bool | None,
+    accepted: bool | None,
+    attempts: int = 0,
+    max_attempts: int = 3,
+) -> str:
+    """promote: passes every cloud condition and acceptance; give_up: out of attempts; else retry."""
     if ready and accepted:
         return "promote"
+    if max_attempts > 0 and attempts >= max_attempts:
+        return "give_up"
     return "retry"
 
 
@@ -181,7 +191,11 @@ class State:
         self.data.setdefault("runs", {})  # run_id -> {env, summary, result, seen_running}
         self.data.setdefault("launched", [])  # run ids the factory started
         self.data.setdefault("requests_seen", {})  # request id -> file names already announced
+        self.data.setdefault("answers_seen", {})  # request id -> last acknowledged owner answer
         self.data.setdefault("models_seen", [])
+        self.data.setdefault("best_seeds", {})  # "creature__skill" -> [accepted_int, corners_passed]
+        self.data.setdefault("behaviours_cache", {})  # last known site behaviours for offline cycles
+        self.data.setdefault("pending_adopt", False)
         self.new_events: list[dict] = []
 
     def event(self, kind: str, summary: str, behaviour=None, run_id=None, ok=None):
@@ -201,11 +215,14 @@ class State:
 
     def save(self):
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.data, indent=1), encoding="utf-8")
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(self.data, indent=1), encoding="utf-8")
+        os.replace(tmp, self.path)
         if self.new_events:
             with self.events_path.open("a", encoding="utf-8") as f:
                 for e in self.new_events:
                     f.write(json.dumps(e) + "\n")
+            self.new_events.clear()
 
 
 # --------------------------------------------------------------------------- the cloud
@@ -240,6 +257,32 @@ class Cloud:
             "compute", "instances", "list", "--project", self.s.project, "--format=value(name,status)", check=False
         )
         return any(line.split()[-1:] == ["RUNNING"] for line in out.splitlines() if line.strip())
+
+    def cpu_vm_busy(self) -> bool | None:
+        """True if po-rl-cpu has a live trainer/runner process, False if idle/stopped, None if unreachable."""
+        zone, status = Q.instance_status(self.s)
+        if status != "RUNNING":
+            return False
+        if zone:
+            self.s.zone = zone
+        try:
+            proc = subprocess.run(
+                [
+                    Q.gcloud_exe(), "compute", "ssh", self.s.instance,
+                    "--zone", self.s.zone or self.s.zones[0],
+                    "--project", self.s.project, "--quiet", "--strict-host-key-checking=no",
+                    "--command", "pgrep -f 'po-run-job\\.sh|unite_train\\.py' >/dev/null && echo BUSY || echo IDLE",
+                ],
+                capture_output=True, text=True, timeout=25,
+            )  # fmt: skip
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        out = (proc.stdout or "").strip().splitlines()
+        if out and out[-1].strip() == "BUSY":
+            return True
+        if out and out[-1].strip() == "IDLE":
+            return False
+        return None
 
     def pull(self, run_id: str):
         job = {"source": "PoPunkouterSoftware", "artifacts": ["docs/unite/cloud_runs"]}
@@ -286,11 +329,17 @@ def run_info(cloud: Cloud, state: State, run_id: str) -> dict:
 def watch_training(
     cloud: Cloud, state: State, charter: dict, run_ids: list[str], finished: set[str], behaviours
 ) -> list:
-    """Runs with no SUMMARY yet, launched in the last 30 h, while a VM is up: training now."""
-    training, vm_up = [], None
+    """Runs with no SUMMARY yet, within their budget window while a VM is up: training now.
+    Runs that exceeded their budget + 1h grace or were orphaned on an idle VM are marked reclaimed so they
+    cannot ghost the queue or inflate spend."""
+    training, vm_up, cpu_busy = [], None, None
+    max_attempts = int(charter.get("max_attempts", 3))
     for run_id in run_ids:
         started = run_started(run_id)
-        if run_id in finished or not started or now_utc() - started > dt.timedelta(hours=30):
+        rec = state.data["runs"].get(run_id, {})
+        if run_id in finished or rec.get("result") or rec.get("skip") or not started:
+            continue
+        if now_utc() - started > dt.timedelta(hours=30):
             continue
         if vm_up is None:
             vm_up = cloud.vm_running()
@@ -298,7 +347,33 @@ def watch_training(
             continue
         info = run_info(cloud, state, run_id)
         t = info["trainer"]
+        hours_budget = float(info["env"].get("HOURS") or 0) or None
+        elapsed_s = int((now_utc() - started).total_seconds())
         beh_id = behaviours.get(behaviour_key(t.get("creature"), t.get("skill")), {}).get("id")
+        # Expire orphaned Spot-reclaimed/crashed runs that never wrote SUMMARY.txt.
+        limit_s = ((hours_budget or 8.0) + 1.0) * 3600
+        if elapsed_s > limit_s:
+            stale_reason = "ended without a summary (past time budget)"
+        else:
+            if cpu_busy is None and info["device"] == "cpu":
+                cpu_busy = cloud.cpu_vm_busy()
+            # Only treat as orphaned on po-rl-cpu if the job is older than 5 min (gives launch/bootstrap time)
+            stale_reason = (
+                "ended without a summary (Spot reclaim or crash)"
+                if info["device"] == "cpu" and cpu_busy is False and elapsed_s > 300
+                else None
+            )
+        if stale_reason:
+            skill = t.get("skill") or run_id
+            tries = attempts_of(state, t.get("creature") or "", skill)
+            verdict = verdict_of(None, None, False, False, tries, max_attempts)
+            info["rec"]["result"] = {
+                "run_id": run_id, "behaviour": beh_id, "skill": skill, "finished_at": iso(now_utc()),
+                "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
+                "rehearsal": {}, "verdict": verdict, "summary": stale_reason,
+            }  # fmt: skip
+            state.event("rejected", f"{skill}: {stale_reason}", beh_id, run_id, False)
+            continue
         if not state.data["runs"][run_id].get("seen_running"):
             state.data["runs"][run_id]["seen_running"] = True
             who = "the factory" if run_id in state.data["launched"] else "by hand"
@@ -316,8 +391,8 @@ def watch_training(
             "run_id": run_id, "behaviour": beh_id, "skill": t.get("skill"),
             "creature": t.get("creature"), "owner": "factory" if run_id in state.data["launched"] else "manual",
             "device": info["device"], "started_at": iso(started),
-            "elapsed_s": int((now_utc() - started).total_seconds()),
-            "hours_budget": float(info["env"].get("HOURS") or 0) or None, "iter": it, "iters": iters, "last_line": line,
+            "elapsed_s": elapsed_s,
+            "hours_budget": hours_budget, "iter": it, "iters": iters, "last_line": line,
         })  # fmt: skip
     return training
 
@@ -347,8 +422,20 @@ def rehearsal_chips(verdict: dict | None) -> dict:
     return out
 
 
+def should_update_seed(state: State, creature: str, skill: str, accepted: bool, passed: int, seed_file: Path) -> bool:
+    """Keep the best warm-start checkpoint; never overwrite a stronger checkpoint with a regression."""
+    key = f"{creature}__{skill}"
+    score = [1 if accepted else 0, int(passed)]
+    prev = state.data.get("best_seeds", {}).get(key)
+    if not seed_file.is_file() or not isinstance(prev, list) or len(prev) != 2 or score >= prev:
+        state.data.setdefault("best_seeds", {})[key] = score
+        return True
+    return False
+
+
 def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str], behaviours, baseline: dt.datetime):
     """Pull, read the cloud eval and run PoRobotTrain's acceptance once per newly finished UNITE run."""
+    max_attempts = int(charter.get("max_attempts", 3))
     for run_id in sorted(finished):
         rec = state.data["runs"].setdefault(run_id, {})
         if "summary" not in rec:  # every finished run's time counts toward the spend, judged or not
@@ -377,12 +464,16 @@ def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str]
         passed = sum(1 for c in ev.values() if isinstance(c, dict) and c.get("pass"))
         failing = [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")]
         beh = behaviours.get(behaviour_key(t.get("creature"), t["skill"]), {}).get("id")
+        ended = parse_iso(rec["summary"].get("ended"))
+        tries = attempts_of(state, t.get("creature") or "", t["skill"])
         if rec["summary"].get("exit_code") not in (None, "0") or not pol:
-            rec["result"] = {"run_id": run_id, "behaviour": beh, "skill": t["skill"], "finished_at": None,
+            verdict = verdict_of(None, None, False, False, tries, max_attempts)
+            rec["result"] = {"run_id": run_id, "behaviour": beh, "skill": t["skill"], "finished_at": iso(ended),
                              "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
-                             "rehearsal": {}, "verdict": "retry",
+                             "rehearsal": {}, "verdict": verdict,
                              "summary": f"the run failed (exit {rec['summary'].get('exit_code')})"}  # fmt: skip
             state.event("rejected", f"{t['skill']}: the training run failed", beh, run_id, False)
+            state.data["pending_adopt"] = True
             continue
         state.event(
             "finished", f"{t['skill']}: {passed}/{len(ev)} cloud test conditions passed", beh, run_id, passed == len(ev)
@@ -390,49 +481,58 @@ def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str]
         r1 = t.get("creature") == charter["creature"]
         verdict = accept_brain(charter, brain_dir) if r1 else None  # PoRobotTrain is the R1's twin only
         accepted = bool(verdict and verdict.get("accepted")) if r1 else bool(pol.get("ready"))
-        if (brain_dir / "latest.pt").is_file():  # the next attempt for this creature + skill starts here
+        if (brain_dir / "latest.pt").is_file():  # keep the best checkpoint as warm start (never regress)
             seed = SEEDS / f"{t.get('creature')}__{t['skill']}"
-            seed.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(brain_dir / "latest.pt", seed / "latest.pt")
+            if should_update_seed(state, t.get("creature") or "", t["skill"], accepted, passed, seed / "latest.pt"):
+                seed.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(brain_dir / "latest.pt", seed / "latest.pt")
         chips = rehearsal_chips(verdict)
         stage_fails = [s for s, v in chips.items() if v != "pass"]
         summary = (f"{passed}/{len(ev)} conditions" + (f"; failing {', '.join(failing)}" if failing else "")
                    + ("; robot rehearsal passed" if chips and not stage_fails else
                       f"; robot rehearsal failed at {', '.join(stage_fails)}" if stage_fails else
                       "; not rehearsed" if r1 and (not verdict or verdict.get("error")) else ""))  # fmt: skip
-        ended = parse_iso(rec["summary"].get("ended"))
+        final_verdict = verdict_of(passed, len(ev), pol.get("ready"), accepted, tries, max_attempts)
         rec["result"] = {"run_id": run_id, "behaviour": beh, "skill": t["skill"], "finished_at": iso(ended),
                          "corners_passed": passed, "corners_total": len(ev), "failing": failing, "accepted": accepted,
-                         "rehearsal": chips, "verdict": verdict_of(passed, len(ev), pol.get("ready"), accepted),
+                         "rehearsal": chips, "verdict": final_verdict,
                          "summary": summary,
                          "brain_dir": str(brain_dir.relative_to(REPO)).replace("\\", "/")}  # fmt: skip
-        kind = "accepted" if rec["result"]["verdict"] == "promote" else "rejected"
+        kind = "accepted" if final_verdict == "promote" else "rejected"
         said = "ready for your review (mark it Complete on the site)" if kind == "accepted" else summary
         state.event(kind, f"{t['skill']}: {said}", beh, run_id, kind == "accepted")
-        try:
-            site_runs.post("/api/global/training/adopt", {}, timeout=300.0)  # the site records the finished run
-        except Exception as e:  # noqa: BLE001 - best effort, the site may be down
-            print(f"[site] adopt failed: {e}", flush=True)
+        state.data["pending_adopt"] = True
 
 
-def spend(state: State, charter: dict, training: list) -> dict:
+def spend(state: State, charter: dict, training: list, now: dt.datetime | None = None) -> dict:
     b = charter["budget"]
-    today, month = dt.datetime.now().astimezone().date(), dt.datetime.now().astimezone().strftime("%Y-%m")
+    now_local = (now or now_utc()).astimezone()
+    today, month = now_local.date(), now_local.strftime("%Y-%m")
+    midnight = dt.datetime.combine(today, dt.time.min, tzinfo=now_local.tzinfo)
     day_usd = month_usd = 0.0
     for run_id, rec in state.data["runs"].items():
         started = run_started(run_id)
         secs = float((rec.get("summary") or {}).get("seconds") or 0)
         if not started or not secs:
             continue
-        cost = run_cost(secs, "gpu" if "gpu" in run_id else "cpu", b)
+        job_id = (rec.get("env") or {}).get("JOB_ID") or run_id
+        cost = run_cost(secs, "gpu" if "gpu" in job_id else "cpu", b)
         if started.date() == today:
             day_usd += cost
         if started.strftime("%Y-%m") == month:
             month_usd += cost
     for t in training:
-        cost = run_cost(t["elapsed_s"], t["device"], b)
-        day_usd += cost
-        month_usd += cost
+        started = parse_iso(t.get("started_at"))
+        elapsed = float(t.get("elapsed_s") or 0)
+        if started is not None:
+            s_local = started.astimezone(now_local.tzinfo)
+            day_secs = max(0.0, (now_local - max(s_local, midnight)).total_seconds())
+            month_start = midnight.replace(day=1)
+            month_secs = max(0.0, (now_local - max(s_local, month_start)).total_seconds())
+        else:
+            day_secs = month_secs = elapsed
+        day_usd += run_cost(min(elapsed, day_secs), t["device"], b)
+        month_usd += run_cost(min(elapsed, month_secs), t["device"], b)
     return {"day_usd": round(day_usd, 2), "day_cap_usd": b["usd_per_day"], "month_usd": round(month_usd, 2),
             "month_cap_usd": b["usd_per_month"], "cpu_usd_per_hour": b["cpu_usd_per_hour"],
             "gpu_usd_per_hour": b["gpu_usd_per_hour"]}  # fmt: skip
@@ -440,10 +540,46 @@ def spend(state: State, charter: dict, training: list) -> dict:
 
 DEFAULT_HEIGHT_M = 1.70  # owner 2026-12-14: the characters are all about 5 ft 7 in; used when a mesh's own
 # scale is implausible (AccuRig exports read 1.14 m) and its file name gives no height (e.g. _163cm)
-MESH_EXTS = (".fbx", ".glb")  # what unite_import.py reads (a .zip is kept for the owner to unpack)
+MESH_EXTS = (".fbx", ".glb")  # what unite_import.py reads; .zip archives are unpacked automatically
+DEFAULT_ACCEPT = [".fbx", ".glb", ".zip"]
+MAX_ZIP_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB uncompressed safety cap
+MAX_ZIP_FILES = 500
 NAME_NOISE = re.compile(
     r"(?i)\b(non)?rigged\b|\baccurig\b|\bunreal\b|\bblender\b|\bmixamo\b|\bue5\b|\bcc\d?\b|\d{2,3}\s*cm\b"
 )
+
+
+def extract_mesh_zip(archive: Path) -> tuple[list[Path], str | None]:
+    """Safely extract a .zip upload into a sibling .unpacked_<stem>/ folder and return any .fbx/.glb meshes."""
+    dest = archive.parent / f".unpacked_{archive.stem}"
+    try:
+        with zipfile.ZipFile(archive) as zf:
+            infos = [i for i in zf.infolist() if not i.is_dir()]
+            if len(infos) > MAX_ZIP_FILES:
+                return [], f"zip has {len(infos)} files (max {MAX_ZIP_FILES})"
+            total = sum(i.file_size for i in infos)
+            if total > MAX_ZIP_BYTES:
+                return [], f"zip unpacks to {total // (1024 * 1024)} MB (max {MAX_ZIP_BYTES // (1024 * 1024)} MB)"
+            dest.mkdir(parents=True, exist_ok=True)
+            root = dest.resolve()
+            meshes: list[Path] = []
+            for info in infos:
+                parts = Path(info.filename).parts
+                if not parts or any(p in ("..", "") or p.startswith("__MACOSX") for p in parts):
+                    continue
+                target = (root / Path(*parts)).resolve()
+                if root not in target.parents:
+                    return [], f"zip entry '{info.filename}' escapes the intake folder"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info) as src, target.open("wb") as out:
+                    shutil.copyfileobj(src, out)
+                if target.suffix.lower() in MESH_EXTS and not target.name.startswith("._"):
+                    meshes.append(target)
+    except (OSError, zipfile.BadZipFile) as e:
+        return [], f"could not unpack zip: {e}"
+    if not meshes:
+        return [], "zip contained no .fbx or .glb mesh"
+    return sorted(meshes), None
 
 
 def character_id(request: dict, file_name: str, taken: set[str]) -> str:
@@ -499,12 +635,24 @@ def import_mesh(path: Path, cid: str, charter: dict) -> tuple[bool, str]:
 
 
 def requests(state: State, charter: dict) -> list:
-    """The owner's requests with the files received; a rigged mesh is imported as a new character (owner 2026-12-14:
-    every submitted human is a unique character with its own body)."""
+    """The owner's requests with the files received; a rigged mesh (.fbx/.glb, or inside a .zip) is imported as a new
+    character (owner 2026-12-14: every submitted human is a unique character with its own body)."""
     out = []
     spec = charter.get("mesh_spec", "")
     chars = state.data.setdefault("characters", {})
     answers = owner_controls()["answers"]
+    answers_seen = state.data.setdefault("answers_seen", {})
+
+    def do_import(r: dict, mesh_path: Path, source_label: str):
+        taken = {p.name for p in CREATURES.iterdir() if p.is_dir()} | set(chars)
+        cid = character_id(r, mesh_path.name, taken)
+        state.event("info", f"received {source_label} for '{r['title']}': importing it as character '{cid}'")
+        ok, msg = import_mesh(mesh_path, cid, charter)
+        chars[cid] = {"file": source_label, "request": r["id"], "app": r.get("app"), "at": iso(now_utc()),
+                      "status": "imported" if ok else "failed", "detail": msg}  # fmt: skip
+        state.event("info" if ok else "error", f"character '{cid}' " + (f"imported ({msg}); its stand training is "
+                    "queued" if ok else f"could not be imported: {msg}"), None, None, ok)  # fmt: skip
+
     for r in charter.get("requests", []):
         files = intake_files(r["id"])
         seen = set(state.data["requests_seen"].get(r["id"], []))
@@ -514,26 +662,32 @@ def requests(state: State, charter: dict) -> list:
                 continue
             seen.add(f["file"])
             path = INTAKE / r["id"] / f["file"]
-            if path.suffix.lower() not in MESH_EXTS:
-                state.event("info", f"received {f['file']} for '{r['title']}' (unpack a .zip into .fbx/.glb to import)")
-                continue
-            taken = {p.name for p in CREATURES.iterdir() if p.is_dir()} | set(chars)
-            cid = character_id(r, f["file"], taken)
-            state.event("info", f"received {f['file']} for '{r['title']}': importing it as character '{cid}'")
-            ok, msg = import_mesh(path, cid, charter)
-            chars[cid] = {"file": f["file"], "request": r["id"], "app": r.get("app"), "at": iso(now_utc()),
-                          "status": "imported" if ok else "failed", "detail": msg}  # fmt: skip
-            state.event("info" if ok else "error", f"character '{cid}' " + (f"imported ({msg}); its stand training is "
-                        "queued" if ok else f"could not be imported: {msg}"), None, None, ok)  # fmt: skip
+            ext = path.suffix.lower()
+            if ext == ".zip":
+                meshes, err = extract_mesh_zip(path)
+                if err:
+                    state.event("error", f"received {f['file']} for '{r['title']}': {err}", None, None, False)
+                    continue
+                for mesh in meshes:
+                    do_import(r, mesh, f"{f['file']}:{mesh.name}")
+            elif ext in MESH_EXTS:
+                do_import(r, path, f["file"])
+            else:
+                msg = f"received {f['file']} for '{r['title']}': unsupported type (use .fbx, .glb or .zip)"
+                state.event("error", msg, None, None, False)
         state.data["requests_seen"][r["id"]] = sorted(seen)
         imported = [c for c, v in chars.items() if v["request"] == r["id"] and v["status"] == "imported"]
         if imported and r.get("character"):  # a request for one named character is met once it is imported
             status = "done"
         answer = (answers.get(r["id"]) or {}).get("text") if isinstance(answers.get(r["id"]), dict) else None
-        if answer and status == "open":  # answered on the website
-            r = {**r, "answer": answer}
-            status = "done"
-        out.append({**r, "status": status, "accept": r.get("accept", [".fbx", ".glb", ".gltf", ".zip"]),
+        if answer:
+            if answers_seen.get(r["id"]) != answer:
+                answers_seen[r["id"]] = answer
+                state.event("info", f"owner answered '{r['title']}': {answer[:160]}")
+            if status == "open":  # answered on the website
+                r = {**r, "answer": answer}
+                status = "done"
+        out.append({**r, "status": status, "accept": r.get("accept", DEFAULT_ACCEPT),
                     "spec": r.get("spec", spec), "submitted": files, "characters": imported,
                     "created_at": r.get("created_at", "2026-12-15T00:00:00Z")})  # fmt: skip
     return out
@@ -591,6 +745,14 @@ def trainer_skills() -> set[str]:
     return ids | {"stand", "hold_centre", "walk", "walk_slow", "crawl", "crawl_patrol", "footwork"}
 
 
+def app_scene_skills() -> set[str]:
+    """Catalog skills bound to an app scene (e.g. dribble), which should not inherit R1 push-heavy balance flags."""
+    try:
+        return {x["id"] for x in json.loads(CATALOG.read_text(encoding="utf-8"))["skills"] if x.get("app_scene")}
+    except (OSError, ValueError, KeyError):
+        return set()
+
+
 def generated_skills(behaviours: dict | None) -> set[str]:
     """The site's AI-generated skills that passed its checks (AST and, on the PC, a MuJoCo smoke test)."""
     return {b["skill"] for b in (behaviours or {}).values() if b.get("isGeneratedSkill") and b.get("skillVerified")}
@@ -624,6 +786,36 @@ def attempts_of(state: State, creature: str, skill: str) -> int:
         if t.get("creature") == creature and t.get("skill") == skill:
             n += 1
     return n
+
+
+def priority_aliases(item: dict) -> list[str]:
+    """All IDs for a work item across site-online (behaviour:...) and site-offline (proposal:/audience:) states."""
+    aliases = [item["id"]]
+    creature, skill = item.get("creature"), item.get("skill")
+    if creature and skill:
+        bid = re.sub(r"[^a-z0-9_]", "_", f"{creature}_{skill}")[:60]
+        aliases.append(f"behaviour:{bid}")
+        aliases.append(f"proposal:{skill}")
+        aliases.append(f"character:{creature}-{skill}")
+    if creature:
+        aliases.append(f"audience:{creature}")
+    return aliases
+
+
+def skill_has_promoted(state: State, behaviours: dict, creature: str, skill: str) -> bool:
+    """True if (creature, skill) has ever passed (either on the site or in any factory-recorded run)."""
+    b = behaviours.get(behaviour_key(creature, skill)) or {}
+    best = b.get("best") or {}
+    if b.get("status") == "complete" or (
+        bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
+    ):
+        return True
+    for rec in state.data["runs"].values():
+        r = rec.get("result")
+        plan = rec.get("plan") or trainer_args((rec.get("env") or {}).get("COMMAND", "")) or {}
+        if r and plan.get("creature") == creature and r.get("skill") == skill and r.get("verdict") == "promote":
+            return True
+    return False
 
 
 def work_items(state: State, charter: dict, behaviours: dict, training: list) -> list:
@@ -682,10 +874,12 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             skill = sk["skill"]
             b = behaviours.get(behaviour_key(cid, skill)) or {}
             best = b.get("best") or {}
-            if bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal"):
+            if b.get("status") == "complete" or (
+                bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
+            ):
                 continue
             before = plan[k - 1]["skill"] if k else None
-            done_before = before is None or (last_result(state, cid, before) or {}).get("verdict") == "promote"
+            done_before = before is None or skill_has_promoted(state, behaviours, cid, before)
             why = (
                 f"{own['app']}: {own['why']}"
                 if own.get("app") and own.get("why")
@@ -709,7 +903,8 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
     order = owner_order()
     rank = {item_id: i + 1 for i, item_id in enumerate(order)}
     for it in items:
-        it["owner_rank"] = rank.get(it["id"])
+        matched = [rank[a] for a in priority_aliases(it) if a in rank]
+        it["owner_rank"] = min(matched) if matched else None
     return sorted(items, key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, -it["score"]))
 
 
@@ -734,19 +929,20 @@ def last_result(state: State, creature: str, skill: str) -> dict | None:
 
 
 def recipe(item: dict, state: State, charter: dict) -> dict:
-    """The trainer flags for one work item: the R1's guarded recipes, plain defaults for small creatures, adjusted
-    after a failed attempt (pushes failing -> more push training and a bigger fall penalty; weak motors -> a bigger
-    torque penalty; the robot guard stepping in -> a bigger smoothness penalty)."""
+    """The trainer flags for one work item: the R1's guarded recipes (excluding app-scene skills like dribble),
+    plain defaults for other creatures, adjusted after a failed attempt (pushes failing -> more push training;
+    weak motors -> bigger torque penalty; robot guard stepping in -> smoother actions; non-R1 retry -> longer run)."""
     creature, skill = item["creature"], item["skill"]
     r1 = creature == charter["creature"]
+    is_app_scene = skill in app_scene_skills()
     flags = ["--creature", creature, "--skill", skill, "--app", "UNITE", "--cpu", "--workers", "8",
              "--torch-threads", "2", "--steps", "64", "--curriculum", "full", "--ckpt-every", "100"]  # fmt: skip
     seed_dir, notes = SEEDS / f"{creature}__{skill}", []
-    if r1:
+    last = last_result(state, creature, skill)
+    if r1 and not is_app_scene:
         moving = skill in ("walk", "walk_slow", "footwork")
         rs = dict(R1_MOVE if moving else R1_BALANCE)
         push, back = 0.98, (0.7 if moving else 0.65)
-        last = last_result(state, creature, skill)
         if last:
             if "push" in last.get("failing", []):
                 push, rs["fall"] = 0.99, rs["fall"] + 20
@@ -766,13 +962,56 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         if not seed.is_file() and skill in R1_SEED and (GUARD_SEEDS / R1_SEED[skill] / "latest.pt").is_file():
             seed = GUARD_SEEDS / R1_SEED[skill] / "latest.pt"
     else:
-        flags += ["--num-envs", "128", "--iters", "1500"]
-        hours = 3.0
+        iters, hours = 1500, 3.0
+        rs: dict[str, float] = {}
+        if is_app_scene:
+            iters, hours = 2000, 4.0
+        if last and last.get("verdict") != "promote":
+            iters, hours = 2000, 4.0
+            notes.append("longer retry (2000 iters)")
+            if "push" in last.get("failing", []):
+                flags += ["--push-on-prob", "0.9", "--push-back-frac", "0.65"]
+                notes.append("more push training")
+            if "motor_weak" in last.get("failing", []):
+                rs["torque_l2"] = 2.5
+                notes.append("bigger torque penalty")
+            if rs:
+                flags += ["--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items())]
+        flags += ["--num-envs", "128", "--iters", str(iters)]
         seed = seed_dir / "latest.pt"
-    if seed.is_file():
-        flags += ["--resume-from", "../" + str(seed.relative_to(REPO / "docs" / "unite")).replace("\\", "/")]
-        notes.append(f"warm start from {seed.parent.name}")
-    return {"flags": flags, "hours": hours, "notes": notes, "creature": creature, "skill": skill}
+    chosen_seed = seed if seed.is_file() else None
+    if chosen_seed is not None:
+        flags += ["--resume-from", "../" + str(chosen_seed.relative_to(REPO / "docs" / "unite")).replace("\\", "/")]
+        notes.append(f"warm start from {chosen_seed.parent.name}")
+    return {"flags": flags, "hours": hours, "notes": notes, "creature": creature, "skill": skill, "seed": chosen_seed}
+
+
+def job_excludes(
+    plan: dict,
+    creatures_dir: Path = CREATURES,
+    guard_seeds: Path = GUARD_SEEDS,
+    factory_seeds: Path = SEEDS,
+    source: str = "PoPunkouterSoftware",
+) -> list[str]:
+    """Prune unrelated creatures and checkpoints from the cloud tarball so uploads stay well under max_tarball_mb."""
+    excludes: list[str] = []
+    target_creature = plan.get("creature")
+    if creatures_dir.is_dir():
+        for p in sorted(creatures_dir.iterdir()):
+            if p.is_dir() and p.name != target_creature:
+                excludes.append(f"{source}/docs/unite/creatures/{p.name}")
+    seed: Path | None = plan.get("seed")
+    for label, folder in (("guard_seeds", guard_seeds), ("factory_seeds", factory_seeds)):
+        if not folder.is_dir():
+            continue
+        if seed is None or folder.resolve() not in seed.resolve().parents:
+            excludes.append(f"{source}/docs/unite/{label}")
+        else:
+            keep = seed.parent.name
+            for p in sorted(folder.iterdir()):
+                if p.name != keep:
+                    excludes.append(f"{source}/docs/unite/{label}/{p.name}")
+    return excludes
 
 
 def job_for(item: dict, plan: dict, charter: dict) -> dict:
@@ -802,6 +1041,10 @@ def build_audience(member: dict, state: State) -> bool:
     return ok
 
 
+class _SiteDown(Exception):
+    pass
+
+
 def add_behaviour(item: dict, state: State) -> str | None:
     """The site behaviour a new item trains under (one per creature + skill), so its runs are recorded."""
     bid = re.sub(r"[^a-z0-9_]", "_", f"{item['creature']}_{item['skill']}")[:60]
@@ -820,8 +1063,7 @@ def add_behaviour(item: dict, state: State) -> str | None:
             state.event("error", f"the site refused behaviour {bid}: HTTP {e.code}")
             return None
     except OSError as e:
-        state.event("error", f"the site is down, behaviour {bid} not added: {e}")
-        return None
+        raise _SiteDown(str(e)) from e
     state.event("proposed", f"added behaviour '{item['title']}' ({bid}) to the site", bid)
     return bid
 
@@ -839,12 +1081,18 @@ def register_work(work: list, state: State, charter: dict) -> bool:
                 continue
         if not (CREATURES / it["creature"]).is_dir():
             continue
-        if add_behaviour(it, state):
-            added = True
+        try:
+            if add_behaviour(it, state):
+                added = True
+        except _SiteDown as e:
+            state.event("info", f"site went unreachable while registering behaviours ({e}); will retry next cycle")
+            break
     return added
 
 
-def maybe_launch(cloud: Cloud, state: State, charter: dict, work: list, behaviours: dict, budget: dict) -> str | None:
+def maybe_launch(
+    cloud: Cloud, state: State, charter: dict, work: list, behaviours: dict, budget: dict, site_up: bool = True
+) -> str | None:
     """Start the first queued item when the charter allows it, the budget has room and the cloud machine is free."""
     if not charter.get("launching") or "cpu" not in charter.get("devices", ["cpu"]):
         return "launching is off in the charter"
@@ -852,10 +1100,15 @@ def maybe_launch(cloud: Cloud, state: State, charter: dict, work: list, behaviou
         return "paused on the website"
     if budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]:
         return "the budget cap is reached"
-    recent_end = max((parse_iso((r.get("summary") or {}).get("ended")) for r in state.data["runs"].values()
-                      if (r.get("summary") or {}).get("ended")), default=None)  # fmt: skip
-    if recent_end and now_utc() - recent_end < dt.timedelta(minutes=15):
-        return "a run just ended (a queued manual run may start on the machine)"
+    # Wait 15 min only after a manual run (gives a manual queue script room); factory runs chain immediately.
+    launched = set(state.data.get("launched", []))
+    recent_manual = max(
+        (parse_iso((r.get("summary") or {}).get("ended")) for rid, r in state.data["runs"].items()
+         if rid not in launched and (r.get("summary") or {}).get("ended")),
+        default=None,
+    )  # fmt: skip
+    if recent_manual and now_utc() - recent_manual < dt.timedelta(minutes=15):
+        return "a manual run just ended (a queued manual run may start on the machine)"
     item = next((it for it in work if it["status"] == "queued"), None)
     if item is None:
         return "nothing is queued"
@@ -863,28 +1116,45 @@ def maybe_launch(cloud: Cloud, state: State, charter: dict, work: list, behaviou
         member = next(m for m in charter["audience"]["members"] if f"audience:{m['id']}" == item["id"])
         if not build_audience(member, state):
             return f"could not build {member['id']}"
-    if not item.get("behaviour"):
-        item["behaviour"] = add_behaviour(item, state)
+    if site_up and not item.get("behaviour"):
+        try:
+            item["behaviour"] = add_behaviour(item, state)
+        except _SiteDown:
+            site_up = False
     plan = recipe(item, state, charter)
+    est_cost = run_cost(plan["hours"] * 3600.0, "cpu", charter["budget"])
+    if budget["day_usd"] + est_cost > budget["day_cap_usd"] or budget["month_usd"] + est_cost > budget["month_cap_usd"]:
+        return f"the next run (~${est_cost:.2f}) would exceed the budget cap"
     if item["skill"] not in trainer_skills():
         spec = fetch_skill_files(item.get("behaviour"))
         if spec is None:
-            return f"could not fetch the AI-generated '{item['skill']}' skill from the site"
+            local_spec = GENERATED / f"{item['skill']}.json"
+            if local_spec.is_file() and (GENERATED / f"{item['skill']}.py").is_file():
+                spec = f"../skills/generated/{item['skill']}.json"
+            else:
+                return f"could not fetch the AI-generated '{item['skill']}' skill from the site"
         plan["flags"] += ["--skill-spec", spec]
-        plan["notes"].append(f"AI-generated skill from the site ({spec})")
+        plan["notes"].append(f"AI-generated skill ({spec})")
+    # Never collide with an already-running process on po-rl-cpu.
+    busy = cloud.cpu_vm_busy()
+    if busy is not False:
+        return "the cloud CPU VM is still busy (or unreachable over SSH)"
     job = job_for(item, plan, charter)
+    excludes = job_excludes(plan, source=job["source"])
     s = cloud.s
     s.use_device("cpu")
     run_id = f"{job['id']}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
     Q.ensure_bucket(s)
     Q.ensure_vm(s)
     Q.prepare_vm(s)
-    Q.launch(s, job, plan["hours"], run_id, self_stop=True)
-    Q.tell_site(job, plan["hours"], run_id)
+    Q.launch(s, job, plan["hours"], run_id, self_stop=True, extra_excludes=excludes)
     state.data["launched"].append(run_id)
     state.data["runs"].setdefault(run_id, {})["plan"] = {k: plan[k] for k in ("creature", "skill", "notes", "hours")}
     how = f" ({'; '.join(plan['notes'])})" if plan["notes"] else ""
     state.event("launched", f"started training '{item['title']}' on Google Cloud{how}", item.get("behaviour"), run_id)
+    if not site_up or not Q.tell_site(job, plan["hours"], run_id):
+        state.data["pending_adopt"] = True
+    state.save()  # persist immediately so a later failure cannot forget this launch
     return None
 
 
@@ -950,7 +1220,13 @@ def _cycle(charter: dict) -> int:
     started_at = now_utc()
     baseline = parse_iso(state.data.setdefault("baseline", iso(started_at - dt.timedelta(hours=24))))
     site = site_behaviours()
-    behaviours = site or {}
+    if site is not None:
+        state.data["behaviours_cache"] = site
+        behaviours = site
+    else:
+        behaviours = state.data.get("behaviours_cache") or {}
+    # Process uploads & owner answers first so newly imported characters enter the queue and can launch this cycle.
+    reqs = requests(state, charter)
     training, finished, error, cloud = [], set(), None, None
     if charter.get("enabled", True):
         try:
@@ -962,19 +1238,23 @@ def _cycle(charter: dict) -> int:
         except Q.Failed as e:
             error = str(e)
             state.event("error", f"the cloud could not be read: {e}")
+    if site is not None and state.data.get("pending_adopt"):
+        if site_runs.post("/api/global/training/adopt", {}, timeout=300.0) is not None:
+            state.data["pending_adopt"] = False
+            site = site_behaviours() or site
+            state.data["behaviours_cache"] = site
+            behaviours = site
     budget = spend(state, charter, training)
     work = work_items(state, charter, behaviours, training)
     if site is not None and register_work(work, state, charter):  # every planned behaviour is on the website
-        behaviours = site_behaviours() or behaviours
+        site = site_behaviours() or site
+        state.data["behaviours_cache"] = site
+        behaviours = site
         work = work_items(state, charter, behaviours, training)
     why_not = None
     if cloud is not None and not training and not error:
         try:
-            why_not = (
-                maybe_launch(cloud, state, charter, work, behaviours, budget)
-                if site is not None
-                else "the site is not running (it records every run)"
-            )
+            why_not = maybe_launch(cloud, state, charter, work, behaviours, budget, site_up=site is not None)
         except Q.Failed as e:
             why_not = f"launch failed: {e}"
             state.event("error", f"could not start training: {e}")
@@ -1007,7 +1287,7 @@ def _cycle(charter: dict) -> int:
             "next_cycle_at": iso(started_at + dt.timedelta(minutes=cycle_minutes(charter))),
         },  # fmt: skip
         "budget": budget,
-        "requests": requests(state, charter),
+        "requests": reqs,
         "training": training,
         "queue": work,
         "results": results,
@@ -1019,8 +1299,52 @@ def _cycle(charter: dict) -> int:
     tmp = STATE_DIR / "status.json.tmp"
     tmp.write_text(json.dumps(status, indent=1), encoding="utf-8")
     os.replace(tmp, STATE_DIR / "status.json")
+    sync_status_to_azure(STATE_DIR / "status.json")
     print(f"[factory] {mode}: {note}; today ${budget['day_usd']:.2f}, month ${budget['month_usd']:.2f}", flush=True)
     return 0
+
+
+def azure_blob_account(appsettings: Path = REPO / "src" / "PoPunkouterSoftware.Api" / "appsettings.json") -> str | None:
+    """Extract the Azure Storage account name from AzureBlobStorage:Endpoint (None when unset or emulator)."""
+    try:
+        blob_cfg = json.loads(appsettings.read_text(encoding="utf-8")).get("AzureBlobStorage") or {}
+        endpoint = blob_cfg.get("Endpoint", "")
+    except (OSError, ValueError):
+        return None
+    m = re.match(r"^https://([a-z0-9]{3,24})\.blob\.core\.windows\.net(?:/|$)", endpoint.strip(), re.IGNORECASE)
+    return m[1] if m else None
+
+
+def sync_status_to_azure(status_path: Path) -> bool:
+    """Best-effort upload of status.json to Azure Blob Storage (unite-runs/_factory/status.json) for the hosted site."""
+    account = azure_blob_account()
+    if not account or not status_path.is_file():
+        return False
+    az = shutil.which("az") or shutil.which("az.cmd")
+    if not az:
+        candidate = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Microsoft SDKs/Azure/CLI2/wbin/az.cmd"
+        az = str(candidate) if candidate.is_file() else None
+    if not az:
+        return False
+    try:
+        p = subprocess.run(
+            [
+                az, "storage", "blob", "upload",
+                "--account-name", account,
+                "--container-name", "unite-runs",
+                "--name", "_factory/status.json",
+                "--file", str(status_path),
+                "--overwrite", "--auth-mode", "login", "--only-show-errors",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )  # fmt: skip
+        if p.returncode == 0:
+            print(f"[azure] synced status.json to {account}/unite-runs/_factory/status.json", flush=True)
+            return True
+        print(f"[azure] status sync skipped ({p.returncode}): {(p.stderr or p.stdout).strip()[:160]}", flush=True)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"[azure] status sync skipped: {e}", flush=True)
+    return False
 
 
 def show_status(args) -> int:
@@ -1047,7 +1371,10 @@ def show_status(args) -> int:
 def show_next(args) -> int:
     """What the factory would start next, and with which trainer command (starts nothing)."""
     charter, state = load_charter(), State()
-    work = work_items(state, charter, site_behaviours() or {}, [])
+    behaviours = site_behaviours()
+    if behaviours is None:
+        behaviours = state.data.get("behaviours_cache") or {}
+    work = work_items(state, charter, behaviours, [])
     for it in work[:12]:
         rank = f"#{it['owner_rank']} " if it["owner_rank"] else ""
         print(f"  {rank}{it['score']:>4} {it['status']:<8} {it['id']:<40} {it['reason'][:70]}")

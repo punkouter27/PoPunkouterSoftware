@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-15T07:01:15-05:00",
+ "generated": "2026-12-15T09:27:01-05:00",
  "creatures": [
   {
    "id": "armchair",
@@ -22,8 +22,73 @@
     "contract.json"
    ],
    "skin": null,
-   "brains": [],
-   "contractMajor": 4
+   "brains": []
+  },
+  {
+   "id": "audience_spider8",
+   "kind": "arachnid",
+   "morphology16": "2e03bb01de958dc0",
+   "interface16": "3c81eb4dded6dfe3",
+   "mujocoVersion": "4.1.0",
+   "gif": "audience_spider8.webp",
+   "meshGif": null,
+   "runtime": "runtime/audience_spider8.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": []
+  },
+  {
+   "id": "audience_worm3",
+   "kind": "worm",
+   "morphology16": "7fb6ef69ac439de0",
+   "interface16": "ed66b813010c41c6",
+   "mujocoVersion": "4.1.0",
+   "gif": "audience_worm3.webp",
+   "meshGif": null,
+   "runtime": "runtime/audience_worm3.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.0,
+    "fallUprightMin": 0.0
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": []
+  },
+  {
+   "id": "grandma",
+   "kind": "humanoid",
+   "morphology16": "9976c7a54e700a75",
+   "interface16": "3232edcc949064f6",
+   "mujocoVersion": "4.1.0",
+   "gif": "grandma.webp",
+   "meshGif": "grandma.mesh.webp",
+   "runtime": "runtime/grandma.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": []
   },
   {
    "id": "unitree_r1_a5",
@@ -132,8 +197,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/da085bd6d19a403a64c42153f94a99dbeaf461fbdb0503f291123d1acc9ccdfe/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_air_march_q1206c",
@@ -189,8 +253,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/f5f37f2ad52e44ceefd6af377de19704006e6a1ee8afdffe766924682a209951/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_air_squat_q1206c",
@@ -246,8 +309,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/6737e0a03cbba0c63c61d135ff61e8ebfe0106c72dea243049ede7cc8ee955a1/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_air_step_q1206",
@@ -303,8 +365,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/52faf4a4685ce116312fc8f91de64674a7ee121992961d312d0d829affb83e8e/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_ankle_flex_q1206b",
@@ -360,8 +421,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/63cac3cc4f47759a8767833878c0b048bb100a9403f0e4886d2318c4d8373944/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_arm_wave_v1",
@@ -417,8 +477,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_elbow_curl_q1206b",
@@ -474,8 +533,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/cc2a40313218bc851345026c6e302efc23fc74d29c4f28fe10b36cf0025aa60c/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_gantry_hold_q1206",
@@ -531,8 +589,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/4adff9426f9c35680c3f72b81f0521b0bacb6a0921ce544da3c4ef9d6ff0a360/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_head_look_q1206b",
@@ -588,8 +645,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/88b2940c7996d035282a97889739e8e4d715f96f5abe889ed6ac9ff05ffc1394/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_leg_swing_v1",
@@ -645,8 +701,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_stand_v5_portable",
@@ -737,8 +792,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/effa1edd71771c16d4608bc8ed1f90ccfa121035eccf0bc1e61986f3ff16c5cb/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_supine_leg_cycle_v1",
@@ -808,8 +862,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/821da724446d939b84834f9d7de824955a55fe2cffc588bb738fdbd8ac3fdd77/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_waist_twist_q1206b",
@@ -865,8 +918,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/55e16e13c49593d9ddc9b6262e73f4b211bce0f1a6db5f3bb23f8c4c7c49aeb1/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_walk_v12_portable",
@@ -957,8 +1009,7 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     },
     {
      "name": "r1_wrist_turn_q1206c",
@@ -1014,11 +1065,9 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "sidecarFile": "policy.json"
     }
-   ],
-   "contractMajor": 4
+   ]
   }
  ],
  "corners": {

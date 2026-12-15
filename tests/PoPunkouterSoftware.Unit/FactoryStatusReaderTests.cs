@@ -57,11 +57,7 @@ public sealed class FactoryStatusReaderTests
         ask.Submitted.Should().ContainSingle().Which.File.Should().Be("Grandma_draft.fbx");
         ask.Blocks.Should().Equal("unitree_r1_a5_sprint");
         s.Models.Single().Url.Should().StartWith("https://github.com/");
-    }
 
-    [Fact]
-    public void Parse_BadOrOddJson_NeverThrows_AndSaysWhy()
-    {
         var bad = FactoryStatusReader.Parse("{ not json");
         bad.HasRun.Should().BeFalse();
         bad.Message.Should().Contain("not valid JSON");

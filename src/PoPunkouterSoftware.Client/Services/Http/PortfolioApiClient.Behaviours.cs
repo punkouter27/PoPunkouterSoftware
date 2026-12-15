@@ -88,6 +88,14 @@ public sealed partial class PortfolioApiClient
     public Task<(FactoryStatusDto? Status, string? Problem)> CheckFactoryNowAsync(CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/check", null, ct);
 
+    /// <summary>Adds a centralized request (mesh upload or decision) to unite_factory.json (Factory page).</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> AddFactoryRequestAsync(FactoryAddRequestDto request, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/requests", JsonContent.Create(request, GlobalJsonContext.Default.FactoryAddRequestDto), ct);
+
+    /// <summary>Adds a centralized training idea/proposal to unite_factory.json (Factory page).</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> AddFactoryIdeaAsync(FactoryAddIdeaDto idea, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/ideas", JsonContent.Create(idea, GlobalJsonContext.Default.FactoryAddIdeaDto), ct);
+
     private async Task<(FactoryStatusDto? Status, string? Problem)> PostFactoryAsync(string path, HttpContent? body, CancellationToken ct)
     {
         using var resp = await _http.PostAsync(path, body, ct);

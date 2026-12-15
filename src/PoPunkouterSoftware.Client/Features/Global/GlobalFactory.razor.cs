@@ -158,7 +158,7 @@ public partial class GlobalFactory
     }
 
     private async Task SaveOrderAsync() => await PostOrderAsync([.. _order.Where(q => q.CanMove && q.Id is not null).Select(q => q.Id!)], "Order saved",
-        "The factory will use your order from its next cycle (within the hour).");
+        "The factory will use your order on its next check (within 15 min, or press Check now).");
 
     private async Task ResetOrderAsync() => await PostOrderAsync([], "Order reset", "The factory goes back to its own order from its next cycle.");
 
@@ -185,6 +185,20 @@ public partial class GlobalFactory
             _saving = false;
         }
     }
+
+    private static string ProposalLabel(string? status) => status switch
+    {
+        "added" => "On site",
+        "suggested" => "Suggested",
+        _ => Dash(status),
+    };
+
+    private static StatusTone ProposalTone(string? status) => status switch
+    {
+        "added" => StatusTone.Good,
+        "suggested" => StatusTone.Info,
+        _ => StatusTone.Muted,
+    };
 
     private static string QueueLabel(FactoryQueueDto q) => q.Status switch
     {
@@ -250,6 +264,56 @@ public partial class GlobalFactory
     private bool _acting;
     private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal);
 
+    private sealed record KindOption(string Value, string Label);
+    private static readonly KindOption[] RequestKinds =
+    [
+        new("asset", "Mesh upload"),
+        new("decision", "Decision"),
+    ];
+
+    private bool _addingRequest;
+    private string _newReqKind = "asset";
+    private string _newReqTitle = "";
+    private string _newReqApp = "";
+    private string _newReqDetail = "";
+
+    private string _newIdeaTitle = "";
+    private string _newIdeaSkill = "";
+    private string _newIdeaWhy = "";
+
+    private async Task AddRequestAsync()
+    {
+        var req = new FactoryAddRequestDto
+        {
+            Kind = _newReqKind,
+            Title = _newReqTitle.Trim(),
+            App = _newReqApp.Trim(),
+            Detail = _newReqDetail.Trim(),
+        };
+        if (await ActAsync(ct => Api.AddFactoryRequestAsync(req, ct), "Request added",
+                "Saved to PoPunkouterSoftware's factory charter."))
+        {
+            _newReqTitle = _newReqApp = _newReqDetail = "";
+            _addingRequest = false;
+        }
+    }
+
+    private async Task AddIdeaAsync()
+    {
+        var idea = new FactoryAddIdeaDto
+        {
+            Title = _newIdeaTitle.Trim(),
+            Skill = _newIdeaSkill.Trim(),
+            Why = _newIdeaWhy.Trim(),
+            Score = 6.5,
+        };
+        if (await ActAsync(ct => Api.AddFactoryIdeaAsync(idea, ct), "Idea added",
+                "Saved to PoPunkouterSoftware's factory charter; it enters the queue on the next check."))
+        {
+            _newIdeaTitle = _newIdeaSkill = _newIdeaWhy = "";
+        }
+    }
+
     private string AnswerOf(string id)
     {
         if (!_answers.TryGetValue(id, out var text))
@@ -266,7 +330,7 @@ public partial class GlobalFactory
     private Task SendAnswerAsync(string id) => ActAsync(ct => Api.AnswerFactoryRequestAsync(id, AnswerOf(id).Trim(), ct), "Answer sent",
         "The factory uses it from its next check.");
 
-    private async Task ActAsync(Func<CancellationToken, Task<(FactoryStatusDto? Status, string? Problem)>> call, string title, string detail)
+    private async Task<bool> ActAsync(Func<CancellationToken, Task<(FactoryStatusDto? Status, string? Problem)>> call, string title, string detail)
     {
         _acting = true;
         try
@@ -275,16 +339,18 @@ public partial class GlobalFactory
             if (status is null)
             {
                 Notifications.Notify(NotificationSeverity.Error, "That did not work", problem ?? "Try again.", 8000);
-                return;
+                return false;
             }
             _data = status;
             if (!_dirty)
                 _order = [.. status.Queue];
             Notifications.Notify(NotificationSeverity.Success, title, detail, 6000);
+            return true;
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             Notifications.Notify(NotificationSeverity.Error, "That did not work", ex.Message, 8000);
+            return false;
         }
         finally
         {

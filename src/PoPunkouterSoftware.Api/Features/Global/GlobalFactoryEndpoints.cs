@@ -18,8 +18,20 @@ internal static class GlobalFactoryEndpoints
     internal static WebApplication MapGlobalFactoryEndpoints(this WebApplication app)
     {
         // A missing or bad status file is an empty state (HasRun = false), never an error.
-        app.MapGet("/api/global/factory", (LocalTrainingService local) =>
-                Results.Ok(FactoryStatusReader.ReadFile(local.RepoRoot)))
+        // On the owner's PC, reads local status.json and mirrors changes to Azure Blob Storage; on Azure, reads that mirror.
+        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, CancellationToken ct) =>
+            {
+                if (local.RepoRoot is { } root)
+                {
+                    var status = FactoryStatusReader.ReadFile(root);
+                    if (status.HasRun && cloud.IsEnabled)
+                        _ = cloud.PublishIfChangedAsync(root, CancellationToken.None);
+                    return Results.Ok(status);
+                }
+
+                var remote = await cloud.ReadAsync(ct);
+                return Results.Ok(remote ?? FactoryStatusReader.ReadFile(null));
+            })
             .WithTags("Global")
             .WithName("GetGlobalFactory")
             .RequireAuthorization();
@@ -34,6 +46,8 @@ internal static class GlobalFactoryEndpoints
                     .FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal) && string.Equals(r.Kind, "asset", StringComparison.Ordinal));
                 if (ask is null)
                     return Problem("No file request with that id is waiting.", StatusCodes.Status404NotFound);
+                if (!ask.IsOpen)
+                    return Problem("That file request is already done.", StatusCodes.Status409Conflict);
                 if (!request.HasFormContentType)
                     return Problem("Send the files as multipart/form-data.", StatusCodes.Status400BadRequest);
 
@@ -124,6 +138,37 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
+        // Centralized requests & skill ideas live in scripts/global/unite_factory.json (PoPunkouterSoftware).
+        app.MapPost("/api/global/factory/requests", (FactoryAddRequestDto body, LocalTrainingService local, TimeProvider clock) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("Requests can only be added when the site runs on your PC.", StatusCodes.Status409Conflict);
+                var (_, errors) = FactoryCharter.AddRequest(root, body, clock.GetUtcNow());
+                if (errors.Count > 0)
+                    return Results.ValidationProblem(errors);
+                return Results.Ok(FactoryStatusReader.ReadFile(root));
+            })
+            .WithTags("Global")
+            .WithName("AddGlobalFactoryRequest")
+            .RequireAuthorization()
+            .RequireSameOrigin()
+            .ProducesValidationProblem();
+
+        app.MapPost("/api/global/factory/ideas", (FactoryAddIdeaDto body, LocalTrainingService local) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("Ideas can only be added when the site runs on your PC.", StatusCodes.Status409Conflict);
+                var (_, errors) = FactoryCharter.AddProposal(root, body);
+                if (errors.Count > 0)
+                    return Results.ValidationProblem(errors);
+                return Results.Ok(FactoryStatusReader.ReadFile(root));
+            })
+            .WithTags("Global")
+            .WithName("AddGlobalFactoryIdea")
+            .RequireAuthorization()
+            .RequireSameOrigin()
+            .ProducesValidationProblem();
+
         // One factory cycle now, like the scheduled task: the same script and the Python it last ran with.
         app.MapPost("/api/global/factory/check", (LocalTrainingService local, TimeProvider clock, ILoggerFactory logs) =>
             {
@@ -139,16 +184,44 @@ internal static class GlobalFactoryEndpoints
                     WorkingDirectory = root,
                     UseShellExecute = false,
                     CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
                 };
                 start.ArgumentList.Add(script);
                 start.ArgumentList.Add("cycle");
+                var logger = logs.CreateLogger("GlobalFactory");
                 try
                 {
-                    using var _ = System.Diagnostics.Process.Start(start);
+                    var proc = System.Diagnostics.Process.Start(start);
+                    if (proc is not null)
+                    {
+                        var logPath = Path.Combine(root, "scripts", "global", ".local", "unite_factory", "last_check.log");
+                        _ = Task.Run(async () =>
+                        {
+                            try
+                            {
+                                using (proc)
+                                {
+                                    var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+                                    var stderrTask = proc.StandardError.ReadToEndAsync();
+                                    await proc.WaitForExitAsync();
+                                    var combined = (await stdoutTask) + (await stderrTask);
+                                    Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+                                    await File.WriteAllTextAsync(logPath, combined);
+                                    if (proc.ExitCode != 0)
+                                        logger.LogWarning("Factory check exited {ExitCode}: {Output}", proc.ExitCode, combined.Length > 400 ? combined[^400..] : combined);
+                                }
+                            }
+                            catch (Exception ex) when (ex is IOException or InvalidOperationException)
+                            {
+                                logger.LogWarning(ex, "Could not capture factory check output");
+                            }
+                        });
+                    }
                 }
                 catch (System.ComponentModel.Win32Exception ex)
                 {
-                    logs.CreateLogger("GlobalFactory").LogWarning(ex, "Could not start a factory check");
+                    logger.LogWarning(ex, "Could not start a factory check");
                     return Problem("Python could not be started for the check: " + ex.Message, StatusCodes.Status500InternalServerError);
                 }
                 var status = FactoryStatusReader.ReadFile(root);

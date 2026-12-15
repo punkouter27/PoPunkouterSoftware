@@ -22,6 +22,8 @@ public static class FactoryStatusReader
         if (status.Priorities is { Order.Count: > 0 } saved)
         {
             var rank = saved.Order.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i, StringComparer.Ordinal);
+            foreach (var q in status.Queue)
+                q.OwnerRank = RankOf(q) is { } r ? r + 1 : null;
             status.Queue = [.. status.Queue
                 .Select((q, i) => (q, i))
                 .OrderBy(x => RankOf(x.q) ?? int.MaxValue)
@@ -30,10 +32,26 @@ public static class FactoryStatusReader
 
             int? RankOf(FactoryQueueDto q) => q.Id is { } id && rank.TryGetValue(id, out var r) ? r : null;
         }
+        else
+        {
+            foreach (var q in status.Queue)
+                q.OwnerRank = null;
+        }
 
         var controls = FactoryControls.Read(repoRoot);
         status.Factory.Paused = controls.Paused;
+        if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
+        {
+            status.Factory.Mode = "paused";
+            status.Factory.Note = "Paused on the website: nothing new starts until you press Resume";
+        }
+        else if (!controls.Paused && status.Factory.Mode == "paused" && status.Factory.Enabled is not false)
+        {
+            status.Factory.Mode = "idle";
+            status.Factory.Note = "Resumed: the factory will check what to train on its next cycle";
+        }
         status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
+        FactoryCharter.OverlayPending(status, repoRoot);
         foreach (var r in status.Requests)
         {
             if (r.IsOpen && r.Id is { } id && controls.Answers.TryGetValue(id, out var answer))

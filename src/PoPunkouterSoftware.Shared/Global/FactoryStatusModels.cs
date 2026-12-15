@@ -90,6 +90,26 @@ public sealed class FactoryAnswerRequest
     public string? Answer { get; set; }
 }
 
+/// <summary>Body of <c>POST /api/global/factory/requests</c>: adds a centralized request to <c>unite_factory.json</c>.</summary>
+public sealed class FactoryAddRequestDto
+{
+    /// <summary><c>asset</c> (mesh upload) or <c>decision</c> (question).</summary>
+    public string? Kind { get; set; }
+    public string? Title { get; set; }
+    public string? Detail { get; set; }
+    public string? App { get; set; }
+    public string? Character { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/global/factory/ideas</c>: adds a centralized skill proposal to <c>unite_factory.json</c>.</summary>
+public sealed class FactoryAddIdeaDto
+{
+    public string? Skill { get; set; }
+    public string? Title { get; set; }
+    public string? Why { get; set; }
+    public double? Score { get; set; }
+}
+
 public sealed class FactoryBudgetDto
 {
     public double? DayUsd { get; set; }
@@ -232,5 +252,5 @@ public sealed class FactoryUploadResultDto
 public static class FactoryUploads
 {
     public const long MaxFileBytes = 500L * 1024 * 1024;
-    public static readonly string[] DefaultAccept = [".fbx", ".glb", ".gltf", ".zip"];
+    public static readonly string[] DefaultAccept = [".fbx", ".glb", ".zip"];
 }
