@@ -57,7 +57,19 @@
                 {
                     <SeverityBadge Tone="StatusTone.Warn" Text="Near the budget limit" />
                 }
+                <span class="factory-actions">
+                    <RadzenButton Text="@(f.CycleRunning ? "Checking..." : "Check now")" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                  Size="ButtonSize.Small" Click="CheckNowAsync" Disabled="@(_acting || f.CycleRunning)"
+                                  aria-label="Run a factory check now instead of waiting for the schedule" />
+                    <RadzenButton Text="@(f.Paused ? "Resume" : "Pause")"                                   ButtonStyle="@(f.Paused ? ButtonStyle.Primary : ButtonStyle.Base)" Variant="@(f.Paused ? Variant.Filled : Variant.Outlined)"
+                                  Size="ButtonSize.Small" Click="@(() => SetPausedAsync(!f.Paused))" Disabled="@_acting"
+                                  aria-label="@(f.Paused ? "Resume: let the factory start new training" : "Pause: start no new training (runs already going finish)")" />
+                </span>
             </section>
+            @if (f.Paused)
+            {
+                <p class="app-note" role="status">Paused: the factory keeps checking and judging, but starts no new training until you press Resume.</p>
+            }
 
             <section class="factory-section" aria-labelledby="factory-requests-title">
                 <h2 id="factory-requests-title">Requests for you</h2>
@@ -92,6 +104,16 @@
                                         @if (r.Detail is { Length: > 0 } detail)
                                         {
                                             <span class="factory-list__sub">@detail</span>
+                                        }
+                                        @if (r.Id is { Length: > 0 } qid)
+                                        {
+                                            <span class="factory-answer">
+                                                <RadzenTextBox @bind-Value="_answers[qid]" Placeholder="Your answer" MaxLength="1000" class="global-search"
+                                                               AriaLabel="@($"Your answer to: {r.Title}")" />
+                                                <RadzenButton Text="Send" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                              Click="@(() => SendAnswerAsync(qid))" Disabled="@(_acting || string.IsNullOrWhiteSpace(AnswerOf(qid)))"
+                                                              aria-label="@($"Send the answer to: {r.Title}")" />
+                                            </span>
                                         }
                                     }
                                     @if (got.Count > 0)
@@ -190,12 +212,12 @@
                         @if (_dirty)
                         {
                             <RadzenButton Text="Save order" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="SaveOrderAsync"
-                                          Disabled="@_saving" AriaLabel="Save my order for the factory" />
+                                          Disabled="@_saving" aria-label="Save my order for the factory" />
                         }
                         @if (_dirty || data.Priorities is not null)
                         {
                             <RadzenButton Text="Reset" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
-                                          Click="ResetOrderAsync" Disabled="@_saving" AriaLabel="Forget my order and use the factory's own" />
+                                          Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
                         }
                     </div>
                     <ol class="factory-list factory-queue" aria-label="Work waiting for the factory, in the order it will be done">
@@ -204,9 +226,9 @@
                             <li class="@(q.CanMove ? null : "factory-list--muted")">
                                 <span class="factory-arrows">
                                     <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                  Disabled="@(!q.CanMove || !CanMove(q, -1))" Click="@(() => Move(q, -1))" AriaLabel="@($"Move {NameOf(q)} up")" />
+                                                  Disabled="@(!q.CanMove || !CanMove(q, -1))" Click="@(() => Move(q, -1))" aria-label="@($"Move {NameOf(q)} up")" />
                                     <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                  Disabled="@(!q.CanMove || !CanMove(q, 1))" Click="@(() => Move(q, 1))" AriaLabel="@($"Move {NameOf(q)} down")" />
+                                                  Disabled="@(!q.CanMove || !CanMove(q, 1))" Click="@(() => Move(q, 1))" aria-label="@($"Move {NameOf(q)} down")" />
                                 </span>
                                 <span class="factory-list__main" title="@q.Reason">
                                     <span>@NameOf(q)</span>

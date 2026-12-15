@@ -70,6 +70,24 @@ public sealed class FactoryInfoDto
     public string? Schedule { get; set; }
     public DateTimeOffset? LastCycleAt { get; set; }
     public DateTimeOffset? NextCycleAt { get; set; }
+
+    /// <summary>Paused on the website: the factory starts nothing new (runs already training finish).</summary>
+    public bool Paused { get; set; }
+
+    /// <summary>A factory check is running right now.</summary>
+    public bool CycleRunning { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/global/factory/pause</c>.</summary>
+public sealed class FactoryPauseRequest
+{
+    public bool Paused { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/global/factory/requests/{id}/answer</c>.</summary>
+public sealed class FactoryAnswerRequest
+{
+    public string? Answer { get; set; }
 }
 
 public sealed class FactoryBudgetDto

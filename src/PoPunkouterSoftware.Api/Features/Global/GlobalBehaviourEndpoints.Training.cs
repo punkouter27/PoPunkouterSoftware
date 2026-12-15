@@ -22,6 +22,30 @@ internal static partial class GlobalBehaviourEndpoints
     {
         // ── Training (slice 3): one session per run of the trainer; running sessions are re-checked on every read ──
 
+        // The UNITE factory (scripts/global/unite_factory.py) trains a behaviour's AI-generated skill on its own cloud
+        // jobs: it needs the validated plug-in and its trainer spec as files. Read-only; 404 when the skill is built in.
+        behaviours.MapGet("/{id}/skill-files", async (string id, UniteBehaviourStore store, CancellationToken ct) =>
+            {
+                var (found, record, _) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+                var (_, skill) = await store.GetSkillAsync(record.Skill, ct);
+                if (skill is null)
+                    return Results.Problem($"'{record.Skill}' is not an AI-generated skill.", statusCode: StatusCodes.Status404NotFound);
+                var pyFile = $"{skill.SkillId}.py";
+                var body = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["skill_id"] = skill.SkillId,
+                    ["file"] = pyFile,
+                    ["code"] = skill.Code,
+                    ["spec"] = skill.ToTrainerSpecJson(pyFile),
+                };
+                return Results.Text(body.ToJsonString(), "application/json");
+            })
+            .WithName("GetBehaviourSkillFiles");
+
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
                 GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher,
                 BehaviourSkillGenerator generator, LocalTrainingService local, UniteCloudCreatures cloudModels,

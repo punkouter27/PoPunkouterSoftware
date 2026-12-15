@@ -15,6 +15,22 @@ public static class FactoryStatusReader
 
     public const string NotRunMessage = "The factory has not run yet. This page fills in once its first cycle finishes.";
 
+    /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
+    private static void ApplyControls(FactoryStatusDto status, string repoRoot)
+    {
+        var controls = FactoryControls.Read(repoRoot);
+        status.Factory.Paused = controls.Paused;
+        status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
+        foreach (var r in status.Requests)
+        {
+            if (r.IsOpen && r.Id is { } id && controls.Answers.TryGetValue(id, out var answer))
+            {
+                r.Answer = answer;
+                r.Status = "done";
+            }
+        }
+    }
+
     public static FactoryStatusDto ReadFile(string? repoRoot)
     {
         if (repoRoot is null)
@@ -28,6 +44,7 @@ public static class FactoryStatusReader
             using var reader = new StreamReader(stream);
             var status = Parse(reader.ReadToEnd());
             status.Priorities = FactoryPriorities.Read(repoRoot);
+            ApplyControls(status, repoRoot);
             return status;
         }
         catch (IOException ex)

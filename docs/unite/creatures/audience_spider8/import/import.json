@@ -1,0 +1,25 @@
+{
+  "_comment": "unite_primitive.py provenance for this non-skinned model; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_primitive.py",
+  "tool_version": "2.0.0",
+  "primitive": true,
+  "category": "creature",
+  "params": {
+    "kind": "spider",
+    "legs": 8
+  },
+  "convention": "primitive",
+  "kind": "arachnid",
+  "root_body": "thorax",
+  "morphology_id": 1,
+  "height_m": 0.281,
+  "length_m": 0.395,
+  "width_m": 0.664,
+  "mass_kg": 2.45,
+  "assumptions": [
+    "Adjusted root height by +0.004 m so the model rests on z = 0.",
+    "frame: MuJoCo Z-up, metres, resting on z = 0 under real-Earth gravity",
+    "no rig and no skinned mesh: the MuJoCo shapes are its only visuals (owner, 2026-12-05)"
+  ],
+  "notes": "Made by tools/unite_primitive.py (creature, arachnid): 25 bodies, 24 joints, 24 actuators, 2.45 kg, 0.40x0.66x0.28 m. No skin.glb: its MuJoCo shapes are its only visuals."
+}

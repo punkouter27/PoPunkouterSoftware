@@ -504,6 +504,7 @@ def requests(state: State, charter: dict) -> list:
     out = []
     spec = charter.get("mesh_spec", "")
     chars = state.data.setdefault("characters", {})
+    answers = owner_controls()["answers"]
     for r in charter.get("requests", []):
         files = intake_files(r["id"])
         seen = set(state.data["requests_seen"].get(r["id"], []))
@@ -528,6 +529,10 @@ def requests(state: State, charter: dict) -> list:
         imported = [c for c, v in chars.items() if v["request"] == r["id"] and v["status"] == "imported"]
         if imported and r.get("character"):  # a request for one named character is met once it is imported
             status = "done"
+        answer = (answers.get(r["id"]) or {}).get("text") if isinstance(answers.get(r["id"]), dict) else None
+        if answer and status == "open":  # answered on the website
+            r = {**r, "answer": answer}
+            status = "done"
         out.append({**r, "status": status, "accept": r.get("accept", [".fbx", ".glb", ".gltf", ".zip"]),
                     "spec": r.get("spec", spec), "submitted": files, "characters": imported,
                     "created_at": r.get("created_at", "2026-12-15T00:00:00Z")})  # fmt: skip
@@ -550,11 +555,23 @@ def proposals(charter: dict, behaviours: dict, creatures: Path = REPO / "docs" /
 
 
 PRIORITIES = STATE_DIR / "priorities.json"  # the owner's order, written by the site's /global/factory page
+CONTROLS = STATE_DIR / "controls.json"  # pause and answers, written by the same page
 WORK_ID = re.compile(r"^[a-z]+:[a-z0-9_-]{1,64}$")
 CATALOG = REPO / "docs" / "unite" / "skills" / "catalog.json"
 CREATURES = REPO / "docs" / "unite" / "creatures"
+GENERATED = REPO / "docs" / "unite" / "skills" / "generated"
 SEEDS = REPO / "docs" / "unite" / "factory_seeds"  # gitignored: the warm start each factory run ships with
 GUARD_SEEDS = REPO / "docs" / "unite" / "guard_seeds"
+
+
+def owner_controls(path: Path = CONTROLS) -> dict:
+    """The owner's switches from the website (/global/factory): {"paused": bool, "answers": {request id: {"text"}}}."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"paused": False, "answers": {}}
+    answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+    return {"paused": data.get("paused") is True, "answers": answers}
 
 
 def owner_order(path: Path = PRIORITIES) -> list[str]:
@@ -574,6 +591,31 @@ def trainer_skills() -> set[str]:
     return ids | {"stand", "hold_centre", "walk", "walk_slow", "crawl", "crawl_patrol", "footwork"}
 
 
+def generated_skills(behaviours: dict | None) -> set[str]:
+    """The site's AI-generated skills that passed its checks (AST and, on the PC, a MuJoCo smoke test)."""
+    return {b["skill"] for b in (behaviours or {}).values() if b.get("isGeneratedSkill") and b.get("skillVerified")}
+
+
+def fetch_skill_files(behaviour_id: str | None) -> str | None:
+    """Write a behaviour's AI-generated plug-in and its trainer spec under docs/unite/skills/generated/ (packed into
+    the cloud job; gitignored, the site keeps the original) and return the spec path as the trainer sees it."""
+    url = site_runs.site_url()
+    if not url or not behaviour_id:
+        return None
+    try:
+        with urllib.request.urlopen(f"{url}/api/global/behaviours/{behaviour_id}/skill-files", timeout=30) as r:
+            body = json.loads(r.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+    sid = body.get("skill_id") or ""
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,47}", sid) or body.get("file") != f"{sid}.py":
+        return None
+    GENERATED.mkdir(parents=True, exist_ok=True)
+    (GENERATED / body["file"]).write_text(body["code"], encoding="utf-8", newline="\n")
+    (GENERATED / f"{sid}.json").write_text(body["spec"], encoding="utf-8", newline="\n")
+    return f"../skills/generated/{sid}.json"
+
+
 def attempts_of(state: State, creature: str, skill: str) -> int:
     n = 0
     for run_id in state.data["launched"]:
@@ -587,7 +629,7 @@ def attempts_of(state: State, creature: str, skill: str) -> int:
 def work_items(state: State, charter: dict, behaviours: dict, training: list) -> list:
     """Everything the factory could train, in the order it will: the owner's order first, then the score."""
     max_attempts = int(charter.get("max_attempts", 3))
-    known_skills = trainer_skills()
+    known_skills = trainer_skills() | generated_skills(behaviours)
     busy = {behaviour_key(t.get("creature"), t.get("skill")) for t in training}
     items = []
 
@@ -651,6 +693,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             )
             blocked = (f"skill '{skill}' needs new code first" if skill not in known_skills else
                        None if done_before else f"waits until its {before} brain passes")  # fmt: skip
+            items[:] = [it for it in items if behaviour_key(it["creature"], it["skill"]) != behaviour_key(cid, skill)]
             add(
                 f"character:{cid}-{skill}",
                 "character",
@@ -783,10 +826,30 @@ def add_behaviour(item: dict, state: State) -> str | None:
     return bid
 
 
+def register_work(work: list, state: State, charter: dict) -> bool:
+    """Put every planned behaviour on the website (UNITE Home) before it trains, so the owner can see, edit, generate
+    a skill for and start any of them there. An audience creature is built first (local and free). True if any added."""
+    added = False
+    for it in work:
+        if it.get("behaviour") or not it.get("skill") or it["status"] not in ("queued", "blocked"):
+            continue
+        if it["kind"] == "audience":
+            member = next((m for m in charter["audience"]["members"] if f"audience:{m['id']}" == it["id"]), None)
+            if member is None or member.get("preset") == "custom" or not build_audience(member, state):
+                continue
+        if not (CREATURES / it["creature"]).is_dir():
+            continue
+        if add_behaviour(it, state):
+            added = True
+    return added
+
+
 def maybe_launch(cloud: Cloud, state: State, charter: dict, work: list, behaviours: dict, budget: dict) -> str | None:
     """Start the first queued item when the charter allows it, the budget has room and the cloud machine is free."""
     if not charter.get("launching") or "cpu" not in charter.get("devices", ["cpu"]):
         return "launching is off in the charter"
+    if owner_controls()["paused"]:
+        return "paused on the website"
     if budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]:
         return "the budget cap is reached"
     recent_end = max((parse_iso((r.get("summary") or {}).get("ended")) for r in state.data["runs"].values()
@@ -803,6 +866,12 @@ def maybe_launch(cloud: Cloud, state: State, charter: dict, work: list, behaviou
     if not item.get("behaviour"):
         item["behaviour"] = add_behaviour(item, state)
     plan = recipe(item, state, charter)
+    if item["skill"] not in trainer_skills():
+        spec = fetch_skill_files(item.get("behaviour"))
+        if spec is None:
+            return f"could not fetch the AI-generated '{item['skill']}' skill from the site"
+        plan["flags"] += ["--skill-spec", spec]
+        plan["notes"].append(f"AI-generated skill from the site ({spec})")
     job = job_for(item, plan, charter)
     s = cloud.s
     s.use_device("cpu")
@@ -895,6 +964,9 @@ def _cycle(charter: dict) -> int:
             state.event("error", f"the cloud could not be read: {e}")
     budget = spend(state, charter, training)
     work = work_items(state, charter, behaviours, training)
+    if site is not None and register_work(work, state, charter):  # every planned behaviour is on the website
+        behaviours = site_behaviours() or behaviours
+        work = work_items(state, charter, behaviours, training)
     why_not = None
     if cloud is not None and not training and not error:
         try:
@@ -910,9 +982,11 @@ def _cycle(charter: dict) -> int:
             training = watch_training(cloud, state, charter, cloud.run_ids(), finished, behaviours)
             work = work_items(state, charter, behaviours, training)
     over = budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]
+    paused = owner_controls()["paused"]
     mode = ("off" if not charter.get("enabled", True) else "training" if training else
-            "over_budget" if over else "idle" if charter.get("launching") else "paused")  # fmt: skip
-    note = (f"{len(training)} run(s) on Google Cloud" if training else
+            "over_budget" if over else "paused" if paused or not charter.get("launching") else "idle")  # fmt: skip
+    note = (f"{len(training)} run(s) on Google Cloud" + (" (paused: nothing new starts)" if paused else "") if training
+            else "Paused on the website: nothing new starts until you press Resume" if paused else
             "Watching only: it starts training once you approve the charter (scripts/global/unite_factory.json)"
             if not charter.get("launching") else f"Not training: {why_not or 'nothing queued'}")  # fmt: skip
     if error:
@@ -927,6 +1001,8 @@ def _cycle(charter: dict) -> int:
             "mode": mode,
             "note": note,
             "schedule": f"every {cycle_minutes(charter)} min",
+            "paused": paused,
+            "python": sys.executable,
             "last_cycle_at": iso(started_at),
             "next_cycle_at": iso(started_at + dt.timedelta(minutes=cycle_minutes(charter))),
         },  # fmt: skip

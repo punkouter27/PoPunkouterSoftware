@@ -70,6 +70,24 @@
     display: inline-flex;
 }
 
+.factory-actions {
+    display: inline-flex;
+    gap: var(--po-space-2);
+    margin-left: auto;
+}
+
+.factory-answer {
+    flex-basis: 100%;
+    display: flex;
+    gap: var(--po-space-2);
+    align-items: center;
+}
+
+.factory-answer ::deep .global-search {
+    flex: 1 1 20rem;
+    max-width: 36rem;
+}
+
 .factory-upload {
     display: inline-flex;
     align-items: center;

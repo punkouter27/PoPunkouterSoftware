@@ -1,0 +1,30 @@
+{
+  "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). Edit this file, then rerun tools/build_creatures.py.",
+  "kind": "arachnid",
+  "roles": {
+    "l1_coxa": "l1_coxa",
+    "l1_femur": "l1_femur",
+    "l1_tibia": "l1_tibia",
+    "l2_coxa": "l2_coxa",
+    "l2_femur": "l2_femur",
+    "l2_tibia": "l2_tibia",
+    "l3_coxa": "l3_coxa",
+    "l3_femur": "l3_femur",
+    "l3_tibia": "l3_tibia",
+    "l4_coxa": "l4_coxa",
+    "l4_femur": "l4_femur",
+    "l4_tibia": "l4_tibia",
+    "r1_coxa": "r1_coxa",
+    "r1_femur": "r1_femur",
+    "r1_tibia": "r1_tibia",
+    "r2_coxa": "r2_coxa",
+    "r2_femur": "r2_femur",
+    "r2_tibia": "r2_tibia",
+    "r3_coxa": "r3_coxa",
+    "r3_femur": "r3_femur",
+    "r3_tibia": "r3_tibia",
+    "r4_coxa": "r4_coxa",
+    "r4_femur": "r4_femur",
+    "r4_tibia": "r4_tibia"
+  }
+}

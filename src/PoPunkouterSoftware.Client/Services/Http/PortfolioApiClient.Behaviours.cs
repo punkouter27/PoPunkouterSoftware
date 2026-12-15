@@ -75,6 +75,27 @@ public sealed partial class PortfolioApiClient
         return resp.IsSuccessStatusCode ? null : await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).";
     }
 
+    /// <summary>Pauses or resumes new factory training (Factory page). Returns the fresh status, or the problem text.</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryPausedAsync(bool paused, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { Paused = paused }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
+
+    /// <summary>Answers one of the factory's questions (Factory page).</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> AnswerFactoryRequestAsync(string requestId, string answer, CancellationToken ct = default) =>
+        PostFactoryAsync($"/api/global/factory/requests/{Uri.EscapeDataString(requestId)}/answer",
+            JsonContent.Create(new FactoryAnswerRequest { Answer = answer }, GlobalJsonContext.Default.FactoryAnswerRequest), ct);
+
+    /// <summary>Runs one factory check now instead of waiting for the schedule (Factory page).</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> CheckFactoryNowAsync(CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/check", null, ct);
+
+    private async Task<(FactoryStatusDto? Status, string? Problem)> PostFactoryAsync(string path, HttpContent? body, CancellationToken ct)
+    {
+        using var resp = await _http.PostAsync(path, body, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.FactoryStatusDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"That did not work ({(int)resp.StatusCode}).");
+    }
+
     /// <summary>Every finished brain across the behaviours, newest first (the Results page).</summary>
     public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);

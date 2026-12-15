@@ -87,6 +87,78 @@ internal static class GlobalFactoryEndpoints
             .RequireAuthorization()
             .RequireSameOrigin()
             .ProducesValidationProblem();
+
+        // Owner 2026-12-15: everything from the website, no command line. Pause/resume, answers, and "check now".
+        app.MapPost("/api/global/factory/pause", (FactoryPauseRequest body, LocalTrainingService local, TimeProvider clock) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("The factory can only be paused when the site runs on your PC.", StatusCodes.Status409Conflict);
+                FactoryControls.SetPaused(root, body?.Paused ?? false, clock.GetUtcNow());
+                return Results.Ok(FactoryStatusReader.ReadFile(root));
+            })
+            .WithTags("Global")
+            .WithName("PauseGlobalFactory")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapPost("/api/global/factory/requests/{id}/answer", (string id, FactoryAnswerRequest body, LocalTrainingService local, TimeProvider clock) =>
+            {
+                if (!FactoryIntake.IsValidId(id))
+                    return Problem("That request id is not valid.", StatusCodes.Status400BadRequest);
+                if (local.RepoRoot is not { } root)
+                    return Problem("Answers can only be sent when the site runs on your PC.", StatusCodes.Status409Conflict);
+                var answer = body?.Answer?.Trim() ?? "";
+                if (answer.Length is 0 or > FactoryControls.MaxAnswer)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["answer"] = [$"Write an answer of 1 to {FactoryControls.MaxAnswer} characters."] });
+                var ask = FactoryStatusReader.ReadFile(root).Requests.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal));
+                if (ask is null)
+                    return Problem("No request with that id.", StatusCodes.Status404NotFound);
+                if (string.Equals(ask.Kind, "asset", StringComparison.Ordinal))
+                    return Problem("That request needs a file: use its Choose Files button.", StatusCodes.Status400BadRequest);
+                FactoryControls.SetAnswer(root, id, answer, clock.GetUtcNow());
+                return Results.Ok(FactoryStatusReader.ReadFile(root));
+            })
+            .WithTags("Global")
+            .WithName("AnswerGlobalFactoryRequest")
+            .RequireAuthorization()
+            .RequireSameOrigin()
+            .ProducesValidationProblem();
+
+        // One factory cycle now, like the scheduled task: the same script and the Python it last ran with.
+        app.MapPost("/api/global/factory/check", (LocalTrainingService local, TimeProvider clock, ILoggerFactory logs) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("A check can only run when the site runs on your PC.", StatusCodes.Status409Conflict);
+                if (FactoryControls.IsCycleRunning(root, clock.GetUtcNow()))
+                    return Problem("A check is already running. The page updates when it finishes.", StatusCodes.Status409Conflict);
+                var script = Path.Combine(root, "scripts", "global", "unite_factory.py");
+                if (!File.Exists(script))
+                    return Problem("The factory script is missing from this PC's repo.", StatusCodes.Status409Conflict);
+                var start = new System.Diagnostics.ProcessStartInfo(FactoryControls.PythonPath(root) ?? "python")
+                {
+                    WorkingDirectory = root,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
+                start.ArgumentList.Add(script);
+                start.ArgumentList.Add("cycle");
+                try
+                {
+                    using var _ = System.Diagnostics.Process.Start(start);
+                }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    logs.CreateLogger("GlobalFactory").LogWarning(ex, "Could not start a factory check");
+                    return Problem("Python could not be started for the check: " + ex.Message, StatusCodes.Status500InternalServerError);
+                }
+                var status = FactoryStatusReader.ReadFile(root);
+                status.Factory.CycleRunning = true;
+                return Results.Ok(status);
+            })
+            .WithTags("Global")
+            .WithName("CheckGlobalFactoryNow")
+            .RequireAuthorization()
+            .RequireSameOrigin();
         return app;
     }
 

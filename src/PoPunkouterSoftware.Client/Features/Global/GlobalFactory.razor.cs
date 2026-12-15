@@ -8,7 +8,7 @@ namespace PoPunkouterSoftware.Client;
 
 public partial class GlobalFactory
 {
-    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(15);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     private FactoryStatusDto? _data;
@@ -244,6 +244,51 @@ public partial class GlobalFactory
             foreach (var (s, _) in streams)
                 await s.DisposeAsync();
             _uploading = null;
+        }
+    }
+
+    private bool _acting;
+    private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal);
+
+    private string AnswerOf(string id)
+    {
+        if (!_answers.TryGetValue(id, out var text))
+            _answers[id] = text = "";
+        return text;
+    }
+
+    private Task CheckNowAsync() => ActAsync(ct => Api.CheckFactoryNowAsync(ct), "Check started",
+        "The factory is checking now. This page updates when it finishes (usually under a minute).");
+
+    private Task SetPausedAsync(bool paused) => ActAsync(ct => Api.SetFactoryPausedAsync(paused, ct), paused ? "Paused" : "Resumed",
+        paused ? "The factory starts no new training until you press Resume." : "The factory may start training again from its next check.");
+
+    private Task SendAnswerAsync(string id) => ActAsync(ct => Api.AnswerFactoryRequestAsync(id, AnswerOf(id).Trim(), ct), "Answer sent",
+        "The factory uses it from its next check.");
+
+    private async Task ActAsync(Func<CancellationToken, Task<(FactoryStatusDto? Status, string? Problem)>> call, string title, string detail)
+    {
+        _acting = true;
+        try
+        {
+            var (status, problem) = await call(_cts?.Token ?? default);
+            if (status is null)
+            {
+                Notifications.Notify(NotificationSeverity.Error, "That did not work", problem ?? "Try again.", 8000);
+                return;
+            }
+            _data = status;
+            if (!_dirty)
+                _order = [.. status.Queue];
+            Notifications.Notify(NotificationSeverity.Success, title, detail, 6000);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "That did not work", ex.Message, 8000);
+        }
+        finally
+        {
+            _acting = false;
         }
     }
 

@@ -1,0 +1,170 @@
+<mujoco model="audience_spider8">
+  <compiler angle="radian" autolimits="true" />
+  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81" />
+  <default>
+    <geom friction="1.0 0.005 0.0001" condim="3" contype="1" conaffinity="1" />
+    <joint damping="0.15" armature="0.005" limited="true" />
+  </default>
+  <worldbody>
+    <body name="thorax" pos="0 0 0.179">
+      <freejoint name="root" />
+      <inertial pos="-0.03 0 0" mass="0.85" diaginertia="0.004 0.005 0.006" />
+      <geom name="thorax_geom" type="ellipsoid" pos="0.01 0 0" size="0.10 0.075 0.055" rgba="0.16 0.15 0.18 1" />
+      <geom name="abdomen_geom" type="ellipsoid" pos="-0.155 0 0.018" size="0.125 0.095 0.08" rgba="0.24 0.19 0.22 1" />
+      <geom name="abdomen_stripe" type="ellipsoid" pos="-0.16 0 0.072" size="0.065 0.038 0.032" contype="0" conaffinity="0" rgba="0.82 0.24 0.18 1" />
+      <geom name="eye_fl" type="sphere" pos="0.102 0.022 0.018" size="0.013" contype="0" conaffinity="0" rgba="0.90 0.20 0.15 1" />
+      <geom name="eye_fr" type="sphere" pos="0.102 -0.022 0.018" size="0.013" contype="0" conaffinity="0" rgba="0.90 0.20 0.15 1" />
+      <geom name="eye_sl" type="sphere" pos="0.094 0.044 0.012" size="0.008" contype="0" conaffinity="0" rgba="0.90 0.20 0.15 1" />
+      <geom name="eye_sr" type="sphere" pos="0.094 -0.044 0.012" size="0.008" contype="0" conaffinity="0" rgba="0.90 0.20 0.15 1" />
+      <body name="l1_coxa_body" pos="0.065 0.068 -0.01">
+        <joint name="l1_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="-0.0119616 0.0247623 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="l1_coxa_geom" type="capsule" fromto="0 0 0 -0.0239231 0.0495246 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="l1_femur_body" pos="-0.0239231 0.0495246 0">
+          <joint name="l1_femur" type="hinge" axis="-0.900447 -0.434966 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="-0.0250105 0.0517757 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="l1_femur_geom" type="capsule" fromto="0 0 0 -0.050021 0.103551 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="l1_tibia_body" pos="-0.050021 0.103551 0.065">
+            <joint name="l1_tibia" type="hinge" axis="-0.900447 -0.434966 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="-0.018486 0.038269 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="l1_tibia_geom" type="capsule" fromto="0 0 0 -0.0369721 0.076538 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+      <body name="l2_coxa_body" pos="0.0216667 0.068 -0.01">
+        <joint name="l2_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="-0.00410955 0.0271912 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="l2_coxa_geom" type="capsule" fromto="0 0 0 -0.0082191 0.0543824 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="l2_femur_body" pos="-0.0082191 0.0543824 0">
+          <joint name="l2_femur" type="hinge" axis="-0.988771 -0.149438 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="-0.00859269 0.0568543 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="l2_femur_geom" type="capsule" fromto="0 0 0 -0.0171854 0.113709 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="l2_tibia_body" pos="-0.0171854 0.113709 0.065">
+            <joint name="l2_tibia" type="hinge" axis="-0.988771 -0.149438 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="-0.00635112 0.0420228 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="l2_tibia_geom" type="capsule" fromto="0 0 0 -0.0127022 0.0840455 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+      <body name="l3_coxa_body" pos="-0.0216667 0.068 -0.01">
+        <joint name="l3_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="0.00410955 0.0271912 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="l3_coxa_geom" type="capsule" fromto="0 0 0 0.0082191 0.0543824 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="l3_femur_body" pos="0.0082191 0.0543824 0">
+          <joint name="l3_femur" type="hinge" axis="-0.988771 0.149438 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="0.00859269 0.0568543 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="l3_femur_geom" type="capsule" fromto="0 0 0 0.0171854 0.113709 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="l3_tibia_body" pos="0.0171854 0.113709 0.065">
+            <joint name="l3_tibia" type="hinge" axis="-0.988771 0.149438 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="0.00635112 0.0420228 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="l3_tibia_geom" type="capsule" fromto="0 0 0 0.0127022 0.0840455 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+      <body name="l4_coxa_body" pos="-0.065 0.068 -0.01">
+        <joint name="l4_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="0.0119616 0.0247623 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="l4_coxa_geom" type="capsule" fromto="0 0 0 0.0239231 0.0495246 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="l4_femur_body" pos="0.0239231 0.0495246 0">
+          <joint name="l4_femur" type="hinge" axis="-0.900447 0.434966 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="0.0250105 0.0517757 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="l4_femur_geom" type="capsule" fromto="0 0 0 0.050021 0.103551 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="l4_tibia_body" pos="0.050021 0.103551 0.065">
+            <joint name="l4_tibia" type="hinge" axis="-0.900447 0.434966 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="0.018486 0.038269 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="l4_tibia_geom" type="capsule" fromto="0 0 0 0.0369721 0.076538 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+      <body name="r1_coxa_body" pos="0.065 -0.068 -0.01">
+        <joint name="r1_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="-0.0119616 -0.0247623 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="r1_coxa_geom" type="capsule" fromto="0 0 0 -0.0239231 -0.0495246 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="r1_femur_body" pos="-0.0239231 -0.0495246 0">
+          <joint name="r1_femur" type="hinge" axis="0.900447 -0.434966 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="-0.0250105 -0.0517757 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="r1_femur_geom" type="capsule" fromto="0 0 0 -0.050021 -0.103551 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="r1_tibia_body" pos="-0.050021 -0.103551 0.065">
+            <joint name="r1_tibia" type="hinge" axis="0.900447 -0.434966 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="-0.018486 -0.038269 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="r1_tibia_geom" type="capsule" fromto="0 0 0 -0.0369721 -0.076538 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+      <body name="r2_coxa_body" pos="0.0216667 -0.068 -0.01">
+        <joint name="r2_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="-0.00410955 -0.0271912 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="r2_coxa_geom" type="capsule" fromto="0 0 0 -0.0082191 -0.0543824 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="r2_femur_body" pos="-0.0082191 -0.0543824 0">
+          <joint name="r2_femur" type="hinge" axis="0.988771 -0.149438 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="-0.00859269 -0.0568543 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="r2_femur_geom" type="capsule" fromto="0 0 0 -0.0171854 -0.113709 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="r2_tibia_body" pos="-0.0171854 -0.113709 0.065">
+            <joint name="r2_tibia" type="hinge" axis="0.988771 -0.149438 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="-0.00635112 -0.0420228 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="r2_tibia_geom" type="capsule" fromto="0 0 0 -0.0127022 -0.0840455 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+      <body name="r3_coxa_body" pos="-0.0216667 -0.068 -0.01">
+        <joint name="r3_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="0.00410955 -0.0271912 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="r3_coxa_geom" type="capsule" fromto="0 0 0 0.0082191 -0.0543824 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="r3_femur_body" pos="0.0082191 -0.0543824 0">
+          <joint name="r3_femur" type="hinge" axis="0.988771 0.149438 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="0.00859269 -0.0568543 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="r3_femur_geom" type="capsule" fromto="0 0 0 0.0171854 -0.113709 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="r3_tibia_body" pos="0.0171854 -0.113709 0.065">
+            <joint name="r3_tibia" type="hinge" axis="0.988771 0.149438 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="0.00635112 -0.0420228 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="r3_tibia_geom" type="capsule" fromto="0 0 0 0.0127022 -0.0840455 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+      <body name="r4_coxa_body" pos="-0.065 -0.068 -0.01">
+        <joint name="r4_coxa" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="0.2" />
+        <inertial pos="0.0119616 -0.0247623 0" mass="0.06" diaginertia="0.00008 0.00008 0.00008" />
+        <geom name="r4_coxa_geom" type="capsule" fromto="0 0 0 0.0239231 -0.0495246 0" size="0.016" rgba="0.22 0.21 0.25 1" />
+        <body name="r4_femur_body" pos="0.0239231 -0.0495246 0">
+          <joint name="r4_femur" type="hinge" axis="0.900447 0.434966 0" range="-0.85 0.85" damping="0.2" />
+          <inertial pos="0.0250105 -0.0517757 0.0325" mass="0.08" diaginertia="0.00012 0.00012 0.00012" />
+          <geom name="r4_femur_geom" type="capsule" fromto="0 0 0 0.050021 -0.103551 0.065" size="0.015" rgba="0.28 0.25 0.30 1" />
+          <body name="r4_tibia_body" pos="0.050021 -0.103551 0.065">
+            <joint name="r4_tibia" type="hinge" axis="0.900447 0.434966 0" range="-1.1 0.8" damping="0.2" />
+            <inertial pos="0.018486 -0.038269 -0.11" mass="0.06" diaginertia="0.00010 0.00010 0.00010" />
+            <geom name="r4_tibia_geom" type="capsule" fromto="0 0 0 0.0369721 -0.076538 -0.22" size="0.012" rgba="0.18 0.17 0.20 1" />
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="act_l1_coxa" joint="l1_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_l1_femur" joint="l1_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_l1_tibia" joint="l1_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+    <position name="act_l2_coxa" joint="l2_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_l2_femur" joint="l2_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_l2_tibia" joint="l2_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+    <position name="act_l3_coxa" joint="l3_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_l3_femur" joint="l3_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_l3_tibia" joint="l3_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+    <position name="act_l4_coxa" joint="l4_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_l4_femur" joint="l4_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_l4_tibia" joint="l4_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+    <position name="act_r1_coxa" joint="r1_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_r1_femur" joint="r1_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_r1_tibia" joint="r1_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+    <position name="act_r2_coxa" joint="r2_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_r2_femur" joint="r2_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_r2_tibia" joint="r2_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+    <position name="act_r3_coxa" joint="r3_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_r3_femur" joint="r3_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_r3_tibia" joint="r3_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+    <position name="act_r4_coxa" joint="r4_coxa" kp="12.0" kv="0.8" ctrlrange="-0.55 0.55" forcerange="-8.0 8.0" />
+    <position name="act_r4_femur" joint="r4_femur" kp="12.0" kv="0.8" ctrlrange="-0.85 0.85" forcerange="-8.0 8.0" />
+    <position name="act_r4_tibia" joint="r4_tibia" kp="12.0" kv="0.8" ctrlrange="-1.1 0.8" forcerange="-8.0 8.0" />
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 0.179 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" />
+  </keyframe>
+</mujoco>

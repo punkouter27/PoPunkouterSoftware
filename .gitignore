@@ -201,3 +201,4 @@ docs/unite/tools/_smoke/
 .pytest_cache/
 .mypy_cache/
 .claude/settings.local.json
+docs/unite/skills/generated/
