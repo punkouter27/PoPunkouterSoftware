@@ -57,8 +57,14 @@ SKILL_TASKS = {
     "stand": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "hold_centre": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "walk": {"kind": "locomotion", "vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5], "still_prob": 0.0},
+    # The real robot's first walk (owner 2026-12-14, "best practices for a real robot"): slow commands only, and
+    # stopping is part of the task, so the brain learns to come to rest when told. Trained under the deploy guard.
+    "walk_slow": {"kind": "locomotion", "vx": [-0.1, 0.3], "vy": [-0.1, 0.1], "wz": [-0.3, 0.3], "still_prob": 0.15},
     "crawl": {"kind": "locomotion", "vx": [0.08, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
               "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
+    # Audience worms (owner 2026-12-14): crawl both ways along a line, e.g. up and down a PoBasketballUnreal sideline.
+    "crawl_patrol": {"kind": "locomotion", "vx": [-0.15, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
+                     "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
 }
 
@@ -420,6 +426,14 @@ def evaluate_policy(
     jm = _joint_maps(m, c)
     control_dt = float(c["physics"]["control_dt"])
     decimation = int(c["physics"]["decimation"])
+    import unite_deploy_guard as DG  # noqa: PLC0415  (the robot's safety guard, as in training)
+
+    g_ri = np.array(sorted(jm["act"]), dtype=np.int64)
+    g_ai = np.array([jm["act"][ri] for ri in g_ri], dtype=np.int64)
+    g_qadr = np.array([jm["qpos"][ri] for ri in g_ri], dtype=np.int64)
+    g_on = jm["mask"][g_ri] != 0
+    guard = DG.DeployGuard.for_creature(creature, c, jm, g_ri, control_dt)
+    guard_last = None
     steps_per_ep = max(1, int(round(episode_s / control_dt)))
 
     base_friction = m.geom_friction.copy()
@@ -487,6 +501,7 @@ def evaluate_policy(
 
             prev_act = np.zeros(len(jm["roles"]), dtype=np.float32)
             act_queue = deque([prev_act.copy() for _ in range(delay_steps + 1)], maxlen=delay_steps + 1)
+            guard_last = d.qpos[g_qadr].copy()
             prev_hit = np.zeros(len(jm["roles"]), dtype=bool)
             since_reset = 0.0
             gait_phase = 0.0
@@ -529,14 +544,13 @@ def evaluate_policy(
                 applied = act_queue[0]
                 prev_act = raw_act.astype(np.float32)
 
-                # Apply targets (R7)
-                for ri, ai in jm["act"].items():
-                    if jm["mask"][ri] == 0:
-                        d.ctrl[ai] = jm["default"][ri]
-                    else:
-                        a = float(np.clip(applied[ri], jm["clip_lo"], jm["clip_hi"]))
-                        q_star = jm["default"][ri] + a * jm["scale"][ri]
-                        d.ctrl[ai] = float(np.clip(q_star, jm["soft_lo"][ri], jm["soft_hi"][ri]))
+                # Apply targets (R7), then the robot's safety guard (unite_deploy_guard) where the creature has one
+                a = np.clip(applied[g_ri], jm["clip_lo"], jm["clip_hi"]).astype(np.float64)
+                q_star = np.clip(jm["default"][g_ri] + a * jm["scale"][g_ri], jm["soft_lo"][g_ri], jm["soft_hi"][g_ri])
+                if guard is not None:
+                    q_star = guard.apply(q_star, guard_last, d.qpos[g_qadr])
+                    guard_last = q_star
+                d.ctrl[g_ai] = np.where(g_on, q_star, jm["default"][g_ri])
 
                 # Periodic velocity push for push corner
                 if cfg["push_mps"] > 0.0 and step > 0 and step % push_every == 0 and m.nv >= 2:
@@ -598,6 +612,7 @@ def evaluate_policy(
                     mujoco.mj_forward(m, d)
                     app_reset()
                     prev_act[:] = 0.0
+                    guard_last = d.qpos[g_qadr].copy()
                     since_reset = 0.0
                 elif ball_lost:  # R53: the ball is put back on the spot; the robot carries on (not a fall)
                     app_tot["lost"] += 1

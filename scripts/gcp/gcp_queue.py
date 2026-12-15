@@ -237,11 +237,12 @@ def pack(s, job, run_id, extra_excludes=()):
     if not DRY_RUN:
         size_mb = tarball.stat().st_size / (1024 * 1024)
         print(f"[pack] {size_mb:.1f} MB", flush=True)
-        if size_mb > MAX_TARBALL_MB and os.environ.get("PO_GCP_ALLOW_LARGE_TAR") != "1":
+        limit = float(job.get("max_tarball_mb", MAX_TARBALL_MB))  # a job that must ship big files says so
+        if size_mb > limit and os.environ.get("PO_GCP_ALLOW_LARGE_TAR") != "1":
             tarball.unlink(missing_ok=True)
             raise Failed(
-                f"tarball is {size_mb:.1f} MB (limit {MAX_TARBALL_MB} MB); "
-                "check cloud_jobs.json excludes or set PO_GCP_ALLOW_LARGE_TAR=1"
+                f"tarball is {size_mb:.1f} MB (limit {limit:g} MB); "
+                "check cloud_jobs.json excludes, raise the job's max_tarball_mb, or set PO_GCP_ALLOW_LARGE_TAR=1"
             )
     return tarball
 

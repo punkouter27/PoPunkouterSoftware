@@ -20,6 +20,12 @@
    "words": ["walk", "go forward", "backward", "stroll", "run", "jog", "travel", "follow", "locomot"]
   },
   {
+   "id": "walk_slow",
+   "label": "walk slowly and stop when told (the real robot's first walk)",
+   "body_types": ["humanoid"],
+   "words": ["walk slowly", "slow walk", "first walk", "careful walk", "real robot walk"]
+  },
+  {
    "id": "footwork",
    "label": "step around in place",
    "body_types": ["humanoid"],
@@ -30,6 +36,12 @@
    "label": "crawl slowly forward",
    "body_types": ["worm"],
    "words": ["crawl", "creep", "inch forward", "slither"]
+  },
+  {
+   "id": "crawl_patrol",
+   "label": "crawl back and forth along a line (an audience worm on a sideline)",
+   "body_types": ["worm"],
+   "words": ["back and forth", "sideline", "patrol", "pace"]
   },
   {
    "id": "air_step",

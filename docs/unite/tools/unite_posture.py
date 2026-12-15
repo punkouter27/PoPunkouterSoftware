@@ -482,6 +482,14 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
     sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
     inp_name = sess.get_inputs()[0].name
     rng = np.random.default_rng(seed)
+    import unite_deploy_guard as DG  # noqa: PLC0415  (the robot's safety guard, as in training)
+
+    g_ri = np.array(sorted(jm["act"]), dtype=np.int64)
+    g_ai = np.array([jm["act"][ri] for ri in g_ri], dtype=np.int64)
+    g_qadr = np.array([jm["qpos"][ri] for ri in g_ri], dtype=np.int64)
+    g_on = jm["mask"][g_ri] != 0
+    guard = DG.DeployGuard.for_creature(creature, c, jm, g_ri, control_dt, (skill_def(skill) or {}).get("limits"))
+    guard_last = [None]
 
     def reset():
         mujoco.mj_resetData(m, d)
@@ -490,6 +498,7 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
             d.qpos[qp] = jm["default"][ri] + float(rng.normal(0.0, 0.02))
         place_anchor(m, d, anchor)
         mujoco.mj_forward(m, d)
+        guard_last[0] = d.qpos[g_qadr].copy()
 
     results = {}
     for corner_name, spec in corners(posture, env_def).items():
@@ -526,13 +535,12 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
                 act_queue.append(raw.copy())
                 applied = act_queue[0]
                 prev_act = raw.astype(np.float32)
-                for ri, ai in jm["act"].items():
-                    if jm["mask"][ri] == 0:
-                        d.ctrl[ai] = jm["default"][ri]
-                    else:
-                        a = float(np.clip(applied[ri], jm["clip_lo"], jm["clip_hi"]))
-                        d.ctrl[ai] = float(np.clip(jm["default"][ri] + a * jm["scale"][ri], jm["soft_lo"][ri],
-                                                   jm["soft_hi"][ri]))
+                a = np.clip(applied[g_ri], jm["clip_lo"], jm["clip_hi"]).astype(np.float64)
+                q_star = np.clip(jm["default"][g_ri] + a * jm["scale"][g_ri], jm["soft_lo"][g_ri], jm["soft_hi"][g_ri])
+                if guard is not None:  # the robot's safety guard (unite_deploy_guard)
+                    q_star = guard.apply(q_star, guard_last[0], d.qpos[g_qadr])
+                    guard_last[0] = q_star
+                d.ctrl[g_ai] = np.where(g_on, q_star, jm["default"][g_ri])
                 for _ in range(decimation):
                     mujoco.mj_step(m, d)
                 since_reset += control_dt

@@ -68,6 +68,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import unite_app as A  # noqa: E402
+import unite_deploy_guard as DG  # noqa: E402
 import unite_eval as E  # noqa: E402
 import unite_posture as P  # noqa: E402
 import unite_terrain as TR  # noqa: E402
@@ -246,6 +247,10 @@ class WarpEnvPool:
         self.soft_lo, self.soft_hi = f64(jm["soft_lo"]), f64(jm["soft_hi"])
         self.hard_lo, self.hard_hi = f64(jm["hard_lo"]), f64(jm["hard_hi"])
         self.clip_lo, self.clip_hi = float(jm["clip_lo"]), float(jm["clip_hi"])
+        # the robot's safety guard on every target (unite_deploy_guard), as RealEarthEnv; None without one
+        skill_lim = (P.skill_def(skill) or {}).get("limits") if self.posture_on else None
+        self.guard = DG.DeployGuard.for_creature(creature, c, jm, sorted(jm["act"]), self.control_dt, skill_lim)
+        self.act_qadr = i64([jm["qpos"][ri] for ri in sorted(jm["act"])])
         self.reset_qadr = i64([jm["qpos"][ri] for ri in jm["qpos"]])
         self.reset_default = f64([jm["default"][ri] for ri in jm["qpos"]])
         if self.posture_on:  # tracked joints of the posture task terms (RealEarthEnv._t_*)
@@ -306,6 +311,7 @@ class WarpEnvPool:
         self.step_count = z(N, dt=torch.long)
         self.gait_phase = z(N)
         self.prev_act = z(N, self.n_roles, dt=torch.float32)
+        self.guard_last = z(N, len(sorted(jm["act"])))  # the guard's previous target per world (reset: joint angles)
         self.cmd = z(N, 3)
         self.pending = z(N, 3)  # posture skills: the next command, latched at a cycle boundary (RealEarthEnv)
         self.has_pending = z(N, dt=torch.bool)
@@ -474,6 +480,7 @@ class WarpEnvPool:
             qp[:, self.app.bq:self.app.bq + 7] = bq.to(qp.dtype)
             A.AppScene.write_state(self.app_st, ids, st)
         self.qpos[ids] = qp.to(self.qpos.dtype)
+        self.guard_last[ids] = qp[:, self.act_qadr].double()
         self.qvel[ids] = self.key_qvel.to(self.qvel.dtype)
         if self.app is not None:
             self.qvel[ids, self.app.bv:self.app.bv + 6] = bv.to(self.qvel.dtype)
@@ -617,6 +624,9 @@ class WarpEnvPool:
         ri = self.act_ri
         a = applied[:, ri].double().clamp(self.clip_lo, self.clip_hi)
         q_star = torch.clamp(self.default[ri] + a * self.scale[ri], self.soft_lo[ri], self.soft_hi[ri])
+        if self.guard is not None:  # what the robot's runner sends: slew-limited, torque-clipped
+            q_star = self.guard.apply(q_star, self.guard_last, self.qpos[:, self.act_qadr].double())
+            self.guard_last = q_star
         self.ctrl[:, self.act_ai] = torch.where(self.act_on, q_star, self.default[ri]).to(self.ctrl.dtype)
         return act, prev
 

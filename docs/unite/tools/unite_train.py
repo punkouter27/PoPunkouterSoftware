@@ -82,6 +82,7 @@ import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import role_obs as RO  # noqa: E402
 import unite_app as A  # noqa: E402
+import unite_deploy_guard as DG  # noqa: E402
 import unite_eval as E  # noqa: E402
 import unite_posture as P  # noqa: E402
 import unite_terrain as TR  # noqa: E402
@@ -247,6 +248,12 @@ class RealEarthEnv:
         self._q_adr = np.array([jm["qpos"][ri] for ri in self._q_ri], dtype=np.int64)
         self.rng = np.random.default_rng(seed)
         self.task_reward_fn = task_reward_fn
+        # the robot's safety guard on every target (unite_deploy_guard; None for a creature without one)
+        skill_lim = (P.skill_def(skill) or {}).get("limits") if self.posture_on else None
+        self.guard = DG.DeployGuard.for_creature(creature, self.c, jm, self._act_ri,
+                                                 float(self.c["physics"]["control_dt"]), skill_lim)
+        self._act_qadr = np.array([jm["qpos"][ri] for ri in self._act_ri], dtype=np.int64)
+        self.guard_last = None
 
         self.control_dt = float(self.c["physics"]["control_dt"])
         self.decimation = int(self.c["physics"]["decimation"])
@@ -421,6 +428,7 @@ class RealEarthEnv:
         self.pending_cmd = None
         self.prev_act = np.zeros(len(self.jm["roles"]), dtype=np.float32)
         self.act_queue = deque([self.prev_act.copy() for _ in range(delay_steps + 1)], maxlen=delay_steps + 1)
+        self.guard_last = self.d.qpos[self._act_qadr].copy()  # the guard's first reference: where the joints are
         self._sample_cmd()
         self.push_timer = int(round(self.rng.uniform(4.0, 10.0) / self.control_dt))
         return self._obs()
@@ -480,6 +488,9 @@ class RealEarthEnv:
         jm, ri = self.jm, self._act_ri
         a = np.clip(applied[ri], jm["clip_lo"], jm["clip_hi"]).astype(np.float64)
         q_star = np.clip(jm["default"][ri] + a * jm["scale"][ri], jm["soft_lo"][ri], jm["soft_hi"][ri])
+        if self.guard is not None:  # what the robot's runner sends: slew-limited, torque-clipped
+            q_star = self.guard.apply(q_star, self.guard_last, self.d.qpos[self._act_qadr])
+            self.guard_last = q_star
         self.d.ctrl[self._act_ai] = np.where(self._act_on, q_star, jm["default"][ri])
 
         self.push_timer -= 1
@@ -1729,6 +1740,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
                 "push_back_frac": _push_back_frac(args),
                 "reference_warmup_iters": int(getattr(args, "reference_warmup_done", 0) or 0),
                 "reward_scale": T.reward_scale() or None,
+                "deploy_guard": DG.DeployGuard.describe(args.creature, args.skill, P),
                 **({"curry_residual": args.residual_meta} if getattr(args, "residual_meta", None) else {}),
                 **({"world_model_shac": args.wm_shac_meta} if getattr(args, "wm_shac_meta", None) else {}),
             },

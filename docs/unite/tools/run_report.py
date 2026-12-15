@@ -53,6 +53,7 @@ SKILLS = {
     "stand": "stand still and keep its balance",
     "footwork": "step around on command, like a boxer moving its feet",
     "walk": "walk in the direction it is told",
+    "walk_slow": "walk slowly in the direction it is told, and stop when told",
 }
 
 

@@ -133,6 +133,7 @@ jobs:
           fi
           command -v uv >/dev/null 2>&1 || pipx install uv
           uv run --project docs/unite/tools python docs/unite/tools/test_task_plugins.py
+          uv run --project docs/unite/tools python docs/unite/tools/test_deploy_guard.py
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
         with:

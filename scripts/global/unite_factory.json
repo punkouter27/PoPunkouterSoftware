@@ -1,0 +1,125 @@
+{
+  "_readme": "The UNITE factory's charter (owner 2026-12-14): what it watches, what it may spend, and what it asks the owner for. Read by scripts/global/unite_factory.py every cycle; edit this file to change its goals. With 'launching' false the factory only watches, tests finished brains and reports.",
+  "enabled": true,
+  "launching": true,
+  "_launching": "owner 2026-12-14: cheap CPU training may run in the background all the time ('it can't spend money too quickly'); CPU only, one run at a time, inside the budget caps, max_attempts per creature + skill. GPU stays off until the owner says so.",
+  "devices": ["cpu"],
+  "max_attempts": 3,
+  "job_template": "unite_r1_walk_slow_cpu",
+  "blender": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
+  "characters": {
+    "_comment": "Owner 2026-12-14: every submitted human mesh is a UNIQUE character with its own body (there is only one R1 mesh). The factory imports each rigged .fbx/.glb from docs/unite/intake/meshes/<request>/ with docs/unite/tools/unite_import.py as a new creature (its height from a '_163cm' in the file name if given), then trains these skills for it, in order.",
+    "skills": [{"skill": "stand", "score": 6.5}, {"skill": "walk", "score": 5.5}]
+  },
+  "schedule": "hourly",
+  "creature": "unitree_r1_a5",
+  "budget": {
+    "usd_per_day": 3.0,
+    "usd_per_month": 30.0,
+    "cpu_usd_per_hour": 0.08,
+    "gpu_usd_per_hour": 0.35
+  },
+  "accept": {
+    "_comment": "Every finished cloud brain is pulled and run through PoRobotTrain's acceptance (twin + the robot's own loop, stage by stage, on the calibrated twin) before it can be promoted.",
+    "script": "PoRobotTrain/Scripts/accept_brain.ps1",
+    "seconds": 20
+  },
+  "apps": [
+    "PoBasketballUnreal",
+    "PoOlympicUnreal",
+    "PoSlapUnreal",
+    "PoRaceUnreal",
+    "PoHillKingUnreal",
+    "PoBoxUnreal"
+  ],
+  "mesh_spec": "A rigged humanoid skinned mesh: FBX or GLB (or a .zip of the FBX plus its textures), one character, real-world scale, T-pose or A-pose, a humanoid skeleton that retargets to the UE5 Mannequin (Mannequin, MetaHuman, Character Creator or Mixamo bone names all work), textures embedded or in the zip. Say the character's height in the file name or a note if you know it (e.g. Grandma_163cm.fbx). It is shown on the R1 body through the app's IK Retargeter; the brain itself does not change.",
+  "requests": [
+    {
+      "id": "mesh-box-boxer-a",
+      "kind": "asset",
+      "title": "Human skinned mesh: boxer 1 (red corner)",
+      "detail": "PoBoxUnreal shows both robots as the stock UE5 Mannequin. A human boxer mesh makes the red corner a character.",
+      "app": "PoBoxUnreal",
+      "blocks": ["PoBoxUnreal red-corner character"]
+    },
+    {
+      "id": "mesh-box-boxer-b",
+      "kind": "asset",
+      "title": "Human skinned mesh: boxer 2 (blue corner)",
+      "detail": "The second PoBoxUnreal boxer, so the two corners look different.",
+      "app": "PoBoxUnreal",
+      "blocks": ["PoBoxUnreal blue-corner character"]
+    },
+    {
+      "id": "mesh-olympic-grandma",
+      "character": "grandma",
+      "kind": "asset",
+      "title": "Human skinned mesh: Grandma (Olympic athlete)",
+      "detail": "PoOlympicUnreal's roster has Grandma but the repo has no mesh for her. PoRaceUnreal has a grandma.fbx that could be reused; submit a new one here if you have a better one.",
+      "app": "PoOlympicUnreal",
+      "blocks": ["Olympic athlete Grandma"]
+    },
+    {
+      "id": "mesh-olympic-kim",
+      "character": "kim",
+      "kind": "asset",
+      "title": "Human skinned mesh: Kim (Olympic athlete)",
+      "detail": "PoOlympicUnreal's roster has Kim but the repo has no mesh for her. PoSlapUnreal has Kim_rigged.fbx that could be reused; submit a new one here if you have a better one.",
+      "app": "PoOlympicUnreal",
+      "blocks": ["Olympic athlete Kim"]
+    },
+    {
+      "id": "mesh-olympic-zombie",
+      "character": "zombie",
+      "kind": "asset",
+      "title": "Human skinned mesh: Zombie (Olympic athlete)",
+      "detail": "PoOlympicUnreal's roster has a Zombie athlete and no repo has a zombie mesh yet.",
+      "app": "PoOlympicUnreal",
+      "blocks": ["Olympic athlete Zombie"]
+    },
+    {
+      "id": "decision-audience-apps",
+      "kind": "decision",
+      "status": "done",
+      "answer": "All six Unreal apps on punkouter27 (owner 2026-12-14).",
+      "title": "Which Unreal apps get a creature audience first?",
+      "detail": "Worms, spiders and jointed household items (cabinet, lamp) can cheer in the stands. Each app needs an audience area that loads UNITE creatures before they can appear. Reply with the apps to start with (e.g. PoBoxUnreal ringside, PoOlympicUnreal stadium stands).",
+      "app": "all Unreal apps",
+      "blocks": ["audience members in the apps"]
+    },
+    {
+      "id": "mesh-library-humanoid",
+      "kind": "asset",
+      "title": "Any new human skinned mesh (shared character library)",
+      "detail": "Every human mesh you add here joins the shared library: any Unreal app can use it as a new character on the R1 body. Add as many as you have.",
+      "app": "all Unreal apps",
+      "blocks": []
+    }
+  ],
+  "proposals": [
+    {"skill": "get_up", "title": "Get up from the ground", "score": 9.5, "why": "All six Unreal apps need it (knockdowns, falls, the Olympic get-up event) and none has it; the real robot needs it too. Needs new skill code."},
+    {"skill": "hold_centre", "title": "Stay balanced when pushed", "score": 8.5, "why": "PoBoxUnreal, PoHillKingUnreal, PoOlympicUnreal (Push Shock) and PoSlapUnreal; it is also the real robot's failing push test."},
+    {"skill": "footwork", "title": "Step around in place (shuffle, pivot)", "score": 7.0, "why": "PoBoxUnreal, PoOlympicUnreal (crab shuffle, 360 turntable) and PoBasketballUnreal."},
+    {"skill": "walk", "title": "Walk and run faster, on slopes and stairs", "score": 6.5, "why": "PoRaceUnreal, PoOlympicUnreal and PoHillKingUnreal (a rising mountain)."},
+    {"skill": "dribble", "title": "Dribble a basketball", "score": 5.0, "why": "PoBasketballUnreal only; the skill already exists in the catalog."}
+  ],
+  "audience": {
+    "_comment": "Audience members made from code (docs/unite/tools/unite_primitive.py presets, or custom MJCF): small, cheap to train on CPU, for the stands of every Unreal app. Once launching is on, the factory builds each one (local, free), trains its cheer behaviour, and offers the brain to the apps; each app still needs an audience area that loads UNITE creatures (see the decision request).",
+    "apps": ["PoBasketballUnreal", "PoOlympicUnreal", "PoSlapUnreal", "PoRaceUnreal", "PoHillKingUnreal", "PoBoxUnreal"],
+    "members": [
+      {"id": "audience_worm3", "preset": "worm", "args": ["--segments", "3"], "skill": "crawl_patrol", "title": "Audience: worm that crawls back and forth on the sideline", "score": 6.0, "why": "PoBasketballUnreal: a worm pacing the sideline. 4 motors, 0.36 kg: the cheapest creature to train (crawl_patrol: forward and back along a line)."},
+      {"id": "audience_spider8", "preset": "spider", "args": ["--legs", "8"], "skill": "stand", "title": "Audience: spider that bobs on its legs", "score": 5.0, "why": "24 motors, 2.45 kg; stand works for spiders (arachnid body type)."},
+      {"id": "audience_cabinet2", "preset": "cabinet", "args": ["--doors", "2"], "skill": null, "title": "Audience: cabinet that claps its doors", "score": 4.5, "why": "3 motors (two doors and a drawer); needs a small new 'clap' skill (a reward plug-in)."},
+      {"id": "audience_lamp", "preset": "custom", "args": [], "skill": null, "title": "Audience: desk lamp that nods", "score": 4.0, "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same 'clap'-style rhythm skill."},
+      {"id": "audience_chair", "preset": "chair", "args": [], "skill": null, "title": "Audience: chairs and props (no motors)", "score": 2.0, "why": "No joints: scenery only, no training. The armchair creature already exists."}
+    ]
+  },
+  "scout": {
+    "_comment": "New robot models: listed on the status page for the owner, never imported or trained automatically.",
+    "every_days": 7,
+    "sources": [
+      {"name": "mujoco_menagerie", "api": "https://api.github.com/repos/google-deepmind/mujoco_menagerie/contents", "url": "https://github.com/google-deepmind/mujoco_menagerie/tree/main/"}
+    ],
+    "keywords": ["humanoid", "unitree", "g1", "h1", "op3", "booster", "apollo", "talos", "fourier", "berkeley", "toddlerbot", "kuavo", "adam", "atlas", "digit", "cassie", "t1", "n1"]
+  }
+}

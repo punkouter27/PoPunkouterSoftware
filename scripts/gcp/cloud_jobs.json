@@ -154,6 +154,93 @@
         "node_modules"
       ],
       "notes": "UNITE v3.2 posture example (RULES.md R49-R51): the R1 lying on its back holds still with low torque under the supine corners. 2500 iters x 64 envs x 64 steps = 10.2M env steps (release tier) on CPU MuJoCo 4.1.0, then the supine posture eval (7 corners), card (posture block) and sidecar (scope posture, ready). Pipeline twin of the GPU job r1_supine_hold."
+    },
+    {
+      "id": "unite_r1_guarded_stand_cpu",
+      "label": "UNITE R1 stand under the robot's safety guard, round 2 (CPU, 8 vCPU, 128 envs; one brain per job so the site records it)",
+      "repo": "PoPunkouterSoftware",
+      "source": "PoPunkouterSoftware",
+      "extra_repos": [],
+      "device": "cpu",
+      "cwd": "docs/unite/tools",
+      "python": "3.12",
+      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+      "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --app UNITE --cpu --workers 8 --torch-threads 2 --num-envs 128 --steps 64 --iters 3000 --curriculum full --ckpt-every 100 --skill stand --resume-from ../guard_seeds/r1_stand_guarded_1/latest.pt --push-on-prob 0.98 --push-back-frac 0.65 --reward-scale fall=80,track_lin_vel_xy=0.5,upright=2,action_l2=0.5,action_rate=0.5,torque_l2=3,joint_limit=10 --lr 0.0002 --desired-kl 0.015 --entropy-coef 0.002 --out ../cloud_runs/{run_id}/r1_stand_guarded 2>&1 | tee ../cloud_runs/{run_id}/r1_stand_guarded.log; exit ${PIPESTATUS[0]}",
+      "hours": 6,
+      "timeout_grace_minutes": 30,
+      "self_limiting": true,
+      "artifacts": [
+        "docs/unite/cloud_runs"
+      ],
+      "excludes": [
+        "src",
+        "tests",
+        "infra",
+        "SCREENSHOTS",
+        "bin",
+        "obj",
+        "node_modules"
+      ],
+      "notes": "Owner 2026-12-14: the R1's stand and walk brains fell on PoRobotTrain's runner because they relied on joint-target jumps its SafetyGuard never sends. unite_train.py now applies that guard (unite_deploy_guard.py: 6/10 rad/s slew, torque clip) on every step. Warm-started from the deployed brains' checkpoints (brains.py fetch --with-checkpoint, copied to docs/unite/guard_seeds/, gitignored), action_rate x4 / action_l2 x2 over the old stand run. 3000 iters x 64 envs x 64 steps = 12.3M steps each (~1.6k steps/s each sharing 8 vCPU: ~2-2.5 h), then the 10-corner eval, card and sidecar.",
+      "max_tarball_mb": 40
+    },
+    {
+      "id": "unite_r1_guarded_walk_cpu",
+      "label": "UNITE R1 walk retrained under the robot's safety guard (CPU, all 8 vCPU)",
+      "repo": "PoPunkouterSoftware",
+      "source": "PoPunkouterSoftware",
+      "extra_repos": [],
+      "device": "cpu",
+      "cwd": "docs/unite/tools",
+      "python": "3.12",
+      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+      "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --app UNITE --cpu --workers 8 --torch-threads 2 --num-envs 64 --steps 64 --iters 3000 --curriculum full --ckpt-every 100 --skill walk --resume-from ../guard_seeds/r1_walk_v12_portable/latest.pt --push-on-prob 0.95 --push-back-frac 0.75 --reward-scale fall=40,track_lin_vel_xy=2.5,upright=2,action_l2=0.5,action_rate=1,torque_l2=3,joint_limit=10 --lr 0.00015 --desired-kl 0.012 --entropy-coef 0.001 --out ../cloud_runs/{run_id}/r1_walk_guarded 2>&1 | tee ../cloud_runs/{run_id}/r1_walk_guarded.log; exit ${PIPESTATUS[0]}",
+      "hours": 6,
+      "timeout_grace_minutes": 30,
+      "self_limiting": true,
+      "artifacts": [
+        "docs/unite/cloud_runs"
+      ],
+      "excludes": [
+        "src",
+        "tests",
+        "infra",
+        "SCREENSHOTS",
+        "bin",
+        "obj",
+        "node_modules"
+      ],
+      "notes": "Owner 2026-12-14: the R1's stand and walk brains fell on PoRobotTrain's runner because they relied on joint-target jumps its SafetyGuard never sends. unite_train.py now applies that guard (unite_deploy_guard.py: 6/10 rad/s slew, torque clip) on every step. Warm-started from the deployed brains' checkpoints (brains.py fetch --with-checkpoint, copied to docs/unite/guard_seeds/, gitignored), action_rate x4 / action_l2 x2 over the old stand run. 3000 iters x 64 envs x 64 steps = 12.3M steps each (~1.6k steps/s each sharing 8 vCPU: ~2-2.5 h), then the 10-corner eval, card and sidecar.",
+      "max_tarball_mb": 40
+    },
+    {
+      "id": "unite_r1_walk_slow_cpu",
+      "label": "UNITE R1 walk_slow (the real robot's first walk) under the robot's safety guard (CPU, 8 vCPU, 128 envs)",
+      "repo": "PoPunkouterSoftware",
+      "source": "PoPunkouterSoftware",
+      "extra_repos": [],
+      "device": "cpu",
+      "cwd": "docs/unite/tools",
+      "python": "3.12",
+      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+      "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --app UNITE --cpu --workers 8 --torch-threads 2 --num-envs 128 --steps 64 --iters 3000 --curriculum full --ckpt-every 100 --skill walk_slow --resume-from ../guard_seeds/r1_walk_guarded_1/latest.pt --push-on-prob 0.98 --push-back-frac 0.7 --reward-scale fall=60,track_lin_vel_xy=2.5,upright=2,action_l2=0.5,action_rate=0.5,torque_l2=3,joint_limit=10 --lr 0.00015 --desired-kl 0.012 --entropy-coef 0.001 --out ../cloud_runs/{run_id}/r1_walk_slow 2>&1 | tee ../cloud_runs/{run_id}/r1_walk_slow.log; exit ${PIPESTATUS[0]}",
+      "hours": 6,
+      "timeout_grace_minutes": 30,
+      "self_limiting": true,
+      "artifacts": [
+        "docs/unite/cloud_runs"
+      ],
+      "excludes": [
+        "src",
+        "tests",
+        "infra",
+        "SCREENSHOTS",
+        "bin",
+        "obj",
+        "node_modules"
+      ],
+      "notes": "Owner 2026-12-14: the R1's stand and walk brains fell on PoRobotTrain's runner because they relied on joint-target jumps its SafetyGuard never sends. unite_train.py now applies that guard (unite_deploy_guard.py: 6/10 rad/s slew, torque clip) on every step. Warm-started from the deployed brains' checkpoints (brains.py fetch --with-checkpoint, copied to docs/unite/guard_seeds/, gitignored), action_rate x4 / action_l2 x2 over the old stand run. 3000 iters x 64 envs x 64 steps = 12.3M steps each (~1.6k steps/s each sharing 8 vCPU: ~2-2.5 h), then the 10-corner eval, card and sidecar.",
+      "max_tarball_mb": 40
     }
   ]
 }
