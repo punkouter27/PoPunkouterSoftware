@@ -1,16 +1,9 @@
 name: Build & Deploy
 
-# The only workflow in this repo: check formatting, build (Release, warnings are errors), run the Unit and Integration tiers,
-# publish, deploy to App Service, confirm the new build is the one answering. A red check stops the deploy and the live site keeps its last good build. E2E tiers and
-# Bicep run locally, not here.
-# The scheduled ops workflows (ci-watch, conventions, uptime-scan, weekly-digest, screenshots) were dropped on
-# 2026-11-20 by the owner's choice; see AGENTS.md.
-#
-# Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (GitHub OIDC sign-in),
-#                 AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP (what is deployed, where).
-# Actions are pinned to commit SHAs (the tag each one was at is in its comment); ruff is pinned too.
-# Layout it relies on: one *.slnx at the root, global.json, src/*.Api/*.csproj, tests/*.Unit/*.csproj,
-# tests/*.Integration/*.csproj.
+# The only workflow: lint and test, build (Release, warnings are errors), publish, deploy to App Service, then confirm
+# /health/live serves this commit (X-Commit). A red step stops the deploy; the live site keeps its last good build.
+# E2E tiers and Bicep run locally (scripts/verify.ps1). Actions are pinned to commit SHAs (tag in the comment).
+# Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (OIDC), AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP.
 
 on:
   push:
@@ -53,51 +46,33 @@ jobs:
       # Standard library only. The gcp checks that need the sibling Po repos on disk skip themselves here.
       - name: Python & audit tests
         run: |
-          python3 -m unittest discover -s scripts/global -p "test_*.py"
-          python3 -m unittest discover -s scripts/gcp -p "test_*.py"
-          python3 -m unittest discover -s scripts/audit -p "test_*.py"
+          for d in global gcp audit unite-tools-service; do python3 -m unittest discover -s "scripts/$d" -p "test_*.py"; done
           python3 scripts/audit/prune_audit.py --check
-          python3 -m unittest discover -s scripts/unite-tools-service -p "test_*.py"
 
       - name: Audit JS dependencies (unite-live)
         working-directory: scripts/unite-live
         run: npm audit --omit=dev --audit-level=high
 
-      # Compares the whole push (github.event.before..HEAD), not just its last commit.
-      - name: Check if UNITE runtime/tools changed
-        id: unite-changed
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "${{ github.event_name }}" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]              || ! git fetch --quiet --depth=1 origin "$BEFORE"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if git diff --name-only "$BEFORE" HEAD | grep -Eq '^(docs/unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # The UNITE tools service image (scripts/unite-tools-service): rebuilt when what it packs changes.
-      - name: Check if the UNITE tools service image changed
-        id: tools-changed
+      # One diff of the whole push (github.event.before..HEAD) decides the two optional parts:
+      # unite = the UNITE tool checks, tools = the UNITE tools service image. Not a push, or no usable
+      # previous commit: run both.
+      - name: What changed
+        id: changed
         env:
           BEFORE: ${{ github.event.before }}
         run: |
           if [ "${{ github.event_name }}" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
-             || ! git cat-file -e "$BEFORE" 2>/dev/null; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
+             || ! git fetch --quiet --depth=1 origin "$BEFORE"; then
+            { echo "unite=true"; echo "tools=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$BEFORE" HEAD | grep -Eq '^(docs/unite/|scripts/global/|scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/)'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+          files=$(git diff --name-only "$BEFORE" HEAD)
+          touched() { if echo "$files" | grep -Eq "$1"; then echo true; else echo false; fi; }
+          echo "unite=$(touched '^(docs/unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)')" >> "$GITHUB_OUTPUT"
+          echo "tools=$(touched '^(docs/unite/|scripts/global/|scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/)')" >> "$GITHUB_OUTPUT"
 
       - name: Build & push the UNITE tools service image (GHCR)
-        if: steps.tools-changed.outputs.run == 'true'
+        if: steps.changed.outputs.tools == 'true'
         env:
           IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
         run: |
@@ -108,7 +83,7 @@ jobs:
           docker push "$IMAGE:latest"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
-        if: steps.unite-changed.outputs.run == 'true'
+        if: steps.changed.outputs.unite == 'true'
         with:
           path: ~/.cache/uv
           key: uv-${{ runner.os }}-${{ hashFiles('docs/unite/tools/pyproject.toml', 'docs/unite/tools/uv.lock') }}
@@ -116,14 +91,14 @@ jobs:
 
       - name: Cache unite-live node_modules
         id: npm-cache
-        if: steps.unite-changed.outputs.run == 'true'
+        if: steps.changed.outputs.unite == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         with:
           path: scripts/unite-live/node_modules
           key: npm-unite-live-${{ runner.os }}-${{ hashFiles('scripts/unite-live/package-lock.json') }}
 
       - name: UNITE tool checks (skill plug-ins)
-        if: steps.unite-changed.outputs.run == 'true'
+        if: steps.changed.outputs.unite == 'true'
         env:
           MUJOCO_GL: osmesa
         run: |
@@ -189,7 +164,7 @@ jobs:
       # Created by infra/main.bicep; skipped until it exists. Needs the CI identity's Contributor on the one app
       # (scripts/ensure-azure-access.ps1).
       - name: Roll the UNITE tools service to this image
-        if: steps.tools-changed.outputs.run == 'true'
+        if: steps.changed.outputs.tools == 'true'
         run: |
           if az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --query name -o tsv >/dev/null 2>&1; then
             az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools \

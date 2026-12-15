@@ -67,20 +67,19 @@
                 {
                     <span class="factory-note">@note</span>
                 }
-                <span class="app-note factory-meta">
-                    @Usd(b.DayUsd)/@Usd(b.DayCapUsd) day · @Usd(b.MonthUsd)/@Usd(b.MonthCapUsd) mo · next @NextText(f.NextCycleAt)
-                </span>
-                @if (BudgetTone(b.DayUsd, b.DayCapUsd) is StatusTone.Warn or StatusTone.Bad || BudgetTone(b.MonthUsd, b.MonthCapUsd) is StatusTone.Warn or StatusTone.Bad)
+                @* Spend shows only near a cap; otherwise it is the tooltip of the next-check line. *@
+                <span class="app-note factory-meta" title="@BudgetText(b)">next check @NextText(f.NextCycleAt)</span>
+                @if (NearCap(b))
                 {
-                    <SeverityBadge Tone="StatusTone.Warn" Text="Near limit" />
+                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                 }
                 <span class="factory-actions">
                     <RadzenButton Text="@(f.CycleRunning ? "Checking..." : "Check")" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
                                   Size="ButtonSize.Small" Click="CheckNowAsync" Disabled="@(_acting || f.CycleRunning)"
-                                  aria-label="Run a factory check now instead of waiting for the schedule" />
+                                  AriaLabel="Run a factory check now instead of waiting for the schedule" />
                     <RadzenButton Text="@(f.Paused ? "Resume" : "Pause")" ButtonStyle="@(f.Paused ? ButtonStyle.Primary : ButtonStyle.Base)" Variant="@(f.Paused ? Variant.Filled : Variant.Outlined)"
                                   Size="ButtonSize.Small" Click="@(() => SetPausedAsync(!f.Paused))" Disabled="@_acting"
-                                  aria-label="@(f.Paused ? "Resume: let the factory start new training" : "Pause: start no new training (runs already going finish)")" />
+                                  AriaLabel="@(f.Paused ? "Resume: let the factory start new training" : "Pause: start no new training (runs already going finish)")" />
                 </span>
             </section>
             @if (f.Paused)
@@ -96,12 +95,12 @@
                             @if (_dirty)
                             {
                                 <RadzenButton Text="Save order" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall" Click="SaveOrderAsync"
-                                              Disabled="@_saving" aria-label="Save my order for the factory" />
+                                              Disabled="@_saving" AriaLabel="Save my order for the factory" />
                             }
                             @if (_dirty || data.Priorities is not null)
                             {
                                 <RadzenButton Text="Reset" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                              Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
+                                              Click="ResetOrderAsync" Disabled="@_saving" AriaLabel="Forget my order and use the factory's own" />
                             }
                         </span>
                     </div>
@@ -117,9 +116,9 @@
                                 <li>
                                     <span class="factory-arrows">
                                         <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                      Disabled="@(!CanMove(q, -1))" Click="@(() => Move(q, -1))" aria-label="@($"Move {NameOf(q)} up")" />
+                                                      Disabled="@(!CanMove(q, -1))" Click="@(() => Move(q, -1))" AriaLabel="@($"Move {NameOf(q)} up")" />
                                         <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                      Disabled="@(!CanMove(q, 1))" Click="@(() => Move(q, 1))" aria-label="@($"Move {NameOf(q)} down")" />
+                                                      Disabled="@(!CanMove(q, 1))" Click="@(() => Move(q, 1))" AriaLabel="@($"Move {NameOf(q)} down")" />
                                     </span>
                                     <span class="factory-list__main" title="@q.Reason">
                                         <span>@NameOf(q)</span>
@@ -160,28 +159,24 @@
                         <div class="factory-panel__head">
                             <h2 id="factory-requests-title">Requests <span class="app-note">(@openAsks.Count open)</span></h2>
                             <span class="factory-panel__tools">
-                                @if (openAsks.Any(r => r.Kind == "asset"))
-                                {
-                                    <span class="app-note">FBX/GLB/zip ≤500 MB · _163cm</span>
-                                }
                                 <RadzenButton Text="@(_addingRequest ? "Cancel" : "Add")" Icon="@(_addingRequest ? "close" : "add")" ButtonStyle="ButtonStyle.Base"
                                               Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Click="@(() => _addingRequest = !_addingRequest)"
-                                              aria-label="@(_addingRequest ? "Close add request form" : "Add a new centralized request")" />
+                                              AriaLabel="@(_addingRequest ? "Close add request form" : "Add a new centralized request")" />
                             </span>
                         </div>
                         @if (_addingRequest)
                         {
                             <div class="factory-add-form" aria-label="Add a centralized request">
                                 <RadzenDropDown @bind-Value="_newReqKind" Data="@RequestKinds" TextProperty="Label" ValueProperty="Value"
-                                                aria-label="Request type" class="factory-add-kind" />
+                                                AriaLabel="Request type" class="factory-add-kind" />
                                 <RadzenTextBox @bind-Value="_newReqTitle" Placeholder="@(_newReqKind == "asset" ? "Character name (e.g. Ninja)" : "Question for yourself")"
-                                               MaxLength="120" aria-label="Request title" class="factory-add-grow" />
+                                               MaxLength="120" AriaLabel="Request title" class="factory-add-grow" />
                                 <RadzenTextBox @bind-Value="_newReqApp" Placeholder="App (e.g. PoBoxUnreal)" MaxLength="80"
-                                               aria-label="Target app" class="factory-add-app" />
+                                               AriaLabel="Target app" class="factory-add-app" />
                                 <RadzenTextBox @bind-Value="_newReqDetail" Placeholder="Note (optional)" MaxLength="600"
-                                               aria-label="Request detail" class="factory-add-grow" />
+                                               AriaLabel="Request detail" class="factory-add-grow" />
                                 <RadzenButton Text="Save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="AddRequestAsync"
-                                              Disabled="@(_acting || string.IsNullOrWhiteSpace(_newReqTitle))" aria-label="Save centralized request" />
+                                              Disabled="@(_acting || string.IsNullOrWhiteSpace(_newReqTitle))" AriaLabel="Save centralized request" />
                             </div>
                         }
                         @if (openAsks.Count == 0)
@@ -216,20 +211,21 @@
                                                 {
                                                     <span class="factory-answer">
                                                         <RadzenTextBox Value="@AnswerOf(qid)" ValueChanged="@(v => _answers[qid] = v ?? string.Empty)" Placeholder="Your answer" MaxLength="1000" class="global-search"
-                                                                       aria-label="@($"Your answer to: {r.Title}")" />
+                                                                       AriaLabel="@($"Your answer to: {r.Title}")" />
                                                         <RadzenButton Text="Send" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
                                                                       Click="@(() => SendAnswerAsync(qid))" Disabled="@(_acting || string.IsNullOrWhiteSpace(AnswerOf(qid)))"
-                                                                      aria-label="@($"Send the answer to: {r.Title}")" />
+                                                                      AriaLabel="@($"Send the answer to: {r.Title}")" />
                                                     </span>
                                                 }
                                             }
-                                            @if (got.Count > 0)
-                                            {
-                                                <span class="factory-list__sub">Received: @string.Join(", ", got.Select(x => $"{x.File} ({Megabytes(x.Size)})"))</span>
-                                            }
                                             @if (r.Characters.Count > 0)
                                             {
-                                                <span class="factory-list__sub">Imported as: @string.Join(", ", r.Characters)</span>
+                                                <SeverityBadge Tone="StatusTone.Good" Text="@($"Imported as {string.Join(", ", r.Characters)}")" />
+                                            }
+                                            else if (got.Count > 0)
+                                            {
+                                                <SeverityBadge Tone="StatusTone.Info" Text="@($"{got.Count} file{(got.Count == 1 ? "" : "s")} received")"
+                                                               title="@string.Join(", ", got.Select(x => $"{x.File} ({Megabytes(x.Size)})"))" />
                                             }
                                         </span>
                                         @if (r.Kind == "asset" && r.Id is { Length: > 0 } rid)
@@ -290,7 +286,7 @@
                             <ul class="factory-list" aria-label="Finished training runs, newest first">
                                 @foreach (var r in data.Results.Take(4))
                                 {
-                                    <li title="@r.RunId">
+                                    <li>
                                         <span class="factory-list__when">@GlobalFormat.Ago(r.FinishedAt)</span>
                                         <span class="factory-list__main">
                                             <strong>@RunName(r.Skill, null, r.Behaviour)</strong>
@@ -308,7 +304,7 @@
                 </div>
             </div>
 
-            <section class="factory-drawers" aria-label="Activity, ideas, and discovered models">
+            <section class="factory-drawers" aria-label="Activity and ideas">
                 @if (data.Recent.Count > 0)
                 {
                     <details class="factory-drawer">
@@ -326,17 +322,22 @@
                 }
                 <details class="factory-drawer">
                     <summary>Ideas (@data.Proposals.Count)</summary>
-                    <div class="factory-add-form" aria-label="Add a centralized skill idea">
-                        <RadzenTextBox @bind-Value="_newIdeaTitle" Placeholder="Idea title (e.g. Jump over hurdles)" MaxLength="120"
-                                       aria-label="Idea title" class="factory-add-grow" />
-                        <RadzenTextBox @bind-Value="_newIdeaSkill" Placeholder="skill_id (optional)" MaxLength="48"
-                                       aria-label="Skill identifier" class="factory-add-app" />
-                        <RadzenTextBox @bind-Value="_newIdeaWhy" Placeholder="Why / which apps need it" MaxLength="400"
-                                       aria-label="Why this idea matters" class="factory-add-grow" />
-                        <RadzenButton Text="Add idea" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="AddIdeaAsync"
-                                      Disabled="@(_acting || string.IsNullOrWhiteSpace(_newIdeaTitle) || string.IsNullOrWhiteSpace(_newIdeaWhy))"
-                                      aria-label="Add centralized training idea" />
-                    </div>
+                    @* Same pattern as Requests: the form stays closed until asked for. The skill id comes from the title. *@
+                    <RadzenButton Text="@(_addingIdea ? "Cancel" : "Add idea")" Icon="@(_addingIdea ? "close" : "add")" ButtonStyle="ButtonStyle.Base"
+                                  Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Click="@(() => _addingIdea = !_addingIdea)"
+                                  AriaLabel="@(_addingIdea ? "Close add idea form" : "Add a new training idea")" />
+                    @if (_addingIdea)
+                    {
+                        <div class="factory-add-form" aria-label="Add a training idea">
+                            <RadzenTextBox @bind-Value="_newIdeaTitle" Placeholder="Idea title (e.g. Jump over hurdles)" MaxLength="120"
+                                           AriaLabel="Idea title" class="factory-add-grow" />
+                            <RadzenTextBox @bind-Value="_newIdeaWhy" Placeholder="Why / which apps need it" MaxLength="400"
+                                           AriaLabel="Why this idea matters" class="factory-add-grow" />
+                            <RadzenButton Text="Save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="AddIdeaAsync"
+                                          Disabled="@(_acting || string.IsNullOrWhiteSpace(_newIdeaTitle) || string.IsNullOrWhiteSpace(_newIdeaWhy))"
+                                          AriaLabel="Save training idea" />
+                        </div>
+                    }
                     @if (data.Proposals.Count > 0)
                     {
                         <ul class="factory-list" aria-label="Skills and creatures the factory suggests">
@@ -356,25 +357,6 @@
                         </ul>
                     }
                 </details>
-                @if (data.Models.Count > 0)
-                {
-                    <details class="factory-drawer">
-                        <summary>Robot models (@data.Models.Count)</summary>
-                        <p class="factory-models">
-                            @foreach (var m in data.Models)
-                            {
-                                if (m.Url is { Length: > 0 } url)
-                                {
-                                    <a href="@url" target="_blank" rel="noopener noreferrer">@Dash(m.Name)</a>
-                                }
-                                else
-                                {
-                                    <span>@Dash(m.Name)</span>
-                                }
-                            }
-                        </p>
-                    </details>
-                }
             </section>
         }
     </ChildContent>

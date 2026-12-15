@@ -61,11 +61,6 @@
          answered 404 for every model. Left out, a published site syncs its own complete store on first load, as Azure does. -->
     <Content Update="App_Data\global\playground\**\*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <Content Include="App_Data\global\**\*.jsonl" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- The RL reports (scripts/global/build_rl_reports.py), served by /api/global/reports/{name}, and the training
-         run reports in reports/runs (docs/unite/tools/run_report.py), served by /api/global/run-reports/{slug}. -->
-    <Content Include="App_Data\global\reports\**\*.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- Showroom thumbnails (scripts/global/showroom_thumbs.py), served by /api/global/showroom/{name}. -->
-    <Content Include="App_Data\global\showroom\*.webp" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- UNITE gallery (scripts/global/unite_gallery.py): animations, reference trajectories and generated runtimes,
          served by /api/global/unite/gallery/{path}. The .json files are already covered above. -->
     <Content Include="App_Data\global\unite_gallery\**\*.gif;App_Data\global\unite_gallery\**\*.webp;App_Data\global\unite_gallery\**\*.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

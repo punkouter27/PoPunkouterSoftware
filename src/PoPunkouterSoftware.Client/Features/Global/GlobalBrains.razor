@@ -102,7 +102,7 @@
                         <li class="global-item brains-brain">
                             <div class="brains-main">
                                 <div class="brains-row">
-                                    <strong class="brains-name">@brain.Name</strong>
+                                    <strong class="brains-name" title="@sha">@brain.Name</strong>
                                     <SeverityBadge Tone="@GlobalBrainStore.TierTone(brain.Status)" Text="@brain.Status" />
                                     <SeverityBadge Tone="@(Scoped(brain).Ready ? StatusTone.Good : StatusTone.Muted)"
                                                    Text="@UniteBrainScope.Describe(Scoped(brain).Scope, Scoped(brain).Ready, brain.RobotReady, null, brain.App)" />
@@ -123,8 +123,7 @@
                                     }
                                 </div>
                                 <div class="meta">
-                                    @UniteStepper.ModelName(brain.Creature) · skill @(brain.Skill ?? "–") · trained by @brain.App ·
-                                    <span class="global-mono" title="@sha">@GlobalBrainStore.ShortSha(sha)</span>
+                                    @UniteStepper.ModelName(brain.Creature) · skill @(brain.Skill ?? "–") · trained by @brain.App
                                     @if (brain.Published is { Length: > 0 } published)
                                     {
                                         <span> · @published</span>

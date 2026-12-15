@@ -26,7 +26,7 @@ public sealed partial class GlobalDataStore
             () => new GlobalQueueDto { Jobs = LoadTrainJobs().Jobs });
         queue.Jobs ??= [];
         queue.CloudJobs ??= [];
-        queue.Behaviors ??= [];
+        queue.Behaviours ??= [];
         foreach (var job in queue.Jobs)
             job.Requires ??= [];
         foreach (var cloudJob in queue.CloudJobs)
@@ -52,8 +52,8 @@ public sealed partial class GlobalDataStore
     {
         queue.Jobs = queue.Jobs.Where(j => j.Unite && IsThisRepo(j.Cwd)).ToList();
         queue.CloudJobs = queue.CloudJobs.Where(j => string.Equals(j.Repo, ThisRepo, StringComparison.Ordinal)).ToList();
-        var behaviourIds = queue.Jobs.Select(j => j.BehaviorId).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        queue.Behaviors = queue.Behaviors.Where(b => b.Id is { } id && behaviourIds.Contains(id)).ToList();
+        var behaviourIds = queue.Jobs.Select(j => j.BehaviourId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        queue.Behaviours = queue.Behaviours.Where(b => b.Id is { } id && behaviourIds.Contains(id)).ToList();
         return queue;
     }
 
@@ -192,7 +192,7 @@ public sealed partial class GlobalDataStore
             EstStepsB = last?.EstTotalStepsB ?? 0,
             Updated7d = last?.Updated7dOnnx ?? 0,
             RecordedAt = last?.Timestamp,
-            TrainNext = LoadQueue().Behaviors.OrderByDescending(b => b.Urgency).ThenByDescending(b => b.Importance).ToList(),
+            TrainNext = LoadQueue().Behaviours.OrderByDescending(b => b.Urgency).ThenByDescending(b => b.Importance).ToList(),
         };
     }
 }

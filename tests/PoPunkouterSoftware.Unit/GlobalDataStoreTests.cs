@@ -158,13 +158,13 @@ public sealed class GlobalDataStoreTests
         queue.Jobs.Should().OnlyContain(j => j.Missing != null && j.Missing.All(m => j.Requires.Contains(m)));
     }
 
-    private static void Queue_CarriesTheBehaviorsMostUrgentFirst()
+    private static void Queue_CarriesTheBehavioursMostUrgentFirst()
     {
         var queue = Store().LoadQueue();
 
-        queue.Behaviors.Should().NotBeEmpty();
-        queue.Behaviors.Should().BeInDescendingOrder(b => b.Urgency);
-        queue.Behaviors.Should().OnlyContain(b => b.Urgency == (int)Math.Round(b.Importance * (100 - b.Quality) / 10.0, MidpointRounding.ToEven));
+        queue.Behaviours.Should().NotBeEmpty();
+        queue.Behaviours.Should().BeInDescendingOrder(b => b.Urgency);
+        queue.Behaviours.Should().OnlyContain(b => b.Urgency == (int)Math.Round(b.Importance * (100 - b.Quality) / 10.0, MidpointRounding.ToEven));
     }
 
     private static void Home_FlagsTinyAndMissingBenchmarks()
@@ -199,8 +199,8 @@ public sealed class GlobalDataStoreTests
             && (j.Cwd == "PoPunkouterSoftware" || (j.Cwd != null && j.Cwd.StartsWith("PoPunkouterSoftware/docs/unite/tasks/", StringComparison.Ordinal))));
         queue.CloudJobs.Should().OnlyContain(j => j.Repo == "PoPunkouterSoftware");
         queue.CloudJobs.Select(j => j.Id).Should().Contain("unite_r1_stand_release");
-        queue.Behaviors.Should().NotContain(b => b.Repo == "PoBox" || b.Repo == "PoOlympic");
-        queue.Behaviors.Should().OnlyContain(b => queue.Jobs.Any(j => j.BehaviorId == b.Id));
+        queue.Behaviours.Should().NotContain(b => b.Repo == "PoBox" || b.Repo == "PoOlympic");
+        queue.Behaviours.Should().OnlyContain(b => queue.Jobs.Any(j => j.BehaviourId == b.Id));
     }
 
     private static void Queue_WithoutACrawl_FallsBackToTheJobListUnchecked()
@@ -289,7 +289,7 @@ public sealed class GlobalDataStoreTests
         Step.Run("UniteStatus_HasOneVocabulary", () => UniteStatus_HasOneVocabulary());
         Step.Run("Unite_CataloguesEveryCreature", () => Unite_CataloguesEveryCreature());
         Step.Run("Queue_ReadsTheCommittedJobsAndTheirMissingPaths", () => Queue_ReadsTheCommittedJobsAndTheirMissingPaths());
-        Step.Run("Queue_CarriesTheBehaviorsMostUrgentFirst", () => Queue_CarriesTheBehaviorsMostUrgentFirst());
+        Step.Run("Queue_CarriesTheBehavioursMostUrgentFirst", () => Queue_CarriesTheBehavioursMostUrgentFirst());
         Step.Run("Home_FlagsTinyAndMissingBenchmarks", () => Home_FlagsTinyAndMissingBenchmarks());
     }
 

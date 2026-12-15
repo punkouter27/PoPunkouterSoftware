@@ -49,11 +49,6 @@ public static class GlobalBrainStore
         _ => StatusTone.Bad,
     };
 
-    /// <summary>One finished run's identity on Steps 5 and 6: behaviour, version and brain hash.</summary>
-    public static string ResultKey(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
-
-    public static string ShortSha(string? sha) => TextFormat.ShortSha(sha);
-
     /// <summary>"7/10", or null when no eval was found on the PC.</summary>
     public static string? Corners(int? passed, int? total) =>
         passed is { } p && total is { } t && t > 0 ? $"{p}/{t}" : null;
@@ -111,10 +106,6 @@ public static class GlobalBrainStore
         "dev" => "Only a development brain so far: no app loads it yet.",
         _ => "No brain for it is in the shared brain store yet. A run that is training or waiting to be marked Complete is on UNITE Home.",
     };
-
-    /// <summary>A trainer skill id in words: <c>supine_leg_cycle</c> becomes "Supine leg cycle".</summary>
-    public static string SkillName(string id) =>
-        string.IsNullOrEmpty(id) ? id : char.ToUpperInvariant(id[0]) + id[1..].Replace('_', ' ');
 
     /// <summary>Legacy brains are evidence only: every loader refuses them, so the page offers no copy.</summary>
     public static bool CanCopy(GlobalStoreBrainDto brain) => brain.Status != "legacy" && brain.PolicySha256.Length == 64;

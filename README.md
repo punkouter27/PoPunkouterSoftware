@@ -22,7 +22,7 @@ Azure estate behind them.
 - `tests/PoPunkouterSoftware.E2EUI/`: C# Playwright browser tests (run on demand against a live instance).
 - `scripts/`: setup and helper scripts (`run-dev.ps1`, `ensure-azure-access.ps1`, the icon-font subset builder) and the GLOBAL crawlers under `scripts/global/` (`build_global_data.py` refreshes the fleet snapshot the `/global` pages read).
 - `infra/`: Bicep (`main.bicep`, `main.bicepparam`, `modules/`), applied by hand.
-- `docs/`: architecture and testing notes, the Google Cloud training runbook ([docs/gcp-training.md](docs/gcp-training.md)), the GitHub Pages site (privacy pages linked from app stores), the UNITE prefabs and rules in `docs/unite/`, and the GLOBAL migration record in [docs/global-migration.md](docs/global-migration.md).
+- `docs/`: architecture and testing notes, the Google Cloud training runbook ([docs/gcp-training.md](docs/gcp-training.md)), the GitHub Pages site (privacy pages linked from app stores), and the UNITE prefabs and rules in `docs/unite/`.
 
 ## Local Development
 
@@ -78,7 +78,7 @@ their dependency versions are not necessarily compatible with this one.
 - The portfolio (`/`) and friendly `/diag` remain public. `/azure`, `/users`, their
   report/summary/sign-in APIs, Azure mutation APIs, and `/hubs/refresh` require Microsoft sign-in.
   The GLOBAL/RL pages moved into this app on 2026-11-27 and sit behind the same boundary
-  (`/global` and `/api/global/*`). See [docs/global-migration.md](docs/global-migration.md).
+  (`/global` and `/api/global/*`).
 - `/global/home` (UNITE Home) is the whole UNITE workflow on one page (supporting the Unitree R1, skinned meshes, and programmatic agents like worms); `/global/brains` shows the unified UNITE brain library (store, animated previews, corner strips, per-repo status, and deployed packages). The 3D player
   (the old `/global/results` and `/global/unite/live` URLs land on Home) runs a picked brain on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v4 pin, + onnxruntime-web in a worker, three.js on the page) and checks
   it against the trainer's own trajectory before it plays. Brains stream from the private store through

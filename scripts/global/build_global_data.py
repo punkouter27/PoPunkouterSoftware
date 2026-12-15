@@ -4,7 +4,6 @@ The GLOBAL station used to generate static HTML from these crawls. The pages now
 PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces data only:
 
   App_Data/global/fleet.json                  crawl of every repo (collect_fleet.py)
-  App_Data/global/showroom/*.webp             small showroom pictures (showroom_thumbs.py)
   App_Data/global/unite_gallery/              UNITE GIFs, reference trajectories, runtimes (unite_gallery.py)
   App_Data/global/history/station_timeline.jsonl
   App_Data/global/rl_facts.json               (collect_rl_facts.py)
@@ -14,7 +13,6 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
   App_Data/global/brains.json                 UNITE brain store + R1 skills backlog (build_brains.py)
                                               (gallery.json, brains.json and unite.json also get each brain's
                                               contract major, R46: the `contracts` step, this file)
-  App_Data/global/reports/rl-*.html           GLOBAL's RL reports (build_rl_reports.py)
   App_Data/global/unite_adoption.json         UNITE adoption per repo (build_unite_adoption.py)
 
 Usage (from the repo root):
@@ -517,7 +515,7 @@ def main() -> int:
             python = ("cpython-3.12-windows-x86_64-none"
                       if sys.platform == "win32" and platform.machine().upper() == "ARM64" else "3.12")
             packages = ["mujoco==4.1.0", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow", "pyyaml==6.0.4",
-                        "jsonschema==4.26.0", "onnx==1.23.2"]
+                        "onnx==1.23.2"]
             print("\n== uv run unite_gallery.py", flush=True)
             subprocess.run(
                 ["uv", "run", "--no-project", "--python", python,

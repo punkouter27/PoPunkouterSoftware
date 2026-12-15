@@ -8,7 +8,6 @@ namespace PoPunkouterSoftware.Shared;
 public sealed class PlaygroundManifestDto
 {
     public string? SyncedAtUtc { get; set; }
-    public string StoragePath { get; set; } = "App_Data/global/playground";
     public List<PlaygroundModelDto> Models { get; set; } = [];
     public List<PlaygroundBrainDto> Brains { get; set; } = [];
 }

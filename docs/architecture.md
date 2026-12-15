@@ -389,10 +389,15 @@ Three details that are easy to get wrong:
   null check. `GlobalDataStoreTests` fails if a crawler change starts writing a shape the app
   cannot read.
 
-The briefing and the ship board are **computed** in the store, not archived: the briefing diffs
-the last two `station_timeline.jsonl` entries (commits, brain hashes, disk, CI flips, dirty
-counts), and readiness suggests a stage from the crawl unless `config/readiness.json` sets one.
-`docs/global-migration.md` is the full record, including what was retired.
+- **Refresh is a PC job.** `python scripts/global/build_global_data.py` (or `--only <step>`) crawls
+  `../Po*` read-only, then `App_Data/global` is committed; `scripts/global/refresh_and_push.ps1` (the
+  07:00 task, `register_daily_refresh.ps1`) crawls, commits only `App_Data/global`, rebases and pushes.
+  Azure has no scheduled crawl (F1 has no Always On).
+- **Pictures stay on GitHub.** Screenshots and GIFs load from `raw.githubusercontent.com` (CSP
+  `img-src` allows it) instead of a second copy here.
+
+The `/global` pages came from the `_CODEMATT/global` hub on 2026-11-27 (folder deleted 2026-11-28; backup
+`_CODEMATT/GLOBAL-archive-20261128.zip`). The retired pages are listed in the cleanup entries below.
 
 ### UNITE gallery and live player (`/global/unite/gallery`, the player on Step 5 `/global/results?run=`)
 
@@ -416,6 +421,7 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   large backend services and Razor monoliths (`GlobalUniteHome`, `ModelImportPanel`, `BehaviourTrainingPanel`,
   `Playground`) into aspect partials / code-behind files.
 - **2026-12-12 Cleanup, Optimization & UI Simplification Audit:** retired `/global/showroom` (and its 64 WebP thumbnails, `/api/global/showroom`, `/api/global/readiness`, `StageBadge`, `ShowroomImage`, `GlobalReadinessRules`, `showroom_thumbs.py`), deleted dead code (`UniteUploadStaging`, `JsonWriteHelpers`, `appFocusSelector`, unused model-import store methods, orphaned `App_Data/global/reports/runs/`, `docs/repoconsistant-v6-report.html`, `NOTES-OTHER-PC.md`, ~190 lines of dead `global.css`), merged `/global/brains` Gallery into Store with multi-model filtering, flattened `GlobalTabs` into one UNITE nav bar, simplified `/global/home` (auto-expanded single-model view + unified creation bar while preserving full multi-model support for R1, skinned meshes, and programmatic agents like worms), `/global/history`, and `/playground`, and split `GlobalHistory`, `GlobalFleet`, and `DeployedPackagesPanel` into `.razor.cs` code-behind files.
+- **2026-12-15 Cleanup audit:** removed the showroom and RL-report leftovers the 12-12 audit missed (csproj content globs, ruff/docker excludes, allowlist entry, the dead `view=report` link), the Factory "Robot models" drawer and its `FactoryModelDto`, ~20 DTO properties no code read, five dead client helpers, `verify_run.mjs`, `PROMPT-ProfileC.md`, the unused `jsonschema` dependency, and `docs/global-migration.md` (its still-true parts are in the `/global` section above). `GlobalBehaviorDto` is now `GlobalBehaviourDto` (JSON names unchanged). UI: the `/global` host bar is one line, Refresh on Home and History shows only while the live connection is down, the Factory shows spend only near a cap and keeps the idea form closed until asked, and brain hashes moved into tooltips. `deploy.yml` has one change-detection step for the UNITE checks and the tools image (the image check used to depend on the step before it fetching the previous commit).
 - **Live = the trainer's step, in the browser.** `wwwroot/js/unite/unite-sim.js` reimplements
   `RealEarthEnv.step` at `dr_scale = 0`: contract physics option reapplied, deterministic reset, the generated
   `buildObs`, clip → default + a·scale → soft limits in float64, `decimation` mj_steps. It has no DOM, so

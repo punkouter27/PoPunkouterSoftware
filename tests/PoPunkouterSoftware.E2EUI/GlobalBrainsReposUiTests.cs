@@ -3,9 +3,9 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// The consolidated Brains views (Store, Gallery, By repo, Deployed packages) and redirects from legacy RL/Benchmarks URLs.
+/// The Brains "By repo" and "Deployed packages" views, reached through the legacy /global/rl redirect.
 /// </summary>
-public class GlobalRlUiTests : IAsyncLifetime
+public class GlobalBrainsReposUiTests : IAsyncLifetime
 {
     private static readonly string BaseUrl = LiveApp.BaseUrl;
     private static readonly byte[] Png = Convert.FromBase64String(
@@ -86,7 +86,7 @@ public class GlobalRlUiTests : IAsyncLifetime
     }
 
     [LiveAppFact]
-    public async Task GlobalRlUiTests_Group01()
+    public async Task GlobalBrainsReposUiTests_Group01()
     {
         await Step.RunAsync("ByRepo_And_LegacyRedirects_WorkWithoutIframes", () => ByRepo_And_LegacyRedirects_WorkWithoutIframes());
         await Step.RunAsync("ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll", () => ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll("desktop", 1440, 1000, false));

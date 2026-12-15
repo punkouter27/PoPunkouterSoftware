@@ -101,8 +101,7 @@
                 {
                     var parent = AllItems.FirstOrDefault(x => string.Equals(x.PolicySha256, Item.ParentSha256, StringComparison.OrdinalIgnoreCase));
                     <p class="global-note">
-                        Trained from: <strong>@(parent?.Name ?? TextFormat.ShortSha(Item.ParentSha256))</strong>
-                        <span class="global-mono">(@TextFormat.ShortSha(Item.ParentSha256))</span>
+                        Trained from: <strong title="@Item.ParentSha256">@(parent?.Name ?? TextFormat.ShortSha(Item.ParentSha256))</strong>
                     </p>
                 }
             }

@@ -8,7 +8,7 @@ Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training start
 - [README.md](README.md): overview, live URL, local run, config.
 - [docs/architecture.md](docs/architecture.md): architecture, decisions, Radzen `ppk-plain` pattern.
 - [docs/testing.md](docs/testing.md): tiers and caps (Unit ≤100, Integration ≤50, E2E API ≤25, E2E UI ≤25).
-- [docs/global-migration.md](docs/global-migration.md), [docs/gcp-training.md](docs/gcp-training.md): `/global` pages, Spot training.
+- [docs/gcp-training.md](docs/gcp-training.md): Spot training.
 
 ## Build & Test
 - Never `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (`-Stop` to stop) and verify `/health/live` is `200`.

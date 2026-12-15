@@ -50,9 +50,6 @@ public sealed class GlobalStoreBrainDto
     public int? CornersTotal { get; set; }
     public List<string> FailingCorners { get; set; } = [];
 
-    /// <summary>The local sidecar the corner counts came from (workspace-relative), when found.</summary>
-    public string? RunPath { get; set; }
-
     /// <summary>The UNITE contract major (R46) the brain was built for; null in a snapshot crawled before it was recorded.</summary>
     public int? ContractMajor { get; set; }
 

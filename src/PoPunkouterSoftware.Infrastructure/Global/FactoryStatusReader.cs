@@ -160,10 +160,6 @@ public static class FactoryStatusReader
                         File = Str(f, "file") ?? "", Size = Long(f, "size"), At = Date(f, "at"),
                     })],
                 })],
-                Models = [.. Items(root, "models").Select(m => new FactoryModelDto
-                {
-                    Name = Str(m, "name"), Source = Str(m, "source"), Url = SafeUrl(Str(m, "url")), Status = Str(m, "status"),
-                })],
             };
         }
         catch (JsonException ex)
@@ -173,9 +169,6 @@ public static class FactoryStatusReader
     }
 
     private static FactoryStatusDto Empty(string message) => new() { HasRun = false, Message = message };
-
-    private static string? SafeUrl(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? uri.AbsoluteUri : null;
 
     private static JsonElement Obj(JsonElement parent, string name) =>
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object ? v : default;

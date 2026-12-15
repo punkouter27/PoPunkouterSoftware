@@ -283,11 +283,16 @@ public partial class GlobalUniteHome
                 if (!_disposed)
                     await LoadAsync();
             }));
+            // The header shows Refresh only while this connection is down, so re-render when it changes.
+            _hub.Reconnecting += _ => InvokeAsync(StateHasChanged);
+            _hub.Reconnected += _ => InvokeAsync(StateHasChanged);
+            _hub.Closed += _ => InvokeAsync(StateHasChanged);
             await _hub.StartAsync();
+            await InvokeAsync(StateHasChanged);
         }
         catch (Exception)
         {
-            // Non-fatal: manual Refresh still works.
+            // Non-fatal: the header's Refresh shows while the connection is down.
         }
     }
 

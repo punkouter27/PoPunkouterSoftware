@@ -80,6 +80,12 @@ public partial class GlobalFactory
     private static StatusTone? BudgetTone(double? used, double? cap) =>
         used is { } u && cap is > 0 and var c ? (u / c >= 1 ? StatusTone.Bad : u / c >= 0.8 ? StatusTone.Warn : StatusTone.Good) : null;
 
+    private static bool NearCap(FactoryBudgetDto b) =>
+        BudgetTone(b.DayUsd, b.DayCapUsd) is StatusTone.Warn or StatusTone.Bad || BudgetTone(b.MonthUsd, b.MonthCapUsd) is StatusTone.Warn or StatusTone.Bad;
+
+    private static string BudgetText(FactoryBudgetDto b) =>
+        $"{Usd(b.DayUsd)}/{Usd(b.DayCapUsd)} day · {Usd(b.MonthUsd)}/{Usd(b.MonthCapUsd)} month";
+
     private static string NextText(DateTimeOffset? next)
     {
         if (next is not { } when)
@@ -158,7 +164,7 @@ public partial class GlobalFactory
     }
 
     private async Task SaveOrderAsync() => await PostOrderAsync([.. _order.Where(q => q.CanMove && q.Id is not null).Select(q => q.Id!)], "Order saved",
-        "The factory will use your order on its next check (within 15 min, or press Check now).");
+        "The factory will use your order on its next check (within 15 min, or press Check).");
 
     private async Task ResetOrderAsync() => await PostOrderAsync([], "Order reset", "The factory goes back to its own order from its next cycle.");
 
@@ -277,8 +283,8 @@ public partial class GlobalFactory
     private string _newReqApp = "";
     private string _newReqDetail = "";
 
+    private bool _addingIdea;
     private string _newIdeaTitle = "";
-    private string _newIdeaSkill = "";
     private string _newIdeaWhy = "";
 
     private async Task AddRequestAsync()
@@ -303,14 +309,14 @@ public partial class GlobalFactory
         var idea = new FactoryAddIdeaDto
         {
             Title = _newIdeaTitle.Trim(),
-            Skill = _newIdeaSkill.Trim(),
             Why = _newIdeaWhy.Trim(),
             Score = 6.5,
         };
         if (await ActAsync(ct => Api.AddFactoryIdeaAsync(idea, ct), "Idea added",
                 "Saved to PoPunkouterSoftware's factory charter; it enters the queue on the next check."))
         {
-            _newIdeaTitle = _newIdeaSkill = _newIdeaWhy = "";
+            _newIdeaTitle = _newIdeaWhy = "";
+            _addingIdea = false;
         }
     }
 

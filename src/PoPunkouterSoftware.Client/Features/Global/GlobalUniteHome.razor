@@ -29,12 +29,16 @@
                 <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
                               Click="OpenAddModelDrawerAsync" Disabled="@_deleting" />
             }
-            <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                          class="unite-btn-subtle" Click="LoadAsync" Disabled="@(_loading || _deleting)" />
+            @* Live over SignalR; Refresh is only the fallback while that connection is down. *@
+            @if (_hub?.State != HubConnectionState.Connected)
+            {
+                <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                              class="unite-btn-subtle" Click="LoadAsync" Disabled="@(_loading || _deleting)" />
+            }
             <div class="unite-more">
                 <RadzenButton Icon="more_vert" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
                               Click="@(() => _moreOpen = !_moreOpen)" Disabled="@_deleting"
-                              aria-label="More actions" title="More actions" aria-expanded="@(_moreOpen ? "true" : "false")" />
+                              AriaLabel="More actions" title="More actions" aria-expanded="@(_moreOpen ? "true" : "false")" />
                 @if (_moreOpen)
                 {
                     <div class="unite-more__menu" role="menu">

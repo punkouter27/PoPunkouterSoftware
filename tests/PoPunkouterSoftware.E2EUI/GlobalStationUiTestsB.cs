@@ -101,7 +101,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
 
         var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }) }).First;
-        var sha = await brain.Locator(".global-mono[title]").GetAttributeAsync("title");
+        var sha = await brain.Locator(".brains-name[title]").GetAttributeAsync("title");
         sha.Should().MatchRegex("^[0-9a-f]{64}$");
         // Copying a brain to an app has one home, UNITE Home; the store links there, narrowed to the brain's model.
         await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }))

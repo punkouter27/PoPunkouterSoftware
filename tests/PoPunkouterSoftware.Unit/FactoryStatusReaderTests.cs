@@ -56,7 +56,6 @@ public sealed class FactoryStatusReaderTests
         ask.Spec.Should().Contain("UE5");
         ask.Submitted.Should().ContainSingle().Which.File.Should().Be("Grandma_draft.fbx");
         ask.Blocks.Should().Equal("unitree_r1_a5_sprint");
-        s.Models.Single().Url.Should().StartWith("https://github.com/");
 
         var bad = FactoryStatusReader.Parse("{ not json");
         bad.HasRun.Should().BeFalse();
@@ -65,11 +64,10 @@ public sealed class FactoryStatusReaderTests
         FactoryStatusReader.Parse("[1,2]").HasRun.Should().BeFalse();
 
         // Wrong types and missing parts just become blanks.
-        var odd = FactoryStatusReader.Parse("""{"factory": 5, "budget": {"day_usd": "x"}, "training": [7, {"iter": "a"}], "models": [{"url": "javascript:alert(1)"}]}""");
+        var odd = FactoryStatusReader.Parse("""{"factory": 5, "budget": {"day_usd": "x"}, "training": [7, {"iter": "a"}]}""");
         odd.HasRun.Should().BeTrue();
         odd.Factory.Mode.Should().BeNull();
         odd.Budget.DayUsd.Should().BeNull();
         odd.Training.Should().ContainSingle().Which.Iter.Should().BeNull();
-        odd.Models.Single().Url.Should().BeNull();
     }
 }

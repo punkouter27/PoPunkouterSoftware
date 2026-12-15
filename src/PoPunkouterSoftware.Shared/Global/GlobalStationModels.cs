@@ -19,7 +19,9 @@ public sealed class GlobalTrainJobDto
     public string? Device { get; set; }
     public bool SelfLimiting { get; set; }
     public List<string> Requires { get; set; } = [];
-    public string? BehaviorId { get; set; }
+    // The crawler's files spell it the US way; the codebase says "behaviour".
+    [JsonPropertyName("behavior_id")]
+    public string? BehaviourId { get; set; }
     public string? Command { get; set; }
     public double? DefaultHours { get; set; }
     public string? Source { get; set; }
@@ -57,23 +59,23 @@ public sealed class GlobalQueueDto
     public GlobalCloudSettingsDto? CloudSettings { get; set; }
 
     /// <summary>The RL triage list (<c>config/behaviors.json</c>), most urgent first.</summary>
-    public List<GlobalBehaviorDto> Behaviors { get; set; } = [];
+    [JsonPropertyName("behaviors")]
+    public List<GlobalBehaviourDto> Behaviours { get; set; } = [];
 }
 
-public sealed class GlobalBehaviorDto
+public sealed class GlobalBehaviourDto
 {
     public string Id { get; set; } = "";
     public string Repo { get; set; } = "";
-    public string Behavior { get; set; } = "";
+
+    [JsonPropertyName("behavior")]
+    public string Behaviour { get; set; } = "";
     public int Importance { get; set; }
     public int Quality { get; set; }
 
     /// <summary>importance × (100 − quality) / 10, rounded (the old GPU queue's ranking).</summary>
     public int Urgency { get; set; }
-    public string? EstTime { get; set; }
     public bool QuickWin { get; set; }
-    public string? GameRole { get; set; }
-    public string? CurrentState { get; set; }
     public string? NextAction { get; set; }
 }
 
@@ -163,11 +165,9 @@ public sealed class GlobalBenchmarkDto
     public int? NumEnvs { get; set; }
     public int? Horizon { get; set; }
     public List<int> Net { get; set; } = [];
-    public double? StepTimeMs { get; set; }
     public double? EnvStepsPerS { get; set; }
     /// <summary>python/torch/mujoco/... values, which the crawler writes as strings or numbers.</summary>
     public Dictionary<string, System.Text.Json.JsonElement> Versions { get; set; } = [];
-    public int? TotalBenchmarkRuns { get; set; }
 }
 
 public sealed class GlobalRlTimelineEntryDto

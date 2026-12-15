@@ -64,8 +64,7 @@ python scripts/global/build_global_data.py --only fleet
 `build_station.py`, `pages_a/b/c.py`, `hub_extras.py` and the `.bat`/`.ps1` launchers generated
 HTML pages; the app renders those pages now, so they were not carried over. The local helper
 (`local_helper.py` on `127.0.0.1:5050`), `vault_import.py` and the `standards`, `briefing` and `disk`
-data were retired with their pages (see [docs/global-migration.md](../../docs/global-migration.md)).
-`rl_reports/` keeps only the generators `build_rl_reports.py` still calls for the two RL reports.
+data were retired with their pages, and so were the two RL reports (`rl_reports/`).
 
 The UNITE tools and prefabs moved to [`docs/unite`](../../docs/unite/README.md), beside the data
 they operate on.

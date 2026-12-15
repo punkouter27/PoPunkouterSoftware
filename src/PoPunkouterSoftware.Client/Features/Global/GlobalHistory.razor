@@ -13,10 +13,7 @@
    exports and deletes. Code-behind lives in GlobalHistory.razor.cs. *@
 <GlobalPageShell Title="History" CssClass="history-page">
     <Header>
-        <div>
-            <h1>History</h1>
-            <p class="app-note">Every action taken in UNITE: training, Complete, models, AI skills, exports and deletes.</p>
-        </div>
+        <h1 title="Every action taken in UNITE: training, Complete, models, AI skills, exports and deletes">History</h1>
         @if (_data is not null)
         {
             <span class="global-stamp">
@@ -35,8 +32,12 @@
                 var d = days;
                 <FilterChip On="@(_days == d)" Click="() => SetRangeAsync(d)">@label</FilterChip>
             }
-            <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Variant="Variant.Text"
-                          Click="LoadAsync" Disabled="_loading" aria-label="Refresh history" />
+            @if (!_live)
+            {
+                @* Live over SignalR; Refresh is only the fallback while that connection is down. *@
+                <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Variant="Variant.Text"
+                              Click="LoadAsync" Disabled="_loading" AriaLabel="Refresh history" />
+            }
         </div>
 
         @if (_loading && _data is null)

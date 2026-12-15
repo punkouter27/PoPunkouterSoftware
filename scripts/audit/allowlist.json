@@ -11,7 +11,6 @@
     "src/PoPunkouterSoftware.Client/wwwroot/data/apps.json",
     "src/PoPunkouterSoftware.Client/wwwroot/fonts",
     "src/PoPunkouterSoftware.Client/wwwroot/lib/unite",
-    "src/PoPunkouterSoftware.Api/App_Data/global/showroom",
     "src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery"
   ],
   "protectedGlobs": [

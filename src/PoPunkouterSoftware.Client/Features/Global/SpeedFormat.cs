@@ -1,9 +1,8 @@
 using System.Globalization;
-using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
 
-/// <summary>Shared formatting for training speed, steps, durations, and accuracy across /global pages (invariant culture).</summary>
+/// <summary>Shared formatting for training speed, steps, and durations across /global pages (invariant culture).</summary>
 public static class SpeedFormat
 {
     public static string Rate(double perS) =>
@@ -21,13 +20,6 @@ public static class SpeedFormat
         < 0.5 => "under 1 min",
         < 60 => Inv($"{minutes.Value:0} min"),
         _ => Inv($"{minutes.Value / 60:0.0} h"),
-    };
-
-    public static string Accuracy(BehaviourResultDto r) => r switch
-    {
-        { TrackErrorDegrees: { } deg } => Inv($"off by {deg:0.0}°"),
-        { SpeedErrorMps: { } mps } => Inv($"off by {mps:0.00} m/s"),
-        _ => "—",
     };
 
     private static string Inv(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);

@@ -147,8 +147,8 @@ public sealed class GlobalBrainsTests : IDisposable
 
         GlobalBrainStore.FetchCommand(sha, "PoBoxUnreal").Should().Be($"python docs\\unite\\tools\\brains.py fetch {sha} --out ..\\PoBoxUnreal\\unite/brains");
         GlobalBrainStore.FetchCommand(sha, null).Should().Contain("<TargetRepo>");
-        GlobalBrainStore.ShortSha(sha).Should().HaveLength(12);
-        GlobalBrainStore.ShortSha(null).Should().Be("–");
+        TextFormat.ShortSha(sha).Should().HaveLength(12);
+        TextFormat.ShortSha(null).Should().Be("–");
         GlobalBrainStore.Corners(7, 10).Should().Be("7/10");
         GlobalBrainStore.Corners(null, null).Should().BeNull();
     }

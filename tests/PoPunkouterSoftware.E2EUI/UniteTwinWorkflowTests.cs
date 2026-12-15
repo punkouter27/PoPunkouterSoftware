@@ -464,7 +464,8 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
             await Task.Delay(host.PollEvery);
             var refresh = page.Locator(".unite-home-head-actions").GetByRole(AriaRole.Button, new() { Name = "Refresh" });
-            if (await refresh.IsEnabledAsync())
+            // Refresh shows only while the live connection is down; otherwise the page updates itself.
+            if (await refresh.CountAsync() > 0 && await refresh.IsEnabledAsync())
                 await refresh.ClickAsync();
         }
 

@@ -201,14 +201,6 @@
     flex: 1 1 100%;
 }
 
-.factory-models {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--po-space-1) var(--po-space-3);
-    margin: var(--po-space-2) 0 0;
-    font-size: var(--po-text-sm);
-}
-
 .factory-add-form {
     display: flex;
     flex-wrap: wrap;

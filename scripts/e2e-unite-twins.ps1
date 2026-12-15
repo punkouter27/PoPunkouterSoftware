@@ -16,7 +16,7 @@
             behaviours live in memory, brains in a temp folder, the run archive and The Playground's copy are off Azure.
             It writes nothing to Azure. It stops any dev server already on :8000 and starts its own; it stops it again.
             Training needs the Python the site's laptop trainer uses: scripts/global/.local/envs/robottrain (MuJoCo,
-            numpy, torch, onnx, onnxruntime, pyyaml, pillow, jsonschema), found in the repo or up to 5 folders above it.
+            numpy, torch, onnx, onnxruntime, pyyaml, pillow), found in the repo or up to 5 folders above it.
             Without it the trainer falls back to 'uv run' and downloads those packages (slow, needs the network).
             The 3D player and The Playground need the R1's runtime (App_Data/global/unite_gallery/runtime/unitree_r1_a5.gen.js)
             to match its contract (v4: it contains bc754c0dd849d42e).

@@ -21,7 +21,6 @@ public sealed class FactoryStatusDto
     public List<FactoryResultDto> Results { get; set; } = [];
     public List<FactoryEventDto> Recent { get; set; } = [];
     public List<FactoryProposalDto> Proposals { get; set; } = [];
-    public List<FactoryModelDto> Models { get; set; } = [];
 
     /// <summary>Things the factory needs a human to supply.</summary>
     public List<FactoryRequestDto> Requests { get; set; } = [];
@@ -223,15 +222,6 @@ public sealed class FactoryProposalDto
     public string? Why { get; set; }
     public string? Status { get; set; }
 }
-
-public sealed class FactoryModelDto
-{
-    public string? Name { get; set; }
-    public string? Source { get; set; }
-    public string? Url { get; set; }
-    public string? Status { get; set; }
-}
-
 
 /// <summary>A file received for a request.</summary>
 public sealed class FactoryFileDto

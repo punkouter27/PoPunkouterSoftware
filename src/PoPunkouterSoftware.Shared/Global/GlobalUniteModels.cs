@@ -109,7 +109,6 @@ public sealed class GlobalCreatureDto
 /// <summary>What the /global/unite/gallery and /global/unite/live pages show: every creature, its GIFs and brains.</summary>
 public sealed class GlobalUniteGalleryDto
 {
-    public int GalleryVersion { get; set; }
     public DateTimeOffset? Generated { get; set; }
     public List<GlobalUniteGalleryCreatureDto> Creatures { get; set; } = [];
 
@@ -124,9 +123,7 @@ public sealed class GlobalUniteGalleryCreatureDto
 {
     public string Id { get; set; } = "";
     public string? Kind { get; set; }
-    public string? Morphology16 { get; set; }
     public string? Interface16 { get; set; }
-    public string? MujocoVersion { get; set; }
 
     /// <summary>The UNITE contract major (R46) of the body's contract; brains of another major do not play on it.</summary>
     public int? ContractMajor { get; set; }
