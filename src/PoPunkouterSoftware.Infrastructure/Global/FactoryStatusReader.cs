@@ -18,6 +18,19 @@ public static class FactoryStatusReader
     /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
     private static void ApplyControls(FactoryStatusDto status, string repoRoot)
     {
+        // The owner's saved order shows at once, sorted the way the factory will (their order first, then the rest).
+        if (status.Priorities is { Order.Count: > 0 } saved)
+        {
+            var rank = saved.Order.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i, StringComparer.Ordinal);
+            status.Queue = [.. status.Queue
+                .Select((q, i) => (q, i))
+                .OrderBy(x => RankOf(x.q) ?? int.MaxValue)
+                .ThenBy(x => x.i)
+                .Select(x => x.q)];
+
+            int? RankOf(FactoryQueueDto q) => q.Id is { } id && rank.TryGetValue(id, out var r) ? r : null;
+        }
+
         var controls = FactoryControls.Read(repoRoot);
         status.Factory.Paused = controls.Paused;
         status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
