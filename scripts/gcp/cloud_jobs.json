@@ -67,7 +67,7 @@
     "docs/unite/runs",
     "docs/unite/cloud_runs",
     "docs/unite/behaviour_runs",
-    "scripts/global/.local",
+    "scripts/global/.local", "docs/unite/intake",
     "scripts/gcp/runs"
   ],
   "jobs": [
