@@ -9,7 +9,15 @@
   "blender": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
   "characters": {
     "_comment": "Owner 2026-12-14: every submitted human mesh is a UNIQUE character with its own body (there is only one R1 mesh). The factory imports each rigged .fbx/.glb from docs/unite/intake/meshes/<request>/ with docs/unite/tools/unite_import.py as a new creature (its height from a '_163cm' in the file name if given, else 1.70 m: the owner's characters are all about 5 ft 7 in), then trains these skills for it, in order.",
-    "skills": [{"skill": "stand", "score": 6.5}, {"skill": "walk", "score": 5.5}]
+    "skills": [{"skill": "stand", "score": 6.5}, {"skill": "walk", "score": 5.5}],
+    "per_character": {
+      "_comment": "Owner 2026-12-14: Grandma is PoBoxUnreal's single character; she must learn to balance, then box.",
+      "grandma": {
+        "app": "PoBoxUnreal",
+        "why": "the boxer: balance first, then box",
+        "skills": [{"skill": "stand", "score": 7.5}, {"skill": "hold_centre", "score": 7.0}, {"skill": "box", "score": 6.5}]
+      }
+    }
   },
   "cycle_minutes": 15,
   "creature": "unitree_r1_a5",
@@ -37,6 +45,8 @@
     {
       "id": "mesh-box-boxer-a",
       "kind": "asset",
+      "status": "done",
+      "answer": "Grandma is PoBoxUnreal's single character (owner 2026-12-14).",
       "title": "Human skinned mesh: boxer 1 (red corner)",
       "detail": "PoBoxUnreal shows both robots as the stock UE5 Mannequin. A human boxer mesh makes the red corner a character.",
       "app": "PoBoxUnreal",
@@ -45,6 +55,8 @@
     {
       "id": "mesh-box-boxer-b",
       "kind": "asset",
+      "status": "done",
+      "answer": "Grandma is PoBoxUnreal's single character (owner 2026-12-14).",
       "title": "Human skinned mesh: boxer 2 (blue corner)",
       "detail": "The second PoBoxUnreal boxer, so the two corners look different.",
       "app": "PoBoxUnreal",

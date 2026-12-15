@@ -633,17 +633,35 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
     for cid, ch in state.data.get("characters", {}).items():
         if ch.get("status") != "imported":
             continue
-        for k, sk in enumerate((charter.get("characters") or {}).get("skills", [])):
+        chars = charter.get("characters") or {}
+        own = (chars.get("per_character") or {}).get(cid) or {}
+        plan = own.get("skills") or chars.get("skills", [])
+        for k, sk in enumerate(plan):
             skill = sk["skill"]
             b = behaviours.get(behaviour_key(cid, skill)) or {}
             best = b.get("best") or {}
             if bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal"):
                 continue
-            before = charter["characters"]["skills"][k - 1]["skill"] if k else None
+            before = plan[k - 1]["skill"] if k else None
             done_before = before is None or (last_result(state, cid, before) or {}).get("verdict") == "promote"
-            add(f"character:{cid}-{skill}", "character", f"{cid.replace('_', ' ').title()}: {skill}", cid, skill,
-                sk.get("score", 5), b.get("id"), f"a new character from {ch['file']}",
-                None if done_before else f"waits until its {before} brain passes")  # fmt: skip
+            why = (
+                f"{own['app']}: {own['why']}"
+                if own.get("app") and own.get("why")
+                else f"a new character from {ch['file']}"
+            )
+            blocked = (f"skill '{skill}' needs new code first" if skill not in known_skills else
+                       None if done_before else f"waits until its {before} brain passes")  # fmt: skip
+            add(
+                f"character:{cid}-{skill}",
+                "character",
+                f"{cid.replace('_', ' ').title()}: {skill}",
+                cid,
+                skill,
+                sk.get("score", 5),
+                b.get("id"),
+                why,
+                blocked,
+            )
 
     order = owner_order()
     rank = {item_id: i + 1 for i, item_id in enumerate(order)}
