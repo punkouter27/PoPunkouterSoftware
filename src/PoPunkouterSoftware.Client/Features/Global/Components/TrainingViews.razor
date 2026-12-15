@@ -1,0 +1,19 @@
+@namespace PoPunkouterSoftware.Client
+
+@* The two views of the Training tab. Each keeps its own address (/global/factory, /global/history). *@
+<nav class="global-actions global-subviews training-views" aria-label="Training views">
+    @foreach (var (path, label) in Views)
+    {
+        var on = path == Current;
+        <a class="global-chip @(on ? "is-on" : null)" href="@path" aria-current="@(on ? "page" : null)">@label</a>
+    }
+</nav>
+
+@code {
+    public const string NowPath = "/global/factory";
+    public const string HistoryPath = "/global/history";
+
+    private static readonly (string Path, string Label)[] Views = [(NowPath, "Now"), (HistoryPath, "History")];
+
+    [Parameter, EditorRequired] public string Current { get; set; } = NowPath;
+}

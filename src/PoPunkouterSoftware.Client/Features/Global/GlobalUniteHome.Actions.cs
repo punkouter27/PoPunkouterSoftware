@@ -101,8 +101,11 @@ public partial class GlobalUniteHome
         }
     }
 
-    private async Task OpenAddModelDrawerAsync()
+    private Task OpenAddModelDrawerAsync() => OpenAddModelDrawerAsync(upload: false, text: null, request: null);
+
+    private async Task OpenAddModelDrawerAsync(bool upload, string? text, string? request)
     {
+        (_addUpload, _addText, _addRequest) = (upload, text, request);
         _drawerMode = DrawerMode.AddModel;
         _drawerTitle = "Add a model";
         _drawerKey++;
@@ -110,12 +113,16 @@ public partial class GlobalUniteHome
             await _drawer.OpenAsync();
     }
 
-    private async Task OpenAddBehaviourDrawerAsync(string modelId)
+    private Task OpenAddBehaviourDrawerAsync(string modelId) => OpenAddBehaviourDrawerAsync(modelId, title: null, learn: null);
+
+    private async Task OpenAddBehaviourDrawerAsync(string modelId, string? title, string? learn)
     {
         _editingBehaviour = null;
         _editForm = new UniteBehaviourEditRequest
         {
             Creature = modelId,
+            Title = GlobalFormat.Shorten(title, UniteBehaviourEditRequestValidator.MaxTitle),
+            Requirements = GlobalFormat.Shorten(learn, UniteBehaviourEditRequestValidator.MaxRequirements),
             Skill = "",
             Importance = 5,
         };
@@ -258,59 +265,6 @@ public partial class GlobalUniteHome
     {
         Api.InvalidateGlobal();
         await LoadAsync();
-    }
-
-    private void PromptDeleteBrain(UniteInventoryItemDto brain)
-    {
-        _confirmDeleteAllOrphans = false;
-        _unlinkedProblem = null;
-        _confirmDeleteBrain = brain;
-    }
-
-    private void PromptDeleteAllOrphans()
-    {
-        _unlinkedOpen = true;
-        _confirmDeleteBrain = null;
-        _unlinkedProblem = null;
-        _confirmDeleteAllOrphans = true;
-    }
-
-    private async Task DeleteUnlinkedBrainAsync(UniteInventoryItemDto brain)
-    {
-        var key = !string.IsNullOrWhiteSpace(brain.PolicySha256) ? brain.PolicySha256 : brain.Name;
-        await RunUnlinkedDeleteAsync(() => Api.DeletePublishedBrainAsync(key), $"Deleted brain {brain.Name}");
-    }
-
-    private async Task DeleteAllOrphanBrainsAsync() =>
-        await RunUnlinkedDeleteAsync(() => Api.DeleteOrphanBrainsAsync(), "Deleted brains without a local model");
-
-    private async Task RunUnlinkedDeleteAsync(Func<Task<(TrainingDeleteResultDto? Result, string? Problem)>> delete, string lead)
-    {
-        _deleting = true;
-        StatusMessage = null;
-        _unlinkedProblem = null;
-        try
-        {
-            var (result, problem) = await delete();
-            if (problem is not null)
-            {
-                _unlinkedProblem = problem;
-                return;
-            }
-            _confirmDeleteBrain = null;
-            _confirmDeleteAllOrphans = false;
-            Api.InvalidateGlobal();
-            await LoadAsync();
-            StatusMessage = TrainingDeleteText.Describe(result, lead);
-        }
-        catch (Exception ex)
-        {
-            _unlinkedProblem = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _deleting = false;
-        }
     }
 
     /// <summary>The brains a model pack copies, from the whole inventory so a search or filter on the page never leaves one out.</summary>

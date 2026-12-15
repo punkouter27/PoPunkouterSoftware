@@ -1,0 +1,73 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* Training · Now, under Up next: things the factory cannot start until they are added on Home. Two sources, one list: the
+   factory's own proposals that are not in Up next (GlobalFactory picks them, so no item shows twice), and the most urgent
+   unfinished rows of the hand-kept list of game behaviours per app (App_Data/global/config/behaviors.json via
+   /api/global/rl). Home opens its form filled in. A failed load of the second source only leaves its rows out. *@
+@if (Rows is { Count: > 0 } rows)
+{
+    <section class="suggestions" aria-labelledby="suggestions-title">
+        <h2 id="suggestions-title">Suggestions <span class="app-note">(@rows.Count)</span></h2>
+        <p class="app-note">Not in the queue. Add one on Home first.</p>
+        <ul aria-label="Suggested models and behaviours, best first">
+            @foreach (var row in rows)
+            {
+                <li>
+                    <div class="suggestions__text">
+                        <strong>@row.Title</strong>
+                        @if (row.App is { Length: > 0 } app)
+                        {
+                            <span class="app-note">@app</span>
+                        }
+                        @if (row.Why is { Length: > 0 } why)
+                        {
+                            <div class="app-note">@GlobalFormat.Shorten(why, 180)</div>
+                        }
+                    </div>
+                    <a class="po-link-btn small" href="@row.Href" aria-label="@($"{row.Action}: {row.Title}")">@row.Action ›</a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private const int FromApps = 5;
+    private const int GoodEnough = 90;
+    private const string AudiencePrefix = "audience:";
+
+    [Parameter] public IReadOnlyList<FactoryProposalDto> Proposals { get; set; } = [];
+
+    private sealed record Row(string Title, string? App, string? Why, string Action, string Href);
+
+    private GlobalRlDto? _rl;
+
+    private List<Row> Rows =>
+    [
+        .. Proposals.Select(FromFactory),
+        .. (_rl?.TrainNext ?? []).Where(b => b.Quality < GoodEnough).Take(FromApps).Select(FromApp),
+    ];
+
+    /// <summary>An audience member has no body yet, so it starts as a model; the rest are behaviours for the R1.</summary>
+    private static Row FromFactory(FactoryProposalDto p) => p.Skill?.StartsWith(AudiencePrefix, StringComparison.Ordinal) == true
+        ? new(p.Title!, null, p.Why, "Add model", UniteStepper.AddModelHref(p.Title!.Replace("Audience: ", "", StringComparison.Ordinal)))
+        : new(p.Title!, null, p.Why, "Add as behaviour", UniteStepper.AddBehaviourHref(p.Title!, p.Why));
+
+    private static Row FromApp(GlobalBehaviourDto b) =>
+        new(b.Behaviour, b.Repo, b.NextAction, "Add as behaviour", UniteStepper.AddBehaviourHref(b.Behaviour, b.NextAction));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _rl = await Api.GetGlobalRlAsync(cts.Token);
+        }
+        catch (Exception)
+        {
+            _rl = null; // extra: the panel works without it
+        }
+    }
+}

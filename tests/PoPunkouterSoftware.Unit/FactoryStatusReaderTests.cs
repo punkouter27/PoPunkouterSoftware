@@ -52,9 +52,7 @@ public sealed class FactoryStatusReaderTests
         (ask.Kind, ask.App, ask.IsOpen).Should().Be(("asset", "PoOlympicUnreal", true));
         FactoryStatusReader.Parse("""{"requests":[{"id":"d","kind":"decision","status":"done","answer":"yes","characters":["grandma"]}]}""").Requests.Single()
             .Should().Match<FactoryRequestDto>(r => r.Answer == "yes" && r.Characters.Count == 1 && r.Characters[0] == "grandma" && !r.IsOpen);
-        ask.Accept.Should().Contain(".glb");
         ask.Spec.Should().Contain("UE5");
-        ask.Submitted.Should().ContainSingle().Which.File.Should().Be("Grandma_draft.fbx");
         ask.Blocks.Should().Equal("unitree_r1_a5_sprint");
 
         var bad = FactoryStatusReader.Parse("{ not json");

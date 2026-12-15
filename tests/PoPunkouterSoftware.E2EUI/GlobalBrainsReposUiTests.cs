@@ -3,7 +3,8 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// The Brains "By repo" and "Deployed packages" views, reached through the legacy /global/rl redirect.
+/// The Brains "Apps" view, reached through the legacy /global/rl redirect and the older ?view= links, and the triage list
+/// that moved from it to Training.
 /// </summary>
 public class GlobalBrainsReposUiTests : IAsyncLifetime
 {
@@ -56,40 +57,51 @@ public class GlobalBrainsReposUiTests : IAsyncLifetime
         return page;
     }
 
-    private async Task ByRepo_And_LegacyRedirects_WorkWithoutIframes()
+    private async Task Apps_And_LegacyLinks_WorkWithoutIframes()
     {
         var page = await NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/global/rl", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/brains\?view=repos$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/brains\?view=apps$"), new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Brains per repo", Exact = true }))
             .ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("iframe.global-report")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".rl-repos a[href='/global/brains?view=store']").First).ToBeVisibleAsync();
 
-        await page.Locator("nav.brains-views a", new() { HasText = "Deployed packages" }).ClickAsync();
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("view=deployed"));
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Deployed packages", Exact = true })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Adoption by repo", Exact = true })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+
+        // Older addresses still open the part they named, scrolled into view.
+        foreach (var (old, heading) in new[] { ("/global/brains?view=deployed", "Deployed packages"), ("/global/contract#adoption", "Adoption by repo") })
+        {
+            await page.GotoAsync("about:blank");
+            await page.GotoAsync($"{BaseUrl}{old}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = heading, Exact = true })).ToBeInViewportAsync(new() { Timeout = 40_000 });
+            await Assertions.Expect(page.Locator("nav.brains-views a.is-on")).ToHaveTextAsync("Apps");
+        }
     }
 
-    private async Task ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll(string label, int width, int height, bool isMobile)
+    private async Task Training_LinksToHome_ToAddThings(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
-        await page.GotoAsync($"{BaseUrl}/global/brains?view=repos", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GotoAsync($"{BaseUrl}/global/factory", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Brains", new() { Timeout = 40_000 });
-        var next = page.Locator("details.train-next");
-        await Assertions.Expect(next).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await next.Locator("summary").ClickAsync();
-        await Assertions.Expect(next.Locator(".rl-next-item").First).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Training", new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".factory-head, .app-empty-state").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".suggestions li a:not([href^='/global/home?add='])")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("input[type=file]")).ToHaveCountAsync(0);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
-        overflow.Should().BeLessThanOrEqualTo(1, $"By repo must not scroll sideways at {label}");
+        overflow.Should().BeLessThanOrEqualTo(1, $"Training must not scroll sideways at {label}");
+
+        // Everything new is added on Home: a link opens its form, filled in, and is used up so a reload stays closed.
+        await page.GotoAsync($"{BaseUrl}/global/home?add=behaviour&title=Walk%20backwards&text=Walk%20backwards%20slowly", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator("input[name=bf-title]")).ToHaveValueAsync("Walk backwards", new() { Timeout = 40_000 });
+        await Assertions.Expect(page).Not.ToHaveURLAsync(new System.Text.RegularExpressions.Regex("add="));
     }
 
     [LiveAppFact]
     public async Task GlobalBrainsReposUiTests_Group01()
     {
-        await Step.RunAsync("ByRepo_And_LegacyRedirects_WorkWithoutIframes", () => ByRepo_And_LegacyRedirects_WorkWithoutIframes());
-        await Step.RunAsync("ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll", () => ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll("desktop", 1440, 1000, false));
-        await Step.RunAsync("ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll", () => ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll("mobile", 390, 844, true));
+        await Step.RunAsync("Apps_And_LegacyLinks_WorkWithoutIframes", () => Apps_And_LegacyLinks_WorkWithoutIframes());
+        await Step.RunAsync("Training_LinksToHome_ToAddThings", () => Training_LinksToHome_ToAddThings("desktop", 1440, 1000, false));
+        await Step.RunAsync("Training_LinksToHome_ToAddThings", () => Training_LinksToHome_ToAddThings("mobile", 390, 844, true));
     }
 }

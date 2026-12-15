@@ -10,7 +10,7 @@ public partial class GlobalUniteHome
 {
     private enum DrawerMode { None, AddModel, EditBehaviour }
 
-    private sealed record NextStep(string Label, string Icon, ButtonStyle Style, string Tab);
+    internal sealed record NextStep(string Label, string Icon, ButtonStyle Style, string Tab);
 
     private sealed record ModelGroup(UniteInventoryItemDto Model, List<UniteInventoryItemDto> Children,
         int BehaviourCount, int RunCount, int BrainCount, IReadOnlyDictionary<string, int> RunsByBehaviour);
@@ -34,6 +34,19 @@ public partial class GlobalUniteHome
     [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
     [SupplyParameterFromQuery(Name = "corner")] public string? CornerQuery { get; set; }
+
+    /// <summary>An item that has no behaviour (a brain without a local model, an orphan run): see <see cref="ItemHref"/>.</summary>
+    [SupplyParameterFromQuery(Name = "item")] public string? ItemQuery { get; set; }
+
+    // "Add" links from Training (UniteStepper.AddMeshHref and the others): open the form, filled in, once.
+    [SupplyParameterFromQuery(Name = "add")] public string? AddQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "request")] public string? RequestQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "title")] public string? TitleQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "text")] public string? TextQuery { get; set; }
+    private bool _addOpened;
+    private bool _addUpload;
+    private string? _addText;
+    private string? _addRequest;
 
     private GlobalHostCapabilitiesDto? _host;
     private UniteInventoryDto? _data;
@@ -89,10 +102,6 @@ public partial class GlobalUniteHome
     private bool _packBusy;
     private string? _packProgress;
     private (string ModelId, bool Ok, string Summary, string Details)? _packResult;
-    private UniteInventoryItemDto? _confirmDeleteBrain;
-    private bool _confirmDeleteAllOrphans;
-    private bool _unlinkedOpen;
-    private string? _unlinkedProblem;
     private bool _deleting;
     private string? _statusMessage;
     private CancellationTokenSource? _statusTimer;
@@ -112,15 +121,11 @@ public partial class GlobalUniteHome
 
     private bool CanImport => _host is { CanImportModels: true };
     private bool CanDeleteModels => _host is { CanDeleteModels: true };
-    private bool CanDeleteBrains => CanDeleteModels || (_host is { CanDeleteCloudModels: true });
     private bool CanPublish => _host is { CanPublish: true };
     private bool CanExport => _host is { CanExportToRepos: true };
     private bool CanTrainLaptop => _host is { CanTrainLaptop: true };
     private string DefaultQuickTarget => UniteTrainingDefaults.Target(CanTrainLaptop, _host is { IsArm64: true });
     private TargetChoice[] AvailableQuickTargets => CanTrainLaptop ? QuickTargets : [QuickTargets[1]];
-
-    private List<UniteInventoryItemDto> DeletableUnlinkedBrains =>
-        _unlinked.Where(i => i.Category == UniteInventoryCategories.Brain && i.DeployedTo.Count == 0).ToList();
 
     private List<UniteInventoryItemDto> RunningRuns =>
         _data?.Items.Where(i => i.Category == UniteInventoryCategories.Training && i.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
@@ -198,6 +203,30 @@ public partial class GlobalUniteHome
 
     protected override void OnParametersSet() => ApplyQuery();
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Waits for the inventory and, for a model, for what this host can do.
+        if (_addOpened || string.IsNullOrWhiteSpace(AddQuery) || _data is null || _drawer is null)
+            return;
+        if (AddQuery == UniteStepper.AddBehaviour)
+        {
+            _addOpened = true;
+            await OpenAddBehaviourDrawerAsync(GlobalBrainStore.DefaultCreature, TitleQuery, TextQuery);
+        }
+        else if (_host is { } host)
+        {
+            _addOpened = true;
+            if (host.CanImportModels)
+                await OpenAddModelDrawerAsync(AddQuery == UniteStepper.AddMesh, TextQuery, RequestQuery);
+            else
+                _deleteProblem = host.ImportUnavailableReason ?? "Models cannot be added on this host.";
+        }
+        if (!_addOpened)
+            return;
+        SyncUrl();
+        StateHasChanged();
+    }
+
     private void OnAutopilotChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OnAutopilotInventoryChanged() => _ = InvokeAsync(async () =>
@@ -230,8 +259,13 @@ public partial class GlobalUniteHome
 
     private void ApplyQuery()
     {
-        if (_data is null || string.IsNullOrWhiteSpace(BehaviourQuery))
+        if (_data is null)
             return;
+        if (string.IsNullOrWhiteSpace(BehaviourQuery))
+        {
+            ApplyItemQuery(_data);
+            return;
+        }
         if ((_selectedItem is { } open && string.Equals(open.BehaviourId, BehaviourQuery, StringComparison.Ordinal))
             || (_watchItem is { } watching && string.Equals(watching.BehaviourId, BehaviourQuery, StringComparison.Ordinal)))
             return;
@@ -252,6 +286,19 @@ public partial class GlobalUniteHome
         _selectedCorner = corner;
     }
 
+    private void ApplyItemQuery(UniteInventoryDto data)
+    {
+        if (string.IsNullOrWhiteSpace(ItemQuery) || ((_watchItem ?? _selectedItem) is { } open && ItemKey(open) == ItemQuery))
+            return;
+        if (data.Items.FirstOrDefault(i => ItemKey(i) == ItemQuery) is { } row)
+            SelectItem(row, UniteStages.IsKnown(TabQuery) ? TabQuery! : NextStepFor(row).Tab);
+    }
+
+    private static string ItemKey(UniteInventoryItemDto item) => $"{item.Category}:{item.Id}";
+
+    /// <summary>The address that opens an item here at a stage; Brains uses it for items without a local model.</summary>
+    internal static string ItemHref(UniteInventoryItemDto item, string tab) => UniteStepper.ItemHref(item.Category, item.Id, tab);
+
     private void SyncUrl()
     {
         var sel = _watchItem ?? _selectedItem;
@@ -261,8 +308,14 @@ public partial class GlobalUniteHome
         {
             ["model"] = sel is { ModelId.Length: > 0 } ? sel.ModelId : null,
             ["behaviour"] = sel is { BehaviourId.Length: > 0 } ? sel.BehaviourId : null,
+            ["item"] = sel is { BehaviourId.Length: 0, Category: not (UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject) } ? ItemKey(sel) : null,
             ["tab"] = sel is null ? null : tab,
             ["corner"] = sel is null || string.IsNullOrWhiteSpace(corner) ? null : corner,
+            // An "add" link is used up once its form is open: a reload must not open it again.
+            ["add"] = null,
+            ["request"] = null,
+            ["title"] = null,
+            ["text"] = null,
         });
         if (string.Equals(url, _syncedUrl ?? Nav.Uri, StringComparison.Ordinal))
             return;
@@ -400,7 +453,6 @@ public partial class GlobalUniteHome
         var modelItems = _data.Items
             .Where(i => i.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject)
             .ToList();
-        var modelIds = modelItems.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
         var childItems = _data.Items
             .Where(i => i.Category is not (UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject))
             .ToList();
@@ -445,8 +497,7 @@ public partial class GlobalUniteHome
         }
 
         _groups = groups;
-        _unlinked = childItems
-            .Where(c => string.IsNullOrWhiteSpace(c.ModelId) || !modelIds.Contains(c.ModelId))
+        _unlinked = UniteHomeTree.Unlinked(_data.Items)
             .Where(c => MatchesSearch(c) && MatchesFilter(c))
             .ToList();
 
@@ -562,6 +613,12 @@ public partial class GlobalUniteHome
         return true;
     }
 
+    private void OpenRunLive(TrainingNowRow row)
+    {
+        if (RunningRuns.FirstOrDefault(r => r.Id == row.Key) is { } run)
+            SelectItem(run, UniteStages.Train);
+    }
+
     private void OpenAutopilotBehaviour(string behaviourId) => OpenBehaviour(behaviourId, UniteStages.Train);
 
     private void WatchAutopilotFailure(string? condition) => OpenBehaviour(Autopilot.BehaviourId, UniteStages.Test, condition);
@@ -603,7 +660,7 @@ public partial class GlobalUniteHome
 
     private static string Noun(int n, string singular) => n == 1 ? singular : singular + "s";
 
-    private static string Plural(int n, string singular) => $"{n} {Noun(n, singular)}";
+    internal static string Plural(int n, string singular) => $"{n} {Noun(n, singular)}";
 
     private static string ChildSummary(IEnumerable<UniteInventoryItemDto> children, string empty)
     {
@@ -633,9 +690,7 @@ public partial class GlobalUniteHome
         return string.Join(" · ", parts);
     }
 
-    private static string ItemLine(UniteInventoryItemDto item) => UniteHomeTree.ItemLine(item, isNestedRun: false);
-
-    private static NextStep NextStepFor(UniteInventoryItemDto item)
+    internal static NextStep NextStepFor(UniteInventoryItemDto item)
     {
         if (item.Category == UniteInventoryCategories.Behaviour)
         {
@@ -663,7 +718,7 @@ public partial class GlobalUniteHome
         && !string.IsNullOrWhiteSpace(item.BehaviourId)
         && group.Children.Any(c => c.Category == UniteInventoryCategories.Behaviour && c.BehaviourId == item.BehaviourId);
 
-    private static string ShortCat(string cat) => cat switch
+    internal static string ShortCat(string cat) => cat switch
     {
         UniteInventoryCategories.Behaviour => "Behaviour",
         UniteInventoryCategories.Training => "Run",
@@ -671,7 +726,7 @@ public partial class GlobalUniteHome
         _ => UniteInventoryCategories.Label(cat),
     };
 
-    private static StatusTone ParseTone(string tone) => tone switch
+    internal static StatusTone ParseTone(string tone) => tone switch
     {
         "good" => StatusTone.Good,
         "info" => StatusTone.Info,

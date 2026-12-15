@@ -18,13 +18,11 @@ public static class FactoryControls
 
     private static string Dir(string repoRoot) => Path.Combine(repoRoot, "scripts", "global", ".local", "unite_factory");
 
-    private static string PathIn(string repoRoot) => Path.Combine(Dir(repoRoot), FileName);
-
     public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers);
 
     public static Snapshot Read(string repoRoot)
     {
-        var node = Load(repoRoot);
+        var node = Load(repoRoot, FileName);
         var answers = new Dictionary<string, string>(StringComparer.Ordinal);
         if (node["answers"] is JsonObject all)
         {
@@ -40,19 +38,19 @@ public static class FactoryControls
 
     public static void SetPaused(string repoRoot, bool paused, DateTimeOffset now)
     {
-        var node = Load(repoRoot);
+        var node = Load(repoRoot, FileName);
         node["paused"] = paused;
         node["paused_at"] = Stamp(now);
-        Save(repoRoot, node);
+        Save(repoRoot, FileName, node);
     }
 
     public static void SetAnswer(string repoRoot, string requestId, string answer, DateTimeOffset now)
     {
-        var node = Load(repoRoot);
+        var node = Load(repoRoot, FileName);
         var all = node["answers"] as JsonObject ?? [];
         all[requestId] = new JsonObject { ["text"] = answer, ["at"] = Stamp(now) };
         node["answers"] = all;
-        Save(repoRoot, node);
+        Save(repoRoot, FileName, node);
     }
 
     /// <summary>True while a factory cycle holds its lock (the factory drops a lock older than 3 hours).</summary>
@@ -83,11 +81,12 @@ public static class FactoryControls
 
     private static string Stamp(DateTimeOffset now) => now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
-    private static JsonObject Load(string repoRoot)
+    /// <summary>One of the site's own files in the factory's folder (also characters.json); empty when missing or unreadable.</summary>
+    internal static JsonObject Load(string repoRoot, string fileName)
     {
         try
         {
-            var path = PathIn(repoRoot);
+            var path = Path.Combine(Dir(repoRoot), fileName);
             return File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject o ? o : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -97,9 +96,9 @@ public static class FactoryControls
     }
 
     /// <summary>Atomic: a temp file, then replace.</summary>
-    private static void Save(string repoRoot, JsonObject node)
+    internal static void Save(string repoRoot, string fileName, JsonObject node)
     {
-        var path = PathIn(repoRoot);
+        var path = Path.Combine(Dir(repoRoot), fileName);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllText(temp, node.ToJsonString(Indented));

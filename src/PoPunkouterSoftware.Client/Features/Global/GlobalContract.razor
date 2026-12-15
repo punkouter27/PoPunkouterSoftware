@@ -5,10 +5,11 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 
-@* UNITE reference: the contract and, below it, Adoption by repo and the UNITE documents (UniteAdoptionSection; the
-   separate /global/unite page now redirects to #adoption). UNITE Contract (owner, 2026-12-01): the contract version (RULES.md R46: MAJOR.MINOR, majors are not compatible)
+@* UNITE reference: the contract, linked from Brains as "UNITE rules" (it has no tab of its own). Adoption by repo moved to
+   Brains · Apps; /global/contract#adoption still leads there. UNITE Contract (owner, 2026-12-01): the contract version (RULES.md R46: MAJOR.MINOR, majors are not compatible)
    and every rule a model (creature) and its training must follow to be UNITE compatible, i.e. RULES.md section 4
    split into its subsections by UniteRules.Parse. The data is the crawled unite.json (version from
    CONTRACT_MAJOR / CONTRACT_MINOR in docs/unite/tools/pocontract_lib.py, rules from docs/unite/RULES.md), so the page
@@ -17,7 +18,7 @@
     <Header>
         <div>
             <h1>UNITE reference</h1>
-            <p class="app-note">The rules that let one brain run in every UNITE app and on the real R1 · <a href="/global/contract#adoption">adoption by repo</a></p>
+            <p class="app-note">The rules that let one brain run in every UNITE app and on the real R1 · <a href="@AdoptionHref">adoption by repo</a></p>
         </div>
         @if (_unite is not null)
         {
@@ -110,8 +111,6 @@
                 </article>
             </details>
         }
-
-        <UniteAdoptionSection Unite="_unite" />
     }
     </ChildContent>
 </GlobalPageShell>
@@ -169,7 +168,17 @@
     private static string RangeText(UniteRules.Group group) =>
         group.Rules.Count == 1 ? group.Rules[0].Id : $"{group.Rules[0].Id}–{group.Rules[^1].Id}";
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private const string AdoptionHref = $"{Features.Global.GlobalBrains.BrainsPath}?view=apps#adoption";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (new Uri(Nav.Uri).Fragment == "#adoption")
+        {
+            Nav.NavigateTo(AdoptionHref, replace: true);
+            return;
+        }
+        await LoadAsync();
+    }
 
     /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()

@@ -1,10 +1,4 @@
-/* Factory (/global/factory): compact 2-column control surface. Every colour is a --po-* token. */
-
-.factory-title-row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--po-space-3);
-}
+/* Training · Now (/global/factory): compact 2-column control surface. Every colour is a --po-* token. */
 
 .factory-head {
     display: flex;
@@ -16,13 +10,6 @@
     border: 1px solid var(--po-border);
     border-radius: var(--po-radius-md);
     background: var(--po-surface-subtle, var(--po-surface));
-}
-
-.factory-active {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2);
 }
 
 .factory-note {
@@ -42,11 +29,6 @@
     display: inline-flex;
     gap: var(--po-space-2);
     margin-left: auto;
-}
-
-.factory-head ::deep .factory-bar {
-    width: 7rem;
-    min-width: 5rem;
 }
 
 .factory-grid {
@@ -134,10 +116,12 @@
     font-size: var(--po-text-xs, 0.8rem);
 }
 
-.factory-list__when {
-    min-width: 4.5rem;
-    color: var(--po-text-muted);
-    font-size: var(--po-text-xs, 0.8rem);
+.factory-last {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1) var(--po-space-2);
+    margin: 0;
 }
 
 .factory-list--muted {
@@ -162,43 +146,15 @@
     max-width: 28rem;
 }
 
-.factory-upload {
-    display: inline-flex;
-    align-items: center;
-    font-size: var(--po-text-xs, 0.8rem);
-}
-
 .factory-more {
     margin-top: var(--po-space-2);
     font-size: var(--po-text-sm);
 }
 
-.factory-more--inline {
-    margin: 0 0 var(--po-space-1);
-}
-
-.factory-more summary,
-.factory-drawer summary {
+.factory-more summary {
     cursor: pointer;
     color: var(--po-text-muted);
     font-size: var(--po-text-sm);
-}
-
-.factory-drawers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--po-space-2) var(--po-space-4);
-    margin-top: var(--po-space-3);
-    padding-top: var(--po-space-2);
-    border-top: 1px solid var(--po-border);
-}
-
-.factory-drawer {
-    flex: 0 1 auto;
-}
-
-.factory-drawer[open] {
-    flex: 1 1 100%;
 }
 
 .factory-add-form {

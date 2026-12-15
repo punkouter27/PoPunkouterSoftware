@@ -88,20 +88,26 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE Home", new() { Timeout = 40_000 });
 
-        // One flat UNITE navigation bar: Home, The Playground, Brains, History and Reference.
+        // One flat UNITE navigation bar: Home, The Playground, Brains and Training.
         var navLinks = page.Locator("nav.unite-nav a");
         await Assertions.Expect(navLinks.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Brains", "History", "Reference");
+        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Brains", "Training");
         await Assertions.Expect(navLinks.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "page");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
         await CaptureAsync(page, "global-step-home.png");
 
-        // Reference is the contract with adoption by repo and the documents under it.
-        await page.Locator("nav.unite-nav a", new() { HasText = "Reference" }).ClickAsync();
+        // Training has two views under one lit tab.
+        await page.Locator("nav.unite-nav a", new() { HasText = "Training" }).ClickAsync();
+        await page.Locator("nav.training-views a", new() { HasText = "History" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/history$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Training");
+
+        // The rules have no tab: Brains links to them and stays lit.
+        await page.Locator("nav.unite-nav a", new() { HasText = "Brains" }).ClickAsync();
+        await page.Locator("main a[href='/global/contract']").ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE reference", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Reference");
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Adoption by repo", Exact = true })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Brains");
 
         // Fleet has its own header link instead of the Unite bar.
         await page.Locator(".po-header a.po-header__link[href='/global/fleet']").ClickAsync();

@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
 using PoPunkouterSoftware.Shared;
 using Radzen;
 
@@ -73,8 +72,6 @@ public partial class GlobalFactory
         }
     }
 
-    private static string Dash(string? text) => string.IsNullOrWhiteSpace(text) ? "—" : text;
-
     private static string Usd(double? value) => value is { } v ? v.ToString("C2", Us) : "—";
 
     private static StatusTone? BudgetTone(double? used, double? cap) =>
@@ -116,25 +113,22 @@ public partial class GlobalFactory
         _ => StatusTone.Muted,
     };
 
-    private static StatusTone VerdictTone(string verdict) => verdict switch
-    {
-        "promote" => StatusTone.Good,
-        "retry" => StatusTone.Warn,
-        "give_up" => StatusTone.Bad,
-        _ => StatusTone.Muted,
-    };
-
-    private static string VerdictLabel(string verdict) => verdict switch
-    {
-        "promote" => "Use it",
-        "retry" => "Try again",
-        "give_up" => "Give up",
-        _ => verdict,
-    };
-
     private List<FactoryQueueDto> _order = [];
     private bool _dirty;
     private bool _saving;
+
+    /// <summary>The proposals nobody has added yet and the factory cannot start by itself, by their queue id: they show under
+    /// Suggestions and nowhere else. One it can start is in Up next.</summary>
+    private static Dictionary<string, FactoryProposalDto> Suggested(FactoryStatusDto data)
+    {
+        var blocked = data.Queue.Where(q => q.Status == "blocked" && q.Id is not null).Select(q => q.Id!).ToHashSet(StringComparer.Ordinal);
+        return data.Proposals
+            .Where(p => p.Status != "added" && p.Title is { Length: > 0 } && p.Skill is { Length: > 0 })
+            .Select(p => (Id: p.Skill!.Contains(':') ? p.Skill! : $"proposal:{p.Skill}", Proposal: p))
+            .Where(p => blocked.Contains(p.Id))
+            .DistinctBy(p => p.Id)
+            .ToDictionary(p => p.Id, p => p.Proposal, StringComparer.Ordinal);
+    }
 
     private static string NameOf(FactoryQueueDto q) => q.Title ?? q.Behaviour ?? q.Skill ?? q.Id ?? "item";
 
@@ -192,20 +186,6 @@ public partial class GlobalFactory
         }
     }
 
-    private static string ProposalLabel(string? status) => status switch
-    {
-        "added" => "On site",
-        "suggested" => "Suggested",
-        _ => Dash(status),
-    };
-
-    private static StatusTone ProposalTone(string? status) => status switch
-    {
-        "added" => StatusTone.Good,
-        "suggested" => StatusTone.Info,
-        _ => StatusTone.Muted,
-    };
-
     private static string QueueLabel(FactoryQueueDto q) => q.Status switch
     {
         "training" => "Training",
@@ -222,58 +202,13 @@ public partial class GlobalFactory
         _ => StatusTone.Muted,
     };
 
-    private string? _uploading;
-    private readonly Dictionary<string, List<FactoryFileDto>> _received = [];
-
-    /// <summary>The files the factory already has for a request: what status.json lists plus what this page just sent.</summary>
-    private List<FactoryFileDto> ReceivedFor(FactoryRequestDto r)
-    {
-        var all = r.Submitted.ToList();
-        if (r.Id is { } id && _received.TryGetValue(id, out var fresh))
-            all.AddRange(fresh.Where(f => all.All(a => a.File != f.File)));
-        return all;
-    }
-
-    private async Task UploadAsync(string id, InputFileChangeEventArgs e)
-    {
-        var files = e.GetMultipleFiles(20);
-        if (files.Count == 0)
-            return;
-        _uploading = id;
-        var streams = new List<(Stream, string)>();
-        try
-        {
-            foreach (var f in files)
-                streams.Add((f.OpenReadStream(FactoryUploads.MaxFileBytes), f.Name));
-            var (result, problem) = await Api.UploadFactoryFilesAsync(id, streams, _cts?.Token ?? default);
-            if (result is null)
-            {
-                Notifications.Notify(NotificationSeverity.Error, "Upload failed", problem ?? "The files could not be sent.", 8000);
-                return;
-            }
-            _received[id] = result.Files;
-            Notifications.Notify(NotificationSeverity.Success, "Files received",
-                $"{result.Saved.Count} file{(result.Saved.Count == 1 ? "" : "s")} saved. The factory will pick {(result.Saved.Count == 1 ? "it" : "them")} up on its next check.", 6000);
-        }
-        catch (Exception ex) when (ex is IOException or HttpRequestException or InvalidOperationException or OperationCanceledException)
-        {
-            Notifications.Notify(NotificationSeverity.Error, "Upload failed", ex.Message, 8000);
-        }
-        finally
-        {
-            foreach (var (s, _) in streams)
-                await s.DisposeAsync();
-            _uploading = null;
-        }
-    }
-
     private bool _acting;
     private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal);
 
     private sealed record KindOption(string Value, string Label);
     private static readonly KindOption[] RequestKinds =
     [
-        new("asset", "Mesh upload"),
+        new("asset", "Mesh needed"),
         new("decision", "Decision"),
     ];
 
@@ -282,10 +217,6 @@ public partial class GlobalFactory
     private string _newReqTitle = "";
     private string _newReqApp = "";
     private string _newReqDetail = "";
-
-    private bool _addingIdea;
-    private string _newIdeaTitle = "";
-    private string _newIdeaWhy = "";
 
     private async Task AddRequestAsync()
     {
@@ -301,22 +232,6 @@ public partial class GlobalFactory
         {
             _newReqTitle = _newReqApp = _newReqDetail = "";
             _addingRequest = false;
-        }
-    }
-
-    private async Task AddIdeaAsync()
-    {
-        var idea = new FactoryAddIdeaDto
-        {
-            Title = _newIdeaTitle.Trim(),
-            Why = _newIdeaWhy.Trim(),
-            Score = 6.5,
-        };
-        if (await ActAsync(ct => Api.AddFactoryIdeaAsync(idea, ct), "Idea added",
-                "Saved to PoPunkouterSoftware's factory charter; it enters the queue on the next check."))
-        {
-            _newIdeaTitle = _newIdeaWhy = "";
-            _addingIdea = false;
         }
     }
 
@@ -364,11 +279,35 @@ public partial class GlobalFactory
         }
     }
 
-    private static string Megabytes(long? bytes) => bytes is { } b ? (b / 1048576d).ToString("0.#", CultureInfo.InvariantCulture) + " MB" : "";
+    /// <summary>Opens the run on UNITE Home, whose inspector has the live view.</summary>
+    private void OpenLive(TrainingNowRow row) =>
+        Nav.NavigateTo($"{UniteStepper.Href(UniteStepper.HomePath, null, row.BehaviourId)}&tab={UniteStages.Train}");
+
+    private async Task StopRunAsync(TrainingNowRow row)
+    {
+        if (row.BehaviourId is not { Length: > 0 } behaviour)
+            return;
+        _acting = true;
+        try
+        {
+            var resp = await Api.StopBehaviourAsync(behaviour, _cts?.Token ?? default);
+            Notifications.Notify(resp.Ok ? NotificationSeverity.Success : NotificationSeverity.Error,
+                resp.Ok ? "Stopping" : "Could not stop the run", resp.Output, 8000);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "Could not stop the run", ex.Message, 8000);
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
 
     private static string KindLabel(string? kind) => kind switch
     {
-        "asset" => "Needs a file",
+        "asset" => "Needs a mesh",
         "decision" => "Needs a decision",
         "hardware" => "Needs hardware",
         "access" => "Needs access",
@@ -378,25 +317,11 @@ public partial class GlobalFactory
     /// <summary>A request's title without the repeated "Human skinned mesh:" lead-in.</summary>
     private static string ShortTitle(FactoryRequestDto r)
     {
-        var t = Dash(r.Title);
+        var t = FactoryText.Dash(r.Title);
         const string lead = "Human skinned mesh: ";
         if (t.StartsWith(lead, StringComparison.OrdinalIgnoreCase))
             t = t[lead.Length..];
         return t.Length > 0 ? char.ToUpperInvariant(t[0]) + t[1..] : t;
-    }
-
-    /// <summary>"stand on R1" rather than "unitree_r1_a5_stand".</summary>
-    private static string RunName(string? skill, string? creature, string? fallback)
-    {
-        if (skill is not { Length: > 0 })
-            return Dash(fallback);
-        var who = creature switch
-        {
-            null or "" => null,
-            _ when creature.StartsWith("unitree_r1", StringComparison.Ordinal) => "R1",
-            _ => creature.Replace('_', ' '),
-        };
-        return who is null ? skill.Replace('_', ' ') : $"{skill.Replace('_', ' ')} on {who}";
     }
 
     public void Dispose()

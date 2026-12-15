@@ -1,20 +1,15 @@
-using Microsoft.AspNetCore.Http.Features;
-using Microsoft.AspNetCore.Mvc;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// <c>GET /api/global/factory</c>: what the UNITE training factory is doing now and did recently (owner 2026-12-14), and
-/// <c>POST /api/global/factory/requests/{id}/files</c>: the owner's answer to an <c>asset</c> request. The site never edits status.json;
-/// the factory picks the files up on its next cycle.
+/// <c>GET /api/global/factory</c>: what the UNITE training factory is doing now and did recently (owner 2026-12-14), and the
+/// owner's order, pause, answers and requests. The site never edits status.json; the factory reads the owner's files on its
+/// next cycle. Meshes and behaviours are added on UNITE Home (<see cref="FactoryCharacters"/> hands a new model over).
 /// </summary>
 internal static class GlobalFactoryEndpoints
 {
-    /// <summary>One upload call may carry several files of up to <see cref="FactoryIntake.MaxFileBytes"/> each.</summary>
-    private const long RequestLimit = 4L * 1024 * 1024 * 1024;
-
     internal static WebApplication MapGlobalFactoryEndpoints(this WebApplication app)
     {
         // A missing or bad status file is an empty state (HasRun = false), never an error.
@@ -35,55 +30,6 @@ internal static class GlobalFactoryEndpoints
             .WithTags("Global")
             .WithName("GetGlobalFactory")
             .RequireAuthorization();
-
-        app.MapPost("/api/global/factory/requests/{id}/files", async (string id, HttpRequest request, LocalTrainingService local, CancellationToken ct) =>
-            {
-                if (!FactoryIntake.IsValidId(id))
-                    return Problem("That request id is not valid.", StatusCodes.Status400BadRequest);
-                if (local.RepoRoot is not { } root)
-                    return Problem("Files can only be submitted when the site runs on your PC.", StatusCodes.Status409Conflict);
-                var ask = FactoryStatusReader.ReadFile(root).Requests
-                    .FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal) && string.Equals(r.Kind, "asset", StringComparison.Ordinal));
-                if (ask is null)
-                    return Problem("No file request with that id is waiting.", StatusCodes.Status404NotFound);
-                if (!ask.IsOpen)
-                    return Problem("That file request is already done.", StatusCodes.Status409Conflict);
-                if (!request.HasFormContentType)
-                    return Problem("Send the files as multipart/form-data.", StatusCodes.Status400BadRequest);
-
-                var form = await request.ReadFormAsync(ct);
-                if (form.Files.Count == 0)
-                    return Problem("Choose at least one file.", StatusCodes.Status400BadRequest);
-
-                // Check every file first so a bad one saves nothing.
-                foreach (var file in form.Files)
-                {
-                    var name = FactoryIntake.SanitizeFileName(file.FileName);
-                    if (!FactoryIntake.IsAllowedExtension(name, ask.Accept))
-                        return Problem($"{name}: that file type is not accepted here. Use {string.Join(", ", ask.Accept.Count > 0 ? ask.Accept : FactoryIntake.DefaultAccept)}.", StatusCodes.Status400BadRequest);
-                    if (file.Length is 0 or > FactoryIntake.MaxFileBytes)
-                        return Problem($"{name}: files must be between 1 byte and {FactoryIntake.MaxFileBytes / (1024 * 1024)} MB.", StatusCodes.Status400BadRequest);
-                }
-
-                var dir = FactoryIntake.RequestDir(root, id);
-                var saved = new List<FactoryFileDto>();
-                foreach (var file in form.Files)
-                {
-                    await using var target = FactoryIntake.CreateUnique(dir, FactoryIntake.SanitizeFileName(file.FileName));
-                    await using var source = file.OpenReadStream();
-                    await source.CopyToAsync(target, ct);
-                    saved.Add(new FactoryFileDto { File = Path.GetFileName(target.Name), Size = target.Length, At = DateTimeOffset.UtcNow });
-                }
-
-                return Results.Ok(new FactoryUploadResultDto { Saved = saved, Files = FactoryIntake.List(dir) });
-            })
-            .WithTags("Global")
-            .WithName("UploadGlobalFactoryFiles")
-            .DisableAntiforgery()
-            .WithMetadata(new RequestSizeLimitAttribute(RequestLimit))
-            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = RequestLimit })
-            .RequireAuthorization()
-            .RequireSameOrigin();
 
         // The owner's order for the work list. Writes only priorities.json; the factory reads it on its next cycle.
         app.MapPost("/api/global/factory/priorities", (FactoryPrioritiesRequest body, LocalTrainingService local, TimeProvider clock) =>
@@ -117,7 +63,7 @@ internal static class GlobalFactoryEndpoints
 
         app.MapPost("/api/global/factory/requests/{id}/answer", (string id, FactoryAnswerRequest body, LocalTrainingService local, TimeProvider clock) =>
             {
-                if (!FactoryIntake.IsValidId(id))
+                if (!FactoryCharacters.IsValidRequestId(id))
                     return Problem("That request id is not valid.", StatusCodes.Status400BadRequest);
                 if (local.RepoRoot is not { } root)
                     return Problem("Answers can only be sent when the site runs on your PC.", StatusCodes.Status409Conflict);
@@ -128,7 +74,7 @@ internal static class GlobalFactoryEndpoints
                 if (ask is null)
                     return Problem("No request with that id.", StatusCodes.Status404NotFound);
                 if (string.Equals(ask.Kind, "asset", StringComparison.Ordinal))
-                    return Problem("That request needs a file: use its Choose Files button.", StatusCodes.Status400BadRequest);
+                    return Problem("That request needs a mesh: add it on UNITE Home (Add model).", StatusCodes.Status400BadRequest);
                 FactoryControls.SetAnswer(root, id, answer, clock.GetUtcNow());
                 return Results.Ok(FactoryStatusReader.ReadFile(root));
             })
@@ -138,7 +84,7 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Centralized requests & skill ideas live in scripts/global/unite_factory.json (PoPunkouterSoftware).
+        // Centralized requests live in scripts/global/unite_factory.json (PoPunkouterSoftware).
         app.MapPost("/api/global/factory/requests", (FactoryAddRequestDto body, LocalTrainingService local, TimeProvider clock) =>
             {
                 if (local.RepoRoot is not { } root)
@@ -150,21 +96,6 @@ internal static class GlobalFactoryEndpoints
             })
             .WithTags("Global")
             .WithName("AddGlobalFactoryRequest")
-            .RequireAuthorization()
-            .RequireSameOrigin()
-            .ProducesValidationProblem();
-
-        app.MapPost("/api/global/factory/ideas", (FactoryAddIdeaDto body, LocalTrainingService local) =>
-            {
-                if (local.RepoRoot is not { } root)
-                    return Problem("Ideas can only be added when the site runs on your PC.", StatusCodes.Status409Conflict);
-                var (_, errors) = FactoryCharter.AddProposal(root, body);
-                if (errors.Count > 0)
-                    return Results.ValidationProblem(errors);
-                return Results.Ok(FactoryStatusReader.ReadFile(root));
-            })
-            .WithTags("Global")
-            .WithName("AddGlobalFactoryIdea")
             .RequireAuthorization()
             .RequireSameOrigin()
             .ProducesValidationProblem();

@@ -246,6 +246,14 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--po-space-2);
+}
+
+/* The tabs with the host badge at the end of the same line; on a phone the badge takes the next line. */
+.global-topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2) var(--po-space-3);
     margin: 0 0 var(--po-space-3);
     padding-bottom: var(--po-space-2);
     border-bottom: 1px solid var(--po-border);
@@ -392,26 +400,28 @@ a.global-card h3 { color: var(--po-accent); }
 .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .brains-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 
-/* Host environment capabilities strip (Local PC vs Azure cloud mode) */
-.global-hostbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    padding: 6px 12px;
-    margin-bottom: var(--po-space-2);
+/* Host badge (Local PC vs Azure cloud mode): a disclosure at the end of the tab line; its text floats over the page. */
+.global-hostbar { position: relative; margin-left: auto; font-size: var(--po-text-xs); line-height: 1.4; }
+.global-hostbar > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; }
+.global-hostbar > summary::-webkit-details-marker { display: none; }
+.global-hostbar > summary::after { content: "▾"; color: var(--po-text-muted); }
+.global-hostbar[open] > summary::after { content: "▴"; }
+.global-hostbar__text { color: var(--po-text-muted); }
+.global-hostbar__body {
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    right: 0;
+    width: min(30rem, calc(100vw - 2rem));
+    padding: var(--po-space-2) var(--po-space-3);
     border: 1px solid var(--po-border);
-    border-left: 4px solid var(--po-info);
-    border-radius: var(--po-radius-sm);
+    border-radius: var(--po-radius);
     background: var(--po-surface);
-    font-size: var(--po-text-xs);
-    line-height: 1.4;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+    font-size: var(--po-text-sm);
 }
-.global-hostbar[data-env="local"] { border-left-color: var(--po-success); }
-/* On the PC it is just the "Local PC" badge: nothing is missing, so no box. */
-.global-hostbar[data-env="local"] { display: inline-flex; padding: 0; border: 0; background: none; }
-.global-hostbar[data-env="azure"] { border-left-color: var(--po-warning); }
-.global-hostbar__text { flex: 1 1 0; min-width: 0; }
+.global-hostbar__body p { margin: 0; }
+.global-hostbar__body p + p { margin-top: var(--po-space-2); }
 
 /* Grids that hide secondary columns on a phone say so, once, above the grid (never on wider screens). */
 .global-phone-hint { display: none; }

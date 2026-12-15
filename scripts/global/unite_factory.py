@@ -13,8 +13,8 @@ The charter is scripts/global/unite_factory.json (owner-edited). A cycle:
      (Scripts/accept_brain.ps1: the twin, then every bring-up stage through the robot's own loop and safety guard on the
      calibrated twin) and records the verdict next to the 10-condition cloud eval;
   3. adds up what the runs cost (SUMMARY seconds x the charter's hourly rate) against the day and month caps;
-  4. lists the owner's requests (charter "requests") with the files already dropped in docs/unite/intake/meshes/<id>/
-     (the site's /global/factory page uploads there);
+  4. lists the owner's requests (charter "requests") and takes over the models the owner added for them on UNITE Home
+     (characters.json: Home builds each mesh into a model, the one place to add one);
   5. reads the site's behaviours (what would train next), the charter's proposals, and every `every_days` scouts new
      robot models (listed only, never imported);
   6. writes scripts/global/.local/unite_factory/status.json (the site's /global/factory page) and appends to
@@ -40,7 +40,6 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -48,7 +47,6 @@ REPO = HERE.parents[1]  # PoPunkouterSoftware
 WORKSPACE = REPO.parent  # the sibling Po repos
 CHARTER = HERE / "unite_factory.json"
 STATE_DIR = HERE / ".local" / "unite_factory"
-INTAKE = REPO / "docs" / "unite" / "intake" / "meshes"
 CLOUD_RUNS = REPO / "docs" / "unite" / "cloud_runs"
 TASK_NAME = "PoPunkouterSoftware UNITE factory"
 RUN_ID = re.compile(r"^(?P<job>.+)_(?P<stamp>\d{8}_\d{6})$")
@@ -146,23 +144,6 @@ def run_cost(seconds: float, device: str, budget: dict) -> float:
     return round(max(0.0, seconds) / 3600.0 * rate, 4)
 
 
-def intake_files(request_id: str, root: Path = INTAKE) -> list[dict]:
-    """Files the owner has dropped for one request (the site uploads to docs/unite/intake/meshes/<id>/)."""
-    if not REQUEST_ID.match(request_id):
-        return []
-    folder = root / request_id
-    if not folder.is_dir():
-        return []
-    out = []
-    for p in sorted(folder.iterdir()):
-        if p.is_file() and not p.name.startswith("."):
-            st = p.stat()
-            out.append(
-                {"file": p.name, "size": st.st_size, "at": iso(dt.datetime.fromtimestamp(st.st_mtime, dt.timezone.utc))}
-            )
-    return out
-
-
 def verdict_of(
     corners_passed: int | None,
     corners_total: int | None,
@@ -190,7 +171,6 @@ class State:
         self.data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.is_file() else {}
         self.data.setdefault("runs", {})  # run_id -> {env, summary, result, seen_running}
         self.data.setdefault("launched", [])  # run ids the factory started
-        self.data.setdefault("requests_seen", {})  # request id -> file names already announced
         self.data.setdefault("answers_seen", {})  # request id -> last acknowledged owner answer
         self.data.setdefault("models_seen", [])
         self.data.setdefault("best_seeds", {})  # "creature__skill" -> [accepted_int, corners_passed]
@@ -538,146 +518,42 @@ def spend(state: State, charter: dict, training: list, now: dt.datetime | None =
             "gpu_usd_per_hour": b["gpu_usd_per_hour"]}  # fmt: skip
 
 
-DEFAULT_HEIGHT_M = 1.70  # owner 2026-12-14: the characters are all about 5 ft 7 in; used when a mesh's own
-# scale is implausible (AccuRig exports read 1.14 m) and its file name gives no height (e.g. _163cm)
-MESH_EXTS = (".fbx", ".glb")  # what unite_import.py reads; .zip archives are unpacked automatically
-DEFAULT_ACCEPT = [".fbx", ".glb", ".zip"]
-MAX_ZIP_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB uncompressed safety cap
-MAX_ZIP_FILES = 500
-NAME_NOISE = re.compile(
-    r"(?i)\b(non)?rigged\b|\baccurig\b|\bunreal\b|\bblender\b|\bmixamo\b|\bue5\b|\bcc\d?\b|\d{2,3}\s*cm\b"
-)
-
-
-def extract_mesh_zip(archive: Path) -> tuple[list[Path], str | None]:
-    """Safely extract a .zip upload into a sibling .unpacked_<stem>/ folder and return any .fbx/.glb meshes."""
-    dest = archive.parent / f".unpacked_{archive.stem}"
+def site_characters(path: Path | None = None) -> dict:
+    """The models the owner added on UNITE Home for the factory (the site writes them once they are built):
+    {model id: {"file", "request": request id or null, "train": bool, "at"}}."""
     try:
-        with zipfile.ZipFile(archive) as zf:
-            infos = [i for i in zf.infolist() if not i.is_dir()]
-            if len(infos) > MAX_ZIP_FILES:
-                return [], f"zip has {len(infos)} files (max {MAX_ZIP_FILES})"
-            total = sum(i.file_size for i in infos)
-            if total > MAX_ZIP_BYTES:
-                return [], f"zip unpacks to {total // (1024 * 1024)} MB (max {MAX_ZIP_BYTES // (1024 * 1024)} MB)"
-            dest.mkdir(parents=True, exist_ok=True)
-            root = dest.resolve()
-            meshes: list[Path] = []
-            for info in infos:
-                parts = Path(info.filename).parts
-                if not parts or any(p in ("..", "") or p.startswith("__MACOSX") for p in parts):
-                    continue
-                target = (root / Path(*parts)).resolve()
-                if root not in target.parents:
-                    return [], f"zip entry '{info.filename}' escapes the intake folder"
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(info) as src, target.open("wb") as out:
-                    shutil.copyfileobj(src, out)
-                if target.suffix.lower() in MESH_EXTS and not target.name.startswith("._"):
-                    meshes.append(target)
-    except (OSError, zipfile.BadZipFile) as e:
-        return [], f"could not unpack zip: {e}"
-    if not meshes:
-        return [], "zip contained no .fbx or .glb mesh"
-    return sorted(meshes), None
+        data = json.loads((path or CHARACTERS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    found = data.get("characters") if isinstance(data, dict) and isinstance(data.get("characters"), dict) else {}
+    return {c: v for c, v in found.items() if MODEL_ID.match(c) and isinstance(v, dict)}
 
 
-def character_id(request: dict, file_name: str, taken: set[str]) -> str:
-    """A new creature id for one submitted mesh: the request's character, else the file name without rig words."""
-    base = request.get("character") or NAME_NOISE.sub(" ", Path(file_name).stem.replace("_", " "))
-    cid = re.sub(r"[^a-z0-9]+", "_", base.lower()).strip("_")[:40] or "character"
-    if cid[0].isdigit():
-        cid = f"c_{cid}"
-    out, n = cid, 2
-    while out in taken:
-        out, n = f"{cid}_{n}", n + 1
-    return out
-
-
-def height_from_name(file_name: str) -> float | None:
-    m = re.search(r"(\d{3})\s*cm", file_name, re.IGNORECASE)
-    return int(m[1]) / 100.0 if m and 100 <= int(m[1]) <= 230 else None
-
-
-def import_mesh(path: Path, cid: str, charter: dict) -> tuple[bool, str]:
-    """docs/unite/tools/unite_import.py: the rigged mesh becomes creatures/<cid>/, a body of its own."""
-    tools = REPO / "docs" / "unite" / "tools"
-    py = tools / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    cmd = [str(py), "unite_import.py", str(path), "--id", cid, "--keep-textures", "--json"]
-    if path.suffix.lower() == ".fbx" and charter.get("blender"):
-        cmd += ["--blender", charter["blender"]]
-    if height_from_name(path.name):
-        cmd += ["--height-m", f"{height_from_name(path.name):g}"]
-    try:
-        p = subprocess.run(cmd, cwd=tools, capture_output=True, text=True, timeout=3600)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return False, f"{type(e).__name__}: {e}"
-    text = p.stdout.strip()
-    try:
-        res = json.loads(text[text.index("{") :])
-    except ValueError:
-        res = {}
-    odd = any("unusual humanoid height" in w for w in res.get("warnings", []))
-    if p.returncode == 0 and odd and not height_from_name(path.name) and "--force" not in cmd:
-        # the file's units look wrong (AccuRig exports read 1.14 m): import again at a typical adult height
-        cmd += ["--height-m", f"{DEFAULT_HEIGHT_M:g}", "--force"]
-        p = subprocess.run(cmd, cwd=tools, capture_output=True, text=True, timeout=3600)
-        text = p.stdout.strip()
-        try:
-            res = json.loads(text[text.index("{") :])
-        except ValueError:
-            res = {}
-        res["assumed"] = f"assumed {DEFAULT_HEIGHT_M:g} m tall (put e.g. _163cm in the file name to set it)"
-    if p.returncode == 0 and res.get("ok", True) and (CREATURES / cid).is_dir():
-        said = f"{res.get('height_m', '?')} m, {res.get('mass_kg', '?')} kg, {res.get('joints', '?')} joints"
-        return True, said + (f"; {res['assumed']}" if res.get("assumed") else "")
-    return False, str(res.get("error") or (p.stderr or text).strip()[-300:])
+def adopt_characters(state: State, charter: dict, added: dict, creatures: Path | None = None) -> None:
+    """Take over the models added on Home: the factory trains each one (unless told not to) and closes its request."""
+    chars = state.data.setdefault("characters", {})
+    apps = {r["id"]: r.get("app") for r in charter.get("requests", [])}
+    for cid, v in added.items():
+        old = chars.get(cid) or {}
+        if old.get("at") == v.get("at") or not ((creatures or CREATURES) / cid).is_dir():
+            continue
+        train = v.get("train") is True
+        chars[cid] = {"file": v.get("file") or cid, "request": v.get("request"), "app": apps.get(v.get("request")),
+                      "at": v.get("at"), "status": "imported", "train": train}  # fmt: skip
+        then = "its stand training is queued" if train else "not trained automatically, as you chose"
+        state.event("info", f"character '{cid}' was added on Home; {then}", None, None, True)
 
 
 def requests(state: State, charter: dict) -> list:
-    """The owner's requests with the files received; a rigged mesh (.fbx/.glb, or inside a .zip) is imported as a new
-    character (owner 2026-12-14: every submitted human is a unique character with its own body)."""
+    """The owner's requests: one for a mesh is met by a model made for it on UNITE Home, a question by an answer."""
     out = []
-    spec = charter.get("mesh_spec", "")
     chars = state.data.setdefault("characters", {})
     answers = owner_controls()["answers"]
     answers_seen = state.data.setdefault("answers_seen", {})
-
-    def do_import(r: dict, mesh_path: Path, source_label: str):
-        taken = {p.name for p in CREATURES.iterdir() if p.is_dir()} | set(chars)
-        cid = character_id(r, mesh_path.name, taken)
-        state.event("info", f"received {source_label} for '{r['title']}': importing it as character '{cid}'")
-        ok, msg = import_mesh(mesh_path, cid, charter)
-        chars[cid] = {"file": source_label, "request": r["id"], "app": r.get("app"), "at": iso(now_utc()),
-                      "status": "imported" if ok else "failed", "detail": msg}  # fmt: skip
-        state.event("info" if ok else "error", f"character '{cid}' " + (f"imported ({msg}); its stand training is "
-                    "queued" if ok else f"could not be imported: {msg}"), None, None, ok)  # fmt: skip
-
     for r in charter.get("requests", []):
-        files = intake_files(r["id"])
-        seen = set(state.data["requests_seen"].get(r["id"], []))
         status = r.get("status", "open")
-        for f in files:
-            if f["file"] in seen:
-                continue
-            seen.add(f["file"])
-            path = INTAKE / r["id"] / f["file"]
-            ext = path.suffix.lower()
-            if ext == ".zip":
-                meshes, err = extract_mesh_zip(path)
-                if err:
-                    state.event("error", f"received {f['file']} for '{r['title']}': {err}", None, None, False)
-                    continue
-                for mesh in meshes:
-                    do_import(r, mesh, f"{f['file']}:{mesh.name}")
-            elif ext in MESH_EXTS:
-                do_import(r, path, f["file"])
-            else:
-                msg = f"received {f['file']} for '{r['title']}': unsupported type (use .fbx, .glb or .zip)"
-                state.event("error", msg, None, None, False)
-        state.data["requests_seen"][r["id"]] = sorted(seen)
-        imported = [c for c, v in chars.items() if v["request"] == r["id"] and v["status"] == "imported"]
-        if imported and r.get("character"):  # a request for one named character is met once it is imported
+        imported = [c for c, v in chars.items() if v.get("request") == r["id"] and v.get("status") == "imported"]
+        if imported and not r.get("keep_open"):  # keep_open: the shared library takes any number of characters
             status = "done"
         answer = (answers.get(r["id"]) or {}).get("text") if isinstance(answers.get(r["id"]), dict) else None
         if answer:
@@ -687,8 +563,7 @@ def requests(state: State, charter: dict) -> list:
             if status == "open":  # answered on the website
                 r = {**r, "answer": answer}
                 status = "done"
-        out.append({**r, "status": status, "accept": r.get("accept", DEFAULT_ACCEPT),
-                    "spec": r.get("spec", spec), "submitted": files, "characters": imported,
+        out.append({**r, "status": status, "spec": r.get("spec", charter.get("mesh_spec", "")), "characters": imported,
                     "created_at": r.get("created_at", "2026-12-15T00:00:00Z")})  # fmt: skip
     return out
 
@@ -710,6 +585,8 @@ def proposals(charter: dict, behaviours: dict, creatures: Path = REPO / "docs" /
 
 PRIORITIES = STATE_DIR / "priorities.json"  # the owner's order, written by the site's /global/factory page
 CONTROLS = STATE_DIR / "controls.json"  # pause and answers, written by the same page
+CHARACTERS = STATE_DIR / "characters.json"  # models added on UNITE Home for the factory to train
+MODEL_ID = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 WORK_ID = re.compile(r"^[a-z]+:[a-z0-9_-]{1,64}$")
 CATALOG = REPO / "docs" / "unite" / "skills" / "catalog.json"
 CREATURES = REPO / "docs" / "unite" / "creatures"
@@ -865,7 +742,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             m.get("why", ""), blocked)  # fmt: skip
 
     for cid, ch in state.data.get("characters", {}).items():
-        if ch.get("status") != "imported":
+        if ch.get("status") != "imported" or ch.get("train") is False:
             continue
         chars = charter.get("characters") or {}
         own = (chars.get("per_character") or {}).get(cid) or {}
@@ -1225,7 +1102,8 @@ def _cycle(charter: dict) -> int:
         behaviours = site
     else:
         behaviours = state.data.get("behaviours_cache") or {}
-    # Process uploads & owner answers first so newly imported characters enter the queue and can launch this cycle.
+    # Models added on Home and owner answers first, so a new character enters the queue and can launch this cycle.
+    adopt_characters(state, charter, site_characters())
     reqs = requests(state, charter)
     training, finished, error, cloud = [], set(), None, None
     if charter.get("enabled", True):

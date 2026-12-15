@@ -7,17 +7,14 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Reads and atomically appends centralized owner requests and skill ideas in <c>scripts/global/unite_factory.json</c>
-/// from <c>/global/factory</c>, so all UNITE requests and training ideas live in <c>PoPunkouterSoftware</c>.
+/// Reads and atomically appends the owner's requests in <c>scripts/global/unite_factory.json</c>
+/// from <c>/global/factory</c>, so every UNITE request lives in <c>PoPunkouterSoftware</c>. New things to train are behaviours, added on UNITE Home.
 /// </summary>
 public static partial class FactoryCharter
 {
     public const string RelativePath = "scripts/global/unite_factory.json";
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
-
-    [GeneratedRegex("^[a-z][a-z0-9_]{0,47}$")]
-    private static partial Regex SkillPattern();
 
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NonSlug();
@@ -83,47 +80,7 @@ public static partial class FactoryCharter
         return (id, errors);
     }
 
-    public static (string? Skill, Dictionary<string, string[]> Errors) AddProposal(
-        string repoRoot, FactoryAddIdeaDto? input)
-    {
-        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        var title = (input?.Title ?? "").Trim();
-        if (title.Length is 0 or > 120)
-            errors["title"] = ["Write a title of 1 to 120 characters."];
-        var rawSkill = (input?.Skill ?? "").Trim().ToLowerInvariant();
-        var skill = rawSkill.Length > 0 ? rawSkill : Slugify(title, '_');
-        if (!SkillPattern().IsMatch(skill))
-            errors["skill"] = ["Skill id must start with a letter and use lowercase letters, digits, or underscores (max 48 chars)."];
-        var why = (input?.Why ?? "").Trim();
-        if (why.Length is 0 or > 400)
-            errors["why"] = ["Explain why this idea matters (1 to 400 characters)."];
-        var score = input?.Score ?? 6.0;
-        if (double.IsNaN(score) || score is < 1 or > 10)
-            errors["score"] = ["Priority score must be between 1 and 10."];
-        if (errors.Count > 0)
-            return (null, errors);
-
-        var root = Load(repoRoot);
-        if (root is null)
-            return (null, new() { ["charter"] = ["The factory charter (scripts/global/unite_factory.json) could not be read."] });
-
-        var list = root["proposals"] as JsonArray ?? [];
-        if (list.OfType<JsonObject>().Any(o => string.Equals(o["skill"]?.GetValue<string>(), skill, StringComparison.Ordinal)))
-            return (null, new() { ["skill"] = [$"An idea for skill '{skill}' already exists in the charter."] });
-
-        list.Add(new JsonObject
-        {
-            ["skill"] = skill,
-            ["title"] = title,
-            ["score"] = Math.Round(score, 1),
-            ["why"] = why,
-        });
-        root["proposals"] = list;
-        Save(repoRoot, root);
-        return (skill, errors);
-    }
-
-    /// <summary>Merges newly added charter requests and proposals into <paramref name="status"/> so they show immediately before the next Python cycle.</summary>
+    /// <summary>Merges newly added charter requests into <paramref name="status"/> so they show immediately before the next Python cycle.</summary>
     public static void OverlayPending(FactoryStatusDto status, string repoRoot)
     {
         var root = Load(repoRoot);
@@ -149,26 +106,8 @@ public static partial class FactoryCharter
                     App = o["app"]?.GetValue<string>(),
                     Status = o["status"]?.GetValue<string>() ?? "open",
                     Spec = o["spec"]?.GetValue<string>() ?? defaultSpec,
-                    Accept = [.. FactoryUploads.DefaultAccept],
-                });
-            }
-        }
-
-        if (root["proposals"] is JsonArray props)
-        {
-            var seen = status.Proposals.Select(p => p.Skill).OfType<string>().ToHashSet(StringComparer.Ordinal);
-            foreach (var o in props.OfType<JsonObject>())
-            {
-                var skill = o["skill"]?.GetValue<string>();
-                if (string.IsNullOrEmpty(skill) || !seen.Add(skill))
-                    continue;
-                status.Proposals.Add(new FactoryProposalDto
-                {
-                    Skill = skill,
-                    Title = o["title"]?.GetValue<string>(),
-                    Why = o["why"]?.GetValue<string>(),
-                    Score = o["score"] is JsonValue v && v.TryGetValue<double>(out var s) ? s : 5.0,
-                    Status = "suggested",
+                    Character = o["character"]?.GetValue<string>(),
+                    KeepOpen = o["keep_open"] is JsonValue k && k.TryGetValue<bool>(out var keep) && keep,
                 });
             }
         }

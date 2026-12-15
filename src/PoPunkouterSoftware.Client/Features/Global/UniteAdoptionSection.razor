@@ -2,16 +2,22 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Reference · Adoption by repo and the UNITE documents (was /global/unite, which now redirects to /global/contract#adoption):
-   how far each RL repo has moved onto UNITE (unite_adoption.json, crawler step adoption; owner direction 2026-11-30:
-   every one ends up fully on it), then the files under docs/unite. Its own load: a failure shows a note here, not the
-   page's error banner. *@
+@* Brains · Apps · Adoption by repo (was on the Reference page; /global/contract#adoption still leads here): how far each RL
+   repo has moved onto UNITE (unite_adoption.json, crawler step adoption; owner direction 2026-11-30: every one ends up
+   fully on it). Its own load: a failure shows a note here, not the page's error banner. *@
 <section id="adoption" aria-labelledby="adoption-head" class="adopt">
     <h2 id="adoption-head">Adoption by repo</h2>
     @if (_adoption is null || _adoption.Repos.Count == 0)
     {
         <p class="global-note">
-            @(_adoptionError ?? "No adoption snapshot yet.") Run <code>python scripts/global/build_global_data.py --only adoption</code>.
+            @if (_loading)
+            {
+                <span role="status">Loading the adoption snapshot…</span>
+            }
+            else
+            {
+                <span>@(_adoptionError ?? "No adoption snapshot yet.") Run <code>python scripts/global/build_global_data.py --only adoption</code>.</span>
+            }
         </p>
     }
     else
@@ -82,8 +88,10 @@
 </section>
 
 @code {
-    /// <summary>The UNITE catalogue the Reference page already loaded (its documents list).</summary>
-    [Parameter, EditorRequired] public GlobalUniteDto Unite { get; set; } = default!;
+    /// <summary>Raised once the load ended (well or not), so the page can scroll to a section.</summary>
+    [Parameter] public EventCallback OnLoaded { get; set; }
+
+    private bool _loading = true;
 
     private GlobalAdoptionDto? _adoption;
     private string? _adoptionError;
@@ -100,5 +108,7 @@
             _adoption = null;
             _adoptionError = $"The adoption snapshot could not be loaded: {FriendlyError.Describe(ex)}.";
         }
+        _loading = false;
+        await OnLoaded.InvokeAsync();
     }
 }

@@ -38,6 +38,10 @@
     color: var(--po-text-muted);
 }
 
+.history-actions {
+    margin-top: var(--po-space-4);
+}
+
 .history-actions h2 {
     margin: 0;
 }

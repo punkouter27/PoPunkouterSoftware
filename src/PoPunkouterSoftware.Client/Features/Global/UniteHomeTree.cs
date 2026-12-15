@@ -72,6 +72,16 @@ public static partial class UniteHomeTree
             : $"{stamp} · {item.Where}";
     }
 
+    /// <summary>The items that belong to no model in the inventory: deployed brains whose model is gone, orphan runs, AI skills.</summary>
+    public static List<UniteInventoryItemDto> Unlinked(IReadOnlyCollection<UniteInventoryItemDto> items)
+    {
+        var models = items.Where(IsModel).Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. items.Where(i => !IsModel(i) && (string.IsNullOrWhiteSpace(i.ModelId) || !models.Contains(i.ModelId)))];
+    }
+
+    private static bool IsModel(UniteInventoryItemDto item) =>
+        item.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject;
+
     public static string ItemLine(UniteInventoryItemDto item, bool isNestedRun)
     {
         var where = item.DeployedTo.Count > 0

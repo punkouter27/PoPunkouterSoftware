@@ -367,7 +367,7 @@ try
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/rl", (string? view) =>
-        Results.Redirect(view is "history" or "progress" ? "/global/history" : "/global/brains?view=repos", permanent: false))
+        Results.Redirect(view is "history" or "progress" ? "/global/history" : "/global/brains?view=apps", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
 

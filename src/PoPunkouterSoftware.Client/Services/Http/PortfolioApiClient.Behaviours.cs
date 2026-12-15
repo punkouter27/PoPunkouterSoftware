@@ -54,19 +54,6 @@ public sealed partial class PortfolioApiClient
     public Task<FactoryStatusDto?> GetFactoryAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/factory", GlobalJsonContext.Default.FactoryStatusDto, ct);
 
-    /// <summary>Sends mesh files for an open <c>asset</c> request (Factory page); the server keeps them under docs/unite/intake/meshes/{id}.</summary>
-    public async Task<(FactoryUploadResultDto? Result, string? Problem)> UploadFactoryFilesAsync(
-        string requestId, IReadOnlyList<(Stream Stream, string Name)> files, CancellationToken ct = default)
-    {
-        using var form = new MultipartFormDataContent();
-        foreach (var (stream, name) in files)
-            form.Add(new StreamContent(stream), "files", name);
-        using var resp = await _http.PostAsync($"/api/global/factory/requests/{Uri.EscapeDataString(requestId)}/files", form, ct);
-        if (resp.IsSuccessStatusCode)
-            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.FactoryUploadResultDto, ct), null);
-        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The upload failed ({(int)resp.StatusCode}).");
-    }
-
     /// <summary>Saves the owner's order for the factory's work list; an empty list resets it. Returns null on success, else the problem text.</summary>
     public async Task<string?> SaveFactoryPrioritiesAsync(IReadOnlyList<string> order, CancellationToken ct = default)
     {
@@ -88,13 +75,9 @@ public sealed partial class PortfolioApiClient
     public Task<(FactoryStatusDto? Status, string? Problem)> CheckFactoryNowAsync(CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/check", null, ct);
 
-    /// <summary>Adds a centralized request (mesh upload or decision) to unite_factory.json (Factory page).</summary>
+    /// <summary>Adds a centralized request (a mesh or a decision) to unite_factory.json (Factory page).</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> AddFactoryRequestAsync(FactoryAddRequestDto request, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/requests", JsonContent.Create(request, GlobalJsonContext.Default.FactoryAddRequestDto), ct);
-
-    /// <summary>Adds a centralized training idea/proposal to unite_factory.json (Factory page).</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> AddFactoryIdeaAsync(FactoryAddIdeaDto idea, CancellationToken ct = default) =>
-        PostFactoryAsync("/api/global/factory/ideas", JsonContent.Create(idea, GlobalJsonContext.Default.FactoryAddIdeaDto), ct);
 
     private async Task<(FactoryStatusDto? Status, string? Problem)> PostFactoryAsync(string path, HttpContent? body, CancellationToken ct)
     {

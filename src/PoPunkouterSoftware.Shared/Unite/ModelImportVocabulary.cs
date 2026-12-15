@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace PoPunkouterSoftware.Shared;
 
 /// <summary>Built-in non-skinned primitive presets and their limits (mirrors <c>unite_primitive.py</c>).</summary>
@@ -95,6 +97,12 @@ public static class ModelImportFields
     public const string Force = "force";
     public const string NeutralPose = "neutralPose";
 
+    /// <summary>"true": the factory trains the new model to stand, then walk (PC only).</summary>
+    public const string Train = "train";
+
+    /// <summary>The factory request this mesh answers (PC only).</summary>
+    public const string Request = "request";
+
     /// <summary>auto, mixamo, ue5 or generic (unite_import.py --convention).</summary>
     public static readonly string[] Conventions = ["auto", "mixamo", "ue5", "generic"];
 
@@ -102,4 +110,26 @@ public static class ModelImportFields
     public static readonly string[] Forwards = ["auto", "+x", "-x", "+y", "-y", "+z", "-z"];
 
     public static readonly string[] Extensions = [".glb", ".fbx"];
+
+    /// <summary>A mesh with its textures; unpacked on the PC only.</summary>
+    public const string Zip = ".zip";
+}
+
+/// <summary>Names for an uploaded mesh.</summary>
+public static partial class ModelImportNames
+{
+    [GeneratedRegex(@"\b(non)?rigged\b|\baccurig\b|\bunreal\b|\bblender\b|\bmixamo\b|\bue5\b|\bcc\d?\b|\d{2,3}\s*cm\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ToolWords();
+
+    /// <summary>"RIGGED_ACCURIG_Grandma_163cm.fbx" → "grandma": no tool words or height, letters/digits/_ only, starting with a letter.</summary>
+    public static string SuggestId(string fileName)
+    {
+        var stem = ToolWords().Replace(Path.GetFileNameWithoutExtension(fileName).Replace('_', ' '), " ").ToLowerInvariant();
+        var chars = stem.Select(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) ? c : '_').ToArray();
+        var id = new string(chars).Trim('_');
+        while (id.Contains("__", StringComparison.Ordinal))
+            id = id.Replace("__", "_", StringComparison.Ordinal);
+        id = id.TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_');
+        return id.Length > BehaviourIds.MaxLength ? id[..BehaviourIds.MaxLength] : id;
+    }
 }

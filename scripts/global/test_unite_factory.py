@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 import unite_factory as F
@@ -56,36 +56,36 @@ class FactoryHelpers(unittest.TestCase):
         self.assertAlmostEqual(F.run_cost(1800, "gpu", budget), 0.175)
         self.assertEqual(F.run_cost(-5, "cpu", budget), 0.0)
 
-    def test_intake_lists_dropped_files_only_for_a_valid_request(self):
+    def test_models_added_on_home_are_taken_over_and_close_their_request(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "mesh-box-boxer-a").mkdir()
-            (root / "mesh-box-boxer-a" / "Boxer_180cm.fbx").write_bytes(b"x" * 10)
-            (root / "mesh-box-boxer-a" / ".partial").write_bytes(b"")
-            files = F.intake_files("mesh-box-boxer-a", root)
-            self.assertEqual([(f["file"], f["size"]) for f in files], [("Boxer_180cm.fbx", 10)])
-            self.assertEqual(F.intake_files("../etc", root), [])
-            self.assertEqual(F.intake_files("mesh-none", root), [])
-            # Safe zip auto-extraction finds .fbx/.glb and rejects traversal
-            z = root / "mesh-box-boxer-a" / "pack.zip"
-            with zipfile.ZipFile(z, "w") as zf:
-                zf.writestr("sub/Hero_175cm.fbx", b"fbx")
-                zf.writestr("__MACOSX/._Hero_175cm.fbx", b"junk")
-            meshes, err = F.extract_mesh_zip(z)
-            self.assertIsNone(err)
-            self.assertEqual([m.name for m in meshes], ["Hero_175cm.fbx"])
-            empty_z = root / "mesh-box-boxer-a" / "empty.zip"
-            with zipfile.ZipFile(empty_z, "w") as zf:
-                zf.writestr("readme.txt", b"hi")
-            meshes2, err2 = F.extract_mesh_zip(empty_z)
-            self.assertEqual(meshes2, [])
-            self.assertIn("no .fbx or .glb", err2)
-        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", set()), "grandma")
-        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", {"grandma"}), "grandma_2")
-        self.assertEqual(F.character_id({"character": "kim"}, "whatever.glb", set()), "kim")
-        self.assertEqual(F.character_id({}, "2nd_Boxer_180cm.fbx", set()), "c_2nd_boxer")
-        self.assertEqual(F.height_from_name("Boxer_180cm.fbx"), 1.8)
-        self.assertIsNone(F.height_from_name("Boxer.fbx"))
+            state = F.State(root / "state")
+            charter = {**F.load_charter(), "requests": [
+                {"id": "mesh-kim", "kind": "asset", "title": "Kim", "app": "PoOlympicUnreal"},
+                {"id": "mesh-any", "kind": "asset", "title": "Any", "keep_open": True},
+            ]}  # fmt: skip
+            f = root / "characters.json"
+            self.assertEqual(F.site_characters(f), {}, "no file yet")
+            f.write_text(json.dumps({"characters": {
+                "kim": {"file": "Kim.fbx", "request": "mesh-kim", "train": True, "at": "t1"},
+                "ninja": {"file": "Ninja.glb", "request": "mesh-any", "train": False, "at": "t1"},
+                "ghost": {"file": "Ghost.glb", "request": None, "train": True, "at": "t1"},
+                "../evil": {"train": True},
+            }}), encoding="utf-8")  # fmt: skip
+            added = F.site_characters(f)
+            self.assertEqual(sorted(added), ["ghost", "kim", "ninja"])
+            for built in ("kim", "ninja"):
+                (root / "creatures" / built).mkdir(parents=True)
+            F.adopt_characters(state, charter, added, root / "creatures")
+            F.adopt_characters(state, charter, added, root / "creatures")
+            self.assertEqual(sorted(state.data["characters"]), ["kim", "ninja"], "a model that was deleted is left out")
+            self.assertEqual(len(state.new_events), 2, "each one is announced once")
+            by_id = {r["id"]: r for r in F.requests(state, charter)}
+            self.assertEqual((by_id["mesh-kim"]["status"], by_id["mesh-kim"]["characters"]), ("done", ["kim"]))
+            self.assertEqual((by_id["mesh-any"]["status"], by_id["mesh-any"]["characters"]), ("open", ["ninja"]))
+            work = [w for w in F.work_items(state, charter, {}, []) if w["kind"] == "character"]
+            self.assertEqual([w["id"] for w in work], ["character:kim-stand", "character:kim-walk"])
+            self.assertEqual([w["status"] for w in work], ["queued", "blocked"], "walk waits for stand")
 
     def test_verdict_and_rehearsal_chips(self):
         self.assertEqual(F.verdict_of(10, 10, True, True), "promote")

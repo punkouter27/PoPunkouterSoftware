@@ -342,10 +342,24 @@
             <strong>Only rigged meshes are accepted here.</strong> For anything without a rig (worms, spiders, chairs, cabinets),
             use <strong>@Modes[0].Text</strong> or <strong>@Modes[1].Text</strong> above.
         </p>
+        @if (_request is { } asked)
+        {
+            <p class="global-note" role="status">
+                <strong>For the request:</strong> @asked.Title@(asked.App is { Length: > 0 } app ? $" ({app})" : "").
+                @if (!CanHandOver)
+                {
+                    <text> Add it on your PC (<code>localhost:8000</code>) to close the request: the factory trains the models kept there.</text>
+                }
+            </p>
+            @if (asked.Spec is { Length: > 0 } spec)
+            {
+                <details class="model-import__advanced"><summary>What the mesh needs</summary><p class="global-note">@spec</p></details>
+            }
+        }
         <form class="behaviour-form" @onsubmit="StartAsync" @onsubmit:preventDefault novalidate>
             <div class="behaviour-field">
-                <label for="mi-file" class="rz-label">Rigged mesh (.glb or .fbx, up to @(_status?.MaxMegabytes ?? 200) MB)</label>
-                <InputFile id="mi-file" accept=".glb,.fbx" OnChange="OnFile" class="model-import__file" />
+                <label for="mi-file" class="rz-label">Rigged mesh (@string.Join(", ", Accept), up to @(_status?.MaxMegabytes ?? 200) MB)</label>
+                <InputFile id="mi-file" accept="@string.Join(",", Accept)" OnChange="OnFile" class="model-import__file" />
                 @if (_file is not null)
                 {
                     <span class="global-note">@_file.Name · @((_file.Size / 1e6).ToString("0.0")) MB</span>
@@ -362,6 +376,13 @@
                 <RadzenCheckBox TValue="bool" Name="mi-neutral" @bind-Value="_neutralPose" AriaLabel="Relax T-pose into neutral A-pose" />
                 <RadzenLabel Component="mi-neutral" Text="Relax T-pose into neutral A-pose (recommended for T-pose humanoids)" />
             </div>
+            @if (CanHandOver)
+            {
+                <div class="tp-quick">
+                    <RadzenCheckBox TValue="bool" Name="mi-train" @bind-Value="_train" AriaLabel="Let the factory train it to stand, then walk" />
+                    <RadzenLabel Component="mi-train" Text="Let the factory train it to stand, then walk (Google Cloud, inside its budget)" />
+                </div>
+            }
             <details class="model-import__advanced" open="@_advancedOpen">
                 <summary>Advanced: model id <code>@(string.IsNullOrWhiteSpace(_id) ? "from the file name" : _id)</code>, size, facing</summary>
                 <div class="behaviour-row">
@@ -386,7 +407,7 @@
                         <RadzenNumeric TValue="double?" Name="mi-mass" @bind-Value="_massKg" Min="1m" Max="500m" Step="1" Format="0.#" class="global-num" AriaLabel="Weight in kilograms" />
                     </div>
                 </div>
-                <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density.</p>
+                <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density. A height in the file name, like Grandma_163cm, is used too.</p>
                 <div class="tp-quick">
                     <RadzenCheckBox TValue="bool" Name="mi-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
                     <RadzenLabel Component="mi-force" Text="@ReplaceLabel" />
@@ -456,7 +477,14 @@
                 {
                     <span class="global-note">Saved in <code>docs/unite/creatures/@job.ModelId</code>. Sync the repo to share it with your other machines and the cloud.</span>
                 }
-                <p class="model-import__next"><strong>Next:</strong> give it something to learn.</p>
+                @if (_train && CanHandOver && !job.Primitive && r.Kind != "worm")
+                {
+                    <p class="model-import__next"><strong>Next:</strong> the factory trains it to stand, then walk. Follow it on <a href="@TrainingViews.NowPath">Training ›</a>, or give it more to learn.</p>
+                }
+                else
+                {
+                    <p class="model-import__next"><strong>Next:</strong> give it something to learn.</p>
+                }
                 <div class="behaviour-actions">
                     @if (OnAddBehaviour.HasDelegate)
                     {

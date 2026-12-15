@@ -16,3 +16,5 @@
 .brains-main { flex: 1 1 0; min-width: 0; }
 .brains-model { flex: 0 0 auto; width: 120px; height: 90px; object-fit: cover; background: var(--po-render-bg); border-radius: var(--po-radius, 8px); }
 @media (max-width: 520px) { .brains-model { width: 72px; height: 54px; } }
+
+.brains-jump { margin: 0 0 var(--po-space-3); }

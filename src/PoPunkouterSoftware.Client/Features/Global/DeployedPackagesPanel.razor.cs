@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Components;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
@@ -11,7 +12,14 @@ public partial class DeployedPackagesPanel
     private string? _search;
     private bool _problemsOnly;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    /// <summary>Raised once the first load ended (well or not), so the page can scroll to a section.</summary>
+    [Parameter] public EventCallback OnLoaded { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        await OnLoaded.InvokeAsync();
+    }
 
     private async Task LoadAsync()
     {

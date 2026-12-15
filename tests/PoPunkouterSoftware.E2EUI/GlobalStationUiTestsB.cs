@@ -98,14 +98,14 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         // The R1 skills list moved to Behaviours (UI audit 2026-12-01): the store comes first.
         await Assertions.Expect(page.Locator(".brains-brain").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
-        await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
+        await Assertions.Expect(page.Locator(".brains-brain .meta").First).ToContainTextAsync("Unitree R1");
 
         var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }) }).First;
         var sha = await brain.Locator(".brains-name[title]").GetAttributeAsync("title");
         sha.Should().MatchRegex("^[0-9a-f]{64}$");
-        // Copying a brain to an app has one home, UNITE Home; the store links there, narrowed to the brain's model.
+        // Copying a brain to an app has one home, UNITE Home; the store links to that exact brain at Ship.
         await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }))
-            .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex(@"^/global/home\?model=[a-z0-9_]+$"));
+            .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex(@"^/global/home\?item=brain%3A[0-9a-f]{64}&tab=ship$"));
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
         await CaptureAsync(page, "global-brains-mobile.png");
 

@@ -50,20 +50,15 @@ public sealed class FactoryControlsTests
             resumed.Factory.Mode.Should().Be("idle");
             resumed.Queue.Select(q => (q.Id, q.OwnerRank)).Should().Equal(("proposal:b", 1), ("proposal:a", (int?)null));
 
-            // Centralized charter additions (requests + ideas) persist and overlay onto FactoryStatusReader immediately.
+            // Centralized charter additions (requests) persist and overlay onto FactoryStatusReader immediately.
             var charterPath = FactoryCharter.PathIn(root);
             Directory.CreateDirectory(Path.GetDirectoryName(charterPath)!);
             File.WriteAllText(charterPath, """{"mesh_spec":"FBX/GLB","requests":[],"proposals":[]}""");
             var (reqId, reqErr) = FactoryCharter.AddRequest(root, new PoPunkouterSoftware.Shared.FactoryAddRequestDto { Kind = "asset", Title = "Ninja", App = "PoBoxUnreal" }, Now);
             reqErr.Should().BeEmpty();
             reqId.Should().Be("mesh-ninja");
-            var (ideaSkill, ideaErr) = FactoryCharter.AddProposal(root, new PoPunkouterSoftware.Shared.FactoryAddIdeaDto { Title = "Hurdle jump", Why = "PoOlympicUnreal", Score = 7.5 });
-            ideaErr.Should().BeEmpty();
-            ideaSkill.Should().Be("hurdle_jump");
-            FactoryCharter.AddProposal(root, new PoPunkouterSoftware.Shared.FactoryAddIdeaDto { Skill = "hurdle_jump", Title = "Dup", Why = "Dup" }).Errors.Should().ContainKey("skill");
             var overlaid = FactoryStatusReader.ReadFile(root);
             overlaid.Requests.Should().Contain(r => r.Id == "mesh-ninja" && r.IsOpen);
-            overlaid.Proposals.Should().Contain(p => p.Skill == "hurdle_jump" && p.Status == "suggested");
         }
         finally
         {

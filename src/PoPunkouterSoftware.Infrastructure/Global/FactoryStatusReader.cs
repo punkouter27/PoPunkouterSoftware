@@ -52,6 +52,16 @@ public static class FactoryStatusReader
         }
         status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
         FactoryCharter.OverlayPending(status, repoRoot);
+        // A model just built on Home answers its request at once.
+        foreach (var (model, character) in FactoryCharacters.Read(repoRoot))
+        {
+            if (status.Requests.FirstOrDefault(r => r.Id == character.Request) is not { } made || !Directory.Exists(UnitePaths.CreatureDir(repoRoot, model)))
+                continue;
+            if (!made.Characters.Contains(model))
+                made.Characters.Add(model);
+            if (!made.KeepOpen)
+                made.Status = "done";
+        }
         foreach (var r in status.Requests)
         {
             if (r.IsOpen && r.Id is { } id && controls.Answers.TryGetValue(id, out var answer))
@@ -155,10 +165,8 @@ public static class FactoryStatusReader
                 {
                     Id = Str(q, "id"), Kind = Str(q, "kind"), Title = Str(q, "title"), Detail = Str(q, "detail"), App = Str(q, "app"),
                     Blocks = [.. Strings(q, "blocks")], CreatedAt = Date(q, "created_at"), Status = Str(q, "status"),
-                    Spec = Str(q, "spec"), Answer = Str(q, "answer"), Characters = [.. Strings(q, "characters")], Accept = [.. Strings(q, "accept")], Submitted = [.. Items(q, "submitted").Select(f => new FactoryFileDto
-                    {
-                        File = Str(f, "file") ?? "", Size = Long(f, "size"), At = Date(f, "at"),
-                    })],
+                    Spec = Str(q, "spec"), Answer = Str(q, "answer"), Characters = [.. Strings(q, "characters")],
+                    Character = Str(q, "character"), KeepOpen = Bool(q, "keep_open") is true,
                 })],
             };
         }

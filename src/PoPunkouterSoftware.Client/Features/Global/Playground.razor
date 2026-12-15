@@ -9,7 +9,10 @@
 @* The Playground: a 3D park where Complete brains run together. Code-behind lives in Playground.razor.cs. *@
 <GlobalPageShell Title="The Playground" CssClass="playground-page">
     <Header>
-        <h1 title="A 3D park where your Complete brains run together: plaza, hills, ramps, stairs and things to push">The Playground</h1>
+        <div>
+            <h1 title="Plaza, hills, ramps, stairs and things to push">The Playground</h1>
+            <p class="app-note">@UniteSections.Playground</p>
+        </div>
         <div class="pg-head-actions">
             <RadzenButton Text="@(_playing ? "Pause" : "Play")"
                           ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="pg-btn-subtle"

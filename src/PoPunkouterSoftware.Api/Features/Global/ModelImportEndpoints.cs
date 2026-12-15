@@ -31,16 +31,19 @@ internal static class ModelImportEndpoints
                 var forward = form[ModelImportFields.Forward].ToString() is { Length: > 0 } f ? f : "auto";
                 var force = string.Equals(form[ModelImportFields.Force].ToString(), "true", StringComparison.OrdinalIgnoreCase);
                 var neutralPose = string.Equals(form[ModelImportFields.NeutralPose].ToString(), "true", StringComparison.OrdinalIgnoreCase);
+                var handover = new MeshHandover(
+                    string.Equals(form[ModelImportFields.Train].ToString(), "true", StringComparison.OrdinalIgnoreCase),
+                    form[ModelImportFields.Request].ToString().Trim() is { Length: > 0 } asked ? asked : null);
                 var (job, problem) = await importer.StartAsync(file, id, Number(form[ModelImportFields.HeightM]),
-                    Number(form[ModelImportFields.MassKg]), convention, forward, force, neutralPose, ct);
+                    Number(form[ModelImportFields.MassKg]), convention, forward, force, neutralPose, handover, ct);
                 return job is not null
                     ? Results.Accepted($"/api/global/models/import/{job.Id}", job)
                     : Results.Problem(problem, statusCode: importer.Unavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
             })
             .WithName("StartModelImport")
             .DisableAntiforgery()
-            .WithMetadata(new RequestSizeLimitAttribute((ModelImporter.MaxMegabytes + 1) * 1024L * 1024L))
-            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = (ModelImporter.MaxMegabytes + 1) * 1024L * 1024L })
+            .WithMetadata(new RequestSizeLimitAttribute((ModelImporter.LocalMaxMegabytes + 1) * 1024L * 1024L))
+            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = (ModelImporter.LocalMaxMegabytes + 1) * 1024L * 1024L })
             .RequireSameOrigin();
 
         // A non-skinned creature or object made from a built-in preset (no file, no rig, no skin; its MuJoCo shapes are its visuals).

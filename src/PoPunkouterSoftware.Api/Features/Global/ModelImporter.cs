@@ -6,6 +6,9 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
+/// <summary>What the factory does with an uploaded mesh once it is a model: train it, and close the request it answers.</summary>
+public sealed record MeshHandover(bool Train, string? Request);
+
 /// <summary>
 /// Step 1 · Add a model (RULES.md C1): an uploaded rigged skinned mesh goes through the UNITE pipeline on this PC —
 /// <c>docs/unite/tools/unite_import.py</c> (read the rig, work out bodies/joints/masses/roles, bind the skin), then
@@ -33,7 +36,9 @@ public sealed partial class ModelImporter(
 {
     private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    public const int MaxMegabytes = 200;
+    /// <summary>The largest mesh file this PC takes.</summary>
+    public const int LocalMaxMegabytes = 500;
+    private const int CloudMaxMegabytes = 200;
     private const int LogLines = 60;
     private const string Uv = "uv";
     private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4", "pillow==13.0.0"];
@@ -49,6 +54,8 @@ public sealed partial class ModelImporter(
 
     /// <summary>True when the UNITE tools run on this PC (Development with the repo); otherwise the tools service runs them.</summary>
     public bool IsLocal => env.IsDevelopment() && local.RepoRoot is not null && !tools.UseOnPc;
+
+    private int MaxMegabytes => IsLocal ? LocalMaxMegabytes : CloudMaxMegabytes;
 
     /// <summary>Null when a rigged mesh can be uploaded here, else why not (plain words for the page).</summary>
     public string? Unavailable =>
@@ -155,19 +162,25 @@ public sealed partial class ModelImporter(
             .Any(dir => File.Exists(Path.Combine(dir.Trim(), exeName)));
     }
 
+    private const string NoBlender = "Importing an .fbx requires Blender on this PC (not found in Program Files, PATH or BLENDER env var). Install Blender or export as .glb.";
+
     /// <summary>Saves the upload and starts the pipeline in the background; the page polls <see cref="Get"/>.</summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartAsync(IFormFile file, string id, double? heightM, double? massKg,
-        string convention, string forward = "auto", bool force = false, bool neutralPose = false, CancellationToken ct = default)
+        string convention, string forward = "auto", bool force = false, bool neutralPose = false,
+        MeshHandover? handover = null, CancellationToken ct = default)
     {
         if (Unavailable is { } why)
             return (null, why);
         if (ValidateId(id, force) is { } bad)
             return (null, bad);
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!ModelImportFields.Extensions.Contains(ext))
-            return (null, "Upload a rigged mesh as .glb or .fbx.");
+        if (!ModelImportFields.Extensions.Contains(ext) && !(ext == ModelImportFields.Zip && IsLocal))
+            return (null, IsLocal ? "Upload a rigged mesh as .glb, .fbx or a .zip of one." : "Upload a rigged mesh as .glb or .fbx.");
+        if (handover?.Request is { } asked && IsLocal
+            && (!FactoryCharacters.IsValidRequestId(asked) || FactoryStatusReader.ReadFile(local.RepoRoot).Requests.All(r => r.Id != asked)))
+            return (null, "The request this mesh was for is not on the Training page any more. Open Add model without it.");
         if (ext == ".fbx" && IsLocal && !HasBlender())
-            return (null, "Importing an .fbx requires Blender on this PC (not found in Program Files, PATH or BLENDER env var). Install Blender or export as .glb.");
+            return (null, NoBlender);
         if (file.Length <= 0 || file.Length > MaxMegabytes * 1024L * 1024L)
             return (null, $"The file must be between 1 byte and {MaxMegabytes} MB.");
         if (!await HasExpectedMagicHeaderAsync(file, ext, ct))
@@ -193,7 +206,7 @@ public sealed partial class ModelImporter(
             _jobs[job.Id] = job;
             await PersistAsync(job, ct);
             // the import outlives the upload request on purpose: the page polls the job
-            _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention, forward, force, neutralPose), CancellationToken.None);
+            _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention, forward, force, neutralPose, handover), CancellationToken.None);
             return (job.Snapshot(), null);
         }
         catch (Exception ex)

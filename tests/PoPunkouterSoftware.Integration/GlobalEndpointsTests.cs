@@ -284,7 +284,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
                  {
                      ("/global", "/global/home"),
                      ("/global/unite/gallery", "/global/brains"),
-                     ("/global/rl", "/global/brains?view=repos"),
+                     ("/global/rl", "/global/brains?view=apps"),
                      ("/global/rl?view=history", "/global/history"),
                  })
         {

@@ -20,7 +20,7 @@ public sealed partial class PortfolioApiClient
     /// <summary>Uploads a rigged mesh and starts the UNITE import; a refusal comes back as (null, reason).</summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartModelImportAsync(Stream file, string fileName, string id,
         double? heightM, double? massKg, string convention,
-        string forward = "auto", bool force = false, bool neutralPose = false, CancellationToken ct = default)
+        string forward = "auto", bool force = false, bool neutralPose = false, bool train = false, string? requestId = null, CancellationToken ct = default)
     {
         using var form = new MultipartFormDataContent();
         using var stream = new StreamContent(file);
@@ -32,6 +32,10 @@ public sealed partial class PortfolioApiClient
             form.Add(new StringContent("true"), ModelImportFields.Force);
         if (neutralPose)
             form.Add(new StringContent("true"), ModelImportFields.NeutralPose);
+        if (train)
+            form.Add(new StringContent("true"), ModelImportFields.Train);
+        if (requestId is { Length: > 0 })
+            form.Add(new StringContent(requestId), ModelImportFields.Request);
         if (heightM is { } h)
             form.Add(new StringContent(h.ToString(CultureInfo.InvariantCulture)), ModelImportFields.HeightM);
         if (massKg is { } m)

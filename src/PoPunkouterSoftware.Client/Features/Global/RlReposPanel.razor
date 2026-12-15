@@ -3,10 +3,9 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Brains · By repo (was the RL dashboard's summary, /global/rl, and the repo half of /global/benchmarks; both now
-   redirect here): each RL repo's shipped brains with the newest one and its UNITE status, four totals, then the latest
-   repo benchmark attempt, speed per repo and the data-quality flags. "What to train next" sits above it (TrainNextPanel),
-   the machine speed table is the Speed & cost view (TrainingSpeedPanel). *@
+@* Brains · Apps, first section (was the RL dashboard's summary, /global/rl, which redirects here): each RL repo's shipped
+   brains with the newest one and its UNITE status, and four totals. The repo benchmarks and speed tables are in
+   Training · History (RepoBenchmarksPanel); what to train next is in Training · Now (SuggestionsPanel). *@
 @if (_loading)
 {
     <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading the brains per repo" />
@@ -24,13 +23,13 @@ else
     <p class="global-stamp">@GlobalFormat.Crawled(Recorded)</p>
     <section class="global-kpis" aria-label="RL totals">
         <KpiTile Value="@(GlobalFormat.Number(_rl.Repos.Sum(r => r.VaultBrains)))" Label="shipped policies" Href="/global/brains?view=store" title="@ShippedRule" />
-        <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="@(TrainNow == 1 ? "behaviour to train now" : "behaviours to train now")" Href="@UniteStepper.HomePath"
+        <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="@(TrainNow == 1 ? "behaviour to train now" : "behaviours to train now")" Href="@TrainingViews.NowPath"
                  title="Importance 7/10 or more and quality under 55%" />
-        <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brain files updated in 7 days" Href="/global/brains?view=history" />
-        <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="/global/brains?view=history" />
+        <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brain files updated in 7 days" Href="@($"{TrainingViews.HistoryPath}?days=7")" />
+        <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="@TrainingViews.HistoryPath" />
     </section>
 
-    <h2>Brains per repo</h2>
+    <h2 id="repo-brains">Brains per repo</h2>
     <p class="global-phone-hint">Showing repo, stack and brains. Latest brain and UNITE status show on a wider screen.</p>
     <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_rl.Repos" class="global-datagrid rl-repos" Density="Density.Compact"
                     AriaLabel="Brains per RL repository">
@@ -84,119 +83,11 @@ else
     </p>
 }
 
-@if (_home is not null)
-{
-    <section class="global-item" aria-labelledby="bench-latest">
-        <h2 id="bench-latest">
-            Latest repo benchmark attempt
-            @if (_home.Benchmark is { } bench)
-            {
-                <SeverityBadge Tone="@BenchTone(bench)" Text="@BenchLabel(bench)" />
-            }
-        </h2>
-        @if (_home.Benchmark is { } run)
-        {
-            <p class="global-note">
-                @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => ResultLabel(r.Result) == "Passed") passed ·
-                @run.Results.Count(r => ResultLabel(r.Result) == "Failed") failed ·
-                @run.Results.Count(r => ResultLabel(r.Result) == "Timed out") timed out · @run.Results.Count(r => ResultLabel(r.Result) == "Skipped") skipped
-            </p>
-            <RadzenDataGrid TItem="GlobalBenchmarkResultDto" Data="@run.Results" class="global-datagrid" Density="Density.Compact"
-                            AriaLabel="Benchmark result per project">
-                <Columns>
-                    <RadzenDataGridColumn Property="Repo" Title="Project" />
-                    <RadzenDataGridColumn Title="Result">
-                        <Template Context="result">
-                            <SeverityBadge Tone="@ResultTone(result.Result)" Text="@ResultLabel(result.Result)" title="@result.Result" />
-                        </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Property="Seconds" Title="Seconds" TextAlign="TextAlign.Right" />
-                    <RadzenDataGridColumn Title="Detail">
-                        <Template Context="result">@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</Template>
-                    </RadzenDataGridColumn>
-                </Columns>
-            </RadzenDataGrid>
-        }
-        else
-        {
-            <p class="global-note">No repo benchmark attempt recorded yet. Run <code>scripts/global/run_benchmarks.ps1</code> on the PC.</p>
-        }
-    </section>
-
-    @if (_home.Benchmarks.Count > 0)
-    {
-        <section class="global-item" aria-labelledby="bench-speed">
-            <h2 id="bench-speed">Speed per RL repo</h2>
-            <p class="global-note">
-                Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
-                recorded benchmark, not necessarily today's run. Speed per machine is the Speed &amp; cost view.
-            </p>
-            <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_home.Benchmarks" class="global-datagrid" Density="Density.Compact"
-                            AriaLabel="Environments, speed, hardware and trainer per RL repo">
-                <Columns>
-                    <RadzenDataGridColumn Property="Name" Title="Repo" />
-                    <RadzenDataGridColumn Title="Status">
-                        <Template Context="repo">
-                            @if (repo.Benchmark is not { } b)
-                            {
-                                <SeverityBadge Tone="StatusTone.Muted" Text="Not measured" />
-                            }
-                            else
-                            {
-                                <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "Passed" : "Failed")" />
-                            }
-                        </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Envs" TextAlign="TextAlign.Right">
-                        <Template Context="repo">@(repo.Benchmark?.NumEnvs is { } envs ? GlobalFormat.Number(envs) : "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Steps/s" TextAlign="TextAlign.Right">
-                        <Template Context="repo">@(repo.Benchmark?.EnvStepsPerS is { } sps ? GlobalFormat.Number((int)sps) : "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="GPU">
-                        <Template Context="repo">@(repo.Benchmark?.MachineGpu ?? "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Trainer">
-                        <Template Context="repo">@(repo.Benchmark?.Trainer ?? "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Horizon · network" WhiteSpace="WhiteSpace.Wrap">
-                        <Template Context="repo">
-                            @{
-                                var b = repo.Benchmark;
-                            }
-                            <span class="is-nowrap">@(b?.Horizon?.ToString(CultureInfo.InvariantCulture) ?? "–") · @(b is { Net.Count: > 0 } ? $"[{string.Join(", ", b.Net)}]" : "–")</span>
-                        </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Recorded">
-                        <Template Context="repo"><span class="is-nowrap">@(repo.Benchmark?.When is { } when ? GlobalFormat.Stamp(when) : "–")</span></Template>
-                    </RadzenDataGridColumn>
-                </Columns>
-            </RadzenDataGrid>
-        </section>
-    }
-
-    @if (_home.Flags.Count > 0)
-    {
-        <section class="global-item" aria-labelledby="flags">
-            <h2 id="flags">Data-quality flags <SeverityBadge Tone="StatusTone.Warn" Text="@($"{_home.Flags.Count}")" /></h2>
-            <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
-            <RadzenDataGrid TItem="GlobalRlFlagDto" Data="@_home.Flags" class="global-datagrid" Density="Density.Compact"
-                            AriaLabel="RL data-quality flags">
-                <Columns>
-                    <RadzenDataGridColumn Property="Repo" Title="Repo" Width="12em" />
-                    <RadzenDataGridColumn Property="Why" Title="Why the numbers look odd" WhiteSpace="WhiteSpace.Wrap" />
-                </Columns>
-            </RadzenDataGrid>
-        </section>
-    }
-}
-
 @code {
     private const string ShippedRule =
         "Shipped policies: .onnx files outside training-output folders (runs, checkpoints, ckpt, results, wandb, outputs, archive, dist), critics excluded";
 
     private GlobalRlDto? _rl;
-    private GlobalHomeDto? _home;
     private bool _loading = true;
     private string? _error;
 
@@ -205,9 +96,16 @@ else
 
     private int TrainNow => _rl?.TrainNext.Count(b => b.Importance >= 7 && b.Quality < 55) ?? 0;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    /// <summary>Raised once the first load ended (well or not), so the page can scroll to a section.</summary>
+    [Parameter] public EventCallback OnLoaded { get; set; }
 
-    /// <summary>Loads the RL facts and the benchmark snapshot; the error banner's Retry calls it again.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        await OnLoaded.InvokeAsync();
+    }
+
+    /// <summary>Loads the RL facts; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()
     {
         _loading = true;
@@ -215,9 +113,7 @@ else
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var home = Api.GetGlobalHomeAsync(cts.Token);
             _rl = await Api.GetGlobalRlAsync(cts.Token);
-            _home = await home;
         }
         catch (Exception ex)
         {
@@ -228,32 +124,4 @@ else
             _loading = false;
         }
     }
-
-    private static string ResultLabel(string? result) => result switch
-    {
-        "ok" => "Passed",
-        "TIMEOUT" => "Timed out",
-        "skipped" => "Skipped",
-        { } r when r.StartsWith("FAILED", StringComparison.Ordinal) => "Failed",
-        _ => result ?? "–",
-    };
-
-    private static StatusTone ResultTone(string? result) => ResultLabel(result) switch
-    {
-        "Passed" => StatusTone.Good,
-        "Failed" or "Timed out" => StatusTone.Bad,
-        _ => StatusTone.Muted,
-    };
-
-    private static string BenchLabel(GlobalBenchmarkRunDto run) =>
-        run.Results.Any(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal) || r.Result == "TIMEOUT") ? "Failed"
-        : run.Results.Count == 0 || run.Results.Any(r => r.Result != "ok") ? "Partial"
-        : "Passed";
-
-    private static StatusTone BenchTone(GlobalBenchmarkRunDto run) => BenchLabel(run) switch
-    {
-        "Passed" => StatusTone.Good,
-        "Partial" => StatusTone.Warn,
-        _ => StatusTone.Bad,
-    };
 }

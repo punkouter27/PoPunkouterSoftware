@@ -9,11 +9,14 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* History: every action taken in UNITE — training runs, Complete/Improve, model builds, AI skills,
-   exports and deletes. Code-behind lives in GlobalHistory.razor.cs. *@
-<GlobalPageShell Title="History" CssClass="history-page">
+@* Training · History: every action taken in UNITE — training runs, Complete/Improve, model builds, AI skills,
+   exports and deletes, then the repo benchmarks and the factory's verdicts. Code-behind lives in GlobalHistory.razor.cs. *@
+<GlobalPageShell Title="Training history" CssClass="history-page">
     <Header>
-        <h1 title="Every action taken in UNITE: training, Complete, models, AI skills, exports and deletes">History</h1>
+        <div>
+            <h1 title="Training, Complete, models, AI skills, exports and deletes">Training</h1>
+            <p class="app-note">@UniteSections.History</p>
+        </div>
         @if (_data is not null)
         {
             <span class="global-stamp">
@@ -26,6 +29,7 @@
         }
     </Header>
     <ChildContent>
+        <TrainingViews Current="@TrainingViews.HistoryPath" />
         <div class="global-toolbar history-range" role="group" aria-label="Time range">
             @foreach (var (days, label) in RangeChoices)
             {
@@ -128,6 +132,8 @@
                 </article>
             </section>
 
+            <RepoBenchmarksPanel />
+
             <section class="history-actions" aria-labelledby="history-grid-title">
                 <h2 id="history-grid-title">Every action</h2>
                 <div class="global-toolbar history-filters">
@@ -219,6 +225,8 @@
                 }
             </section>
         }
+
+        <FactoryResultsPanel />
 
         <AppDrawer @ref="_drawer" Title="@(_selected?.Action ?? "Action")">
             @if (_selected is { } sel)

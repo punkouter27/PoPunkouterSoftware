@@ -6,15 +6,17 @@
 @inject PortfolioApiClient Api
 @inject ClipboardService Clipboard
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @* Brains: one library for every trained brain (store + animated previews + corner strips), beside UNITE Home.
-   Views (?view=): store (default), repos (TrainNextPanel + RlReposPanel), deployed (DeployedPackagesPanel). *@
+   Views (?view=): store (default), apps (brains per repo, UNITE adoption and the deployed packages of each app). The older
+   ?view=repos and ?view=deployed open apps, the second at its deployed packages. *@
 <GlobalPageShell Title="Brains">
     <Header>
         <div>
             <h1>Brains</h1>
             <p class="app-note">
-                Every trained brain across all models, with animated previews, test-condition strips, per-repo status and deployed packages.
+                @UniteSections.Brains <a href="/global/contract">The rules they follow ›</a>
             </p>
         </div>
         @if (_view == StoreView && _data?.Generated is { } generated)
@@ -31,14 +33,16 @@
         }
     </nav>
 
-    @if (_view == ReposView)
+    @if (_view == AppsView)
     {
-        <TrainNextPanel />
-        <RlReposPanel />
-    }
-    else if (_view == DeployedView)
-    {
-        <DeployedPackagesPanel />
+        <nav class="global-note brains-jump" aria-label="On this page">
+            <a href="@ViewHref(AppsView)#repo-brains">Brains per repo</a> ·
+            <a href="@ViewHref(AppsView)#adoption">UNITE adoption</a> ·
+            <a href="@ViewHref(AppsView)#deployed-heading">Deployed packages</a>
+        </nav>
+        <RlReposPanel OnLoaded="OnSectionLoaded" />
+        <UniteAdoptionSection OnLoaded="OnSectionLoaded" />
+        <DeployedPackagesPanel OnLoaded="OnSectionLoaded" />
     }
     else
     {
@@ -143,10 +147,10 @@
                                     <div class="global-actions">
                                         @if (UniteContractMajors.Plays(brain.ContractMajor, brain.CurrentContractMajor))
                                         {
-                                            <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null, brain.Name)"
+                                            <a class="po-link-btn small" href="@UniteStepper.ItemHref(UniteInventoryCategories.Brain, sha, UniteStages.Test)"
                                                aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
                                         }
-                                        <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null)"
+                                        <a class="po-link-btn small" href="@UniteStepper.ItemHref(UniteInventoryCategories.Brain, sha, UniteStages.Ship)"
                                            aria-label="@($"Copy to apps: {brain.Name} (UNITE Home)")">Copy to apps ›</a>
                                         <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
                                                       aria-label="@($"Copy command: fetch {brain.Name}")">Copy command</RadzenButton>
@@ -168,6 +172,7 @@
                 </ul>
             }
         }
+        <UnlinkedBrainsPanel OnDeleted="LoadAsync" />
     }
     </ChildContent>
 </GlobalPageShell>
@@ -176,17 +181,14 @@
     public const string BrainsPath = "/global/brains";
 
     private const string StoreView = "store";
-    private const string ReposView = "repos";
-    private const string DeployedView = "deployed";
+    private const string AppsView = "apps";
+    private const int AppsSections = 3;
 
     private static readonly (string Key, string Label)[] Views =
     [
         (StoreView, "Store"),
-        (ReposView, "By repo"),
-        (DeployedView, "Deployed packages"),
+        (AppsView, "Apps"),
     ];
-
-    private static readonly string[] AllViews = [StoreView, ReposView, DeployedView];
 
     private GlobalBrainsDto? _data;
     private GlobalUniteGalleryDto? _gallery;
@@ -197,6 +199,10 @@
     private string _creature = "";
     private bool _portableOnly;
     private string _view = StoreView;
+
+    // The sections of the Apps view load on their own and push each other down, so a link to one scrolls after all have loaded.
+    private string? _scrollTo;
+    private int _sectionsLoaded;
 
     private static (string Scope, bool Ready) Scoped(GlobalStoreBrainDto b) => UniteBrainScope.Of(b.Scope, b.Ready, b.Portable);
 
@@ -239,9 +245,32 @@
     {
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
         var view = query["view"]?.ToLowerInvariant();
-        _view = view is not null && AllViews.Contains(view) ? view : StoreView;
+        var next = view is AppsView or "repos" or "deployed" ? AppsView : StoreView;
+        if (next != _view)
+            _sectionsLoaded = 0;
+        _view = next;
+        _scrollTo = _view != AppsView ? null
+            : new Uri(Nav.Uri).Fragment is { Length: > 1 } fragment ? fragment[1..]
+            : view == "deployed" ? "deployed-heading" : null;
         if (_view == StoreView && _data is null && _error is null)
             await LoadAsync();
+    }
+
+    private void OnSectionLoaded() => _sectionsLoaded++;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_scrollTo is not { } target || _sectionsLoaded < AppsSections)
+            return;
+        _scrollTo = null;
+        try
+        {
+            await JS.InvokeVoidAsync("appScrollToRule", target, "start");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // Not scrolled: the section is still on the page.
+        }
     }
 
     public void Dispose() => Nav.LocationChanged -= OnLocationChanged;

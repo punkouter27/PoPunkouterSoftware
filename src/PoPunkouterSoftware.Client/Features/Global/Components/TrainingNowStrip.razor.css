@@ -1,0 +1,40 @@
+/* The "Training now" strip on UNITE Home and Training · Now. */
+.training-now {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-2);
+    margin-bottom: var(--po-space-3);
+    padding: var(--po-space-2) var(--po-space-3);
+    border: 1px solid var(--po-info);
+    border-radius: var(--po-radius-md);
+    background: var(--po-surface);
+}
+
+.training-now__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    font-size: var(--po-text-sm);
+}
+
+/* A run id in the title has no spaces, so it must be allowed to break on a phone. */
+.training-now__row strong { min-width: 0; overflow-wrap: anywhere; }
+
+.training-now__bar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--po-space-1);
+    flex: 0 1 11rem;
+    min-width: 110px;
+}
+
+/* Without a width of its own the bar collapses to nothing inside the flex row. */
+.training-now__bar ::deep .rz-progressbar { flex: 1 1 auto; width: auto; min-width: 4rem; }
+
+.training-now__actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--po-space-1);
+}

@@ -4,24 +4,28 @@
 @rendermode WasmRenderModes.Interactive
 @using System.Globalization
 @using PoPunkouterSoftware.Shared
-@using Microsoft.AspNetCore.Components.Forms
 @implements IDisposable
 @inject PortfolioApiClient Api
 @inject NotificationService Notifications
+@inject NavigationManager Nav
 
-@* Factory: compact control surface for the UNITE training loop (status.json written by scripts/global/unite_factory.py).
+@* Training · Now (was the Factory page): compact control surface for the UNITE training loop (status.json written by scripts/global/unite_factory.py).
+   What finished, and the factory's activity log, are in Training · History (FactoryResultsPanel). Nothing is added here:
+   a mesh, model or behaviour is added on UNITE Home, which Requests and Suggestions link to.
    Code-behind lives in GlobalFactory.razor.cs. *@
-<GlobalPageShell Title="Factory" CssClass="factory-page">
+<GlobalPageShell Title="Training" CssClass="factory-page">
     <Header>
-        <div class="factory-title-row">
-            <h1>Factory</h1>
-            @if (_data is { HasRun: true } head)
-            {
-                <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
-            }
+        <div>
+            <h1>Training</h1>
+            <p class="app-note">@UniteSections.Training</p>
         </div>
+        @if (_data is { HasRun: true } head)
+        {
+            <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
+        }
     </Header>
     <ChildContent>
+        <TrainingViews Current="@TrainingViews.NowPath" />
         @if (_loading && _data is null)
         {
             <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading the factory status" />
@@ -33,6 +37,7 @@
         else if (_data is { HasRun: false } none)
         {
             <EmptyState>@(none.Message ?? "The factory has not run yet.")</EmptyState>
+            <SuggestionsPanel />
         }
         else if (_data is { } data)
         {
@@ -40,30 +45,13 @@
             var b = data.Budget;
             var openAsks = data.Requests.Where(r => r.IsOpen).ToList();
             var closedAsks = data.Requests.Where(r => !r.IsOpen).ToList();
-            var spec = openAsks.Select(r => r.Spec).FirstOrDefault(x => x is { Length: > 0 });
             var queued = _order.Where(q => q.CanMove).ToList();
-            var stalled = _order.Where(q => q.Status is "blocked" or "gave_up").ToList();
+            var suggested = Suggested(data);
+            var stalled = _order.Where(q => q.Status is "blocked" or "gave_up" && !suggested.ContainsKey(q.Id ?? "")).ToList();
 
             <section class="factory-head" aria-label="Factory state">
                 <SeverityBadge Tone="@ModeTone(f.Mode)" Text="@ModeLabel(f.Mode)" />
-                @if (data.Training.Count > 0)
-                {
-                    @foreach (var t in data.Training)
-                    {
-                        <span class="factory-active" title="@t.LastLine">
-                            <strong>@RunName(t.Skill, t.Creature, t.Behaviour)</strong>
-                            <span class="app-note">
-                                @(t.Iter is { } it && t.Iters is > 0 and var n ? $"{it.ToString("N0", CultureInfo.InvariantCulture)}/{n.ToString("N0", CultureInfo.InvariantCulture)} · " : "")@(t.ElapsedS is { } s ? GlobalFormat.Elapsed(TimeSpan.FromSeconds(s)) : "")@(t.HoursBudget is { } h ? $"/{h:0.#}h" : "")
-                            </span>
-                            @if (t.Iter is { } iter && t.Iters is > 0 and var total)
-                            {
-                                <RadzenProgressBar Value="@Math.Min(100d, 100d * iter / total)" ShowValue="false" Max="100" class="factory-bar"
-                                                   AriaLabel="@($"Training progress, step {iter} of {total}")" />
-                            }
-                        </span>
-                    }
-                }
-                else if (f.Note is { Length: > 0 } note)
+                @if (data.Training.Count == 0 && f.Note is { Length: > 0 } note)
                 {
                     <span class="factory-note">@note</span>
                 }
@@ -87,72 +75,77 @@
                 <p class="app-note factory-banner" role="status">Paused: checks and judging keep running, but nothing new starts until you press Resume.</p>
             }
 
+            <TrainingNowStrip Rows="@([.. data.Training.Select(TrainingNowRow.From)])" Busy="@_acting" OnOpen="OpenLive" OnStop="StopRunAsync" />
+
             <div class="factory-grid">
-                <section class="factory-panel" aria-labelledby="factory-queue-title">
-                    <div class="factory-panel__head">
-                        <h2 id="factory-queue-title">Up next <span class="app-note">(@queued.Count)</span></h2>
-                        <span class="factory-panel__tools">
-                            @if (_dirty)
-                            {
-                                <RadzenButton Text="Save order" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall" Click="SaveOrderAsync"
-                                              Disabled="@_saving" aria-label="Save my order for the factory" />
-                            }
-                            @if (_dirty || data.Priorities is not null)
-                            {
-                                <RadzenButton Text="Reset" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                              Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
-                            }
-                        </span>
-                    </div>
-                    @if (queued.Count == 0)
-                    {
-                        <p class="app-note">Nothing queued right now.</p>
-                    }
-                    else
-                    {
-                        <ol class="factory-list factory-queue" aria-label="Work waiting for the factory, in the order it will be done">
-                            @foreach (var q in queued)
-                            {
-                                <li>
-                                    <span class="factory-arrows">
-                                        <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                      Disabled="@(!CanMove(q, -1))" Click="@(() => Move(q, -1))" aria-label="@($"Move {NameOf(q)} up")" />
-                                        <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                      Disabled="@(!CanMove(q, 1))" Click="@(() => Move(q, 1))" aria-label="@($"Move {NameOf(q)} down")" />
-                                    </span>
-                                    <span class="factory-list__main" title="@q.Reason">
-                                        <span>@NameOf(q)</span>
-                                        @if (q.Attempts is > 0 and var tries)
-                                        {
-                                            <span class="app-note">try @(tries + 1)/@(q.MaxAttempts?.ToString(CultureInfo.InvariantCulture) ?? "?")</span>
-                                        }
-                                    </span>
-                                </li>
-                            }
-                        </ol>
-                    }
-                    @if (stalled.Count > 0)
-                    {
-                        <details class="factory-more">
-                            <summary>@stalled.Count blocked or given up</summary>
-                            <ul class="factory-list factory-list--muted" aria-label="Blocked or given-up items">
-                                @foreach (var q in stalled)
+                <div class="factory-col">
+                    <section class="factory-panel" aria-labelledby="factory-queue-title">
+                        <div class="factory-panel__head">
+                            <h2 id="factory-queue-title">Up next <span class="app-note">(@queued.Count)</span></h2>
+                            <span class="factory-panel__tools">
+                                @if (_dirty)
+                                {
+                                    <RadzenButton Text="Save order" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall" Click="SaveOrderAsync"
+                                                  Disabled="@_saving" aria-label="Save my order for the factory" />
+                                }
+                                @if (_dirty || data.Priorities is not null)
+                                {
+                                    <RadzenButton Text="Reset" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                                  Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
+                                }
+                            </span>
+                        </div>
+                        @if (queued.Count == 0)
+                        {
+                            <p class="app-note">Nothing queued right now.</p>
+                        }
+                        else
+                        {
+                            <ol class="factory-list factory-queue" aria-label="Work waiting for the factory, in the order it will be done">
+                                @foreach (var q in queued)
                                 {
                                     <li>
-                                        <span class="factory-list__main">
+                                        <span class="factory-arrows">
+                                            <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                                          Disabled="@(!CanMove(q, -1))" Click="@(() => Move(q, -1))" aria-label="@($"Move {NameOf(q)} up")" />
+                                            <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                                          Disabled="@(!CanMove(q, 1))" Click="@(() => Move(q, 1))" aria-label="@($"Move {NameOf(q)} down")" />
+                                        </span>
+                                        <span class="factory-list__main" title="@q.Reason">
                                             <span>@NameOf(q)</span>
-                                            <SeverityBadge Tone="@QueueTone(q)" Text="@QueueLabel(q)" />
-                                            @if (q.Reason is { Length: > 0 } why)
+                                            @if (q.Attempts is > 0 and var tries)
                                             {
-                                                <span class="factory-list__sub">@why</span>
+                                                <span class="app-note">try @(tries + 1)/@(q.MaxAttempts?.ToString(CultureInfo.InvariantCulture) ?? "?")</span>
                                             }
                                         </span>
                                     </li>
                                 }
-                            </ul>
-                        </details>
-                    }
-                </section>
+                            </ol>
+                        }
+                        @if (stalled.Count > 0)
+                        {
+                            <details class="factory-more">
+                                <summary>@stalled.Count blocked or given up</summary>
+                                <ul class="factory-list factory-list--muted" aria-label="Blocked or given-up items">
+                                    @foreach (var q in stalled)
+                                    {
+                                        <li>
+                                            <span class="factory-list__main">
+                                                <span>@NameOf(q)</span>
+                                                <SeverityBadge Tone="@QueueTone(q)" Text="@QueueLabel(q)" />
+                                                @if (q.Reason is { Length: > 0 } why)
+                                                {
+                                                    <span class="factory-list__sub">@why</span>
+                                                }
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </section>
+                    <SuggestionsPanel Proposals="[.. suggested.Values]" />
+                </div>
 
                 <div class="factory-col">
                     <section class="factory-panel" aria-labelledby="factory-requests-title">
@@ -169,7 +162,7 @@
                             <div class="factory-add-form" aria-label="Add a centralized request">
                                 <RadzenDropDown @bind-Value="_newReqKind" Data="@RequestKinds" TextProperty="Label" ValueProperty="Value"
                                                 aria-label="Request type" class="factory-add-kind" />
-                                <RadzenTextBox @bind-Value="_newReqTitle" Placeholder="@(_newReqKind == "asset" ? "Character name (e.g. Ninja)" : "Question for yourself")"
+                                <RadzenTextBox @bind-Value="_newReqTitle" Placeholder="@(_newReqKind == "asset" ? "Character you need a mesh for (e.g. Ninja)" : "Question for yourself")"
                                                MaxLength="120" aria-label="Request title" class="factory-add-grow" />
                                 <RadzenTextBox @bind-Value="_newReqApp" Placeholder="App (e.g. PoBoxUnreal)" MaxLength="80"
                                                aria-label="Target app" class="factory-add-app" />
@@ -185,14 +178,9 @@
                         }
                         else
                         {
-                            @if (openAsks.Any(r => r.Kind == "asset") && spec is { Length: > 0 })
-                            {
-                                <details class="factory-more factory-more--inline"><summary>Mesh requirements</summary><p class="app-note">@spec</p></details>
-                            }
                             <ul class="factory-list" aria-label="Things the factory needs from you">
                                 @foreach (var r in openAsks)
                                 {
-                                    var got = ReceivedFor(r);
                                     <li>
                                         <span class="factory-list__main">
                                             <strong>@ShortTitle(r)</strong>
@@ -222,26 +210,10 @@
                                             {
                                                 <SeverityBadge Tone="StatusTone.Good" Text="@($"Imported as {string.Join(", ", r.Characters)}")" />
                                             }
-                                            else if (got.Count > 0)
-                                            {
-                                                <SeverityBadge Tone="StatusTone.Info" Text="@($"{got.Count} file{(got.Count == 1 ? "" : "s")} received")"
-                                                               title="@string.Join(", ", got.Select(x => $"{x.File} ({Megabytes(x.Size)})"))" />
-                                            }
                                         </span>
                                         @if (r.Kind == "asset" && r.Id is { Length: > 0 } rid)
                                         {
-                                            var accept = r.Accept.Count > 0 ? r.Accept : FactoryUploads.DefaultAccept.ToList();
-                                            <span class="factory-upload">
-                                                @if (_uploading == rid)
-                                                {
-                                                    <span class="app-note" role="status">Sending...</span>
-                                                }
-                                                else
-                                                {
-                                                    <InputFile OnChange="@(e => UploadAsync(rid, e))" multiple accept="@string.Join(",", accept)"
-                                                               aria-label="@($"Choose files for: {r.Title}")" />
-                                                }
-                                            </span>
+                                            <a class="po-link-btn small" href="@UniteStepper.AddMeshHref(rid)" aria-label="@($"Add on Home: {r.Title}")">Add on Home ›</a>
                                         }
                                     </li>
                                 }
@@ -273,91 +245,17 @@
                         }
                     </section>
 
-                    <section class="factory-panel" aria-labelledby="factory-results-title">
-                        <div class="factory-panel__head">
-                            <h2 id="factory-results-title">Recent results <span class="app-note">(@data.Results.Count)</span></h2>
-                        </div>
-                        @if (data.Results.Count == 0)
+                    @* The results themselves are in the History view; this keeps the newest one in sight. *@
+                    <p class="app-note factory-last">
+                        @if (data.Results.Where(r => r.Verdict is { Length: > 0 }).MaxBy(r => r.FinishedAt ?? DateTimeOffset.MinValue) is { } last)
                         {
-                            <p class="app-note">No training run has finished yet.</p>
+                            <span>Last result: <strong>@FactoryText.RunName(last.Skill, null, last.Behaviour)</strong></span>
+                            <SeverityBadge Tone="@FactoryText.VerdictTone(last.Verdict!)" Text="@FactoryText.VerdictLabel(last.Verdict!)" title="@last.Summary" />
                         }
-                        else
-                        {
-                            <ul class="factory-list" aria-label="Finished training runs, newest first">
-                                @foreach (var r in data.Results.Take(4))
-                                {
-                                    <li>
-                                        <span class="factory-list__when">@GlobalFormat.Ago(r.FinishedAt)</span>
-                                        <span class="factory-list__main">
-                                            <strong>@RunName(r.Skill, null, r.Behaviour)</strong>
-                                            @if (r.Verdict is { Length: > 0 } v)
-                                            {
-                                                <SeverityBadge Tone="@VerdictTone(v)" Text="@VerdictLabel(v)" />
-                                            }
-                                            <span class="factory-list__sub">@Dash(r.Summary)</span>
-                                        </span>
-                                    </li>
-                                }
-                            </ul>
-                        }
-                    </section>
+                        <a href="@($"{TrainingViews.HistoryPath}#factory-results-title")">All results and activity ›</a>
+                    </p>
                 </div>
             </div>
-
-            <section class="factory-drawers" aria-label="Activity and ideas">
-                @if (data.Recent.Count > 0)
-                {
-                    <details class="factory-drawer">
-                        <summary>Activity (@data.Recent.Count)</summary>
-                        <ul class="factory-list" aria-label="Recent factory events, newest first">
-                            @foreach (var e in data.Recent)
-                            {
-                                <li>
-                                    <span class="factory-list__when" title="@GlobalFormat.Stamp(e.At)">@(e.At is null ? "—" : GlobalFormat.Ago(e.At))</span>
-                                    <span class="factory-list__main">@e.Summary</span>
-                                </li>
-                            }
-                        </ul>
-                    </details>
-                }
-                <details class="factory-drawer">
-                    <summary>Ideas (@data.Proposals.Count)</summary>
-                    @* Same pattern as Requests: the form stays closed until asked for. The skill id comes from the title. *@
-                    <RadzenButton Text="@(_addingIdea ? "Cancel" : "Add idea")" Icon="@(_addingIdea ? "close" : "add")" ButtonStyle="ButtonStyle.Base"
-                                  Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Click="@(() => _addingIdea = !_addingIdea)"
-                                  aria-label="@(_addingIdea ? "Close add idea form" : "Add a new training idea")" />
-                    @if (_addingIdea)
-                    {
-                        <div class="factory-add-form" aria-label="Add a training idea">
-                            <RadzenTextBox @bind-Value="_newIdeaTitle" Placeholder="Idea title (e.g. Jump over hurdles)" MaxLength="120"
-                                           aria-label="Idea title" class="factory-add-grow" />
-                            <RadzenTextBox @bind-Value="_newIdeaWhy" Placeholder="Why / which apps need it" MaxLength="400"
-                                           aria-label="Why this idea matters" class="factory-add-grow" />
-                            <RadzenButton Text="Save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="AddIdeaAsync"
-                                          Disabled="@(_acting || string.IsNullOrWhiteSpace(_newIdeaTitle) || string.IsNullOrWhiteSpace(_newIdeaWhy))"
-                                          aria-label="Save training idea" />
-                        </div>
-                    }
-                    @if (data.Proposals.Count > 0)
-                    {
-                        <ul class="factory-list" aria-label="Skills and creatures the factory suggests">
-                            @foreach (var p in data.Proposals)
-                            {
-                                <li class="@(p.Status == "added" ? "factory-list--muted" : null)">
-                                    <span class="factory-list__main">
-                                        <strong>@Dash(p.Title)</strong>
-                                        <SeverityBadge Tone="@ProposalTone(p.Status)" Text="@ProposalLabel(p.Status)" />
-                                        @if (p.Why is { Length: > 0 } why)
-                                        {
-                                            <span class="factory-list__sub">@why</span>
-                                        }
-                                    </span>
-                                </li>
-                            }
-                        </ul>
-                    }
-                </details>
-            </section>
         }
     </ChildContent>
 </GlobalPageShell>

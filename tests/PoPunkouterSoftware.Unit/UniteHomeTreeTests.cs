@@ -68,6 +68,31 @@ public sealed class UniteHomeTreeTests
         UniteHomeTree.DisplayName(run, isNestedRun: true, TimeZoneInfo.Utc).Should().Be("Dec 9, 23:53 · Laptop");
         UniteHomeTree.DisplayName(run, isNestedRun: false, TimeZoneInfo.Utc).Should().Be("Glute Bridge (unitree_r1_a5_glute_bridge_20261209_235312)");
         UniteHomeTree.ItemLine(run, isNestedRun: true).Should().Be("Stopped after 2 rounds.");
+
+        // Brains lists what belongs to no model in the inventory; Home only counts it.
+        var model = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "unitree_r1_a5" };
+        var gone = new UniteInventoryItemDto { Category = UniteInventoryCategories.Brain, Id = "old", ModelId = "deleted_model" };
+        var orphan = new UniteInventoryItemDto { Category = UniteInventoryCategories.Training, Id = "loose" };
+        UniteHomeTree.Unlinked([model, run, gone, orphan]).Select(i => i.Id).Should().Equal("old", "loose");
+
+        // The shared "Training now" row says the same things from the inventory and from the factory's status file.
+        var home = TrainingNowRow.From(new UniteInventoryItemDto
+        {
+            Id = "r1",
+            ModelId = "unitree_r1_a5",
+            Name = "Walk",
+            Where = "Laptop",
+            BehaviourId = "walk",
+            EnvSteps = 2_500_000,
+            EtaMinutes = 120,
+        });
+        home.Title.Should().Be("Unitree R1 · Walk");
+        home.Facts.Should().Equal("Laptop", "2.5M steps", "ETA 2.0h");
+        var factory = TrainingNowRow.From(new FactoryTrainingDto { Skill = "walk_slow", Creature = "unitree_r1_a5", Behaviour = "walk", Iter = 500, Iters = 2000, ElapsedS = 600, HoursBudget = 4 });
+        factory.Title.Should().Be("walk slow on R1");
+        factory.Percent.Should().Be(25);
+        factory.Facts.Should().Equal("step 500/2,000", "10 min of 4h");
+        factory.BehaviourId.Should().Be("walk");
         UniteHomeTree.ItemLine(run, isNestedRun: false).Should().Be("Stopped after 2 rounds. · Laptop");
 
         var runWithoutDate = Run("unitree_r1_a5_glute_bridge_20261209_221500", "b1", "Failed", default, where: "Laptop");

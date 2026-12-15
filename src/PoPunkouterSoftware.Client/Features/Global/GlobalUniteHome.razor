@@ -16,7 +16,10 @@
    Code-behind lives in GlobalUniteHome.razor.cs and GlobalUniteHome.Actions.cs. *@
 <GlobalPageShell Title="UNITE Home" CssClass="unite-home-page" OnHostLoaded="OnHostLoaded">
     <Header>
-        <h1 title="Models, behaviours, training, 3D eval and export on one page">UNITE Home</h1>
+        <div>
+            <h1>UNITE Home</h1>
+            <p class="app-note">@UniteSections.Home</p>
+        </div>
         <div class="unite-home-head-actions">
             @if (_data is { } d)
             {
@@ -99,47 +102,8 @@
                 <AutopilotStatus ShowTitle="true" OnOpen="OpenAutopilotBehaviour" OnWatchFailed="WatchAutopilotFailure" />
             }
 
-            @if (RunningRuns.Count > 0)
-            {
-                <section class="unite-live-strip" aria-label="Active training runs">
-                    @foreach (var run in RunningRuns)
-                    {
-                        <div class="unite-live-strip__row">
-                            <SeverityBadge Tone="StatusTone.Info" Text="Training now" />
-                            <strong>@UniteStepper.ModelName(run.ModelId) · @run.Name</strong>
-                            <span class="global-note">@run.Where</span>
-                            @if (run.ProgressPercent is { } pct)
-                            {
-                                <div class="unite-live-strip__bar">
-                                    <RadzenProgressBar Value="@pct" ShowValue="false" Style="height:6px" AriaLabel="@($"{run.Id} {pct:0.#}% done")" />
-                                    <span class="global-mono">@($"{pct:0}%")</span>
-                                </div>
-                            }
-                            @if (run.EnvSteps is { } steps)
-                            {
-                                <span class="global-note">@string.Create(CultureInfo.InvariantCulture, $"{steps / 1e6:0.0}M steps")</span>
-                            }
-                            @if (run.EpisodeSeconds is { } sec)
-                            {
-                                <span class="global-note">@string.Create(CultureInfo.InvariantCulture, $"{sec:0.0}s up")</span>
-                            }
-                            @if (run.EtaMinutes is { } eta)
-                            {
-                                <span class="global-note">ETA @(eta < 90 ? $"{eta:0}m" : $"{eta / 60:0.0}h")</span>
-                            }
-                            <div class="unite-live-strip__actions">
-                                <RadzenButton Text="Open live" Icon="speed" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
-                                              Click="@(() => SelectItem(run, UniteStages.Train))" />
-                                @if (!string.IsNullOrWhiteSpace(run.BehaviourId))
-                                {
-                                    <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                                  Click="@(() => StopRunAsync(run.BehaviourId))" Disabled="@_deleting" />
-                                }
-                            </div>
-                        </div>
-                    }
-                </section>
-            }
+            <TrainingNowStrip Rows="@([.. RunningRuns.Select(TrainingNowRow.From)])" Busy="@_deleting" ShowOpenAlways="true"
+                              OnOpen="OpenRunLive" OnStop="@(row => StopRunAsync(row.BehaviourId!))" />
 
             <div class="global-toolbar unite-home-toolbar" role="group" aria-label="Filter UNITE workspace">
                 @foreach (var f in CountFilters(inv))
@@ -539,124 +503,10 @@
 
                         @if (_unlinked.Count > 0)
                         {
-                            var deletableOrphans = DeletableUnlinkedBrains;
-                            var deployedOrphans = _unlinked.Count(i => i.Category == UniteInventoryCategories.Brain && i.DeployedTo.Count > 0);
-                            <section class="unite-unlinked" aria-label="Deployed brains without a local model and other items">
-                                <div class="unite-unlinked__head">
-                                    <RadzenButton Icon="@(_unlinkedOpen ? "expand_more" : "chevron_right")"
-                                                  Text="@($"Deployed brains without a local model & other items ({_unlinked.Count})")"
-                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" Size="ButtonSize.ExtraSmall"
-                                                  class="ppk-plain unite-unlinked__toggle"
-                                                  Click="@(() => _unlinkedOpen = !_unlinkedOpen)"
-                                                  aria-expanded="@(_unlinkedOpen ? "true" : "false")" />
-                                    @if (CanDeleteBrains && deletableOrphans.Count > 0)
-                                    {
-                                        <span class="unite-unlinked__head-actions">
-                                            <RadzenButton Text="@($"Delete all ({deletableOrphans.Count})")" Icon="delete_sweep"
-                                                          ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                                          Click="PromptDeleteAllOrphans" Disabled="@_deleting"
-                                                          aria-label="@($"Delete all {deletableOrphans.Count} brains without a local model")" />
-                                        </span>
-                                    }
-                                </div>
-                                @if (_unlinkedOpen)
-                                {
-                                    @if (_confirmDeleteBrain is { } brainToDelete)
-                                    {
-                                        <div class="behaviour-confirm unite-inline-confirm unite-unlinked__confirm" role="region" aria-label="Confirm delete brain">
-                                            <p>
-                                                Delete <strong>@brainToDelete.Name</strong>
-                                                @if (brainToDelete.PolicySha256.Length >= 8)
-                                                {
-                                                    <span> (<code>@brainToDelete.PolicySha256[..8]</code>)</span>
-                                                }
-                                                from the brain store (<code>stpobrains</code>)? This removes its stored files and cannot be undone.
-                                            </p>
-                                            <div class="unite-inline-actions">
-                                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Delete brain"
-                                                              Click="@(() => DeleteUnlinkedBrainAsync(brainToDelete))" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
-                                                <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
-                                                              Click="@(() => _confirmDeleteBrain = null)" Disabled="@_deleting" />
-                                            </div>
-                                        </div>
-                                    }
-                                    else if (_confirmDeleteAllOrphans && deletableOrphans.Count > 0)
-                                    {
-                                        <div class="behaviour-confirm unite-inline-confirm unite-unlinked__confirm" role="region" aria-label="Confirm delete all brains without a local model">
-                                            <p>
-                                                Delete all <strong>@Plural(deletableOrphans.Count, "non-deployed brain")</strong> without a local model from <code>stpobrains</code>?
-                                                @if (deployedOrphans > 0)
-                                                {
-                                                    <span> @Plural(deployedOrphans, "deployed brain") used by sibling apps will be kept.</span>
-                                                }
-                                                This cannot be undone.
-                                            </p>
-                                            <div class="unite-inline-actions">
-                                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
-                                                              Text="@($"Delete {Plural(deletableOrphans.Count, "brain")}")"
-                                                              Click="DeleteAllOrphanBrainsAsync" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
-                                                <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
-                                                              Click="@(() => _confirmDeleteAllOrphans = false)" Disabled="@_deleting" />
-                                            </div>
-                                        </div>
-                                    }
-                                    @if (_unlinkedProblem is not null)
-                                    {
-                                        <p class="behaviour-problem unite-model-problem" role="alert">@_unlinkedProblem</p>
-                                    }
-                                    <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@_unlinked" class="global-datagrid unite-child-grid"
-                                                    Density="Density.Compact" AllowSorting="true"
-                                                    RowClick="@(args => OnChildRowClick(args.Data))"
-                                                    RowRender="@OnChildRowRender"
-                                                    AriaLabel="Deployed brains without a local model and other items">
-                                        <Columns>
-                                            <RadzenDataGridColumn Property="Name" Title="Item">
-                                                <Template Context="item">
-                                                    <div class="unite-item">
-                                                        <div class="unite-item__head">
-                                                            <span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span>
-                                                            @if (UnitePostures.Of(item.Skill) is { } gridPosture)
-                                                            {
-                                                                <span class="unite-home-posture" data-posture="@gridPosture">@UnitePostures.Label(gridPosture)</span>
-                                                            }
-                                                            <span class="unite-home-name" title="@item.Name">@item.Name</span>
-                                                        </div>
-                                                        <span class="unite-home-details" title="@ItemLine(item)">@ItemLine(item)</span>
-                                                    </div>
-                                                </Template>
-                                            </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn Property="Status" Title="Status" Width="7.5rem">
-                                                <Template Context="item"><SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" /></Template>
-                                            </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn Title="Next step" Sortable="false" Width="11rem">
-                                                <Template Context="item">
-                                                    @{ var next = NextStepFor(item); }
-                                                    <div class="unite-row-btns" @onclick:stopPropagation="true">
-                                                        <RadzenButton Text="@next.Label" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
-                                                                      class="@(next.Style == ButtonStyle.Light ? "unite-btn-subtle" : null)"
-                                                                      Click="@(() => SelectItem(item, next.Tab))"
-                                                                      aria-label="@($"{next.Label} for {item.Name}")" />
-                                                        @if (UniteStages.HasPublished(item))
-                                                        {
-                                                            <RadzenButton Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                                          class="unite-btn-subtle" Click="@(() => SelectItem(item, UniteStages.Ship))"
-                                                                          aria-label="@($"Ship {item.Name}")" title="Ship: The Playground and apps" />
-                                                        }
-                                                        @if (CanDeleteBrains && item.Category == UniteInventoryCategories.Brain)
-                                                        {
-                                                            var blocked = item.DeployedTo.Count > 0;
-                                                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                                                          Click="@(() => PromptDeleteBrain(item))" Disabled="@(_deleting || blocked)"
-                                                                          aria-label="@($"Delete {item.Name}")"
-                                                                          title="@(blocked ? $"Deployed in {string.Join(", ", item.DeployedTo)} — cannot be deleted" : $"Delete {item.Name}")" />
-                                                        }
-                                                    </div>
-                                                </Template>
-                                            </RadzenDataGridColumn>
-                                        </Columns>
-                                    </RadzenDataGrid>
-                                }
-                            </section>
+                            <p class="global-note">
+                                @Plural(_unlinked.Count, "item") without a local model (deployed brains, unlinked runs, AI skills):
+                                <a href="@UnlinkedBrainsPanel.Href">open in Brains ›</a>
+                            </p>
                         }
                     }
                 </section>
@@ -703,7 +553,8 @@
                 <div class="app-page global-page app-drawer__body">
                     <ModelImportPanel @key="_drawerKey" OnImported="OnModelImportedAsync" OnClose="CloseDrawer"
                                       OnBuildStarted="OnModelBuildStarted" OnBuildFailed="@(() => _pendingBuild = null)"
-                                      OnAddBehaviour="OpenAddBehaviourDrawerAsync" />
+                                      OnAddBehaviour="OpenAddBehaviourDrawerAsync"
+                                      StartWithUpload="_addUpload" StartText="@_addText" RequestId="@_addRequest" />
                 </div>
             }
             else if (_drawerMode == DrawerMode.EditBehaviour && _editForm is not null)

@@ -24,6 +24,21 @@ public partial class ModelImportPanel
     /// <summary>"Add a behaviour" on the finished model (its id): the next step after adding a model.</summary>
     [Parameter] public EventCallback<string> OnAddBehaviour { get; set; }
 
+    /// <summary>Opens on the mesh upload (a link from one of the factory's requests) instead of the description.</summary>
+    [Parameter] public bool StartWithUpload { get; set; }
+
+    /// <summary>The description to start with.</summary>
+    [Parameter] public string? StartText { get; set; }
+
+    /// <summary>The factory request the mesh is for; it closes once the model is built.</summary>
+    [Parameter] public string? RequestId { get; set; }
+
+    private FactoryRequestDto? _request;
+
+    /// <summary>The factory reads this PC's models, so it can only take over a model built here.</summary>
+    private bool CanHandOver => _status is { Cloud: false };
+    private bool _train = true;
+
     private sealed record Choice(string Value, string Text);
     private sealed record ModeChoice(string Value, string Text, string Hint);
     private sealed record IntChoice(int Value, string Text);
@@ -57,7 +72,7 @@ public partial class ModelImportPanel
     [
         new(ModeDescribe, "Describe it (AI)", "Describe a creature or object in words; AI builds it from simple shapes"),
         new(ModePrimitive, "Pick a preset", "A ready-made worm, spider, chair or cabinet"),
-        new(ModeUpload, "Upload a rigged mesh", "Your own .glb or .fbx with a skeleton"),
+        new(ModeUpload, "Upload a rigged mesh", "Your own .glb or .fbx with a skeleton, or a .zip of it with its textures"),
     ];
 
     private static readonly Choice[] PrimitiveKinds =
@@ -155,12 +170,31 @@ public partial class ModelImportPanel
         try
         {
             _status = await Api.GetModelImportsAsync(_stop.Token);
-            if (_status is { AiAvailable: false })
+            _prompt = StartText ?? "";
+            if (StartWithUpload)
+                _mode = ModeUpload;
+            else if (_status is { AiAvailable: false })
                 _mode = ModePrimitive;
+            if (RequestId is { Length: > 0 })
+                await LoadRequestAsync(RequestId);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
             _error = $"Could not check whether models can be added here: {FriendlyError.Describe(ex)}";
+        }
+    }
+
+    private async Task LoadRequestAsync(string id)
+    {
+        try
+        {
+            _request = (await Api.GetFactoryAsync(_stop.Token))?.Requests.FirstOrDefault(r => r.Id == id && r.IsOpen);
+            // A character's rig can come from any tool, so let the importer tell.
+            _convention = "auto";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _request = null; // the mesh can still be added, only not for the request
         }
     }
 
@@ -212,33 +246,24 @@ public partial class ModelImportPanel
         _file = e.File;
         _problem = null;
         if (string.IsNullOrEmpty(_id))
-            _id = SuggestId(_file.Name);
+            _id = _request?.Character is { Length: > 0 } character ? character : ModelImportNames.SuggestId(_file.Name);
     }
 
-    /// <summary>"Kim_mixamo.fbx" → "kim_mixamo": lowercase, letters/digits/_ only, starting with a letter.</summary>
-    internal static string SuggestId(string fileName)
-    {
-        var stem = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
-        var chars = stem.Select(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) ? c : '_').ToArray();
-        var id = new string(chars).Trim('_');
-        while (id.Contains("__", StringComparison.Ordinal))
-            id = id.Replace("__", "_", StringComparison.Ordinal);
-        id = id.TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_');
-        return id.Length > BehaviourIds.MaxLength ? id[..BehaviourIds.MaxLength] : id;
-    }
+    /// <summary>A .zip is unpacked on the PC only.</summary>
+    private string[] Accept => CanHandOver ? [.. ModelImportFields.Extensions, ModelImportFields.Zip] : ModelImportFields.Extensions;
 
     private async Task StartAsync()
     {
         _problem = null;
         if (_file is null)
         {
-            _problem = "Choose a .glb or .fbx file.";
+            _problem = "Choose a mesh file.";
             return;
         }
         var ext = Path.GetExtension(_file.Name).ToLowerInvariant();
-        if (!ModelImportFields.Extensions.Contains(ext))
+        if (!Accept.Contains(ext))
         {
-            _problem = "Upload a rigged mesh as .glb or .fbx.";
+            _problem = $"Upload a rigged mesh as {string.Join(", ", Accept)}.";
             return;
         }
         if (!ModelPrimitives.IsValidModelId(_id))
@@ -256,7 +281,8 @@ public partial class ModelImportPanel
         try
         {
             await using var stream = _file.OpenReadStream(max, _stop.Token);
-            var (job, problem) = await Api.StartModelImportAsync(stream, _file.Name, _id, _heightM, _massKg, _convention, _forward, _force, _neutralPose, _stop.Token);
+            var (job, problem) = await Api.StartModelImportAsync(stream, _file.Name, _id, _heightM, _massKg, _convention, _forward, _force, _neutralPose,
+                CanHandOver && _train, CanHandOver ? _request?.Id : null, _stop.Token);
             if (job is null)
             {
                 Refused(problem);
@@ -374,6 +400,7 @@ public partial class ModelImportPanel
         _feedback = "";
         _force = false;
         _advancedOpen = false;
+        _request = null;
     }
 
     private static string Mark(string state) => state switch

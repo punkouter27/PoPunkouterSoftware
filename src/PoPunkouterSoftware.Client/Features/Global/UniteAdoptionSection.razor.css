@@ -57,3 +57,5 @@
     .adopt-row { grid-template-columns: minmax(0, 1fr); }
     .adopt-check { white-space: normal; }
 }
+
+.adopt { scroll-margin-top: 4rem; }

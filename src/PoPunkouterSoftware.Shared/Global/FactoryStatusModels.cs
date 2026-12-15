@@ -44,17 +44,17 @@ public sealed class FactoryRequestDto
     /// <summary>Plain-language requirements for the thing being asked for.</summary>
     public string? Spec { get; set; }
 
-    /// <summary>File types an <c>asset</c> request takes (".fbx", ".glb", ...); empty means the default list.</summary>
-    public List<string> Accept { get; set; } = [];
-
     /// <summary>The owner's answer, shown under a done decision.</summary>
     public string? Answer { get; set; }
 
-    /// <summary>Creature ids imported from this request's files.</summary>
+    /// <summary>The model id an <c>asset</c> request expects ("kim"), when it asks for one named character.</summary>
+    public string? Character { get; set; }
+
+    /// <summary>The models made for this request on UNITE Home.</summary>
     public List<string> Characters { get; set; } = [];
 
-    /// <summary>Files already received for this request.</summary>
-    public List<FactoryFileDto> Submitted { get; set; } = [];
+    /// <summary>A standing request (the shared character library): it stays open after a model is made for it.</summary>
+    public bool KeepOpen { get; set; }
 
     public bool IsOpen => !string.Equals(Status, "done", StringComparison.OrdinalIgnoreCase)
         && !string.Equals(Status, "dismissed", StringComparison.OrdinalIgnoreCase);
@@ -92,21 +92,12 @@ public sealed class FactoryAnswerRequest
 /// <summary>Body of <c>POST /api/global/factory/requests</c>: adds a centralized request to <c>unite_factory.json</c>.</summary>
 public sealed class FactoryAddRequestDto
 {
-    /// <summary><c>asset</c> (mesh upload) or <c>decision</c> (question).</summary>
+    /// <summary><c>asset</c> (a mesh is needed) or <c>decision</c> (question).</summary>
     public string? Kind { get; set; }
     public string? Title { get; set; }
     public string? Detail { get; set; }
     public string? App { get; set; }
     public string? Character { get; set; }
-}
-
-/// <summary>Body of <c>POST /api/global/factory/ideas</c>: adds a centralized skill proposal to <c>unite_factory.json</c>.</summary>
-public sealed class FactoryAddIdeaDto
-{
-    public string? Skill { get; set; }
-    public string? Title { get; set; }
-    public string? Why { get; set; }
-    public double? Score { get; set; }
 }
 
 public sealed class FactoryBudgetDto
@@ -221,26 +212,4 @@ public sealed class FactoryProposalDto
     public double? Score { get; set; }
     public string? Why { get; set; }
     public string? Status { get; set; }
-}
-
-/// <summary>A file received for a request.</summary>
-public sealed class FactoryFileDto
-{
-    public string File { get; set; } = "";
-    public long? Size { get; set; }
-    public DateTimeOffset? At { get; set; }
-}
-
-/// <summary><c>POST /api/global/factory/requests/{id}/files</c>: what was saved now and everything now in the request's folder.</summary>
-public sealed class FactoryUploadResultDto
-{
-    public List<FactoryFileDto> Saved { get; set; } = [];
-    public List<FactoryFileDto> Files { get; set; } = [];
-}
-
-/// <summary>Limits shared by the Factory page and its upload endpoint.</summary>
-public static class FactoryUploads
-{
-    public const long MaxFileBytes = 500L * 1024 * 1024;
-    public static readonly string[] DefaultAccept = [".fbx", ".glb", ".zip"];
 }
