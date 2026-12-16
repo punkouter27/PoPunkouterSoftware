@@ -5,24 +5,6 @@
     gap: var(--po-space-2);
 }
 
-/* Overflow menu for rare and destructive actions */
-.unite-more {
-    position: relative;
-}
-
-.unite-more__menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 4px);
-    z-index: 20;
-    min-width: 12rem;
-    padding: 4px;
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius-sm);
-    background: var(--po-surface);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
-}
-
 /* Result toast under the header: closable, hides itself */
 .unite-toast {
     display: flex;
@@ -88,7 +70,6 @@
     border-radius: 50%;
 }
 
-.unite-wipe-confirm,
 .unite-inline-confirm {
     margin-bottom: var(--po-space-3);
 }

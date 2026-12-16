@@ -1,0 +1,75 @@
+{
+  "_readme": "What this app needs from UNITE. DRAFT written from PoPunkouterSoftware's app scan (docs/unite/apps/app_scan.json); correct it, fill stand_in (what the game uses today: an animation, ragdoll, nothing), then set confirmed to true. Not read by the factory yet: once confirmed and copied into the app repo, the scan will be checked against it.",
+  "app": "PoBasketballUnreal",
+  "confirmed": false,
+  "drafted_from_scan": "2026-12-16T02:53:58.5829899+00:00",
+  "summary": "This is an autonomous streetball showcase in Unreal Engine where a MuJoCo-trained humanoid plays basketball on a court. The player mainly watches the character perform learned skills in real time rather than directly controlling it.",
+  "characters": [
+    "the streetball humanoid",
+    "the basketball"
+  ],
+  "moves": [
+    {
+      "skill": "stand",
+      "title": "stand and stay upright",
+      "importance": 10,
+      "known": true,
+      "evidence": "docs/01_requirements_contract.md: 'Tier 1 balance' and docs/03_implementation_plan.md A3: 'stands in nominal pose under gravity with zero action for 10 s (PD holds it)'",
+      "stand_in": null
+    },
+    {
+      "skill": "dribble",
+      "title": "stationary dribble",
+      "importance": 10,
+      "known": true,
+      "evidence": "docs/01_requirements_contract.md: 'Tier 3 stationary dribble (R / L / crossover)'",
+      "stand_in": null
+    },
+    {
+      "skill": "jump_shot",
+      "title": "pull-up jump shot",
+      "importance": 10,
+      "known": false,
+      "evidence": "docs/01_requirements_contract.md: 'Tier 5 pull-up jump shot'",
+      "stand_in": null
+    },
+    {
+      "skill": "walk",
+      "title": "court traversal",
+      "importance": 9,
+      "known": true,
+      "evidence": "docs/01_requirements_contract.md: 'Tier 2 court traversal' and docs/03_implementation_plan.md: levels 'l0_stand.py … l4_shot.py'",
+      "stand_in": null
+    },
+    {
+      "skill": "moving_dribble",
+      "title": "moving dribble",
+      "importance": 9,
+      "known": false,
+      "evidence": "docs/01_requirements_contract.md: 'Tier 4 moving dribble with loose-ball scramble'",
+      "stand_in": null
+    },
+    {
+      "skill": "loose_ball_scramble",
+      "title": "scramble for a loose ball",
+      "importance": 8,
+      "known": false,
+      "evidence": "docs/01_requirements_contract.md: 'Tier 4 moving dribble with loose-ball scramble' and asset names SW_Voice_scramble_start_01, SW_Voice_scramble_save_01",
+      "stand_in": null
+    },
+    {
+      "skill": "get_up",
+      "title": "get back up after a fall",
+      "importance": 10,
+      "known": false,
+      "evidence": "Owner rule 2026-12-15: every creature must get back up after a fall.",
+      "stand_in": null
+    }
+  ],
+  "creatures": [
+    {
+      "title": "pigeon",
+      "why": "Street-court scenery; supported by repo asset names NS_Pigeons and SM_Pigeon, so a small trained crowd/scenery creature could fit the environment"
+    }
+  ]
+}

@@ -101,7 +101,7 @@ internal static class GlobalFactoryEndpoints
             .ProducesValidationProblem();
 
         // Owner 2026-12-15: what each charter app is about and needs, read from its GitHub repo by the site's AI.
-        // Suggestions only: nothing is queued from it. GET is the last saved scan; POST scans again (unchanged repos reused).
+        // The factory ranks its queue by it (charter app_scan). GET is the last saved scan; POST scans again (unchanged repos reused).
         app.MapGet("/api/global/factory/app-scan", (AppRepoScanner scanner) => Results.Ok(scanner.Read()))
             .WithTags("Global")
             .WithName("GetGlobalFactoryAppScan")

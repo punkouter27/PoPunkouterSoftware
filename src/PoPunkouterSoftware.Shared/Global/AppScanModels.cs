@@ -3,7 +3,7 @@ namespace PoPunkouterSoftware.Shared;
 /// <summary>
 /// <c>GET/POST /api/global/factory/app-scan</c> (owner 2026-12-15): what each Unreal app in the factory charter is about
 /// and which R1 movements and creatures it needs, read by the site's AI from the app's GitHub repo (docs, C++ class
-/// names, asset names). Suggestions only: nothing here is queued or trained until the owner adds it on UNITE Home.
+/// names, asset names). The factory ranks its queue by it (charter app_scan); the owner's order on the site still wins.
 /// Saved in <c>docs/unite/apps/app_scan.json</c>.
 /// </summary>
 public sealed class AppScanDto

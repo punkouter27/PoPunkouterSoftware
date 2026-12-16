@@ -38,37 +38,9 @@
                 <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                               class="unite-btn-subtle" Click="LoadAsync" Disabled="@(_loading || _deleting)" />
             }
-            <div class="unite-more">
-                <RadzenButton Icon="more_vert" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
-                              Click="@(() => _moreOpen = !_moreOpen)" Disabled="@_deleting"
-                              aria-label="More actions" title="More actions" aria-expanded="@(_moreOpen ? "true" : "false")" />
-                @if (_moreOpen)
-                {
-                    <div class="unite-more__menu" role="menu">
-                        <RadzenButton Text="Delete non-deployed…" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Size="ButtonSize.Small"
-                                      role="menuitem" Click="@(() => { _moreOpen = false; _confirmWipe = true; _deleteProblem = null; })" />
-                    </div>
-                }
-            </div>
         </div>
     </Header>
     <ChildContent>
-        @if (_confirmWipe)
-        {
-            <div class="discover-delete-confirm unite-wipe-confirm" role="group" aria-label="Confirm deleting all non-deployed training, models and brains">
-                <p>
-                    Delete every behaviour, every training run (on this PC and in Google Cloud), and every model and brain not deployed to another app?
-                    Only models and brains deployed to other apps are kept. This cannot be undone.
-                </p>
-                <div class="unite-inline-actions">
-                    <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete everything"
-                                  Click="WipeAllAsync" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
-                    <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
-                                  Click="@(() => _confirmWipe = false)" Disabled="@_deleting" />
-                </div>
-            </div>
-        }
-
         @if (_statusMessage is not null)
         {
             <div class="discover-delete-done unite-toast" role="status">
@@ -365,10 +337,6 @@
                                                               Click="@(() => QuickCreateAndTrainAsync(modelId))"
                                                               Disabled="@(_quickBusyModel == modelId || string.IsNullOrWhiteSpace(GetQuickPrompt(modelId)))"
                                                               IsBusy="@(_quickBusyModel == modelId)" BusyText="Starting…" />
-                                                <RadzenButton Text="Custom…" Icon="tune" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                              class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
-                                                              title="Open the full behaviour form to pick a skill or save without training yet"
-                                                              aria-label="@($"Add custom behaviour for {group.Model.Name}")" />
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(GetQuickPrompt(modelId)))
                                             {
@@ -380,7 +348,7 @@
                                             @if (group.Children.Count == 0)
                                             {
                                                 <p class="unite-children-empty global-note">
-                                                    No behaviours, runs or brains yet for @group.Model.Name. Describe one above, or click <strong>Custom…</strong>.
+                                                    No behaviours, runs or brains yet for @group.Model.Name. Describe one above to create and train it.
                                                 </p>
                                             }
                                             else
@@ -530,6 +498,28 @@
                 }
             </div>
         }
+
+        <AppModal @ref="_liveModal" Title="@LiveModalTitle" Width="min(760px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnLiveModalClosed">
+            @if (_liveRow is { } live)
+            {
+                <div class="app-page global-page app-modal__body">
+                    @if (!string.IsNullOrWhiteSpace(live.BehaviourId))
+                    {
+                        <BehaviourTrainingPanel @key="_liveKey"
+                                                BehaviourId="@live.BehaviourId"
+                                                CanExport="CanExport"
+                                                ExportRepos="_exportRepos"
+                                                OnWatch="WatchBrainFromLiveModal"
+                                                OnOpenTest="OpenTestFromLiveModalAsync"
+                                                OnChanged="OnWorkbenchChangedAsync" />
+                    }
+                    else
+                    {
+                        <p class="global-note">This training run is not linked to a behaviour.</p>
+                    }
+                </div>
+            }
+        </AppModal>
 
         <AppModal @ref="_watchModal" Title="@WatchModalTitle" Width="min(1100px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnWatchModalClosed">
             @if (_watchItem is not null)

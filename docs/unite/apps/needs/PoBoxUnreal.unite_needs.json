@@ -1,0 +1,60 @@
+{
+  "_readme": "What this app needs from UNITE. DRAFT written from PoPunkouterSoftware's app scan (docs/unite/apps/app_scan.json); correct it, fill stand_in (what the game uses today: an animation, ragdoll, nothing), then set confirmed to true. Not read by the factory yet: once confirmed and copied into the app repo, the scan will be checked against it.",
+  "app": "PoBoxUnreal",
+  "confirmed": false,
+  "drafted_from_scan": "2026-12-16T02:53:58.5829899+00:00",
+  "summary": "PoBoxUnreal is a physics boxing simulator in Unreal where two Unitree R1 humanoids share a boxing ring and are driven by ONNX neural-network brains trained in MuJoCo. Right now it plays mostly as an automated or lightly steered bout: the viewer watches rounds, knockdowns and camera cuts, while the intended player control is to steer the red robot's movement/footwork rather than punch directly.",
+  "characters": [
+    "red R1 boxer (player/intended player-controlled)",
+    "blue R1 boxer (opponent/autopilot)",
+    "two R1 boxers on autopilot in the current pure simulation"
+  ],
+  "moves": [
+    {
+      "skill": "stand",
+      "title": "stand upright",
+      "importance": 10,
+      "known": true,
+      "evidence": "README.md: 'The best brain is stand_r1_gpu10b_dev' and 'a stand brain is always commanded zero'; docs/ROADMAP.md milestone 1: 'the first skill is stand'.",
+      "stand_in": null
+    },
+    {
+      "skill": "footwork",
+      "title": "boxing footwork locomotion",
+      "importance": 10,
+      "known": true,
+      "evidence": "docs/PRD.md §4 lists 'footwork (stand, walk, turn, step back, absorb shoves)' as the core portable skill; README.md diagram shows unite_train.py '--skill stand|footwork'.",
+      "stand_in": null
+    },
+    {
+      "skill": "walk",
+      "title": "walk in commanded directions",
+      "importance": 9,
+      "known": true,
+      "evidence": "docs/PRD.md §4: footwork commands include 'vx −0.5…1.0 m/s, vy ±0.3 m/s, ωz ±1.0 rad/s'; §1 says the player steers with WASD or gamepad.",
+      "stand_in": null
+    },
+    {
+      "skill": "hold_centre",
+      "title": "keep balance when shoved",
+      "importance": 8,
+      "known": true,
+      "evidence": "docs/PRD.md amendment: robots should 'learn basic behaviours like how to balance and move'; docs/PRD.md §4 says footwork includes 'absorb shoves'; README.md says a fall causes knockdown.",
+      "stand_in": null
+    },
+    {
+      "skill": "get_up",
+      "title": "get back up after a fall",
+      "importance": 10,
+      "known": false,
+      "evidence": "Owner rule 2026-12-15: every creature must get back up after a fall.",
+      "stand_in": null
+    }
+  ],
+  "creatures": [
+    {
+      "title": "worm",
+      "why": "Could appear as simple crowd or sideline ambience; the repo includes BoxWormActor and worm3.gen, and the brief mentions small extra creatures for crowds and scenery."
+    }
+  ]
+}

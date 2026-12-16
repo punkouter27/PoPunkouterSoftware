@@ -259,5 +259,17 @@
                 </div>
             </div>
         }
+
+        <AppModal @ref="_liveModal" Title="@LiveModalTitle" Width="min(760px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnLiveModalClosed">
+            @if (_liveRow is { BehaviourId.Length: > 0 } live)
+            {
+                <div class="app-page global-page app-modal__body">
+                    <BehaviourTrainingPanel @key="_liveKey"
+                                            BehaviourId="@live.BehaviourId"
+                                            OnOpenTest="OpenTestFromLiveModal"
+                                            OnChanged="LoadAsync" />
+                </div>
+            }
+        </AppModal>
     </ChildContent>
 </GlobalPageShell>

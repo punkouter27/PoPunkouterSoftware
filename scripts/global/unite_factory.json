@@ -2,7 +2,7 @@
   "_readme": "The UNITE factory's charter (owner 2026-12-14): what it watches, what it may spend, and what it asks the owner for. Read by scripts/global/unite_factory.py every cycle; edit this file to change its goals. With 'launching' false the factory only watches, tests finished brains and reports.",
   "enabled": true,
   "launching": true,
-  "_launching": "owner 2026-12-14: cheap CPU training may run in the background all the time ('it can't spend money too quickly'); CPU only, one run at a time, inside the budget caps, max_attempts per creature + skill. GPU stays off until the owner says so.",
+  "_launching": "owner 2026-12-14: cheap CPU training may run in the background all the time ('it can't spend money too quickly'); CPU only, one run at a time, inside the budget caps, max_attempts per creature + skill. GPU stays off until the owner says so. Owner 2026-12-15: when Google Cloud is free, start the top-ranked trainable idea automatically (the app scan ranks it; the owner's order on the site still wins).",
   "devices": ["cpu"],
   "max_attempts": 3,
   "job_template": "unite_r1_walk_slow_cpu",
@@ -17,6 +17,17 @@
         "skills": [{"skill": "stand", "score": 7.5}, {"skill": "hold_centre", "score": 7.0}, {"skill": "box", "score": 6.5}]
       }
     }
+  },
+  "every_creature": {
+    "_comment": "Owner 2026-12-15: every creature (the R1, each character, each audience creature) must learn to get back up after a fall. Queued for each at the top; blocked until the trainer has get_up code, so the factory trains the next idea meanwhile.",
+    "skills": [{"skill": "get_up", "title": "get back up after a fall", "score": 10.0, "why": "Owner 2026-12-15: every creature must get back up after falling.", "blocked": "needs new trainer code: a get-up task that starts lying down (supine posture) and ends standing"}]
+  },
+  "app_scan": {
+    "_comment": "Owner 2026-12-15: the site reads each app's GitHub repo (docs/unite/apps/app_scan.json; Training · Now, What the apps need). The factory asks for a new scan every every_hours (only changed repos go to the AI) and ranks the work by it: a skill scores 7 x its share of apps + 0.3 x its mean importance. Skills found in at least min_apps apps join the queue by themselves.",
+    "enabled": true,
+    "rank": true,
+    "every_hours": 24,
+    "min_apps": 2
   },
   "cycle_minutes": 15,
   "creature": "unitree_r1_a5",
@@ -109,7 +120,7 @@
     }
   ],
   "proposals": [
-    {"skill": "get_up", "title": "Get up from the ground", "score": 9.5, "why": "All six Unreal apps need it (knockdowns, falls, the Olympic get-up event) and none has it; the real robot needs it too. Needs new skill code."},
+    {"skill": "get_up", "title": "Get up from the ground", "score": 10.0, "why": "Owner 2026-12-15: every creature must get back up after a fall (every_creature); the app scan finds it in PoRaceUnreal and PoOlympicUnreal, and the real robot needs it too. Needs new skill code."},
     {"skill": "hold_centre", "title": "Stay balanced when pushed", "score": 8.5, "why": "PoBoxUnreal, PoHillKingUnreal, PoOlympicUnreal (Push Shock) and PoSlapUnreal; it is also the real robot's failing push test."},
     {"skill": "footwork", "title": "Step around in place (shuffle, pivot)", "score": 7.0, "why": "PoBoxUnreal, PoOlympicUnreal (crab shuffle, 360 turntable) and PoBasketballUnreal."},
     {"skill": "walk", "title": "Walk and run faster, on slopes and stairs", "score": 6.5, "why": "PoRaceUnreal, PoOlympicUnreal and PoHillKingUnreal (a rising mountain)."},

@@ -1,0 +1,64 @@
+{
+  "_readme": "What this app needs from UNITE. DRAFT written from PoPunkouterSoftware's app scan (docs/unite/apps/app_scan.json); correct it, fill stand_in (what the game uses today: an animation, ragdoll, nothing), then set confirmed to true. Not read by the factory yet: once confirmed and copied into the app repo, the scan will be checked against it.",
+  "app": "PoRaceUnreal",
+  "confirmed": false,
+  "drafted_from_scan": "2026-12-16T02:53:58.5829899+00:00",
+  "summary": "PoRaceUnreal is a watch-only racing game where the player chooses a track and a lineup, then watches physically simulated racers run under MuJoCo physics with broadcast-style presentation. The repo shows races between trained creatures including Blue the dog and Matt the human, with no direct steering and no hand-authored animation.",
+  "characters": [
+    "Blue the dog (racer)",
+    "Matt the human (racer)",
+    "stroller (racer/prop racer)"
+  ],
+  "moves": [
+    {
+      "skill": "walk",
+      "title": "run and race locomotion",
+      "importance": 10,
+      "known": true,
+      "evidence": "docs/PRD.md A2: 'Blue walks, runs fast, takes banked turns...' and 'Matt walks and jogs'.",
+      "stand_in": null
+    },
+    {
+      "skill": "stand",
+      "title": "stay upright while racing",
+      "importance": 9,
+      "known": true,
+      "evidence": "docs/PRD.md Executive summary: 'Every racer is a physically realistic body driven by a brain that learned to move'; racers can stumble or recover, implying upright balance is fundamental. Also docs/spec.md: 'MuJoCo moves the racers; Unreal…",
+      "stand_in": null
+    },
+    {
+      "skill": "hold_centre",
+      "title": "keep balance during turns and disturbances",
+      "importance": 8,
+      "known": true,
+      "evidence": "docs/PRD.md Executive summary mentions 'a stumble, a recovery or a pass happens because of the body, the brain and the track'; docs/PRD.md A2 says Blue 'takes banked turns'.",
+      "stand_in": null
+    },
+    {
+      "skill": "get_up",
+      "title": "get up after a fall",
+      "importance": 8,
+      "known": false,
+      "evidence": "docs/PRD.md A2: 'Blue ... gets up after a fall.' Also docs/joint_order.md has a separate 'Getup' observation/action mode.",
+      "stand_in": null
+    }
+  ],
+  "creatures": [
+    {
+      "title": "worm",
+      "why": "The developer notes small extra creatures such as worms can be built and trained for crowds and scenery; docs/PRD.md says this version is 'minus audience interference', so crowd/background creatures fit as non-interfering scene dressing."
+    },
+    {
+      "title": "spider",
+      "why": "The developer notes spiders as trainable small creatures for crowds and scenery, suitable for trackside ambience without affecting the race."
+    },
+    {
+      "title": "jointed lamp",
+      "why": "The developer notes jointed props such as a lamp can be built and trained; it could appear in menus, paddock scenes, or trackside scenery as an animated prop creature."
+    },
+    {
+      "title": "jointed cabinet",
+      "why": "The developer notes a cabinet as a trainable jointed prop; it could populate showcase or environment scenes as lively background scenery."
+    }
+  ]
+}

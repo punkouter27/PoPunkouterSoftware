@@ -361,9 +361,6 @@ public partial class GlobalUniteHome
     private async Task DeleteModelAsync(string modelId, bool force = false) =>
         await RunDeleteAsync(() => Api.DeleteModelAsync(modelId, force), $"Deleted {UniteStepper.ModelName(modelId)}", modelId);
 
-    private async Task WipeAllAsync() =>
-        await RunDeleteAsync(() => Api.WipeAllAsync(WipeAllRequest.Phrase), "Deleted all non-deployed training, models and brains");
-
     private async Task RunDeleteAsync(Func<Task<(TrainingDeleteResultDto? Result, string? Problem)>> delete, string lead, string? modelId = null)
     {
         void Problem(string text)
@@ -388,7 +385,6 @@ public partial class GlobalUniteHome
             }
             _confirmDeleteModel = null;
             _confirmDeleteBehaviour = null;
-            _confirmWipe = false;
             Api.InvalidateGlobal();
             await LoadAsync();
             StatusMessage = TrainingDeleteText.Describe(result, lead);

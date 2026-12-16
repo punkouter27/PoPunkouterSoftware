@@ -1,5 +1,12 @@
 # UNITE app scenes (RULES.md R53)
 
+> **`app_scan.json`** (owner 2026-12-15) is not a scene: it is the site's last read of every app in the factory charter,
+> written by **Scan** under "What the apps need" on Training · Now (`AppRepoScanner`). The site's AI reads each app's
+> GitHub repo (docs, C++ class names, asset names) and lists what the game is and which R1 skills and creatures it needs;
+> the needs are ranked by how many apps share them. The factory ranks its work by it (charter `app_scan`) and asks for a
+> new scan once a day. **`needs/<App>.unite_needs.json`** are drafts from the scan for the owner to correct and confirm, then
+> copy into each app repo.
+
 An app scene adds an app's objects to the training world and gives the brain a fixed block of extra inputs after the
 creature's observation. The brain it makes is an **app brain**: trained, evaluated and published in UNITE like any
 other brain, on the same creature contract, but never portable (sidecar `scope: "app"`) and loaded only by its own app

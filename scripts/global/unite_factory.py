@@ -72,7 +72,8 @@ def parse_iso(text: str | None) -> dt.datetime | None:
     if not text:
         return None
     try:
-        return dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+        # .NET writes up to 7 fraction digits; Python 3.10's fromisoformat takes at most 6
+        return dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", text.replace("Z", "+00:00")))
     except ValueError:
         return None
 
@@ -665,7 +666,7 @@ def attempts_of(state: State, creature: str, skill: str) -> int:
     return n
 
 
-def priority_aliases(item: dict) -> list[str]:
+def priority_aliases(item: dict, every_skills: frozenset = frozenset()) -> list[str]:
     """All IDs for a work item across site-online (behaviour:...) and site-offline (proposal:/audience:) states."""
     aliases = [item["id"]]
     creature, skill = item.get("creature"), item.get("skill")
@@ -674,9 +675,70 @@ def priority_aliases(item: dict) -> list[str]:
         aliases.append(f"behaviour:{bid}")
         aliases.append(f"proposal:{skill}")
         aliases.append(f"character:{creature}-{skill}")
-    if creature:
+        if item.get("kind") in ("scan", "proposal", "behaviour"):
+            aliases.append(f"scan:{skill}")
+        aliases.append(f"every:{creature}-{skill}"[:70])
+    if creature and skill not in every_skills:  # ranking a crowd creature ranks its own skill, not its get_up
         aliases.append(f"audience:{creature}")
     return aliases
+
+
+APP_SCAN = REPO / "docs" / "unite" / "apps" / "app_scan.json"  # the site's read of each app's GitHub repo
+AUDIENCE_WORDS = ("worm", "spider", "cabinet", "lamp", "chair")
+
+
+def app_scan_ranking(path: Path = APP_SCAN) -> dict:
+    """The site's last app scan (owner 2026-12-15) as factory scores, 0..10 like the charter's.
+
+    A skill scores 7 x (share of apps that need it) + 0.3 x (its mean importance in those apps): a skill every app
+    needs at importance 10 scores 10. An audience creature scores 5 x (share of apps that suggest it), so crowd
+    creatures rank below the movements the games depend on. Empty when no scan has been saved."""
+    empty = {"skills": {}, "creatures": {}, "apps": 0, "scanned_at": None}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return empty
+    apps = [a for a in data.get("apps", []) if isinstance(a, dict) and not a.get("error")]
+    n = len(apps)
+    if n == 0:
+        return empty
+    skills = {}
+    for need in data.get("needs", []):
+        users, skill = need.get("apps") or [], need.get("skill") or ""
+        if not users or not re.fullmatch(r"[a-z0-9_]{1,40}", skill):
+            continue
+        mean = float(need.get("score") or 0) / len(users)
+        skills[skill] = {"score": round(7 * len(users) / n + 0.3 * mean, 2), "apps": len(users),
+                         "known": bool(need.get("known")), "title": need.get("title") or skill,
+                         "why": f"app scan: needed by {len(users)}/{n} apps ({', '.join(users)})"}  # fmt: skip
+    creatures = {}
+    for word in AUDIENCE_WORDS:
+        hits = [a["repo"] for a in apps
+                if any(word in f"{c.get('title', '')} {c.get('why', '')}".lower() for c in a.get("creatures") or [])]  # fmt: skip
+        if hits:
+            creatures[word] = {"score": round(5 * len(hits) / n, 2),
+                               "why": f"app scan: a creature idea in {len(hits)}/{n} apps ({', '.join(hits)})"}  # fmt: skip
+    return {"skills": skills, "creatures": creatures, "apps": n, "scanned_at": data.get("scannedAt")}
+
+
+def refresh_app_scan(state: State, charter: dict, path: Path = APP_SCAN) -> bool:
+    """Ask the site to scan the apps again once the last scan is `every_hours` old (default 24). The site re-asks the AI
+    only about repos whose GitHub tree changed, so a scan of unchanged repos costs six GitHub calls and no AI."""
+    cfg = charter.get("app_scan") or {}
+    if cfg.get("enabled") is False:
+        return False
+    try:
+        last = parse_iso(json.loads(path.read_text(encoding="utf-8")).get("scannedAt"))
+    except (OSError, ValueError):
+        last = None
+    if last and now_utc() - last < dt.timedelta(hours=float(cfg.get("every_hours", 24))):
+        return False
+    answer = site_runs.post("/api/global/factory/app-scan", {}, timeout=300.0)
+    if answer is None:
+        state.event("info", "the app scan could not run (site down or AI off); the last scan stays in use")
+        return False
+    state.event("info", f"app scan: {answer.get('message') or 'done'}")
+    return True
 
 
 def skill_has_promoted(state: State, behaviours: dict, creature: str, skill: str) -> bool:
@@ -777,10 +839,49 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
                 blocked,
             )
 
+    # Owner 2026-12-15: the app scan ranks the work (how many games need each skill), and every creature learns the
+    # charter's every_creature skills (get_up: back on its feet after a fall). The owner's order below still wins.
+    have = {behaviour_key(it["creature"], it["skill"]): it for it in items if it.get("skill")}
+    scan = app_scan_ranking() if (charter.get("app_scan") or {}).get("rank", True) else {"skills": {}, "creatures": {}}
+    min_apps = int((charter.get("app_scan") or {}).get("min_apps", 2))
+    audience_ids = {m["id"] for m in (charter.get("audience") or {}).get("members", [])}
+    characters = {cid for cid, ch in state.data.get("characters", {}).items() if ch.get("status") == "imported"}
+    for it in items:  # the R1 and the human characters (the R1 body, other skins) need what the games need
+        s = scan["skills"].get(it.get("skill") or "")
+        if s and (it["creature"] == r1 or it["creature"] in characters):
+            it["score"], it["importance"] = s["score"], int(round(s["score"]))
+            it["reason"] = it["reason"] if it["status"] == "blocked" else f"{s['why']}; {it['reason']}".rstrip("; ")
+    for skill, s in scan["skills"].items():
+        if behaviour_key(r1, skill) in have:
+            continue
+        if s["apps"] >= min_apps and not skill_has_promoted(state, behaviours, r1, skill):
+            blocked = None if skill in known_skills else f"skill '{skill}' needs new code first"
+            add(f"scan:{skill}", "scan", s["title"], r1, skill, s["score"], None, s["why"], blocked)
+    for it in items:
+        if it["creature"] in audience_ids:
+            word = next((w for w in AUDIENCE_WORDS if w in it["creature"]), None)
+            if word in scan["creatures"]:
+                it["score"] = scan["creatures"][word]["score"]
+                it["importance"] = int(round(it["score"]))
+    # Every creature with a body to train: the R1, the imported characters, the audience members that move.
+    bodies = {r1} | characters | {m["id"] for m in (charter.get("audience") or {}).get("members", []) if m.get("skill")}
+    for ev in (charter.get("every_creature") or {}).get("skills", []):
+        skill = ev["skill"]
+        blocked = None if skill in known_skills else ev.get("blocked") or f"skill '{skill}' needs new code first"
+        for creature in sorted(bodies):
+            it = have.get(behaviour_key(creature, skill))
+            if it is not None:
+                it["score"], it["importance"] = max(it["score"], float(ev["score"])), int(round(max(it["score"], ev["score"])))
+            elif not skill_has_promoted(state, behaviours, creature, skill):
+                name = "the R1" if creature == r1 else creature.replace("_", " ")
+                add(f"every:{creature}-{skill}"[:70], "every", f"{name.capitalize()}: {ev.get('title', skill)}",
+                    creature, skill, ev["score"], None, ev.get("why", ""), blocked)  # fmt: skip
+
+    every_skills = frozenset(ev["skill"] for ev in (charter.get("every_creature") or {}).get("skills", []))
     order = owner_order()
     rank = {item_id: i + 1 for i, item_id in enumerate(order)}
     for it in items:
-        matched = [rank[a] for a in priority_aliases(it) if a in rank]
+        matched = [rank[a] for a in priority_aliases(it, every_skills) if a in rank]
         it["owner_rank"] = min(matched) if matched else None
     return sorted(items, key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, -it["score"]))
 
@@ -1122,6 +1223,8 @@ def _cycle(charter: dict) -> int:
             site = site_behaviours() or site
             state.data["behaviours_cache"] = site
             behaviours = site
+    if site is not None:
+        refresh_app_scan(state, charter)  # at most every app_scan.every_hours; ranks the work below
     budget = spend(state, charter, training)
     work = work_items(state, charter, behaviours, training)
     if site is not None and register_work(work, state, charter):  # every planned behaviour is on the website

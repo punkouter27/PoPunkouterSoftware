@@ -1,0 +1,111 @@
+{
+  "_readme": "What this app needs from UNITE. DRAFT written from PoPunkouterSoftware's app scan (docs/unite/apps/app_scan.json); correct it, fill stand_in (what the game uses today: an animation, ragdoll, nothing), then set confirmed to true. Not read by the factory yet: once confirmed and copied into the app repo, the scan will be checked against it.",
+  "app": "PoOlympicUnreal",
+  "confirmed": false,
+  "drafted_from_scan": "2026-12-16T02:53:58.5829899+00:00",
+  "summary": "PoOlympicUnreal is an autonomous stadium showcase where five physically simulated humanoid athletes compete in 8-lane heats across 11 athletic events under MuJoCo physics. The player mainly sets up lineups, starts events or series, and watches the athletes race, balance, recover, and navigate obstacles in broadcast-style presentations.",
+  "characters": [
+    "the athlete (Unitree R1, Matt, Zombie, Grandma, or Kim)",
+    "other athletes in the heat"
+  ],
+  "moves": [
+    {
+      "skill": "walk",
+      "title": "run or jog down the course",
+      "importance": 10,
+      "known": true,
+      "evidence": "README.md: 'compete in 8-lane heats across 11 stadium events'; docs/PRD.md: 'races, balance duels, recovery scrambles, and agility trials'; docs/legacy_migration.md: 'r1_walk_v3_poolympic'",
+      "stand_in": null
+    },
+    {
+      "skill": "hold_centre",
+      "title": "keep balance during disturbances",
+      "importance": 9,
+      "known": true,
+      "evidence": "docs/PRD.md: 'sprinting, slopes, and physical disturbances under realistic Earth conditions' and 'every stumble, recovery, collision'; SPEC.md: reward/verification includes upright and fall conditions",
+      "stand_in": null
+    },
+    {
+      "skill": "footwork",
+      "title": "step around precisely for agility events",
+      "importance": 8,
+      "known": true,
+      "evidence": "MAPS: E11_SlalomSprint, E12_360Turntable, E13_SteeplechaseJog indicate stepping and direction changes in place and around obstacles",
+      "stand_in": null
+    },
+    {
+      "skill": "stand",
+      "title": "stay upright at start and through events",
+      "importance": 8,
+      "known": true,
+      "evidence": "SPEC.md: falls are detected when 'height < 0.55 × home' or '|g_z| < 0.3'; docs/PRD.md: athletes are 'visibly simulated with physically consistent posture'",
+      "stand_in": null
+    },
+    {
+      "skill": "crawl",
+      "title": "move on all fours",
+      "importance": 8,
+      "known": true,
+      "evidence": "MAPS: E08_30mAllFours",
+      "stand_in": null
+    },
+    {
+      "skill": "get_up",
+      "title": "recover after falling",
+      "importance": 7,
+      "known": false,
+      "evidence": "docs/PRD.md: 'recovery scrambles' and 'every stumble, recovery, collision'; MAPS: E27_ResurrectionDash strongly implies a recovery-focused event",
+      "stand_in": null
+    },
+    {
+      "skill": "waist_twist",
+      "title": "turn the body for spin events",
+      "importance": 6,
+      "known": true,
+      "evidence": "MAPS: E12_360Turntable",
+      "stand_in": null
+    },
+    {
+      "skill": "walk_slow",
+      "title": "careful slow walking on narrow or steep sections",
+      "importance": 6,
+      "known": true,
+      "evidence": "MAPS: E01_IronPedestal, E13_SteeplechaseJog, E14_AlpineRamp; SPEC.md: slope calibrated to 8.0°",
+      "stand_in": null
+    },
+    {
+      "skill": "supine_hold",
+      "title": "hold a back-down pose for inverted event starts or states",
+      "importance": 4,
+      "known": true,
+      "evidence": "MAPS: E09_InvertedSprint",
+      "stand_in": null
+    },
+    {
+      "skill": "supine_leg_cycle",
+      "title": "drive legs while on the back in inverted event",
+      "importance": 3,
+      "known": true,
+      "evidence": "MAPS: E09_InvertedSprint",
+      "stand_in": null
+    }
+  ],
+  "creatures": [
+    {
+      "title": "worm",
+      "why": "Sideline crowd or comedy background motion in the stadium, especially along track edges or infield borders"
+    },
+    {
+      "title": "spider",
+      "why": "Small ambient creature for concourses, under seating, or prop areas to make the stadium feel more alive"
+    },
+    {
+      "title": "jointed lamp",
+      "why": "Animated scenery prop in menu, podium, or broadcast set dressing areas"
+    },
+    {
+      "title": "jointed cabinet",
+      "why": "Backstage or concourse scenery prop that can wobble or react physically in environmental scenes"
+    }
+  ]
+}

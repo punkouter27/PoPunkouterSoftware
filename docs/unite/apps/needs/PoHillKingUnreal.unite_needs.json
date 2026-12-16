@@ -1,0 +1,45 @@
+{
+  "_readme": "What this app needs from UNITE. DRAFT written from PoPunkouterSoftware's app scan (docs/unite/apps/app_scan.json); correct it, fill stand_in (what the game uses today: an animation, ragdoll, nothing), then set confirmed to true. Not read by the factory yet: once confirmed and copied into the app repo, the scan will be checked against it.",
+  "app": "PoHillKingUnreal",
+  "confirmed": false,
+  "drafted_from_scan": "2026-12-16T02:53:58.5829899+00:00",
+  "summary": "PoHillKingUnreal is a spectator tournament game where eight Unitree R1 humanoid robots compete to stay on a mountain summit while the sea rises. The player does not directly control a fighter; they watch matches, run tournaments, and follow results such as who remains on top and the Elo ladder.",
+  "characters": [
+    "eight Unitree R1 robots (fighters)"
+  ],
+  "moves": [
+    {
+      "skill": "stand",
+      "title": "stand upright",
+      "importance": 10,
+      "known": true,
+      "evidence": "docs/PRD.md A1: 'train an R1 brain that can stand' and README.md: 'the last robot standing on the summit wins'",
+      "stand_in": null
+    },
+    {
+      "skill": "walk",
+      "title": "omnidirectional walking on command",
+      "importance": 10,
+      "known": true,
+      "evidence": "docs/PRD.md A1: 'walk forwards, backwards and sideways, and turn on command' and README.md: 'Each one walks with the same shared UNITE brain'",
+      "stand_in": null
+    },
+    {
+      "skill": "hold_centre",
+      "title": "hold balance under bumps and pushes",
+      "importance": 9,
+      "known": true,
+      "evidence": "docs/PRD.md §1: 'the brain has to survive a crowd: bumps, shoves and edges' and docs/AMENDMENT-01-hill-brain.md curriculum step 1: 'hold the centre against random pushes'",
+      "stand_in": null
+    },
+    {
+      "skill": "get_up",
+      "title": "get back up after a fall",
+      "importance": 10,
+      "known": false,
+      "evidence": "Owner rule 2026-12-15: every creature must get back up after a fall.",
+      "stand_in": null
+    }
+  ],
+  "creatures": []
+}

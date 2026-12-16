@@ -203,6 +203,10 @@ public partial class GlobalFactory
     };
 
     private bool _acting;
+    private AppModal? _liveModal;
+    private TrainingNowRow? _liveRow;
+    private int _liveKey;
+    private string LiveModalTitle => _liveRow is null ? "Live training" : $"Live · {_liveRow.Title}";
     private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal);
 
     private sealed record KindOption(string Value, string Label);
@@ -279,9 +283,30 @@ public partial class GlobalFactory
         }
     }
 
-    /// <summary>Opens the run on UNITE Home, whose inspector has the live view.</summary>
-    private void OpenLive(TrainingNowRow row) =>
-        Nav.NavigateTo($"{UniteStepper.Href(UniteStepper.HomePath, null, row.BehaviourId)}&tab={UniteStages.Train}");
+    /// <summary>Opens the live training panel in a centered modal over this page.</summary>
+    private async Task OpenLive(TrainingNowRow row)
+    {
+        if (string.IsNullOrWhiteSpace(row.BehaviourId))
+            return;
+        _liveRow = row;
+        _liveKey++;
+        StateHasChanged();
+        if (_liveModal is not null)
+            await _liveModal.OpenAsync(LiveModalTitle);
+    }
+
+    private void OnLiveModalClosed() => _liveRow = null;
+
+    private void OpenTestFromLiveModal(string? corner)
+    {
+        var behaviourId = _liveRow?.BehaviourId;
+        _liveModal?.Close();
+        _liveRow = null;
+        if (string.IsNullOrWhiteSpace(behaviourId))
+            return;
+        var extra = string.IsNullOrWhiteSpace(corner) ? "" : $"&corner={Uri.EscapeDataString(corner)}";
+        Nav.NavigateTo($"{UniteStepper.Href(UniteStepper.HomePath, null, behaviourId)}&tab={UniteStages.Test}{extra}");
+    }
 
     private async Task StopRunAsync(TrainingNowRow row)
     {

@@ -73,6 +73,12 @@ public partial class GlobalUniteHome
     private string _inspectorTab = UniteStages.Describe;
     private string? _selectedCorner;
 
+    // Centered Live training modal state (from "Open live" in TrainingNowStrip)
+    private AppModal? _liveModal;
+    private TrainingNowRow? _liveRow;
+    private int _liveKey;
+    private string LiveModalTitle => _liveRow is null ? "Live training" : $"Live · {_liveRow.Title}";
+
     // Centered Watch 3D modal state
     private AppModal? _watchModal;
     private UniteInventoryItemDto? _watchItem;
@@ -87,8 +93,6 @@ public partial class GlobalUniteHome
     private readonly Dictionary<string, string> _quickTargets = new(StringComparer.Ordinal);
     private string? _quickBusyModel;
 
-    private bool _confirmWipe;
-    private bool _moreOpen;
     private readonly HashSet<string> _allAppsModels = new(StringComparer.Ordinal);
     private string? _confirmDeleteModel;
 
@@ -613,10 +617,33 @@ public partial class GlobalUniteHome
         return true;
     }
 
-    private void OpenRunLive(TrainingNowRow row)
+    private async Task OpenRunLive(TrainingNowRow row)
     {
-        if (RunningRuns.FirstOrDefault(r => r.Id == row.Key) is { } run)
-            SelectItem(run, UniteStages.Train);
+        _liveRow = row;
+        _liveKey++;
+        StateHasChanged();
+        if (_liveModal is not null)
+            await _liveModal.OpenAsync(LiveModalTitle);
+    }
+
+    private void OnLiveModalClosed() => _liveRow = null;
+
+    private void WatchBrainFromLiveModal(string policySha256)
+    {
+        _liveModal?.Close();
+        _liveRow = null;
+        WatchBrain(policySha256);
+    }
+
+    private async Task OpenTestFromLiveModalAsync(string? corner)
+    {
+        var behaviourId = _liveRow?.BehaviourId;
+        _liveModal?.Close();
+        _liveRow = null;
+        if (string.IsNullOrWhiteSpace(behaviourId))
+            return;
+        OpenBehaviour(behaviourId, UniteStages.Test, corner);
+        await Task.CompletedTask;
     }
 
     private void OpenAutopilotBehaviour(string behaviourId) => OpenBehaviour(behaviourId, UniteStages.Train);

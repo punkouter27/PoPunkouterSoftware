@@ -177,6 +177,24 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(get_up["status"], "blocked", "get_up needs new skill code before it can train")
         busy = F.work_items(self.state, self.charter, behaviours, [{"creature": "unitree_r1_a5", "skill": "walk_slow"}])
         self.assertEqual(next(w for w in busy if w["skill"] == "walk_slow")["status"], "training")
+        # Owner 2026-12-15: the app scan ranks the work; skills two apps need join it; every creature gets get_up.
+        scan = Path(self.d.name) / "app_scan.json"
+        scan.write_text(json.dumps({"scannedAt": "2026-12-15T00:00:00Z", "apps": [{"repo": "A", "creatures": [
+            {"title": "worm"}]}, {"repo": "B"}, {"repo": "C", "error": "GitHub 500"}], "needs": [
+            {"skill": "hold_centre", "apps": ["A", "B"], "score": 20, "known": True, "title": "Hold"},
+            {"skill": "jump_shot", "apps": ["A", "B"], "score": 16, "known": False, "title": "Jump shot"},
+            {"skill": "waist_twist", "apps": ["A"], "score": 9, "known": True, "title": "Twist"}]}), encoding="utf-8")
+        orig_scan = F.APP_SCAN
+        try:
+            F.app_scan_ranking.__defaults__ = (scan,)
+            ranked = {w["id"]: w for w in F.work_items(self.state, self.charter, {}, [])}
+        finally:
+            F.app_scan_ranking.__defaults__ = (orig_scan,)
+        self.assertEqual(ranked["proposal:hold_centre"]["score"], 10.0, "2/2 readable apps at importance 10")
+        self.assertEqual(ranked["scan:jump_shot"]["status"], "blocked", "a new skill needs code before it trains")
+        self.assertNotIn("scan:waist_twist", ranked, "one app is not enough to queue a skill by itself")
+        self.assertEqual(ranked["audience:audience_worm3"]["score"], 2.5, "a creature idea in 1/2 apps")
+        self.assertEqual(ranked["every:audience_worm3-get_up"]["status"], "blocked")
 
     def test_recipes_adjust_after_a_failed_attempt_and_jobs_are_one_brain(self):
         item = {

@@ -6,7 +6,8 @@
 
 @* Training · Now (owner 2026-12-15): what each Unreal app in the factory charter is about and which R1 movements it needs,
    read from its GitHub repo by the site's AI (AppRepoScanner). The merged list ranks skills by how many apps need them.
-   Suggestions only: each links to Home's Add behaviour form; nothing is queued from here. *@
+   The factory ranks Up next by this scan (charter app_scan) and starts the top trainable item when Google Cloud is free;
+   each need also links to Home's Add behaviour form. *@
 <section class="app-scan" aria-labelledby="app-scan-title">
     <div class="app-scan__head">
         <h2 id="app-scan-title">What the apps need
@@ -47,7 +48,7 @@
             {
                 <span> Last scan @GlobalFormat.Ago(at), from github.com/@_scan.Owner.</span>
             }
-            Suggestions only: add one on Home to train it.
+            The factory ranks Up next by this list and starts the top trainable item.
         </p>
 
         @if (_scan.Needs.Count > 0)

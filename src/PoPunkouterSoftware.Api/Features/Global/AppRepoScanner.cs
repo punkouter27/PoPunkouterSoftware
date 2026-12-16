@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Api;
 /// The app scan (owner 2026-12-15): reads every Unreal app in the factory charter (<c>apps</c>) from GitHub and asks the
 /// site's AI (<see cref="AiTriageService"/>) what the game is and which R1 movements and creatures it needs. One GitHub
 /// API call per repo (the tree); docs come from raw.githubusercontent.com. A repo whose tree is unchanged since the last
-/// scan is reused without asking the AI again. Suggestions only: the factory never trains from this file by itself.
+/// scan is reused without asking the AI again. The factory ranks its work by this file (charter app_scan, owner 2026-12-15) and starts the top trainable item.
 /// </summary>
 public sealed class AppRepoScanner(
     AiTriageService ai,
@@ -38,7 +38,7 @@ public sealed class AppRepoScanner(
           "creatures": [{"title": "a non-R1 creature the game could use", "why": "where it would appear"}]
         }
 
-        Rules for "moves": use an id from the SKILL CATALOG whenever one fits; otherwise invent a short snake_case id for a
+        Rules for "moves": use an id from the SKILL CATALOG (or its PROPOSED list) whenever one fits; otherwise invent a short snake_case id for a
         new skill (e.g. "get_up", "throw_punch"). Importance 10 = the game cannot work without it, 1 = nice to have.
         Only list movements of characters that are physically simulated or could be. Base every claim on the repo text;
         when the repo does not show something, leave it out. At most 10 moves and 6 creatures.
@@ -81,7 +81,7 @@ public sealed class AppRepoScanner(
             if (apps.Count == 0)
                 return new AppScanDto { Owner = Owner, CanScan = true, Message = "The factory charter lists no apps (scripts/global/unite_factory.json, \"apps\")." };
 
-            var catalog = AppScan.CatalogText();
+            var catalog = AppScan.CatalogText() + CharterProposalsText(root);
             var results = await Task.WhenAll(apps.Select(repo =>
                 ScanOneAsync(repo, previous?.Apps.FirstOrDefault(a => a.Repo == repo), force, catalog, ct)));
             var reused = results.Count(r => r.Reused);
@@ -172,6 +172,30 @@ public sealed class AppRepoScanner(
                 .OfType<string>().ToList()
             : [];
         return (tree, paths, null);
+    }
+
+    /// <summary>
+    /// The charter's proposed skills that have no trainer code yet (get_up, ...), so every app names the same need the
+    /// same way instead of get_up in one and fall_recovery in another.
+    /// </summary>
+    private static string CharterProposalsText(string root)
+    {
+        try
+        {
+            var path = FactoryCharter.PathIn(root);
+            if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path))?["proposals"] is not JsonArray proposals)
+                return "";
+            var lines = proposals.OfType<JsonObject>()
+                .Select(o => (Skill: AppScan.SkillId(o["skill"] is JsonValue s && s.TryGetValue<string>(out var id) ? id : null),
+                              Title: o["title"] is JsonValue t && t.TryGetValue<string>(out var title) ? title : ""))
+                .Where(p => p.Skill.Length > 0 && BehaviourSkills.Find(p.Skill) is null)
+                .Select(p => $"{p.Skill}: {p.Title} (proposed, no code yet)").ToList();
+            return lines.Count == 0 ? "" : "\nPROPOSED:\n" + string.Join("\n", lines);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return "";
+        }
     }
 
     /// <summary>The charter's <c>apps</c> list (owner-edited), valid repo names only.</summary>
