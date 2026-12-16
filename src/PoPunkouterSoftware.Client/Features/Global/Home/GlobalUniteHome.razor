@@ -131,6 +131,11 @@
                                                 <SeverityBadge Tone="StatusTone.Info" Text="@($"{model.InProgressCount} training")" />
                                             </a>
                                         }
+                                        <span @onclick:stopPropagation="true">
+                                            <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(model.Id))"
+                                                          aria-label="@($"Add a behavior to {model.Name}")" />
+                                        </span>
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>

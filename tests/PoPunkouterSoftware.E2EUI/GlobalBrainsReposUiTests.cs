@@ -90,6 +90,12 @@ public class GlobalBrainsReposUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/home?add=behaviour&title=Walk%20backwards&text=Walk%20backwards%20slowly", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("input[name=bf-title]")).ToHaveValueAsync("Walk backwards", new() { Timeout = 40_000 });
         await Assertions.Expect(page).Not.ToHaveURLAsync(new System.Text.RegularExpressions.Regex("add="));
+
+        // Home adds a behavior to a model already in the list: the R1 row's button opens the same form, empty, for the R1.
+        await page.GotoAsync($"{BaseUrl}/global/home", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a behavior to Unitree R1" }).ClickAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("input[name=bf-title]")).ToHaveValueAsync("", new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByText("Add behaviour · Unitree R1")).ToBeVisibleAsync();
     }
 
     [LiveAppFact]
