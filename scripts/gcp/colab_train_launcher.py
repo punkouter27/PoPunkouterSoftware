@@ -36,16 +36,18 @@ UV_WARP_ARGS = (
 def build_colab_script(
     creature: str,
     skill: str,
-    iters: int = 300,
+    iters: int = 1200,
     num_envs: int = 4096,
     steps: int = 24,
     run_id: str | None = None,
     bucket: str = DEFAULT_BUCKET,
+    resume_from: str = "",
     extra_flags: str = "",
 ) -> tuple[str, str]:
     """Returns (run_id, python_cell_source) for running UNITE GPU training in a Colab GPU runtime."""
     rid = run_id or f"colab_{creature}_{skill}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
     out_rel = f"../cloud_runs/{rid}/{creature}_{skill}"
+    resume_flag = f" --resume-from {resume_from.strip()} --reset-optimizer --curriculum full" if resume_from.strip() else " --curriculum staged"
     flags = f" {extra_flags.strip()}" if extra_flags.strip() else ""
     cell = f'''# UNITE GPU training on Google Colab Pro+/Ultra (MuJoCo Warp · verified ~105k steps/s on A100)
 import json, os, shutil, subprocess, zipfile
@@ -76,8 +78,8 @@ train_cmd = (
     "{UV_WARP_ARGS} "
     f"python -u unite_train.py "
     f"--creature {creature} --skill {skill} --app UNITE --backend warp "
-    f"--num-envs {num_envs} --steps {steps} --iters {iters} "
-    f"--curriculum staged --ckpt-every 50 --out {out_rel}{flags}"
+    f"--num-envs {num_envs} --steps {steps} --iters {iters}"
+    f"{resume_flag} --ckpt-every 100 --out {out_rel}{flags}"
 )
 res = sh(train_cmd, cwd=tools, check=False)
 print(f"Training exited with code {{res.returncode}}", flush=True)
@@ -138,10 +140,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--creature", required=True)
     ap.add_argument("--skill", required=True)
-    ap.add_argument("--iters", type=int, default=300)
+    ap.add_argument("--iters", type=int, default=1200)
     ap.add_argument("--num-envs", type=int, default=4096)
     ap.add_argument("--steps", type=int, default=24)
     ap.add_argument("--run-id", default=None)
+    ap.add_argument("--resume-from", default="", help="Optional checkpoint .pt path to warm-start from")
     ap.add_argument("--extra-flags", default="")
     ap.add_argument("--notebook", type=Path, default=None, help="Write a ready-to-open Colab .ipynb file")
     args = ap.parse_args(argv)
@@ -153,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         num_envs=args.num_envs,
         steps=args.steps,
         run_id=args.run_id,
+        resume_from=args.resume_from,
         extra_flags=args.extra_flags,
     )
     if args.notebook:
