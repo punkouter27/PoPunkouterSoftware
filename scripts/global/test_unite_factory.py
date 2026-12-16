@@ -306,18 +306,21 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertIn("--reset-optimizer", h3["flags"])
         self.assertEqual(h3["flags"][h3["flags"].index("--iters") + 1], "3000")
         rs = h3["flags"][h3["flags"].index("--reward-scale") + 1]
-        # Cumulative: keeps motor_weak torque_l2 bump from h1 (3 + 1.5 = 4.5) and escalates fall for 2 push fails (80 + 40 = 120)
+        # Cumulative: keeps motor_weak torque_l2 bump from h1 (3 + 1.5 = 4.5)
+        # and escalates fall for 2 push fails (80 + 40 = 120)
         self.assertIn("torque_l2=4.5", rs)
         self.assertIn("fall=120", rs)
 
         # Non-R1 (grandma) escalates push + slope fixes across retries
         self.state.data["runs"]["g1"] = {
             "plan": {"creature": "grandma", "skill": "stand"},
-            "result": {"run_id": "g1", "skill": "stand", "failing": ["push", "slope"], "verdict": "retry", "finished_at": "t1"},
+            "result": {"run_id": "g1", "skill": "stand", "failing": ["push", "slope"],
+                       "verdict": "retry", "finished_at": "t1"},
         }
         self.state.data["runs"]["g2"] = {
             "plan": {"creature": "grandma", "skill": "stand"},
-            "result": {"run_id": "g2", "skill": "stand", "failing": ["push", "slope"], "verdict": "retry", "finished_at": "t2"},
+            "result": {"run_id": "g2", "skill": "stand", "failing": ["push", "slope"],
+                       "verdict": "retry", "finished_at": "t2"},
         }
         g3 = F.recipe({"creature": "grandma", "skill": "stand"}, self.state, self.charter)
         grs = g3["flags"][g3["flags"].index("--reward-scale") + 1]
