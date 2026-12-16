@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T07:01:24-05:00",
+ "generated": "2026-12-16T07:01:41-05:00",
  "contract": {
   "major": 4,
   "minor": 0,
@@ -29,7 +29,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 2918
+   "bytes": 3406
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -288,6 +288,92 @@
     "golden_role_obs.npz": 20818,
     "role_map.json": 187,
     "scene.xml": 1002
+   }
+  },
+  {
+   "id": "audience_spider8",
+   "contractVersion": 4,
+   "kind": "arachnid",
+   "joints": 24,
+   "rolesTotal": 24,
+   "rolesMapped": 24,
+   "heldOutside": [],
+   "obs": 115,
+   "action": 24,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/audience_spider8/import/source.xml",
+   "generatedAt": "2026-12-15T03:30:22Z",
+   "notes": "Made by tools/unite_primitive.py (creature, arachnid): 25 bodies, 24 joints, 24 actuators, 2.45 kg, 0.40x0.66x0.28 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+   "interfaceSha": "3c81eb4dded6dfe3",
+   "meshes": 0,
+   "skinned": [],
+   "files": {
+    "contract.json": 41186,
+    "creature.xml": 14806,
+    "golden_role_obs.npz": 122681,
+    "role_map.json": 849,
+    "scene.xml": 1067
+   }
+  },
+  {
+   "id": "audience_worm3",
+   "contractVersion": 4,
+   "kind": "worm",
+   "joints": 4,
+   "rolesTotal": 12,
+   "rolesMapped": 4,
+   "heldOutside": [],
+   "obs": 67,
+   "action": 12,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/audience_worm3/import/source.xml",
+   "generatedAt": "2026-12-15T02:26:48Z",
+   "notes": "Made by tools/unite_primitive.py (creature, worm): 3 bodies, 4 joints, 4 actuators, 0.36 kg, 0.42x0.08x0.08 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+   "interfaceSha": "ed66b813010c41c6",
+   "meshes": 0,
+   "skinned": [],
+   "files": {
+    "contract.json": 10360,
+    "creature.xml": 2756,
+    "golden_role_obs.npz": 38180,
+    "role_map.json": 309,
+    "scene.xml": 1023
+   }
+  },
+  {
+   "id": "grandma",
+   "contractVersion": 4,
+   "kind": "humanoid",
+   "joints": 29,
+   "rolesTotal": 28,
+   "rolesMapped": 28,
+   "heldOutside": [
+    "waist_pitch_joint"
+   ],
+   "obs": 131,
+   "action": 28,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/grandma/import/source.xml",
+   "generatedAt": "2026-12-15T02:52:20Z",
+   "notes": "Imported by tools/unite_import.py from the rigged mesh RIGGED_ACCURIG_UNREAL_Grandma.fbx (ue5 convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 63.6 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47).",
+   "interfaceSha": "3232edcc949064f6",
+   "meshes": 0,
+   "skinned": [
+    "skin.glb"
+   ],
+   "files": {
+    "contract.json": 47413,
+    "creature.xml": 16199,
+    "golden_role_obs.npz": 147754,
+    "role_map.json": 1386,
+    "scene.xml": 1077,
+    "skin.glb": 2483552
    }
   },
   {

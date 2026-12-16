@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T07:03:30-05:00",
+ "generated": "2026-12-16T07:07:07-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -53,14 +53,14 @@
    "gpu": null,
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
-   "runs": 11,
-   "envSteps": 110131200,
-   "hours": 8.36,
+   "runs": 15,
+   "envSteps": 175667200,
+   "hours": 13.28,
    "medianStepsPerS": 3587.8,
    "bestStepsPerS": 6505.0,
    "hoursPer10M": 0.77,
    "usdPer10M": 0.062,
-   "lastUsed": "2026-12-15T05:01:22+00:00",
+   "lastUsed": "2026-12-16T05:04:31+00:00",
    "derivedRuns": 0
   },
   {
@@ -1098,20 +1098,6 @@
    "source": "docs/unite/behaviour_runs/r1_leg_swing_v1/speed.json"
   },
   {
-   "runId": "grandma_stand",
-   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
-   "backend": "cpu",
-   "creature": "grandma",
-   "skill": "stand",
-   "numEnvs": 128,
-   "envSteps": 12288000,
-   "wallS": 2772.2,
-   "stepsPerS": 4432.5,
-   "started": "2026-12-15T04:15:10+00:00",
-   "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_stand_20261214_231414/docs/unite/cloud_runs/factory_grandma_stand_20261214_231414/grandma_stand/speed.json"
-  },
-  {
    "runId": "r1_stand_20261201_020509",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "cpu",
@@ -1124,6 +1110,34 @@
    "started": "2026-12-01T02:05:16+00:00",
    "derived": true,
    "source": "docs/unite/behaviour_runs/r1_stand_20261201_020509/train_log.csv"
+  },
+  {
+   "runId": "grandma_stand",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "grandma",
+   "skill": "stand",
+   "numEnvs": 128,
+   "envSteps": 16384000,
+   "wallS": 3804.3,
+   "stepsPerS": 4306.7,
+   "started": "2026-12-15T19:31:48+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_stand_20261215_143018/docs/unite/cloud_runs/factory_grandma_stand_20261215_143018/grandma_stand/speed.json"
+  },
+  {
+   "runId": "kim_stand",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "kim",
+   "skill": "stand",
+   "numEnvs": 128,
+   "envSteps": 12288000,
+   "wallS": 2857.0,
+   "stepsPerS": 4301.0,
+   "started": "2026-12-16T04:16:54+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_kim_stand_20261215_231526/docs/unite/cloud_runs/factory_kim_stand_20261215_231526/kim_stand/speed.json"
   },
   {
    "runId": "pbu-261128-191436",
@@ -1166,6 +1180,20 @@
    "started": null,
    "derived": true,
    "source": "gs://po-rl-training-7106-jobs/jobs/pbu-261128-225933/run/train_log.csv"
+  },
+  {
+   "runId": "unitree_r1_a5_walk_slow",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "unitree_r1_a5",
+   "skill": "walk_slow",
+   "numEnvs": 128,
+   "envSteps": 16384000,
+   "wallS": 4464.5,
+   "stepsPerS": 3669.8,
+   "started": "2026-12-15T23:45:49+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_unitree_r1_a5_walk_slow_20261215_184436/docs/unite/cloud_runs/factory_unitree_r1_a5_walk_slow_20261215_184436/unitree_r1_a5_walk_slow/speed.json"
   },
   {
    "runId": "pbu-261128-224813",
@@ -1224,6 +1252,20 @@
    "source": "gs://po-rl-training-7106-jobs/jobs/bhv_kim_stand_still_20261203_012745/docs/unite/cloud_runs/bhv_kim_stand_still_20261203_012745/speed.json"
   },
   {
+   "runId": "unitree_r1_a5_footwork",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "unitree_r1_a5",
+   "skill": "footwork",
+   "numEnvs": 128,
+   "envSteps": 16384000,
+   "wallS": 4588.4,
+   "stepsPerS": 3570.7,
+   "started": "2026-12-16T02:47:34+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_unitree_r1_a5_footwork_20261215_214525/docs/unite/cloud_runs/factory_unitree_r1_a5_footwork_20261215_214525/unitree_r1_a5_footwork/speed.json"
+  },
+  {
    "runId": "pbu-261128-184550",
    "place": "Google Cloud 8-vCPU Spot VM",
    "backend": "cpu",
@@ -1236,6 +1278,20 @@
    "started": null,
    "derived": true,
    "source": "gs://po-rl-training-7106-jobs/jobs/pbu-261128-184550/run/train_log.csv"
+  },
+  {
+   "runId": "unitree_r1_a5_hold_centre",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "unitree_r1_a5",
+   "skill": "hold_centre",
+   "numEnvs": 128,
+   "envSteps": 16384000,
+   "wallS": 4794.2,
+   "stepsPerS": 3417.4,
+   "started": "2026-12-15T18:00:57+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_unitree_r1_a5_hold_centre_20261215_125935/docs/unite/cloud_runs/factory_unitree_r1_a5_hold_centre_20261215_125935/unitree_r1_a5_hold_centre/speed.json"
   },
   {
    "runId": "r1_walk_v2s0_20261202_0019",
