@@ -2,36 +2,12 @@
 @using PoPunkouterSoftware.Shared
 @using Radzen
 
-@* The home page catalogue as a matrix: one row per app, one column per technical piece — read
-   across to see how one app is made, down to compare them.
-
-   - A column empty on every row is not drawn; one IDENTICAL on every row moves to the
-     "Shared by all N" strip, so the grid shows only what differs. Worked out per response.
-   - Cells are short labels; the fuller wording is sr-only text after them. No tooltips.
-   - Above 640px it is a real table that scrolls sideways with the app column pinned; at 640px
-     and below (and portrait up to 1024px) each row stacks as label: value lines. Explicit table
-     roles keep the semantics a `display: block` table loses.
-   - ONE link per row: the app name, stretched over the app cell by `::after`. *@
+@* Unified home page matrix: one row per app (Web apps + RL games + owner-only workspace repos),
+   combining technical stack columns with optional owner-only Fleet health columns (Alerts, Git, CI)
+   in a single table. Public visitors see only portfolio columns; signed-in owners see Fleet columns too. *@
 <div class="app-card portfolio-stack">
-    @if (_shared.Length > 0)
-    {
-        @* Outside the scroller, so it stays put when the columns scroll sideways. *@
-        <div class="portfolio-stack__shared">
-            <span class="portfolio-stack__shared-title">Shared by all @Apps.Count @GroupNoun</span>
-            <dl>
-                @foreach (var shared in _shared)
-                {
-                    <div>
-                        <dt>@shared.Label</dt>
-                        <dd>@Hinted(shared.Value, shared.Detail)</dd>
-                    </div>
-                }
-            </dl>
-        </div>
-    }
     <div class="portfolio-stack__scroll" tabindex="0" role="group" aria-label="@($"{Label}. Scrolls sideways when the columns do not fit.")">
-    <table class="portfolio-stack__table" role="table" aria-label="@Label">
-        @* What each column and Tech stack line means, once, for a screen reader. *@
+    <table class="portfolio-stack__table @(ShowFleet ? "has-fleet" : null)" role="table" aria-label="@Label">
         <caption class="app-sr-only">@CaptionText</caption>
         <thead role="rowgroup">
             <tr role="row">
@@ -40,58 +16,68 @@
                 {
                     <th scope="col" role="columnheader">@column.Label</th>
                 }
+                @if (ShowFleet)
+                {
+                    <th scope="col" role="columnheader">Alerts</th>
+                    <th scope="col" role="columnheader" class="is-secondary">Git</th>
+                    <th scope="col" role="columnheader" class="is-secondary">CI (latest)</th>
+                }
             </tr>
         </thead>
         <tbody role="rowgroup">
-            @foreach (var app in Apps)
+            @foreach (var row in Rows)
             {
-                <tr @key="app.Id" role="row" class="portfolio-stack__row">
+                var app = row.App;
+                var fleet = row.Fleet;
+                <tr @key="row.Key" role="row" class="portfolio-stack__row">
                     <th scope="row" role="rowheader" class="portfolio-stack__app">
                         <div class="portfolio-stack__id">
                             <h2 class="portfolio-stack__name">
-                                @if (string.IsNullOrWhiteSpace(app.Url))
+                                @if (string.IsNullOrWhiteSpace(row.Url))
                                 {
-                                    @app.Name
+                                    @row.Name
                                 }
                                 else
                                 {
-                                    <a class="portfolio-stack__link" href="@app.Url" target="_blank" rel="noopener noreferrer">@app.Name</a>
+                                    <a class="portfolio-stack__link" href="@row.Url" target="_blank" rel="noopener noreferrer">@row.Name</a>
                                 }
                             </h2>
-                            @* Live status only when it is news. *@
-                            @if (app.Status is "unavailable" or "degraded")
-                            {
-                                <div class="portfolio-stack__meta">
+                            <div class="portfolio-stack__meta">
+                                <span class="portfolio-stack__cat">@row.CategoryBadge</span>
+                                @if (app?.Status is "unavailable" or "degraded")
+                                {
                                     <RadzenBadge Text="@(app.Status == "unavailable" ? "Down" : "Degraded")" IsPill="true"
                                                  BadgeStyle="@(app.Status == "unavailable" ? BadgeStyle.Danger : BadgeStyle.Warning)" />
-                                </div>
-                            }
-                        </div>
-                        <p class="portfolio-stack__copy">@app.Description</p>
-                        @if (app.SourceUrl is not null || app.PlayStoreUrl is not null)
-                        {
-                            @* Above the name's stretched link (z-index in the CSS). *@
-                            <p class="portfolio-stack__links">
-                                @if (app.SourceUrl is { } source)
-                                {
-                                    <a href="@source" target="_blank" rel="noopener noreferrer">Source code<span class="app-sr-only"> for @app.Name on GitHub</span></a>
                                 }
-                                @if (app.PlayStoreUrl is { } play)
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(row.Description))
+                        {
+                            <p class="portfolio-stack__copy">@row.Description</p>
+                        }
+                        @if (row.SourceUrl is not null || row.PlayStoreUrl is not null)
+                        {
+                            <p class="portfolio-stack__links">
+                                @if (row.SourceUrl is { } source)
                                 {
-                                    <a href="@play" target="_blank" rel="noopener noreferrer">Google Play<span class="app-sr-only">: @app.Name</span></a>
+                                    <a href="@source" target="_blank" rel="noopener noreferrer">Source code<span class="app-sr-only"> for @row.Name on GitHub</span></a>
+                                }
+                                @if (row.PlayStoreUrl is { } play)
+                                {
+                                    <a href="@play" target="_blank" rel="noopener noreferrer">Google Play<span class="app-sr-only">: @row.Name</span></a>
                                 }
                             </p>
                         }
                     </th>
                     @foreach (var column in _columns)
                     {
-                        var value = column.Value(app.Stack);
-                        <td role="cell" data-label="@column.Label" class="@(value is null ? "is-empty" : null) @(column.Key is "ai" or "techstack" ? "is-wide" : null) @(column.Key is "extras" or "delivery" ? "is-wrap" : null)">
-                            @if (column.Key == "ai" && app.Stack.AiServices.Count > 0)
+                        var stack = app?.Stack;
+                        var value = stack is not null ? column.Value(stack) : (column.Key == "techstack" ? FleetStackSummary(fleet) : null);
+                        <td role="cell" data-label="@column.Label" class="@(value is null ? "is-empty" : null) @(column.Key is "ai" or "techstack" ? "is-wide" : null) @(column.Key == "extras" ? "is-wrap" : null)">
+                            @if (column.Key == "ai" && stack is { AiServices.Count: > 0 })
                             {
-                                @* Every model, grouped by where it runs; "optional" = wired in but off by default. *@
                                 <ul class="portfolio-stack__ai">
-                                    @foreach (var group in app.Stack.AiServices.GroupBy(a => a.Cloud))
+                                    @foreach (var group in stack.AiServices.GroupBy(a => a.Cloud))
                                     {
                                         <li>
                                             <span class="portfolio-stack__cloud" data-cloud="@group.Key">@group.Key</span>
@@ -110,34 +96,49 @@
                             }
                             else if (column.Key == "techstack")
                             {
-                                @* Labelled lines; RL training links to its training code. *@
-                                <dl class="portfolio-stack__tech">
-                                    @foreach (var part in TechParts(app.Stack))
-                                    {
-                                        var partHint = app.Stack.Details.GetValueOrDefault(part.Key);
-                                        <div>
-                                            <dt>@part.Label</dt>
-                                            <dd>
-                                                @if (part.Key == "training" && app.SourceUrl is { } repo && app.Stack.TrainingPath is { } folder)
-                                                {
-                                                    <a class="portfolio-stack__cell-link" href="@($"{repo}/tree/HEAD/{folder}")" target="_blank" rel="noopener noreferrer">@part.Value<span class="app-sr-only">: training code on GitHub</span></a>
-                                                    @if (partHint is not null)
+                                @if (stack is not null && TechParts(stack).Any())
+                                {
+                                    <dl class="portfolio-stack__tech">
+                                        @foreach (var part in TechParts(stack))
+                                        {
+                                            var partHint = stack.Details.GetValueOrDefault(part.Key);
+                                            <div>
+                                                <dt>@part.Label</dt>
+                                                <dd>
+                                                    @if (part.Key == "training" && app!.SourceUrl is { } repo && stack.TrainingPath is { } folder)
                                                     {
-                                                        <span class="app-sr-only">: @partHint</span>
+                                                        <a class="portfolio-stack__cell-link" href="@($"{repo}/tree/HEAD/{folder}")" target="_blank" rel="noopener noreferrer">@part.Value<span class="app-sr-only">: training code on GitHub</span></a>
+                                                        @if (partHint is not null)
+                                                        {
+                                                            <span class="app-sr-only">: @partHint</span>
+                                                        }
                                                     }
-                                                }
-                                                else if (part.Key == "data" && part.Value.Contains(" + "))
-                                                {
-                                                    @HintedList(part.Value, partHint)
-                                                }
-                                                else
-                                                {
-                                                    @Hinted(part.Value, partHint)
-                                                }
-                                            </dd>
+                                                    else if (part.Key == "data" && part.Value.Contains(" + "))
+                                                    {
+                                                        @HintedList(part.Value, partHint)
+                                                    }
+                                                    else
+                                                    {
+                                                        @Hinted(part.Value, partHint)
+                                                    }
+                                                </dd>
+                                            </div>
+                                        }
+                                    </dl>
+                                }
+                                else if (FleetStackSummary(fleet) is { Length: > 0 } fleetStack)
+                                {
+                                    <dl class="portfolio-stack__tech">
+                                        <div>
+                                            <dt>Stack</dt>
+                                            <dd>@fleetStack</dd>
                                         </div>
-                                    }
-                                </dl>
+                                    </dl>
+                                }
+                                else
+                                {
+                                    <span aria-hidden="true">–</span><span class="app-sr-only">None listed</span>
+                                }
                             }
                             else if (value is null)
                             {
@@ -145,11 +146,126 @@
                             }
                             else if (column.Key == "extras" && value.Contains(" + "))
                             {
-                                @HintedList(value, app.Stack.Details.GetValueOrDefault(column.Key))
+                                @HintedList(value, stack?.Details.GetValueOrDefault(column.Key))
                             }
                             else
                             {
-                                @Hinted(value, app.Stack.Details.GetValueOrDefault(column.Key))
+                                @Hinted(value, stack?.Details.GetValueOrDefault(column.Key))
+                            }
+                        </td>
+                    }
+                    @if (ShowFleet)
+                    {
+                        <td role="cell" data-label="Alerts" class="@(fleet is null ? "is-empty" : "portfolio-stack__fleet-cell")">
+                            @if (fleet is null)
+                            {
+                                <span aria-hidden="true">–</span><span class="app-sr-only">Not in workspace crawl</span>
+                            }
+                            else
+                            {
+                                var ciBad = fleet.CiFailing || string.Equals(fleet.Ci, "cancelled", StringComparison.OrdinalIgnoreCase);
+                                var hasPhoneBadge = ciBad || fleet.Repo.Git.DirtyCount > 0;
+                                @if (fleet.Alerts.Count > 0 || hasPhoneBadge)
+                                {
+                                    <div class="fleet-alerts">
+                                        @if (ciBad)
+                                        {
+                                            <span class="is-phone-only">
+                                                @if (!string.IsNullOrEmpty(fleet.Repo.Ci.LatestRun?.Url))
+                                                {
+                                                    <a href="@fleet.Repo.Ci.LatestRun!.Url" target="_blank" rel="noopener noreferrer" class="fleet-ci-link">
+                                                        <CiBadge Conclusion="@fleet.Ci" />
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <CiBadge Conclusion="@fleet.Ci" />
+                                                }
+                                            </span>
+                                        }
+                                        @if (fleet.Repo.Git.DirtyCount > 0)
+                                        {
+                                            <span class="is-phone-only">
+                                                <SeverityBadge Tone="StatusTone.Warn" Text="@($"{fleet.Repo.Git.DirtyCount} uncommitted")" />
+                                            </span>
+                                        }
+                                        @foreach (var alert in fleet.Alerts)
+                                        {
+                                            <SeverityBadge Tone="@alert.Tone" Text="@alert.Text" />
+                                        }
+                                        @if (fleet.Alerts.Count == 0)
+                                        {
+                                            <span class="global-note is-desktop-only">—</span>
+                                        }
+                                    </div>
+                                }
+                                else if (fleet.Weight == 0)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Good" Text="all clear" />
+                                }
+                                else
+                                {
+                                    <span class="global-note">—</span>
+                                }
+                            }
+                        </td>
+                        <td role="cell" data-label="Git" class="is-secondary @(fleet is null ? "is-empty" : "portfolio-stack__fleet-git")">
+                            @if (fleet is null)
+                            {
+                                <span aria-hidden="true">–</span><span class="app-sr-only">No git data</span>
+                            }
+                            else
+                            {
+                                <div class="fleet-git-head">
+                                    <code class="is-nowrap">@(fleet.Repo.Git.Branch ?? "—")</code>
+                                    <span class="global-count is-nowrap">
+                                        @(fleet.Repo.Git.DirtyCount == 0 ? "clean" : $"{fleet.Repo.Git.DirtyCount} uncommitted")
+                                        · <span title="Commits in the last 7 / 30 days">@fleet.Repo.Git.Commits7d / @fleet.Repo.Git.Commits30d</span>
+                                    </span>
+                                </div>
+                                @if (fleet.Repo.Git.LastCommitIso is { } when)
+                                {
+                                    <div class="global-count">@GlobalFormat.Ago(when)</div>
+                                    <div class="fleet-commit" title="@fleet.Repo.Git.LastCommitMsg">@GlobalFormat.Shorten(fleet.Repo.Git.LastCommitMsg, 64)</div>
+                                }
+                            }
+                        </td>
+                        <td role="cell" data-label="CI (latest)" class="is-secondary @(fleet is null ? "is-empty" : "portfolio-stack__fleet-ci")">
+                            @if (fleet is null)
+                            {
+                                <span aria-hidden="true">–</span><span class="app-sr-only">No CI data</span>
+                            }
+                            else
+                            {
+                                var run = fleet.Repo.Ci.LatestRun;
+                                <div class="fleet-ci">
+                                    @if (run is null)
+                                    {
+                                        <CiBadge Conclusion="@null" />
+                                    }
+                                    else
+                                    {
+                                        @if (!string.IsNullOrEmpty(run.Url))
+                                        {
+                                            <a href="@run.Url" target="_blank" rel="noopener noreferrer" class="fleet-ci-link">
+                                                <CiBadge Conclusion="@fleet.Ci" />
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <CiBadge Conclusion="@fleet.Ci" />
+                                        }
+                                        @foreach (var earlier in run.Recent.Skip(1))
+                                        {
+                                            <span class="fleet-dot is-@GlobalFormat.CiTone(earlier).Slug()" title="@earlier" aria-hidden="true"></span>
+                                        }
+                                        @if (run.Recent.Count > 1)
+                                        {
+                                            <span class="app-sr-only">earlier runs: @string.Join(", ", run.Recent.Skip(1))</span>
+                                        }
+                                        <div class="global-count">@run.WorkflowName · @GlobalFormat.Ago(run.CreatedAt)</div>
+                                    }
+                                </div>
                             }
                         </td>
                     }
@@ -161,22 +277,14 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public IReadOnlyList<PortfolioApp> Apps { get; set; } = [];
-
-    /// <summary>The table's accessible name, e.g. "Web applications".</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<FleetHealthSection.UnifiedAppRow> Rows { get; set; } = [];
     [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool ShowFleet { get; set; }
 
-    /// <summary>Plural noun used in the "Shared by all N …" strip, e.g. "web apps" or "RL games".</summary>
-    [Parameter] public string GroupNoun { get; set; } = "apps";
-
-    /// <summary>Key is the property's camelCase JSON name, which is also its <see cref="AppStack.Details"/> key.
-    /// <paramref name="Pinned"/>: always a column, even when every row agrees, so both tables open alike.</summary>
-    private sealed record Column(string Key, string Label, Func<AppStack, string?> Value, bool Pinned = false);
+    private sealed record Column(string Key, string Label, Func<AppStack, string?> Value);
 
     private sealed record TechPart(string Key, string Label, string Value);
 
-    /// <summary>The Tech stack cell's lines. A game (no backend, an RL training method) calls
-    /// its frontend the engine.</summary>
     private static IEnumerable<TechPart> TechParts(AppStack s)
     {
         var game = s.Backend is null && s.Training is not null;
@@ -192,69 +300,45 @@
         return parts.Where(p => p.Value is not null).Select(p => new TechPart(p.Key, p.Label, p.Value!));
     }
 
-    /// <summary>The same first three in both tables — Sign-in, Tech stack (Data included), AI — then the rest.</summary>
+    private static string? FleetStackSummary(FleetHealthSection.Row? fleet)
+    {
+        if (fleet is null)
+            return null;
+        var kind = GlobalFormat.KindLabel(fleet.Repo.Kind);
+        return string.IsNullOrWhiteSpace(fleet.Repo.RlStack) ? kind : $"{kind} · {fleet.Repo.RlStack}";
+    }
+
     private static readonly Column[] AllColumns =
     [
-        new("signIn", "Sign-in", s => s.SignIn, Pinned: true),
-        new("techstack", "Tech stack", s => TechParts(s).Any() ? string.Join(" | ", TechParts(s).Select(p => p.Value)) : null, Pinned: true),
-        new("ai", "AI", s => s.Ai, Pinned: true),
-        new("delivery", "Ships via", s => s.Delivery),
-        // Last: what makes THIS app different, after the columns most apps share.
+        new("signIn", "Sign-in", s => s.SignIn),
+        new("techstack", "Tech stack", s => TechParts(s).Any() ? string.Join(" | ", TechParts(s).Select(p => p.Value)) : null),
+        new("ai", "AI", s => s.Ai),
         new("extras", "Unique tech", s => s.Extras),
     ];
 
     private Column[] _columns = AllColumns;
+    private IReadOnlyList<FleetHealthSection.UnifiedAppRow>? _rendered;
+    private bool _renderedFleet;
 
-    /// <summary>A column identical on every row, shown once above the table.</summary>
-    private sealed record SharedValue(string Key, string Label, string Value, string? Detail);
-    private SharedValue[] _shared = [];
-    private IReadOnlyList<PortfolioApp>? _rendered;
-
-    /// <summary>
-    /// A pure projection of <see cref="Apps"/>, guarded on reference identity: the parent builds
-    /// each list once per response, and replaces the response rather than mutating it.
-    /// </summary>
     protected override bool ShouldRender()
     {
-        if (ReferenceEquals(_rendered, Apps)) return false;
-        _rendered = Apps;
+        if (ReferenceEquals(_rendered, Rows) && _renderedFleet == ShowFleet)
+            return false;
+        _rendered = Rows;
+        _renderedFleet = ShowFleet;
         return true;
     }
 
     protected override void OnParametersSet()
     {
-        var present = AllColumns.Where(c => Apps.Any(a => c.Value(a.Stack) is not null)).ToArray();
-        // Shared = every app has a value and it is the same one. One app is not a comparison.
-        Column[] shared = Apps.Count > 1
-            ? present.Where(c => !c.Pinned && Apps.All(a => Signature(c, a.Stack) is not null)
-                                 && Apps.Select(a => Signature(c, a.Stack)).Distinct().Count() == 1).ToArray()
-            : [];
-        _columns = present.Except(shared).ToArray();
-        _shared = shared.Select(c => Summarise(c, Apps[0].Stack)).ToArray();
+        _columns = AllColumns;
     }
-
-    /// <summary>What "the same" means for a column: the short value, or for AI the whole list
-    /// of services — two apps that both say "Azure OpenAI" but call different models differ.</summary>
-    private static string? Signature(Column column, AppStack stack) =>
-        column.Key == "ai" && stack.AiServices.Count > 0
-            ? string.Join("|", stack.AiServices.Select(s => $"{s.Cloud}:{s.Name}"))
-            : column.Value(stack);
-
-    /// <summary>The strip's entry: the value, with a hint only when every app agrees on that too.</summary>
-    private SharedValue Summarise(Column column, AppStack first)
-    {
-        if (column.Key == "ai" && first.AiServices.Count > 0)
-            return new(column.Key, column.Label, string.Join(", ", first.AiServices.Select(s => s.Name)),
-                string.Join(" ", first.AiServices.Select(s => s.Use.TrimEnd('.') + ".")));
-        var details = Apps.Select(a => a.Stack.Details.GetValueOrDefault(column.Key)).Distinct().ToArray();
-        return new(column.Key, column.Label, column.Value(first)!, details is [{ } only] ? only : null);
-    }
-
-    // ── Notes: a value's stack.details note, as sr-only text after it.
 
     private string CaptionText => string.Join(" ",
         new[] { "app" }.Concat(_columns.Select(c => c.Key))
-            .Concat(Apps.SelectMany(a => TechParts(a.Stack)).Select(p => p.Key == "frontend" && p.Label == "Engine" ? "engine" : p.Key).Distinct())
+            .Concat(Rows.Where(r => r.App is not null)
+                .SelectMany(r => TechParts(r.App!.Stack))
+                .Select(p => p.Key == "frontend" && p.Label == "Engine" ? "engine" : p.Key).Distinct())
             .Select(k => TechGlossary.Sections.GetValueOrDefault(k) is { } text ? $"{SectionName(k)}: {text}" : null)
             .OfType<string>());
 
@@ -263,10 +347,11 @@
         "app" => "App",
         "engine" => "Engine",
         _ => _columns.FirstOrDefault(c => c.Key == key)?.Label
-             ?? Apps.SelectMany(a => TechParts(a.Stack)).FirstOrDefault(p => p.Key == key)?.Label ?? key,
+             ?? Rows.Where(r => r.App is not null)
+                 .SelectMany(r => TechParts(r.App!.Stack))
+                 .FirstOrDefault(p => p.Key == key)?.Label ?? key,
     };
 
-    /// <summary>One value, followed by its note as sr-only text.</summary>
     private static RenderFragment Hinted(string value, string? note, bool speak = true) => __builder =>
     {
         @value
@@ -276,8 +361,6 @@
         }
     };
 
-    /// <summary>"A + B + C" as one line each. The app's note covers the whole list; a screen
-    /// reader hears it once, after the list.</summary>
     private static RenderFragment HintedList(string value, string? note) => __builder =>
     {
         <span class="portfolio-stack__multi">

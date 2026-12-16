@@ -1,19 +1,20 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.JSInterop;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
 
-/// <summary>State and loading for the <c>/users</c> roster; markup in SignIns.razor.</summary>
+/// <summary>State and loading for <c>/users</c>: Past 10 most recent users and Top 10 users by sign-ins.</summary>
 public partial class SignIns
 {
+    private const int GridLimit = 10;
+
     /// <summary>90 is the Application Insights retention; <c>SignInQueryService.MaxWindowDays</c> clamps to it.</summary>
     private static readonly int[] WindowChoices = [7, 30, 90];
 
     private SignInReport? _report;
     private bool _loading = true;
     private string? _loadError;
-    [Microsoft.AspNetCore.Components.SupplyParameterFromQuery(Name = "days")]
+    [SupplyParameterFromQuery(Name = "days")]
     public int? QueryDays { get; set; }
 
     private int _windowDays = 30;
@@ -43,13 +44,7 @@ public partial class SignIns
 
     private int AnonymousCount => _report?.People.Count(IsAnonymous) ?? 0;
 
-    // The roster and the feed grow a page at a time.
-    private const int PeoplePage = 25;
-    private const int EventsPage = 50;
-    private int _peopleShown = PeoplePage;
-    private int _eventsShown = EventsPage;
-
-    private IReadOnlyList<SignInPerson> FilteredPeople
+    private IEnumerable<SignInPerson> FilteredPeople
     {
         get
         {
@@ -69,28 +64,41 @@ public partial class SignIns
                     p.Apps.Any(a => a.Contains(_personSearch, StringComparison.OrdinalIgnoreCase)));
             }
 
-            return _showAnonymous && string.IsNullOrWhiteSpace(_personSearch)
-                ? _report.People
-                : query.ToList();
+            return query;
         }
     }
 
-    private IReadOnlyList<SignInEvent> FilteredEvents =>
-        _report?.Recent is null ? []
-        : _showAnonymous ? _report.Recent
-        : _report.Recent.Where(e => !e.Provider.Equals("anonymous", StringComparison.OrdinalIgnoreCase)).ToList();
+    private List<SignInPerson> RecentTenPeople =>
+        FilteredPeople
+            .OrderByDescending(p => p.LastSeen)
+            .Take(GridLimit)
+            .ToList();
 
-    /// <summary>Cost per person only when some app's own group billed something.</summary>
-    private bool ShowCost => _report?.Apps.Any(a => a.CostPerPerson is > 0) == true;
+    private List<SignInPerson> TopTenPeople =>
+        FilteredPeople
+            .OrderByDescending(p => p.SignIns)
+            .ThenByDescending(p => p.LastSeen)
+            .Take(GridLimit)
+            .ToList();
 
-    /// <summary>Bar width under each app name: its reach as a share of the widest app's.</summary>
-    private int ReachPercent(SignInAppReach app)
+    private static string SubtitleOf(SignInPerson person) =>
+        person.MaskedEmail == "(unknown)" && !string.IsNullOrWhiteSpace(person.ClientInfo)
+            ? person.ClientInfo
+            : person.MaskedEmail;
+
+    private static RenderFragment BreakAtSign(string text) => builder =>
     {
-        var max = _report?.Apps.Max(a => (int?)a.People) ?? 0;
-        return max == 0 ? 0 : (int)Math.Round(app.People * 100d / max);
-    }
+        var at = text.IndexOf('@');
+        if (at <= 0)
+        {
+            builder.AddContent(0, text);
+            return;
+        }
+        builder.AddContent(1, text[..at]);
+        builder.AddMarkupContent(2, "<wbr>");
+        builder.AddContent(3, text[at..]);
+    };
 
-    /// <summary>The window a visitor last picked, remembered in this browser.</summary>
     private const string WindowKey = "popunkoutersoftware:signin-days";
 
     protected override async Task OnInitializedAsync()
@@ -131,20 +139,13 @@ public partial class SignIns
 
         try
         {
-            // The server caps the query at 20 s, so anything past 30 s is the network.
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-
             var loaded = await Api.GetSignInsAsync(_windowDays, cts.Token);
-
-            // Replace, never mutate: the ShouldRender guards compare list identity.
             if (loaded is not null)
-            {
                 _report = loaded;
-            }
         }
         catch (Exception ex)
         {
-            // _report is left alone: the banner shows above the last result.
             _loadError = ex.Message;
         }
         finally

@@ -4,6 +4,7 @@
 @rendermode WasmRenderModes.Interactive
 @using FluentValidation
 @using PoPunkouterSoftware.Shared
+@using Radzen
 @inject PortfolioApiClient Api
 @inject IValidator<SignInSearchFilter> SearchValidator
 @inject BrowserStorageService Storage
@@ -33,7 +34,6 @@
             </p>
         }
 
-        @* Three fixed windows: 90 days is the Application Insights retention ceiling. *@
         <div class="app-segmented" role="group" aria-label="History window">
             @foreach (var days in WindowChoices)
             {
@@ -44,7 +44,6 @@
         </div>
     </header>
 
-    @* Alongside the roster, never instead of it: a failed window switch keeps the last result. *@
     @if (!string.IsNullOrWhiteSpace(_loadError))
     {
         <ErrorRetryBanner Title="@(_report is null ? "The sign-in list could not be loaded." : "The sign-in list could not be updated — showing the last result.")"
@@ -59,7 +58,6 @@
     {
         var report = _report;
 
-        @* A designed state, not an error: it says which of config, credential, role or timeout is missing. *@
         @if (!report.Available)
         {
             <section class="app-card signins-unavailable">
@@ -79,99 +77,131 @@
         }
         else
         {
-            <section class="signins-panels">
+            <div class="signins-toolbar">
+                <div class="signins-search-wrap">
+                    <span class="material-symbols-outlined signins-search-icon" aria-hidden="true">search</span>
+                    <RadzenTextBox class="signins-search-input" Placeholder="Filter person, device or app..."
+                                   Value="@_personSearch" @oninput="OnSearchInput" aria-label="Filter people, devices or apps"
+                                   aria-invalid="@(_searchValidationError is not null ? "true" : "false")" />
+                    @if (!string.IsNullOrWhiteSpace(_personSearch))
+                    {
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain signins-search-clear" aria-label="Clear filter" Click="ClearSearch">×</RadzenButton>
+                    }
+                </div>
+                @if (AnonymousCount > 0)
+                {
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain signins-anon-toggle"
+                                  aria-pressed="@(_showAnonymous ? "true" : "false")" Click="ToggleAnonymous">
+                        @(_showAnonymous ? "Hide anonymous visits" : $"Show {AnonymousCount} anonymous {(AnonymousCount == 1 ? "visit" : "visits")}")
+                    </RadzenButton>
+                }
+            </div>
+            @if (_searchValidationError is not null)
+            {
+                <p class="app-note" role="alert">@_searchValidationError</p>
+            }
+
+            <section class="signins-panels" aria-label="Recent and top users">
                 <article class="app-card">
                     <div class="signins-panel__header">
                         <div>
-                            <h2 class="signins-panel__title">Everyone who has signed in</h2>
-                            <div class="signins-panel__subtitle" aria-hidden="true">Most recent first</div>
-                        </div>
-                        <div class="signins-search-wrap">
-                            <span class="material-symbols-outlined signins-search-icon" aria-hidden="true">search</span>
-                            <RadzenTextBox class="signins-search-input" Placeholder="Filter person, device or app..."
-                                           Value="@_personSearch" @oninput="OnSearchInput" aria-label="Filter people, devices or apps"
-                                           aria-invalid="@(_searchValidationError is not null ? "true" : "false")" />
-                            @if (!string.IsNullOrWhiteSpace(_personSearch))
-                            {
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain signins-search-clear" aria-label="Clear filter" Click="ClearSearch">×</RadzenButton>
-                            }
+                            <h2 class="signins-panel__title">Past 10 users</h2>
+                            <div class="signins-panel__subtitle">Most recent first</div>
                         </div>
                     </div>
-                    @if (_searchValidationError is not null)
-                    {
-                        <p class="app-note" role="alert">@_searchValidationError</p>
-                    }
-                    @* Focusable and labelled: on narrow screens this region scrolls sideways. *@
-                    <div class="app-table-scroll" tabindex="0" role="group"
-                         aria-label="Sign-in roster. Scrolls sideways when the table is wider than this window.">
-                        <SignInRoster People="@FilteredPeople.Take(_peopleShown).ToList()" />
-                    </div>
-                    @if (FilteredPeople.Count == 0 && !string.IsNullOrWhiteSpace(_personSearch))
-                    {
-                        <p class="signin-empty" role="status">No one matches “@_personSearch”.</p>
-                    }
-                    <div class="signins-more">
-                        @if (FilteredPeople.Count > _peopleShown)
-                        {
-                            <RadzenButton Text="@($"Show {Math.Min(PeoplePage, FilteredPeople.Count - _peopleShown)} more people")" ButtonStyle="ButtonStyle.Light"
-                                          Size="ButtonSize.Small" Click="() => _peopleShown += PeoplePage" />
-                            <span class="app-note">@_peopleShown of @FilteredPeople.Count</span>
-                        }
-                        @* Anonymous visits are hidden by default; one quiet link brings them back. *@
-                        @if (AnonymousCount > 0)
-                        {
-                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain signins-anon-toggle"
-                                          aria-pressed="@(_showAnonymous ? "true" : "false")" Click="ToggleAnonymous">
-                                @(_showAnonymous ? "Hide anonymous visits" : $"Show {AnonymousCount} anonymous {(AnonymousCount == 1 ? "visit" : "visits")}")
-                            </RadzenButton>
-                        }
+                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Past 10 users, most recent first">
+                        <RadzenDataGrid TItem="SignInPerson" Data="@RecentTenPeople"
+                                        Density="Density.Compact" AllowSorting="true"
+                                        EmptyText="@(string.IsNullOrWhiteSpace(_personSearch) ? "No sign-ins in this window." : $"No one matches “{_personSearch}”.")"
+                                        class="signins-grid"
+                                        AriaLabel="Past 10 users, most recent first">
+                            <Columns>
+                                <RadzenDataGridColumn Property="DisplayName" Title="Person">
+                                    <Template Context="person">
+                                        <span class="signin-person__name">@BreakAtSign(person.DisplayName)</span>
+                                        @{
+                                            var subtitle = SubtitleOf(person);
+                                        }
+                                        @if (subtitle != person.DisplayName)
+                                        {
+                                            <span class="signin-person__email">@BreakAtSign(subtitle)</span>
+                                        }
+                                        <span class="signin-person__dates">
+                                            <span><span class="app-sr-only">Last seen </span>@RelativeTime.Format(person.LastSeen)</span>
+                                        </span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Apps" Sortable="false">
+                                    <Template Context="person">
+                                        <span class="signin-chips">
+                                            @foreach (var app in person.Apps)
+                                            {
+                                                <span class="signin-chip">@app</span>
+                                            }
+                                        </span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.25rem" TextAlign="TextAlign.Right" />
+                                <RadzenDataGridColumn Property="LastSeen" Title="Last seen" Width="6.75rem" CssClass="is-date-col" HeaderCssClass="is-date-col">
+                                    <Template Context="person">
+                                        <AppHint Text="@($"{person.DisplayName} last signed in at {person.LastSeen:u}")">@RelativeTime.Format(person.LastSeen)</AppHint>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
                     </div>
                 </article>
 
-                @* Cost per person appears only when some app's own resource group billed something. *@
                 <article class="app-card">
-                    <h2 class="signins-panel__title">Reach per app</h2>
-                    <div class="signins-panel__subtitle" aria-hidden="true">Distinct people this window, widest first</div>
-                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Reach per app">
-                        <table class="app-table signins-reach">
-                            <thead>
-                                <tr>
-                                    <th scope="col">App</th>
-                                    <th scope="col" class="is-numeric">People</th>
-                                    <th scope="col" class="is-numeric">Sign-ins</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var app in report.Apps)
-                                {
-                                    <tr @key="app.App">
-                                        <th scope="row">
-                                            <a href="@($"/azure?focus={Uri.EscapeDataString(app.App)}")">@app.App</a>
-                                            @if (ShowCost && app.CostPerPerson is double cost && cost >= 0.005)
+                    <div class="signins-panel__header">
+                        <div>
+                            <h2 class="signins-panel__title">Top 10 users</h2>
+                            <div class="signins-panel__subtitle">Most sign-ins first</div>
+                        </div>
+                    </div>
+                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Top 10 users by sign-ins">
+                        <RadzenDataGrid TItem="SignInPerson" Data="@TopTenPeople"
+                                        Density="Density.Compact" AllowSorting="true"
+                                        EmptyText="@(string.IsNullOrWhiteSpace(_personSearch) ? "No sign-ins in this window." : $"No one matches “{_personSearch}”.")"
+                                        class="signins-grid"
+                                        AriaLabel="Top 10 users by sign-ins">
+                            <Columns>
+                                <RadzenDataGridColumn Property="DisplayName" Title="Person">
+                                    <Template Context="person">
+                                        <span class="signin-person__name">@BreakAtSign(person.DisplayName)</span>
+                                        @{
+                                            var subtitle = SubtitleOf(person);
+                                        }
+                                        @if (subtitle != person.DisplayName)
+                                        {
+                                            <span class="signin-person__email">@BreakAtSign(subtitle)</span>
+                                        }
+                                        <span class="signin-person__dates">
+                                            <span><span class="app-sr-only">Last seen </span>@RelativeTime.Format(person.LastSeen)</span>
+                                        </span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Apps" Sortable="false">
+                                    <Template Context="person">
+                                        <span class="signin-chips">
+                                            @foreach (var app in person.Apps)
                                             {
-                                                <span class="signins-reach__cost">@($"${cost:F2} per person")</span>
+                                                <span class="signin-chip">@app</span>
                                             }
-                                            <span class="signins-reach__bar" style="@($"width: {ReachPercent(app)}%")" aria-hidden="true"></span>
-                                        </th>
-                                        <td class="is-numeric">@app.People</td>
-                                        <td class="is-numeric">@app.SignIns</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+                                        </span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.25rem" TextAlign="TextAlign.Right" />
+                                <RadzenDataGridColumn Property="LastSeen" Title="Last seen" Width="6.75rem" CssClass="is-date-col" HeaderCssClass="is-date-col">
+                                    <Template Context="person">
+                                        <AppHint Text="@($"{person.DisplayName} last signed in at {person.LastSeen:u}")">@RelativeTime.Format(person.LastSeen)</AppHint>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
                     </div>
                 </article>
             </section>
-
-            <SignInFeed Events="@FilteredEvents.Take(_eventsShown).ToList()" />
-            @if (FilteredEvents.Count > _eventsShown)
-            {
-                <div class="signins-more">
-                    <RadzenButton Text="@($"Show {Math.Min(EventsPage, FilteredEvents.Count - _eventsShown)} more sign-ins")" ButtonStyle="ButtonStyle.Light"
-                                  Size="ButtonSize.Small" Click="() => _eventsShown += EventsPage" />
-                    <span class="app-note">@_eventsShown of @FilteredEvents.Count</span>
-                </div>
-            }
         }
     }
 </main>

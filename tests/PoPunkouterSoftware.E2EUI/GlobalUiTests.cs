@@ -114,10 +114,10 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory$"), new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Training");
 
-        // The old Fleet page lands on its section of the home page, with no Unite bar.
+        // The old Fleet page lands on the home page's unified fleet filter bar, with no Unite bar.
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/#fleet$"), new() { Timeout = 40_000 });
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Fleet health", Level = 2 })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("section#fleet")).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("nav.unite-nav")).ToHaveCountAsync(0);
 
         // /global/unite/gallery redirects to UNITE Home.

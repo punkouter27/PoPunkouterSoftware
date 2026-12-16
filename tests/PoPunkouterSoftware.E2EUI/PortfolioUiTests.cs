@@ -764,9 +764,10 @@ public class PortfolioUiTests : IAsyncLifetime
             addresses.Should().NotBeEmpty("the roster shows at least one address");
             addresses.Should().OnlyContain(a => a.Contains('*'), "every address on screen is masked");
 
-            // The raw feed starts closed; open it before measuring the widest state.
-            await page.EvaluateAsync("() => document.querySelectorAll('details.app-disclosure').forEach(d => d.open = true)");
-            await Assertions.Expect(page.Locator(".app-disclosure .app-table").First).ToBeVisibleAsync();
+            // Two RadzenDataGrids: Past 10 users (most recent) and Top 10 users (most sign-ins).
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Past 10 users", Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Top 10 users", Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".signins-grid")).ToHaveCountAsync(2);
         }
 
         // Measured with everything expanded — a collapsed <details> cannot overflow, so

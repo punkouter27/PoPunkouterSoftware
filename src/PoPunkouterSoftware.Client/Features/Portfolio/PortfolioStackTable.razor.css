@@ -1,13 +1,6 @@
-/* The stack matrix. Desktop: a real table inside one glass card (one [data-glass] rect, not
-   one per row — the shader pass is per rect) that scrolls sideways with the app column pinned
-   when the columns do not fit. At 640px and below — and in a portrait window up to 1024px —
-   each row reflows into a stacked block of label: value lines; see the media query at the end.
-
-   RadzenBadge, RadzenIcon and Sparkline are child components, so their elements carry no
-   scope attribute — every rule reaching them goes through ::deep. */
-/* The inner .portfolio-stack__scroll is the sideways scroller. Values are short labels kept to one line, so the table
-   is ~1150px wide: it fits a desktop and scrolls in anything narrower, never wraps a cell
-   into a four-line paragraph. */
+/* Unified portfolio + owner-only fleet matrix. Desktop: real table with pinned App column.
+   At 640px and below (or portrait up to 1024px): stacked blocks per app, with secondary fleet columns hidden
+   (Alerts surfaces CI failures & uncommitted count on phones). */
 .portfolio-stack {
     padding: 0;
     overflow: hidden;
@@ -57,24 +50,17 @@
 .portfolio-stack__row:hover { background: var(--app-hover-wash); }
 
 .portfolio-stack__table td { color: var(--app-text); white-space: nowrap; }
-/* Ships via and Unique tech are the last two columns: letting them wrap (each item is short) is what brings the table
-   inside a 1050px desktop card, so Unique tech is no longer cut off at the right edge at 1280px. */
 .portfolio-stack__table td.is-wrap { white-space: normal; min-width: 7rem; max-width: 11rem; }
 .portfolio-stack__table td.is-empty { color: var(--app-text-soft); }
 
-/* ── App cell: name, status, description and links ───────────────────────────
-   position: relative so the name's stretched link covers the whole cell. */
+/* ── App cell: name, category, status, description and links ────────────────── */
 .portfolio-stack__app {
     position: relative;
-    width: 16rem;
-    min-width: 16rem;
+    width: 15.5rem;
+    min-width: 15.5rem;
     font-weight: 400;
 }
 
-/* (0,3,1) to beat the shared `th` padding rule above. Pinned: the columns scroll under it.
-   Its own background must be OPAQUE or the scrolled cells show through — the card's is
-   translucent wherever [data-glass] is active — so it is the surface laid over the page
-   colour, the AppDrawer's recipe. The hairline shadow marks the pinned edge. */
 .portfolio-stack__table th.portfolio-stack__app,
 .portfolio-stack__table thead th:first-child {
     position: sticky;
@@ -107,9 +93,20 @@
     font-size: var(--app-step-0);
     font-weight: 700;
     letter-spacing: -0.01em;
-    /* The row header cell is nowrap: a long one-word name (PoLocalCompare) ran into the Sign-in column. */
     white-space: normal;
     overflow-wrap: break-word;
+}
+
+.portfolio-stack__cat {
+    display: inline-block;
+    padding: 0 0.45em;
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-pill);
+    font-size: var(--app-step--2);
+    font-weight: 600;
+    color: var(--app-text-muted);
+    background: var(--app-surface-soft);
+    line-height: 1.45;
 }
 
 .portfolio-stack__link {
@@ -132,7 +129,6 @@
 
 .portfolio-stack__row:hover .portfolio-stack__link { color: var(--app-accent); }
 
-/* The full description, unclamped. */
 .portfolio-stack__copy {
     margin: var(--app-space-xs) 0 0;
     color: var(--app-text-muted);
@@ -141,8 +137,6 @@
     white-space: normal;
 }
 
-/* Source and Google Play: real links inside a cell whose name link is stretched over it,
-   so they sit above that overlay. */
 .portfolio-stack__links {
     position: relative;
     z-index: 2;
@@ -168,54 +162,7 @@
     gap: var(--app-space-2xs) var(--app-space-xs);
 }
 
-/* ── "Shared by all N": the columns every app agrees on, once ──────────────────
-   Above the table and outside its scroller. A definition list of label: value pairs that
-   wraps; the label wears the column-header treatment so it reads as "the column that went". */
-.portfolio-stack__shared {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--app-space-2xs) var(--app-space-md);
-    padding: var(--app-space-sm) var(--app-space-md);
-    border-bottom: 1px solid var(--app-border);
-    background: var(--app-accent-wash);
-}
-
-.portfolio-stack__shared-title {
-    color: var(--app-text);
-    font-size: var(--app-step--1);
-    font-weight: 700;
-}
-
-.portfolio-stack__shared dl {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--app-space-2xs) var(--app-space-md);
-    margin: 0;
-}
-
-.portfolio-stack__shared dl > div {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--app-space-2xs);
-}
-
-.portfolio-stack__shared dt {
-    /* --app-text, not --app-text-soft: the soft grey on the accent wash failed axe colour-contrast. */
-    color: var(--app-text);
-    font-size: var(--app-step--2);
-    font-weight: 600;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-}
-
-.portfolio-stack__shared dd {
-    margin: 0;
-    color: var(--app-text);
-    font-size: var(--app-step--1);
-}
-
-/* Data, Real-time and Unique tech: one item per line when an app has several. */
+/* Multi-line lists */
 .portfolio-stack__multi { display: inline-flex; align-items: flex-start; }
 .portfolio-stack__lines {
     display: inline-grid;
@@ -226,7 +173,7 @@
     vertical-align: top;
 }
 
-/* Tech stack: label: value lines inside one cell. */
+/* Tech stack */
 .portfolio-stack__tech { display: grid; gap: var(--app-space-3xs); margin: 0; }
 .portfolio-stack__tech > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--app-space-2xs); align-items: baseline; }
 .portfolio-stack__tech dt {
@@ -238,14 +185,11 @@
 }
 .portfolio-stack__tech dd { margin: 0; }
 
-/* ── AI column: a list per app, grouped by cloud ──────────────────────────────
-   The one column that wraps: it names every model, so it gets a real width instead of
-   one line. The cloud tag is text ("Azure", "Google", "In-app"), not a colour key, so it
-   reads the same in both themes and to a screen reader. */
+/* AI column */
 .portfolio-stack__table td.is-wide {
     white-space: normal;
-    min-width: 15rem;
-    max-width: 19rem;
+    min-width: 14rem;
+    max-width: 18rem;
 }
 
 .portfolio-stack__ai,
@@ -257,9 +201,6 @@
 
 .portfolio-stack__ai {
     display: grid;
-    /* The chip column is as wide as the widest cloud name in this cell, shared by every row
-       through subgrid. It was a fixed 3.6rem, so "Fish Audio" (about 4.5rem) ran under the
-       service names beside it (2026-11-18). */
     grid-template-columns: minmax(3.6rem, max-content) minmax(0, 1fr);
     gap: var(--app-space-2xs);
 }
@@ -295,25 +236,79 @@
 
 .portfolio-stack__ai .is-optional .portfolio-stack__service { color: var(--app-text-muted); }
 
-/* ── Phone: one stacked block per app ─────────────────────────────────────────
-   Below 640px even the pinned app column would leave room for one other column, so the
-   table stops being one. The header row goes — each cell prints its own column name from data-label, which is
-   also what a screen reader hears, so a hidden header row would only say it twice. (An
-   sr-only thead still laid out a full-width row, clipped but measured past the viewport.)
-   Each row becomes a
-   block, and each cell a "Label  value" line from its data-label. An empty cell is dropped
-   rather than printed as a dash — on a phone it is a whole line saying nothing.
-   Also any PORTRAIT window up to 1024px (a tablet, or VS Code's browser pane stood upright):
-   the ~1150px table cannot fit there, and the sideways scroll hid the AI column past the
-   card's edge (owner's ask, 2026-11-23). Landscape windows keep the table — the 1200px
-   width-only breakpoint tried first took the comparison away from them. */
+/* ── Owner-only Fleet health columns inside the unified table ─────────────── */
+.portfolio-stack__table td.portfolio-stack__fleet-cell {
+    white-space: normal;
+    min-width: 8rem;
+}
+
+.portfolio-stack__table td.portfolio-stack__fleet-git {
+    white-space: normal;
+    min-width: 11rem;
+    max-width: 15rem;
+}
+
+.portfolio-stack__table td.portfolio-stack__fleet-ci {
+    white-space: normal;
+    min-width: 9rem;
+}
+
+.fleet-alerts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+}
+
+.fleet-git-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 2px;
+}
+
+.fleet-commit {
+    font-size: var(--po-text-xs, 0.78rem);
+    color: var(--app-text-muted);
+    line-height: 1.3;
+    overflow-wrap: break-word;
+}
+
+.fleet-ci {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.fleet-ci-link {
+    text-decoration: none;
+}
+
+.fleet-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--app-text-soft);
+}
+
+.fleet-dot.is-good { background: var(--po-success); }
+.fleet-dot.is-bad { background: var(--po-danger); }
+.fleet-dot.is-warn { background: var(--po-warning); }
+.fleet-dot.is-info { background: var(--po-info); }
+
+.is-phone-only { display: none; }
+.is-desktop-only { display: inline; }
+
+/* ── Phone / narrow portrait: stacked block per app ───────────────────────── */
 @media (max-width: 640px), (orientation: portrait) and (max-width: 1024px) {
     .portfolio-stack__table,
     .portfolio-stack__row {
         display: block;
     }
 
-    /* One block per line on a phone; a wide landscape phone fits two. */
     .portfolio-stack__table tbody {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
@@ -338,10 +333,6 @@
 
     .portfolio-stack__scroll { overflow-x: visible; }
 
-    /* relative, NOT static: the name link's ::after overlay is positioned against this cell.
-       `static` (undoing the pinned column) let it stretch over the whole table, so a tap
-       anywhere on a phone opened the table's LAST app (caught 2026-11-03, a link in another
-       cell would not take a click). */
     .portfolio-stack__table th.portfolio-stack__app {
         position: relative;
         padding-right: 0;
@@ -350,7 +341,13 @@
     }
 
     .portfolio-stack__table td { white-space: normal; }
-    .portfolio-stack__table td.is-wide { min-width: 0; max-width: none; }
+    .portfolio-stack__table td.is-wide,
+    .portfolio-stack__table td.portfolio-stack__fleet-cell,
+    .portfolio-stack__table td.portfolio-stack__fleet-git,
+    .portfolio-stack__table td.portfolio-stack__fleet-ci {
+        min-width: 0;
+        max-width: none;
+    }
 
     .portfolio-stack__app {
         display: block;
@@ -378,4 +375,8 @@
     }
 
     .portfolio-stack__table td.is-empty { display: none; }
+    .portfolio-stack__table th.is-secondary,
+    .portfolio-stack__table td.is-secondary { display: none; }
+    .is-phone-only { display: inline-flex; }
+    .is-desktop-only { display: none; }
 }
