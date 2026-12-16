@@ -149,6 +149,22 @@
                             </p>
                         }
                     </div>
+                    @if (chart.Groups.Count > 1)
+                    {
+                        <div class="bench-scope-chips" role="group" aria-label="Select benchmarked behavior to compare">
+                            @foreach (var grp in chart.Groups)
+                            {
+                                var g = grp;
+                                var active = string.Equals(g.Key, chart.ActiveKey, StringComparison.OrdinalIgnoreCase);
+                                <RadzenButton Text="@($"{g.Label} ({g.MethodCount})")"
+                                              ButtonStyle="@(active ? ButtonStyle.Primary : ButtonStyle.Base)"
+                                              Variant="@(active ? Variant.Filled : Variant.Outlined)"
+                                              Size="ButtonSize.ExtraSmall"
+                                              Click="@(() => SelectCompareGroup(g.Key))"
+                                              aria-label="@($"Compare {g.Label} ({g.MethodCount})")" />
+                            }
+                        </div>
+                    }
                 </div>
 
                 @if (chart.Rows.Count == 0)

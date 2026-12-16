@@ -11,7 +11,8 @@ public partial class GlobalBenchmarks
     private sealed record BehaviourOption(string Key, string BehaviourId, string Title, string Skill, string Label);
     private sealed record DurationOption(int Seconds, string Label);
     private sealed record ChartRow(BenchmarkResultDto Result, bool IsFastest, string? SpeedupText);
-    private sealed record ComparisonChart(string ScopeLabel, double MaxSps, List<ChartRow> Rows);
+    private sealed record CompareGroupOption(string Key, string Label, int MethodCount);
+    private sealed record ComparisonChart(string ActiveKey, string ScopeLabel, double MaxSps, List<ChartRow> Rows, List<CompareGroupOption> Groups);
 
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
     private static readonly DurationOption[] DurationOptions =
@@ -41,6 +42,7 @@ public partial class GlobalBenchmarks
     private List<BehaviourOption> _behaviourOptions = [];
     private string _selectedModelId = "unitree_r1_a5";
     private string _selectedBehaviourKey = "";
+    private string? _selectedCompareKey;
     private int _durationSeconds = 60;
     private readonly HashSet<string> _selectedMethods = new(StringComparer.OrdinalIgnoreCase);
     private bool _methodsInitialized;
@@ -362,32 +364,39 @@ public partial class GlobalBenchmarks
         }
     }
 
+    private void SelectCompareGroup(string key) => _selectedCompareKey = key;
+
     private ComparisonChart BuildComparisonChart()
     {
         var ok = (_suite?.History ?? []).Where(r => string.Equals(r.Status, "ok", StringComparison.OrdinalIgnoreCase) && r.StepsPerSecond > 0).ToList();
         if (ok.Count == 0)
-            return new ComparisonChart("", 0, []);
+            return new ComparisonChart("", "", 0, [], []);
+
+        var grouped = ok
+            .GroupBy(r => $"{r.ModelId}|{r.Skill}", StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var latest = g.OrderByDescending(r => r.RecordedAt).First();
+                var methods = g.Select(r => r.MethodId).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                var label = $"{latest.ModelName} · {latest.BehaviourTitle}";
+                return (Key: g.Key, Label: label, MethodCount: methods, LatestAt: latest.RecordedAt, Items: g.ToList());
+            })
+            .OrderByDescending(g => g.MethodCount)
+            .ThenByDescending(g => g.LatestAt)
+            .ToList();
+
+        var groupOptions = grouped.Select(g => new CompareGroupOption(g.Key, g.Label, g.MethodCount)).ToList();
 
         var chosen = _behaviourOptions.FirstOrDefault(b => string.Equals(b.Key, _selectedBehaviourKey, StringComparison.Ordinal));
-        var scoped = chosen is null
-            ? []
-            : ok.Where(r => string.Equals(r.ModelId, _selectedModelId, StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(r.Skill, chosen.Skill, StringComparison.OrdinalIgnoreCase)).ToList();
+        var runnerKey = chosen is null ? null : $"{_selectedModelId}|{chosen.Skill}";
 
-        string scopeLabel;
-        if (scoped.Count > 0 && chosen is not null)
-        {
-            scopeLabel = $"{UniteStepper.ModelName(_selectedModelId)} · {chosen.Title}";
-        }
-        else
-        {
-            var latest = ok[0];
-            scoped = ok.Where(r => string.Equals(r.ModelId, latest.ModelId, StringComparison.OrdinalIgnoreCase)
-                                   && string.Equals(r.Skill, latest.Skill, StringComparison.OrdinalIgnoreCase)).ToList();
-            scopeLabel = $"{latest.ModelName} · {latest.BehaviourTitle}";
-        }
+        var active = grouped.FirstOrDefault(g => string.Equals(g.Key, _selectedCompareKey, StringComparison.OrdinalIgnoreCase));
+        if (string.IsNullOrEmpty(active.Key) && runnerKey is not null)
+            active = grouped.FirstOrDefault(g => string.Equals(g.Key, runnerKey, StringComparison.OrdinalIgnoreCase));
+        if (string.IsNullOrEmpty(active.Key))
+            active = grouped[0];
 
-        var perMethod = scoped
+        var perMethod = active.Items
             .GroupBy(r => r.MethodId, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(r => r.RecordedAt).First())
             .OrderByDescending(r => r.StepsPerSecond)
@@ -403,7 +412,7 @@ public partial class GlobalBenchmarks
             return new ChartRow(r, i == 0, mult);
         }).ToList();
 
-        return new ComparisonChart(scopeLabel, maxSps, rows);
+        return new ComparisonChart(active.Key, active.Label, maxSps, rows, groupOptions);
     }
 
     private static string Usd(double value) => value.ToString("C2", Us);
