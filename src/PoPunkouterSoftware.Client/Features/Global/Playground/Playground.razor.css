@@ -172,6 +172,33 @@
     display: flex;
     align-items: center;
     gap: var(--po-space-2);
+    padding: var(--po-space-1) var(--po-space-2);
+    border-radius: var(--po-radius-sm);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.pg-creature-head:hover {
+    background: var(--po-surface-2);
+}
+
+.pg-creature-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+::deep .pg-expand-btn.rz-button {
+    min-width: 28px !important;
+    padding: 2px !important;
+    color: var(--po-text-muted) !important;
+    flex-shrink: 0;
+}
+
+.pg-brain-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-1);
+    padding-left: var(--po-space-3);
 }
 
 .pg-thumb {

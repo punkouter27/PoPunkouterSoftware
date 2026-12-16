@@ -90,10 +90,10 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE Home", new() { Timeout = 40_000 });
 
-        // Three flat UNITE tabs: Home, The Playground, and Training (Brains consolidated into Home).
+        // Four flat UNITE tabs: Home, The Playground, Training, and Benchmarks.
         var navLinks = page.Locator("nav.unite-nav a");
         await Assertions.Expect(navLinks.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Training");
+        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Training", "Benchmarks");
         await Assertions.Expect(navLinks.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "page");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });

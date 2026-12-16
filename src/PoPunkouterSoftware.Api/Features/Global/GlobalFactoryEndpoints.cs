@@ -14,18 +14,20 @@ internal static class GlobalFactoryEndpoints
     {
         // A missing or bad status file is an empty state (HasRun = false), never an error.
         // On the owner's PC, reads local status.json and mirrors changes to Azure Blob Storage; on Azure, reads that mirror.
-        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, CancellationToken ct) =>
+        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks, CancellationToken ct) =>
             {
                 if (local.RepoRoot is { } root)
                 {
                     var status = FactoryStatusReader.ReadFile(root);
+                    status.ComputeBackends = benchmarks.GetComputeBackends();
                     if (status.HasRun && cloud.IsEnabled)
                         _ = cloud.PublishIfChangedAsync(root, CancellationToken.None);
                     return Results.Ok(status);
                 }
 
-                var remote = await cloud.ReadAsync(ct);
-                return Results.Ok(remote ?? FactoryStatusReader.ReadFile(null));
+                var remote = await cloud.ReadAsync(ct) ?? FactoryStatusReader.ReadFile(null);
+                remote.ComputeBackends = benchmarks.GetComputeBackends();
+                return Results.Ok(remote);
             })
             .WithTags("Global")
             .WithName("GetGlobalFactory")
@@ -48,16 +50,37 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Owner 2026-12-15: everything from the website, no command line. Pause/resume, answers, and "check now".
-        app.MapPost("/api/global/factory/pause", (FactoryPauseRequest body, LocalTrainingService local, TimeProvider clock) =>
+        // Owner 2026-12-15: everything from the website, no command line. Pause/resume, answers, compute pool, and "check now".
+        app.MapPost("/api/global/factory/pause", (FactoryPauseRequest body, LocalTrainingService local, BenchmarkService benchmarks, TimeProvider clock) =>
             {
                 if (local.RepoRoot is not { } root)
                     return Problem("The factory can only be paused when the site runs on your PC.", StatusCodes.Status409Conflict);
                 FactoryControls.SetPaused(root, body?.Paused ?? false, clock.GetUtcNow());
-                return Results.Ok(FactoryStatusReader.ReadFile(root));
+                var status = FactoryStatusReader.ReadFile(root);
+                status.ComputeBackends = benchmarks.GetComputeBackends();
+                return Results.Ok(status);
             })
             .WithTags("Global")
             .WithName("PauseGlobalFactory")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapPost("/api/global/factory/devices", (FactoryDevicesRequest body, LocalTrainingService local, BenchmarkService benchmarks, TimeProvider clock) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("Compute options can only be changed when the site runs on your PC.", StatusCodes.Status409Conflict);
+                var cleaned = (body?.Devices ?? [])
+                    .Where(d => ComputeBackendIds.Ordered.Contains(d, StringComparer.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(d => Array.IndexOf(ComputeBackendIds.Ordered, d.ToLowerInvariant()))
+                    .ToList();
+                FactoryControls.SetDevices(root, cleaned, clock.GetUtcNow());
+                var status = FactoryStatusReader.ReadFile(root);
+                status.ComputeBackends = benchmarks.GetComputeBackends();
+                return Results.Ok(status);
+            })
+            .WithTags("Global")
+            .WithName("SetGlobalFactoryDevices")
             .RequireAuthorization()
             .RequireSameOrigin();
 

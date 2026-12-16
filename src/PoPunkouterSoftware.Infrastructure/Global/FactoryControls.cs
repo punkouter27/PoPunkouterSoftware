@@ -18,7 +18,7 @@ public static class FactoryControls
 
     private static string Dir(string repoRoot) => Path.Combine(repoRoot, "scripts", "global", ".local", "unite_factory");
 
-    public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers);
+    public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers, IReadOnlyList<string>? Devices = null);
 
     public static Snapshot Read(string repoRoot)
     {
@@ -33,7 +33,28 @@ public static class FactoryControls
             }
         }
         var paused = node["paused"] is JsonValue p && p.TryGetValue<bool>(out var b) && b;
-        return new Snapshot(paused, answers);
+        List<string>? devices = null;
+        if (node["devices"] is JsonArray arr)
+        {
+            devices = [];
+            foreach (var item in arr)
+            {
+                if (item is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s))
+                    devices.Add(s);
+            }
+        }
+        return new Snapshot(paused, answers, devices);
+    }
+
+    public static void SetDevices(string repoRoot, IReadOnlyList<string> devices, DateTimeOffset now)
+    {
+        var node = Load(repoRoot, FileName);
+        var arr = new JsonArray();
+        foreach (var d in devices)
+            arr.Add(d);
+        node["devices"] = arr;
+        node["devices_at"] = Stamp(now);
+        Save(repoRoot, FileName, node);
     }
 
     public static void SetPaused(string repoRoot, bool paused, DateTimeOffset now)

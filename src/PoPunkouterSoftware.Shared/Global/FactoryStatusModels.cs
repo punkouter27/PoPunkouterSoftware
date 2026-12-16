@@ -27,6 +27,9 @@ public sealed class FactoryStatusDto
 
     /// <summary>The owner's saved order, or null when none is saved.</summary>
     public FactoryPrioritiesDto? Priorities { get; set; }
+
+    /// <summary>Live compute backends ordered fastest-first (Laptop NVIDIA GPU, Colab GPU, GCP GPU, GCP CPU, Laptop CPU).</summary>
+    public List<ComputeBackendStatusDto> ComputeBackends { get; set; } = [];
 }
 
 /// <summary>Something only the owner can provide. <see cref="Kind"/> is asset | decision | hardware | access; <see cref="Status"/> is open | done | dismissed.</summary>

@@ -2,8 +2,11 @@
    At 640px and below (or portrait up to 1024px): stacked blocks per app, with secondary fleet columns hidden
    (Alerts surfaces CI failures & uncommitted count on phones). */
 .portfolio-stack {
+    position: relative;
     padding: 0;
     overflow: hidden;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .portfolio-stack__scroll {

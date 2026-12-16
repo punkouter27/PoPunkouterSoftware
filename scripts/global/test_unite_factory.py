@@ -54,7 +54,20 @@ class FactoryHelpers(unittest.TestCase):
         budget = {"cpu_usd_per_hour": 0.08, "gpu_usd_per_hour": 0.35}
         self.assertAlmostEqual(F.run_cost(3600, "cpu", budget), 0.08)
         self.assertAlmostEqual(F.run_cost(1800, "gpu", budget), 0.175)
+        self.assertEqual(F.run_cost(3600, "colab_gpu", budget), 0.0)
+        self.assertEqual(F.run_cost(3600, "laptop_gpu", budget), 0.0)
+        self.assertEqual(F.run_cost(3600, "laptop_cpu", budget), 0.0)
         self.assertEqual(F.run_cost(-5, "cpu", budget), 0.0)
+
+        # Fastest-first selection: Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
+        ch = {"devices": ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"], "budget": budget}
+        bud = {"day_usd": 0.0, "day_cap_usd": 20.0, "month_usd": 0.0, "month_cap_usd": 30.0}
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=True, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "laptop_gpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "colab_gpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "gpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=True)[0], "cpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False, laptop_cpu_ready=True)[0], "laptop_cpu")
+        self.assertIsNone(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False, laptop_cpu_ready=False)[0])
 
     def test_models_added_on_home_are_taken_over_and_close_their_request(self):
         with tempfile.TemporaryDirectory() as d:
@@ -118,7 +131,7 @@ class FactoryHelpers(unittest.TestCase):
 
     def test_the_charter_is_complete(self):
         c = F.load_charter()
-        self.assertEqual(c["devices"], ["cpu"], "the owner approved cheap CPU training only (2026-12-14)")
+        self.assertEqual(c["devices"], ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"], "fastest-first backend order (2026-12-16)")
         ids = [r["id"] for r in c["requests"]]
         self.assertEqual(len(ids), len(set(ids)))
         for r in c["requests"]:

@@ -15,7 +15,16 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--po-space-2);
+    padding: 6px 8px;
+    border-radius: var(--po-radius-sm);
+    border: 1px solid transparent;
     font-size: var(--po-text-sm);
+}
+
+.training-now__row.is-highlighted {
+    background: var(--po-accent-soft);
+    border-color: var(--po-accent);
+    border-left: 4px solid var(--po-accent);
 }
 
 /* A run id in the title has no spaces, so it must be allowed to break on a phone. */

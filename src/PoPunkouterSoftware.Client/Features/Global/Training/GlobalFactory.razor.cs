@@ -10,6 +10,10 @@ public partial class GlobalFactory
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(15);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
+    [SupplyParameterFromQuery(Name = "model")] public string? HighlightModel { get; set; }
+
+    private void ClearHighlight() => Nav.NavigateTo("/global/factory", replace: true);
+
     private FactoryStatusDto? _data;
     private UniteInventoryDto? _inventory;
     private bool _loading = true;
@@ -51,6 +55,32 @@ public partial class GlobalFactory
                     if (!string.IsNullOrWhiteSpace(row.BehaviourId))
                         seenBehaviours.Add(row.BehaviourId);
                 }
+
+                // Also surface any behaviour marked In progress / Training now that isn't already listed above,
+                // so every "N training" badge on UNITE Home has a matching entry here.
+                foreach (var beh in _inventory.Items.Where(i => i.Category == UniteInventoryCategories.Behaviour && UniteHomeTree.IsInProgressItem(i)))
+                {
+                    if (!string.IsNullOrWhiteSpace(beh.BehaviourId) && seenBehaviours.Contains(beh.BehaviourId))
+                        continue;
+                    var title = string.IsNullOrWhiteSpace(beh.ModelId)
+                        ? beh.Name
+                        : $"{UniteStepper.ModelName(beh.ModelId)} · {beh.Name}";
+                    var facts = new List<string>(2);
+                    if (!string.IsNullOrWhiteSpace(beh.Details))
+                        facts.Add(beh.Details);
+                    rows.Add(new TrainingNowRow($"beh:{beh.Id}", title, beh.ProgressPercent, facts, beh.BehaviourId,
+                        ModelId: beh.ModelId, IsRunning: UniteStages.IsTraining(beh)));
+                    if (!string.IsNullOrWhiteSpace(beh.BehaviourId))
+                        seenBehaviours.Add(beh.BehaviourId);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(HighlightModel))
+            {
+                rows = rows
+                    .OrderByDescending(r => string.Equals(r.ModelId, HighlightModel, StringComparison.OrdinalIgnoreCase))
+                    .ThenByDescending(r => r.IsRunning)
+                    .ToList();
             }
 
             return rows;
@@ -281,6 +311,21 @@ public partial class GlobalFactory
 
     private Task SetPausedAsync(bool paused) => ActAsync(ct => Api.SetFactoryPausedAsync(paused, ct), paused ? "Paused" : "Resumed",
         paused ? "The factory starts no new training until you press Resume." : "The factory may start training again from its next check.");
+
+    private Task ToggleBackendAsync(string backendId, bool enabled)
+    {
+        if (_data?.ComputeBackends is null)
+            return Task.CompletedTask;
+        var next = _data.ComputeBackends
+            .Where(b => string.Equals(b.Id, backendId, StringComparison.OrdinalIgnoreCase) ? enabled : b.Enabled)
+            .Select(b => b.Id)
+            .ToList();
+        var label = ComputeBackendIds.Label(backendId);
+        return ActAsync(
+            ct => Api.SetFactoryDevicesAsync(next, ct),
+            enabled ? $"{label} enabled" : $"{label} disabled",
+            "The Dark Software Factory will automatically pick the fastest available enabled backend.");
+    }
 
     private async Task<bool> ActAsync(Func<CancellationToken, Task<(FactoryStatusDto? Status, string? Problem)>> call, string title, string detail)
     {

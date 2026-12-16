@@ -1384,7 +1384,6 @@ a.app-kpi.is-link:focus-visible {
 
 @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-        .portfolio-stack,
         .app-pane,
         .signins-page .app-card {
             animation: app-rise linear backwards;

@@ -72,7 +72,8 @@ APP_ICONS = [
 # Emitted by Radzen.Blazor's own components. Not greppable from this repo — they live in the
 # compiled assembly — so this list is deliberately generous.
 RADZEN_ICONS = [
-    "arrow_drop_down", "arrow_drop_up", "expand_more", "chevron_left", "chevron_right",
+    "arrow_drop_down", "arrow_drop_up", "arrow_left", "arrow_right", "expand_less", "expand_more",
+    "chevron_left", "chevron_right",
     "first_page", "last_page", "keyboard_arrow_left", "keyboard_arrow_right",
     "keyboard_arrow_up", "keyboard_arrow_down", "arrow_upward", "arrow_downward",
     "filter_alt", "search", "more_vert", "more_horiz", "check", "done", "clear", "cancel",

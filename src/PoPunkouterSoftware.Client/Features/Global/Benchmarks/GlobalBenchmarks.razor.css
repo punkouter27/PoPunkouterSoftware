@@ -1,0 +1,192 @@
+/* Benchmarks (/global/benchmarks): throughput probes, side-by-side comparison bars, and persisted RadzenDataGrid history.
+   Every colour uses --po-* tokens (no hardcoded hex literals). */
+
+.bench-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--po-space-2);
+}
+
+.bench-running {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    padding: var(--po-space-2) var(--po-space-3);
+    margin-bottom: var(--po-space-3);
+    border: 1px solid var(--po-accent);
+    border-radius: var(--po-radius-md);
+    background: var(--po-accent-soft);
+    font-size: var(--po-text-sm);
+}
+
+.bench-card {
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-md);
+    background: var(--po-surface);
+    padding: var(--po-space-3);
+    margin-bottom: var(--po-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-3);
+}
+
+.bench-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--po-space-2);
+}
+
+.bench-card__head h2 {
+    margin: 0;
+    font-size: var(--po-text-md);
+}
+
+.bench-sub {
+    margin: 2px 0 0;
+    font-size: var(--po-text-xs);
+}
+
+.bench-note {
+    margin: 0;
+}
+
+.bench-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--po-space-2) var(--po-space-3);
+    align-items: end;
+}
+
+.bench-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.bench-field ::deep .rz-dropdown {
+    width: 100%;
+}
+
+.bench-run-btn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-2);
+    align-items: flex-end;
+}
+
+.bench-methods {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--po-space-2);
+}
+
+.bench-method {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: var(--po-space-2) var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface-2);
+}
+
+.bench-method.is-checked {
+    border-color: var(--po-accent);
+    background: var(--po-surface);
+}
+
+.bench-method.is-unavailable {
+    border-style: dashed;
+}
+
+.bench-method__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1);
+}
+
+.bench-method__name {
+    font-size: var(--po-text-sm);
+    flex: 1 1 auto;
+}
+
+.bench-method__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+}
+
+.bench-method__reason {
+    margin: 0;
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    line-height: 1.35;
+}
+
+.bench-bars {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-2);
+}
+
+.bench-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--po-space-2);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface-2);
+}
+
+.bench-bar-row.is-fastest {
+    border-color: var(--po-success);
+    background: var(--po-success-soft);
+}
+
+.bench-bar-row__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--po-space-1) var(--po-space-3);
+    font-size: var(--po-text-sm);
+}
+
+.bench-bar-row__name,
+.bench-bar-row__metrics {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1);
+}
+
+.bench-bar-track {
+    height: 10px;
+    width: 100%;
+    border-radius: var(--po-radius-pill);
+    background: var(--po-border);
+    overflow: hidden;
+}
+
+.bench-bar-fill {
+    height: 100%;
+    border-radius: var(--po-radius-pill);
+    background: var(--po-accent);
+    transition: width 0.25s ease;
+}
+
+.bench-bar-fill.is-fastest {
+    background: var(--po-success);
+}
+
+.bench-grid-wrap {
+    overflow-x: auto;
+}

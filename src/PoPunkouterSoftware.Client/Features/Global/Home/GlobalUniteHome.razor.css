@@ -109,6 +109,15 @@
     gap: 4px;
 }
 
+.unite-training-link {
+    display: inline-flex;
+    text-decoration: none;
+}
+
+.unite-training-link:hover {
+    opacity: 0.85;
+}
+
 .unite-model-export-cell {
     display: flex;
     flex-wrap: wrap;

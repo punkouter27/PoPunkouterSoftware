@@ -9,6 +9,7 @@
     { "path": "/not-found", "group": "public", "ready": "main h1" },
     { "path": "/global/home", "group": "global", "ready": "main h1" },
     { "path": "/global/factory", "group": "global", "ready": "main h1" },
+    { "path": "/global/benchmarks", "group": "global", "ready": "main h1" },
     { "path": "/playground", "group": "global", "ready": "main h1" }
   ]
 }

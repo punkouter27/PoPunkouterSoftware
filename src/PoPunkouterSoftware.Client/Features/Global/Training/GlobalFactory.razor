@@ -63,9 +63,60 @@
                 }
             }
 
+            @if (_data?.ComputeBackends is { Count: > 0 } backends)
+            {
+                var activeBackend = backends.FirstOrDefault(x => x.Selected);
+                <section class="factory-compute" aria-label="Dark software factory compute backends">
+                    <div class="factory-compute__head">
+                        <span class="factory-compute__title">Compute (fastest available)</span>
+                        @if (activeBackend is not null)
+                        {
+                            <SeverityBadge Tone="StatusTone.Good" Text="@($"Active: {activeBackend.Label}")" />
+                        }
+                        else
+                        {
+                            <SeverityBadge Tone="StatusTone.Warn" Text="No enabled backend available" />
+                        }
+                        <a class="factory-compute__bench" href="/global/benchmarks">Compare speed in Benchmarks →</a>
+                    </div>
+                    <div class="factory-compute__list">
+                        @foreach (var backend in backends)
+                        {
+                            var b = backend;
+                            <div class="factory-compute__chip @(b.Selected ? "is-selected" : null) @(!b.Available ? "is-unavailable" : null)" title="@b.Reason">
+                                <RadzenCheckBox TValue="bool" Value="@b.Enabled" Disabled="@_acting"
+                                                Change="@((bool enabled) => ToggleBackendAsync(b.Id, enabled))"
+                                                AriaLabel="@($"Enable {b.Label} for the training factory")" />
+                                <span class="factory-compute__name">@b.ShortLabel</span>
+                                @if (b.Selected)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Good" Text="Fastest" />
+                                }
+                                else if (b.Available)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Info" Text="Ready" />
+                                }
+                                else
+                                {
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
             <section class="factory-panel factory-active" aria-labelledby="training-active-title">
                 <div class="factory-panel__head">
                     <h2 id="training-active-title">In-progress training <span class="app-note">(@ActiveTrainingRows.Count)</span></h2>
+                    @if (!string.IsNullOrWhiteSpace(HighlightModel))
+                    {
+                        <span class="factory-panel__tools">
+                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Highlighted: {UniteStepper.ModelName(HighlightModel)}")" />
+                            <RadzenButton Text="Clear" Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="ClearHighlight" aria-label="Clear highlighted model" />
+                        </span>
+                    }
                 </div>
                 @if (ActiveTrainingRows.Count == 0)
                 {
@@ -73,7 +124,7 @@
                 }
                 else
                 {
-                    <TrainingNowStrip Rows="@ActiveTrainingRows" Busy="@_acting" OnOpen="OpenLive" OnStop="StopRunAsync" />
+                    <TrainingNowStrip Rows="@ActiveTrainingRows" HighlightModel="@HighlightModel" Busy="@_acting" OnOpen="OpenLive" OnStop="StopRunAsync" />
                 }
             </section>
 

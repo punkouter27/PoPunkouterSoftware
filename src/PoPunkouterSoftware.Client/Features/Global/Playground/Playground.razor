@@ -107,6 +107,14 @@
                 <section class="pg-card" aria-label="Finished models and behaviors">
                     <div class="pg-card__head">
                         <h2>Finished models &amp; behaviors</h2>
+                        @if (_manifest is { Brains.Count: > 0 })
+                        {
+                            <RadzenButton Text="@(AllModelsExpanded ? "Collapse all" : "Expand all")"
+                                          Icon="@(AllModelsExpanded ? "expand_less" : "expand_more")"
+                                          ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                          class="pg-btn-subtle" Click="ToggleExpandAllModels"
+                                          aria-label="@(AllModelsExpanded ? "Collapse all models" : "Expand all models")" />
+                        }
                     </div>
 
                     @if (_manifest is null || _manifest.Brains.Count == 0)
@@ -124,80 +132,100 @@
                         <div class="pg-roster">
                             @foreach (var grp in creatureGroups)
                             {
-                                var model = _manifest.Models.FirstOrDefault(m => m.Id == grp.Key);
-                                <div class="pg-creature-group">
-                                    <div class="pg-creature-head">
+                                var creatureId = grp.Key;
+                                var model = _manifest.Models.FirstOrDefault(m => m.Id == creatureId);
+                                var modelName = model?.Name ?? creatureId;
+                                var expanded = IsModelExpanded(creatureId);
+                                var activeCount = grp.Count(b => _activeBrains.Contains(b.Name));
+                                <div class="pg-creature-group @(expanded ? "is-expanded" : "is-collapsed")">
+                                    <div class="pg-creature-head" @onclick="@(() => ToggleModelExpanded(creatureId))">
+                                        <RadzenButton Icon="@(expanded ? "keyboard_arrow_down" : "keyboard_arrow_right")"
+                                                      Variant="Variant.Text" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                      class="pg-expand-btn"
+                                                      Click="@(() => ToggleModelExpanded(creatureId))"
+                                                      @onclick:stopPropagation="true"
+                                                      aria-label="@($"{(expanded ? "Collapse" : "Expand")} {modelName} behaviors")"
+                                                      aria-expanded="@(expanded ? "true" : "false")" />
                                         @if (model?.ThumbnailFile is { Length: > 0 } thumb)
                                         {
                                             <img class="pg-thumb" src="@($"/api/global/playground/models/{Uri.EscapeDataString(model.Id)}/{thumb}")"
-                                                 alt="@(model.Name)" width="42" height="32" />
+                                                 alt="@modelName" width="42" height="32" />
                                         }
-                                        <div>
-                                            <strong>@(model?.Name ?? grp.Key)</strong>
-                                            <div class="global-note global-mono">@grp.Key · @grp.Count() behavior@(grp.Count() == 1 ? "" : "s")</div>
+                                        <div class="pg-creature-info">
+                                            <strong>@modelName</strong>
+                                            <div class="global-note global-mono">@creatureId · @grp.Count() behavior@(grp.Count() == 1 ? "" : "s")</div>
                                         </div>
+                                        @if (activeCount > 0)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Good" Text="@($"{activeCount} active")" />
+                                        }
                                     </div>
 
-                                    @foreach (var brain in grp.OrderByDescending(b => IsRequested(b.Name)))
+                                    @if (expanded)
                                     {
-                                        var b = brain;
-                                        var spawned = _activeBrains.Contains(b.Name);
-                                        var tel = _telemetry.FirstOrDefault(t => t.BrainName == b.Name);
-                                        var selected = _selectedAgentId == b.Name;
-                                        <div class="pg-brain-row @(selected ? "is-selected" : null)">
-                                            <div class="pg-brain-meta">
-                                                <div class="pg-brain-name">
-                                                    <strong>@DisplayName(b.Name)</strong>
-                                                    <span class="global-note">@b.Skill</span>
-                                                </div>
-                                                @if (DisplayName(b.Name) != b.Name)
-                                                {
-                                                    <span class="global-note global-mono pg-brain-file">@b.Name</span>
-                                                }
-                                                @if (tel is not null)
-                                                {
-                                                    <div class="pg-brain-tel">
-                                                        @if (!string.IsNullOrWhiteSpace(tel.Error))
+                                        <div class="pg-brain-list">
+                                            @foreach (var brain in grp.OrderByDescending(b => IsRequested(b.Name)))
+                                            {
+                                                var b = brain;
+                                                var spawned = _activeBrains.Contains(b.Name);
+                                                var tel = _telemetry.FirstOrDefault(t => t.BrainName == b.Name);
+                                                var selected = _selectedAgentId == b.Name;
+                                                <div class="pg-brain-row @(selected ? "is-selected" : null)">
+                                                    <div class="pg-brain-meta">
+                                                        <div class="pg-brain-name">
+                                                            <strong>@DisplayName(b.Name)</strong>
+                                                            <span class="global-note">@b.Skill</span>
+                                                        </div>
+                                                        @if (DisplayName(b.Name) != b.Name)
                                                         {
-                                                            <SeverityBadge Tone="StatusTone.Bad" Text="Error" />
-                                                            <span class="global-note">@tel.Error</span>
+                                                            <span class="global-note global-mono pg-brain-file">@b.Name</span>
                                                         }
-                                                        else if (!tel.Ready)
+                                                        @if (tel is not null)
                                                         {
-                                                            <SeverityBadge Tone="StatusTone.Info" Text="Loading…" />
+                                                            <div class="pg-brain-tel">
+                                                                @if (!string.IsNullOrWhiteSpace(tel.Error))
+                                                                {
+                                                                    <SeverityBadge Tone="StatusTone.Bad" Text="Error" />
+                                                                    <span class="global-note">@tel.Error</span>
+                                                                }
+                                                                else if (!tel.Ready)
+                                                                {
+                                                                    <SeverityBadge Tone="StatusTone.Info" Text="Loading…" />
+                                                                }
+                                                                else
+                                                                {
+                                                                    <SeverityBadge Tone="@(tel.Fell ? StatusTone.Warn : StatusTone.Good)"
+                                                                                   Text="@(tel.Fell ? "Fell" : tel.Posture == "gantry" ? "On stand" : tel.Posture == "supine" ? "On mat" : tel.Zone)" />
+                                                                    <span class="global-note">@($"{tel.Speed:0.00} m/s")</span>
+                                                                }
+                                                            </div>
                                                         }
-                                                        else
+                                                        else if (b.CornersTotal > 0)
                                                         {
-                                                            <SeverityBadge Tone="@(tel.Fell ? StatusTone.Warn : StatusTone.Good)"
-                                                                           Text="@(tel.Fell ? "Fell" : tel.Posture == "gantry" ? "On stand" : tel.Posture == "supine" ? "On mat" : tel.Zone)" />
-                                                            <span class="global-note">@($"{tel.Speed:0.00} m/s")</span>
+                                                            <div class="global-note">Passed @b.CornersPassed of @b.CornersTotal test conditions</div>
                                                         }
                                                     </div>
-                                                }
-                                                else if (b.CornersTotal > 0)
-                                                {
-                                                    <div class="global-note">Passed @b.CornersPassed of @b.CornersTotal test conditions</div>
-                                                }
-                                            </div>
-                                            <div class="pg-brain-actions">
-                                                @if (spawned)
-                                                {
-                                                    <RadzenButton Text="@(selected ? "Following" : "Follow")" Icon="visibility"
-                                                                  ButtonStyle="@(selected ? ButtonStyle.Primary : ButtonStyle.Light)"
-                                                                  Size="ButtonSize.ExtraSmall" class="@(selected ? null : "pg-btn-subtle")"
-                                                                  Click="@(() => FollowAgentAsync(b.Name))"
-                                                                  aria-label="@($"{(selected ? "Following" : "Follow")} {b.Name}")" title="Select it and zoom in to follow it with the camera" />
-                                                }
-                                                <RadzenButton @key="@($"spawn-{b.Name}")"
-                                                              Text="@(spawned ? "Remove" : "Spawn")"
-                                                              Icon="@(spawned ? "remove" : "add")"
-                                                              ButtonStyle="@(spawned ? ButtonStyle.Light : ButtonStyle.Secondary)"
-                                                              Size="ButtonSize.ExtraSmall"
-                                                              class="@(spawned ? "pg-btn-subtle" : null)"
-                                                              Disabled="@(!_ready)"
-                                                              Click="@(() => ToggleBrainSpawnAsync(b))"
-                                                              aria-label="@($"{(spawned ? "Remove" : "Spawn")} {b.Name} in Playground")" />
-                                            </div>
+                                                    <div class="pg-brain-actions">
+                                                        @if (spawned)
+                                                        {
+                                                            <RadzenButton Text="@(selected ? "Following" : "Follow")" Icon="visibility"
+                                                                          ButtonStyle="@(selected ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                                                          Size="ButtonSize.ExtraSmall" class="@(selected ? null : "pg-btn-subtle")"
+                                                                          Click="@(() => FollowAgentAsync(b.Name))"
+                                                                          aria-label="@($"{(selected ? "Following" : "Follow")} {b.Name}")" title="Select it and zoom in to follow it with the camera" />
+                                                        }
+                                                        <RadzenButton @key="@($"spawn-{b.Name}")"
+                                                                      Text="@(spawned ? "Remove" : "Spawn")"
+                                                                      Icon="@(spawned ? "remove" : "add")"
+                                                                      ButtonStyle="@(spawned ? ButtonStyle.Light : ButtonStyle.Secondary)"
+                                                                      Size="ButtonSize.ExtraSmall"
+                                                                      class="@(spawned ? "pg-btn-subtle" : null)"
+                                                                      Disabled="@(!_ready)"
+                                                                      Click="@(() => ToggleBrainSpawnAsync(b))"
+                                                                      aria-label="@($"{(spawned ? "Remove" : "Spawn")} {b.Name} in Playground")" />
+                                                    </div>
+                                                </div>
+                                            }
                                         </div>
                                     }
                                 </div>

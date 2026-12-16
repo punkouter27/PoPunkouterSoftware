@@ -1,6 +1,7 @@
 #:package Microsoft.Playwright@1.64.1
 #:package Deque.AxeCore.Playwright@4.14.0
 #:property PublishAot=false
+#:property CopyLocalLockFileAssemblies=true
 #:property JsonSerializerIsReflectionEnabledByDefault=true
 #:property ManagePackageVersionsCentrally=false
 #:property TreatWarningsAsErrors=false

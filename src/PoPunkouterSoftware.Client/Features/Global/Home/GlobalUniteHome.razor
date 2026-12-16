@@ -126,7 +126,10 @@
                                         }
                                         @if (model.HasInProgress)
                                         {
-                                            <SeverityBadge Tone="StatusTone.Info" Text="@($"{model.InProgressCount} training")" />
+                                            <a href="@($"/global/factory?model={Uri.EscapeDataString(model.Id)}")" class="unite-training-link" @onclick:stopPropagation="true"
+                                               title="@($"View {model.Name} training on the Training page")">
+                                                <SeverityBadge Tone="StatusTone.Info" Text="@($"{model.InProgressCount} training")" />
+                                            </a>
                                         }
                                     </div>
                                 </Template>

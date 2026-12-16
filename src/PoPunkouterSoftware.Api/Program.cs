@@ -130,6 +130,7 @@ try
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteRunArchive>();
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteFactoryCloudStore>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
+    builder.Services.AddSingleton<BenchmarkService>();
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
     builder.Services.AddSingleton<AppRepoScanner>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
@@ -353,6 +354,7 @@ try
     app.MapGlobalBehaviourEndpoints();
     app.MapGlobalHistoryEndpoints();
     app.MapGlobalFactoryEndpoints();
+    app.MapGlobalBenchmarkEndpoints();
     app.MapModelImportEndpoints();
     app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();

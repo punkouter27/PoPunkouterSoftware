@@ -6,8 +6,13 @@
     <section class="training-now" aria-label="Active training runs">
         @foreach (var row in Rows)
         {
-            <div class="training-now__row" title="@row.Tooltip" @key="row.Key">
-                <SeverityBadge Tone="StatusTone.Info" Text="Training now" />
+            var highlighted = !string.IsNullOrWhiteSpace(HighlightModel)
+                && string.Equals(row.ModelId, HighlightModel, StringComparison.OrdinalIgnoreCase);
+            <div class="training-now__row @(highlighted ? "is-highlighted" : null)"
+                 data-highlighted="@(highlighted ? "true" : null)"
+                 title="@row.Tooltip" @key="row.Key">
+                <SeverityBadge Tone="@(row.IsRunning ? StatusTone.Info : StatusTone.Warn)"
+                               Text="@(row.IsRunning ? "Training now" : "In progress")" />
                 <strong>@row.Title</strong>
                 @if (row.Percent is { } pct)
                 {
@@ -25,7 +30,7 @@
                     <div class="training-now__actions">
                         <RadzenButton Text="Open live" Icon="speed" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
                                       Click="@(() => OnOpen.InvokeAsync(row))" aria-label="@($"Open live: {row.Title}")" />
-                        @if (!string.IsNullOrWhiteSpace(row.BehaviourId))
+                        @if (row.IsRunning && !string.IsNullOrWhiteSpace(row.BehaviourId))
                         {
                             <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
                                           Click="@(() => OnStop.InvokeAsync(row))" Disabled="@Busy" aria-label="@($"Stop training: {row.Title}")" />
@@ -40,6 +45,7 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<TrainingNowRow> Rows { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? HighlightModel { get; set; }
 
     /// <summary>True when the page can open a run that has no behaviour (Home opens the run itself).</summary>
     [Parameter] public bool ShowOpenAlways { get; set; }

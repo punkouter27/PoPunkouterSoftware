@@ -141,8 +141,77 @@ def last_iter_line(log_text: str) -> tuple[int | None, int | None, str | None]:
 
 
 def run_cost(seconds: float, device: str, budget: dict) -> float:
+    if device in ("colab_gpu", "laptop_gpu", "laptop_cpu"):
+        return 0.0
     rate = float(budget.get("gpu_usd_per_hour" if device == "gpu" else "cpu_usd_per_hour", 0.08))
     return round(max(0.0, seconds) / 3600.0 * rate, 4)
+
+
+# Speed rank of UNITE backends (fastest first): Laptop NVIDIA GPU > Colab Ultra GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
+DEVICE_SPEED_ORDER = ("laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu")
+
+
+def has_local_nvidia_gpu() -> bool:
+    """True when this PC has an accessible NVIDIA GPU (false on ARM64/Surface laptops without CUDA)."""
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return False
+    try:
+        res = subprocess.run([exe, "-L"], capture_output=True, text=True, timeout=5)
+        return res.returncode == 0 and "GPU " in (res.stdout or "")
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def pick_fastest_device(
+    charter: dict,
+    budget: dict,
+    est_hours: float,
+    *,
+    laptop_gpu_ready: bool = False,
+    colab_ready: bool = False,
+    gcp_gpu_ready: bool = False,
+    gcp_cpu_ready: bool = True,
+    laptop_cpu_ready: bool = False,
+    allowed_override: list[str] | None = None,
+) -> tuple[str | None, str]:
+    """Pick the fastest available backend allowed by the charter/owner switches and budget caps."""
+    raw = allowed_override if allowed_override is not None else charter.get("devices", list(DEVICE_SPEED_ORDER))
+    allowed = [d for d in raw if d in DEVICE_SPEED_ORDER]
+    if not allowed:
+        return None, "no training device enabled in the charter"
+    ordered = sorted(set(allowed), key=lambda d: DEVICE_SPEED_ORDER.index(d))
+    reasons = []
+    for dev in ordered:
+        if dev == "laptop_gpu":
+            if laptop_gpu_ready:
+                return "laptop_gpu", "This laptop (NVIDIA GPU · fastest, free)"
+            reasons.append("No NVIDIA GPU on this laptop")
+        elif dev == "colab_gpu":
+            if colab_ready:
+                return "colab_gpu", "Google Colab GPU (fastest cloud, covered by Ultra)"
+            reasons.append("Colab GPU not connected")
+        elif dev == "gpu":
+            est_cost = run_cost(est_hours * 3600.0, "gpu", charter["budget"])
+            if not gcp_gpu_ready:
+                reasons.append("GCP GPU unavailable/quota 0")
+            elif budget["day_usd"] + est_cost > budget["day_cap_usd"] or budget["month_usd"] + est_cost > budget["month_cap_usd"]:
+                reasons.append(f"GCP GPU (~${est_cost:.2f}) exceeds budget")
+            else:
+                return "gpu", "Google Cloud Spot GPU"
+        elif dev == "cpu":
+            est_cost = run_cost(est_hours * 3600.0, "cpu", charter["budget"])
+            if not gcp_cpu_ready:
+                reasons.append("GCP CPU VM busy")
+            elif budget["day_usd"] + est_cost > budget["day_cap_usd"] or budget["month_usd"] + est_cost > budget["month_cap_usd"]:
+                reasons.append(f"GCP CPU (~${est_cost:.2f}) exceeds budget")
+            else:
+                return "cpu", "Google Cloud Spot CPU"
+        elif dev == "laptop_cpu":
+            if laptop_cpu_ready:
+                return "laptop_cpu", "This laptop (CPU · local fallback)"
+            reasons.append("Laptop CPU fallback disabled")
+    return None, "; ".join(reasons) or "no backend available"
 
 
 def verdict_of(
@@ -597,13 +666,15 @@ GUARD_SEEDS = REPO / "unite" / "guard_seeds"
 
 
 def owner_controls(path: Path = CONTROLS) -> dict:
-    """The owner's switches from the website (/global/factory): {"paused": bool, "answers": {request id: {"text"}}}."""
+    """The owner's switches from the website (/global/factory): {"paused": bool, "answers": {...}, "devices": [...] | None}."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {"paused": False, "answers": {}}
+        return {"paused": False, "answers": {}, "devices": None}
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-    return {"paused": data.get("paused") is True, "answers": answers}
+    raw_devices = data.get("devices")
+    devices = [d for d in raw_devices if isinstance(d, str) and d in DEVICE_SPEED_ORDER] if isinstance(raw_devices, list) else None
+    return {"paused": data.get("paused") is True, "answers": answers, "devices": devices}
 
 
 def owner_order(path: Path = PRIORITIES) -> list[str]:
@@ -1111,8 +1182,9 @@ def register_work(work: list, state: State, charter: dict) -> bool:
 def maybe_launch(
     cloud: Cloud, state: State, charter: dict, work: list, behaviours: dict, budget: dict, site_up: bool = True
 ) -> str | None:
-    """Start the first queued item when the charter allows it, the budget has room and the cloud machine is free."""
-    if not charter.get("launching") or "cpu" not in charter.get("devices", ["cpu"]):
+    """Start the first queued item on the fastest available backend allowed by the charter and budget."""
+    allowed_devices = [d for d in charter.get("devices", ["colab_gpu", "gpu", "cpu"]) if d in DEVICE_SPEED_ORDER]
+    if not charter.get("launching") or not allowed_devices:
         return "launching is off in the charter"
     if owner_controls()["paused"]:
         return "paused on the website"
@@ -1140,9 +1212,6 @@ def maybe_launch(
         except _SiteDown:
             site_up = False
     plan = recipe(item, state, charter)
-    est_cost = run_cost(plan["hours"] * 3600.0, "cpu", charter["budget"])
-    if budget["day_usd"] + est_cost > budget["day_cap_usd"] or budget["month_usd"] + est_cost > budget["month_cap_usd"]:
-        return f"the next run (~${est_cost:.2f}) would exceed the budget cap"
     if item["skill"] not in trainer_skills():
         spec = fetch_skill_files(item.get("behaviour"))
         if spec is None:
@@ -1153,14 +1222,29 @@ def maybe_launch(
                 return f"could not fetch the AI-generated '{item['skill']}' skill from the site"
         plan["flags"] += ["--skill-spec", spec]
         plan["notes"].append(f"AI-generated skill ({spec})")
-    # Never collide with an already-running process on po-rl-cpu.
-    busy = cloud.cpu_vm_busy()
-    if busy is not False:
-        return "the cloud CPU VM is still busy (or unreachable over SSH)"
+    # Choose the fastest available backend (Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU).
+    controls = owner_controls()
+    gcp_gpu_enabled = bool(Q.load_jobs().get("defaults", {}).get("gpu_enabled", False))
+    cpu_busy = cloud.cpu_vm_busy()
+    device, why = pick_fastest_device(
+        charter,
+        budget,
+        plan["hours"],
+        laptop_gpu_ready=False,  # Local NVIDIA GPU launches use local trainer directly; cloud queue dispatches GCP runs
+        colab_ready=False,       # Colab GPU runs launch via colab-mcp / colab_train_launcher.py
+        gcp_gpu_ready=gcp_gpu_enabled,
+        gcp_cpu_ready=(cpu_busy is False),
+        laptop_cpu_ready=False,
+        allowed_override=controls.get("devices"),
+    )
+    if device is None:
+        return why
     job = job_for(item, plan, charter)
+    if device == "gpu":
+        job = {**job, "device": "gpu"}
     excludes = job_excludes(plan, source=job["source"])
     s = cloud.s
-    s.use_device("cpu")
+    s.use_device(device)
     run_id = f"{job['id']}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
     Q.ensure_bucket(s)
     Q.ensure_vm(s)
@@ -1169,7 +1253,7 @@ def maybe_launch(
     state.data["launched"].append(run_id)
     state.data["runs"].setdefault(run_id, {})["plan"] = {k: plan[k] for k in ("creature", "skill", "notes", "hours")}
     how = f" ({'; '.join(plan['notes'])})" if plan["notes"] else ""
-    state.event("launched", f"started training '{item['title']}' on Google Cloud{how}", item.get("behaviour"), run_id)
+    state.event("launched", f"started training '{item['title']}' on {why}{how}", item.get("behaviour"), run_id)
     if not site_up or not Q.tell_site(job, plan["hours"], run_id):
         state.data["pending_adopt"] = True
     state.save()  # persist immediately so a later failure cannot forget this launch

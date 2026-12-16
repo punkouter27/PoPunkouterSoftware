@@ -78,8 +78,34 @@ public partial class Playground
     private string _cameraMode = "overview";
     private string? _selectedAgentId;
     private readonly HashSet<string> _activeBrains = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedModels = new(StringComparer.OrdinalIgnoreCase);
     private List<TelemetryRow> _telemetry = [];
     private bool _initialSpawnDone;
+
+    private bool IsModelExpanded(string creatureId) => _expandedModels.Contains(creatureId);
+
+    private bool AllModelsExpanded =>
+        _manifest is { Brains.Count: > 0 }
+        && _manifest.Brains.Select(b => b.CreatureId).Distinct(StringComparer.OrdinalIgnoreCase).All(_expandedModels.Contains);
+
+    private void ToggleModelExpanded(string creatureId)
+    {
+        if (!_expandedModels.Add(creatureId))
+            _expandedModels.Remove(creatureId);
+    }
+
+    private void ToggleExpandAllModels()
+    {
+        if (_manifest is null)
+            return;
+        if (AllModelsExpanded)
+        {
+            _expandedModels.Clear();
+            return;
+        }
+        foreach (var id in _manifest.Brains.Select(b => b.CreatureId).Distinct(StringComparer.OrdinalIgnoreCase))
+            _expandedModels.Add(id);
+    }
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -168,6 +194,7 @@ public partial class Playground
             _missingBrain = BrainQuery;
             return false;
         }
+        _expandedModels.Add(brain.CreatureId);
         if (IsGantryBrain(brain))
         {
             var slot = StandSlotFor(brain);
