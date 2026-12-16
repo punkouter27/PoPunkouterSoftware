@@ -43,8 +43,9 @@ public sealed class UniteHomeTreeTests
         var collapsed = UniteHomeTree.OrderChildren([beh, finished, noPass, failed, orphan], "all", "", new HashSet<string>());
         collapsed.Select(i => i.Id).Should().Equal("b1", "r_orphan");
 
+        // Nested behaviour runs stay hidden in the default tree even while active (the behaviour row + Training now strip show live status).
         var withActive = UniteHomeTree.OrderChildren([beh, finished, running, failed], "all", "", new HashSet<string>());
-        withActive.Select(i => i.Id).Should().Equal("b1", "r_live");
+        withActive.Select(i => i.Id).Should().Equal("b1");
 
         var expanded = UniteHomeTree.OrderChildren([beh, finished, noPass, failed], "all", "", new HashSet<string> { "b1" });
         expanded.Select(i => i.Id).Should().Equal("b1", "r_win", "r_zero", "r_fail");

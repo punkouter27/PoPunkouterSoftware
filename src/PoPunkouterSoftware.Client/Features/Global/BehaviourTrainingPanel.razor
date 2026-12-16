@@ -314,47 +314,5 @@ else if (_detail is { } d)
                 }
             </div>
         }
-
-        <details class="training-history">
-            <summary class="training-head">Past training sessions (@d.Sessions.Count)</summary>
-            @if (d.Sessions.Count == 0)
-            {
-                <p class="global-note">No training yet.</p>
-            }
-            else
-            {
-                <ul class="global-list">
-                    @foreach (var s in d.Sessions)
-                    {
-                        <li class="global-item">
-                            <div class="brains-row">
-                                <SeverityBadge Tone="@GlobalBrainStore.SessionTone(s.State)" Text="@SessionStates.Label(s.State)" />
-                                <span>@TrainingTargets.Label(s.Target)</span>
-                                <span class="global-mono">@s.RunId</span>
-                            </div>
-                            <div class="meta">
-                                started @GlobalFormat.Ago(s.StartedAt)
-                                @if (s.EndedAt is { } ended)
-                                {
-                                    <span> · ended @GlobalFormat.Ago(ended)</span>
-                                }
-                                @if (s.ContinuedFrom is { } from)
-                                {
-                                    <span> · continued <span class="global-mono">@from</span></span>
-                                }
-                                @if (s.HasCheckpoint)
-                                {
-                                    <span> · checkpoint saved</span>
-                                }
-                            </div>
-                            @if (s.Note is { } note)
-                            {
-                                <div class="text">@note</div>
-                            }
-                        </li>
-                    }
-                </ul>
-            }
-        </details>
     </div>
 }

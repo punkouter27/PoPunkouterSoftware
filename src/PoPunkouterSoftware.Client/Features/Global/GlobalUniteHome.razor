@@ -79,6 +79,26 @@
             <TrainingNowStrip Rows="@([.. RunningRuns.Select(TrainingNowRow.From)])" Busy="@_deleting" ShowOpenAlways="true"
                               OnOpen="OpenRunLive" OnStop="@(row => StopRunAsync(row.BehaviourId!))" />
 
+            @if (QueuedItems.Count > 0)
+            {
+                <section class="unite-queue-strip" aria-label="Training queue">
+                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"Training queue ({QueuedItems.Count})")" />
+                    <div class="unite-queue-strip__items">
+                        @foreach (var entry in QueuedItems.Take(4).Select((q, idx) => (Item: q, Rank: idx + 1)))
+                        {
+                            <span class="unite-queue-strip__pill" title="@entry.Item.Reason">
+                                <span class="global-mono">#@entry.Rank</span> @(entry.Item.Title ?? entry.Item.Behaviour ?? entry.Item.Id)
+                            </span>
+                        }
+                        @if (QueuedItems.Count > 4)
+                        {
+                            <span class="global-note">+@(QueuedItems.Count - 4) more</span>
+                        }
+                    </div>
+                    <a class="po-link-btn small" href="@TrainingViews.NowPath">Training Queue ›</a>
+                </section>
+            }
+
             <div class="global-toolbar unite-home-toolbar" role="group" aria-label="Filter UNITE workspace">
                 @foreach (var f in CountFilters(inv))
                 {
@@ -364,10 +384,6 @@
                                                                         var isNested = IsNestedRun(item, group);
                                                                         var displayName = UniteHomeTree.DisplayName(item, isNested);
                                                                         var detailsLine = UniteHomeTree.ItemLine(item, isNested);
-                                                                        var runCount = BehaviourRunCount(item, group);
-                                                                        var runsOpen = item.Category == UniteInventoryCategories.Behaviour && _expandedRuns.Contains(item.BehaviourId);
-                                                                        var hiddenRuns = HiddenRunCount(item, group);
-                                                                        var showRunToggle = runCount > 0 && !RunsForcedOpen && (runsOpen || hiddenRuns > 0);
                                                                     }
                                                                     <div class="unite-item @(isNested ? "is-nested" : null)" data-run-id="@(item.Category == UniteInventoryCategories.Training ? item.Id : null)">
                                                                         <div class="unite-item__head">
@@ -382,28 +398,10 @@
                                                                             }
                                                                             <span class="unite-home-name" title="@(isNested ? item.Id : item.Name)">@displayName</span>
                                                                         </div>
-                                                                        @if (!string.IsNullOrWhiteSpace(detailsLine) || showRunToggle)
+                                                                        @if (!string.IsNullOrWhiteSpace(detailsLine))
                                                                         {
                                                                             <div class="unite-item__sub">
-                                                                                @if (!string.IsNullOrWhiteSpace(detailsLine))
-                                                                                {
-                                                                                    <span class="unite-home-details" title="@detailsLine">@detailsLine</span>
-                                                                                }
-                                                                                @if (showRunToggle)
-                                                                                {
-                                                                                    var toggleLabel = runsOpen ? Plural(runCount, "run")
-                                                                                        : hiddenRuns < runCount ? Plural(hiddenRuns, "older run")
-                                                                                        : Plural(runCount, "run");
-                                                                                    <span class="unite-runs-toggle-wrap" @onclick:stopPropagation="true">
-                                                                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" Size="ButtonSize.ExtraSmall"
-                                                                                                      class="ppk-plain unite-runs-toggle"
-                                                                                                      Icon="@(runsOpen ? "expand_more" : "chevron_right")"
-                                                                                                      Text="@toggleLabel"
-                                                                                                      Click="@(() => ToggleBehaviourRuns(item.BehaviourId))"
-                                                                                                      aria-label="@($"{(runsOpen ? "Hide" : "Show")} {toggleLabel} for {item.Name}")"
-                                                                                                      aria-expanded="@(runsOpen ? "true" : "false")" />
-                                                                                    </span>
-                                                                                }
+                                                                                <span class="unite-home-details" title="@detailsLine">@detailsLine</span>
                                                                             </div>
                                                                         }
                                                                         @if (item.Corners.Count > 0)
@@ -428,17 +426,39 @@
                                                             </RadzenDataGridColumn>
                                                             <RadzenDataGridColumn Property="Status" Title="Status" Width="7.5rem">
                                                                 <Template Context="item">
-                                                                    <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
+                                                                    @if (QueueRankOf(item) is { } qRank)
+                                                                    {
+                                                                        <SeverityBadge Tone="StatusTone.Info" Text="@($"Queued #{qRank}")" />
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
+                                                                    }
                                                                 </Template>
                                                             </RadzenDataGridColumn>
                                                             <RadzenDataGridColumn Title="Next step" Sortable="false" Width="13rem">
                                                                 <Template Context="item">
-                                                                    @{ var next = NextStepFor(item); }
+                                                                    @{
+                                                                        var next = NextStepFor(item);
+                                                                        var isRowTrain = next.Label == "Train" && item.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(item.BehaviourId);
+                                                                        var rowBusy = isRowTrain && string.Equals(_rowTrainBusy, item.BehaviourId, StringComparison.Ordinal);
+                                                                    }
                                                                     <div class="unite-row-btns" @onclick:stopPropagation="true">
-                                                                        <RadzenButton Text="@next.Label" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
-                                                                                      class="@(next.Style == ButtonStyle.Light ? "unite-btn-subtle" : null)"
-                                                                                      Click="@(() => SelectItem(item, next.Tab))"
-                                                                                      aria-label="@($"{next.Label} for {item.Name}")" />
+                                                                        @if (isRowTrain)
+                                                                        {
+                                                                            <RadzenButton Text="@(QueueRankOf(item) is not null ? "Queued" : next.Label)" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
+                                                                                          Click="@(() => QuickTrainBehaviourAsync(modelId, item))"
+                                                                                          Disabled="@(rowBusy || _rowTrainBusy is not null || QueueRankOf(item) is not null)"
+                                                                                          IsBusy="@rowBusy" BusyText="Queueing…"
+                                                                                          aria-label="@($"{next.Label} for {item.Name}")" />
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <RadzenButton Text="@next.Label" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
+                                                                                          class="@(next.Style == ButtonStyle.Light ? "unite-btn-subtle" : null)"
+                                                                                          Click="@(() => OnNextStepClickAsync(item, next))"
+                                                                                          aria-label="@($"{next.Label} for {item.Name}")" />
+                                                                        }
                                                                         @if (item.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(item.BehaviourId))
                                                                         {
                                                                             <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"

@@ -22,6 +22,40 @@
     flex: 1 1 auto;
 }
 
+/* Training queue strip below Training now */
+.unite-queue-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    padding: 8px 12px;
+    margin-bottom: var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-md);
+    background: var(--po-surface);
+}
+
+.unite-queue-strip__items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.unite-queue-strip__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-pill);
+    background: var(--po-surface-2);
+    font-size: var(--po-text-xs);
+    color: var(--po-text);
+}
+
 /* Totals that are also the filters */
 ::deep .unite-count-chip strong {
     font-variant-numeric: tabular-nums;
@@ -428,32 +462,6 @@
     align-items: center;
     gap: 2px var(--po-space-2);
     min-width: 0;
-}
-
-.unite-runs-toggle-wrap {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-::deep .unite-runs-toggle.rz-button {
-    font-size: var(--po-text-xs);
-    font-weight: 600;
-    color: var(--po-text) !important;
-    background: var(--po-surface-2) !important;
-    border: 1px solid var(--po-border) !important;
-    border-radius: var(--po-radius-pill);
-    padding: 0 7px 0 3px !important;
-    min-height: 20px;
-    line-height: 1.4;
-}
-
-::deep .unite-runs-toggle.rz-button .rzi {
-    font-size: 0.95rem;
-}
-
-::deep .unite-runs-toggle.rz-button:hover {
-    border-color: var(--po-accent) !important;
 }
 
 @media (max-width: 1080px) {

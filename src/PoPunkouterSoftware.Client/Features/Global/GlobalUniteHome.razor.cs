@@ -13,7 +13,7 @@ public partial class GlobalUniteHome
     internal sealed record NextStep(string Label, string Icon, ButtonStyle Style, string Tab);
 
     private sealed record ModelGroup(UniteInventoryItemDto Model, List<UniteInventoryItemDto> Children,
-        int BehaviourCount, int RunCount, int BrainCount, IReadOnlyDictionary<string, int> RunsByBehaviour);
+        int BehaviourCount, int RunCount, int BrainCount);
 
     private sealed record TargetChoice(string Value, string Text);
 
@@ -54,12 +54,12 @@ public partial class GlobalUniteHome
     private GlobalUniteDto? _unite;
     private UniteBehaviourListDto? _behavioursList;
     private BehaviourResultsDto? _resultsData;
+    private FactoryStatusDto? _factory;
     private List<string> _exportRepos = [.. BrainExportTargets.All.Select(t => t.Repo)];
 
     private List<ModelGroup> _groups = [];
     private List<UniteInventoryItemDto> _unlinked = [];
     private readonly HashSet<string> _expandedModels = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _expandedRuns = new(StringComparer.Ordinal);
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private bool _initialExpandDone;
 
@@ -95,6 +95,7 @@ public partial class GlobalUniteHome
     private readonly Dictionary<string, string> _quickPrompts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _quickTargets = new(StringComparer.Ordinal);
     private string? _quickBusyModel;
+    private string? _rowTrainBusy;
 
     private readonly HashSet<string> _allAppsModels = new(StringComparer.Ordinal);
     private string? _confirmDeleteModel;
@@ -137,6 +138,27 @@ public partial class GlobalUniteHome
 
     private List<UniteInventoryItemDto> RunningRuns =>
         _data?.Items.Where(i => i.Category == UniteInventoryCategories.Training && i.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
+
+    private List<FactoryQueueDto> QueuedItems =>
+        _factory?.Queue.Where(q => q.CanMove).ToList() ?? [];
+
+    private int? QueueRankOf(UniteInventoryItemDto item)
+    {
+        if (item.Category != UniteInventoryCategories.Behaviour || string.IsNullOrWhiteSpace(item.BehaviourId))
+            return null;
+        if (item.Status.StartsWith("Training", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(item.Status, "Complete", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var q = QueuedItems;
+        var id = $"behaviour:{item.BehaviourId}";
+        for (var i = 0; i < q.Count; i++)
+        {
+            if (string.Equals(q[i].Id, id, StringComparison.Ordinal)
+                || string.Equals(q[i].Behaviour, item.BehaviourId, StringComparison.Ordinal))
+                return i + 1;
+        }
+        return null;
+    }
 
     private UniteBehaviourDto? SelectedBehaviour =>
         _selectedItem is { BehaviourId.Length: > 0 } sel ? _behavioursList?.Behaviours.FirstOrDefault(b => b.Id == sel.BehaviourId) : null;
@@ -385,12 +407,14 @@ public partial class GlobalUniteHome
             var behTask = TrackAsync(Api.GetGlobalBehavioursAsync(cts.Token), "behaviours");
             var uniteTask = TrackAsync(Api.GetGlobalUniteAsync(cts.Token), "catalog");
             var resultsTask = TrackAsync(Api.GetResultsAsync(cts.Token), "deployments");
+            var factoryTask = LoadFactoryQuietlyAsync(cts.Token);
 
             _data = await invTask;
             _gallery = await galTask;
             _behavioursList = await behTask;
             _unite = await uniteTask;
             _resultsData = await resultsTask;
+            _factory = await factoryTask;
             if (_resultsData is { Targets.Count: > 0 } res)
                 _exportRepos = [.. res.Targets.Select(t => t.Repo)];
 
@@ -406,6 +430,18 @@ public partial class GlobalUniteHome
         }
     }
 
+    private async Task<FactoryStatusDto?> LoadFactoryQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetFactoryAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return _factory;
+        }
+    }
+
     private void SetFilter(string key)
     {
         _filter = key;
@@ -416,33 +452,6 @@ public partial class GlobalUniteHome
     {
         if (!_expandedModels.Add(modelId))
             _expandedModels.Remove(modelId);
-    }
-
-    private bool RunsForcedOpen => UniteHomeTree.ForcesRunsOpen(_filter, _search);
-
-    private void ToggleBehaviourRuns(string behaviourId)
-    {
-        if (!_expandedRuns.Add(behaviourId))
-            _expandedRuns.Remove(behaviourId);
-        RebuildTree();
-    }
-
-    private static int BehaviourRunCount(UniteInventoryItemDto item, ModelGroup group) =>
-        item.Category == UniteInventoryCategories.Behaviour
-        && !string.IsNullOrWhiteSpace(item.BehaviourId)
-        && group.RunsByBehaviour.TryGetValue(item.BehaviourId, out var count)
-            ? count
-            : 0;
-
-    private static int HiddenRunCount(UniteInventoryItemDto item, ModelGroup group)
-    {
-        var total = BehaviourRunCount(item, group);
-        if (total == 0)
-            return 0;
-        var visible = group.Children.Count(c =>
-            c.Category == UniteInventoryCategories.Training
-            && string.Equals(c.BehaviourId, item.BehaviourId, StringComparison.Ordinal));
-        return Math.Max(0, total - visible);
     }
 
     private void RebuildTree()
@@ -505,19 +514,14 @@ public partial class GlobalUniteHome
             var pinnedRunId = _selectedItem is { Category: UniteInventoryCategories.Training } selRun ? selRun.Id
                 : _watchItem is { Category: UniteInventoryCategories.Training } watchRun ? watchRun.Id
                 : null;
-            var shownChildren = UniteHomeTree.OrderChildren(sourceChildren, _filter, _search, _expandedRuns, pinnedRunId);
-            var runsByBehaviourCount = sourceChildren
-                .Where(c => c.Category == UniteInventoryCategories.Training && !string.IsNullOrWhiteSpace(c.BehaviourId))
-                .GroupBy(c => c.BehaviourId, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            var shownChildren = UniteHomeTree.OrderChildren(sourceChildren, _filter, _search, new HashSet<string>(), pinnedRunId);
 
             groups.Add(new ModelGroup(
                 model,
                 shownChildren,
                 allOwn.Count(c => c.Category == UniteInventoryCategories.Behaviour),
                 allOwn.Count(c => c.Category == UniteInventoryCategories.Training),
-                allOwn.Count(c => c.Category == UniteInventoryCategories.Brain),
-                runsByBehaviourCount));
+                allOwn.Count(c => c.Category == UniteInventoryCategories.Brain)));
         }
 
         _groups = groups;
@@ -635,6 +639,17 @@ public partial class GlobalUniteHome
         _selectedCorner = corner;
         SyncUrl();
         return true;
+    }
+
+    private async Task OnNextStepClickAsync(UniteInventoryItemDto item, NextStep next)
+    {
+        if (next.Label == "Live" && !string.IsNullOrWhiteSpace(item.BehaviourId))
+        {
+            var title = $"{UniteStepper.ModelName(item.ModelId)} · {item.Name}";
+            await OpenRunLive(new TrainingNowRow(item.Id, title, item.ProgressPercent, [], item.BehaviourId));
+            return;
+        }
+        SelectItem(item, next.Tab);
     }
 
     private async Task OpenRunLive(TrainingNowRow row)

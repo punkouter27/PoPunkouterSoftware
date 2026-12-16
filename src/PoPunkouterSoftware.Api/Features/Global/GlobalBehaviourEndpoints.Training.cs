@@ -176,13 +176,14 @@ internal static partial class GlobalBehaviourEndpoints
                     if (!request.Dry && !launched.Ok && launched.Mode == "quota-busy" && local.RepoRoot is { } factoryRoot)
                     {
                         var workId = $"behaviour:{record.Id}";
-                        FactoryPriorities.EnqueueFront(factoryRoot, workId, now);
+                        var label = string.IsNullOrWhiteSpace(record.Creature) ? record.Title : $"{record.Creature}: {record.Title}";
+                        FactoryPriorities.EnqueueFront(factoryRoot, workId, now, label);
                         var why = launched.Output.Split('\n', 2)[0].Trim();
                         launched = new TrainActionResponse
                         {
                             Ok = true,
                             Mode = "queued",
-                            Output = $"Queued '{record.Title}' as #1 in the UNITE factory — {why} The factory will start it automatically on Google Cloud once the active run finishes.",
+                            Output = $"Queued '{record.Title}' as #1 in the Training Queue — {why} The factory will start it automatically on Google Cloud once the active run finishes.",
                         };
                     }
                     if (launched is { Ok: true, RunId: { } run })

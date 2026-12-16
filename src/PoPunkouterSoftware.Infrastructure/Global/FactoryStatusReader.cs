@@ -16,11 +16,30 @@ public static class FactoryStatusReader
     public const string NotRunMessage = "The factory has not run yet. This page fills in once its first cycle finishes.";
 
     /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
-    private static void ApplyControls(FactoryStatusDto status, string repoRoot)
+    private static void ApplyControls(FactoryStatusDto status, string repoRoot, IReadOnlyDictionary<string, string> priorityLabels)
     {
         // The owner's saved order shows at once, sorted the way the factory will (their order first, then the rest).
+        // Any newly queued behaviour in priorities.json not yet in status.json appears immediately as queued.
         if (status.Priorities is { Order.Count: > 0 } saved)
         {
+            var known = status.Queue.Where(q => q.Id is not null).Select(q => q.Id!).ToHashSet(StringComparer.Ordinal);
+            foreach (var id in saved.Order)
+            {
+                if (!known.Add(id) || !id.StartsWith("behaviour:", StringComparison.Ordinal))
+                    continue;
+                var bid = id["behaviour:".Length..];
+                var title = priorityLabels.TryGetValue(id, out var lbl) ? lbl : bid.Replace('_', ' ');
+                status.Queue.Add(new FactoryQueueDto
+                {
+                    Id = id,
+                    Kind = "behaviour",
+                    Behaviour = bid,
+                    Title = title,
+                    Status = "queued",
+                    Reason = "queued from UNITE Home (starts on next cloud slot)",
+                });
+            }
+
             var rank = saved.Order.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i, StringComparer.Ordinal);
             foreach (var q in status.Queue)
                 q.OwnerRank = RankOf(q) is { } r ? r + 1 : null;
@@ -84,8 +103,9 @@ public static class FactoryStatusReader
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
             var status = Parse(reader.ReadToEnd());
-            status.Priorities = FactoryPriorities.Read(repoRoot);
-            ApplyControls(status, repoRoot);
+            var (priorities, labels) = FactoryPriorities.ReadWithLabels(repoRoot);
+            status.Priorities = priorities;
+            ApplyControls(status, repoRoot, labels);
             return status;
         }
         catch (IOException ex)

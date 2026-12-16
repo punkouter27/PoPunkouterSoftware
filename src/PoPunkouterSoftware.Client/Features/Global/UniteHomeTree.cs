@@ -5,9 +5,9 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Client;
 
 /// <summary>
-/// Pure ordering, run-collapse filtering, and concise row formatting for the UNITE Home child grid.
-/// Keeps one row per Behaviour by default (hiding historical/failed runs behind an inline expand toggle)
-/// while always surfacing actively running runs, search matches, and the Training runs filter.
+/// Pure ordering and concise row formatting for the UNITE Home child grid.
+/// Keeps one clean row per Behaviour (hiding nested per-attempt runs, which belong on Training · History)
+/// while still surfacing runs when explicitly filtered to Training runs or matched by search.
 /// </summary>
 public static partial class UniteHomeTree
 {
@@ -33,18 +33,18 @@ public static partial class UniteHomeTree
             .GroupBy(i => i.BehaviourId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.UpdatedAt).ToList(), StringComparer.Ordinal);
         var placedRuns = new HashSet<string>(StringComparer.Ordinal);
-        var forceOpen = ForcesRunsOpen(filter, search);
+        var showRuns = ForcesRunsOpen(filter, search);
 
         foreach (var b in behaviours)
         {
             ordered.Add(b);
             if (runsByBehaviour.TryGetValue(b.BehaviourId, out var runs))
             {
-                var showAll = forceOpen || expandedBehaviours.Contains(b.BehaviourId);
+                var showAll = showRuns || expandedBehaviours.Contains(b.BehaviourId);
                 foreach (var r in runs)
                 {
                     placedRuns.Add(r.Id);
-                    if (showAll || IsActiveRun(r) || string.Equals(r.Id, pinnedRunId, StringComparison.Ordinal))
+                    if (showAll || string.Equals(r.Id, pinnedRunId, StringComparison.Ordinal))
                         ordered.Add(r);
                 }
             }

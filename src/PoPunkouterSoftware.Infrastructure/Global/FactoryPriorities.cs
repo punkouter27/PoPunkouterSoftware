@@ -47,30 +47,46 @@ public static partial class FactoryPriorities
 
     public static FactoryPrioritiesDto? Read(string repoRoot)
     {
+        var (dto, _) = ReadWithLabels(repoRoot);
+        return dto;
+    }
+
+    public static (FactoryPrioritiesDto? Priorities, Dictionary<string, string> Labels) ReadWithLabels(string repoRoot)
+    {
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
             var path = PathIn(repoRoot);
             if (!File.Exists(path))
-                return null;
+                return (null, labels);
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("order", out var order) || order.ValueKind != JsonValueKind.Array)
-                return null;
+                return (null, labels);
+            if (doc.RootElement.TryGetProperty("labels", out var lbl) && lbl.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var p in lbl.EnumerateObject())
+                {
+                    if (p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is { Length: > 0 } text)
+                        labels[p.Name] = text;
+                }
+            }
             DateTimeOffset? at = doc.RootElement.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String
                 && DateTimeOffset.TryParse(u.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
-            return new FactoryPrioritiesDto
+            return (new FactoryPrioritiesDto
             {
                 Order = [.. order.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!)],
                 UpdatedAt = at,
-            };
+            }, labels);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            return null;
+            return (null, labels);
         }
     }
 
     /// <summary>Saves the order atomically (temp file, then replace); an empty order deletes the file.</summary>
-    public static FactoryPrioritiesDto? Save(string repoRoot, IReadOnlyList<string> order, DateTimeOffset now)
+    public static FactoryPrioritiesDto? Save(string repoRoot, IReadOnlyList<string> order, DateTimeOffset now,
+        IReadOnlyDictionary<string, string>? labels = null)
     {
         var path = PathIn(repoRoot);
         if (order.Count == 0)
@@ -79,8 +95,12 @@ public static partial class FactoryPriorities
             return null;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var json = JsonSerializer.Serialize(new { order, updated_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), by = "owner" },
-            Indented);
+        var keptLabels = labels is { Count: > 0 }
+            ? order.Where(labels.ContainsKey).Distinct(StringComparer.Ordinal).ToDictionary(k => k, k => labels[k], StringComparer.Ordinal)
+            : null;
+        var json = keptLabels is { Count: > 0 }
+            ? JsonSerializer.Serialize(new { order, labels = keptLabels, updated_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), by = "owner" }, Indented)
+            : JsonSerializer.Serialize(new { order, updated_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), by = "owner" }, Indented);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllText(temp, json);
         File.Move(temp, path, overwrite: true);
@@ -88,11 +108,12 @@ public static partial class FactoryPriorities
     }
 
     /// <summary>Places <paramref name="itemId"/> at the front of the factory's queue (preserving any existing custom order behind it).</summary>
-    public static FactoryPrioritiesDto? EnqueueFront(string repoRoot, string itemId, DateTimeOffset now)
+    public static FactoryPrioritiesDto? EnqueueFront(string repoRoot, string itemId, DateTimeOffset now, string? label = null)
     {
         if (!IsValidId(itemId))
             return Read(repoRoot);
-        var existing = Read(repoRoot)?.Order ?? [];
+        var (current, labels) = ReadWithLabels(repoRoot);
+        var existing = current?.Order ?? [];
         var next = new List<string>(Math.Min(existing.Count + 1, MaxItems)) { itemId };
         foreach (var id in existing)
         {
@@ -101,6 +122,8 @@ public static partial class FactoryPriorities
             if (!string.Equals(id, itemId, StringComparison.Ordinal))
                 next.Add(id);
         }
-        return Save(repoRoot, next, now);
+        if (!string.IsNullOrWhiteSpace(label))
+            labels[itemId] = label.Trim();
+        return Save(repoRoot, next, now, labels);
     }
 }

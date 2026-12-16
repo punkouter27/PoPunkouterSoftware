@@ -62,13 +62,17 @@ public partial class GlobalUniteHome
             _quickPrompts[modelId] = "";
             Api.InvalidateGlobal();
             await LoadAsync();
-            OpenBehaviour(saved.Id, UniteStages.Train);
             if (train.Ok)
+            {
                 StatusMessage = train.Mode == "queued"
-                    ? $"Created '{saved.Title}' and queued it #1 on Google Cloud (starts when the active run finishes)."
+                    ? $"Added '{saved.Title}' to the Training Queue (#1) — starts automatically on Google Cloud when the active run finishes."
                     : $"Created '{saved.Title}' and started training on {TrainingTargets.Label(target)}.";
+            }
             else
+            {
+                OpenBehaviour(saved.Id, UniteStages.Train);
                 _modelProblem = (modelId, $"Created '{saved.Title}', but training did not start: {UniteAutopilot.FirstLine(train.Output)} Start it from 2. Train.");
+            }
         }
         catch (Exception ex)
         {
@@ -77,6 +81,44 @@ public partial class GlobalUniteHome
         finally
         {
             _quickBusyModel = null;
+        }
+    }
+
+    private async Task QuickTrainBehaviourAsync(string modelId, UniteInventoryItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.BehaviourId) || _rowTrainBusy is not null)
+            return;
+        _rowTrainBusy = item.BehaviourId;
+        StatusMessage = null;
+        _modelProblem = null;
+        try
+        {
+            var target = GetQuickTarget(modelId);
+            var train = await Api.TrainBehaviourAsync(item.BehaviourId, new BehaviourTrainRequest
+            {
+                Target = target,
+                Pipeline = target == TrainingTargets.Laptop,
+            });
+            Api.InvalidateGlobal();
+            await LoadAsync();
+            if (train.Ok)
+            {
+                StatusMessage = train.Mode == "queued"
+                    ? $"Added '{item.Name}' to the Training Queue (#1) — starts automatically on Google Cloud when the active run finishes."
+                    : $"Started training '{item.Name}' on {TrainingTargets.Label(target)}.";
+            }
+            else
+            {
+                _modelProblem = (modelId, $"Could not start '{item.Name}': {UniteAutopilot.FirstLine(train.Output)}");
+            }
+        }
+        catch (Exception ex)
+        {
+            _modelProblem = (modelId, FriendlyError.Describe(ex));
+        }
+        finally
+        {
+            _rowTrainBusy = null;
         }
     }
 

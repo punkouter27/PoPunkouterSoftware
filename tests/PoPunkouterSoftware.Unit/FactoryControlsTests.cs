@@ -50,9 +50,13 @@ public sealed class FactoryControlsTests
             resumed.Factory.Mode.Should().Be("idle");
             resumed.Queue.Select(q => (q.Id, q.OwnerRank)).Should().Equal(("proposal:b", 1), ("proposal:a", (int?)null));
 
-            // EnqueueFront puts a newly requested behaviour at #1 without dropping existing priorities.
-            FactoryPriorities.EnqueueFront(root, "behaviour:armchair_run", Now)?.Order.Should().Equal("behaviour:armchair_run", "proposal:b");
-            FactoryPriorities.EnqueueFront(root, "behaviour:armchair_run", Now)?.Order.Should().Equal("behaviour:armchair_run", "proposal:b");
+            // EnqueueFront puts a newly requested behaviour at #1 without dropping existing priorities, and FactoryStatusReader surfaces it immediately.
+            FactoryPriorities.EnqueueFront(root, "behaviour:armchair_run", Now, "armchair: run forward")?.Order.Should().Equal("behaviour:armchair_run", "proposal:b");
+            FactoryPriorities.EnqueueFront(root, "behaviour:armchair_run", Now, "armchair: run forward")?.Order.Should().Equal("behaviour:armchair_run", "proposal:b");
+            var queuedView = FactoryStatusReader.ReadFile(root);
+            queuedView.Queue.First().Id.Should().Be("behaviour:armchair_run");
+            queuedView.Queue.First().Title.Should().Be("armchair: run forward");
+            queuedView.Queue.First().CanMove.Should().BeTrue();
 
             // Centralized charter additions (requests) persist and overlay onto FactoryStatusReader immediately.
             var charterPath = FactoryCharter.PathIn(root);
