@@ -159,18 +159,18 @@ __pycache__/
 scripts/global/.local/
 
 # Cloud training runs pulled back by scripts/gcp/gcp_queue.py pull --into-repo (big; publish brains through tools/brains.py)
-docs/unite/cloud_runs/
+unite/cloud_runs/
 
 # Behaviour training runs on the laptop, started from /global/behaviours (brains never enter this public repo)
-docs/unite/behaviour_runs/
-docs/unite/guard_seeds/
-docs/unite/factory_seeds/
-docs/unite/.local/
+unite/behaviour_runs/
+unite/guard_seeds/
+unite/factory_seeds/
+unite/.local/
 # Meshes the owner submits from /global/factory: large, stay on this PC
-docs/unite/intake/
+unite/intake/
 # App acceptance checks of exported brains (accept_app.py: verdict + filmed clip), shown on Step 6
-docs/unite/accept_runs/
-docs/unite/runs/
+unite/accept_runs/
+unite/runs/
 
 # Claude Code agent worktrees (local scratch, never committed)
 .claude/worktrees/
@@ -178,13 +178,13 @@ docs/unite/runs/
 # scripts/run-dev.ps1 records the dev server it started here
 .run-dev.pid
 
-# Local Python virtual environments (e.g. docs/unite/tools/.venv)
+# Local Python virtual environments (e.g. unite/tools/.venv)
 .venv/
 
 # Safe-cleanup archival quarantine (scripts/audit/prune_audit.py --quarantine)
 .quarantine/
 
-# Model checkpoints and training artifacts: brains live in blob stpobrains (docs/unite/tools/brains.py), never in git
+# Model checkpoints and training artifacts: brains live in blob stpobrains (unite/tools/brains.py), never in git
 *.pt
 *.pth
 *.ckpt
@@ -194,11 +194,11 @@ docs/unite/runs/
 *.tar.gz
 *.tgz
 *.zip
-docs/unite/reports/
-docs/unite/tools/_smoke/
+unite/reports/
+unite/tools/_smoke/
 
 # Python test/type caches and per-user Claude Code settings
 .pytest_cache/
 .mypy_cache/
 .claude/settings.local.json
-docs/unite/skills/generated/
+unite/skills/generated/

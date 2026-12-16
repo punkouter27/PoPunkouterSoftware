@@ -12,7 +12,7 @@ namespace PoPunkouterSoftware.Api;
 /// <item><c>GET /api/global/unite/gallery/{*path}</c>: a GIF, a reference trajectory or a generated runtime from
 ///   <c>App_Data/global/unite_gallery</c> (scripts/global/unite_gallery.py).</item>
 /// <item><c>GET /api/global/unite/creatures/{id}/{*path}</c>: scene.xml, creature.xml, contract.json, meshes and
-///   the rigged skinned mesh <c>skin.glb</c> (UNITE R47) of a creature, read from <c>docs/unite/creatures</c>
+///   the rigged skinned mesh <c>skin.glb</c> (UNITE R47) of a creature, read from <c>unite/creatures</c>
 ///   (published as <c>App_Data/unite/creatures</c>).</item>
 /// <item><c>GET /api/global/unite/brains/{sha}/onnx|sidecar</c>: a brain from the private brain store, streamed
 ///   through the site's identity (never copied into this public repo, UNITE R44).</item>

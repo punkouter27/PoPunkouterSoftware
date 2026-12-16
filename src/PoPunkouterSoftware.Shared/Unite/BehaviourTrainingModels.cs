@@ -35,7 +35,7 @@ public static class TrainingSchedule
     /// iteration). 102 iterations (10M steps, the release-tier minimum) is too short to learn the R1 stand: the owner's
     /// 102-iteration stand from scratch (2026-12-03) held 6/10 environments and fell 31 times a minute. 500 iterations
     /// (49.2M steps) is one chunk of the r1_stand pipeline (scripts/global/unite_pipelines.json), the length of the R1
-    /// brains that reach 9/10: about 25 min at the recorded R1 GPU speed (31-38k steps/s, docs/unite/speed/runs.jsonl),
+    /// brains that reach 9/10: about 25 min at the recorded R1 GPU speed (31-38k steps/s, unite/speed/runs.jsonl),
     /// up to ~90 min at the 10.6 s/iteration measured on 2026-12-03.
     /// </summary>
     public const int GpuIterations = 500;

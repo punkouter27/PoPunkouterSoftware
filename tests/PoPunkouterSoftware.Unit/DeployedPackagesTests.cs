@@ -17,7 +17,7 @@ public sealed class DeployedPackagesTests
         var root = Path.Combine(Path.GetTempPath(), "po-deployed-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var unite = Path.Combine(root, "PoPunkouterSoftware", "docs", "unite");
+            var unite = Path.Combine(root, "PoPunkouterSoftware", "unite");
             Write(Path.Combine(unite, "creatures", "bot1", "contract.json"), $$$"""{"hashes":{"interface_sha256":"{{{Interface}}}"}}""");
 
             var repo = Path.Combine(root, "PoRobotTrain");

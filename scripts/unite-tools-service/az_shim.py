@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in for the few `az storage blob` commands docs/unite/tools/brains.py runs (owner, 2026-12-10).
+"""A stand-in for the few `az storage blob` commands unite/tools/brains.py runs (owner, 2026-12-10).
 
 The UNITE tools service has no Azure CLI (it would double the image): it is installed as `az` in the image, and
 signs in with the Container App's managed identity, like the service itself. Only what brains.py calls is here:

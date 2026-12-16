@@ -12,10 +12,10 @@ namespace PoPunkouterSoftware.Unit;
 /// </summary>
 public sealed class GlobalDataStoreTests
 {
-    /// <summary>UNITE models in the repo (docs/unite/creatures/*/contract.json): built-in ones plus imports from
+    /// <summary>UNITE models in the repo (unite/creatures/*/contract.json): built-in ones plus imports from
     /// rigged meshes, so the count grows whenever the owner adds a model.</summary>
     private static int CreatureFolders() =>
-        Directory.GetDirectories(Path.Combine(RepoRoot(), "docs", "unite", "creatures"))
+        Directory.GetDirectories(Path.Combine(RepoRoot(), "unite", "creatures"))
             .Count(d => File.Exists(Path.Combine(d, "contract.json")));
 
     private static string RepoRoot() => RepoPaths.Root;
@@ -140,7 +140,7 @@ public sealed class GlobalDataStoreTests
     {
         var unite = Store().LoadUnite();
 
-        unite.Creatures.Should().HaveCount(CreatureFolders(), "every docs/unite/creatures/<id> with a contract is catalogued");
+        unite.Creatures.Should().HaveCount(CreatureFolders(), "every unite/creatures/<id> with a contract is catalogued");
         unite.Creatures.Should().OnlyContain(c => c.Action >= 0 && c.Obs == 4 * c.Action + 19);
         unite.Creatures.Should().ContainSingle(c => c.Id == "unitree_r1_a5" && c.Hardware && c.Obs == 131 && c.Action == 28);
         unite.Rules.Markdown.Should().NotBeEmpty();
@@ -194,9 +194,9 @@ public sealed class GlobalDataStoreTests
         queue.CloudJobs.Select(j => j.Id).Should().OnlyHaveUniqueItems();
 
         // Only UNITE training, all run from this repo's tools: no PoBox or PoOlympic item, and no app's own trainer.
-        // Task trainers live in this repo too (docs/unite/tasks/<app>, owner 2026-12-01).
+        // Task trainers live in this repo too (unite/tasks/<app>, owner 2026-12-01).
         queue.Jobs.Should().OnlyContain(j => j.Unite
-            && (j.Cwd == "PoPunkouterSoftware" || (j.Cwd != null && j.Cwd.StartsWith("PoPunkouterSoftware/docs/unite/tasks/", StringComparison.Ordinal))));
+            && (j.Cwd == "PoPunkouterSoftware" || (j.Cwd != null && j.Cwd.StartsWith("PoPunkouterSoftware/unite/tasks/", StringComparison.Ordinal))));
         queue.CloudJobs.Should().OnlyContain(j => j.Repo == "PoPunkouterSoftware");
         queue.CloudJobs.Select(j => j.Id).Should().Contain("unite_r1_stand_release");
         queue.Behaviours.Should().NotContain(b => b.Repo == "PoBox" || b.Repo == "PoOlympic");

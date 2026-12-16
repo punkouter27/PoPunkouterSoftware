@@ -3,8 +3,8 @@ namespace PoPunkouterSoftware.Shared;
 // ─── Training speed (/global/speed) ────────────────────────────────────────
 
 /// <summary>
-/// <c>speed.json</c>: every UNITE training run on every machine (docs/unite/speed/runs.jsonl, written by
-/// docs/unite/tools/speed_ledger.py) and a summary per place: one machine + backend, so a laptop's GPU and its CPU
+/// <c>speed.json</c>: every UNITE training run on every machine (unite/speed/runs.jsonl, written by
+/// unite/tools/speed_ledger.py) and a summary per place: one machine + backend, so a laptop's GPU and its CPU
 /// are two places. Steps per second is training throughput (rollouts + updates) for one session.
 /// </summary>
 public sealed class GlobalSpeedDto

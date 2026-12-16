@@ -223,7 +223,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var unite = await client.GetFromJsonAsync("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto);
 
         // Every UNITE model folder (built-in and imported from a rigged mesh) is catalogued, so the count grows with them.
-        var folders = Directory.GetDirectories(RepoPaths.At("docs", "unite", "creatures"))
+        var folders = Directory.GetDirectories(RepoPaths.At("unite", "creatures"))
             .Count(d => File.Exists(Path.Combine(d, "contract.json")));
 
         unite.Should().NotBeNull();

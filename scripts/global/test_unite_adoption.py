@@ -19,7 +19,7 @@ import build_unite_adoption as ua  # noqa: E402
 HASHES = {"interface_sha256": "i" * 64, "morphology_sha256": "m" * 64, "physics_sha256": "p" * 64,
           "interface_sha256_16": "i" * 16}
 
-CONTRACT_PY = '''CONTRACT = ROOT.parent / "PoPunkouterSoftware" / "docs/unite/creatures/r1/contract.json"
+CONTRACT_PY = '''CONTRACT = ROOT.parent / "PoPunkouterSoftware" / "unite/creatures/r1/contract.json"
 LOCK = ROOT / "contracts.lock.json"
 '''
 EXPORT_PY = '''import subprocess
@@ -84,7 +84,7 @@ class AdoptionWorkspace(unittest.TestCase):
         _write(own / "Training" / "train.py", "print('contract v3, interface frozen')\n")
 
         _write(self.ws / "PoWeb" / "src" / "Program.cs", "var app = WebApplication.Create();\n")
-        _write(self.ws / "PoPunkouterSoftware" / "docs" / "unite" / "tools" / "train.py", TRAIN_PY)
+        _write(self.ws / "PoPunkouterSoftware" / "unite" / "tools" / "train.py", TRAIN_PY)
         _write(self.ws / "NotPo" / "train.py", TRAIN_PY)
 
         self.index = {

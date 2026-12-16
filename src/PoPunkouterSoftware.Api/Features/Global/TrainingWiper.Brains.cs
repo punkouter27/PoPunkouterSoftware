@@ -6,7 +6,7 @@ namespace PoPunkouterSoftware.Api;
 
 public sealed partial class TrainingWiper
 {
-    /// <summary>Reads the live published brain store index (<c>docs/unite/brains.json</c>, or sandbox index).</summary>
+    /// <summary>Reads the live published brain store index (<c>unite/brains.json</c>, or sandbox index).</summary>
     private List<BrainStoreIndex.Entry> ReadPublishedBrains()
     {
         if (local.RepoRoot is not { } root)
@@ -94,7 +94,7 @@ public sealed partial class TrainingWiper
     }
 
     /// <summary>
-    /// Deletes one published brain (by SHA-256 or name) from <c>docs/unite/brains.json</c> and <c>stpobrains</c>.
+    /// Deletes one published brain (by SHA-256 or name) from <c>unite/brains.json</c> and <c>stpobrains</c>.
     /// Refuses (409) when the brain is deployed to any sibling UNITE app.
     /// </summary>
     public async Task<Outcome> DeletePublishedBrainAsync(string key, CancellationToken ct = default)

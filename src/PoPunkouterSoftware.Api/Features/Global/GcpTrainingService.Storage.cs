@@ -239,7 +239,7 @@ public sealed partial class GcpTrainingService
 
     /// <summary>
     /// The folder of a finished run pulled to this PC by <c>gcp_queue.py pull</c>
-    /// (<c>scripts/gcp/runs/&lt;run&gt;/artifacts/docs/unite/cloud_runs/&lt;run&gt;[/&lt;sub&gt;]</c>), only when it
+    /// (<c>scripts/gcp/runs/&lt;run&gt;/artifacts/unite/cloud_runs/&lt;run&gt;[/&lt;sub&gt;]</c>), only when it
     /// holds the card (a copy pulled mid-run would be stale); null on Azure or when there is none.
     /// </summary>
     public string? PulledRunDir(string runId)

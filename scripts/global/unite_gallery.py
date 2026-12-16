@@ -10,14 +10,14 @@
 """Bake the UNITE gallery for /global/unite/gallery: animated WebP pictures per creature and per brain, plus what the
 live player needs.
 
-For every creature in docs/unite/creatures it writes:
+For every creature in unite/creatures it writes:
 
   App_Data/global/unite_gallery/<creature>.webp               turntable of the body (render_brain.py, no brain)
   App_Data/global/unite_gallery/<creature>.mesh.webp          turntable of skin.glb from the front (Step 1 model card)
   App_Data/global/unite_gallery/runtime/<creature>.gen.js    the browser runtime emit_contract.py generates
                                                               (buildObs + the contract constants), for the live player
 
-and for every brain in docs/unite/brains.json:
+and for every brain in unite/brains.json:
 
   App_Data/global/unite_gallery/<creature>/<sha16>.webp       6 s of the brain on nominal Earth
   App_Data/global/unite_gallery/<creature>/<sha16>.ref.json  the trainer-side trajectory the live player must track
@@ -48,7 +48,7 @@ from pathlib import Path
 
 import station_common as sc
 
-UNITE = sc.REPO / "docs" / "unite"
+UNITE = sc.REPO / "unite"
 TOOLS = UNITE / "tools"
 OUT = sc.OUT / "unite_gallery"
 CACHE = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "PoPunkouterSoftware" / "brains"
@@ -126,7 +126,7 @@ def _corner_results(py: str, brain: dict, creature: str, onnx: Path) -> tuple[di
 
 
 def posture_default_cmd(command: dict) -> list[float]:
-    """The default command of a posture skill, from its `command` block in docs/unite/postures.json: the middle of
+    """The default command of a posture skill, from its `command` block in unite/postures.json: the middle of
     the frequency range (vx), the middle of the amplitude range (vy; half the top for a left/right range), 0 for the
     axis."""
     vx_lo, vx_hi = command["vx"]

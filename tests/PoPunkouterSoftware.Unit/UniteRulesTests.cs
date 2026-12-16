@@ -4,11 +4,11 @@ namespace PoPunkouterSoftware.Unit;
 
 /// <summary>
 /// <see cref="UniteRules"/>: /global/contract lists RULES.md section 4 as groups of numbered rules. Runs on the real
-/// docs/unite/RULES.md so a renamed heading or a reformatted rule cannot quietly empty the page.
+/// unite/RULES.md so a renamed heading or a reformatted rule cannot quietly empty the page.
 /// </summary>
 public sealed class UniteRulesTests
 {
-    private static string RulesMarkdown() => File.ReadAllText(RepoPaths.At("docs", "unite", "RULES.md"));
+    private static string RulesMarkdown() => File.ReadAllText(RepoPaths.At("unite", "RULES.md"));
 
     [Fact]
     public void RealRules_AreEveryRuleOnce_InOrder_GroupedBySubsection()

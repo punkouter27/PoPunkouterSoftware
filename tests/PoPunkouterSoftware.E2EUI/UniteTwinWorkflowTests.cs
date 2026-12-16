@@ -634,7 +634,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         if (host.IsAzure)
             return;
 
-        var runsRoot = Path.Combine(FindRepoRoot(), "docs", "unite", "behaviour_runs");
+        var runsRoot = Path.Combine(FindRepoRoot(), "unite", "behaviour_runs");
         if (!Directory.Exists(runsRoot))
             return;
         // This run's folder, and any left by an interrupted earlier run of this twin: <behaviour id>_<yyyyMMdd_HHmmss>.
@@ -655,7 +655,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         // deletes its blob folder (creature/sha256/); it exits non-zero when the brain is not there.
         UniteTwinHost.AssertTestOwned(brainName);
         var repoRoot = FindRepoRoot();
-        var tools = Path.Combine(repoRoot, "docs", "unite", "tools");
+        var tools = Path.Combine(repoRoot, "unite", "tools");
         var script = Path.Combine(tools, "brains.py");
         var robottrain = Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe");
         var uv = FindOnPath("uv.exe") ?? FindOnPath("uv");
@@ -701,7 +701,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            if (Directory.Exists(Path.Combine(dir.FullName, "docs", "unite")))
+            if (Directory.Exists(Path.Combine(dir.FullName, "unite")))
                 return dir.FullName;
         }
 

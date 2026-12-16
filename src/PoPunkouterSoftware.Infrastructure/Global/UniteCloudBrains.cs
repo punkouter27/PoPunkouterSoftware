@@ -11,7 +11,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// <summary>
 /// The one index of published brains (owner, 2026-12-10: training runs on the laptop some days and on the Azure site on
 /// others): <c>stpobrains/brains/_index/brains.json</c>, written only by <c>brains.py publish/remove</c> (on the PC and in
-/// the UNITE tools service) with an ETag check. <c>docs/unite/brains.json</c> in git is its committed snapshot. Run
+/// the UNITE tools service) with an ETag check. <c>unite/brains.json</c> in git is its committed snapshot. Run
 /// reports of brains marked Complete on the Azure site are in <c>_reports/&lt;slug&gt;.html</c> with <c>_reports/index.json</c>.
 /// </summary>
 /// <remarks>

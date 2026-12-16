@@ -23,7 +23,7 @@
     "skills": [{"skill": "get_up", "title": "get back up after a fall", "score": 10.0, "why": "Owner 2026-12-15: every creature must get back up after falling.", "blocked": "needs new trainer code: a get-up task that starts lying down (supine posture) and ends standing"}]
   },
   "app_scan": {
-    "_comment": "Owner 2026-12-15: the site reads each app's GitHub repo (docs/unite/apps/app_scan.json; Training · Now, What the apps need). The factory asks for a new scan every every_hours (only changed repos go to the AI) and ranks the work by it: a skill scores 7 x its share of apps + 0.3 x its mean importance. Skills found in at least min_apps apps join the queue by themselves.",
+    "_comment": "Owner 2026-12-15: the site reads each app's GitHub repo (unite/apps/app_scan.json; Training · Now, What the apps need). The factory asks for a new scan every every_hours (only changed repos go to the AI) and ranks the work by it: a skill scores 7 x its share of apps + 0.3 x its mean importance. Skills found in at least min_apps apps join the queue by themselves.",
     "enabled": true,
     "rank": true,
     "every_hours": 24,
@@ -127,14 +127,13 @@
     {"skill": "dribble", "title": "Dribble a basketball", "score": 5.0, "why": "PoBasketballUnreal only; the skill already exists in the catalog."}
   ],
   "audience": {
-    "_comment": "Audience members made from code (docs/unite/tools/unite_primitive.py presets, or custom MJCF): small, cheap to train on CPU, for the stands of every Unreal app. Once launching is on, the factory builds each one (local, free), trains its cheer behaviour, and offers the brain to the apps; each app still needs an audience area that loads UNITE creatures (see the decision request).",
+    "_comment": "Audience members made from code (unite/tools/unite_primitive.py presets, or custom MJCF): small, cheap to train on CPU, for the stands of every Unreal app. Once launching is on, the factory builds each one (local, free), trains its cheer behaviour, and offers the brain to the apps; each app still needs an audience area that loads UNITE creatures (see the decision request).",
     "apps": ["PoBasketballUnreal", "PoOlympicUnreal", "PoSlapUnreal", "PoRaceUnreal", "PoHillKingUnreal", "PoBoxUnreal"],
     "members": [
       {"id": "audience_worm3", "preset": "worm", "args": ["--segments", "3"], "skill": "crawl_patrol", "title": "Audience: worm that crawls back and forth on the sideline", "score": 6.0, "why": "PoBasketballUnreal: a worm pacing the sideline. 4 motors, 0.36 kg: the cheapest creature to train (crawl_patrol: forward and back along a line)."},
       {"id": "audience_spider8", "preset": "spider", "args": ["--legs", "8"], "skill": "stand", "title": "Audience: spider that bobs on its legs", "score": 5.0, "why": "24 motors, 2.45 kg; stand works for spiders (arachnid body type)."},
       {"id": "audience_cabinet2", "preset": "cabinet", "args": ["--doors", "2"], "skill": null, "title": "Audience: cabinet that claps its doors", "score": 4.5, "why": "3 motors (two doors and a drawer); needs a small new 'clap' skill (a reward plug-in)."},
-      {"id": "audience_lamp", "preset": "custom", "args": [], "skill": null, "title": "Audience: desk lamp that nods", "score": 4.0, "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same 'clap'-style rhythm skill."},
-      {"id": "audience_chair", "preset": "chair", "args": [], "skill": null, "title": "Audience: chairs and props (no motors)", "score": 2.0, "why": "No joints: scenery only, no training. The armchair creature already exists."}
+      {"id": "audience_lamp", "preset": "custom", "args": [], "skill": null, "title": "Audience: desk lamp that nods", "score": 4.0, "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same 'clap'-style rhythm skill."}
     ]
   },
   "scout": {

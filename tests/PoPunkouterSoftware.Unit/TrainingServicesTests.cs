@@ -28,7 +28,7 @@ public sealed class TrainingServicesTests
         Id = "boxunreal_stand_cpu",
         Repo = "PoBoxUnreal",
         Source = "PoBoxUnreal",
-        ExtraRepos = ["PoPunkouterSoftware/docs/unite"],
+        ExtraRepos = ["PoPunkouterSoftware/unite"],
         Device = "cpu",
         Cwd = ".",
         Setup = "uv run python training/contract.py --check",
@@ -93,16 +93,16 @@ public sealed class TrainingServicesTests
     {
         var files = new[]
         {
-            new TrainingPayloadBuilder.VmFile("docs/unite/creatures/my_spider/contract.json", "https://stpobrains.blob.core.windows.net/creatures/my_spider/files/contract.json?sig=a'b"),
-            new TrainingPayloadBuilder.VmFile("docs/unite/creatures/my_spider/meshes/leg.stl", "https://stpobrains.blob.core.windows.net/creatures/my_spider/files/meshes/leg.stl?sig=c"),
+            new TrainingPayloadBuilder.VmFile("unite/creatures/my_spider/contract.json", "https://stpobrains.blob.core.windows.net/creatures/my_spider/files/contract.json?sig=a'b"),
+            new TrainingPayloadBuilder.VmFile("unite/creatures/my_spider/meshes/leg.stl", "https://stpobrains.blob.core.windows.net/creatures/my_spider/files/meshes/leg.stl?sig=c"),
         };
         var script = TrainingPayloadBuilder.BuildGcpStartupScript(SampleCpuJob, "r1", 1, "gs://demo-jobs/jobs/r1", files);
 
         script.Should().Contain("Downloading 2 file(s) of the cloud model");
-        script.Should().Contain("mkdir -p \"$WORKDIR/PoBoxUnreal/\"'docs/unite/creatures/my_spider/meshes'");
-        script.Should().Contain("-o \"$WORKDIR/PoBoxUnreal/\"'docs/unite/creatures/my_spider/contract.json'");
+        script.Should().Contain("mkdir -p \"$WORKDIR/PoBoxUnreal/\"'unite/creatures/my_spider/meshes'");
+        script.Should().Contain("-o \"$WORKDIR/PoBoxUnreal/\"'unite/creatures/my_spider/contract.json'");
         script.Should().Contain("'https://stpobrains.blob.core.windows.net/creatures/my_spider/files/contract.json?sig=a'\"'\"'b'", "a link is one shell word");
-        script.Should().Contain("|| finish 94 'cloud model download failed: docs/unite/creatures/my_spider/meshes/leg.stl'");
+        script.Should().Contain("|| finish 94 'cloud model download failed: unite/creatures/my_spider/meshes/leg.stl'");
         script.IndexOf("Downloading 2 file(s)", StringComparison.Ordinal).Should()
             .BeGreaterThan(script.IndexOf("git clone", StringComparison.Ordinal), "the files go into the clone")
             .And.BeLessThan(script.IndexOf("Running setup", StringComparison.Ordinal));
@@ -231,7 +231,7 @@ public sealed class TrainingServicesTests
 
         // The improved run fetches v1's final checkpoint and fine-tunes it (--resume-from), it does not continue v1's schedule.
         var from = BehaviourTrainingPlan.VersionCheckpoint(v1, "gs://demo-jobs");
-        from.Should().Be("gs://demo-jobs/jobs/r1_walk_a/docs/unite/cloud_runs/r1_walk_a/latest.pt");
+        from.Should().Be("gs://demo-jobs/jobs/r1_walk_a/unite/cloud_runs/r1_walk_a/latest.pt");
         var job = BehaviourTrainingPlan.CloudJob(improved, null, 2, from);
         TrainingPayloadBuilder.ExpandCommand(job.Command, "r1_walk_b", 2).Should()
             .Contain($"gcloud storage cp --quiet '{from}' ../cloud_runs/r1_walk_b.from.pt")
@@ -259,13 +259,13 @@ public sealed class TrainingServicesTests
     {
         var walk = new UniteBehaviourRecord { Id = "r1_walk", Title = "Walk", Creature = UniteBehaviourCatalog.R1, Skill = "walk" };
         var uri = BehaviourTrainingPlan.CloudCheckpoint("gs://demo-jobs/", "r1_walk_a");
-        uri.Should().Be("gs://demo-jobs/jobs/r1_walk_a/docs/unite/cloud_runs/r1_walk_a/checkpoint.pt");
+        uri.Should().Be("gs://demo-jobs/jobs/r1_walk_a/unite/cloud_runs/r1_walk_a/checkpoint.pt");
 
         var fresh = BehaviourTrainingPlan.CloudJob(walk, null, 99);
         fresh.Id.Should().Be("bhv_r1_walk");
         fresh.Device.Should().Be("cpu");
         fresh.Hours.Should().Be(BehaviourTrainingPlan.MaxHours, "the budget is clamped");
-        fresh.Artifacts.Should().Equal("docs/unite/cloud_runs");
+        fresh.Artifacts.Should().Equal("unite/cloud_runs");
         fresh.Command.Should().Contain("--creature unitree_r1_a5 --skill walk")
             .And.Contain($"--iters {TrainingSchedule.Iterations} --num-envs {TrainingSchedule.NumEnvs} --steps {TrainingSchedule.StepsPerEnv}")
             .And.NotContain("--continue-from").And.NotContain("gcloud storage cp");
@@ -353,7 +353,7 @@ public sealed class TrainingServicesTests
         {
             new(walk, C("r1_walk_v3", TrainingTargets.Laptop, 9), null),
             new(walk, C("r1_walk_backstep_cloud", TrainingTargets.Cloud, 9),
-                S("r1_walk", "r1_walk_backstep_cloud", "gs://b/jobs/r1_walk_backstep_cloud/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/checkpoint.pt")),
+                S("r1_walk", "r1_walk_backstep_cloud", "gs://b/jobs/r1_walk_backstep_cloud/unite/cloud_runs/r1_walk_backstep_cloud/walk/checkpoint.pt")),
             new(walk, C("r1_walk_v1", TrainingTargets.Laptop, 10, major: 1), null),
             new(other, C("other_v3", TrainingTargets.Laptop, 10), null),
         };
@@ -363,7 +363,7 @@ public sealed class TrainingServicesTests
             "no stand brain yet: the walk brain of the same model, not a v1 brain nor another model's");
         fromWalk.Checkpoint.Should().Be("../behaviour_runs/r1_walk_v3/latest.pt");
         BehaviourTrainingPlan.Seed(stand, TrainingTargets.Cloud, null, brains, "gs://b")!.Checkpoint
-            .Should().Be("gs://b/jobs/r1_walk_backstep_cloud/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/latest.pt", "a catalog job's sub-folder");
+            .Should().Be("gs://b/jobs/r1_walk_backstep_cloud/unite/cloud_runs/r1_walk_backstep_cloud/walk/latest.pt", "a catalog job's sub-folder");
         BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b", run => run != "r1_walk_v3")
             .Should().BeNull("a laptop run folder without latest.pt cannot be fine-tuned");
 
@@ -450,11 +450,11 @@ public sealed class TrainingServicesTests
     private static void Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract()
     {
         string Fixture(string f) => File.ReadAllText(RepoFile("tests", "PoPunkouterSoftware.Unit", "Fixtures", "r1_smoke_run", f));
-        var contract = CandidateEvaluator.ReadContract(File.ReadAllText(RepoFile("docs", "unite", "creatures", "unitree_r1_a5", "contract.json")))!;
+        var contract = CandidateEvaluator.ReadContract(File.ReadAllText(RepoFile("unite", "creatures", "unitree_r1_a5", "contract.json")))!;
         contract.NObs.Should().Be(131);
         contract.NAction.Should().Be(28);
         // U6 follows the envelope file (v3 since 2026-12-02), not a fixed number; unreadable falls back to 2.
-        CandidateEvaluator.ReadEnvelopeVersion(File.ReadAllText(RepoFile("docs", "unite", "training-envelope.json"))).Should().BeGreaterThanOrEqualTo(3);
+        CandidateEvaluator.ReadEnvelopeVersion(File.ReadAllText(RepoFile("unite", "training-envelope.json"))).Should().BeGreaterThanOrEqualTo(3);
         CandidateEvaluator.ReadEnvelopeVersion(null).Should().Be(2);
 
         var session = new UniteBehaviourSession
@@ -646,7 +646,7 @@ public sealed class TrainingServicesTests
     }
 
     /// <summary>
-    /// The trainer's skill catalog (docs/unite/tasks/catalog.json, embedded): Step 2 offers the skills that fit the model's
+    /// The trainer's skill catalog (unite/tasks/catalog.json, embedded): Step 2 offers the skills that fit the model's
     /// body type; a behaviour described as something new Needs code and cannot start until its plug-in exists.
     /// </summary>
     [Fact]

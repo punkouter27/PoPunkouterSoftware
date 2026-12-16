@@ -1,6 +1,6 @@
 # Allow-list: only what the UNITE tools service needs.
 *
-!docs/unite
+!unite
 !scripts/global
 !src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery
 !scripts/unite-tools-service/server.py
@@ -9,9 +9,14 @@
 **/.venv
 **/.local
 **/*.md
-docs/unite/behaviour_runs
-docs/unite/accept_runs
-docs/unite/reports
-docs/unite/cloud_runs
-docs/unite/prompts
-docs/unite/docs
+unite/behaviour_runs
+unite/accept_runs
+unite/reports
+unite/cloud_runs
+unite/factory_seeds
+unite/guard_seeds
+unite/intake
+unite/runs
+unite/tools/_smoke
+unite/prompts
+unite/docs

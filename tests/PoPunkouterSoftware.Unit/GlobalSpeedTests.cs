@@ -13,14 +13,14 @@ public sealed class GlobalSpeedTests
     public void SpeedJson_FromTheCrawler_MapsOntoTheDto()
     {
         const string json = """
-            {"generated":"2026-12-01T17:00:00-05:00","ledger":"docs/unite/speed/runs.jsonl","cloudUsdPerHour":0.08,
+            {"generated":"2026-12-01T17:00:00-05:00","ledger":"unite/speed/runs.jsonl","cloudUsdPerHour":0.08,
              "places":[{"name":"WIN-X","backend":"warp","kind":"laptop","cpu":"Intel","logicalCores":24,"ramGb":31.7,
                         "gpu":"RTX","cloudMachineType":null,"zone":null,"runs":6,"envSteps":167000000,"hours":2.1,
                         "medianStepsPerS":23324.0,"bestStepsPerS":42575.3,"hoursPer10M":0.12,"usdPer10M":0.0,
                         "lastUsed":"2026-12-01","derivedRuns":6}],
              "runs":[{"runId":"stand_r1_gpu10","place":"WIN-X","backend":"warp","creature":"unitree_r1_a5","skill":"stand",
                       "numEnvs":8192,"envSteps":14942208,"wallS":600.9,"stepsPerS":25094.0,"started":null,"derived":true,
-                      "source":"docs/unite/tasks/poboxunreal/runs/stand_r1_gpu10/train_log.csv"}]}
+                      "source":"unite/tasks/poboxunreal/runs/stand_r1_gpu10/train_log.csv"}]}
             """;
 
         var dto = JsonSerializer.Deserialize(json, GlobalJsonContext.Default.GlobalSpeedDto)!;

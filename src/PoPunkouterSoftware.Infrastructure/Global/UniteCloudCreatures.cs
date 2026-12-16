@@ -150,7 +150,7 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
 
     /// <summary>
     /// The package of cloud model <paramref name="id"/> for a training VM to download beside its clone: each file as its
-    /// path under the repo (<c>docs/unite/creatures/&lt;id&gt;/…</c>) and a link. With <paramref name="sign"/> a link carries
+    /// path under the repo (<c>unite/creatures/&lt;id&gt;/…</c>) and a link. With <paramref name="sign"/> a link carries
     /// a read-only user delegation SAS for that one blob, valid for <paramref name="validFor"/>; without (dry runs) it is
     /// the plain blob URL. Null when the model has no files or the store cannot be read.
     /// </summary>
@@ -192,7 +192,7 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
                     sas.SetPermissions(BlobSasPermissions.Read);
                     uri = new BlobUriBuilder(uri) { Sas = sas.ToSasQueryParameters(key, container.AccountName) }.ToUri();
                 }
-                links.Add(new TrainingPayloadBuilder.VmFile($"docs/unite/creatures/{id}/{name[prefix.Length..]}", uri.ToString()));
+                links.Add(new TrainingPayloadBuilder.VmFile($"unite/creatures/{id}/{name[prefix.Length..]}", uri.ToString()));
             }
             return links;
         }

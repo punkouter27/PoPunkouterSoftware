@@ -22,7 +22,7 @@ Azure estate behind them.
 - `tests/PoPunkouterSoftware.E2EUI/`: C# Playwright browser tests (run on demand against a live instance).
 - `scripts/`: setup and helper scripts (`run-dev.ps1`, `ensure-azure-access.ps1`, the icon-font subset builder) and the GLOBAL crawlers under `scripts/global/` (`build_global_data.py` refreshes the fleet snapshot the `/global` pages read).
 - `infra/`: Bicep (`main.bicep`, `main.bicepparam`, `modules/`), applied by hand.
-- `docs/`: architecture and testing notes, the Google Cloud training runbook ([docs/gcp-training.md](docs/gcp-training.md)), the GitHub Pages site (privacy pages linked from app stores), and the UNITE prefabs and rules in `docs/unite/`.
+- `docs/`: architecture and testing notes, the Google Cloud training runbook ([docs/gcp-training.md](docs/gcp-training.md)), the GitHub Pages site (privacy pages linked from app stores), and the UNITE prefabs and rules in `unite/`.
 
 ## Local Development
 
@@ -61,7 +61,7 @@ Cloud logs can lag by five minutes. Independent local trainers are not discovere
 running long-lived cloud runner VM does not by itself prove a job is running.
 
 The local R1 stand UNITE pipeline (`scripts/global/unite_pipeline.py`, jobs in `scripts/global/unite_pipelines.json`)
-trains with this repo's `docs/unite/tools/unite_train.py --backend warp` in an isolated Python environment under
+trains with this repo's `unite/tools/unite_train.py --backend warp` in an isolated Python environment under
 `scripts/global/.local/envs/robottrain`. Set it up from the repo root:
 
 ```powershell

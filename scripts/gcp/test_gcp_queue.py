@@ -97,9 +97,9 @@ class ExcludeTest(unittest.TestCase):
         self.assertIn("PoPunkouterSoftware/src", patterns)
         self.assertIn("*/src", patterns)
         for heavy in (
-            "PoPunkouterSoftware/docs/unite/tasks",
-            "PoPunkouterSoftware/docs/unite/reports",
-            "PoPunkouterSoftware/docs/unite/behaviour_runs",
+            "PoPunkouterSoftware/unite/tasks",
+            "PoPunkouterSoftware/unite/reports",
+            "PoPunkouterSoftware/unite/behaviour_runs",
             "PoPunkouterSoftware/scripts/global/.local",
             "PoPunkouterSoftware/scripts/gcp/runs",
             "PoPunkouterSoftware/.quarantine",
@@ -227,10 +227,10 @@ class SiteRegistrationTest(unittest.TestCase):
 
     def test_unite_jobs_register_with_their_creature_skill_and_folder(self):
         jobs = {j["id"]: j for j in json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))["jobs"]}
-        walk = gcp_queue.expand(jobs["unite_r1_walk_backstep_cpu"]["command"], 8, "r1_walk_backstep_cloud")
+        walk = gcp_queue.expand(jobs["unite_r1_guarded_walk_cpu"]["command"], 6, "r1_walk_guarded_cloud")
         creature, skill, out = gcp_queue.site_runs.trainer_identity(walk)
         self.assertEqual((creature, skill), ("unitree_r1_a5", "walk"))
-        self.assertEqual(gcp_queue.site_runs.cloud_subfolder("r1_walk_backstep_cloud", out), "walk")
+        self.assertEqual(gcp_queue.site_runs.cloud_subfolder("r1_walk_guarded_cloud", out), "r1_walk_guarded")
         # four seeds in one job are four brains: not one run of a behaviour
         seeds = gcp_queue.expand(jobs["unite_r1_stand_release"]["command"], 11, "r1_seeds")
         self.assertIsNone(gcp_queue.site_runs.trainer_identity(seeds))
@@ -239,14 +239,14 @@ class SiteRegistrationTest(unittest.TestCase):
         saved = gcp_queue.site_runs.register_run
         gcp_queue.site_runs.register_run = lambda *a, **k: sent.append((a, k)) or True
         try:
-            self.assertTrue(gcp_queue.tell_site(jobs["unite_r1_walk_backstep_cpu"], 8, "r1_walk_backstep_cloud"))
+            self.assertTrue(gcp_queue.tell_site(jobs["unite_r1_guarded_walk_cpu"], 6, "r1_walk_guarded_cloud"))
             self.assertFalse(gcp_queue.tell_site(jobs["unite_r1_stand_release"], 11, "r1_seeds"))
         finally:
             gcp_queue.site_runs.register_run = saved
-        self.assertEqual(sent[0][0], ("r1_walk_backstep_cloud", "cloud", "unitree_r1_a5", "walk", "running"))
-        self.assertEqual(sent[0][1]["subfolder"], "walk")
-        # the job's own --iters (2500), so Step 4's percent is of this run, not of the 3910-iteration default
-        self.assertEqual(sent[0][1]["iters"], 2500)
+        self.assertEqual(sent[0][0], ("r1_walk_guarded_cloud", "cloud", "unitree_r1_a5", "walk", "running"))
+        self.assertEqual(sent[0][1]["subfolder"], "r1_walk_guarded")
+        # the job's own --iters (3000), so Step 4's percent is of this run, not of the 3910-iteration default
+        self.assertEqual(sent[0][1]["iters"], 3000)
         iters = gcp_queue.site_runs.trainer_iters
         self.assertEqual(iters("python unite_train.py --skill walk --iters 102 --out x"), 102)
         self.assertIsNone(iters("python other.py --iters 5"))

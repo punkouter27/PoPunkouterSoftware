@@ -5,7 +5,7 @@ namespace PoPunkouterSoftware.Client;
 
 /// <summary>
 /// The test conditions the UNITE live player can put a body in: the knobs of the 10 envelope corners
-/// (<c>training-envelope.json</c> <c>eval.corners</c>), as <c>docs/unite/tools/unite_eval.py</c> applies them.
+/// (<c>training-envelope.json</c> <c>eval.corners</c>), as <c>unite/tools/unite_eval.py</c> applies them.
 /// The worker side is <c>wwwroot/js/unite/unite-sim.js</c> <c>setConditions</c>; the field names match it.
 /// </summary>
 public sealed record UniteConditions

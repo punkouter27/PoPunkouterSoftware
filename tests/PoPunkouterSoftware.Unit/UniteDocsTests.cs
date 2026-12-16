@@ -3,13 +3,13 @@ using System.Text.RegularExpressions;
 namespace PoPunkouterSoftware.Unit;
 
 /// <summary>
-/// The UNITE docs describe what exists. Runs on the real docs/unite tree: a doc that links a file that is gone, names
+/// The UNITE docs describe what exists. Runs on the real unite tree: a doc that links a file that is gone, names
 /// a tool that was removed, or states a contract version other than the one in tools/pocontract_lib.py fails here.
 /// CHANGELOG.md is history (its entries name what existed on their date), so only its newest heading is checked.
 /// </summary>
 public sealed partial class UniteDocsTests
 {
-    private static readonly string Unite = RepoPaths.At("docs", "unite");
+    private static readonly string Unite = RepoPaths.At("unite");
 
     private static IEnumerable<string> Docs() =>
         Directory.EnumerateFiles(Unite, "*.md", SearchOption.AllDirectories)
@@ -82,6 +82,6 @@ public sealed partial class UniteDocsTests
     [GeneratedRegex(@"\]\(([^)\s]+)\)")]
     private static partial Regex MarkdownLink();
 
-    [GeneratedRegex(@"(?<![\w/.\-])(?:docs/unite/)?tools/([a-z_0-9]+\.py)")]
+    [GeneratedRegex(@"(?<![\w/.\-])(?:unite/)?tools/([a-z_0-9]+\.py)")]
     private static partial Regex ToolName();
 }

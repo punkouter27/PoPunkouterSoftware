@@ -28,8 +28,8 @@ try {
         # As deploy.yml: the tools project's own env. torch has no win_arm64 wheel, so ARM64 Windows uses x64 Python.
         'unite tools'  = {
             $py = if ($IsWindows -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { @('--python', 'cpython-3.12-windows-x86_64-none') } else { @() }
-            uv run --project docs/unite/tools @py python docs/unite/tools/test_task_plugins.py
-            if ($LASTEXITCODE -eq 0) { uv run --project docs/unite/tools @py python docs/unite/tools/test_deploy_guard.py }
+            uv run --project unite/tools @py python unite/tools/test_task_plugins.py
+            if ($LASTEXITCODE -eq 0) { uv run --project unite/tools @py python unite/tools/test_deploy_guard.py }
         }
         'format'       = { dotnet format PoPunkouterSoftware.slnx --verify-no-changes }
         'build'        = { dotnet build PoPunkouterSoftware.slnx -c Release }

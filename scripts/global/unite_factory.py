@@ -9,7 +9,7 @@ spend inside the charter's budget, and asks the owner for what only a person can
 
 The charter is scripts/global/unite_factory.json (owner-edited). A cycle:
   1. reads the Google Cloud bucket (scripts/gcp/cloud_jobs.json defaults): which runs train now, which finished;
-  2. pulls each newly finished UNITE run into docs/unite/cloud_runs/ and runs PoRobotTrain's acceptance on its brain
+  2. pulls each newly finished UNITE run into unite/cloud_runs/ and runs PoRobotTrain's acceptance on its brain
      (Scripts/accept_brain.ps1: the twin, then every bring-up stage through the robot's own loop and safety guard on the
      calibrated twin) and records the verdict next to the 10-condition cloud eval;
   3. adds up what the runs cost (SUMMARY seconds x the charter's hourly rate) against the day and month caps;
@@ -23,7 +23,7 @@ The charter is scripts/global/unite_factory.json (owner-edited). A cycle:
      has room, starts the first queued work item: the owner's order (priorities.json, from the site) first, then the
      score; site behaviours that do not pass yet, the charter's proposals, its audience creatures (built from code
      first). Recipes: the R1's guarded stand/walk recipes, adjusted after a failed attempt; small creatures from
-     scratch. Each finished run's checkpoint becomes the next attempt's warm start (docs/unite/factory_seeds/).
+     scratch. Each finished run's checkpoint becomes the next attempt's warm start (unite/factory_seeds/).
 It never touches the real robot. Python standard library only; the cloud through scripts/gcp/gcp_queue.py's
 gcloud helpers.
 """
@@ -47,7 +47,7 @@ REPO = HERE.parents[1]  # PoPunkouterSoftware
 WORKSPACE = REPO.parent  # the sibling Po repos
 CHARTER = HERE / "unite_factory.json"
 STATE_DIR = HERE / ".local" / "unite_factory"
-CLOUD_RUNS = REPO / "docs" / "unite" / "cloud_runs"
+CLOUD_RUNS = REPO / "unite" / "cloud_runs"
 TASK_NAME = "PoPunkouterSoftware UNITE factory"
 RUN_ID = re.compile(r"^(?P<job>.+)_(?P<stamp>\d{8}_\d{6})$")
 REQUEST_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -266,7 +266,7 @@ class Cloud:
         return None
 
     def pull(self, run_id: str):
-        job = {"source": "PoPunkouterSoftware", "artifacts": ["docs/unite/cloud_runs"]}
+        job = {"source": "PoPunkouterSoftware", "artifacts": ["unite/cloud_runs"]}
         Q.pull_run(self.s, job, run_id, into_repo=True)
 
 
@@ -361,7 +361,7 @@ def watch_training(
             state.event("launched", f"{t.get('skill') or run_id} started on Google Cloud ({who})",
                         beh_id, run_id)  # fmt: skip
         it, iters, line = None, t.get("iters"), None
-        logs = [u for u in cloud.ls(cloud.uri(run_id, f"docs/unite/cloud_runs/{run_id}/*.log"))]
+        logs = [u for u in cloud.ls(cloud.uri(run_id, f"unite/cloud_runs/{run_id}/*.log"))]
         if logs:
             it, n, line = last_iter_line(cloud.cat(logs[0]))
             iters = n or iters
@@ -569,7 +569,7 @@ def requests(state: State, charter: dict) -> list:
     return out
 
 
-def proposals(charter: dict, behaviours: dict, creatures: Path = REPO / "docs" / "unite" / "creatures") -> list:
+def proposals(charter: dict, behaviours: dict, creatures: Path = REPO / "unite" / "creatures") -> list:
     """The charter's skill proposals plus its audience members (built = the creature folder exists), best first."""
     r1 = charter["creature"]
     out = [{**p, "status": "added" if behaviour_key(r1, p["skill"]) in behaviours else "suggested"}
@@ -589,11 +589,11 @@ CONTROLS = STATE_DIR / "controls.json"  # pause and answers, written by the same
 CHARACTERS = STATE_DIR / "characters.json"  # models added on UNITE Home for the factory to train
 MODEL_ID = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 WORK_ID = re.compile(r"^[a-z]+:[a-z0-9_-]{1,64}$")
-CATALOG = REPO / "docs" / "unite" / "skills" / "catalog.json"
-CREATURES = REPO / "docs" / "unite" / "creatures"
-GENERATED = REPO / "docs" / "unite" / "skills" / "generated"
-SEEDS = REPO / "docs" / "unite" / "factory_seeds"  # gitignored: the warm start each factory run ships with
-GUARD_SEEDS = REPO / "docs" / "unite" / "guard_seeds"
+CATALOG = REPO / "unite" / "skills" / "catalog.json"
+CREATURES = REPO / "unite" / "creatures"
+GENERATED = REPO / "unite" / "skills" / "generated"
+SEEDS = REPO / "unite" / "factory_seeds"  # gitignored: the warm start each factory run ships with
+GUARD_SEEDS = REPO / "unite" / "guard_seeds"
 
 
 def owner_controls(path: Path = CONTROLS) -> dict:
@@ -637,7 +637,7 @@ def generated_skills(behaviours: dict | None) -> set[str]:
 
 
 def fetch_skill_files(behaviour_id: str | None) -> str | None:
-    """Write a behaviour's AI-generated plug-in and its trainer spec under docs/unite/skills/generated/ (packed into
+    """Write a behaviour's AI-generated plug-in and its trainer spec under unite/skills/generated/ (packed into
     the cloud job; gitignored, the site keeps the original) and return the spec path as the trainer sees it."""
     url = site_runs.site_url()
     if not url or not behaviour_id:
@@ -683,7 +683,7 @@ def priority_aliases(item: dict, every_skills: frozenset = frozenset()) -> list[
     return aliases
 
 
-APP_SCAN = REPO / "docs" / "unite" / "apps" / "app_scan.json"  # the site's read of each app's GitHub repo
+APP_SCAN = REPO / "unite" / "apps" / "app_scan.json"  # the site's read of each app's GitHub repo
 AUDIENCE_WORDS = ("worm", "spider", "cabinet", "lamp", "chair")
 
 
@@ -713,11 +713,16 @@ def app_scan_ranking(path: Path = APP_SCAN) -> dict:
                          "why": f"app scan: needed by {len(users)}/{n} apps ({', '.join(users)})"}  # fmt: skip
     creatures = {}
     for word in AUDIENCE_WORDS:
-        hits = [a["repo"] for a in apps
-                if any(word in f"{c.get('title', '')} {c.get('why', '')}".lower() for c in a.get("creatures") or [])]  # fmt: skip
+        hits = [
+            a["repo"]
+            for a in apps
+            if any(word in f"{c.get('title', '')} {c.get('why', '')}".lower() for c in a.get("creatures") or [])
+        ]
         if hits:
-            creatures[word] = {"score": round(5 * len(hits) / n, 2),
-                               "why": f"app scan: a creature idea in {len(hits)}/{n} apps ({', '.join(hits)})"}  # fmt: skip
+            creatures[word] = {
+                "score": round(5 * len(hits) / n, 2),
+                "why": f"app scan: a creature idea in {len(hits)}/{n} apps ({', '.join(hits)})",
+            }
     return {"skills": skills, "creatures": creatures, "apps": n, "scanned_at": data.get("scannedAt")}
 
 
@@ -871,7 +876,8 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
         for creature in sorted(bodies):
             it = have.get(behaviour_key(creature, skill))
             if it is not None:
-                it["score"], it["importance"] = max(it["score"], float(ev["score"])), int(round(max(it["score"], ev["score"])))
+                best = max(it["score"], float(ev["score"]))
+                it["score"], it["importance"] = best, int(round(best))
             elif not skill_has_promoted(state, behaviours, creature, skill):
                 name = "the R1" if creature == r1 else creature.replace("_", " ")
                 add(f"every:{creature}-{skill}"[:70], "every", f"{name.capitalize()}: {ev.get('title', skill)}",
@@ -959,7 +965,7 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         seed = seed_dir / "latest.pt"
     chosen_seed = seed if seed.is_file() else None
     if chosen_seed is not None:
-        flags += ["--resume-from", "../" + str(chosen_seed.relative_to(REPO / "docs" / "unite")).replace("\\", "/")]
+        flags += ["--resume-from", "../" + str(chosen_seed.relative_to(REPO / "unite")).replace("\\", "/")]
         notes.append(f"warm start from {chosen_seed.parent.name}")
     return {"flags": flags, "hours": hours, "notes": notes, "creature": creature, "skill": skill, "seed": chosen_seed}
 
@@ -977,18 +983,18 @@ def job_excludes(
     if creatures_dir.is_dir():
         for p in sorted(creatures_dir.iterdir()):
             if p.is_dir() and p.name != target_creature:
-                excludes.append(f"{source}/docs/unite/creatures/{p.name}")
+                excludes.append(f"{source}/unite/creatures/{p.name}")
     seed: Path | None = plan.get("seed")
     for label, folder in (("guard_seeds", guard_seeds), ("factory_seeds", factory_seeds)):
         if not folder.is_dir():
             continue
         if seed is None or folder.resolve() not in seed.resolve().parents:
-            excludes.append(f"{source}/docs/unite/{label}")
+            excludes.append(f"{source}/unite/{label}")
         else:
             keep = seed.parent.name
             for p in sorted(folder.iterdir()):
                 if p.name != keep:
-                    excludes.append(f"{source}/docs/unite/{label}/{p.name}")
+                    excludes.append(f"{source}/unite/{label}/{p.name}")
     return excludes
 
 
@@ -1009,7 +1015,7 @@ def build_audience(member: dict, state: State) -> bool:
     """Make an audience creature from code (local, free) with the trainer's own tool."""
     if (CREATURES / member["id"]).is_dir():
         return True
-    tools = REPO / "docs" / "unite" / "tools"
+    tools = REPO / "unite" / "tools"
     py = tools / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     p = subprocess.run([str(py), "unite_primitive.py", member["preset"], "--id", member["id"], *member.get("args", []),
                         "--json"], cwd=tools, capture_output=True, text=True, timeout=1800)  # fmt: skip
@@ -1143,7 +1149,7 @@ def scout(state: State, charter: dict) -> list:
     last = parse_iso(cache.get("at"))
     if last and now_utc() - last < dt.timedelta(days=float(sc.get("every_days", 7))):
         return cache.get("models", [])
-    known = {p.name for p in (REPO / "docs" / "unite" / "creatures").iterdir() if p.is_dir()}
+    known = {p.name for p in (REPO / "unite" / "creatures").iterdir() if p.is_dir()}
     words = [w.lower() for w in sc.get("keywords", [])]
     models = []
     for src in sc.get("sources", []):

@@ -251,11 +251,11 @@ class WorkListAndRecipes(unittest.TestCase):
                 root / "guard_seeds",
                 root / "factory_seeds",
             )
-            self.assertIn("PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5", ex)
-            self.assertNotIn("PoPunkouterSoftware/docs/unite/creatures/grandma", ex)
-            self.assertIn("PoPunkouterSoftware/docs/unite/guard_seeds", ex)
-            self.assertIn("PoPunkouterSoftware/docs/unite/factory_seeds/other__walk", ex)
-            self.assertNotIn("PoPunkouterSoftware/docs/unite/factory_seeds/grandma__stand", ex)
+            self.assertIn("PoPunkouterSoftware/unite/creatures/unitree_r1_a5", ex)
+            self.assertNotIn("PoPunkouterSoftware/unite/creatures/grandma", ex)
+            self.assertIn("PoPunkouterSoftware/unite/guard_seeds", ex)
+            self.assertIn("PoPunkouterSoftware/unite/factory_seeds/other__walk", ex)
+            self.assertNotIn("PoPunkouterSoftware/unite/factory_seeds/grandma__stand", ex)
 
 
 if __name__ == "__main__":

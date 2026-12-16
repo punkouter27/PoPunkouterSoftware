@@ -24,7 +24,7 @@
             VM, cents), publishes the test brain to the shared brain store and removes it again, and keeps page loads to 3
             (AGENTS.md: live checks are light). It needs a saved Microsoft sign-in (-Login, valid ~8 h after last use), the
             deployed site on the current UNITE version, and 'az login' (Storage Blob Data Contributor on stpobrains) for
-            the one cleanup the site cannot do itself: removing the published brain with docs/unite/tools/brains.py remove.
+            the one cleanup the site cannot do itself: removing the published brain with unite/tools/brains.py remove.
 
 .PARAMETER Login
     Open a browser on the Azure site, sign in, then close the browser: the sign-in is saved for -Azure.

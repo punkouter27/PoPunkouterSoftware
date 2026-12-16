@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-TOOLS = REPO / "docs" / "unite" / "tools"
+TOOLS = REPO / "unite" / "tools"
 SCRIPTS_GLOBAL = REPO / "scripts" / "global"
 for p in (str(TOOLS), str(SCRIPTS_GLOBAL)):
     if p not in sys.path:

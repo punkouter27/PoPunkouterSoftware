@@ -67,8 +67,8 @@
     <!-- The creature prefabs the live player loads (/api/global/unite/creatures/{id}/{path}). Exclude non-served
          import sources, offline test goldens, and R1 visual-only STLs (21.7 MB; Three.js renders skin.glb and WASM strips visual meshes). -->
     <!-- The envelope next to the creatures: U6 reads its envelope_version (CandidateEvaluator.ReadEnvelopeVersion). -->
-    <Content Include="..\..\docs\unite\training-envelope.json" Link="App_Data\unite\training-envelope.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\docs\unite\creatures\**\*" Exclude="..\..\docs\unite\creatures\**\*.npz;..\..\docs\unite\creatures\**\*.md;..\..\docs\unite\creatures\**\role_map.json;..\..\docs\unite\creatures\**\hardware.json;..\..\docs\unite\creatures\**\import\**;..\..\docs\unite\creatures\unitree_r1_a5\meshes\**" Link="App_Data\unite\creatures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\unite\training-envelope.json" Link="App_Data\unite\training-envelope.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\unite\creatures\**\*" Exclude="..\..\unite\creatures\**\*.npz;..\..\unite\creatures\**\*.md;..\..\unite\creatures\**\role_map.json;..\..\unite\creatures\**\hardware.json;..\..\unite\creatures\**\import\**;..\..\unite\creatures\unitree_r1_a5\meshes\**" Link="App_Data\unite\creatures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

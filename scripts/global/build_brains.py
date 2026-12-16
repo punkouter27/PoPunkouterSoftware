@@ -1,7 +1,7 @@
 """The `brains` crawler step: the UNITE brain store and the R1 skills backlog, as App_Data/global/brains.json.
 
 Reads (never writes):
-  docs/unite/brains.json                     the brain store index (R44, written by docs/unite/tools/brains.py)
+  unite/brains.json                     the brain store index (R44, written by unite/tools/brains.py)
   App_Data/global/config/unite_skills.json   the hand-edited skills backlog and the run folders to scan
   <workspace>/<run_globs>                    UNITE sidecars on this PC (tier, portable, 10-corner eval)
   App_Data/global/config/train_jobs.json, scripts/gcp/cloud_jobs.json   to check the skills' job ids
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import station_common as sc
 
-INDEX = sc.REPO / "docs" / "unite" / "brains.json"
+INDEX = sc.REPO / "unite" / "brains.json"
 SKILLS = sc.CONFIG / "unite_skills.json"
 TRAIN_JOBS = sc.CONFIG / "train_jobs.json"
 CLOUD_JOBS = sc.REPO / "scripts" / "gcp" / "cloud_jobs.json"

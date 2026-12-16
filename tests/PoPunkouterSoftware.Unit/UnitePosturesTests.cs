@@ -3,13 +3,13 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Unit;
 
-/// <summary>UnitePostures copies the skill-to-posture map of docs/unite/postures.json; this fails when the two drift.</summary>
+/// <summary>UnitePostures copies the skill-to-posture map of unite/postures.json; this fails when the two drift.</summary>
 public sealed class UnitePosturesTests
 {
     [Fact]
     public void Of_MatchesPosturesJson_AndDefaultsToFreeStanding()
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(RepoPaths.At("docs", "unite", "postures.json")));
+        using var doc = JsonDocument.Parse(File.ReadAllText(RepoPaths.At("unite", "postures.json")));
         var drift = doc.RootElement.GetProperty("skills").EnumerateObject()
             .Select(s => (Skill: s.Name, Json: s.Value.GetProperty("posture").GetString(), Code: UnitePostures.Of(s.Name)))
             .Where(x => x.Json != x.Code)

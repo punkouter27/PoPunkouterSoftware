@@ -1,0 +1,146 @@
+"""The skill catalog (skills/catalog.json) and every reward plug-in it names (skills/README.md).
+
+    python unite/tools/test_task_plugins.py
+
+The catalog checks need only the standard library and numpy; the plug-in run checks need mujoco
+(the robottrain env, or `uv run --project unite/tools`) and are skipped without it.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import math
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import unite_eval as E  # noqa: E402
+
+# Body types a skill may name: the creature kinds the contract schema allows.
+_SCHEMA = json.loads((E.L.UNITE / "pocontract.schema.json").read_text(encoding="utf-8"))
+KINDS = set(_SCHEMA["properties"]["kind"]["enum"])
+ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
+HAS_MUJOCO = importlib.util.find_spec("mujoco") is not None
+
+
+def creatures_of(kind: str) -> list[str]:
+    out = []
+    for p in sorted((E.L.UNITE / "creatures").glob("*/contract.json")):
+        if json.loads(p.read_text(encoding="utf-8")).get("kind") == kind:
+            out.append(p.parent.name)
+    return out
+
+
+class CatalogTests(unittest.TestCase):
+    def test_entries_are_well_formed(self):
+        skills = E.skill_catalog()
+        self.assertTrue(skills)
+        ids = [s["id"] for s in skills]
+        self.assertEqual(len(ids), len(set(ids)), "duplicate skill ids")
+        for s in skills:
+            self.assertRegex(s["id"], ID)
+            self.assertTrue(s.get("label"), s["id"])
+            self.assertTrue(s.get("body_types"), s["id"])
+            self.assertLessEqual(set(s["body_types"]), KINDS, s["id"])
+            self.assertTrue(s.get("words"), s["id"])
+
+    def test_every_skill_is_one_the_trainer_runs(self):
+        for s in E.skill_catalog():
+            self.assertIn(s["id"], E.SKILL_TASKS, f"{s['id']}: in the catalog but not a trainer skill")
+
+    def test_every_plugin_file_exists(self):
+        for s in E.skill_catalog():
+            if s.get("reward"):
+                spec = E.plugin_reward_spec(s["id"])
+                self.assertTrue(Path(spec.rsplit(":", 1)[0]).is_file(), spec)
+
+    def test_builtin_skill_has_no_plugin(self):
+        self.assertIsNone(E.plugin_reward_spec("stand"))
+
+
+class PluginLoadTests(unittest.TestCase):
+    def test_file_spec_loads_a_function(self):
+        import unite_train as UT
+
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "demo_task.py"
+            f.write_text("def reward(env):\n    return {'demo': 1.0}\n", encoding="utf-8")
+            fn = UT._load_task_reward(f"{f.as_posix()}:reward")
+            self.assertEqual(fn(None), {"demo": 1.0})
+
+    def test_validator_rejects_unsafe_code_and_accepts_safe_code(self):
+        import unite_train as UT
+        import validate_skill_plugin as VSP
+
+        good = "import math\nimport numpy as np\n\ndef reward(env):\n    return {'up': math.exp(-0.1)}\n"
+        self.assertEqual(VSP.validate_source(good), [])
+
+        for bad in (
+            "import os\ndef reward(env):\n    return {'x': 1.0}\n",
+            "def reward(env):\n    return {'x': eval('1')}\n",
+            "def reward(env):\n    return {'x': env.__class__}\n",
+            "def other(env):\n    return {'x': 1.0}\n",
+        ):
+            self.assertTrue(VSP.validate_source(bad), f"expected validation error for: {bad!r}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_file = Path(tmp) / "bad_task.py"
+            bad_file.write_text("import os\ndef reward(env):\n    return {'x': 1.0}\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                UT._load_task_reward(f"{bad_file.as_posix()}:reward")
+
+    def test_register_skill_spec_registers_task_and_reward(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            py = Path(tmp) / "dyn_hop.py"
+            py.write_text("def reward(env):\n    return {'hop': 0.5}\n", encoding="utf-8")
+            spec = Path(tmp) / "dyn_hop.json"
+            spec.write_text(
+                json.dumps({
+                    "id": "dyn_hop_test",
+                    "label": "hop on the spot",
+                    "base": "stand",
+                    "command": {"vx": [0.0, 0.2], "still_prob": 0.5},
+                    "reward": "dyn_hop.py:reward",
+                }),
+                encoding="utf-8",
+            )
+            try:
+                task = E.register_skill_spec(spec)
+                self.assertEqual(task["base"], "stand")
+                self.assertEqual(task["vx"], [0.0, 0.2])
+                self.assertEqual(E.plugin_reward_spec("dyn_hop_test"), f"{py.resolve().as_posix()}:reward")
+            finally:
+                E.SKILL_TASKS.pop("dyn_hop_test", None)
+                E._DYNAMIC_SPECS.pop("dyn_hop_test", None)
+
+
+@unittest.skipUnless(HAS_MUJOCO, "mujoco not installed (use the robottrain env or uv run --project unite/tools)")
+class PluginRunTests(unittest.TestCase):
+    def test_each_plugin_returns_finite_terms_on_its_models(self):
+        import numpy as np
+        import unite_train as UT
+
+        for s in E.skill_catalog():
+            if not s.get("reward"):
+                continue
+            fn = UT._load_task_reward(E.plugin_reward_spec(s["id"]))
+            for kind in s["body_types"]:
+                for creature in creatures_of(kind)[:1]:
+                    with self.subTest(skill=s["id"], creature=creature):
+                        env = UT.RealEarthEnv(creature, s["id"], seed=0, task_reward_fn=fn)
+                        env.reset()
+                        for _ in range(20):
+                            _, r, term, trunc, info = env.step(np.zeros(28, dtype=np.float32))
+                            self.assertTrue(math.isfinite(r))
+                            extra = {k: v for k, v in info["terms"].items() if k.startswith("task_")}
+                            self.assertTrue(all(math.isfinite(v) for v in extra.values()))
+                            if term or trunc:
+                                env.reset()
+
+
+if __name__ == "__main__":
+    unittest.main()

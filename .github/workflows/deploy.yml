@@ -1,15 +1,14 @@
 name: Build & Deploy
 
-# The only workflow: lint and test, build (Release, warnings are errors), publish, deploy to App Service, then confirm
-# /health/live serves this commit (X-Commit). A red step stops the deploy; the live site keeps its last good build.
-# E2E tiers and Bicep run locally (scripts/verify.ps1). Actions are pinned to commit SHAs (tag in the comment).
-# Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (OIDC), AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP.
+# Single workflow: lint, test, build (Release, warnings as errors), publish, then push GHCR & deploy to Azure,
+# confirming /health/live serves this commit (X-Commit). E2E tiers and Bicep run locally (scripts/verify.ps1).
+# Actions are pinned to commit SHAs. Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
+# AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP.
 
 on:
   push:
     branches: [master]
-    # Not served or built: docs, prompts, the static privacy pages and review screenshots.
-    paths-ignore: ['**/*.md', 'docs/global-standards/**', 'docs/unite/prompts/**', 'docs/privacy/**', 'docs/assets/**', 'docs/index.html', 'docs/style.css', 'docs/.nojekyll', 'SCREENSHOTS/**']
+    paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
@@ -22,94 +21,70 @@ env:
 
 jobs:
   deploy:
-    name: Build & deploy
+    name: Verify & deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 35
     permissions:
       contents: read
       id-token: write   # azure/login OIDC
-      packages: write   # push the UNITE tools service image to GHCR
+      packages: write   # push UNITE tools image to GHCR
     environment:
       name: production
       url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
     env:
       BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+      TOOLS_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
         with:
           fetch-depth: 1
 
-      # Cheap checks first: a lint or Python failure stops the run before the .NET restore.
-      - name: Lint Python (ruff)
-        run: pipx run ruff==0.17.6 check .
-
-      # Standard library only. The gcp checks that need the sibling Po repos on disk skip themselves here.
-      - name: Python & audit tests
+      # 1. Fast static & Python checks first.
+      - name: Python lint, tests & prune gate
         run: |
+          pipx run ruff==0.17.6 check .
           for d in global gcp audit unite-tools-service; do python3 -m unittest discover -s "scripts/$d" -p "test_*.py"; done
           python3 scripts/audit/prune_audit.py --check
 
-      - name: Audit JS dependencies (unite-live)
-        working-directory: scripts/unite-live
-        run: npm audit --omit=dev --audit-level=high
-
-      # One diff of the whole push (github.event.before..HEAD) decides the two optional parts:
-      # unite = the UNITE tool checks, tools = the UNITE tools service image. Not a push, or no usable
-      # previous commit: run both.
-      - name: What changed
+      # 2. Detect optional UNITE / container scopes from the push diff.
+      - name: Detect changed scopes
         id: changed
         env:
           BEFORE: ${{ github.event.before }}
         run: |
           if [ "${{ github.event_name }}" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
              || ! git fetch --quiet --depth=1 origin "$BEFORE"; then
-            { echo "unite=true"; echo "tools=true"; } >> "$GITHUB_OUTPUT"
+            printf 'unite=true\ntools=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BEFORE" HEAD)
-          touched() { if echo "$files" | grep -Eq "$1"; then echo true; else echo false; fi; }
-          echo "unite=$(touched '^(docs/unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)')" >> "$GITHUB_OUTPUT"
-          echo "tools=$(touched '^(docs/unite/|scripts/global/|scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/)')" >> "$GITHUB_OUTPUT"
+          has() { echo "$files" | grep -Eq "$1" && echo true || echo false; }
+          printf 'unite=%s\n' "$(has '^(unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)')" >> "$GITHUB_OUTPUT"
+          printf 'tools=%s\n' "$(has '^(unite/|scripts/global/|scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/)')" >> "$GITHUB_OUTPUT"
 
-      - name: Build & push the UNITE tools service image (GHCR)
-        if: steps.changed.outputs.tools == 'true'
-        env:
-          IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker build -f scripts/unite-tools-service/Dockerfile -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
-          docker run --rm -e UNITE_TOOLS_KEY=ci "$IMAGE:$GITHUB_SHA" python -c "import mujoco, torch, onnxruntime, azure.storage.blob; print('image ok', mujoco.__version__)"
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
-
+      # 3. Optional UNITE JS audit + skill/deploy-guard checks.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         if: steps.changed.outputs.unite == 'true'
         with:
-          path: ~/.cache/uv
-          key: uv-${{ runner.os }}-${{ hashFiles('docs/unite/tools/pyproject.toml', 'docs/unite/tools/uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
+          path: |
+            ~/.cache/uv
+            scripts/unite-live/node_modules
+          key: unite-${{ runner.os }}-${{ hashFiles('unite/tools/pyproject.toml', 'unite/tools/uv.lock', 'scripts/unite-live/package-lock.json') }}
+          restore-keys: unite-${{ runner.os }}-
 
-      - name: Cache unite-live node_modules
-        id: npm-cache
-        if: steps.changed.outputs.unite == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
-        with:
-          path: scripts/unite-live/node_modules
-          key: npm-unite-live-${{ runner.os }}-${{ hashFiles('scripts/unite-live/package-lock.json') }}
-
-      - name: UNITE tool checks (skill plug-ins)
+      - name: UNITE tool & JS checks
         if: steps.changed.outputs.unite == 'true'
         env:
           MUJOCO_GL: osmesa
         run: |
+          npm --prefix scripts/unite-live audit --omit=dev --audit-level=high
+          [ -d scripts/unite-live/node_modules ] || npm ci --prefix scripts/unite-live --no-audit --no-fund
           dpkg -s libosmesa6 >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libosmesa6; }
-          if [ "${{ steps.npm-cache.outputs.cache-hit }}" != "true" ]; then
-            npm ci --prefix scripts/unite-live --no-audit --no-fund
-          fi
           command -v uv >/dev/null 2>&1 || pipx install uv
-          uv run --project docs/unite/tools python docs/unite/tools/test_task_plugins.py
-          uv run --project docs/unite/tools python docs/unite/tools/test_deploy_guard.py
+          uv run --project unite/tools python unite/tools/test_task_plugins.py
+          uv run --project unite/tools python unite/tools/test_deploy_guard.py
 
+      # 4. .NET format, Release build, conventions, tests, publish & WASM payload budget.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
         with:
           global-json-file: global.json
@@ -120,34 +95,32 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
-      - name: Restore
-        run: dotnet restore *.slnx
-
-      - name: Check formatting
-        run: dotnet format *.slnx --verify-no-changes --no-restore
-
-      - name: Build
-        run: dotnet build *.slnx -c Release --no-restore
-
-      # AGENTS.md under 300 words (no CLAUDE.md); tests within Python 100 / Unit 100 / Integration 50 / E2E API 25 / E2E UI 25.
-      - name: Conventions
+      - name: Format, build, test & publish (.NET)
         shell: pwsh
-        run: ./scripts/check-conventions.ps1
+        run: |
+          dotnet restore PoPunkouterSoftware.slnx
+          dotnet format PoPunkouterSoftware.slnx --verify-no-changes --no-restore
+          dotnet build PoPunkouterSoftware.slnx -c Release --no-restore
+          ./scripts/check-conventions.ps1
+          dotnet test tests/PoPunkouterSoftware.Unit -c Release --no-build
+          dotnet test tests/PoPunkouterSoftware.Integration -c Release --no-build
+          dotnet publish src/PoPunkouterSoftware.Api -c Release --no-build -o publish
 
-      - name: Unit tests
-        run: dotnet test tests/*.Unit/*.csproj -c Release --no-build
-
-      - name: Integration tests
-        run: dotnet test tests/*.Integration/*.csproj -c Release --no-build
-
-      - name: Publish
-        run: dotnet publish src/*.Api/*.csproj -c Release --no-build -o publish
-
-      - name: Enforce WASM _framework payload budget (<= 35 MB)
+      - name: Enforce WASM _framework budget (<= 35 MB)
         run: |
           fw_mb=$(du -sm publish/wwwroot/_framework | awk '{print $1}')
           echo "publish/wwwroot/_framework: ${fw_mb} MB (budget 35 MB)"
-          [ "$fw_mb" -le 35 ] || { echo "::error::_framework exceeded 35 MB budget (${fw_mb} MB)"; exit 1; }
+          [ "$fw_mb" -le 35 ] || { echo "::error::_framework exceeded 35 MB (${fw_mb} MB)"; exit 1; }
+
+      # 5. All tests passed — build & push UNITE tools image (if touched), then deploy to Azure.
+      - name: Build & push UNITE tools image (GHCR)
+        if: steps.changed.outputs.tools == 'true'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -f scripts/unite-tools-service/Dockerfile -t "$TOOLS_IMAGE:$GITHUB_SHA" -t "$TOOLS_IMAGE:latest" .
+          docker run --rm -e UNITE_TOOLS_KEY=ci "$TOOLS_IMAGE:$GITHUB_SHA" python -c "import mujoco, torch, onnxruntime, azure.storage.blob; print('image ok', mujoco.__version__)"
+          docker push "$TOOLS_IMAGE:$GITHUB_SHA"
+          docker push "$TOOLS_IMAGE:latest"
 
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3
         with:
@@ -161,24 +134,20 @@ jobs:
           resource-group-name: ${{ vars.AZURE_RESOURCE_GROUP }}
           package: publish
 
-      # Created by infra/main.bicep; skipped until it exists. Needs the CI identity's Contributor on the one app
-      # (scripts/ensure-azure-access.ps1).
-      - name: Roll the UNITE tools service to this image
+      - name: Roll UNITE tools container app
         if: steps.changed.outputs.tools == 'true'
         run: |
           if az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --query name -o tsv >/dev/null 2>&1; then
-            az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools \
-              --image "ghcr.io/punkouter27/popunkoutersoftware-unite-tools:$GITHUB_SHA" -o none
-            echo "ca-unite-tools now runs $GITHUB_SHA"
+            az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none
           else
             echo "::warning::ca-unite-tools does not exist yet: deploy infra/main.bicep"
           fi
 
-      - name: Confirm this commit is live (/health/live X-Commit)
+      - name: Confirm live commit (/health/live X-Commit)
         run: |
-          for attempt in $(seq 1 40); do
-            commit=$(curl -s -D - -o /dev/null --max-time 20 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
+          for attempt in $(seq 1 30); do
+            commit=$(curl -sI --max-time 20 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
             [ "$commit" = "$GITHUB_SHA" ] && { echo "Live on $GITHUB_SHA (attempt $attempt)"; exit 0; }
             sleep 10
           done
-          echo "::error::/health/live serves ${commit:-no X-Commit header}, not $GITHUB_SHA"; exit 1
+          echo "::error::/health/live serves ${commit:-none}, not $GITHUB_SHA"; exit 1

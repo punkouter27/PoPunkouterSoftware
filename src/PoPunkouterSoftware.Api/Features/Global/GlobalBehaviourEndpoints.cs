@@ -442,13 +442,13 @@ internal static partial class GlobalBehaviourEndpoints
 
     /// <summary>
     /// Refuses launching a Google Cloud VM when a newly imported/edited creature has uncommitted local changes in
-    /// <c>docs/unite/creatures/&lt;id&gt;/</c> (cloud VMs clone git and would fail without those files).
+    /// <c>unite/creatures/&lt;id&gt;/</c> (cloud VMs clone git and would fail without those files).
     /// </summary>
     private static string? UncommittedCreatureProblem(string repoRoot, string creature)
     {
         if (!BehaviourIds.IsValid(creature))
             return null;
-        var relPath = $"docs/unite/creatures/{creature}";
+        var relPath = $"unite/creatures/{creature}";
         if (!Directory.Exists(UnitePaths.CreatureDir(repoRoot, creature)))
             return null;
         try

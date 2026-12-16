@@ -12,7 +12,7 @@
   "physics_sha256": "7072afd507e5c21da2ac81a72a2bf7fba5bd8f3b9130ae23f14c0c9b58df9c4a",
   "policy_sha256": "b0b0e4172975fe5f56c40ef63a2f20d29eecf815e6f2263e995394c01c316b7c",
   "mujoco": "4.0.0",
-  "contract_path": "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/unitree_r1_a5/contract.json",
   "status": "conforming",
   "training_card": "policy.training.json",
   "training_card_sha256": "e1d545c33cf3517548d9be67d4800978ceea772319f80f66c8e282bf445cef2e",

@@ -10,7 +10,7 @@ namespace PoPunkouterSoftware.Api;
 /// <summary>
 /// Generates, compiles, and previews non-skinned programmatic UNITE creatures and objects (worms, spiders, chairs,
 /// cabinets, props, custom mechanisms) from plain-English descriptions using Azure AI Foundry (<see cref="AiTriageService"/>)
-/// and verifies every draft in real MuJoCo 4.1.0 via <c>docs/unite/tools/unite_primitive.py --preview-mjcf</c>.
+/// and verifies every draft in real MuJoCo 4.1.0 via <c>unite/tools/unite_primitive.py --preview-mjcf</c>.
 /// Failures trigger one automatic repair attempt with the exact MuJoCo error.
 /// </summary>
 public sealed partial class ModelPrimitiveGenerator(
@@ -33,7 +33,7 @@ public sealed partial class ModelPrimitiveGenerator(
     public string? PreviewUnavailable =>
         IsLocal
             ? !File.Exists(Path.Combine(UnitePaths.ToolsDir(local.RepoRoot!), "unite_primitive.py"))
-                ? "The UNITE primitive generator (docs/unite/tools/unite_primitive.py) is missing from this repo checkout."
+                ? "The UNITE primitive generator (unite/tools/unite_primitive.py) is missing from this repo checkout."
                 : null
             : tools.IsConfigured
                 ? null

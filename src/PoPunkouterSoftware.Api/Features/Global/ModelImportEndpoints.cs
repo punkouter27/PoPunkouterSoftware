@@ -115,7 +115,7 @@ internal static class ModelImportEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Save a previewed/approved programmatic MJCF model (docs/unite/creatures/<id> on the PC, the blob store on Azure) and run all UNITE checks.
+        // Save a previewed/approved programmatic MJCF model (unite/creatures/<id> on the PC, the blob store on Azure) and run all UNITE checks.
         models.MapPost("/custom", async (ModelCustomCreateRequest request, IValidator<ModelCustomCreateRequest> validator,
                 ModelImporter importer, CancellationToken ct) =>
             {

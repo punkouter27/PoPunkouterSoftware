@@ -33,7 +33,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     public IReadOnlyList<BrainExportTargets.Target> Targets => BrainExportTargets.Discover(WorkspaceRoot);
 
     /// <summary>
-    /// The shared brain store index: the live <c>docs/unite/brains.json</c> when the repo is here (Mark Complete just
+    /// The shared brain store index: the live <c>unite/brains.json</c> when the repo is here (Mark Complete just
     /// changed it), else the crawl's snapshot.
     /// </summary>
     public IReadOnlyList<BrainStoreIndex.Entry> ReadIndex()
@@ -225,7 +225,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                 && File.Exists(Path.Combine(tools, "..", "creatures", brain.Creature, "skin.glb")))
             {
                 log.AppendLine(inv, $"Hint: to import {brain.Creature}'s skin.glb as SK_{brain.Creature}_Proxy in UE5 Editor, run:");
-                log.AppendLine(inv, $"  UnrealEditor-Cmd <project>.uproject -ExecutePythonScript=\"PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature {brain.Creature}\"");
+                log.AppendLine(inv, $"  UnrealEditor-Cmd <project>.uproject -ExecutePythonScript=\"PoPunkouterSoftware/unite/tools/ue_import_skin.py --creature {brain.Creature}\"");
                 log.AppendLine();
             }
         }

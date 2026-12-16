@@ -3,7 +3,7 @@ namespace PoPunkouterSoftware.Shared;
 /// <summary>
 /// Manifest of the standalone extra copy of finished UNITE models and brains stored for
 /// THE PLAYGROUND (<c>App_Data/global/playground/manifest.json</c>). Copies survive later
-/// deletions in <c>docs/unite/creatures</c> or the main brain store.
+/// deletions in <c>unite/creatures</c> or the main brain store.
 /// </summary>
 public sealed class PlaygroundManifestDto
 {

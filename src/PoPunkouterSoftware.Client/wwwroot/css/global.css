@@ -400,28 +400,8 @@ a.global-card h3 { color: var(--po-accent); }
 .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .brains-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 
-/* Host badge (Local PC vs Azure cloud mode): a disclosure at the end of the tab line; its text floats over the page. */
-.global-hostbar { position: relative; margin-left: auto; font-size: var(--po-text-xs); line-height: 1.4; }
-.global-hostbar > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; }
-.global-hostbar > summary::-webkit-details-marker { display: none; }
-.global-hostbar > summary::after { content: "▾"; color: var(--po-text-muted); }
-.global-hostbar[open] > summary::after { content: "▴"; }
-.global-hostbar__text { color: var(--po-text-muted); }
-.global-hostbar__body {
-    position: absolute;
-    z-index: 20;
-    top: 100%;
-    right: 0;
-    width: min(30rem, calc(100vw - 2rem));
-    padding: var(--po-space-2) var(--po-space-3);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-    background: var(--po-surface);
-    box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
-    font-size: var(--po-text-sm);
-}
-.global-hostbar__body p { margin: 0; }
-.global-hostbar__body p + p { margin-top: var(--po-space-2); }
+/* Host badge (Local PC vs Azure cloud mode) at the end of the tab line. */
+.global-hostbar { display: inline-flex; align-items: center; margin-left: auto; font-size: var(--po-text-xs); line-height: 1.4; }
 
 /* Grids that hide secondary columns on a phone say so, once, above the grid (never on wider screens). */
 .global-phone-hint { display: none; }

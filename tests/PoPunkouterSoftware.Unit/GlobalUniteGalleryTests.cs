@@ -4,7 +4,7 @@ using PoPunkouterSoftware.Infrastructure;
 namespace PoPunkouterSoftware.Unit;
 
 /// <summary>
-/// The committed UNITE gallery (scripts/global/unite_gallery.py): every creature in docs/unite has an entry and a
+/// The committed UNITE gallery (scripts/global/unite_gallery.py): every creature in unite has an entry and a
 /// runtime, every GIF and reference the index names is committed and nothing else is, the folder stays small for
 /// the F1 data-out quota, and no brain file ever lands in this public repo (UNITE R44).
 /// </summary>
@@ -22,7 +22,7 @@ public sealed class GlobalUniteGalleryTests
     private static void EveryUniteCreature_HasAnEntryAndARuntime()
     {
         var gallery = new GlobalDataStore(GlobalDir()).LoadUniteGallery();
-        var creatures = Directory.GetDirectories(Path.Combine(RepoRoot(), "docs", "unite", "creatures"))
+        var creatures = Directory.GetDirectories(Path.Combine(RepoRoot(), "unite", "creatures"))
             .Where(d => File.Exists(Path.Combine(d, "contract.json")))
             .Select(Path.GetFileName)
             .ToList();
@@ -32,7 +32,7 @@ public sealed class GlobalUniteGalleryTests
         {
             c.Runtime.Should().NotBeNull();
             File.Exists(Path.Combine(GalleryDir(), c.Runtime!)).Should().BeTrue($"{c.Id} has its generated runtime");
-            var dir = Path.Combine(RepoRoot(), "docs", "unite", "creatures", c.Id);
+            var dir = Path.Combine(RepoRoot(), "unite", "creatures", c.Id);
             c.Files.Where(f => !File.Exists(Path.Combine(dir, f))).Should().BeEmpty($"{c.Id} names only files it has");
         }
     }

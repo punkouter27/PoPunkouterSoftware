@@ -11,10 +11,10 @@ public sealed record MeshHandover(bool Train, string? Request);
 
 /// <summary>
 /// Step 1 · Add a model (RULES.md C1): an uploaded rigged skinned mesh goes through the UNITE pipeline on this PC —
-/// <c>docs/unite/tools/unite_import.py</c> (read the rig, work out bodies/joints/masses/roles, bind the skin), then
+/// <c>unite/tools/unite_import.py</c> (read the rig, work out bodies/joints/masses/roles, bind the skin), then
 /// <c>check_creatures.py</c> and <c>build_skin.py --check</c>, then the crawl's <c>--only unite</c> step so the model
 /// shows on Step 1. Only when this app runs on the PC (Development, the repo beside it): the importer needs Python,
-/// Blender for FBX and write access to <c>docs/unite/creatures</c>. One import at a time; jobs live in memory.
+/// Blender for FBX and write access to <c>unite/creatures</c>. One import at a time; jobs live in memory.
 /// Every process gets its arguments as a list (no shell), and the model id is validated before it reaches one.
 /// On the Azure site (owner, 2026-12-09) a model made from code (preset or AI/custom MJCF) is built by the UNITE tools
 /// service (<see cref="UniteToolsClient"/>) into the blob store (<see cref="UniteCloudCreatures"/>); this class only
@@ -64,7 +64,7 @@ public sealed partial class ModelImporter(
                 ? null
                 : "Uploading a rigged mesh needs the UNITE tools service and the site's blob store, which are not set up on this host."
             : !File.Exists(Path.Combine(ToolsDir!, "unite_import.py"))
-                ? "The UNITE importer (docs/unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
+                ? "The UNITE importer (unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
                 : null;
 
     /// <summary>Null when a model can be made from code (preset or MJCF) here or through the tools service, else why not.</summary>
@@ -72,7 +72,7 @@ public sealed partial class ModelImporter(
         IsLocal
             ? File.Exists(Path.Combine(ToolsDir!, "unite_primitive.py"))
                 ? null
-                : "The UNITE creature generator (docs/unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master."
+                : "The UNITE creature generator (unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master."
             : tools.IsConfigured
                 ? null
                 : "Adding a model needs the UNITE tools service, which is not set up on this host (UniteTools:BaseUrl, UniteTools:ApiKey).";
@@ -259,7 +259,7 @@ public sealed partial class ModelImporter(
     }
 
     /// <summary>
-    /// Saves a custom/AI-generated programmatic MJCF model into <c>docs/unite/creatures/&lt;id&gt;</c> via
+    /// Saves a custom/AI-generated programmatic MJCF model into <c>unite/creatures/&lt;id&gt;</c> via
     /// <c>unite_primitive.py custom</c> (no rig, no skin), then runs the UNITE checks and refreshes the catalogue.
     /// </summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartCustomPrimitiveAsync(ModelCustomCreateRequest request, CancellationToken ct = default)

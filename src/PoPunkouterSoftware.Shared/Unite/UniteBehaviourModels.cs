@@ -108,7 +108,7 @@ public sealed class UniteSkillCommandDto
     public double? StillProb { get; set; }
 }
 
-/// <summary>One trainable skill (from <c>docs/unite/skills/catalog.json</c> or generated in-site by the LLM).</summary>
+/// <summary>One trainable skill (from <c>unite/skills/catalog.json</c> or generated in-site by the LLM).</summary>
 public sealed class UniteSkillDto
 {
     public string Id { get; set; } = "";
@@ -191,7 +191,7 @@ public sealed class UniteSkillCatalogFile
 internal sealed partial class UniteSkillCatalogJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// The trainer's skills: <c>docs/unite/skills/catalog.json</c> (compiled into this assembly) merged with any
+/// The trainer's skills: <c>unite/skills/catalog.json</c> (compiled into this assembly) merged with any
 /// AI-generated skills stored at runtime in <c>UniteBehaviours</c>. A behaviour picks a skill that fits its model's
 /// body type, or describes a new one that the site's LLM generates and validates into a trainable reward plug-in.
 /// </summary>
@@ -225,7 +225,7 @@ public static class BehaviourSkills
     private static IReadOnlyList<UniteSkillDto> Load()
     {
         using var stream = typeof(BehaviourSkills).Assembly.GetManifestResourceStream("UniteSkillCatalog.json")
-            ?? throw new InvalidOperationException("The UNITE skill catalog (docs/unite/skills/catalog.json) is not embedded.");
+            ?? throw new InvalidOperationException("The UNITE skill catalog (unite/skills/catalog.json) is not embedded.");
         var file = JsonSerializer.Deserialize(stream, UniteSkillCatalogJsonContext.Default.UniteSkillCatalogFile);
         return file?.Skills ?? [];
     }

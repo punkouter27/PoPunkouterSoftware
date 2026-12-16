@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// <summary>
 /// Pure, no-I/O parser and static safety gate for LLM-generated UNITE reward plug-ins.
 /// Runs on every host (including Azure, where Python is absent); on the PC and on training
-/// VMs <c>docs/unite/tools/validate_skill_plugin.py</c> additionally enforces Python AST rules
+/// VMs <c>unite/tools/validate_skill_plugin.py</c> additionally enforces Python AST rules
 /// and runs a live MuJoCo smoke check.
 /// </summary>
 public static partial class SkillPluginValidator

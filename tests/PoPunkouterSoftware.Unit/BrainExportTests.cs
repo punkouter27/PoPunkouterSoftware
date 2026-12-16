@@ -290,7 +290,7 @@ public sealed class BrainExportTests
         // Dynamic laptop pipeline command works for any custom creature/skill
         var pipeCmd = BehaviourTrainingPlan.LaptopPipelineCommand(kimWalk, "kim_walk_run1", seed.Checkpoint, gpu: true);
         pipeCmd.Should().Contain("scripts/global/unite_pipeline.py run --creature kim --skill walk")
-            .And.Contain("--device gpu").And.Contain("--resume-from 'docs/unite/behaviour_runs/r1_walk_v3/latest.pt'");
+            .And.Contain("--device gpu").And.Contain("--resume-from 'unite/behaviour_runs/r1_walk_v3/latest.pt'");
 
         // GPU support for reward plugins declaring reward_torch(state)
         const string gpuCode = "import torch\ndef reward(env):\n    return {'x': 0.0}\ndef reward_torch(state):\n    return {'x': state['qpos'][:, 2] * 0.0}\n";

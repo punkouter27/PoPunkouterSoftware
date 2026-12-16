@@ -402,7 +402,7 @@ The `/global` pages came from the `_CODEMATT/global` hub on 2026-11-27 (folder d
 ### UNITE gallery and live player (`/global/unite/gallery`, the player on Step 5 `/global/results?run=`)
 
 - **Gallery = baked (WebP).** `scripts/global/unite_gallery.py` (the `gallery` step) calls
-  `docs/unite/tools/render_brain.py` per creature (turntable) and per brain (6 s on nominal Earth, plus a
+  `unite/tools/render_brain.py` per creature (turntable) and per brain (6 s on nominal Earth, plus a
   reference trajectory: qpos after every control step). Brains are fetched from the private store into a cache
   outside the repo; the folder `App_Data/global/unite_gallery` holds animated WebP previews (converted from GIF
   in the 2026-12-10 cleanup, 11.1 MB → 3.5 MB), refs, generated runtimes and `gallery.json`, never an `.onnx`
@@ -448,8 +448,8 @@ The `/global` pages came from the `_CODEMATT/global` hub on 2026-11-27 (folder d
   worker also posts every body's world transform; each bone named after a body gets that transform as its world
   matrix, so the GLB's inverse bind matrices put every vertex where its body is. The Skin / Physics chips show the
   skin, the geoms, or the geoms as wireframes over the skin; a missing or unusable skin leaves the geoms with a note.
-- **Where files come from.** Creature XML, contract, meshes and `skin.glb`: `docs/unite/creatures` (published as
-  `App_Data/unite/creatures`, local runs walk up to `docs/unite`), allow-listed by
+- **Where files come from.** Creature XML, contract, meshes and `skin.glb`: `unite/creatures` (published as
+  `App_Data/unite/creatures`, local runs walk up to `unite`), allow-listed by
   `GlobalUniteGalleryEndpoints`. Brains: `UniteBrainStore` reads `stpobrains` with the site identity, re-hashes
   the `.onnx` against its policy hash, caches it in memory. The worker refuses a brain whose sidecar hashes do
   not match the generated runtime (R14). Libraries: `wwwroot/lib/unite` (pinned, see its README).
@@ -464,9 +464,9 @@ The `/global` pages came from the `_CODEMATT/global` hub on 2026-11-27 (folder d
   on an earlier version of its body (its morphology hash no longer matches) keeps its strip as evidence but gets no
   GIF, reference or live replay, as a loader would refuse it (R14).
   `parity.mjs --corners` plays every corner headless.
-- **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
+- **Adopting a creature elsewhere** is not a copy (R27): `unite/tools/adopt_creature.py`, run inside the
   app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.
-- **UNITE plug-in modules (2026-12-04).** Python modules under `docs/unite/tools/` add PCG arenas and `<flexcomp>`
+- **UNITE plug-in modules (2026-12-04).** Python modules under `unite/tools/` add PCG arenas and `<flexcomp>`
   softbody/cloth (`unite_pcg.py`), UE5 export presets (`unite_ue_export.py`, bundled by `BrainRepoExporter`) and
   R47-safe GLB optimisation (`unite_asset_opt.py`). The browser Lab modules added the same day (render FX, audio,
   MCAP, capture, eval pool, local triage) were removed in the 2026-12-10 cleanup.
@@ -477,16 +477,16 @@ The `/global` pages came from the `_CODEMATT/global` hub on 2026-11-27 (folder d
   (`portable`, `posture`, `app`) and `ready` into the words every page shows. A v3 entry without `scope` falls back
   to its old flags, so the pages work before and after the stored brains are re-certified.
 - **The current major is never typed in.** C# reads it from the deployed `contract.json`; the scripts read
-  `CONTRACT_MAJOR` from `docs/unite/tools/pocontract_lib.py`. A brain of another major shows "re-certify to play".
+  `CONTRACT_MAJOR` from `unite/tools/pocontract_lib.py`. A brain of another major shows "re-certify to play".
 - **Order when the contract's hashes change:** re-certify and publish the brains, run
-  `build_global_data.py --only unite`, then deploy (`docs/unite/docs/MIGRATE-V4.md`). The gallery bake drops the
+  `build_global_data.py --only unite`, then deploy (`unite/docs/MIGRATE-V4.md`). The gallery bake drops the
   picture of a brain that does not fit the current contract, so it must not run while the store holds old sidecars.
 
 ### The UNITE tools service (2026-12-09; multi-model creation restored in v4.0, 2026-12-12)
 
 The F1 site cannot run Python or MuJoCo, so the Python the Azure site needs runs in **`ca-unite-tools`**, an
 Azure Container App on the Consumption plan that scales to zero (about $0 a month inside the free grant), in PoShared
-(`infra/modules/unite-tools.bicep`). Its image (`scripts/unite-tools-service/`) packs the repo's `docs/unite/tools`
+(`infra/modules/unite-tools.bicep`). Its image (`scripts/unite-tools-service/`) packs the repo's `unite/tools`
 and `scripts/global`, is pushed to GHCR (`popunkoutersoftware-unite-tools`, public) by `deploy.yml`, and the same
 workflow rolls the app to each new image.
 
@@ -521,7 +521,7 @@ workflow rolls the app to each new image.
   and on the Azure site on others, so the list of published brains has one home, `stpobrains/brains/_index/brains.json`.
   Only `brains.py publish/remove` write it, on either machine, read-modify-write with an ETag check (`--if-match`,
   `--if-none-match "*"` for the first write; retried on `ConditionNotMet`), so two publishes at once cannot lose
-  one. `docs/unite/brains.json` is its committed snapshot (publish, remove and `pull-cloud` rewrite it; the 07:00
+  one. `unite/brains.json` is its committed snapshot (publish, remove and `pull-cloud` rewrite it; the 07:00
   refresh runs `pull-cloud`), so every change is still reviewed in git. `brains.py push-cloud` copied the git list in
   once and set `"canonical": true`; from then on `UniteCloudBrains` (5-minute refresh) decides which brains exist and
   the crawl only adds details, so a brain published or removed on either machine shows on both sites without a
@@ -585,12 +585,12 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
   | Behaviours, runs, candidates, versions, skills, model jobs | Table `UniteBehaviours` (`stpopunkoutersoftware2`) | ETag-checked rows, shared by every machine; never Azurite |
   | History / events | Table `UniteEvents` | same account |
   | Brain files (`.onnx`, sidecar, card, log), model snapshots | Blob `stpobrains/brains/<creature>/<sha>/`, `_models/` | content-addressed, never change |
-  | Brain list | Blob `stpobrains/brains/_index/brains.json` | the one index; `docs/unite/brains.json` is its git snapshot |
-  | The model (the R1) | Git `docs/unite/creatures/unitree_r1_a5/` | code-like (contract hashes pin every brain), reviewed in git; reaches Azure and GCP with a push |
+  | Brain list | Blob `stpobrains/brains/_index/brains.json` | the one index; `unite/brains.json` is its git snapshot |
+  | The model (the R1) | Git `unite/creatures/unitree_r1_a5/` | code-like (contract hashes pin every brain), reviewed in git; reaches Azure and GCP with a push |
   | Model files for the Azure site | Blob `stpobrains/creatures/<id>/` | read by `UniteCloudCreatures`; nothing creates a model there since v3.4 |
   | Playground copy | Blob `playground` (`stpopunkoutersoftware2`) | the PC uses it too (`Playground:Store=blob`); disk only in tests |
   | Laptop run files | Blob `unite-runs/<run>/` (`stpopunkoutersoftware2`) | `UniteRunArchive`: uploaded when a run stops (changed files only), read when the PC folder is not there |
-  | Laptop run working copy | Disk `docs/unite/behaviour_runs/<run>/` (git-ignored) | scratch and cache while training |
+  | Laptop run working copy | Disk `unite/behaviour_runs/<run>/` (git-ignored) | scratch and cache while training |
   | Google Cloud run files | GCS bucket; pulled copies in `scripts/gcp/runs/` | the pulled copies are a cache |
 
 - **Owner state is in Table Storage, not in `App_Data/global`.** `UniteBehaviourStore` keeps one partition per
@@ -608,7 +608,7 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
   partition with every run it owns: the laptop run folder and pipeline state, the pulled copy in `scripts/gcp/runs/`
   and the bucket's `jobs/<run>/`. Files go first and rows last, so a failed delete can be retried, and an orphan folder
   cannot be re-adopted later. `DELETE /api/global/models/{id}` (PC only, never the R1) deletes the model's behaviours,
-  then runs `scripts/global/remove_model.py` (its `docs/unite/creatures/<id>/` folder, the INDEX row, and its entries
+  then runs `scripts/global/remove_model.py` (its `unite/creatures/<id>/` folder, the INDEX row, and its entries
   in `unite.json` and the gallery). `POST /api/global/wipe-all` with `{"confirm":"DELETE ALL"}` does both for
   everything. Away from the PC it deletes only the training and leaves the models with a note. Every delete is
   refused with 409 while a run it would delete is still training. Published brains in `stpobrains` are never deleted,
@@ -616,7 +616,7 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
   restore-model` when a brain's `creatures/<id>/` folder is gone, so a deleted model's brains still export.
 - **Brains are not copied here** (public repo): versions point at `stpobrains` by `policy_sha256`.
 - **Skills come from one catalog plus AI-generated plug-ins** (updated 2026-12-03): built-in skills come from
-  `docs/unite/skills/catalog.json` (read by the trainer and embedded in `PoPunkouterSoftware.Shared` via
+  `unite/skills/catalog.json` (read by the trainer and embedded in `PoPunkouterSoftware.Shared` via
   `BehaviourSkills`), merged at runtime with AI-generated reward plug-ins stored in `UniteBehaviours` under
   `_skills / skill-<id>`. Step 2 offers the skills whose `body_types` include the model's contract `kind` ("Ready to
   add" and "Trains with"). Describing a new behaviour saves it and calls `POST /api/global/behaviours/{id}/generate-skill`
@@ -625,13 +625,13 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
   smoke test on the PC with one automatic repair attempt), and store it so Step 3 can train it immediately on CPU
   (Laptop or Google Cloud via `--skill-spec`). Step 3 also displays the generated reward code and supports iterative
   AI tuning. If AI is off or unreachable, the behaviour stays saved as `NeedsCode` with a retry button (or can still
-  be coded by hand per `docs/unite/skills/README.md`). Create/edit/train refuse a skill that does not fit the model's
+  be coded by hand per `unite/skills/README.md`). Create/edit/train refuse a skill that does not fit the model's
   body type.
 - **Training sessions** (slice 3) are rows `session-<reverse ticks>` in the behaviour's partition. A run is built per
   behaviour by `BehaviourTrainingPlan` (never from the hand-edited catalog): the UNITE reference trainer on the R1,
   one schedule (`TrainingSchedule`, 10.0M steps = release tier) on both targets. Cloud: `GcpTrainingService.LaunchBehaviourAsync`
   (same VM/bucket/budget rules as a catalog job). Laptop: `BehaviourLaptopTrainer` opens a PowerShell window running
-  `uv run` with the pinned packages, writing to the git-ignored `docs/unite/behaviour_runs/`.
+  `uv run` with the pinned packages, writing to the git-ignored `unite/behaviour_runs/`.
 - **Stop never kills.** The trainer (`unite_train.py`) writes `checkpoint.pt` every 25 iterations and stops after the
   current iteration on SIGINT/SIGTERM or a `STOP` file in its run folder, writing `stopped.json` instead of exporting.
   Laptop Stop writes that file; cloud Stop writes `jobs/<run>/STOP`, which the VM's startup script polls every 20 s and
@@ -659,11 +659,11 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
 
 The owner decides whether a behaviour is *good*. The contract decides whether it is *allowed*. Every check below must
 pass before **Mark Complete** is enabled, and the drawer shows each one as a tick or a cross with its reason, so it is
-never a mystery why the button is off. Rule numbers are [docs/unite/RULES.md](unite/RULES.md).
+never a mystery why the button is off. Rule numbers are [unite/RULES.md](unite/RULES.md).
 
 | # | Requirement (plain words) | Rule | Checked by |
 | --- | --- | --- | --- |
-| U1 | Trained on the **R1's own contract**, from `docs/unite/creatures/unitree_r1_a5` | R1, R24 | card `creature` + contract hash |
+| U1 | Trained on the **R1's own contract**, from `unite/creatures/unitree_r1_a5` | R1, R24 | card `creature` + contract hash |
 | U2 | **Speaks the shared interface**: 131 observations in, 28 actions out, `interface_sha256` equal to the contract's | R6, R7, R11, R13 | `verify_policy.py` |
 | U3 | **Plain brain file**: plain MLP, pinned opset, no normalisation inside | R9 | `verify_policy.py` |
 | U4 | **Has its sidecar** (`policy.json`: hashes, opset, MuJoCo version, provenance) | R10 | `verify_policy.py --verify-sidecar` |

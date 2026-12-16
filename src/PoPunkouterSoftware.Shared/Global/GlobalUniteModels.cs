@@ -16,11 +16,11 @@ public sealed class GlobalUniteDto
     public List<GlobalUniteDocumentDto> Documents { get; set; } = [];
     public List<GlobalCreatureDto> Creatures { get; set; } = [];
 
-    /// <summary>The brain store index (<c>docs/unite/brains.json</c>): every published brain and whether it is portable.</summary>
+    /// <summary>The brain store index (<c>unite/brains.json</c>): every published brain and whether it is portable.</summary>
     public List<GlobalUniteBrainDto> Brains { get; set; } = [];
 }
 
-/// <summary>One published brain from <c>docs/unite/brains.json</c>.</summary>
+/// <summary>One published brain from <c>unite/brains.json</c>.</summary>
 public sealed class GlobalUniteBrainDto
 {
     public string Name { get; set; } = "";

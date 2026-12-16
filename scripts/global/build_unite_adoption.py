@@ -2,21 +2,21 @@
 
 Owner rule (2026-12-01 / R52): UNITE applies only to the Unreal apps (repos ending in `Unreal`) and `PoRobotTrain`.
 Unity apps (`PoFootball`, `PoSoccer`, `PoSumo`, `PoBox`, `PoOlympic`) and other Po apps do not use UNITE at all —
-neither as trainers nor as consumers — and keep their own training. The checks follow docs/unite/RULES.md section 5
+neither as trainers nor as consumers — and keep their own training. The checks follow unite/RULES.md section 5
 (Parts 1-5) and section 8 ("Done means"). Every sibling `Po*` folder in the workspace is read, never written; this repo
 (the home of UNITE, it trains nothing) is left out.
 
 Files are the repo's tracked files (`git ls-files`, git's own path casing); a folder that is not a git repo is
 walked instead. Only source files (.py .cs .h .hpp .cpp .ps1, at most 2 MB, outside engine/vendor folders such as
 Library, Plugins, Packages, ThirdParty, .venv) are read for content. A file "speaks UNITE" when it names
-`docs/unite`, `contracts.lock.json` or `interface_sha256` (Interface Sha in C++/C#): a repo's own unrelated
+`unite`, `contracts.lock.json` or `interface_sha256` (Interface Sha in C++/C#): a repo's own unrelated
 `contract.json` (PoOlympic's Unity contract, say) does not count. Test files are paths with a `test`/`tests` folder
 or a test_*.py / *_test.py / *Tests.cs / *Tests.cpp name.
 
 The checks (each carries the file it found as `evidence`, or null, and a plain `detail`):
 
   lock             Part 1: `contracts.lock.json` at the repo root. ok only when every creature in it resolves to
-                   docs/unite/creatures/<id>/contract.json and its interface, morphology and physics hashes equal that
+                   unite/creatures/<id>/contract.json and its interface, morphology and physics hashes equal that
                    contract's `hashes` (three lock shapes are read: v2 `creatures[].hashes`, `creatures[]` with flat
                    hash keys, and v1 `creature` + `hashes`).
   loader           Part 1: a non-test source file that reads `contract.json` or `contracts.lock.json` and speaks UNITE.
@@ -35,7 +35,7 @@ The checks (each carries the file it found as `evidence`, or null, and a plain `
                    queue runners) with a line tagged `R24`, a print/log of a `banner(`, or a print/log line naming
                    the contract and the interface and a sha/hash.
 
-Brains: rows of docs/unite/brains.json whose `app` is the repo, and how many of them are portable (informational,
+Brains: rows of unite/brains.json whose `app` is the repo, and how many of them are portable (informational,
 not a check).
 
 Classes:
@@ -59,7 +59,7 @@ from pathlib import Path
 
 import station_common as sc
 
-UNITE = sc.REPO / "docs" / "unite"
+UNITE = sc.REPO / "unite"
 OUT_NAME = "unite_adoption.json"
 
 SOURCE_EXT = {".py", ".cs", ".h", ".hpp", ".cpp", ".ps1"}
@@ -81,7 +81,7 @@ CHECKS = (
 )
 HASH_KEYS = ("interface_sha256", "morphology_sha256", "physics_sha256")
 
-_UNITE_TOKENS = ("docs/unite", "contracts.lock.json", "interface_sha256", "interfacesha")
+_UNITE_TOKENS = ("unite", "contracts.lock.json", "interface_sha256", "interfacesha")
 _LOADER_NAME = re.compile(r"^contracts?(_loader)?\.py$|contract.*\.(h|hpp|cs|cpp)$", re.I)
 _GENERATOR_NAME = re.compile(r"^gen_constants\.py$|^pin_contract\.py$|^gen_unite\w*\.py$", re.I)
 _REFUSE = re.compile(r"refus|incompatible|mismatch", re.I)
@@ -391,7 +391,7 @@ def build(workspace: Path, unite_dir: Path, fleet: dict, index: dict, skip: str 
         summary[klass.replace(" ", "_").lower()] = sum(1 for r in rows if r["class"] == klass)
     return {
         "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "rules": "docs/unite/RULES.md sections 5 and 8",
+        "rules": "unite/RULES.md sections 5 and 8",
         "checks": [{"id": c, "label": lb, "part": p, "meaning": m} for c, lb, p, m in CHECKS],
         "summary": summary,
         "repos": rows,

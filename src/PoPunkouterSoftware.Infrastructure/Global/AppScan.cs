@@ -9,11 +9,11 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// <summary>
 /// The pure half of the app scan (owner 2026-12-15): which files of an Unreal app's repo to read, the digest the AI gets,
 /// checking the AI's reply, merging every app's needs into one ranked list, and the saved file
-/// (<c>docs/unite/apps/app_scan.json</c>). The GitHub and AI calls are in the Api's AppRepoScanner.
+/// (<c>unite/apps/app_scan.json</c>). The GitHub and AI calls are in the Api's AppRepoScanner.
 /// </summary>
 public static partial class AppScan
 {
-    public const string RelativePath = "docs/unite/apps/app_scan.json";
+    public const string RelativePath = "unite/apps/app_scan.json";
 
     public const int MaxDocs = 6;
     public const int MaxDocChars = 5000;

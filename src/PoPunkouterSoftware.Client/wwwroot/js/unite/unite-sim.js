@@ -1,9 +1,9 @@
 // UNITE live simulation core: one creature in MuJoCo WASM, driven by one brain, stepped exactly as the
-// UNITE trainer steps it (docs/unite/tools/unite_train.py RealEarthEnv at dr_scale = 0, the nominal Earth).
+// UNITE trainer steps it (unite/tools/unite_train.py RealEarthEnv at dr_scale = 0, the nominal Earth).
 //
 // No DOM here, so the same file runs in the browser (unite-live.js draws it) and in Node, where
 // scripts/unite-live/parity.mjs replays a brain and compares every qpos with the trainer-side reference
-// that docs/unite/tools/render_brain.py wrote. What has to match the trainer:
+// that unite/tools/render_brain.py wrote. What has to match the trainer:
 //   - the model: scene.xml with the contract's physics option reapplied (unite_eval._build_eval_model, R15);
 //   - the reset: home keyframe, every role joint at its contract default, qvel 0, no noise;
 //   - the observation: the generated runtime's buildObs (emit_contract.py --emit-js), fed in role order;
@@ -55,7 +55,7 @@ export function conditionsFromCorner(spec) {
   return c;
 }
 
-// Rough ground (docs/unite/tools/unite_terrain.py, 2026-12-02): one 32 x 32 m rocky heightfield on a mocap body, parked
+// Rough ground (unite/tools/unite_terrain.py, 2026-12-02): one 32 x 32 m rocky heightfield on a mocap body, parked
 // 1 m under the floor; an episode with roughness r raises it so its highest r metres poke through, shifted up to 8 m
 // sideways, and lifts the creature r clear of it, exactly as unite_eval's rough corner does. The heights come from
 // wwwroot/data/unite (unite_terrain.py --web: the trainer's field as uint16) and the body goes last in the model, so
@@ -64,13 +64,13 @@ export function conditionsFromCorner(spec) {
 export const TERRAIN_NAME = "unite_terrain";
 export const GANTRY_BODY = "unite_gantry";
 
-// UNITE posture physics constants (docs/unite/postures.json, posture_version 3).
+// UNITE posture physics constants (unite/postures.json, posture_version 3).
 const POSTURE_DEFAULTS = Object.freeze({
   gantry: { hangClearanceM: 0.18, weldSolref: [0.03, 1.0], anchorDriftMaxM: 0.05 },
   supine: { dropClearanceM: 0.02, settleS: 1.5, upMin: 0.5 },
 });
 
-/** Default commands and live-player presets for UNITE posture skills (docs/unite/postures.json; scripts/global/test_unite_gallery.py fails when one is missing or off). */
+/** Default commands and live-player presets for UNITE posture skills (unite/postures.json; scripts/global/test_unite_gallery.py fails when one is missing or off). */
 export const POSTURE_COMMANDS = Object.freeze({
   arm_wave: {
     default: [0.225, 0.5, 0.0],
@@ -838,7 +838,7 @@ export class UniteSim {
       const { adr, nrow, ncol } = this.terrain;
       const hd = m.hfield_data;
       if (this.arenaPreset === "stairs") {
-        // Deterministic PCG stepped curb & stair field (matches docs/unite/tools/unite_pcg.py)
+        // Deterministic PCG stepped curb & stair field (matches unite/tools/unite_pcg.py)
         for (let r = 0; r < nrow; r++) {
           for (let c = 0; c < ncol; c++) {
             const dx = Math.abs(c - ncol / 2) * 0.04;
@@ -1020,10 +1020,4 @@ export async function parity(sim, ref, steps = Math.min(ref.steps, 100)) {
   sim.setConditions(held);
   sim.reset();
   return { steps, worstDeg, worstStep, worstRole, simFellAtStep: fell, refFellAtStep: ref.fell_at_step };
-}
-
-/** Read the R36 termination thresholds out of training-envelope.json's env block, if the caller has it. */
-export function terminationFrom(envelope) {
-  const t = envelope?.env?.termination;
-  return t ? { fallHeightFrac: Number(t.fall_height_frac), fallUprightMin: Number(t.fall_upright_min) } : FALL_DEFAULTS;
 }

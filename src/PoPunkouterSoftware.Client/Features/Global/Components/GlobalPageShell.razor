@@ -15,40 +15,13 @@
             <GlobalTabs />
             @if (_host is { } host)
             {
-                @* Which host this is; what works here and what needs the PC opens on demand. *@
-                <details class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")">
-                    <summary title="What this host can do">
-                        @if (host.IsLocalPc)
-                        {
-                            <SeverityBadge Tone="StatusTone.Good" Text="Local PC" />
-                        }
-                        else
-                        {
-                            <SeverityBadge Tone="StatusTone.Warn" Text="Azure · Cloud mode" />
-                            <span class="global-hostbar__text">What needs your PC</span>
-                        }
-                    </summary>
-                    <div class="global-hostbar__body">
-                        @if (host.IsLocalPc)
-                        {
-                            <p>
-                                <strong>Everything works here:</strong> import FBX/GLB models or build primitive agents, train on @(host.HasLaptopGpu ? "the NVIDIA GPU on this laptop" : "this laptop's CPU")@(host.CanTrainCloud ? " or Google Cloud" : ""),
-                                Mark Complete, and copy brains into the other repos on this PC.
-                            </p>
-                        }
-                        else
-                        {
-                            <p>
-                                <strong>On your PC only</strong> (open <code>localhost:8000</code> there): train on the laptop, Mark Complete on laptop runs, copy brains to apps, and delete models kept in the repo.
-                            </p>
-                            <p>
-                                <strong>Here:</strong> browse models, @(host.CanImportModels ? "add a model (from code or an FBX/GLB upload), " : "")edit or AI-generate behaviours,
-                                @(host.CanTrainCloud ? "start and watch Google Cloud training, " : "watch training, ")@(host.CanPublish ? "Mark Complete on cloud runs, " : "")watch brains in The Playground,
-                                @(host.CanDeleteCloudModels ? "delete cloud models, " : "")and view cloud brains in 3D.
-                            </p>
-                        }
-                    </div>
-                </details>
+                var hostTitle = host.IsLocalPc
+                    ? $"Local PC: full access (import, {(host.HasLaptopGpu ? "GPU" : "CPU")} / cloud training, complete, copy to apps)."
+                    : "Azure cloud mode: browse, edit, cloud training, 3D viewer and Playground. Laptop training & repo copies run on localhost:8000.";
+                <span class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" title="@hostTitle">
+                    <SeverityBadge Tone="@(host.IsLocalPc ? StatusTone.Good : StatusTone.Warn)"
+                                   Text="@(host.IsLocalPc ? "Local PC" : "Azure · Cloud mode")" />
+                </span>
             }
         </div>
         @if (Header is not null)

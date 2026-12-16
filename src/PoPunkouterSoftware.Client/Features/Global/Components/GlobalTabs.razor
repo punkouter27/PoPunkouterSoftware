@@ -4,23 +4,9 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* Top navigation bar for /global and /playground pages. Fleet shows tabs only when it has multiple pages;
-   UNITE shows one flat nav strip (Home, The Playground, Brains, Training). A tab stays lit on every page it covers:
-   Training on its Now and History views, Brains on the rules page it links to. *@
-@if (_fleet)
-{
-    @if (FleetNav.Pages.Length > 1)
-    {
-        <nav class="global-views global-fleet-tabs" aria-label="Fleet pages">
-            @foreach (var (path, label) in FleetNav.Pages)
-            {
-                var on = IsPath(path);
-                <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)">@label</a>
-            }
-        </nav>
-    }
-}
-else
+@* Top navigation bar for /global and /playground pages: one flat nav strip (Home, The Playground, Brains, Training).
+   Fleet has a single page so it renders no sub-tabs. *@
+@if (!_fleet)
 {
     <nav class="global-views unite-nav" aria-label="UNITE pages">
         @foreach (var (path, label, title, also) in UnitePages)
@@ -36,7 +22,7 @@ else
     [
         (UniteStepper.HomePath, "Home", UniteSections.Home, null),
         ("/playground", "The Playground", UniteSections.Playground, null),
-        (Features.Global.GlobalBrains.BrainsPath, "Brains", UniteSections.Brains, "/global/contract"),
+        (GlobalBrains.BrainsPath, "Brains", UniteSections.Brains, "/global/contract"),
         (TrainingViews.NowPath, "Training", UniteSections.Training, TrainingViews.HistoryPath),
     ];
 

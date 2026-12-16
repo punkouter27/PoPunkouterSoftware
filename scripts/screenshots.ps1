@@ -111,8 +111,8 @@ try {
         $factorySrc = Join-Path $repoRoot 'scripts/global/.local/unite_factory'
         if (Test-Path (Join-Path $factorySrc 'status.json')) {
             $factoryDst = Join-Path $pub 'scripts/global/.local/unite_factory'
-            New-Item -ItemType Directory -Force $factoryDst, (Join-Path $pub 'docs/unite/tools') | Out-Null
-            New-Item -ItemType File -Force (Join-Path $pub 'PoPunkouterSoftware.slnx'), (Join-Path $pub 'docs/unite/tools/unite_train.py') | Out-Null
+            New-Item -ItemType Directory -Force $factoryDst, (Join-Path $pub 'unite/tools') | Out-Null
+            New-Item -ItemType File -Force (Join-Path $pub 'PoPunkouterSoftware.slnx'), (Join-Path $pub 'unite/tools/unite_train.py') | Out-Null
             foreach ($f in @('status.json', 'priorities.json', 'controls.json')) {
                 $p = Join-Path $factorySrc $f
                 if (Test-Path $p) { Copy-Item $p (Join-Path $factoryDst $f) }

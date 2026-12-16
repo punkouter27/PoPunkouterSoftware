@@ -194,7 +194,7 @@ class ModelSnapshotTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs" / "unite" / "tools"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "unite" / "tools"))
         import brains
 
         cls.brains = brains

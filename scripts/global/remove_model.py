@@ -2,14 +2,14 @@
 
 Removes everything that makes a model show on Step 1, on this PC (the files are in the repo; commit the removal):
 
-  docs/unite/creatures/<id>/                                     the model (MJCF, contract, meshes)
-  docs/unite/creatures/INDEX.md                                  its row
+  unite/creatures/<id>/                                     the model (MJCF, contract, meshes)
+  unite/creatures/INDEX.md                                  its row
   src/PoPunkouterSoftware.Api/App_Data/global/unite.json         its entry in "creatures"
   src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery/     <id>.gif, <id>.mesh.gif, runtime/<id>.gen.js,
                                                                   <id>/ (brain GIFs) and its entry in gallery.json
 
 Never the Unitree R1 (the physical robot twin). Published brains stay: the brain store (stpobrains) and
-docs/unite/brains.json are what other apps load. The JSON files are rewritten in the style they were written in, so
+unite/brains.json are what other apps load. The JSON files are rewritten in the style they were written in, so
 the diff is the removed entry only; the next `build_global_data.py --only unite` regenerates them the same way.
 
     python scripts/global/remove_model.py <id> [--repo <root>]
@@ -98,13 +98,15 @@ def remove(repo: Path, cid: str) -> dict:
             p.write_text(new, encoding="utf-8", newline="\n")
             removed.append(f"{rel(p)} (entry)")
 
-    creatures = repo / "docs" / "unite" / "creatures"
+    creatures = repo / "unite" / "creatures"
     gallery = repo / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery"
     delete(creatures / cid)
     rewrite(creatures / "INDEX.md", drop_index_row)
     for p in (
         gallery / f"{cid}.gif",
         gallery / f"{cid}.mesh.gif",
+        gallery / f"{cid}.webp",
+        gallery / f"{cid}.mesh.webp",
         gallery / "runtime" / f"{cid}.gen.js",
         gallery / cid,
     ):

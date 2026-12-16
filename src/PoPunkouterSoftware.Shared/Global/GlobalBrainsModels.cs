@@ -9,7 +9,7 @@ public sealed class GlobalBrainsDto
 {
     public DateTimeOffset? Generated { get; set; }
 
-    /// <summary>The entries of <c>docs/unite/brains.json</c> at crawl time (blob path left out).</summary>
+    /// <summary>The entries of <c>unite/brains.json</c> at crawl time (blob path left out).</summary>
     public List<GlobalStoreBrainDto> Brains { get; set; } = [];
 
     /// <summary>UNITE sidecars found in the run folders <c>unite_skills.json</c> names, newest first.</summary>

@@ -12,7 +12,7 @@ namespace PoPunkouterSoftware.Api;
 /// (the laptop folder, the cloud bucket folder, a copy pulled to this PC). Files go first, rows last, so a delete that
 /// fails half-way can simply be pressed again.</item>
 /// <item>Only models and published brains deployed to sibling UNITE apps (the Unreal apps and PoRobotTrain) are kept.
-/// Every other published brain is removed from <c>docs/unite/brains.json</c> and <c>stpobrains</c> (<c>brains.py remove</c>),
+/// Every other published brain is removed from <c>unite/brains.json</c> and <c>stpobrains</c> (<c>brains.py remove</c>),
 /// and every other model is removed on the PC (<c>scripts/global/remove_model.py</c>).</item>
 /// </list>
 /// </summary>
@@ -73,7 +73,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
 
     /// <summary>
     /// Automatically deletes any behaviour (plus its runs and non-deployed published brains) whose model directory
-    /// no longer exists in <c>docs/unite/creatures/</c> (owner, 2026-12-08). Runs on the PC only; skips any behaviour
+    /// no longer exists in <c>unite/creatures/</c> (owner, 2026-12-08). Runs on the PC only; skips any behaviour
     /// with an actively running training session.
     /// </summary>
     public async Task<int> PruneOrphanBehavioursAsync(CancellationToken ct)

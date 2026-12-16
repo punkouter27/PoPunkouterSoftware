@@ -89,7 +89,7 @@ public sealed class GlobalCloudJobDto
     /// <summary><c>cpu</c> or <c>gpu</c>: which VM profile in <see cref="GlobalCloudSettingsDto.Profiles"/> runs it.</summary>
     public string Device { get; set; } = "gpu";
 
-    /// <summary><c>Repo/path</c> entries cloned beside the main repo (e.g. <c>PoPunkouterSoftware/docs/unite</c>).</summary>
+    /// <summary><c>Repo/path</c> entries cloned beside the main repo (e.g. <c>PoPunkouterSoftware/unite</c>).</summary>
     public List<string> ExtraRepos { get; set; } = [];
     public string? Cwd { get; set; }
     public string? Setup { get; set; }
