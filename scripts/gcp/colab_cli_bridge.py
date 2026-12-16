@@ -483,8 +483,8 @@ def supervise_run(meta_path: Path) -> int:
             lf.write(clean + "\n")
 
     try:
-        # 1. Provision best available Colab GPU (prefer A100, fallback L4).
-        gpus = meta.get("gpu_order") or ["A100", "L4"]
+        # 1. Provision optimal Colab GPU (prefer L4 for ~3.2x more brains per CU at ~1.7 CU/hr, fallback A100).
+        gpus = meta.get("gpu_order") or ["L4", "A100"]
         for gpu in gpus:
             log_line(f"[colab] Requesting {gpu} runtime ({session_name})...")
             status["last_line"] = f"Requesting Colab {gpu} GPU..."
@@ -670,7 +670,7 @@ def launch_detached_run(
         "warp_iters": warp_iters,
         "num_envs": 4096,
         "steps": 24,
-        "gpu_order": gpu_order or ["A100", "L4"],
+        "gpu_order": gpu_order or ["L4", "A100"],
     }
     meta_path = run_dir / "colab_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")

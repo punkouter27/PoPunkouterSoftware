@@ -179,6 +179,97 @@ public sealed class BenchmarkService(
             SaveHistoryUnlocked([]);
     }
 
+    /// <summary>
+    /// If an active headless Google Colab GPU training run matches <paramref name="behaviourOrRunId"/>,
+    /// immediately tears down the remote Colab VM via <c>scripts/gcp/colab_cli_bridge.py stop</c>.
+    /// Returns null when no active Colab run matches.
+    /// </summary>
+    public TrainActionResponse? TryStopColabRun(string behaviourOrRunId)
+    {
+        if (!local.IsAvailable || local.RepoRoot is not { } root || string.IsNullOrWhiteSpace(behaviourOrRunId))
+            return null;
+
+        var runsRoot = Path.Combine(root, "unite", "cloud_runs");
+        if (!Directory.Exists(runsRoot))
+            return null;
+
+        string? matchedRunId = null;
+        string? matchedSession = null;
+        foreach (var statusFile in Directory.EnumerateFiles(runsRoot, "colab_status.json", SearchOption.AllDirectories))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(statusFile));
+                var r = doc.RootElement;
+                if (!string.Equals(Str(r, "status"), "running", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var runId = Str(r, "run_id");
+                var beh = Str(r, "behaviour");
+                if (string.Equals(beh, behaviourOrRunId, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(runId, behaviourOrRunId, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedRunId = runId;
+                    matchedSession = Str(r, "session");
+                    break;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // Ignore transient writes while supervisor flushes colab_status.json.
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(matchedRunId))
+            return null;
+
+        var bridge = Path.Combine(root, "scripts", "gcp", "colab_cli_bridge.py");
+        if (!File.Exists(bridge))
+            return new TrainActionResponse { Ok = false, RunId = matchedRunId, Output = "scripts/gcp/colab_cli_bridge.py not found." };
+
+        try
+        {
+            var python = FactoryControls.PythonPath(root) ?? "python";
+            var psi = new ProcessStartInfo(python)
+            {
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.ArgumentList.Add(bridge);
+            psi.ArgumentList.Add("stop");
+            psi.ArgumentList.Add("--run-id");
+            psi.ArgumentList.Add(matchedRunId);
+
+            using var proc = Process.Start(psi);
+            if (proc is null)
+                return new TrainActionResponse { Ok = false, RunId = matchedRunId, Output = "Could not start Colab stop helper." };
+
+            proc.StandardInput.Close();
+            var stdout = proc.StandardOutput.ReadToEnd();
+            var stderr = proc.StandardError.ReadToEnd();
+            proc.WaitForExit(35_000);
+
+            lock (_gate)
+            {
+                _cachedColabUsage = null;
+                _lastColabProbeAt = null;
+            }
+
+            var ok = proc.ExitCode == 0;
+            var msg = ok
+                ? $"Stopped Colab GPU run {matchedRunId} and released session {matchedSession ?? "(ephemeral)"}."
+                : $"Could not stop Colab GPU run {matchedRunId}: {(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim()}";
+            return new TrainActionResponse { Ok = ok, RunId = matchedRunId, Output = msg };
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
+        {
+            return new TrainActionResponse { Ok = false, RunId = matchedRunId, Output = ex.Message };
+        }
+    }
+
     private async Task ExecuteSuiteAsync(
         string root, string scriptPath, string modelId, string modelName,
         string behaviourId, string behaviourTitle, string skill,

@@ -383,12 +383,15 @@ public partial class GlobalFactory
 
     private async Task StopRunAsync(TrainingNowRow row)
     {
-        if (row.BehaviourId is not { Length: > 0 } behaviour)
+        var target = !string.IsNullOrWhiteSpace(row.BehaviourId) ? row.BehaviourId
+            : row.Key.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase) ? row.Key
+            : null;
+        if (target is null)
             return;
         _acting = true;
         try
         {
-            var resp = await Api.StopBehaviourAsync(behaviour, _cts?.Token ?? default);
+            var resp = await Api.StopBehaviourAsync(target, _cts?.Token ?? default);
             Notifications.Notify(resp.Ok ? NotificationSeverity.Success : NotificationSeverity.Error,
                 resp.Ok ? "Stopping" : "Could not stop the run", resp.Output, 8000);
             await LoadAsync();

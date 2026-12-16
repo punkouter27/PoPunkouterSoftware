@@ -33,7 +33,9 @@ public sealed record TrainingNowRow(
 
     public static TrainingNowRow From(FactoryTrainingDto run)
     {
-        var facts = new List<string>(2);
+        var facts = new List<string>(3);
+        if (string.Equals(run.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase))
+            facts.Add("Google Colab GPU");
         double? percent = null;
         if (run.Iter is { } iter && run.Iters is > 0 and var total)
         {
