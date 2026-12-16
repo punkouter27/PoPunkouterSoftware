@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T09:25:40-05:00",
+ "generated": "2026-12-15T17:33:06-05:00",
  "contract": {
   "major": 4,
   "minor": 0,
@@ -29,7 +29,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 3406
+   "bytes": 3543
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -95,166 +95,6 @@
    "path": "docs/unite/skills/README.md",
    "name": "README.md",
    "bytes": 5752
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/accelerated/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 13055
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/references/benchmarks.md",
-   "name": "benchmarks.md",
-   "bytes": 35237
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/references/mjwarp.md",
-   "name": "mjwarp.md",
-   "bytes": 11691
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 36473
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/gui/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 23642
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/parity/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 27979
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/python/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 23704
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/README.md",
-   "name": "README.md",
-   "bytes": 7835
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/rendering/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 12741
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/spec_editing/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 17929
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/studio/SKILL.md",
-   "name": "SKILL.md",
-   "bytes": 29469
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_core-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_studio-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_studio_wasm-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
-   "name": "LICENSES_THIRD_PARTY.md",
-   "bytes": 227883
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy/random/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 3582
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1542
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1523
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 3582
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 2805
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 2986
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1176
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1540
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1253
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 340
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/Privacy.md",
-   "name": "Privacy.md",
-   "bytes": 6635
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/coreml_supported_mlprogram_ops.md",
-   "name": "coreml_supported_mlprogram_ops.md",
-   "bytes": 3114
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/coreml_supported_neuralnetwork_ops.md",
-   "name": "coreml_supported_neuralnetwork_ops.md",
-   "bytes": 1958
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/nnapi_supported_ops.md",
-   "name": "nnapi_supported_ops.md",
-   "bytes": 2385
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/concurrentqueue/moodycamel/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 3328
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/fbgemm/external/asmjit/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 879
-  },
-  {
-   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/pocketfft/LICENSE.md",
-   "name": "LICENSE.md",
-   "bytes": 1523
   }
  ],
  "creatures": [
@@ -369,6 +209,38 @@
     "role_map.json": 1386,
     "scene.xml": 1077,
     "skin.glb": 2483552
+   }
+  },
+  {
+   "id": "kim",
+   "contractVersion": 4,
+   "kind": "humanoid",
+   "joints": 29,
+   "rolesTotal": 28,
+   "rolesMapped": 28,
+   "heldOutside": [
+    "waist_pitch_joint"
+   ],
+   "obs": 131,
+   "action": 28,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/kim/import/source.xml",
+   "generatedAt": "2026-12-15T22:32:21Z",
+   "notes": "Imported by tools/unite_import.py from the rigged mesh kim.fbx (ue5 convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 63.6 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47).",
+   "interfaceSha": "7aadbff7cb87e427",
+   "meshes": 0,
+   "skinned": [
+    "skin.glb"
+   ],
+   "files": {
+    "contract.json": 47361,
+    "creature.xml": 16771,
+    "golden_role_obs.npz": 147774,
+    "role_map.json": 1386,
+    "scene.xml": 1069,
+    "skin.glb": 2522692
    }
   },
   {
