@@ -100,6 +100,28 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
+        // Owner 2026-12-15: what each charter app is about and needs, read from its GitHub repo by the site's AI.
+        // Suggestions only: nothing is queued from it. GET is the last saved scan; POST scans again (unchanged repos reused).
+        app.MapGet("/api/global/factory/app-scan", (AppRepoScanner scanner) => Results.Ok(scanner.Read()))
+            .WithTags("Global")
+            .WithName("GetGlobalFactoryAppScan")
+            .RequireAuthorization();
+
+        app.MapPost("/api/global/factory/app-scan", async (bool? force, AppRepoScanner scanner, LocalTrainingService local, CancellationToken ct) =>
+            {
+                if (local.RepoRoot is null)
+                    return Problem("Apps can only be scanned when the site runs on your PC.", StatusCodes.Status409Conflict);
+                if (!scanner.IsAvailable)
+                    return Problem("The site's AI is off (FeatureFlags:EnableAiSummary is false).", StatusCodes.Status409Conflict);
+                return await scanner.ScanAsync(force ?? false, ct) is { } scan
+                    ? Results.Ok(scan)
+                    : Problem("A scan is already running. Try again when it finishes.", StatusCodes.Status409Conflict);
+            })
+            .WithTags("Global")
+            .WithName("ScanGlobalFactoryApps")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
         // One factory cycle now, like the scheduled task: the same script and the Python it last ran with.
         app.MapPost("/api/global/factory/check", (LocalTrainingService local, TimeProvider clock, ILoggerFactory logs) =>
             {

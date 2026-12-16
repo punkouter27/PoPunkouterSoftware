@@ -131,6 +131,7 @@ try
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteFactoryCloudStore>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
+    builder.Services.AddSingleton<AppRepoScanner>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<ModelPrimitiveGenerator>();

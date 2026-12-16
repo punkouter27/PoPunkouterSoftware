@@ -141,7 +141,7 @@ public sealed partial class ModelImporter(
                 if (!isImported)
                     return $"'{id}' is a built-in model and cannot be replaced by mesh import. Pick another id.";
                 if (!force)
-                    return $"A model called '{id}' already exists. Pick another id or check 'Replace existing imported model'.";
+                    return $"A model called '{id}' already exists. Pick another id, or tick 'Replace a model that already has this id' under Advanced.";
             }
         }
         return null;

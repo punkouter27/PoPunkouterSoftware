@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http.Json;
 using PoPunkouterSoftware.Shared;
 
@@ -16,35 +15,6 @@ public sealed partial class PortfolioApiClient
 
     public Task<ModelImportJobDto?> GetModelImportAsync(string id, CancellationToken ct = default) =>
         _http.GetFromJsonAsync($"/api/global/models/import/{Uri.EscapeDataString(id)}", GlobalJsonContext.Default.ModelImportJobDto, ct);
-
-    /// <summary>Uploads a rigged mesh and starts the UNITE import; a refusal comes back as (null, reason).</summary>
-    public async Task<(ModelImportJobDto? Job, string? Problem)> StartModelImportAsync(Stream file, string fileName, string id,
-        double? heightM, double? massKg, string convention,
-        string forward = "auto", bool force = false, bool neutralPose = false, bool train = false, string? requestId = null, CancellationToken ct = default)
-    {
-        using var form = new MultipartFormDataContent();
-        using var stream = new StreamContent(file);
-        form.Add(stream, ModelImportFields.File, fileName);
-        form.Add(new StringContent(id), ModelImportFields.Id);
-        form.Add(new StringContent(convention), ModelImportFields.Convention);
-        form.Add(new StringContent(forward), ModelImportFields.Forward);
-        if (force)
-            form.Add(new StringContent("true"), ModelImportFields.Force);
-        if (neutralPose)
-            form.Add(new StringContent("true"), ModelImportFields.NeutralPose);
-        if (train)
-            form.Add(new StringContent("true"), ModelImportFields.Train);
-        if (requestId is { Length: > 0 })
-            form.Add(new StringContent(requestId), ModelImportFields.Request);
-        if (heightM is { } h)
-            form.Add(new StringContent(h.ToString(CultureInfo.InvariantCulture)), ModelImportFields.HeightM);
-        if (massKg is { } m)
-            form.Add(new StringContent(m.ToString(CultureInfo.InvariantCulture)), ModelImportFields.MassKg);
-        using var resp = await _http.PostAsync("/api/global/models/import", form, ct);
-        if (resp.IsSuccessStatusCode)
-            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
-        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The upload failed ({(int)resp.StatusCode}).");
-    }
 
     /// <summary>Makes a non-skinned creature or object from a built-in preset (no file, no rig, no skin).</summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartModelPrimitiveAsync(ModelPrimitiveRequest request, CancellationToken ct = default)

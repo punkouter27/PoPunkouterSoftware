@@ -723,6 +723,7 @@ Six small files in [wwwroot/js/](../src/PoPunkouterSoftware.Client/wwwroot/js/),
 | `command-palette.js` | Ctrl+K / Cmd+K overlay: navigation, "Open developer window", and a launcher — open / copy link / show uptime / repo / GitHub Actions for every app (from `/api/portfolio`, fetched on first open; only `http(s)` links). No Azure portal row: a portal deep link carries the subscription id every anonymous endpoint here masks. "Rescan Azure" appears when management actions are on. |
 | `po-devwindow.js` + `po-dev.js` | Collects frame rate, errors, long tasks and navigations for the developer window (`/po-dev.html`), which Ctrl+K opens. It used to open on the first Tab of a page, which stole the "Skip to content" keypress. |
 | `visit.js` | One anonymous visit per browser per day (`POST /api/visit`), so this login-free site shows on `/users`. |
+| `unite/mesh-upload.js` | Sends the mesh chosen in Home's upload form straight from the browser, with progress. Through .NET a Google Drive file not yet on the disk took minutes. |
 | `unite/unite-sim.js`, `unite/unite-worker.js`, `unite/unite-live.js` | The UNITE live player: sim core (also run by `scripts/unite-live/parity.mjs`), the physics worker (its own CSP), and the three.js page side. See "UNITE gallery and live player". |
 
 **There is no service worker and no offline mode** (owner's call, 2026-10-19). One served every

@@ -207,6 +207,7 @@ public partial class ModelImportPanel
         _problem = null;
         _advancedOpen = false;
         _id = "";
+        _file = null; // the file input is made anew, empty
         _mode = next;
     }
 
@@ -280,9 +281,7 @@ public partial class ModelImportPanel
         _busy = true;
         try
         {
-            await using var stream = _file.OpenReadStream(max, _stop.Token);
-            var (job, problem) = await Api.StartModelImportAsync(stream, _file.Name, _id, _heightM, _massKg, _convention, _forward, _force, _neutralPose,
-                CanHandOver && _train, CanHandOver ? _request?.Id : null, _stop.Token);
+            var (job, problem) = await UploadAsync();
             if (job is null)
             {
                 Refused(problem);
@@ -290,7 +289,7 @@ public partial class ModelImportPanel
             }
             await FollowAsync(job);
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException)
         {
             _problem = $"The upload failed: {FriendlyError.Describe(ex)}";
         }
@@ -422,6 +421,7 @@ public partial class ModelImportPanel
             }
             catch (OperationCanceledException) { }
         }
+        await DisposeUploadAsync();
         await DisposePreviewViewerAsync();
         if (_previewModule is not null)
         {

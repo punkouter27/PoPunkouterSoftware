@@ -38,6 +38,7 @@
         {
             <EmptyState>@(none.Message ?? "The factory has not run yet.")</EmptyState>
             <SuggestionsPanel />
+            <AppScanPanel />
         }
         else if (_data is { } data)
         {
@@ -145,6 +146,7 @@
                         }
                     </section>
                     <SuggestionsPanel Proposals="[.. suggested.Values]" />
+                    <AppScanPanel />
                 </div>
 
                 <div class="factory-col">

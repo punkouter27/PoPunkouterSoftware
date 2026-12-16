@@ -151,10 +151,44 @@ public class GlobalUiTests : IAsyncLifetime
         found.Should().BeEmpty("axe found serious/critical WCAG violations on /global pages");
     }
 
+    /// <summary>
+    /// Home's mesh upload is sent by the browser itself (mesh-upload.js), with the same-origin header. Through .NET a
+    /// Google Drive file not yet on the disk took minutes. The server is answered here, so nothing is imported.
+    /// </summary>
+    private async Task MeshUpload_IsSentByTheBrowser_AndShowsTheBuild()
+    {
+        var page = await NewPageAsync(Helper.Connected);
+        IRequest? sent = null;
+        await page.RouteAsync($"{BaseUrl}/api/global/models/import", async route =>
+        {
+            var post = route.Request.Method == "POST";
+            if (post)
+                sent = route.Request;
+            await route.FulfillAsync(new()
+            {
+                Status = post ? 202 : 200,
+                ContentType = "application/json",
+                Body = post
+                    ? """{"id":"e2e","modelId":"e2e_mesh","fileName":"e2e_mesh.fbx","state":"failed","steps":[{"name":"upload","state":"done"},{"name":"convert","state":"failed"}],"log":[]}"""
+                    : """{"available":true,"uploadAvailable":true,"aiAvailable":false,"maxMegabytes":500,"cloud":false,"jobs":[]}""",
+            });
+        });
+        await page.GotoAsync($"{BaseUrl}/global/home?add=mesh", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.Locator("#mi-file").SetInputFilesAsync(new FilePayload { Name = "e2e_mesh.fbx", MimeType = "application/octet-stream", Buffer = [1, 2, 3] });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Upload and build the model" }).ClickAsync();
+
+        await Assertions.Expect(page.Locator(".model-import__steps li[data-state='failed']")).ToHaveCountAsync(1);
+        sent.Should().NotBeNull();
+        sent!.ResourceType.Should().Be("xhr", "the browser sends the file, not .NET (fetch)");
+        sent.Headers["content-type"].Should().StartWith("multipart/form-data; boundary=");
+        sent.Headers.Should().Contain("x-management-request", "1");
+    }
+
     [LiveAppFact]
     public async Task GlobalUiTests_Group01()
     {
         await Step.RunAsync("Header_ShowsTheOwnerLinks_AndTheStepperGroupsEveryTool", () => Header_ShowsTheOwnerLinks_AndTheStepperGroupsEveryTool());
+        await Step.RunAsync("MeshUpload_IsSentByTheBrowser_AndShowsTheBuild", () => MeshUpload_IsSentByTheBrowser_AndShowsTheBuild());
     }
 
     [LiveAppFact]
