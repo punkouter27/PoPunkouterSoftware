@@ -902,70 +902,104 @@ R1_SEED = {"stand": "r1_stand_guarded_1", "hold_centre": "r1_stand_guarded_1", "
            "walk_slow": "r1_walk_guarded_1", "footwork": "r1_walk_guarded_1"}  # fmt: skip
 
 
-def last_result(state: State, creature: str, skill: str) -> dict | None:
-    best = None
+def past_results(state: State, creature: str, skill: str) -> list[dict]:
+    """Every recorded result for (creature, skill), oldest first, so retries accumulate fixes instead of forgetting."""
+    found = []
     for run_id, rec in state.data["runs"].items():
         r, plan = rec.get("result"), rec.get("plan") or trainer_args((rec.get("env") or {}).get("COMMAND", "")) or {}
         if r and plan.get("creature") == creature and r.get("skill") == skill:
-            if best is None or (r.get("finished_at") or run_id) > (best.get("finished_at") or best["run_id"]):
-                best = r
-    return best
+            found.append((r.get("finished_at") or run_id, r))
+    found.sort(key=lambda pair: pair[0])
+    return [r for _, r in found]
+
+
+def last_result(state: State, creature: str, skill: str) -> dict | None:
+    history = past_results(state, creature, skill)
+    return history[-1] if history else None
 
 
 def recipe(item: dict, state: State, charter: dict) -> dict:
     """The trainer flags for one work item: the R1's guarded recipes (excluding app-scene skills like dribble),
-    plain defaults for other creatures, adjusted after a failed attempt (pushes failing -> more push training;
-    weak motors -> bigger torque penalty; robot guard stepping in -> smoother actions; non-R1 retry -> longer run)."""
+    plain defaults for other creatures, adjusted cumulatively across failed attempts (pushes failing -> more push
+    training + fall penalty; weak motors -> bigger torque penalty; slopes failing -> stronger upright reward; robot
+    guard stepping in -> smoother actions; from-scratch runs use staged curriculum; warm starts reset the optimizer
+    so retries are not pinned at a decayed checkpoint lr)."""
     creature, skill = item["creature"], item["skill"]
     r1 = creature == charter["creature"]
     is_app_scene = skill in app_scene_skills()
-    flags = ["--creature", creature, "--skill", skill, "--app", "UNITE", "--cpu", "--workers", "8",
-             "--torch-threads", "2", "--steps", "64", "--curriculum", "full", "--ckpt-every", "100"]  # fmt: skip
     seed_dir, notes = SEEDS / f"{creature}__{skill}", []
-    last = last_result(state, creature, skill)
+    seed = seed_dir / "latest.pt"
+    if r1 and not is_app_scene and not seed.is_file() and skill in R1_SEED:
+        guard_seed = GUARD_SEEDS / R1_SEED[skill] / "latest.pt"
+        if guard_seed.is_file():
+            seed = guard_seed
+    chosen_seed = seed if seed.is_file() else None
+    curriculum = "full" if chosen_seed is not None else "staged"
+    flags = ["--creature", creature, "--skill", skill, "--app", "UNITE", "--cpu", "--workers", "8",
+             "--torch-threads", "2", "--steps", "64", "--curriculum", curriculum, "--ckpt-every", "100"]  # fmt: skip
+
+    failed = [r for r in past_results(state, creature, skill) if r.get("verdict") != "promote"]
+    n_failed = len(failed)
+    push_fails = sum(1 for r in failed if "push" in (r.get("failing") or []))
+    motor_fails = sum(1 for r in failed if "motor_weak" in (r.get("failing") or []))
+    slope_fails = sum(1 for r in failed if "slope" in (r.get("failing") or []))
+    rough_fails = sum(1 for r in failed if "rough" in (r.get("failing") or []))
+    rehearsal_fails = sum(1 for r in failed if any(v != "pass" for v in (r.get("rehearsal") or {}).values()))
+
     if r1 and not is_app_scene:
         moving = skill in ("walk", "walk_slow", "footwork")
         rs = dict(R1_MOVE if moving else R1_BALANCE)
         push, back = 0.98, (0.7 if moving else 0.65)
-        if last:
-            if "push" in last.get("failing", []):
-                push, rs["fall"] = 0.99, rs["fall"] + 20
-                notes.append("more push training")
-            if "motor_weak" in last.get("failing", []):
-                rs["torque_l2"] += 1.5
-                notes.append("bigger torque penalty")
-            if any(v != "pass" for v in (last.get("rehearsal") or {}).values()):
-                rs["action_rate"] += 0.5
-                notes.append("smoother actions for the robot guard")
-        flags += ["--num-envs", "128", "--iters", "2000", "--push-on-prob", str(push), "--push-back-frac", str(back),
+        iters, hours = (3000, 5.0) if n_failed else (2500, 4.0)
+        if push_fails:
+            push = 0.99
+            rs["fall"] += 20 * min(push_fails, 2)
+            notes.append("more push training")
+        if motor_fails:
+            rs["torque_l2"] += 1.5 * min(motor_fails, 2)
+            notes.append("bigger torque penalty")
+        if slope_fails:
+            rs["upright"] += 0.5 * min(slope_fails, 2)
+            notes.append("stronger upright reward for slopes")
+        if rough_fails:
+            rs["joint_limit"] += 5 * min(rough_fails, 2)
+            notes.append("stronger joint-limit penalty")
+        if rehearsal_fails:
+            rs["action_rate"] += 0.5 * min(rehearsal_fails, 2)
+            notes.append("smoother actions for the robot guard")
+        flags += ["--num-envs", "128", "--iters", str(iters), "--push-on-prob", str(push),
+                  "--push-back-frac", str(back),
                   "--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items()),
                   "--lr", "0.00015" if moving else "0.0002", "--desired-kl", "0.012" if moving else "0.015",
                   "--entropy-coef", "0.001" if moving else "0.002"]  # fmt: skip
-        hours = 4.0
-        seed = seed_dir / "latest.pt"
-        if not seed.is_file() and skill in R1_SEED and (GUARD_SEEDS / R1_SEED[skill] / "latest.pt").is_file():
-            seed = GUARD_SEEDS / R1_SEED[skill] / "latest.pt"
     else:
-        iters, hours = 1500, 3.0
+        iters, hours = (2000, 4.0) if is_app_scene else (2000, 3.5)
         rs: dict[str, float] = {}
-        if is_app_scene:
-            iters, hours = 2000, 4.0
-        if last and last.get("verdict") != "promote":
-            iters, hours = 2000, 4.0
-            notes.append("longer retry (2000 iters)")
-            if "push" in last.get("failing", []):
-                flags += ["--push-on-prob", "0.9", "--push-back-frac", "0.65"]
+        if n_failed:
+            iters, hours = (2500, 4.0) if n_failed == 1 else (3000, 5.0)
+            notes.append(f"longer retry ({iters} iters)")
+            if push_fails:
+                push_p = 0.9 if push_fails == 1 else 0.95
+                flags += ["--push-on-prob", str(push_p), "--push-back-frac", "0.65"]
+                rs["fall"] = 20.0 * min(push_fails, 2)
                 notes.append("more push training")
-            if "motor_weak" in last.get("failing", []):
-                rs["torque_l2"] = 2.5
+            if slope_fails:
+                rs["upright"] = 2.0 + 0.5 * (min(slope_fails, 2) - 1)
+                notes.append("stronger upright reward for slopes")
+            if motor_fails:
+                rs["torque_l2"] = 2.5 + 1.5 * (min(motor_fails, 2) - 1)
                 notes.append("bigger torque penalty")
+            if rough_fails:
+                rs["joint_limit"] = 5.0
+                notes.append("stronger joint-limit penalty")
             if rs:
                 flags += ["--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items())]
         flags += ["--num-envs", "128", "--iters", str(iters)]
-        seed = seed_dir / "latest.pt"
-    chosen_seed = seed if seed.is_file() else None
+        if chosen_seed is not None:
+            flags += ["--lr", "0.0003"]
     if chosen_seed is not None:
-        flags += ["--resume-from", "../" + str(chosen_seed.relative_to(REPO / "unite")).replace("\\", "/")]
+        flags += ["--resume-from", "../" + str(chosen_seed.relative_to(REPO / "unite")).replace("\\", "/"),
+                  "--reset-optimizer"]  # fmt: skip
         notes.append(f"warm start from {chosen_seed.parent.name}")
     return {"flags": flags, "hours": hours, "notes": notes, "creature": creature, "skill": skill, "seed": chosen_seed}
 

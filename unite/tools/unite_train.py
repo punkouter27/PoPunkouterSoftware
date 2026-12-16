@@ -90,9 +90,9 @@ import unite_terrain as TR  # noqa: E402
 GAMMA, LAM, CLIP, VALUE_COEF = 0.99, 0.95, 0.2, 1.0
 
 # Built-in task_* terms (R38 extras) that shape what the R40 eval fails a brain for: any single step above 0.9 of an
-# actuator's force limit, or a joint within 0.01 rad of its hard stop. Both cost 1.0 per actuator/joint at the limit.
-TASK_WEIGHTS = {"task_torque_sat": -2.0, "task_joint_stop": -2.0}
-TORQUE_SOFT_FRAC = 0.75  # |force| / limit above this is penalised (quadratic)
+# actuator's force limit (0.72 of nominal at the 0.8x motor_weak corner), or a joint within 0.01 rad of its hard stop.
+TASK_WEIGHTS = {"task_torque_sat": -4.0, "task_joint_stop": -4.0}
+TORQUE_SOFT_FRAC = 0.70  # |force| / limit above this is penalised (quadratic; leaves headroom for motor_weak 0.8x)
 STOP_MARGIN_RAD = 0.04   # closer than this to a hard joint stop is penalised (quadratic)
 N_PRIV = 11  # critic-only extras appended to each observation by the env pool (see RealEarthEnv.privileged)
 

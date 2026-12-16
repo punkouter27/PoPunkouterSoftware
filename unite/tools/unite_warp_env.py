@@ -86,8 +86,8 @@ NOT_RANDOMISED: tuple[str, ...] = ()  # (2026-12-02: all of R37 is drawn here to
 RESET_YAW = True
 N_PRIV = 11
 EPISODE_S = 15.0
-TASK_WEIGHTS = {"task_torque_sat": -2.0, "task_joint_stop": -2.0}
-TORQUE_SOFT_FRAC = 0.75
+TASK_WEIGHTS = {"task_torque_sat": -4.0, "task_joint_stop": -4.0}
+TORQUE_SOFT_FRAC = 0.70
 STOP_MARGIN_RAD = 0.04
 
 

@@ -257,6 +257,75 @@ class WorkListAndRecipes(unittest.TestCase):
             self.assertIn("PoPunkouterSoftware/unite/factory_seeds/other__walk", ex)
             self.assertNotIn("PoPunkouterSoftware/unite/factory_seeds/grandma__stand", ex)
 
+    def test_recipes_use_staged_curriculum_unseeded_reset_optimizer_and_accumulate_fixes(self):
+        # Unseeded creature starts with staged curriculum (not full_earth from iter 1)
+        worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
+        self.assertEqual(worm["flags"][worm["flags"].index("--curriculum") + 1], "staged")
+        self.assertNotIn("--reset-optimizer", worm["flags"])
+
+        # Seeded R1 run uses full curriculum + --reset-optimizer so decayed checkpoint lr is not inherited
+        with tempfile.TemporaryDirectory() as td:
+            seeds = Path(td) / "factory_seeds"
+            seed_file = seeds / "unitree_r1_a5__hold_centre" / "latest.pt"
+            seed_file.parent.mkdir(parents=True)
+            seed_file.write_bytes(b"pt")
+            orig_seeds = F.SEEDS
+            orig_repo = F.REPO
+            try:
+                F.SEEDS = seeds
+                # Point REPO so relative_to(REPO / "unite") resolves cleanly
+                fake_repo = Path(td)
+                (fake_repo / "unite").mkdir(exist_ok=True)
+                seed_in_unite = fake_repo / "unite" / "factory_seeds" / "unitree_r1_a5__hold_centre" / "latest.pt"
+                seed_in_unite.parent.mkdir(parents=True)
+                seed_in_unite.write_bytes(b"pt")
+                F.REPO = fake_repo
+                F.SEEDS = fake_repo / "unite" / "factory_seeds"
+
+                # Attempt 1 failed motor_weak + push; attempt 2 fixed motor_weak but still failed push
+                self.state.data["runs"]["h1"] = {
+                    "plan": {"creature": "unitree_r1_a5", "skill": "hold_centre"},
+                    "result": {
+                        "run_id": "h1", "skill": "hold_centre", "failing": ["motor_weak", "push"],
+                        "rehearsal": {}, "verdict": "retry", "finished_at": "2026-12-15T10:00:00Z",
+                    },
+                }
+                self.state.data["runs"]["h2"] = {
+                    "plan": {"creature": "unitree_r1_a5", "skill": "hold_centre"},
+                    "result": {
+                        "run_id": "h2", "skill": "hold_centre", "failing": ["push"],
+                        "rehearsal": {}, "verdict": "retry", "finished_at": "2026-12-15T12:00:00Z",
+                    },
+                }
+                h3 = F.recipe({"creature": "unitree_r1_a5", "skill": "hold_centre"}, self.state, self.charter)
+            finally:
+                F.SEEDS = orig_seeds
+                F.REPO = orig_repo
+
+        self.assertEqual(h3["flags"][h3["flags"].index("--curriculum") + 1], "full")
+        self.assertIn("--reset-optimizer", h3["flags"])
+        self.assertEqual(h3["flags"][h3["flags"].index("--iters") + 1], "3000")
+        rs = h3["flags"][h3["flags"].index("--reward-scale") + 1]
+        # Cumulative: keeps motor_weak torque_l2 bump from h1 (3 + 1.5 = 4.5) and escalates fall for 2 push fails (80 + 40 = 120)
+        self.assertIn("torque_l2=4.5", rs)
+        self.assertIn("fall=120", rs)
+
+        # Non-R1 (grandma) escalates push + slope fixes across retries
+        self.state.data["runs"]["g1"] = {
+            "plan": {"creature": "grandma", "skill": "stand"},
+            "result": {"run_id": "g1", "skill": "stand", "failing": ["push", "slope"], "verdict": "retry", "finished_at": "t1"},
+        }
+        self.state.data["runs"]["g2"] = {
+            "plan": {"creature": "grandma", "skill": "stand"},
+            "result": {"run_id": "g2", "skill": "stand", "failing": ["push", "slope"], "verdict": "retry", "finished_at": "t2"},
+        }
+        g3 = F.recipe({"creature": "grandma", "skill": "stand"}, self.state, self.charter)
+        grs = g3["flags"][g3["flags"].index("--reward-scale") + 1]
+        self.assertEqual(g3["flags"][g3["flags"].index("--iters") + 1], "3000")
+        self.assertEqual(g3["flags"][g3["flags"].index("--push-on-prob") + 1], "0.95")
+        self.assertIn("fall=40", grs)
+        self.assertIn("upright=2.5", grs)
+
 
 if __name__ == "__main__":
     unittest.main()
