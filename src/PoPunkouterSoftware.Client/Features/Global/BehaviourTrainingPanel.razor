@@ -7,7 +7,8 @@
 @* Train one behaviour: start, continue the newest stopped session, or stop the running one. Code-behind lives in BehaviourTrainingPanel.razor.cs. *@
 @if (_loading && _detail is null)
 {
-    <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading the training sessions" />
+    <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading training status"
+                     Progress="@_loadProgress" Detail="@_loadDetail" />
 }
 else if (_error is not null && _detail is null)
 {

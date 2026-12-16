@@ -66,6 +66,9 @@ public partial class GlobalUniteHome
     private string _filter = "all";
     private string _search = "";
     private bool _loading = true;
+    private const int LoadTotalSteps = 5;
+    private int _loadCompleted;
+    private string _loadDetail = "Fetching models, behaviours and runs…";
     private string? _error;
 
     // Selection + Inspector state
@@ -99,9 +102,9 @@ public partial class GlobalUniteHome
     /// <summary>The behaviour whose row Delete icon was clicked (owner, 2026-12-11): asked once more under its model.</summary>
     private (string ModelId, string BehaviourId, string Name)? _confirmDeleteBehaviour;
 
-    /// <summary>The model whose Copy pack panel is open (owner, 2026-12-11): the model and every behaviour's brain, to apps.</summary>
+    /// <summary>The model whose Copy pack panel is open (owner, 2026-12-11): the model and every behaviour's brain, to Unreal GitHub repos.</summary>
     private string? _packModel;
-    private readonly HashSet<string> _packRepos = new(StringComparer.OrdinalIgnoreCase);
+    private List<string> _packSelectedRepos = [];
     private bool _packAccept;
     private bool _packBusy;
     private string? _packProgress;
@@ -130,6 +133,7 @@ public partial class GlobalUniteHome
     private bool CanTrainLaptop => _host is { CanTrainLaptop: true };
     private string DefaultQuickTarget => UniteTrainingDefaults.Target(CanTrainLaptop, _host is { IsArm64: true });
     private TargetChoice[] AvailableQuickTargets => CanTrainLaptop ? QuickTargets : [QuickTargets[1]];
+    private List<string> UnrealExportRepos => [.. _exportRepos.Where(r => r.EndsWith("Unreal", StringComparison.Ordinal))];
 
     private List<UniteInventoryItemDto> RunningRuns =>
         _data?.Items.Where(i => i.Category == UniteInventoryCategories.Training && i.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
@@ -356,15 +360,31 @@ public partial class GlobalUniteHome
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadCompleted = 0;
+        _loadDetail = "Fetching models, behaviours and runs…";
         _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var invTask = Api.GetGlobalInventoryAsync(cts.Token);
-            var galTask = Api.GetGlobalUniteGalleryAsync(cts.Token);
-            var behTask = Api.GetGlobalBehavioursAsync(cts.Token);
-            var uniteTask = Api.GetGlobalUniteAsync(cts.Token);
-            var resultsTask = Api.GetResultsAsync(cts.Token);
+            var pending = new HashSet<string>(StringComparer.Ordinal) { "models & runs", "previews", "behaviours", "catalog", "deployments" };
+            async Task<T> TrackAsync<T>(Task<T> task, string label)
+            {
+                var result = await task;
+                _loadCompleted++;
+                pending.Remove(label);
+                _loadDetail = pending.Count > 0
+                    ? $"{_loadCompleted}/{LoadTotalSteps} · finishing {string.Join(", ", pending)}…"
+                    : "Building workspace…";
+                if (_data is null)
+                    await InvokeAsync(StateHasChanged);
+                return result;
+            }
+
+            var invTask = TrackAsync(Api.GetGlobalInventoryAsync(cts.Token), "models & runs");
+            var galTask = TrackAsync(Api.GetGlobalUniteGalleryAsync(cts.Token), "previews");
+            var behTask = TrackAsync(Api.GetGlobalBehavioursAsync(cts.Token), "behaviours");
+            var uniteTask = TrackAsync(Api.GetGlobalUniteAsync(cts.Token), "catalog");
+            var resultsTask = TrackAsync(Api.GetResultsAsync(cts.Token), "deployments");
 
             _data = await invTask;
             _gallery = await galTask;

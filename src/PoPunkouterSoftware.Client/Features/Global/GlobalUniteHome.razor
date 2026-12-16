@@ -56,7 +56,9 @@
 
         @if (_loading && _data is null)
         {
-            <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading UNITE workspace" />
+            <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading UNITE workspace"
+                             Progress="@(_loadCompleted > 0 ? 100.0 * _loadCompleted / LoadTotalSteps : null)"
+                             Detail="@_loadDetail" />
         }
         else if (_error is not null && _data is null)
         {
@@ -248,11 +250,11 @@
                                 @if (_packModel == modelId)
                                 {
                                     var packBrains = PackBrains(modelId);
+                                    var unrealRepos = UnrealExportRepos;
                                     <div class="unite-inline-confirm unite-pack" role="group" aria-label="@($"Copy model pack for {group.Model.Name}")">
                                         <p>
-                                            Copy <strong>@group.Model.Name</strong> and one brain for each of its skills into the apps you tick: a behaviour's
-                                            Complete brain, else the newest brain in the store (never legacy). The model is set up in each app once; every
-                                            brain is then copied (hash checked) and listed in that app.
+                                            Send <strong>@group.Model.Name</strong> and one brain for each of its skills directly to the selected
+                                            Unreal app GitHub repo(s): adopts the model, copies hash-checked brains and UE5 presets, commits, and pushes.
                                         </p>
                                         @if (packBrains.Count == 0)
                                         {
@@ -270,37 +272,33 @@
                                         }
                                         @if (!CanExport)
                                         {
-                                            <p class="global-note">Copying to apps runs on your PC: open <code>localhost:8000</code> there.</p>
+                                            <p class="global-note">Copying to GitHub repos runs on your PC: open <code>localhost:8000</code> there.</p>
                                         }
                                         else if (packBrains.Count > 0)
                                         {
-                                            <div class="unite-pack__repos" role="group" aria-label="Apps to copy the pack into">
-                                                @foreach (var repo in _exportRepos)
-                                                {
-                                                    var rName = repo;
-                                                    var boxName = $"pack-{modelId}-{rName}".ToLowerInvariant();
-                                                    <span class="tp-quick">
-                                                        <RadzenCheckBox TValue="bool" Name="@boxName" Value="@_packRepos.Contains(rName)"
-                                                                        Change="@(v => TogglePackRepo(rName, v))" Disabled="@_packBusy"
-                                                                        AriaLabel="@($"Copy the pack to {rName}")" />
-                                                        <RadzenLabel Component="@boxName" Text="@rName" />
-                                                    </span>
-                                                }
-                                            </div>
-                                            <span class="tp-quick">
-                                                <RadzenCheckBox TValue="bool" Name="@($"pack-accept-{modelId}")" @bind-Value="_packAccept" Disabled="@_packBusy"
-                                                                AriaLabel="Check that each brain works in the app (slower)" />
-                                                <RadzenLabel Component="@($"pack-accept-{modelId}")" Text="Check that each brain works in the app (slower)" />
-                                            </span>
-                                            <div class="unite-inline-actions">
-                                                <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="download"
-                                                              Text="@($"Copy pack ({Plural(packBrains.Count, "brain")} → {Plural(_packRepos.Count(r => _exportRepos.Contains(r)), "app")})")"
+                                            <div class="unite-pack__controls" role="group" aria-label="Unreal app repos to send the pack to">
+                                                <RadzenDropDown TValue="IEnumerable<string>" Name="@($"pack-repos-{modelId}")"
+                                                                Data="@unrealRepos"
+                                                                Value="@_packSelectedRepos"
+                                                                Change="@(v => OnPackReposChanged(v))"
+                                                                Multiple="true" AllowClear="true" Chips="true"
+                                                                Placeholder="Select Unreal app repo(s)…"
+                                                                Disabled="@_packBusy"
+                                                                class="global-select unite-pack__select"
+                                                                aria-label="Registered Unreal app repos" />
+                                                <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="upload"
+                                                              Text="@(_packSelectedRepos.Count > 0 ? $"Submit ({Plural(_packSelectedRepos.Count, "repo")})" : "Submit")"
                                                               Click="@(() => CopyPackAsync(modelId))"
-                                                              Disabled="@(_packBusy || !_exportRepos.Any(r => _packRepos.Contains(r)))"
-                                                              IsBusy="@_packBusy" BusyText="Copying…" />
+                                                              Disabled="@(_packBusy || _packSelectedRepos.Count == 0)"
+                                                              IsBusy="@_packBusy" BusyText="Pushing…" />
                                                 <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Close" class="unite-btn-subtle"
                                                               Click="@(() => _packModel = null)" Disabled="@_packBusy" />
                                             </div>
+                                            <span class="tp-quick">
+                                                <RadzenCheckBox TValue="bool" Name="@($"pack-accept-{modelId}")" @bind-Value="_packAccept" Disabled="@_packBusy"
+                                                                AriaLabel="Check that each brain works in the app before pushing (slower)" />
+                                                <RadzenLabel Component="@($"pack-accept-{modelId}")" Text="Check that each brain works in the app before pushing (slower)" />
+                                            </span>
                                         }
                                         @if (_packProgress is { } progress)
                                         {

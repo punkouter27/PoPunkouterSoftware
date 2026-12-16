@@ -318,6 +318,43 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireAuthorization()
             .RequireSameOrigin();
 
+        // Copy model pack directly to a registered Unreal app's GitHub repo (clone, adopt, fetch brains, deploy model, commit & push).
+        app.MapPost("/api/global/models/{modelId}/copy-pack", async (string modelId, ModelPackExportRequest request,
+                BrainRepoExporter exporter, UniteHistoryService history, CancellationToken ct) =>
+            {
+                var unrealTargets = exporter.Targets.Where(t => t.Repo.EndsWith("Unreal", StringComparison.Ordinal)).ToList();
+                if (BrainExportTargets.Find(request.Repo, unrealTargets) is not { } target)
+                {
+                    return Results.Problem(
+                        $"'{request.Repo}' is not a registered Unreal app repo. Choose one of: {string.Join(", ", unrealTargets.Select(t => t.Repo))}.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+                if (request.Brains.Count == 0)
+                    return Results.Problem("Select at least one brain to copy in the pack.", statusCode: StatusCodes.Status400BadRequest);
+                if (!exporter.IsAvailable)
+                    return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
+
+                var index = exporter.ReadIndex();
+                var brains = new List<BrainStoreIndex.Entry>(request.Brains.Count);
+                foreach (var name in request.Brains.Distinct(StringComparer.Ordinal))
+                {
+                    if (BrainStoreIndex.ExportProblem(index, name) is { } problem)
+                        return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                    brains.Add(BrainStoreIndex.Find(index, name)!);
+                }
+
+                var exported = await exporter.CopyPackToGitHubAsync(modelId, brains, target, request.RunAccept, request.IncludeUe5Presets, ct);
+                await history.RecordAsync(HistoryKinds.Export, $"pack:{target.Repo}:{modelId}",
+                    $"Pushed {modelId} pack ({brains.Count} brain(s)) to GitHub ({target.Repo})", ct,
+                    outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: modelId,
+                    details: [$"Model: {modelId}", $"Repo: {target.Repo}", $"Brains: {string.Join(", ", brains.Select(b => b.Name))}"]);
+                return Results.Ok(exported);
+            })
+            .WithTags("Global")
+            .WithName("CopyModelPackToGitHub")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
         // The last acceptance check of a brain for one app (Step 6): accept_app.py's verdict, and its filmed rollout. PC only;
         // the brain and repo are looked up in the store index and the target list, never used as paths. No check yet is
         // 204, not 404: picking a repo on Step 6 asks every time, and that is not an error.

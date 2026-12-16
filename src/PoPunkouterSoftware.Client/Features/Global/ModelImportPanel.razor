@@ -169,11 +169,6 @@
                                 <span class="global-note">@IdHint</span>
                             </div>
                         </div>
-                        <div class="tp-quick">
-                            <RadzenCheckBox TValue="bool" Name="mg-force" @bind-Value="_force"
-                                            AriaLabel="Replace existing model with the same id" />
-                            <RadzenLabel Component="mg-force" Text="@ReplaceLabel" />
-                        </div>
                     </details>
                 </form>
 
@@ -281,10 +276,6 @@
                         <span class="global-note">@IdHint</span>
                     </div>
                 </div>
-                <div class="tp-quick">
-                    <RadzenCheckBox TValue="bool" Name="mp-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
-                    <RadzenLabel Component="mp-force" Text="@ReplaceLabel" />
-                </div>
             </details>
             @if (_preview is not null)
             {
@@ -365,13 +356,6 @@
                     <span class="global-note">@_file.Name · @((_file.Size / 1e6).ToString("0.0")) MB</span>
                 }
             </div>
-            <div class="behaviour-row">
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mi-skeleton" Text="Skeleton" />
-                    <RadzenDropDown TValue="string" Name="mi-skeleton" Data="@Skeletons" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_convention" class="global-select" aria-label="Skeleton naming" />
-                </div>
-            </div>
             <div class="tp-quick">
                 <RadzenCheckBox TValue="bool" Name="mi-neutral" @bind-Value="_neutralPose" AriaLabel="Relax T-pose into neutral A-pose" />
                 <RadzenLabel Component="mi-neutral" Text="Relax T-pose into neutral A-pose (recommended for T-pose humanoids)" />
@@ -408,10 +392,6 @@
                     </div>
                 </div>
                 <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density. A height in the file name, like Grandma_163cm, is used too.</p>
-                <div class="tp-quick">
-                    <RadzenCheckBox TValue="bool" Name="mi-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
-                    <RadzenLabel Component="mi-force" Text="@ReplaceLabel" />
-                </div>
             </details>
             @if (_problem is not null)
             {

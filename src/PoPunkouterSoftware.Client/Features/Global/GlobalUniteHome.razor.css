@@ -476,9 +476,15 @@
     font-size: var(--po-text-sm);
 }
 
-.unite-pack__repos {
+.unite-pack__controls {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--po-space-2) var(--po-space-4);
+    align-items: center;
+    gap: var(--po-space-2);
     margin-bottom: var(--po-space-2);
+}
+
+::deep .unite-pack__select {
+    flex: 1 1 18rem;
+    min-width: 14rem;
 }

@@ -86,4 +86,21 @@ public static partial class FactoryPriorities
         File.Move(temp, path, overwrite: true);
         return new FactoryPrioritiesDto { Order = [.. order], UpdatedAt = now };
     }
+
+    /// <summary>Places <paramref name="itemId"/> at the front of the factory's queue (preserving any existing custom order behind it).</summary>
+    public static FactoryPrioritiesDto? EnqueueFront(string repoRoot, string itemId, DateTimeOffset now)
+    {
+        if (!IsValidId(itemId))
+            return Read(repoRoot);
+        var existing = Read(repoRoot)?.Order ?? [];
+        var next = new List<string>(Math.Min(existing.Count + 1, MaxItems)) { itemId };
+        foreach (var id in existing)
+        {
+            if (next.Count >= MaxItems)
+                break;
+            if (!string.Equals(id, itemId, StringComparison.Ordinal))
+                next.Add(id);
+        }
+        return Save(repoRoot, next, now);
+    }
 }

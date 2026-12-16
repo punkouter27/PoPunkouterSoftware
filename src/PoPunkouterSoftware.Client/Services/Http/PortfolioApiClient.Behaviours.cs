@@ -107,6 +107,22 @@ public sealed partial class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Copy to apps", ct);
     }
 
+    /// <summary>Copies a model and its brains into a registered Unreal app's GitHub repo (clone, deploy, commit and push).</summary>
+    public async Task<TrainActionResponse> CopyModelPackToGitHubAsync(string modelId, IReadOnlyList<string> brains, string repo,
+        bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new ModelPackExportRequest
+        {
+            Repo = repo,
+            Brains = [.. brains],
+            RunAccept = runAccept,
+            IncludeUe5Presets = includeUe5Presets,
+        }, GlobalJsonContext.Default.ModelPackExportRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/models/{Uri.EscapeDataString(modelId)}/copy-pack", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Copy pack to GitHub", ct);
+    }
+
     /// <summary>The last acceptance check of <paramref name="brainName"/> for <paramref name="repo"/>, or null when none ran.</summary>
     public async Task<BrainAcceptanceDto?> GetBrainAcceptanceAsync(string brainName, string repo, CancellationToken ct = default)
     {

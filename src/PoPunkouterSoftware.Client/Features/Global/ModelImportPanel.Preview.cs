@@ -41,7 +41,7 @@ public partial class ModelImportPanel
     private (string Category, bool? Actuated) ResolveMotionHint() => _motionMode switch
     {
         "motorized_creature" => ("creature", true),
-        "articulated_object" => ("object", null),
+        "articulated_object" => ("object", true),
         "rigid_object" => ("object", false),
         _ => ("auto", null),
     };
@@ -175,7 +175,7 @@ public partial class ModelImportPanel
                 Description = string.IsNullOrWhiteSpace(_prompt) ? _preview.Description : _prompt.Trim(),
                 Mjcf = mjcf,
                 AiModel = _preview.Model,
-                Force = _force,
+                Force = true,
             }, _stop.Token);
             if (job is null)
             {

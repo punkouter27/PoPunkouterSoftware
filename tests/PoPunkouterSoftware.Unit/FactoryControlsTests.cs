@@ -50,6 +50,10 @@ public sealed class FactoryControlsTests
             resumed.Factory.Mode.Should().Be("idle");
             resumed.Queue.Select(q => (q.Id, q.OwnerRank)).Should().Equal(("proposal:b", 1), ("proposal:a", (int?)null));
 
+            // EnqueueFront puts a newly requested behaviour at #1 without dropping existing priorities.
+            FactoryPriorities.EnqueueFront(root, "behaviour:armchair_run", Now)?.Order.Should().Equal("behaviour:armchair_run", "proposal:b");
+            FactoryPriorities.EnqueueFront(root, "behaviour:armchair_run", Now)?.Order.Should().Equal("behaviour:armchair_run", "proposal:b");
+
             // Centralized charter additions (requests) persist and overlay onto FactoryStatusReader immediately.
             var charterPath = FactoryCharter.PathIn(root);
             Directory.CreateDirectory(Path.GetDirectoryName(charterPath)!);

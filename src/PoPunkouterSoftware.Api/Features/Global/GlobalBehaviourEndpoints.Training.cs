@@ -173,6 +173,18 @@ internal static partial class GlobalBehaviourEndpoints
                     var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum, generatedSkill);
                     planned = TrainingSchedule.PlannedIterations(false, quick);
                     launched = await cloud.LaunchBehaviourAsync(job, request.Dry, modelFiles, ct);
+                    if (!request.Dry && !launched.Ok && launched.Mode == "quota-busy" && local.RepoRoot is { } factoryRoot)
+                    {
+                        var workId = $"behaviour:{record.Id}";
+                        FactoryPriorities.EnqueueFront(factoryRoot, workId, now);
+                        var why = launched.Output.Split('\n', 2)[0].Trim();
+                        launched = new TrainActionResponse
+                        {
+                            Ok = true,
+                            Mode = "queued",
+                            Output = $"Queued '{record.Title}' as #1 in the UNITE factory — {why} The factory will start it automatically on Google Cloud once the active run finishes.",
+                        };
+                    }
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = BehaviourTrainingPlan.CloudCheckpoint(cloud.BucketRoot, run);
                 }
@@ -188,7 +200,7 @@ internal static partial class GlobalBehaviourEndpoints
                     planned = from.PlannedIterations ?? BehaviourProgress.PlannedIterations(from.Target == TrainingTargets.Laptop
                         ? laptop.ReadRunFile(from.RunId, "launch.txt") : null) ?? planned;
                 var startedFrom = from?.StartedFrom ?? (seed is null ? null : seed.Version is { } v ? $"v{v}" : seed.RunId);
-                if (launched.Ok)
+                if (launched.Ok && launched.Mode != "queued")
                 {
                     launched.Output = (from is not null
                         ? $"Continues {from.RunId}{(startedFrom is null ? "" : $" (fine-tuned from {startedFrom})")}."

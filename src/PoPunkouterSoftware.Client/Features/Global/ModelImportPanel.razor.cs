@@ -44,14 +44,6 @@ public partial class ModelImportPanel
     private sealed record IntChoice(int Value, string Text);
     private sealed record ExamplePrompt(string Label, string Prompt, string MotionMode, string Kind);
 
-    private static readonly Choice[] Skeletons =
-    [
-        new("ue5", "UE5 Mannequin (humanoid)"),
-        new("generic", "Custom rig (any other creature)"),
-        new("mixamo", "Mixamo (older humanoid files)"),
-        new("auto", "Detect automatically"),
-    ];
-
     private static readonly Choice[] Forwards =
     [
         new("auto", "Auto-detect"),
@@ -66,7 +58,6 @@ public partial class ModelImportPanel
     private const string ModeDescribe = "describe";
     private const string ModePrimitive = "primitive";
     private const string ModeUpload = "upload";
-    private const string ReplaceLabel = "Replace a model that already has this id";
 
     private static readonly ModeChoice[] Modes =
     [
@@ -100,7 +91,7 @@ public partial class ModelImportPanel
     [
         new("auto", "Let AI decide (creature or object)"),
         new("motorized_creature", "Motorized creature (joints + actuators)"),
-        new("articulated_object", "Articulated object (hinged doors / drawers)"),
+        new("articulated_object", "Articulated object (jointed parts + motors)"),
         new("rigid_object", "Rigid object (0 joints, static furniture/prop)"),
     ];
 
@@ -148,9 +139,7 @@ public partial class ModelImportPanel
     private ModelImportJobDto? _job;
     private IBrowserFile? _file;
     private string _id = "";
-    private string _convention = "ue5";
     private string _forward = "auto";
-    private bool _force;
     private bool _neutralPose;
     private double? _heightM;
     private double? _massKg;
@@ -189,8 +178,6 @@ public partial class ModelImportPanel
         try
         {
             _request = (await Api.GetFactoryAsync(_stop.Token))?.Requests.FirstOrDefault(r => r.Id == id && r.IsOpen);
-            // A character's rig can come from any tool, so let the importer tell.
-            _convention = "auto";
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
@@ -326,7 +313,7 @@ public partial class ModelImportPanel
                 Armrests = _armrests,
                 Doors = _doors,
                 Passive = _passive,
-                Force = _force,
+                Force = true,
             }, _stop.Token);
             if (job is null)
             {
@@ -397,7 +384,6 @@ public partial class ModelImportPanel
         _id = "";
         _prompt = "";
         _feedback = "";
-        _force = false;
         _advancedOpen = false;
         _request = null;
     }

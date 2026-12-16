@@ -64,7 +64,9 @@ public partial class GlobalUniteHome
             await LoadAsync();
             OpenBehaviour(saved.Id, UniteStages.Train);
             if (train.Ok)
-                StatusMessage = $"Created '{saved.Title}' and started training on {TrainingTargets.Label(target)}.";
+                StatusMessage = train.Mode == "queued"
+                    ? $"Created '{saved.Title}' and queued it #1 on Google Cloud (starts when the active run finishes)."
+                    : $"Created '{saved.Title}' and started training on {TrainingTargets.Label(target)}.";
             else
                 _modelProblem = (modelId, $"Created '{saved.Title}', but training did not start: {UniteAutopilot.FirstLine(train.Output)} Start it from 2. Train.");
         }
@@ -285,22 +287,23 @@ public partial class GlobalUniteHome
             _packResult = null;
     }
 
-    private void TogglePackRepo(string repo, bool on)
+    private void OnPackReposChanged(object? value)
     {
-        if (on)
-            _packRepos.Add(repo);
-        else
-            _packRepos.Remove(repo);
+        var allowed = UnrealExportRepos.ToHashSet(StringComparer.Ordinal);
+        _packSelectedRepos = value is IEnumerable<string> list
+            ? [.. list.Where(r => allowed.Contains(r)).Distinct(StringComparer.Ordinal)]
+            : [];
     }
 
     /// <summary>
-    /// Copy pack: for each ticked app, every brain of the model through the same export as Copy to apps. The first one sets
-    /// the model up in the app (adopt + deploy-model); the rest find it there and add their brain to the app's index.
+    /// Copy pack: for each selected Unreal app repo, clones it from GitHub, adopts the model, copies every brain in the
+    /// pack (hash checked) + UE5 presets, commits, and pushes back to GitHub.
     /// </summary>
     private async Task CopyPackAsync(string modelId)
     {
         var brains = PackBrains(modelId);
-        var repos = _exportRepos.Where(r => _packRepos.Contains(r)).ToList();
+        var allowed = UnrealExportRepos.ToHashSet(StringComparer.Ordinal);
+        var repos = _packSelectedRepos.Where(r => allowed.Contains(r)).ToList();
         if (brains.Count == 0 || repos.Count == 0)
             return;
         var name = UniteStepper.ModelName(modelId);
@@ -308,29 +311,24 @@ public partial class GlobalUniteHome
         _packResult = null;
         var log = new System.Text.StringBuilder();
         var failed = new List<string>();
-        var total = brains.Count * repos.Count;
         var done = 0;
         try
         {
             foreach (var repo in repos)
             {
-                foreach (var brain in brains)
-                {
-                    _packProgress = $"Copying {done + 1} of {total}: {brain} → {repo}…";
-                    StateHasChanged();
-                    var resp = await Api.ExportBrainToRepoAsync(brain, repo, adoptCreature: true, runAccept: _packAccept,
-                        includeUe5Presets: repo.EndsWith("Unreal", StringComparison.Ordinal));
-                    done++;
-                    log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {brain} → {repo}: {(resp.Ok ? "OK" : "FAILED")} ===");
-                    log.AppendLine(resp.Output);
-                    log.AppendLine();
-                    if (!resp.Ok)
-                        failed.Add($"{brain} → {repo}");
-                }
+                _packProgress = $"Pushing {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
+                StateHasChanged();
+                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: _packAccept, includeUe5Presets: true);
+                done++;
+                log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {name} → {repo} (GitHub): {(resp.Ok ? "OK" : "FAILED")} ===");
+                log.AppendLine(resp.Output);
+                log.AppendLine();
+                if (!resp.Ok)
+                    failed.Add(repo);
             }
             var summary = failed.Count == 0
-                ? $"Copied {name} and {Plural(brains.Count, "brain")} to {string.Join(", ", repos)}{(_packAccept ? ", and checked each one there" : "")}."
-                : $"{failed.Count} of {total} copies failed ({string.Join("; ", failed)}); the others worked. See Details.";
+                ? $"Pushed {name} and {Plural(brains.Count, "brain")} to GitHub: {string.Join(", ", repos)}{(_packAccept ? " (acceptance passed)" : "")}."
+                : $"{failed.Count} of {repos.Count} GitHub repo push(es) failed ({string.Join(", ", failed)}). See Details.";
             _packResult = (modelId, failed.Count == 0, summary, log.ToString().Trim());
             Api.InvalidateGlobal();
             await LoadAsync();

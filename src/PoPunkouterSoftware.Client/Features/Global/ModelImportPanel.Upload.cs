@@ -60,11 +60,10 @@ public partial class ModelImportPanel
         var fields = new Dictionary<string, string>
         {
             [ModelImportFields.Id] = _id,
-            [ModelImportFields.Convention] = _convention,
+            [ModelImportFields.Convention] = "auto",
             [ModelImportFields.Forward] = _forward,
+            [ModelImportFields.Force] = "true",
         };
-        if (_force)
-            fields[ModelImportFields.Force] = "true";
         if (_neutralPose)
             fields[ModelImportFields.NeutralPose] = "true";
         if (CanHandOver && _train)

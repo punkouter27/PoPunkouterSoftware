@@ -1,3 +1,44 @@
+.loading-skeleton-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-sm);
+}
+
+.loading-skeleton__bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-lg);
+    background: var(--app-surface);
+}
+
+.loading-skeleton__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+
+.loading-skeleton__label {
+    font-weight: 600;
+    color: var(--app-text);
+}
+
+.loading-skeleton__detail {
+    color: var(--app-text-muted);
+    font-size: 0.8rem;
+}
+
+.loading-skeleton__pct {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--app-text-muted);
+}
+
 .loading-skeleton {
     display: grid;
 }

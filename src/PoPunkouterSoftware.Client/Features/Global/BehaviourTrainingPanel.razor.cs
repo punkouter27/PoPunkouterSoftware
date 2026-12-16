@@ -38,6 +38,8 @@ public partial class BehaviourTrainingPanel
     private Task? _livePoll;
     private BehaviourRunProgressDto? _liveProgress;
     private bool _loading = true;
+    private double? _loadProgress;
+    private string _loadDetail = "Loading behaviour & sessions…";
     private bool _busy;
     private string? _error;
     private string? _improve;
@@ -130,17 +132,23 @@ public partial class BehaviourTrainingPanel
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadProgress = null;
+        _loadDetail = "Loading behaviour & sessions…";
         _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            _detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
-            if (_detail is { } d && !_targetChosen)
+            var detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
+            _loadProgress = 45;
+            _loadDetail = "Loading speed estimates…";
+            if (_detail is null)
+                await InvokeAsync(StateHasChanged);
+            if (detail is { } d && !_targetChosen)
             {
                 _request.Target = UniteTrainingDefaults.Target(d);
                 _targetChosen = true;
             }
-            else if (_detail is { LaptopAvailable: false })
+            else if (detail is { LaptopAvailable: false })
             {
                 _request.Target = TrainingTargets.Cloud;
             }
@@ -152,15 +160,22 @@ public partial class BehaviourTrainingPanel
             {
                 _speed = null;
             }
-            if (_detail?.Sessions.Any(s => s.State == SessionStates.Running) == true)
+            if (detail?.Sessions.Any(s => s.State == SessionStates.Running) == true)
             {
+                _loadProgress = 75;
+                _loadDetail = "Fetching live progress…";
+                if (_detail is null)
+                    await InvokeAsync(StateHasChanged);
+                _detail = detail;
                 await RefreshLiveAsync();
                 _livePoll ??= PollLiveAsync();
             }
             else
             {
+                _detail = detail;
                 _liveProgress = null;
             }
+            _loadProgress = 100;
         }
         catch (Exception ex)
         {
@@ -245,7 +260,9 @@ public partial class BehaviourTrainingPanel
                 ? new("run", result.Ok, result.Ok ? "Preview only: nothing was started." : UniteAutopilot.FirstLine(result.Output), result.Output, OpenDetails: true)
                 : new("run", result.Ok,
                     result.Ok
-                        ? $"Training started on {TrainingTargets.Label(request.Target)}{(result.RunId is { Length: > 0 } run ? $" (run {run})" : "")}{(withAutopilot ? ", with the autopilot" : "")}."
+                        ? result.Mode == "queued"
+                            ? "Queued #1 for Google Cloud — starts automatically when the active run finishes."
+                            : $"Training started on {TrainingTargets.Label(request.Target)}{(result.RunId is { Length: > 0 } run ? $" (run {run})" : "")}{(withAutopilot ? ", with the autopilot" : "")}."
                         : UniteAutopilot.FirstLine(result.Output),
                     result.Output);
             if (result.Ok && !dry)
