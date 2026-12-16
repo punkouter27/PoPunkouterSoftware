@@ -72,10 +72,7 @@ public partial class Playground
 
     private PlaygroundManifestDto? _manifest;
     private bool _loading = true;
-    private bool _syncing;
     private string? _error;
-    private string? _syncMessage;
-    private bool _syncOk = true;
 
     private bool _playing = true;
     private string _cameraMode = "overview";
@@ -161,14 +158,6 @@ public partial class Playground
 
     private bool IsRequested(string brainName) => string.Equals(brainName, BrainQuery, StringComparison.OrdinalIgnoreCase);
 
-    private string? KnownBehaviour(string brainName) =>
-        PlaygroundLinks.Behaviour(brainName) is { } parsed && _behaviourTitles.ContainsKey(parsed.BehaviourId) ? parsed.BehaviourId : null;
-
-    private string HomeLinkFor(string brainName, string stage) =>
-        KnownBehaviour(brainName) is { } behaviourId
-            ? $"/global/home?behaviour={Uri.EscapeDataString(behaviourId)}&tab={stage}"
-            : "/global/home";
-
     private async Task<bool> SpawnRequestedAsync()
     {
         if (string.IsNullOrWhiteSpace(BrainQuery) || _manifest is null)
@@ -192,59 +181,6 @@ public partial class Playground
             return false;
         await FollowAgentAsync(brain.Name);
         return true;
-    }
-
-    private async Task DeleteCopyAsync(PlaygroundBrainDto brain)
-    {
-        _syncing = true;
-        _syncMessage = null;
-        try
-        {
-            if (_activeBrains.Remove(brain.Name) && _module is not null && _pgId is { } id)
-                await _module.InvokeVoidAsync("despawnAgent", id, brain.Name);
-            await EnsureSelectionAsync();
-            var resp = await Api.RemoveFromPlaygroundAsync(brain.Name);
-            _syncOk = resp.Ok;
-            _syncMessage = resp.Message;
-            if (resp.Ok)
-                _manifest = resp.Manifest;
-        }
-        catch (Exception ex)
-        {
-            _syncOk = false;
-            _syncMessage = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _syncing = false;
-        }
-    }
-
-    private async Task SyncAsync()
-    {
-        _syncing = true;
-        _syncMessage = null;
-        try
-        {
-            var resp = await Api.SyncPlaygroundAsync();
-            _syncOk = resp.Ok;
-            _syncMessage = resp.Message;
-            if (resp.Ok)
-            {
-                _manifest = resp.Manifest;
-                if (_pgId is not null && _activeBrains.Count == 0 && _manifest.Brains.Count > 0)
-                    await SpawnDefaultAgentsAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            _syncOk = false;
-            _syncMessage = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _syncing = false;
-        }
     }
 
     private async Task SpawnDefaultAgentsAsync()

@@ -29,7 +29,7 @@
                 { id: 'nav-training', title: 'Go to Training (factory, up next, requests)', icon: 'speed', category: 'Navigation', action: function () { navigate('/global/factory'); } },
                 { id: 'nav-history', title: 'Go to Training History & Speed', icon: 'timeline', category: 'Navigation', action: function () { navigate('/global/history'); } },
                 { id: 'nav-rules', title: 'Go to UNITE Rules (reference)', icon: 'article', category: 'Navigation', action: function () { navigate('/global/contract'); } },
-                { id: 'nav-fleet', title: 'Go to Fleet (Repos & CI)', icon: 'timeline', category: 'Navigation', action: function () { navigate('/global/fleet'); } }
+                { id: 'nav-fleet', title: 'Go to Fleet health (Repos & CI, on Apps)', icon: 'timeline', category: 'Navigation', action: function () { navigate('/#fleet'); } }
             );
         }
         cmds.push(

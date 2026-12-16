@@ -21,6 +21,11 @@
                 {
                     <span class="@(data.Stale ? "is-stale" : null)">Updated @RelativeTime.Format(updated)@(data.Stale ? " · stale" : "")</span>
                 }
+                <AuthorizeView>
+                    <Authorized>
+                        <FleetGlance />
+                    </Authorized>
+                </AuthorizeView>
             </div>
         }
     </header>
@@ -53,9 +58,20 @@
             <PortfolioStackTable Apps="_rlApps" Label="RL training games: how each one is built" GroupNoun="RL games" />
         }
     }
+
+    @* Owner only (the old /global/fleet page, merged here 2026-12-16). Outside the catalog's branches so it
+       still shows when the app list fails to load; public visitors see none of it. *@
+    <AuthorizeView>
+        <Authorized>
+            <FleetHealthSection Filter="@FleetFilter" />
+        </Authorized>
+    </AuthorizeView>
 </main>
 
 @code {
+    /// <summary>Fleet health's filter (a KPI tile or chip key), kept in the URL so a tile is a plain link.</summary>
+    [SupplyParameterFromQuery(Name = "fleet")] public string? FleetFilter { get; set; }
+
     private PortfolioResponse? data;
 
     // Built once per response, not per render: PortfolioStackTable guards on list identity.

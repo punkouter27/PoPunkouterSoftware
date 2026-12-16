@@ -81,43 +81,49 @@ public class GlobalUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/home$"), new() { Timeout = 40_000 });
 
-        // Unite opens on Home and stays lit on every Unite page (The Playground is a Unite tab, not a header link); Fleet on the workspace pages.
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home"), ("Fleet", "/global/fleet") })
+        // Unite opens on Home and stays lit on every Unite page (The Playground is a Unite tab, not a header link).
+        // Fleet health is a section of the home page, so it has no header link.
+        await Assertions.Expect(page.Locator(".po-header a.po-header__link[href='/global/fleet']")).ToHaveCountAsync(0);
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
         await Assertions.Expect(page.Locator(".po-header a.po-header__link[href='/playground']")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE Home", new() { Timeout = 40_000 });
 
-        // One flat UNITE navigation bar: Home, The Playground, Brains and Training.
+        // Three flat UNITE tabs: Home, The Playground, and Training (Brains consolidated into Home).
         var navLinks = page.Locator("nav.unite-nav a");
         await Assertions.Expect(navLinks.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Brains", "Training");
+        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Training");
         await Assertions.Expect(navLinks.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "page");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
         await CaptureAsync(page, "global-step-home.png");
 
-        // Training has two views under one lit tab.
+        // Training is a single streamlined page with no sub-tabs.
         await page.Locator("nav.unite-nav a", new() { HasText = "Training" }).ClickAsync();
-        await page.Locator("nav.training-views a", new() { HasText = "History" }).ClickAsync();
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/history$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Training");
+        await Assertions.Expect(page.Locator("nav.training-views")).ToHaveCountAsync(0);
+
+        // Legacy Brains and Gallery URLs consolidate onto Home; legacy History redirects to Training.
+        await page.GotoAsync($"{BaseUrl}/global/brains", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/home$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Home");
+
+        await page.GotoAsync($"{BaseUrl}/global/history", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory$"), new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Training");
 
-        // The rules have no tab: Brains links to them and stays lit.
-        await page.Locator("nav.unite-nav a", new() { HasText = "Brains" }).ClickAsync();
-        await page.Locator("main a[href='/global/contract']").ClickAsync();
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE reference", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Brains");
-
-        // Fleet has its own header link instead of the Unite bar.
-        await page.Locator(".po-header a.po-header__link[href='/global/fleet']").ClickAsync();
-        await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Fleet", new() { Timeout = 40_000 });
+        // The old Fleet page lands on its section of the home page, with no Unite bar.
+        await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/#fleet$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Fleet health", Level = 2 })).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("nav.unite-nav")).ToHaveCountAsync(0);
 
-        // /global/unite/gallery lands on the merged Brains Store view.
+        // /global/unite/gallery redirects to UNITE Home.
         await page.GotoAsync($"{BaseUrl}/global/unite/gallery", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator("nav.brains-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Brains");
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/home$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Home");
     }
 
 

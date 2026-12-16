@@ -7,12 +7,7 @@
     { "path": "/diag", "group": "core", "ready": ".po-diag__card" },
     { "path": "/signin", "group": "public", "ready": "main h1" },
     { "path": "/not-found", "group": "public", "ready": "main h1" },
-    { "path": "/global/brains", "group": "global", "ready": "main h1" },
-    { "path": "/global/brains?view=apps", "group": "global", "ready": "main h1" },
-    { "path": "/global/contract", "group": "global", "ready": "main h1" },
-    { "path": "/global/fleet", "group": "global", "ready": "main h1" },
     { "path": "/global/home", "group": "global", "ready": "main h1" },
-    { "path": "/global/history", "group": "global", "ready": "main h1" },
     { "path": "/global/factory", "group": "global", "ready": "main h1" },
     { "path": "/playground", "group": "global", "ready": "main h1" }
   ]

@@ -11,10 +11,51 @@ public partial class GlobalFactory
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     private FactoryStatusDto? _data;
+    private UniteInventoryDto? _inventory;
     private bool _loading = true;
     private string? _error;
     private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
+
+    private List<TrainingNowRow> ActiveTrainingRows
+    {
+        get
+        {
+            var rows = new List<TrainingNowRow>();
+            var seenBehaviours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (_data is { HasRun: true })
+            {
+                foreach (var t in _data.Training)
+                {
+                    var row = TrainingNowRow.From(t);
+                    rows.Add(row);
+                    seenKeys.Add(row.Key);
+                    if (!string.IsNullOrWhiteSpace(row.BehaviourId))
+                        seenBehaviours.Add(row.BehaviourId);
+                }
+            }
+
+            if (_inventory is not null)
+            {
+                foreach (var run in _inventory.Items.Where(UniteHomeTree.IsActiveRun))
+                {
+                    var row = TrainingNowRow.From(run);
+                    if (seenKeys.Contains(row.Key))
+                        continue;
+                    if (!string.IsNullOrWhiteSpace(row.BehaviourId) && seenBehaviours.Contains(row.BehaviourId))
+                        continue;
+                    rows.Add(row);
+                    seenKeys.Add(row.Key);
+                    if (!string.IsNullOrWhiteSpace(row.BehaviourId))
+                        seenBehaviours.Add(row.BehaviourId);
+                }
+            }
+
+            return rows;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -55,20 +96,49 @@ public partial class GlobalFactory
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            _data = await Api.GetFactoryAsync(cts.Token);
-            _error = null;
-            // A refresh must not throw away an order the owner is still arranging.
-            if (!_dirty)
-                _order = _data is null ? [] : [.. _data.Queue];
-        }
-        catch (Exception ex)
-        {
-            // Keep showing the last good status on a refresh blip.
-            _error = FriendlyError.Describe(ex);
+            var factoryTask = LoadFactoryAsync(cts.Token);
+            var invTask = LoadInventoryQuietlyAsync(cts.Token);
+            var (factory, factoryErr) = await factoryTask;
+            _inventory = await invTask;
+            if (factory is not null)
+            {
+                _data = factory;
+                _error = null;
+                if (!_dirty)
+                    _order = [.. _data.Queue];
+            }
+            else
+            {
+                _error = factoryErr;
+            }
         }
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task<(FactoryStatusDto? Data, string? Error)> LoadFactoryAsync(CancellationToken ct)
+    {
+        try
+        {
+            return (await Api.GetFactoryAsync(ct), null);
+        }
+        catch (Exception ex)
+        {
+            return (null, FriendlyError.Describe(ex));
+        }
+    }
+
+    private async Task<UniteInventoryDto?> LoadInventoryQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetGlobalInventoryAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return _inventory;
         }
     }
 
@@ -117,8 +187,7 @@ public partial class GlobalFactory
     private bool _dirty;
     private bool _saving;
 
-    /// <summary>The proposals nobody has added yet and the factory cannot start by itself, by their queue id: they show under
-    /// Suggestions and nowhere else. One it can start is in Up next.</summary>
+    /// <summary>The proposals nobody has added yet and the factory cannot start by itself, by their queue id.</summary>
     private static Dictionary<string, FactoryProposalDto> Suggested(FactoryStatusDto data)
     {
         var blocked = data.Queue.Where(q => q.Status == "blocked" && q.Id is not null).Select(q => q.Id!).ToHashSet(StringComparer.Ordinal);
@@ -134,7 +203,6 @@ public partial class GlobalFactory
 
     private bool CanMove(FactoryQueueDto q, int dir) => Neighbour(_order.IndexOf(q), dir) >= 0;
 
-    /// <summary>The nearest row in that direction the owner may swap with (rows already training or given up stay put).</summary>
     private int Neighbour(int index, int dir)
     {
         for (var j = index + dir; j >= 0 && j < _order.Count; j += dir)
@@ -207,53 +275,12 @@ public partial class GlobalFactory
     private TrainingNowRow? _liveRow;
     private int _liveKey;
     private string LiveModalTitle => _liveRow is null ? "Live training" : $"Live · {_liveRow.Title}";
-    private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal);
-
-    private sealed record KindOption(string Value, string Label);
-    private static readonly KindOption[] RequestKinds =
-    [
-        new("asset", "Mesh needed"),
-        new("decision", "Decision"),
-    ];
-
-    private bool _addingRequest;
-    private string _newReqKind = "asset";
-    private string _newReqTitle = "";
-    private string _newReqApp = "";
-    private string _newReqDetail = "";
-
-    private async Task AddRequestAsync()
-    {
-        var req = new FactoryAddRequestDto
-        {
-            Kind = _newReqKind,
-            Title = _newReqTitle.Trim(),
-            App = _newReqApp.Trim(),
-            Detail = _newReqDetail.Trim(),
-        };
-        if (await ActAsync(ct => Api.AddFactoryRequestAsync(req, ct), "Request added",
-                "Saved to PoPunkouterSoftware's factory charter."))
-        {
-            _newReqTitle = _newReqApp = _newReqDetail = "";
-            _addingRequest = false;
-        }
-    }
-
-    private string AnswerOf(string id)
-    {
-        if (!_answers.TryGetValue(id, out var text))
-            _answers[id] = text = "";
-        return text;
-    }
 
     private Task CheckNowAsync() => ActAsync(ct => Api.CheckFactoryNowAsync(ct), "Check started",
         "The factory is checking now. This page updates when it finishes (usually under a minute).");
 
     private Task SetPausedAsync(bool paused) => ActAsync(ct => Api.SetFactoryPausedAsync(paused, ct), paused ? "Paused" : "Resumed",
         paused ? "The factory starts no new training until you press Resume." : "The factory may start training again from its next check.");
-
-    private Task SendAnswerAsync(string id) => ActAsync(ct => Api.AnswerFactoryRequestAsync(id, AnswerOf(id).Trim(), ct), "Answer sent",
-        "The factory uses it from its next check.");
 
     private async Task<bool> ActAsync(Func<CancellationToken, Task<(FactoryStatusDto? Status, string? Problem)>> call, string title, string detail)
     {
@@ -305,7 +332,7 @@ public partial class GlobalFactory
         if (string.IsNullOrWhiteSpace(behaviourId))
             return;
         var extra = string.IsNullOrWhiteSpace(corner) ? "" : $"&corner={Uri.EscapeDataString(corner)}";
-        Nav.NavigateTo($"{UniteStepper.Href(UniteStepper.HomePath, null, behaviourId)}&tab={UniteStages.Test}{extra}");
+        Nav.NavigateTo($"{UniteStepper.Href(UniteStepper.HomePath, null, behaviourId)}{extra}");
     }
 
     private async Task StopRunAsync(TrainingNowRow row)
@@ -328,25 +355,6 @@ public partial class GlobalFactory
         {
             _acting = false;
         }
-    }
-
-    private static string KindLabel(string? kind) => kind switch
-    {
-        "asset" => "Needs a mesh",
-        "decision" => "Needs a decision",
-        "hardware" => "Needs hardware",
-        "access" => "Needs access",
-        _ => "Needs you",
-    };
-
-    /// <summary>A request's title without the repeated "Human skinned mesh:" lead-in.</summary>
-    private static string ShortTitle(FactoryRequestDto r)
-    {
-        var t = FactoryText.Dash(r.Title);
-        const string lead = "Human skinned mesh: ";
-        if (t.StartsWith(lead, StringComparison.OrdinalIgnoreCase))
-            t = t[lead.Length..];
-        return t.Length > 0 ? char.ToUpperInvariant(t[0]) + t[1..] : t;
     }
 
     public void Dispose()

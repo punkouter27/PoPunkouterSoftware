@@ -6,7 +6,7 @@
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
 
-@* The Playground: a 3D park where Complete brains run together. Code-behind lives in Playground.razor.cs. *@
+@* The Playground: 3D park automatically showing all finished models and behaviors. Code-behind lives in Playground.razor.cs. *@
 <GlobalPageShell Title="The Playground" CssClass="playground-page">
     <Header>
         <div>
@@ -37,15 +37,10 @@
         }
         else
         {
-        @if (!string.IsNullOrWhiteSpace(_syncMessage))
-        {
-            <div class="pg-banner @( _syncOk ? "is-good" : "is-bad" )" role="status">@_syncMessage</div>
-        }
         @if (_missingBrain is { } missing)
         {
             <div class="pg-banner is-bad" role="status">
-                <code>@missing</code> is not in The Playground.
-                <a href="@HomeLinkFor(missing, UniteStages.Ship)">Open it on UNITE Home</a> and use <strong>Add to the Playground</strong> on 4. Ship.
+                <code>@missing</code> is not available in The Playground yet.
             </div>
         }
 
@@ -77,7 +72,7 @@
 
                 @if (_activeBrains.Count == 0)
                 {
-                    <p class="pg-hint" role="status">Nothing is in the park yet. Click <strong>Spawn</strong> beside a brain in the list.</p>
+                    <p class="pg-hint" role="status">Nothing is in the park yet. Click <strong>Spawn</strong> beside a behavior in the list.</p>
                 }
 
                 <div class="pg-canvas-wrap">
@@ -92,7 +87,7 @@
                         else
                         {
                             <span>·</span>
-                            <span>@(_manifest?.Brains.Count ?? 0) brains</span>
+                            <span>@(_manifest?.Models.Count ?? 0) models · @(_manifest?.Brains.Count ?? 0) behaviors</span>
                         }
                     </div>
                 </div>
@@ -108,53 +103,40 @@
                 </div>
             </section>
 
-            <aside class="pg-side" aria-label="Playground brains">
-                <section class="pg-card" aria-label="Brains in The Playground">
+            <aside class="pg-side" aria-label="Finished models and behaviors">
+                <section class="pg-card" aria-label="Finished models and behaviors">
                     <div class="pg-card__head">
-                        <h2>Brains in The Playground</h2>
-                        @if (_manifest is { Brains.Count: > 0 })
-                        {
-                            <RadzenButton Text="Sync" Icon="sync" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                          class="pg-btn-subtle" Click="SyncAsync" Disabled="@_syncing" IsBusy="@_syncing" BusyText="Copying…"
-                                          title="Copy any newly completed brains into The Playground" />
-                        }
+                        <h2>Finished models &amp; behaviors</h2>
                     </div>
 
                     @if (_manifest is null || _manifest.Brains.Count == 0)
                     {
                         <p class="global-note">
-                            No brains here yet. A brain arrives when you click <strong>Mark Complete</strong> on it
-                            (<a href="/global/home">UNITE Home</a>, Watch 3D).
+                            No finished models or behaviors yet. Completed behaviors appear here automatically.
                         </p>
                         <div class="pg-empty-actions">
                             <a class="po-link-btn" href="/global/home">Open UNITE Home ›</a>
-                            <RadzenButton Text="Copy every Complete brain here" Icon="sync" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                                          class="pg-btn-subtle" Click="SyncAsync" Disabled="@_syncing" IsBusy="@_syncing" BusyText="Copying…" />
                         </div>
                     }
                     else
                     {
                         var creatureGroups = _manifest.Brains.GroupBy(b => b.CreatureId).OrderByDescending(g => g.Any(b => IsRequested(b.Name))).ToList();
-                        var showGroupHeads = creatureGroups.Count > 1;
                         <div class="pg-roster">
                             @foreach (var grp in creatureGroups)
                             {
                                 var model = _manifest.Models.FirstOrDefault(m => m.Id == grp.Key);
                                 <div class="pg-creature-group">
-                                    @if (showGroupHeads)
-                                    {
-                                        <div class="pg-creature-head">
-                                            @if (model?.ThumbnailFile is { Length: > 0 } thumb)
-                                            {
-                                                <img class="pg-thumb" src="@($"/api/global/playground/models/{Uri.EscapeDataString(model.Id)}/{thumb}")"
-                                                     alt="@(model.Name)" width="42" height="32" />
-                                            }
-                                            <div>
-                                                <strong>@(model?.Name ?? grp.Key)</strong>
-                                                <div class="global-note global-mono">@grp.Key · @grp.Count() brain@(grp.Count() == 1 ? "" : "s")</div>
-                                            </div>
+                                    <div class="pg-creature-head">
+                                        @if (model?.ThumbnailFile is { Length: > 0 } thumb)
+                                        {
+                                            <img class="pg-thumb" src="@($"/api/global/playground/models/{Uri.EscapeDataString(model.Id)}/{thumb}")"
+                                                 alt="@(model.Name)" width="42" height="32" />
+                                        }
+                                        <div>
+                                            <strong>@(model?.Name ?? grp.Key)</strong>
+                                            <div class="global-note global-mono">@grp.Key · @grp.Count() behavior@(grp.Count() == 1 ? "" : "s")</div>
                                         </div>
-                                    }
+                                    </div>
 
                                     @foreach (var brain in grp.OrderByDescending(b => IsRequested(b.Name)))
                                     {
@@ -196,11 +178,6 @@
                                                 {
                                                     <div class="global-note">Passed @b.CornersPassed of @b.CornersTotal test conditions</div>
                                                 }
-                                                @if (selected && KnownBehaviour(b.Name) is not null)
-                                                {
-                                                    <a class="pg-improve" href="@HomeLinkFor(b.Name, UniteStages.Test)"
-                                                       title="Open this behaviour on UNITE Home to fix what you see and train it again">Improve this behaviour ›</a>
-                                                }
                                             </div>
                                             <div class="pg-brain-actions">
                                                 @if (spawned)
@@ -220,10 +197,6 @@
                                                               Disabled="@(!_ready)"
                                                               Click="@(() => ToggleBrainSpawnAsync(b))"
                                                               aria-label="@($"{(spawned ? "Remove" : "Spawn")} {b.Name} in Playground")" />
-                                                <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                              class="pg-btn-subtle" Click="@(() => DeleteCopyAsync(b))" Disabled="@_syncing"
-                                                              aria-label="@($"Delete {b.Name} from The Playground")"
-                                                              title="Delete this copy from The Playground. The brain itself stays; Add to the Playground on UNITE Home brings it back." />
                                             </div>
                                         </div>
                                     }

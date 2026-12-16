@@ -363,12 +363,29 @@ try
             Results.Redirect($"/global/home{ctx.Request.QueryString}", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
+    app.MapGet("/global/brains", () =>
+        Results.Redirect("/global/home", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/contract", () =>
+        Results.Redirect("/global/home", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
     app.MapGet("/global/unite/gallery", () =>
-        Results.Redirect("/global/brains", permanent: false))
+        Results.Redirect("/global/home", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/rl", (string? view) =>
-        Results.Redirect(view is "history" or "progress" ? "/global/history" : "/global/brains?view=apps", permanent: false))
+        Results.Redirect(view is "history" or "progress" ? "/global/factory" : "/global/home", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/history", () =>
+        Results.Redirect("/global/factory", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    // Fleet health is a section of the home page (owner, 2026-12-16); ?filter= carries over as ?fleet=.
+    app.MapGet("/global/fleet", (string? filter) =>
+        Results.Redirect(PoPunkouterSoftware.Client.FleetHealthSection.FilterHref(string.IsNullOrWhiteSpace(filter) ? "all" : filter), permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
 

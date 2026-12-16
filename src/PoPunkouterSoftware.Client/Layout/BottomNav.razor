@@ -22,14 +22,12 @@
 @code {
     private sealed record NavItem(string Href, string Icon, string Label, string? Section = null);
 
-    private const string FleetSection = "fleet";
-
+    // Fleet health is a section of Apps (owner, 2026-12-16), so it has no item of its own.
     private static readonly NavItem[] Items =
     [
         new("/", "home", "Apps"),
         new("/azure", "monitor_heart", "Azure"),
         new(UniteStepper.HomePath, "speed", "Unite", "/global"),
-        new(FleetNav.HomePath, "timeline", "Fleet", FleetSection),
         new("/users", "group", "Users"),
     ];
 
@@ -47,17 +45,12 @@
             current = "/";
         }
 
-        if (href == FleetSection || FleetNav.IsFleet(current))
-        {
-            return href == FleetSection && FleetNav.IsFleet(current);
-        }
-
         if (href == "/global" && string.Equals(current, "/playground", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
 
-        // A section stays lit on its sub-pages (/global/fleet lights the hub); "/" matches only itself.
+        // A section stays lit on its sub-pages (/global/home lights Unite); "/" matches only itself.
         return string.Equals(current, href, StringComparison.OrdinalIgnoreCase)
             || (href.Length > 1 && current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase));
     }

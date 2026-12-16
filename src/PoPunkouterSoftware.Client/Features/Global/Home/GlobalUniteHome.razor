@@ -2,7 +2,6 @@
 @namespace PoPunkouterSoftware.Client
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
-@using System.Globalization
 @using Microsoft.AspNetCore.SignalR.Client
 @using PoPunkouterSoftware.Shared
 @implements IAsyncDisposable
@@ -10,10 +9,10 @@
 @inject DialogService Dialogs
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@inject UniteAutopilot Autopilot
 
-@* UNITE Home: single consolidated workbench (models, behaviours, training, 3D eval and ship).
-   Code-behind lives in GlobalUniteHome.razor.cs and GlobalUniteHome.Actions.cs. *@
+@* UNITE Home: master-detail Radzen grid of models with complete or in-progress training.
+   Expanding a model lists its complete behaviors; clicking a behavior opens a centered 3D viewer modal;
+   clicking a parent model row that has at least one complete behavior opens a centered export modal. *@
 <GlobalPageShell Title="UNITE Home" CssClass="unite-home-page" OnHostLoaded="OnHostLoaded">
     <Header>
         <div>
@@ -30,13 +29,12 @@
             @if (CanImport)
             {
                 <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                              Click="OpenAddModelDrawerAsync" Disabled="@_deleting" />
+                              Click="OpenAddModelDrawerAsync" />
             }
-            @* Live over SignalR; Refresh is only the fallback while that connection is down. *@
             @if (_hub?.State != HubConnectionState.Connected)
             {
                 <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                              class="unite-btn-subtle" Click="LoadAsync" Disabled="@(_loading || _deleting)" />
+                              class="unite-btn-subtle" Click="LoadAsync" Disabled="@_loading" />
             }
         </div>
     </Header>
@@ -49,20 +47,20 @@
                               class="ppk-plain unite-toast__close" Click="@(() => StatusMessage = null)" aria-label="Dismiss" title="Dismiss" />
             </div>
         }
-        @if (_deleteProblem is not null)
+        @if (_problem is not null)
         {
-            <p class="behaviour-problem" role="alert">@_deleteProblem</p>
+            <p class="behaviour-problem" role="alert">@_problem</p>
         }
 
         @if (_loading && _data is null)
         {
-            <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading UNITE workspace"
+            <LoadingSkeleton Variant="summary" TileCount="3" AriaLabel="Loading UNITE models"
                              Progress="@(_loadCompleted > 0 ? 100.0 * _loadCompleted / LoadTotalSteps : null)"
                              Detail="@_loadDetail" />
         }
         else if (_error is not null && _data is null)
         {
-            <ErrorRetryBanner Title="Could not load UNITE inventory" Message="@_error" OnRetry="LoadAsync" />
+            <ErrorRetryBanner Title="Could not load UNITE models" Message="@_error" OnRetry="LoadAsync" />
         }
         else if (_data is { } inv)
         {
@@ -71,463 +69,173 @@
                 <p class="global-note" role="status">@notice</p>
             }
 
-            @if (ShowAutopilotStrip)
+            @if (_models.Count == 0)
             {
-                <AutopilotStatus ShowTitle="true" OnOpen="OpenAutopilotBehaviour" OnWatchFailed="WatchAutopilotFailure" />
+                <EmptyState>
+                    No models have complete or in-progress training yet. Check <a href="/global/factory">Training</a> or add a model above.
+                </EmptyState>
             }
-
-            <TrainingNowStrip Rows="@([.. RunningRuns.Select(TrainingNowRow.From)])" Busy="@_deleting" ShowOpenAlways="true"
-                              OnOpen="OpenRunLive" OnStop="@(row => StopRunAsync(row.BehaviourId!))" />
-
-            @if (QueuedItems.Count > 0)
+            else
             {
-                var nextQueued = QueuedItems[0];
-                <section class="unite-queue-strip" aria-label="Training queue">
-                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"Queued ({QueuedItems.Count})")" />
-                    <span class="global-note" title="@nextQueued.Reason">
-                        Next: <strong>@(nextQueued.Title ?? nextQueued.Behaviour ?? nextQueued.Id)</strong>@(QueuedItems.Count > 1 ? $" (+{QueuedItems.Count - 1} more)" : "")
-                    </span>
-                    <a class="po-link-btn small" href="@TrainingViews.NowPath">Queue ›</a>
-                </section>
-            }
-
-            <div class="global-toolbar unite-home-toolbar" role="group" aria-label="Filter UNITE workspace">
-                @foreach (var f in CountFilters(inv))
-                {
-                    var k = f.Key;
-                    <FilterChip On="@(_filter == k)" Click="@(() => SetFilter(k))" Class="unite-count-chip">
-                        <strong>@f.Count</strong>&nbsp;@f.Label
-                        @if (f.Note is { } fnote)
-                        {
-                            <span class="unite-count-chip__note">&nbsp;· @fnote</span>
-                        }
-                    </FilterChip>
-                }
-                @if (ShowSearch(inv))
-                {
-                    <RadzenTextBox Name="unite-home-search" type="search" class="global-search"
-                                   Placeholder="Search models, behaviours, runs or brains…" Immediate="true"
-                                   @bind-Value="_search" @bind-Value:after="RebuildTree" aria-label="Filter UNITE workspace" />
-                }
-                @if (_filter != "all" || !string.IsNullOrWhiteSpace(_search))
-                {
-                    <span class="global-count">Showing @Plural(_groups.Count, "model") · @ChildSummary(_groups.SelectMany(g => g.Children), "nothing else")</span>
-                }
-            </div>
-
-            <div class="unite-wb @(_selectedItem is null ? "is-single" : null)">
-                <section class="unite-wb__tree" aria-label="Models and their behaviours, runs and brains">
-                    @if (_groups.Count == 0 && _unlinked.Count == 0)
-                    {
-                        <EmptyState>
-                            @if (inv.Items.Count == 0)
-                            {
-                                <span>Nothing in UNITE yet. Click <strong>Add model</strong> above to create or upload one.</span>
-                            }
-                            else
-                            {
-                                <span>No models or items match the current filter.</span>
-                            }
-                        </EmptyState>
-                    }
-                    else
-                    {
-                        @foreach (var group in _groups)
-                        {
-                            var modelId = group.Model.Id;
-                            var expanded = _expandedModels.Contains(modelId);
-                            var isSelectedModel = _selectedItem is not null && string.Equals(_selectedItem.ModelId, modelId, StringComparison.Ordinal);
-                            <article class="unite-model-row @(isSelectedModel ? "is-selected" : null)" aria-label="@($"Robot model {modelId}")">
-                                <div class="unite-model-parent">
-                                    <RadzenButton Icon="@(expanded ? "keyboard_arrow_up" : "keyboard_arrow_down")"
-                                                  ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                  class="unite-btn-subtle unite-expand-btn"
-                                                  Click="@(() => ToggleExpand(modelId))"
-                                                  title="@($"{(expanded ? "Hide" : "Show")} {ChildSummary(group.Children, "details")}")"
-                                                  aria-expanded="@(expanded ? "true" : "false")"
-                                                  aria-label="@($"{ChildSummary(group.Children, "Details")}: {(expanded ? "hide" : "show")} for {group.Model.Name}")" />
-
-                                    @if (StillUrl(modelId) is { } thumb && !_brokenImages.Contains(modelId))
-                                    {
-                                        <img class="unite-model-thumb" src="@thumb" alt="" width="64" height="48"
-                                             loading="lazy" @onerror="@(() => _brokenImages.Add(modelId))" />
-                                    }
-                                    else
-                                    {
-                                        <span class="unite-model-thumb is-empty" aria-hidden="true">3D</span>
-                                    }
-
-                                    <div class="unite-model-meta" @onclick="@(() => ToggleExpand(modelId))">
-                                        <div class="unite-model-title-line">
-                                            <strong class="unite-model-name">@group.Model.Name</strong>
-                                            <span class="global-mono global-note">@modelId</span>
-                                            <span class="unite-home-cat" data-cat="@group.Model.Category">@group.Model.CategoryLabel</span>
-                                            @if (group.Model.DeployedTo.Count > 0 && group.Model.Status == "Deployed")
-                                            {
-                                                <span class="unite-deployed-dot" title="Deployed" role="img" aria-label="Deployed"></span>
-                                            }
-                                            else
-                                            {
-                                                <SeverityBadge Tone="@ParseTone(group.Model.Tone)" Text="@group.Model.Status" />
-                                            }
-                                        </div>
-                                        <div class="unite-model-sub">
-                                            <span>@group.Model.Details</span>
-                                            @if (group.Model.DeployedTo.Count == 0)
-                                            {
-                                                <span> · @group.Model.Where</span>
-                                            }
-                                            @if (CountsLine(group) is { Length: > 0 } counts)
-                                            {
-                                                <span> · @counts</span>
-                                            }
-                                        </div>
-                                        @if (group.Model.DeployedTo.Count > 0)
+                <div class="unite-models-grid-wrap">
+                    <RadzenDataGrid TItem="HomeModelRow" Data="@_models"
+                                    ExpandMode="DataGridExpandMode.Multiple"
+                                    AllowSorting="true"
+                                    Density="Density.Compact"
+                                    RowClick="@OnModelRowClickAsync"
+                                    RowRender="@OnModelRowRender"
+                                    class="global-datagrid unite-models-grid"
+                                    AriaLabel="UNITE models with complete or in-progress training">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Name" Title="Model">
+                                <Template Context="model">
+                                    <div class="unite-model-cell">
+                                        @if (StillUrl(model.Id) is { } thumb && !_brokenImages.Contains(model.Id))
                                         {
-                                            <div class="unite-model-apps" aria-label="@($"Apps using {group.Model.Name}")">
-                                                <span class="unite-model-apps__label">Deployed in:</span>
-                                                @{ var showAll = _allAppsModels.Contains(modelId) || group.Model.DeployedTo.Count <= AppsShown + 1; }
-                                                @foreach (var app in showAll ? group.Model.DeployedTo : group.Model.DeployedTo.Take(AppsShown))
-                                                {
-                                                    <SeverityBadge Tone="StatusTone.Good" Text="@app" />
-                                                }
-                                                @if (!showAll)
-                                                {
-                                                    <span @onclick:stopPropagation="true">
-                                                        <FilterChip Click="@(() => _allAppsModels.Add(modelId))" Class="unite-apps-more"
-                                                                    Title="@string.Join(", ", group.Model.DeployedTo.Skip(AppsShown))">
-                                                            +@(group.Model.DeployedTo.Count - AppsShown) more
-                                                        </FilterChip>
-                                                    </span>
-                                                }
-                                            </div>
-                                        }
-                                    </div>
-
-                                    <div class="unite-model-actions">
-                                        <RadzenButton Text="Copy pack" Icon="content_copy" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                      class="unite-btn-subtle" Click="@(() => TogglePack(modelId))" Disabled="@(_deleting || _packBusy)"
-                                                      title="Copy this model and a brain for each of its skills into apps"
-                                                      aria-expanded="@(_packModel == modelId ? "true" : "false")"
-                                                      aria-label="@($"Copy model pack for {group.Model.Name}")" />
-                                        @if (CanDeleteModel(group.Model))
-                                        {
-                                            <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                                          Click="@(() => { _confirmDeleteModel = modelId; _confirmDeleteBehaviour = null; _modelProblem = null; })" Disabled="@_deleting"
-                                                          aria-label="@($"Delete model {group.Model.Name}")" />
-                                        }
-                                    </div>
-                                </div>
-
-                                @if (_confirmDeleteModel == modelId)
-                                {
-                                    var isDeployed = group.Model.DeployedTo.Count > 0;
-                                    <div class="discover-delete-confirm unite-inline-confirm" role="group" aria-label="@($"Confirm deleting {group.Model.Name}")">
-                                        <p>
-                                            Delete <strong>@group.Model.Name</strong>, its files, its behaviours, training runs, and any non-deployed brains?
-                                            @if (isDeployed)
-                                            {
-                                                <span> Currently deployed in <strong>@string.Join(", ", group.Model.DeployedTo)</strong> (those repos keep their own deployed copies and deployed brains stay in the brain store).</span>
-                                            }
-                                            This cannot be undone.
-                                        </p>
-                                        <div class="unite-inline-actions">
-                                            <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete model"
-                                                          Click="@(() => DeleteModelAsync(modelId, isDeployed))" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
-                                            <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
-                                                          Click="@(() => _confirmDeleteModel = null)" Disabled="@_deleting" />
-                                        </div>
-                                    </div>
-                                }
-
-                                @if (_confirmDeleteBehaviour is { } behaviourToDelete && behaviourToDelete.ModelId == modelId)
-                                {
-                                    <div class="discover-delete-confirm unite-inline-confirm" role="group" aria-label="@($"Confirm deleting {behaviourToDelete.Name}")">
-                                        <p>
-                                            Delete <strong>@behaviourToDelete.Name</strong>, all its training (runs, results, versions and their files),
-                                            and any of its brains not deployed to another app? Brains deployed to other apps are kept. This cannot be undone.
-                                        </p>
-                                        <div class="unite-inline-actions">
-                                            <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete behaviour"
-                                                          Click="@(() => DeleteBehaviourAsync(behaviourToDelete.ModelId, behaviourToDelete.BehaviourId, behaviourToDelete.Name))"
-                                                          Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
-                                            <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
-                                                          Click="@(() => _confirmDeleteBehaviour = null)" Disabled="@_deleting" />
-                                        </div>
-                                    </div>
-                                }
-
-                                @if (_packModel == modelId)
-                                {
-                                    var packBrains = PackBrains(modelId);
-                                    var unrealRepos = UnrealExportRepos;
-                                    <div class="unite-inline-confirm unite-pack" role="group" aria-label="@($"Copy model pack for {group.Model.Name}")">
-                                        <p>
-                                            Send <strong>@group.Model.Name</strong> and one brain for each of its skills directly to the selected
-                                            Unreal app GitHub repo(s): adopts the model, copies hash-checked brains and UE5 presets, commits, and pushes.
-                                        </p>
-                                        @if (packBrains.Count == 0)
-                                        {
-                                            <p class="global-note">@group.Model.Name has no brain in the store yet: open a behaviour and Mark Complete first.</p>
+                                            <img class="unite-model-thumb" src="@thumb" alt="" width="56" height="42"
+                                                 loading="lazy" @onerror="@(() => _brokenImages.Add(model.Id))" />
                                         }
                                         else
                                         {
-                                            <p class="global-note">In the pack (@Plural(packBrains.Count, "brain")):</p>
-                                            <ul class="unite-pack__brains">
-                                                @foreach (var b in packBrains)
-                                                {
-                                                    <li><code>@b</code></li>
-                                                }
-                                            </ul>
+                                            <span class="unite-model-thumb is-empty" aria-hidden="true">3D</span>
                                         }
-                                        @if (!CanExport)
-                                        {
-                                            <p class="global-note">Copying to GitHub repos runs on your PC: open <code>localhost:8000</code> there.</p>
-                                        }
-                                        else if (packBrains.Count > 0)
-                                        {
-                                            <div class="unite-pack__controls" role="group" aria-label="Unreal app repos to send the pack to">
-                                                <RadzenDropDown TValue="IEnumerable<string>" Name="@($"pack-repos-{modelId}")"
-                                                                Data="@unrealRepos"
-                                                                Value="@_packSelectedRepos"
-                                                                Change="@(v => OnPackReposChanged(v))"
-                                                                Multiple="true" AllowClear="true" Chips="true"
-                                                                Placeholder="Select Unreal app repo(s)…"
-                                                                Disabled="@_packBusy"
-                                                                class="global-select unite-pack__select"
-                                                                aria-label="Registered Unreal app repos" />
-                                                <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="upload"
-                                                              Text="@(_packSelectedRepos.Count > 0 ? $"Submit ({Plural(_packSelectedRepos.Count, "repo")})" : "Submit")"
-                                                              Click="@(() => CopyPackAsync(modelId))"
-                                                              Disabled="@(_packBusy || _packSelectedRepos.Count == 0)"
-                                                              IsBusy="@_packBusy" BusyText="Pushing…" />
-                                                <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Close" class="unite-btn-subtle"
-                                                              Click="@(() => _packModel = null)" Disabled="@_packBusy" />
+                                        <div class="unite-model-meta">
+                                            <div class="unite-model-title-line">
+                                                <strong class="unite-model-name">@model.Name</strong>
+                                                <span class="global-mono global-note">@model.Id</span>
+                                                <span class="unite-home-cat" data-cat="@model.Model.Category">@model.Model.CategoryLabel</span>
                                             </div>
-                                            <span class="tp-quick">
-                                                <RadzenCheckBox TValue="bool" Name="@($"pack-accept-{modelId}")" @bind-Value="_packAccept" Disabled="@_packBusy"
-                                                                AriaLabel="Check that each brain works in the app before pushing (slower)" />
-                                                <RadzenLabel Component="@($"pack-accept-{modelId}")" Text="Check that each brain works in the app before pushing (slower)" />
-                                            </span>
-                                        }
-                                        @if (_packProgress is { } progress)
-                                        {
-                                            <p class="global-note" role="status">@progress</p>
-                                        }
-                                        @if (_packResult is { } packResult && packResult.ModelId == modelId)
-                                        {
-                                            <ActionResult Ok="@packResult.Ok" Summary="@packResult.Summary" Details="@packResult.Details" OpenDetails="@(!packResult.Ok)" />
-                                        }
-                                    </div>
-                                }
-
-                                @if (_modelProblem is { } modelProblem && modelProblem.ModelId == modelId)
-                                {
-                                    <p class="behaviour-problem unite-model-problem" role="alert">@modelProblem.Text</p>
-                                }
-
-                                @if (expanded)
-                                {
-                                    <div class="unite-model-children">
-                                        <div class="unite-model-children__rail">
-                                            <div class="unite-quick-train" role="group" aria-label="@($"Quick create and train for {group.Model.Name}")">
-                                                <RadzenTextBox Name="@($"qt-{modelId}")" Value="@GetQuickPrompt(modelId)"
-                                                               ValueChanged="@(v => SetQuickPrompt(modelId, v))" Immediate="true"
-                                                               Placeholder="@($"Describe a new behaviour for {group.Model.Name} (e.g. Kick forward)…")"
-                                                               class="global-search unite-quick-train__input"
-                                                               aria-label="@($"Describe a new behaviour for {group.Model.Name}")" />
-                                                <RadzenDropDown TValue="string" Name="@($"qt-target-{modelId}")" Data="@AvailableQuickTargets"
-                                                                TextProperty="Text" ValueProperty="Value"
-                                                                Value="@GetQuickTarget(modelId)" Change="@(v => SetQuickTarget(modelId, v as string))"
-                                                                class="global-select unite-quick-train__target"
-                                                                aria-label="@($"Where to train {group.Model.Name}")" />
-                                                <RadzenButton Text="Create &amp; Train" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
-                                                              Click="@(() => QuickCreateAndTrainAsync(modelId))"
-                                                              Disabled="@(_quickBusyModel == modelId || string.IsNullOrWhiteSpace(GetQuickPrompt(modelId)))"
-                                                              IsBusy="@(_quickBusyModel == modelId)" BusyText="Starting…" />
-                                            </div>
-                                            @if (!string.IsNullOrWhiteSpace(GetQuickPrompt(modelId)))
+                                            @if (!string.IsNullOrWhiteSpace(model.Model.Details))
                                             {
-                                                <span class="global-note unite-quick-train__note">
-                                                    Creates the behaviour and starts training. @UniteTrainingDefaults.Describe(GetQuickTarget(modelId), QuickHours).
-                                                </span>
-                                            }
-
-                                            @if (group.Children.Count == 0)
-                                            {
-                                                <p class="unite-children-empty global-note">
-                                                    No behaviours, runs or brains yet for @group.Model.Name. Describe one above to create and train it.
-                                                </p>
-                                            }
-                                            else
-                                            {
-                                                <div class="unite-child-grid-wrap">
-                                                    <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@group.Children"
-                                                                    class="global-datagrid unite-child-grid" Density="Density.Compact"
-                                                                    AllowSorting="true" RowClick="@(args => OnChildRowClick(args.Data))"
-                                                                    RowRender="@OnChildRowRender"
-                                                                    AriaLabel="@($"Behaviours, training runs and brains for {group.Model.Name}")">
-                                                        <Columns>
-                                                            <RadzenDataGridColumn Property="Name" Title="Item">
-                                                                <Template Context="item">
-                                                                    @{
-                                                                        var isNested = IsNestedRun(item, group);
-                                                                        var displayName = UniteHomeTree.DisplayName(item, isNested);
-                                                                        var detailsLine = UniteHomeTree.ItemLine(item, isNested);
-                                                                    }
-                                                                    <div class="unite-item @(isNested ? "is-nested" : null)" data-run-id="@(item.Category == UniteInventoryCategories.Training ? item.Id : null)">
-                                                                        <div class="unite-item__head">
-                                                                            @if (isNested)
-                                                                            {
-                                                                                <span class="unite-tree-branch" aria-hidden="true">└</span>
-                                                                            }
-                                                                            <span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span>
-                                                                            @if (!isNested && UnitePostures.Of(item.Skill) is { } treePosture)
-                                                                            {
-                                                                                <span class="unite-home-posture" data-posture="@treePosture">@UnitePostures.Label(treePosture)</span>
-                                                                            }
-                                                                            <span class="unite-home-name" title="@(isNested ? item.Id : item.Name)">@displayName</span>
-                                                                        </div>
-                                                                        @if (!string.IsNullOrWhiteSpace(detailsLine))
-                                                                        {
-                                                                            <div class="unite-item__sub">
-                                                                                <span class="unite-home-details" title="@detailsLine">@detailsLine</span>
-                                                                            </div>
-                                                                        }
-                                                                        @if (item.Corners.Count > 0)
-                                                                        {
-                                                                            var passed = item.Corners.Count(kv => kv.Value);
-                                                                            <div class="unite-corner-dots" @onclick:stopPropagation="true" aria-label="@($"{passed} of {item.Corners.Count} test conditions passed")">
-                                                                                @foreach (var kv in item.Corners.OrderBy(c => c.Key, StringComparer.Ordinal))
-                                                                                {
-                                                                                    var cKey = kv.Key;
-                                                                                    var pass = kv.Value;
-                                                                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
-                                                                                                  class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
-                                                                                                  Click="@(() => SelectCornerIn3D(item, cKey))"
-                                                                                                  title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
-                                                                                                  aria-label="@($"{GlobalBrainStore.CornerLabel(cKey)} {(pass ? "passed" : "failed")}")" />
-                                                                                }
-                                                                                <span class="unite-cdot-count">@passed/@item.Corners.Count</span>
-                                                                            </div>
-                                                                        }
-                                                                    </div>
-                                                                </Template>
-                                                            </RadzenDataGridColumn>
-                                                            <RadzenDataGridColumn Property="Status" Title="Status" Width="7.5rem">
-                                                                <Template Context="item">
-                                                                    @if (QueueRankOf(item) is { } qRank)
-                                                                    {
-                                                                        <SeverityBadge Tone="StatusTone.Info" Text="@($"Queued #{qRank}")" />
-                                                                    }
-                                                                    else
-                                                                    {
-                                                                        <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
-                                                                    }
-                                                                </Template>
-                                                            </RadzenDataGridColumn>
-                                                            <RadzenDataGridColumn Title="Next step" Sortable="false" Width="13rem">
-                                                                <Template Context="item">
-                                                                    @{
-                                                                        var next = NextStepFor(item);
-                                                                        var isRowTrain = next.Label == "Train" && item.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(item.BehaviourId);
-                                                                        var rowBusy = isRowTrain && string.Equals(_rowTrainBusy, item.BehaviourId, StringComparison.Ordinal);
-                                                                    }
-                                                                    <div class="unite-row-btns" @onclick:stopPropagation="true">
-                                                                        @if (isRowTrain)
-                                                                        {
-                                                                            <RadzenButton Text="@(QueueRankOf(item) is not null ? "Queued" : next.Label)" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
-                                                                                          Click="@(() => QuickTrainBehaviourAsync(modelId, item))"
-                                                                                          Disabled="@(rowBusy || _rowTrainBusy is not null || QueueRankOf(item) is not null)"
-                                                                                          IsBusy="@rowBusy" BusyText="Queueing…"
-                                                                                          aria-label="@($"{next.Label} for {item.Name}")" />
-                                                                        }
-                                                                        else
-                                                                        {
-                                                                            <RadzenButton Text="@next.Label" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
-                                                                                          class="@(next.Style == ButtonStyle.Light ? "unite-btn-subtle" : null)"
-                                                                                          Click="@(() => OnNextStepClickAsync(item, next))"
-                                                                                          aria-label="@($"{next.Label} for {item.Name}")" />
-                                                                        }
-                                                                        @if (item.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(item.BehaviourId))
-                                                                        {
-                                                                            <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                                                          class="unite-btn-subtle" Click="@(() => OpenEditBehaviourDrawerAsync(item.BehaviourId))"
-                                                                                          aria-label="@($"Edit {item.Name}")" title="Edit behaviour" />
-                                                                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                                                                          Click="@(() => PromptDeleteBehaviour(modelId, item))" Disabled="@_deleting"
-                                                                                          aria-label="@($"Delete {item.Name}")" title="Delete behaviour" />
-                                                                        }
-                                                                        @if (UniteStages.HasPublished(item))
-                                                                        {
-                                                                            <RadzenButton Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                                                          class="unite-btn-subtle" Click="@(() => SelectItem(item, UniteStages.Ship))"
-                                                                                          aria-label="@($"Ship {item.Name}")" title="Ship: The Playground and apps" />
-                                                                        }
-                                                                    </div>
-                                                                </Template>
-                                                            </RadzenDataGridColumn>
-                                                        </Columns>
-                                                    </RadzenDataGrid>
-                                                </div>
+                                                <div class="unite-model-sub">@model.Model.Details</div>
                                             }
                                         </div>
                                     </div>
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="13rem">
+                                <Template Context="model">
+                                    <div class="unite-model-badges">
+                                        @if (model.HasComplete)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Good" Text="@($"{model.CompleteCount} complete")" />
+                                        }
+                                        else
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Muted" Text="No complete yet" />
+                                        }
+                                        @if (model.HasInProgress)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Info" Text="@($"{model.InProgressCount} training")" />
+                                        }
+                                    </div>
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Export" Sortable="false" Width="13rem">
+                                <Template Context="model">
+                                    <div class="unite-model-export-cell">
+                                        @if (model.Model.DeployedTo.Count > 0)
+                                        {
+                                            <div class="unite-model-apps" aria-label="@($"Apps using {model.Name}")">
+                                                @foreach (var app in model.Model.DeployedTo.Take(AppsShown))
+                                                {
+                                                    <SeverityBadge Tone="StatusTone.Good" Text="@app" />
+                                                }
+                                                @if (model.Model.DeployedTo.Count > AppsShown)
+                                                {
+                                                    <span class="global-note">+@(model.Model.DeployedTo.Count - AppsShown)</span>
+                                                }
+                                            </div>
+                                        }
+                                        @if (CanOpenExport(model))
+                                        {
+                                            <span @onclick:stopPropagation="true">
+                                                <RadzenButton Text="Export" Icon="upload" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                              class="unite-btn-subtle" Click="@(() => OpenExportModalAsync(model))"
+                                                              aria-label="@($"Export {model.Name} to a repo")" />
+                                            </span>
+                                        }
+                                    </div>
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                        <Template Context="model">
+                            <div class="unite-model-children">
+                                @if (model.CompleteBehaviours.Count == 0)
+                                {
+                                    <p class="unite-children-empty global-note">
+                                        No complete behaviors yet for @model.Name — training is in progress.
+                                    </p>
                                 }
-                            </article>
-                        }
-
-                        @if (_unlinked.Count > 0)
-                        {
-                            <p class="global-note">
-                                @Plural(_unlinked.Count, "item") without a local model (deployed brains, unlinked runs, AI skills):
-                                <a href="@UnlinkedBrainsPanel.Href">open in Brains ›</a>
-                            </p>
-                        }
-                    }
-                </section>
-
-                @if (_selectedItem is not null)
-                {
-                    <UniteHomeInspector Item="_selectedItem"
-                                        ActiveTab="@_inspectorTab"
-                                        ActiveTabChanged="SetInspectorTab"
-                                        OnSelectCorner="SetCorner"
-                                        PreviewUrl="@(_selectedItem is { ModelId.Length: > 0 } s ? StillUrl(s.ModelId) : null)"
-                                        AllItems="@(_data?.Items ?? [])"
-                                        Behaviour="@SelectedBehaviour"
-                                        ExportRepos="_exportRepos"
-                                        CanExport="CanExport"
-                                        OnAddBehaviour="OpenAddBehaviourDrawerAsync"
-                                        OnEditBehaviour="OpenEditBehaviourDrawerAsync"
-                                        OnWatchBrain="WatchBrain"
-                                        OnChanged="OnWorkbenchChangedAsync"
-                                        OnClose="CloseInspector" />
-                }
-            </div>
-        }
-
-        <AppModal @ref="_liveModal" Title="@LiveModalTitle" Width="min(760px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnLiveModalClosed">
-            @if (_liveRow is { } live)
-            {
-                <div class="app-page global-page app-modal__body">
-                    @if (!string.IsNullOrWhiteSpace(live.BehaviourId))
-                    {
-                        <BehaviourTrainingPanel @key="_liveKey"
-                                                BehaviourId="@live.BehaviourId"
-                                                CanExport="CanExport"
-                                                ExportRepos="_exportRepos"
-                                                OnWatch="WatchBrainFromLiveModal"
-                                                OnOpenTest="OpenTestFromLiveModalAsync"
-                                                OnChanged="OnWorkbenchChangedAsync" />
-                    }
-                    else
-                    {
-                        <p class="global-note">This training run is not linked to a behaviour.</p>
-                    }
+                                else
+                                {
+                                    <div class="unite-child-grid-wrap">
+                                        <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@model.CompleteBehaviours"
+                                                        class="global-datagrid unite-child-grid" Density="Density.Compact"
+                                                        AllowSorting="true"
+                                                        RowClick="@(args => OnBehaviorRowClickAsync(args.Data))"
+                                                        AriaLabel="@($"Complete behaviors for {model.Name}")">
+                                            <Columns>
+                                                <RadzenDataGridColumn Property="Name" Title="Behavior">
+                                                    <Template Context="item">
+                                                        <div class="unite-item">
+                                                            <div class="unite-item__head">
+                                                                @if (UnitePostures.Of(item.Skill) is { } posture)
+                                                                {
+                                                                    <span class="unite-home-posture" data-posture="@posture">@UnitePostures.Label(posture)</span>
+                                                                }
+                                                                <span class="unite-home-name" title="@item.Name">@item.Name</span>
+                                                            </div>
+                                                            @if (UniteHomeTree.ItemLine(item, isNestedRun: false) is { Length: > 0 } detailsLine)
+                                                            {
+                                                                <div class="unite-item__sub">
+                                                                    <span class="unite-home-details" title="@detailsLine">@detailsLine</span>
+                                                                </div>
+                                                            }
+                                                            @if (item.Corners.Count > 0)
+                                                            {
+                                                                var passed = item.Corners.Count(kv => kv.Value);
+                                                                <div class="unite-corner-dots" @onclick:stopPropagation="true" aria-label="@($"{passed} of {item.Corners.Count} test conditions passed")">
+                                                                    @foreach (var kv in item.Corners.OrderBy(c => c.Key, StringComparer.Ordinal))
+                                                                    {
+                                                                        var cKey = kv.Key;
+                                                                        var pass = kv.Value;
+                                                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
+                                                                                      class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
+                                                                                      Click="@(() => OpenWatchModalAsync(item, cKey))"
+                                                                                      title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
+                                                                                      aria-label="@($"{GlobalBrainStore.CornerLabel(cKey)} {(pass ? "passed" : "failed")}")" />
+                                                                    }
+                                                                    <span class="unite-cdot-count">@passed/@item.Corners.Count</span>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    </Template>
+                                                </RadzenDataGridColumn>
+                                                <RadzenDataGridColumn Property="Status" Title="Status" Width="8.5rem">
+                                                    <Template Context="item">
+                                                        <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
+                                                    </Template>
+                                                </RadzenDataGridColumn>
+                                                <RadzenDataGridColumn Title="3D" Sortable="false" Width="7.5rem">
+                                                    <Template Context="item">
+                                                        <span @onclick:stopPropagation="true">
+                                                            <RadzenButton Text="View 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
+                                                                          Click="@(() => OpenWatchModalAsync(item))"
+                                                                          aria-label="@($"View {item.Name} in 3D")" />
+                                                        </span>
+                                                    </Template>
+                                                </RadzenDataGridColumn>
+                                            </Columns>
+                                        </RadzenDataGrid>
+                                    </div>
+                                }
+                            </div>
+                        </Template>
+                    </RadzenDataGrid>
                 </div>
             }
-        </AppModal>
+        }
 
         <AppModal @ref="_watchModal" Title="@WatchModalTitle" Width="min(1100px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnWatchModalClosed">
             @if (_watchItem is not null)
@@ -535,12 +243,73 @@
                 <div class="app-page global-page app-modal__body">
                     <UniteWatch3DModal @key="_watchKey"
                                        Item="_watchItem"
-                                       SelectedCorner="@_watchCorner"
-                                       ResultsData="_resultsData"
-                                       CanPublish="CanPublish"
-                                       OnPublished="OnBrainPublishedAsync"
-                                       OnChanged="OnWorkbenchChangedAsync"
-                                       OnOpenStage="OpenStageFromWatchModal" />
+                                       SelectedCorner="@_watchCorner" />
+                </div>
+            }
+        </AppModal>
+
+        <AppModal @ref="_exportModal" Title="@ExportModalTitle" Width="min(640px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnExportModalClosed">
+            @if (_exportModel is { } exp)
+            {
+                var packBrains = PackBrains(exp.Id);
+                var unrealRepos = UnrealExportRepos;
+                <div class="app-page global-page app-modal__body unite-export-modal">
+                    <p>
+                        Export <strong>@exp.Name</strong> and its complete behavior brains directly to the selected
+                        Unreal app GitHub repo(s): adopts the model, copies hash-checked brains and UE5 presets, commits, and pushes.
+                    </p>
+                    @if (packBrains.Count == 0)
+                    {
+                        <p class="global-note">@exp.Name has no published brain in the store yet.</p>
+                    }
+                    else
+                    {
+                        <p class="global-note">Included in export (@Plural(packBrains.Count, "brain")):</p>
+                        <ul class="unite-pack__brains">
+                            @foreach (var b in packBrains)
+                            {
+                                <li><code>@b</code></li>
+                            }
+                        </ul>
+                    }
+                    @if (!CanExport)
+                    {
+                        <p class="global-note">Exporting to GitHub repos runs on your PC: open <code>localhost:8000</code> there.</p>
+                    }
+                    else if (packBrains.Count > 0)
+                    {
+                        <div class="unite-pack__controls" role="group" aria-label="Target Unreal app repositories">
+                            <RadzenDropDown TValue="IEnumerable<string>" Name="@($"pack-repos-{exp.Id}")"
+                                            Data="@unrealRepos"
+                                            Value="@_packSelectedRepos"
+                                            Change="@(v => OnPackReposChanged(v))"
+                                            Multiple="true" AllowClear="true" Chips="true"
+                                            Placeholder="Select target repo(s)…"
+                                            Disabled="@_packBusy"
+                                            class="global-select unite-pack__select"
+                                            aria-label="Target Unreal app repositories" />
+                            <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="upload"
+                                          Text="@(_packSelectedRepos.Count > 0 ? $"Export ({Plural(_packSelectedRepos.Count, "repo")})" : "Export")"
+                                          Click="@(() => CopyPackAsync(exp.Id))"
+                                          Disabled="@(_packBusy || _packSelectedRepos.Count == 0)"
+                                          IsBusy="@_packBusy" BusyText="Exporting…" />
+                            <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Close" class="unite-btn-subtle"
+                                          Click="@(() => _exportModal?.Close())" Disabled="@_packBusy" />
+                        </div>
+                        <span class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="@($"pack-accept-{exp.Id}")" @bind-Value="_packAccept" Disabled="@_packBusy"
+                                            AriaLabel="Check that each brain works in the app before pushing (slower)" />
+                            <RadzenLabel Component="@($"pack-accept-{exp.Id}")" Text="Check that each brain works in the app before pushing (slower)" />
+                        </span>
+                    }
+                    @if (_packProgress is { } progress)
+                    {
+                        <p class="global-note" role="status">@progress</p>
+                    }
+                    @if (_packResult is { } packResult && packResult.ModelId == exp.Id)
+                    {
+                        <ActionResult Ok="@packResult.Ok" Summary="@packResult.Summary" Details="@packResult.Details" OpenDetails="@(!packResult.Ok)" />
+                    }
                 </div>
             }
         </AppModal>
@@ -555,14 +324,14 @@
                                       StartWithUpload="_addUpload" StartText="@_addText" RequestId="@_addRequest" />
                 </div>
             }
-            else if (_drawerMode == DrawerMode.EditBehaviour && _editForm is not null)
+            else if (_drawerMode == DrawerMode.AddBehaviour && _editForm is not null)
             {
                 <div class="app-page global-page app-drawer__body">
-                    <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="@(_editingBehaviour is null)"
+                    <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="true"
                                        BodyType="@_editBodyType" Skills="@_behavioursList?.Skills"
                                        CanGenerateSkills="@(_behavioursList?.CanGenerateSkills == true)"
-                                       SkillLocked="@(_editingBehaviour is { Status: not BehaviourStatuses.NotTrained })"
-                                       RequirementsLocked="@(_editingBehaviour is { Status: BehaviourStatuses.Complete })"
+                                       SkillLocked="false"
+                                       RequirementsLocked="false"
                                        OnSaved="OnBehaviourSavedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
                 </div>
             }

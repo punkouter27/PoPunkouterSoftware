@@ -1,25 +1,27 @@
-@page "/global/fleet"
 @namespace PoPunkouterSoftware.Client
-@attribute [Authorize]
-@rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 
-@* Fleet health: every git repo's sync state, latest CI run and staleness, failing and
-   uncommitted first. The filter lives in ?filter=, so the KPI tiles are plain links to it. *@
-<GlobalPageShell Title="Fleet health">
-    <Header>
+@* Fleet health on the home page (owner, 2026-12-16: merged from the old /global/fleet page, which now redirects here).
+   Every git repo's sync state, latest CI run and staleness, failing and uncommitted first. Index.razor renders it only
+   inside <AuthorizeView>, and /api/global/fleet is owner-only, so public visitors never see it. The filter lives in
+   ?fleet=, so the KPI tiles are plain links to it. Its table styles come from global.css, loaded only while it is shown. *@
+<HeadContent>
+    <link rel="stylesheet" href="css/global.css" />
+</HeadContent>
+
+<section id="@SectionId" class="fleet-section" aria-labelledby="fleet-heading">
+    <header class="portfolio-section-header fleet-section__header">
         <div>
-            <h1>Fleet health</h1>
-            <p class="app-note">Every git repo in the workspace, failing CI and uncommitted work first.</p>
+            <h2 id="fleet-heading">Fleet health</h2>
+            <p>Every git repo in the workspace, failing CI and uncommitted work first. Only you can see this section.</p>
         </div>
         @if (_fleet is not null)
         {
             <span class="global-stamp">@GlobalFormat.Crawled(_fleet.Generated)</span>
         }
-    </Header>
-    <ChildContent>
+    </header>
 
     @if (_loading)
     {
@@ -35,7 +37,7 @@
     }
     else
     {
-        <section class="global-kpis" aria-label="Fleet totals. Each tile filters the table.">
+        <div class="global-kpis" role="group" aria-label="Fleet totals. Each tile filters the table.">
             <KpiTile Value="@($"{_ciFailing.Count}")" Label="@("CI failing" + (_ciFailing.Count > 0 ? ": " + string.Join(", ", _ciFailing) : ""))"
                      Tone="@(_ciFailing.Count > 0 ? StatusTone.Bad : StatusTone.Good)" Href="@FilterHref("ci")" aria-current="@Current("ci")" />
             <KpiTile Value="@($"{_dirty}")" Label="repos with uncommitted work"
@@ -44,7 +46,7 @@
                      Tone="@(_unpushed > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FilterHref("unpushed")" aria-current="@Current("unpushed")" />
             <KpiTile Value="@($"{_stale}")" Label="@($"stale (> {StaleDays} days)")"
                      Tone="@(_stale > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FilterHref("stale")" aria-current="@Current("stale")" />
-        </section>
+        </div>
 
         <div class="global-toolbar">
             <RadzenTextBox Name="fleet-search" type="search" class="global-search" Placeholder="Filter repos, branches or commit messages…" Immediate="true"
@@ -57,7 +59,7 @@
             <span class="global-count">@_visible.Count of @_rows.Count@(TileFilters.GetValueOrDefault(_filter) is { } tile ? $" · {tile}" : "")</span>
         </div>
 
-        @* On a phone the Git and Last commit columns hide (is-secondary); Repo, Alerts and CI stay. *@
+        @* On a phone the Git, Last commit and CI columns hide (is-secondary); Repo and Alerts stay, and Alerts carries CI and uncommitted. *@
         <RadzenDataGrid TItem="Row" Data="@_visible" class="global-datagrid fleet-table" Density="Density.Compact"
                         AriaLabel="Fleet health per repository, failing and uncommitted first">
             <Columns>
@@ -188,5 +190,4 @@
             </Columns>
         </RadzenDataGrid>
     }
-    </ChildContent>
-</GlobalPageShell>
+</section>

@@ -2,20 +2,23 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Training · Now, under Up next: things the factory cannot start until they are added on Home. Two sources, one list: the
-   factory's own proposals that are not in Up next (GlobalFactory picks them, so no item shows twice), and the most urgent
-   unfinished rows of the hand-kept list of game behaviours per app (App_Data/global/config/behaviors.json via
-   /api/global/rl). Home opens its form filled in. A failed load of the second source only leaves its rows out. *@
-@if (Rows is { Count: > 0 } rows)
-{
-    <section class="suggestions" aria-labelledby="suggestions-title">
-        <h2 id="suggestions-title">Suggestions <span class="app-note">(@rows.Count)</span></h2>
-        <p class="app-note">Not in the queue. Add one on Home first.</p>
-        <ul aria-label="Suggested models and behaviours, best first">
-            @foreach (var row in rows)
+@* Training: suggested models and behaviors next in line. Combines factory proposals (models & behaviors)
+   and the highest-priority unfinished behaviors from apps (/api/global/rl). Each item links to Home's Add drawer. *@
+<section class="suggestions" aria-labelledby="suggestions-title">
+    <h2 id="suggestions-title">Suggested models &amp; behaviors <span class="app-note">(@Rows.Count)</span></h2>
+    @if (Rows.Count == 0)
+    {
+        <p class="app-note">No suggested models or behaviors right now.</p>
+    }
+    else
+    {
+        <p class="app-note">Not yet in the queue. Add one on Home to put it in line.</p>
+        <ul aria-label="Suggested models and behaviors, next in line">
+            @foreach (var row in Rows)
             {
                 <li>
                     <div class="suggestions__text">
+                        <SeverityBadge Tone="@(row.IsModel ? StatusTone.Info : StatusTone.Muted)" Text="@(row.IsModel ? "Model" : "Behavior")" />
                         <strong>@row.Title</strong>
                         @if (row.App is { Length: > 0 } app)
                         {
@@ -30,17 +33,17 @@
                 </li>
             }
         </ul>
-    </section>
-}
+    }
+</section>
 
 @code {
-    private const int FromApps = 5;
+    private const int FromApps = 6;
     private const int GoodEnough = 90;
     private const string AudiencePrefix = "audience:";
 
     [Parameter] public IReadOnlyList<FactoryProposalDto> Proposals { get; set; } = [];
 
-    private sealed record Row(string Title, string? App, string? Why, string Action, string Href);
+    private sealed record Row(bool IsModel, string Title, string? App, string? Why, string Action, string Href);
 
     private GlobalRlDto? _rl;
 
@@ -50,13 +53,13 @@
         .. (_rl?.TrainNext ?? []).Where(b => b.Quality < GoodEnough).Take(FromApps).Select(FromApp),
     ];
 
-    /// <summary>An audience member has no body yet, so it starts as a model; the rest are behaviours for the R1.</summary>
+    /// <summary>An audience member has no body yet, so it starts as a model; the rest are behaviors.</summary>
     private static Row FromFactory(FactoryProposalDto p) => p.Skill?.StartsWith(AudiencePrefix, StringComparison.Ordinal) == true
-        ? new(p.Title!, null, p.Why, "Add model", UniteStepper.AddModelHref(p.Title!.Replace("Audience: ", "", StringComparison.Ordinal)))
-        : new(p.Title!, null, p.Why, "Add as behaviour", UniteStepper.AddBehaviourHref(p.Title!, p.Why));
+        ? new(true, p.Title!, null, p.Why, "Add model", UniteStepper.AddModelHref(p.Title!.Replace("Audience: ", "", StringComparison.Ordinal)))
+        : new(false, p.Title!, null, p.Why, "Add behavior", UniteStepper.AddBehaviourHref(p.Title!, p.Why));
 
     private static Row FromApp(GlobalBehaviourDto b) =>
-        new(b.Behaviour, b.Repo, b.NextAction, "Add as behaviour", UniteStepper.AddBehaviourHref(b.Behaviour, b.NextAction));
+        new(false, b.Behaviour, b.Repo, b.NextAction, "Add behavior", UniteStepper.AddBehaviourHref(b.Behaviour, b.NextAction));
 
     protected override async Task OnInitializedAsync()
     {
@@ -67,7 +70,7 @@
         }
         catch (Exception)
         {
-            _rl = null; // extra: the panel works without it
+            _rl = null;
         }
     }
 }

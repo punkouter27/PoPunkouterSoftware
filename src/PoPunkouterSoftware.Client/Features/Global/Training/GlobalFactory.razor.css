@@ -1,4 +1,4 @@
-/* Training · Now (/global/factory): compact 2-column control surface. Every colour is a --po-* token. */
+/* Training (/global/factory): streamlined in-progress training + next-in-line layout. Every colour is a --po-* token. */
 
 .factory-head {
     display: flex;
@@ -31,6 +31,10 @@
     margin-left: auto;
 }
 
+.factory-active {
+    margin-bottom: var(--po-space-3);
+}
+
 .factory-grid {
     display: grid;
     grid-template-columns: 1fr;
@@ -40,15 +44,8 @@
 
 @media (min-width: 960px) {
     .factory-grid {
-        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     }
-}
-
-.factory-col {
-    display: flex;
-    flex-direction: column;
-    gap: var(--po-space-3);
-    min-width: 0;
 }
 
 .factory-panel {
@@ -116,14 +113,6 @@
     font-size: var(--po-text-xs, 0.8rem);
 }
 
-.factory-last {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-1) var(--po-space-2);
-    margin: 0;
-}
-
 .factory-list--muted {
     opacity: 0.65;
 }
@@ -131,19 +120,6 @@
 .factory-arrows {
     display: inline-flex;
     flex-shrink: 0;
-}
-
-.factory-answer {
-    flex-basis: 100%;
-    display: flex;
-    gap: var(--po-space-2);
-    align-items: center;
-    margin-top: var(--po-space-1);
-}
-
-.factory-answer ::deep .global-search {
-    flex: 1 1 14rem;
-    max-width: 28rem;
 }
 
 .factory-more {
@@ -155,29 +131,4 @@
     cursor: pointer;
     color: var(--po-text-muted);
     font-size: var(--po-text-sm);
-}
-
-.factory-add-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2);
-    padding: var(--po-space-2);
-    margin: var(--po-space-2) 0;
-    border: 1px dashed var(--po-border);
-    border-radius: var(--po-radius-sm, 4px);
-}
-
-.factory-add-form ::deep .factory-add-kind {
-    width: 8.5rem;
-}
-
-.factory-add-form ::deep .factory-add-app {
-    flex: 0 1 10rem;
-    min-width: 7rem;
-}
-
-.factory-add-form ::deep .factory-add-grow {
-    flex: 1 1 11rem;
-    min-width: 8rem;
 }

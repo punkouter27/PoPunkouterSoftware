@@ -4,16 +4,13 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// The training queue planner and the brain vault in a real browser. The local helper is a Playwright
-/// route (as in GlobalUiTests), so nothing runs on the machine: these tests prove what the pages
-/// send — job ids, hours and brain paths, never a command — and that the planner and stars work
-/// without the helper too.
+/// UNITE Home master-detail Radzen grid in a real browser: parent models with complete/in-progress training,
+/// centered Export modal on clicking a model row with complete behaviors, and centered 3D modal on clicking a complete behavior.
 /// </summary>
 public class GlobalStationUiTestsB : IAsyncLifetime
 {
     private const string HelperToken = "browser-test-token-0123456789abcdef";
     private static readonly string BaseUrl = LiveApp.BaseUrl;
-    private static readonly string[] IdAndHours = ["hours", "id"];
 
     private IPlaywright _pw = null!;
     private IBrowser _browser = null!;
@@ -45,14 +42,12 @@ public class GlobalStationUiTestsB : IAsyncLifetime
             ViewportSize = new() { Width = width, Height = height },
             IsMobile = isMobile,
             HasTouch = isMobile,
-            AcceptDownloads = true,
-            // Copy buttons write to the clipboard; a denied write logs a console error the error guard fails on.
-            Permissions = ["clipboard-read", "clipboard-write"],
         });
         await GlobalPlaywrightHelper.RouteFakeUserAsync(context, BaseUrl);
         await GlobalPlaywrightHelper.StubLocalHelperAsync(context, HelperToken, connected, _actions);
 
         var page = await context.NewPageAsync();
+        await GlobalPlaywrightHelper.StubExportAvailableAsync(page, BaseUrl);
         _guards.Add(PlaywrightErrorGuard.Watch(page));
         return (context, page);
     }
@@ -64,64 +59,61 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name), FullPage = false });
     }
 
-    private static readonly string[] StubBrainFiles = ["policy.onnx"];
-
     private static async Task<int> SidewaysOverflowAsync(IPage page) =>
         await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
 
-    // ─── Brain store ───────────────────────────────────────────────────────────
-
-    private async Task Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToHome()
+    private async Task Home_MasterDetailGrid_OpensExportAnd3DModals()
     {
-        var (context, page) = await NewPageAsync(connected: false, 390, 844, isMobile: true);
-        // The committed store snapshot can be empty, so the store is stood in for with one portable R1 brain.
-        await page.RouteAsync($"{BaseUrl}/api/global/brains", route => route.FulfillAsync(new()
+        var (context, page) = await NewPageAsync(connected: false, 1280, 900, isMobile: false);
+        var sha = new string('a', 64);
+        await page.RouteAsync($"{BaseUrl}/api/global/inventory", route => route.FulfillAsync(new()
         {
             ContentType = "application/json",
             Body = JsonSerializer.Serialize(new
             {
                 generated = DateTimeOffset.UtcNow,
-                brains = new[]
+                isLocalPc = true,
+                modelCount = 2,
+                items = new object[]
                 {
-                    new
-                    {
-                        name = "r1_walk_v1", app = "PoRobotTrain", creature = "unitree_r1_a5", skill = "walk", status = "complete",
-                        portable = true, policySha256 = new string('a', 64), files = StubBrainFiles,
-                    },
+                    new { category = "model", categoryLabel = "Model", id = "unitree_r1_a5", name = "Unitree R1", modelId = "unitree_r1_a5", status = "Deployed", tone = "good", details = "biped · 26 joints" },
+                    new { category = "model", categoryLabel = "Model", id = "idle_bot", name = "Idle Bot", modelId = "idle_bot", status = "Ready to train", tone = "info" },
+                    new { category = "behaviour", categoryLabel = "Behaviour", id = "r1_walk", behaviourId = "r1_walk", name = "Walk", modelId = "unitree_r1_a5", skill = "walk", status = "Complete", tone = "good", publishedBrain = "r1_walk_v1", publishedSha256 = sha, policySha256 = sha, inStore = true, details = "walk · v1" },
+                    new { category = "behaviour", categoryLabel = "Behaviour", id = "r1_jump", behaviourId = "r1_jump", name = "Jump", modelId = "unitree_r1_a5", skill = "jump", status = "In progress", tone = "warn", details = "jump · no version yet" },
                 },
-                runs = Array.Empty<object>(),
-                skills = Array.Empty<object>(),
             }),
         }));
-        await page.GotoAsync($"{BaseUrl}/global/brains?view=store", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // The R1 skills list moved to Behaviours (UI audit 2026-12-01): the store comes first.
-        await Assertions.Expect(page.Locator(".brains-brain").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator(".brains-brain .meta").First).ToContainTextAsync("Unitree R1");
+        await page.GotoAsync($"{BaseUrl}/global/home", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator(".unite-models-grid")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".unite-models-grid")).ToContainTextAsync("Unitree R1");
+        await Assertions.Expect(page.Locator(".unite-models-grid")).Not.ToContainTextAsync("Idle Bot");
 
-        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }) }).First;
-        var sha = await brain.Locator(".brains-name[title]").GetAttributeAsync("title");
-        sha.Should().MatchRegex("^[0-9a-f]{64}$");
-        // Copying a brain to an app has one home, UNITE Home; the store links to that exact brain at Ship.
-        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }))
-            .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex(@"^/global/home\?item=brain%3A[0-9a-f]{64}&tab=ship$"));
-        (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
-        await CaptureAsync(page, "global-brains-mobile.png");
+        // Expand parent model row: only Complete behaviors appear under it (Walk, not Jump).
+        await page.Locator(".unite-models-grid .rz-cell-toggle").First.ClickAsync();
+        await Assertions.Expect(page.Locator(".unite-child-grid")).ToContainTextAsync("Walk", new() { Timeout = 15_000 });
+        await Assertions.Expect(page.Locator(".unite-child-grid")).Not.ToContainTextAsync("Jump");
 
-        // The local helper is retired: the page hands over a fetch command naming the brain's hash, and runs nothing itself.
-        await brain.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy command: fetch ") }).ClickAsync();
-        var output = page.Locator(".global-output");
-        await Assertions.Expect(output).ToContainTextAsync($"brains.py fetch {sha}");
-        _actions.Should().BeEmpty("nothing is sent to a helper");
+        // Click the parent model row to open the centered Export modal with the repo dropdown.
+        await page.Locator(".unite-models-grid .unite-model-name", new() { HasText = "Unitree R1" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".unite-export-modal")).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Assertions.Expect(page.Locator(".unite-export-modal .unite-pack__select")).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(page.Locator(".unite-export-modal")).ToHaveCountAsync(0, new() { Timeout = 15_000 });
+
+        // Click a complete behavior row to open the centered 3D modal (viewer-only).
+        await page.Locator(".unite-child-grid .unite-home-name", new() { HasText = "Walk" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".uwm")).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Assertions.Expect(page.Locator(".uwm").GetByRole(AriaRole.Button, new() { Name = "Mark Complete" })).ToHaveCountAsync(0);
+        await CaptureAsync(page, "global-home-3d-modal.png");
+
+        (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/home must not scroll sideways");
         await context.CloseAsync();
     }
-
-
 
     [LiveAppFact]
     public async Task GlobalStationUiTestsB_Group01()
     {
-        await Step.RunAsync("Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToHome", () => Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToHome());
+        await Step.RunAsync("Home_MasterDetailGrid_OpensExportAnd3DModals", () => Home_MasterDetailGrid_OpensExportAnd3DModals());
     }
 }

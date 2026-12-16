@@ -279,13 +279,16 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.Content.ReadAsStringAsync()).Should().Contain("Global");
 
-        // Top-level legacy aliases keep bookmarks working.
+        // Top-level legacy aliases keep bookmarks working after Brains/History consolidation.
         foreach (var (old, target) in new[]
                  {
                      ("/global", "/global/home"),
-                     ("/global/unite/gallery", "/global/brains"),
-                     ("/global/rl", "/global/brains?view=apps"),
-                     ("/global/rl?view=history", "/global/history"),
+                     ("/global/brains", "/global/home"),
+                     ("/global/contract", "/global/home"),
+                     ("/global/unite/gallery", "/global/home"),
+                     ("/global/rl", "/global/home"),
+                     ("/global/rl?view=history", "/global/factory"),
+                     ("/global/history", "/global/factory"),
                  })
         {
             var moved = await signedIn.GetAsync(old);

@@ -1,0 +1,50 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* The fleet's problems at a glance, on the home page's freshness row (owner, 2026-12-16): "3 CI failing · 1 uncommitted ↓",
+   a link down to Fleet health filtered to the worst of them. Owner only: Index.razor renders it inside <AuthorizeView>.
+   It shares PortfolioApiClient's cached /api/global/fleet fetch with the section below, so it costs no second request,
+   and it says nothing when the crawl cannot be loaded: the section shows that error. *@
+@if (_tally is { } t)
+{
+    var problems = Problems(t);
+    <a class="fleet-glance @(problems.Count > 0 ? "is-attention" : "is-clear")" href="@FleetHealthSection.FilterHref(Worst(t))"
+       title="Fleet health: CI, uncommitted and unpushed work across every repo">
+        @(problems.Count > 0 ? "Fleet: " + string.Join(" · ", problems) : "Fleet all clear")<span aria-hidden="true"> ↓</span>
+    </a>
+}
+
+@code {
+    private FleetHealthSection.Tally? _tally;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            if (await Api.GetGlobalFleetAsync(cts.Token) is { Repos.Count: > 0 } fleet)
+                _tally = FleetHealthSection.Count(fleet);
+        }
+        catch (Exception)
+        {
+            // Non-fatal: the Fleet health section below shows the error with a retry.
+        }
+    }
+
+    private static List<string> Problems(FleetHealthSection.Tally t)
+    {
+        var parts = new List<string>();
+        if (t.CiFailing.Count > 0)
+            parts.Add($"{t.CiFailing.Count} CI failing");
+        if (t.Dirty > 0)
+            parts.Add($"{t.Dirty} uncommitted");
+        if (t.Unpushed > 0)
+            parts.Add($"{t.Unpushed} unpushed");
+        return parts;
+    }
+
+    /// <summary>The filter the link opens: the most urgent problem there is, else every repo.</summary>
+    private static string Worst(FleetHealthSection.Tally t) =>
+        t.CiFailing.Count > 0 ? "ci" : t.Dirty > 0 ? "dirty" : t.Unpushed > 0 ? "unpushed" : "all";
+}

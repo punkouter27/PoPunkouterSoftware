@@ -3,8 +3,11 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
 
-public partial class GlobalFleet
+public partial class FleetHealthSection
 {
+    /// <summary>The section's anchor on the home page; /global/fleet redirects to it (Program.cs).</summary>
+    public const string SectionId = "fleet";
+
     /// <summary>GLOBAL's threshold for "stale": no commit for this many days.</summary>
     private const int StaleDays = 14;
 
@@ -23,6 +26,9 @@ public partial class GlobalFleet
         ["unpushed"] = "unpushed",
         ["stale"] = "stale",
     };
+
+    /// <summary>The home page's <c>?fleet=</c> value: a chip or tile key; anything else shows every repo.</summary>
+    [Parameter] public string? Filter { get; set; }
 
     private GlobalFleetDto? _fleet;
     private bool _loading = true;
@@ -74,6 +80,24 @@ public partial class GlobalFleet
         return new Row(repo, alerts, ci, failing, weight);
     }
 
+    /// <summary>The four tile counts, shared with the home page's <see cref="FleetGlance"/> so both always agree.</summary>
+    public sealed record Tally(IReadOnlyList<string> CiFailing, int Dirty, int Unpushed, int Stale);
+
+    /// <summary>Counts over the git repos of a crawl; CI failing lists repo names in table order (by name).</summary>
+    public static Tally Count(GlobalFleetDto fleet)
+    {
+        var git = fleet.Repos.Where(r => r.Git.IsGit).ToList();
+        var ciFailing = git
+            .Where(r => GlobalFormat.CiFailing(r.Ci.LatestRun is { } run ? run.Conclusion ?? run.Status : null))
+            .Select(r => r.Name)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new Tally(ciFailing,
+            git.Count(r => r.Git.DirtyCount > 0),
+            git.Count(r => r.Git.Ahead > 0),
+            git.Count(r => IsStale(r.Git)));
+    }
+
     private void Index()
     {
         var git = _fleet?.Repos.Where(r => r.Git.IsGit).ToList() ?? [];
@@ -84,15 +108,17 @@ public partial class GlobalFleet
             .ThenByDescending(r => r.Weight)
             .ThenBy(r => r.Repo.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        _ciFailing = _rows.Where(r => r.CiFailing).Select(r => r.Repo.Name).ToList();
-        _dirty = git.Count(r => r.Git.DirtyCount > 0);
-        _unpushed = git.Count(r => r.Git.Ahead > 0);
-        _stale = git.Count(r => IsStale(r.Git));
+        var tally = _fleet is null ? new Tally([], 0, 0, 0) : Count(_fleet);
+        _ciFailing = [.. tally.CiFailing];
+        _dirty = tally.Dirty;
+        _unpushed = tally.Unpushed;
+        _stale = tally.Stale;
         Refilter();
     }
 
-    private static string FilterHref(string key) =>
-        key == "all" ? FleetNav.HomePath : $"{FleetNav.HomePath}?filter={key}";
+    /// <summary>The home page URL for a filter, anchored on this section so the page does not jump to the top.</summary>
+    public static string FilterHref(string key) =>
+        key == "all" ? $"/#{SectionId}" : $"/?fleet={Uri.EscapeDataString(key)}#{SectionId}";
 
     private string? Current(string key) => _filter == key ? "true" : null;
 
@@ -126,11 +152,9 @@ public partial class GlobalFleet
         _visible = rows.ToList();
     }
 
-    [SupplyParameterFromQuery(Name = "filter")] public string? FilterQuery { get; set; }
-
     protected override async Task OnParametersSetAsync()
     {
-        var filter = FilterQuery is { } q && (Chips.Any(c => c.Key == q) || TileFilters.ContainsKey(q)) ? q : "all";
+        var filter = Filter is { } q && (Chips.Any(c => c.Key == q) || TileFilters.ContainsKey(q)) ? q : "all";
         if (filter != _filter)
         {
             _filter = filter;

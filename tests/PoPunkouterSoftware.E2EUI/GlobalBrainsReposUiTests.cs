@@ -3,8 +3,7 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// The Brains "Apps" view, reached through the legacy /global/rl redirect and the older ?view= links, and the triage list
-/// that moved from it to Training.
+/// Consolidated UNITE redirects and the streamlined Training page linking back to Home's Add drawer.
 /// </summary>
 public class GlobalBrainsReposUiTests : IAsyncLifetime
 {
@@ -57,25 +56,20 @@ public class GlobalBrainsReposUiTests : IAsyncLifetime
         return page;
     }
 
-    private async Task Apps_And_LegacyLinks_WorkWithoutIframes()
+    private async Task LegacyLinks_ConsolidateOntoHomeAndTraining()
     {
         var page = await NewPageAsync();
-        await page.GotoAsync($"{BaseUrl}/global/rl", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/brains\?view=apps$"), new() { Timeout = 40_000 });
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Brains per repo", Exact = true }))
-            .ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("iframe.global-report")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator(".rl-repos a[href='/global/brains?view=store']").First).ToBeVisibleAsync();
-
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Adoption by repo", Exact = true })).ToBeVisibleAsync(new() { Timeout = 40_000 });
-
-        // Older addresses still open the part they named, scrolled into view.
-        foreach (var (old, heading) in new[] { ("/global/brains?view=deployed", "Deployed packages"), ("/global/contract#adoption", "Adoption by repo") })
+        foreach (var (old, expected) in new[]
+                 {
+                     ("/global/brains", @"/global/home$"),
+                     ("/global/rl", @"/global/home$"),
+                     ("/global/contract", @"/global/home$"),
+                     ("/global/history", @"/global/factory$"),
+                 })
         {
-            await page.GotoAsync("about:blank");
             await page.GotoAsync($"{BaseUrl}{old}", new() { WaitUntil = WaitUntilState.NetworkIdle });
-            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = heading, Exact = true })).ToBeInViewportAsync(new() { Timeout = 40_000 });
-            await Assertions.Expect(page.Locator("nav.brains-views a.is-on")).ToHaveTextAsync("Apps");
+            await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(expected), new() { Timeout = 40_000 });
+            await Assertions.Expect(page.Locator("iframe.global-report")).ToHaveCountAsync(0);
         }
     }
 
@@ -85,13 +79,14 @@ public class GlobalBrainsReposUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/factory", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Training", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".factory-head, .app-empty-state").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("#training-active-title")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("#suggestions-title")).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator(".suggestions li a:not([href^='/global/home?add='])")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("input[type=file]")).ToHaveCountAsync(0);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
         overflow.Should().BeLessThanOrEqualTo(1, $"Training must not scroll sideways at {label}");
 
-        // Everything new is added on Home: a link opens its form, filled in, and is used up so a reload stays closed.
+        // Suggested items open Home's Add drawer filled in, and clear the query string once used.
         await page.GotoAsync($"{BaseUrl}/global/home?add=behaviour&title=Walk%20backwards&text=Walk%20backwards%20slowly", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("input[name=bf-title]")).ToHaveValueAsync("Walk backwards", new() { Timeout = 40_000 });
         await Assertions.Expect(page).Not.ToHaveURLAsync(new System.Text.RegularExpressions.Regex("add="));
@@ -100,7 +95,7 @@ public class GlobalBrainsReposUiTests : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalBrainsReposUiTests_Group01()
     {
-        await Step.RunAsync("Apps_And_LegacyLinks_WorkWithoutIframes", () => Apps_And_LegacyLinks_WorkWithoutIframes());
+        await Step.RunAsync("LegacyLinks_ConsolidateOntoHomeAndTraining", () => LegacyLinks_ConsolidateOntoHomeAndTraining());
         await Step.RunAsync("Training_LinksToHome_ToAddThings", () => Training_LinksToHome_ToAddThings("desktop", 1440, 1000, false));
         await Step.RunAsync("Training_LinksToHome_ToAddThings", () => Training_LinksToHome_ToAddThings("mobile", 390, 844, true));
     }

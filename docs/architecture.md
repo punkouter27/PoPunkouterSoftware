@@ -364,7 +364,9 @@ PortfolioApiClient   one fetch per /api/global path per session (10 min), shared
                      InvalidateGlobal() after a refresh, a ship-board save or push
         ▼
 Client/Features/Global/*.razor   (/global/home, /playground, /global/brains, /global/history,
-                                  /global/contract, /global/fleet; top-level legacy routes redirect)
+                                  /global/contract; top-level legacy routes redirect)
+                 + Portfolio/FleetHealthSection.razor (owner-only Fleet health section of /;
+                                  /global/fleet redirects to /#fleet since 2026-12-16)
 ```
 
 The pages share one set of pieces instead of per-page copies: `GlobalFormat` (stamps, the

@@ -1,0 +1,21 @@
+/* Body text colour, not a warning hue: the warm accent fell below 4.5:1 on the page background (see the
+   portfolio-summary .is-stale note in Index.razor.css). The words carry the alert; weight marks it. */
+.fleet-glance {
+    color: var(--app-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+}
+
+.fleet-glance.is-attention {
+    font-weight: 600;
+}
+
+.fleet-glance.is-clear {
+    color: var(--app-text-soft);
+}
+
+.fleet-glance:focus-visible {
+    outline: 2px solid var(--po-accent);
+    outline-offset: 2px;
+}

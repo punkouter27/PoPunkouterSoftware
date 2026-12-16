@@ -31,7 +31,14 @@ public sealed class UniteHomeTreeTests
     };
 
     [Fact]
-    public void OrderChildren_HidesNestedRunsByDefault_ButKeepsRunningExpandedFilteredAndOrphanRuns()
+    public void UniteHomeTreeTests_Group01()
+    {
+        Step.Run(nameof(OrderChildren_AndBuildHomeModels), OrderChildren_AndBuildHomeModels);
+        Step.Run(nameof(DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget), DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget);
+        Step.Run(nameof(RunStatusResolve_MarksZeroPassFinishedRunsAsWarningNoPass), RunStatusResolve_MarksZeroPassFinishedRunsAsWarningNoPass);
+    }
+
+    private static void OrderChildren_AndBuildHomeModels()
     {
         var beh = Behaviour("b1", "Glute Bridge");
         var finished = Run("r_win", "b1", "Finished", new(2026, 12, 9, 23, 53, 12, TimeSpan.Zero));
@@ -58,10 +65,89 @@ public sealed class UniteHomeTreeTests
 
         var pinned = UniteHomeTree.OrderChildren([beh, finished, failed], "all", "", new HashSet<string>(), pinnedRunId: "r_fail");
         pinned.Select(i => i.Id).Should().Equal("b1", "r_fail");
+
+        // BuildHomeModels: keeps only models with >=1 complete behavior/store brain or >=1 in-progress training;
+        // child list under each model contains complete behaviors only (deduplicated against matching store brains).
+        var r1Model = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "unitree_r1_a5", Name = "Unitree R1" };
+        var trainingOnlyModel = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "spider8", Name = "Spider 8" };
+        var idleModel = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "empty_bot", Name = "Empty Bot" };
+
+        var completeBeh = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "r1_walk",
+            BehaviourId = "r1_walk",
+            Name = "Walk",
+            ModelId = "unitree_r1_a5",
+            Status = "Complete",
+            PublishedBrain = "r1_walk_v1",
+            PublishedSha256 = "sha_walk",
+            PolicySha256 = "sha_walk",
+        };
+        var duplicateBrain = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Brain,
+            Id = "sha_walk",
+            Name = "r1_walk_v1",
+            ModelId = "unitree_r1_a5",
+            InStore = true,
+            Status = "Complete",
+            PolicySha256 = "sha_walk",
+        };
+        var extraStoreBrain = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Brain,
+            Id = "sha_stand",
+            Name = "r1_stand_v1",
+            ModelId = "unitree_r1_a5",
+            InStore = true,
+            Status = "Deployed",
+            PolicySha256 = "sha_stand",
+        };
+        var legacyBrain = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Brain,
+            Id = "sha_old",
+            Name = "r1_legacy_v0",
+            ModelId = "unitree_r1_a5",
+            InStore = true,
+            Status = "Legacy (not deployed)",
+            PolicySha256 = "sha_old",
+        };
+        var activeRunOnSpider = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Training,
+            Id = "spider_run_1",
+            BehaviourId = "spider_crawl",
+            ModelId = "spider8",
+            Status = "Running · 30%",
+        };
+        var untrainedOnEmpty = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "empty_stand",
+            BehaviourId = "empty_stand",
+            ModelId = "empty_bot",
+            Status = "Not trained",
+        };
+
+        var homeRows = UniteHomeTree.BuildHomeModels([
+            r1Model, trainingOnlyModel, idleModel,
+            completeBeh, duplicateBrain, extraStoreBrain, legacyBrain, beh,
+            activeRunOnSpider, untrainedOnEmpty
+        ]);
+        homeRows.Select(m => m.Id).Should().Equal("unitree_r1_a5", "spider8");
+        var r1Row = homeRows[0];
+        r1Row.HasComplete.Should().BeTrue();
+        r1Row.HasInProgress.Should().BeTrue();
+        r1Row.CompleteBehaviours.Select(c => c.Name).Should().Equal("r1_stand_v1", "Walk");
+        var spiderRow = homeRows[1];
+        spiderRow.HasComplete.Should().BeFalse();
+        spiderRow.HasInProgress.Should().BeTrue();
+        spiderRow.CompleteBehaviours.Should().BeEmpty();
     }
 
-    [Fact]
-    public void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()
+    private static void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()
     {
         var run = Run("unitree_r1_a5_glute_bridge_20261209_235312", "b1", "Finished",
             new(2026, 12, 9, 23, 53, 12, TimeSpan.Zero), where: "Laptop");
@@ -101,8 +187,7 @@ public sealed class UniteHomeTreeTests
         UniteHomeTree.DisplayName(runWithoutDate, isNestedRun: true, TimeZoneInfo.Utc).Should().Be("Dec 9, 22:15 · Laptop");
     }
 
-    [Fact]
-    public void RunStatusResolve_MarksZeroPassFinishedRunsAsWarningNoPass()
+    private static void RunStatusResolve_MarksZeroPassFinishedRunsAsWarningNoPass()
     {
         var zeroPass = new Dictionary<string, bool> { ["nominal"] = false, ["push"] = false };
         var allPass = new Dictionary<string, bool> { ["nominal"] = true, ["push"] = true };
