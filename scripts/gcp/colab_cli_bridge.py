@@ -483,8 +483,9 @@ def supervise_run(meta_path: Path) -> int:
             lf.write(clean + "\n")
 
     try:
-        # 1. Provision optimal Colab GPU (prefer L4 for ~3.2x more brains per CU at ~1.7 CU/hr, fallback A100).
-        gpus = meta.get("gpu_order") or ["L4", "A100"]
+        # 1. Provision optimal Colab GPU (L4 -> A100 -> T4 fallback; fast fail per tier so 503 capacity moves on quickly).
+        gpus = meta.get("gpu_order") or ["L4", "A100", "T4"]
+        prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
         for gpu in gpus:
             log_line(f"[colab] Requesting {gpu} runtime ({session_name})...")
             status["last_line"] = f"Requesting Colab {gpu} GPU..."
@@ -494,7 +495,8 @@ def supervise_run(meta_path: Path) -> int:
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=50,
+                env=prov_env,
             )
             if prov.returncode == 0:
                 allocated_gpu = gpu
@@ -506,7 +508,7 @@ def supervise_run(meta_path: Path) -> int:
             log_line(f"[colab] {gpu} unavailable ({err}); trying next...")
 
         if not allocated_gpu:
-            raise RuntimeError("Could not allocate a Colab A100 or L4 GPU runtime.")
+            raise RuntimeError("Could not allocate a Colab L4, A100, or T4 GPU runtime.")
 
         # 2. Upload optional warm-start checkpoint & generated skill files.
         seed_local = meta.get("seed_local")
@@ -544,9 +546,12 @@ def supervise_run(meta_path: Path) -> int:
             remote_skill_spec = f"../skills/generated/{sp.name}"
 
         # 3. Write remote runner script and execute with live progress streaming.
+        req_envs = int(meta.get("num_envs") or 4096)
+        if allocated_gpu == "T4" and req_envs > 2048:
+            req_envs = 2048  # Stay comfortably inside T4's 15 GB VRAM.
         warp_flags = warp_flags_from_plan(
             meta.get("cpu_flags") or [],
-            num_envs=int(meta.get("num_envs") or 4096),
+            num_envs=req_envs,
             steps=int(meta.get("steps") or 24),
             warp_iters=int(meta.get("warp_iters") or 1200),
             remote_seed=remote_seed,
@@ -560,7 +565,7 @@ def supervise_run(meta_path: Path) -> int:
         _write_status(status_path, status)
 
         proc = subprocess.Popen(
-            [*base, "exec", "-s", session_name, "-f", str(runner_path)],
+            [*base, "exec", "-s", session_name, "--timeout", "0", "-f", str(runner_path)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -670,7 +675,7 @@ def launch_detached_run(
         "warp_iters": warp_iters,
         "num_envs": 4096,
         "steps": 24,
-        "gpu_order": gpu_order or ["L4", "A100"],
+        "gpu_order": gpu_order or ["L4", "A100", "T4"],
     }
     meta_path = run_dir / "colab_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -811,23 +816,29 @@ if steps == 0 and iters > 0:
 print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
 '''
     try:
-        for gpu in (gpu_order or ["A100", "L4"]):
-            r = subprocess.run([*base, "new", "-s", session_name, "--gpu", gpu], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
+        prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
+        for gpu in (gpu_order or ["L4", "A100", "T4"]):
+            r = subprocess.run(
+                [*base, "new", "-s", session_name, "--gpu", gpu],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=50, env=prov_env,
+            )
             if r.returncode == 0:
                 allocated = gpu
                 break
         if not allocated:
-            return {"status": "failed", "hardware": "Google Colab GPU", "note": "Could not allocate a Colab A100 or L4 runtime."}
+            return {"status": "failed", "hardware": "Google Colab GPU", "note": "Could not allocate a Colab L4, A100, or T4 runtime."}
+        if allocated == "T4":
+            probe_script = probe_script.replace("--num-envs 4096", "--num-envs 2048").replace("iters * 4096 * 24", "iters * 2048 * 24")
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
             tf.write(probe_script)
             tmp_script = Path(tf.name)
         try:
             ex = subprocess.run(
-                [*base, "exec", "-s", session_name, "-f", str(tmp_script)],
+                [*base, "exec", "-s", session_name, "--timeout", "0", "-f", str(tmp_script)],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
-                timeout=seconds + 360,
+                timeout=seconds + 420,
             )
         finally:
             tmp_script.unlink(missing_ok=True)
@@ -842,7 +853,8 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
                 if len(parts) == 3:
                     iters, steps, elapsed = int(parts[0]), int(parts[1]), float(parts[2])
         if steps <= 0:
-            return {"status": "failed", "hardware": hw, "note": "Colab Warp probe completed 0 steps."}
+            tail = " | ".join(l.strip() for l in out_text.splitlines() if l.strip())[-240:]
+            return {"status": "failed", "hardware": hw, "note": f"Colab Warp probe completed 0 steps. {tail}"}
         return {
             "status": "ok",
             "hardware": hw,
