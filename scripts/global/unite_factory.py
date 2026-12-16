@@ -507,7 +507,11 @@ def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str]
         try:
             cloud.pull(run_id)
         except Q.Failed as e:
-            state.event("error", f"could not pull {run_id}: {e}", None, run_id, False)
+            if "Did not find existing container at:" in str(e):
+                rec["skip"] = "missing GCS artifacts (legacy path)"
+                state.event("info", f"skipped {run_id}: GCS artifact folder missing", None, run_id, True)
+            else:
+                state.event("error", f"could not pull {run_id}: {e}", None, run_id, False)
             continue
         ev_path, pol_path = brain_dir / "eval.json", brain_dir / "policy.json"
         ev = json.loads(ev_path.read_text(encoding="utf-8")) if ev_path.is_file() else {}
@@ -872,7 +876,8 @@ def attempts_of(state: State, creature: str, skill: str) -> int:
             state.data["runs"].get(run_id, {}).get("plan", {})  # fmt: skip
         if t.get("creature") == creature and t.get("skill") == skill:
             n += 1
-    return n
+    offset = int((state.data.get("attempt_resets") or {}).get(behaviour_key(creature, skill), 0))
+    return max(0, n - offset)
 
 
 def priority_aliases(item: dict, every_skills: frozenset = frozenset()) -> list[str]:
@@ -1318,7 +1323,16 @@ def register_work(work: list, state: State, charter: dict) -> bool:
 
 
 def maybe_launch(
-    cloud: Cloud, state: State, charter: dict, work: list, behaviours: dict, budget: dict, site_up: bool = True
+    cloud: Cloud | None,
+    state: State,
+    charter: dict,
+    work: list,
+    behaviours: dict,
+    budget: dict,
+    site_up: bool = True,
+    *,
+    colab_busy: bool = False,
+    gcp_busy: bool = False,
 ) -> str | None:
     """Start the first queued item on the fastest available backend allowed by the charter and budget."""
     allowed_devices = [d for d in charter.get("devices", ["colab_gpu", "gpu", "cpu"]) if d in DEVICE_SPEED_ORDER]
@@ -1361,21 +1375,25 @@ def maybe_launch(
         plan["flags"] += ["--skill-spec", spec]
         plan["notes"].append(f"AI-generated skill ({spec})")
     # Choose the fastest available backend (Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU).
+    # Colab GPU and Google Cloud are independent lanes so 1 Colab GPU job can run in parallel with 1 GCP job.
     controls = owner_controls()
     gcp_gpu_enabled = bool(Q.load_jobs().get("defaults", {}).get("gpu_enabled", False))
-    colab_ok, colab_why, _ = COLAB.is_colab_ready()
-    if colab_ok and not COLAB.warp_supported_skill(item.get("skill")):
-        colab_ok = False
-        colab_why = f"skill '{item.get('skill')}' requires CPU backend"
-    cpu_busy = cloud.cpu_vm_busy() if cloud is not None else True
+    if colab_busy:
+        colab_ok, colab_why = False, "Colab GPU lane already busy"
+    else:
+        colab_ok, colab_why, _ = COLAB.is_colab_ready()
+        if colab_ok and not COLAB.warp_supported_skill(item.get("skill")):
+            colab_ok = False
+            colab_why = f"skill '{item.get('skill')}' requires CPU backend"
+    cpu_busy = True if gcp_busy else (cloud.cpu_vm_busy() if cloud is not None else True)
     device, why = pick_fastest_device(
         charter,
         budget,
         plan["hours"],
         laptop_gpu_ready=False,  # Local NVIDIA GPU launches use local trainer directly
         colab_ready=colab_ok,    # Headless Google Colab Pro+/Ultra GPU via google-colab-cli
-        gcp_gpu_ready=(cloud is not None and gcp_gpu_enabled),
-        gcp_cpu_ready=(cloud is not None and cpu_busy is False),
+        gcp_gpu_ready=(not gcp_busy and cloud is not None and gcp_gpu_enabled),
+        gcp_cpu_ready=(not gcp_busy and cloud is not None and cpu_busy is False),
         laptop_cpu_ready=False,
         allowed_override=controls.get("devices"),
     )
@@ -1535,9 +1553,16 @@ def _cycle(charter: dict) -> int:
         behaviours = site
         work = work_items(state, charter, behaviours, training)
     why_not = None
-    if not training and (cloud is not None or COLAB.detect_auth_mode() is not None):
+    colab_busy = any(t.get("device") == "colab_gpu" for t in training)
+    gcp_busy = any(t.get("device") != "colab_gpu" for t in training)
+    can_launch_colab = (not colab_busy) and (COLAB.detect_auth_mode() is not None)
+    can_launch_gcp = (not gcp_busy) and (cloud is not None) and (not error)
+    if can_launch_colab or can_launch_gcp:
         try:
-            why_not = maybe_launch(cloud, state, charter, work, behaviours, budget, site_up=site is not None)
+            why_not = maybe_launch(
+                cloud, state, charter, work, behaviours, budget, site_up=site is not None,
+                colab_busy=colab_busy, gcp_busy=gcp_busy,
+            )
         except Q.Failed as e:
             why_not = f"launch failed: {e}"
             state.event("error", f"could not start training: {e}")
@@ -1549,9 +1574,13 @@ def _cycle(charter: dict) -> int:
     paused = owner_controls()["paused"]
     mode = ("off" if not charter.get("enabled", True) else "training" if training else
             "over_budget" if over else "paused" if paused or not charter.get("launching") else "idle")  # fmt: skip
+    has_colab_now = any(t.get("device") == "colab_gpu" for t in training)
+    has_gcp_now = any(t.get("device") != "colab_gpu" for t in training)
     where = (
-        "Google Colab GPU"
-        if training and all(t.get("device") == "colab_gpu" for t in training)
+        "Google Colab GPU + Google Cloud"
+        if (has_colab_now and has_gcp_now)
+        else "Google Colab GPU"
+        if has_colab_now
         else "Google Cloud"
     )
     note = (f"{len(training)} run(s) on {where}" + (" (paused: nothing new starts)" if paused else "") if training
