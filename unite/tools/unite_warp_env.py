@@ -169,6 +169,13 @@ class WarpEnvPool:
         self.posture_on = self.posture != P.STANDING
         self.app_id = E.app_scene_of(skill)  # (R53) the app's objects and extra inputs, as RealEarthEnv
         self.m, self.c = E._build_eval_model(creature, posture=self.posture, app=self.app_id)
+        self.terrain_cell_m = TR.warp_safe_cell_m(self.m)
+        if self.terrain_cell_m > TR.CELL_M + 1e-6:
+            # Wide human geoms (e.g. Kim/Grandma capsules) overlap >50 cells on the 4 cm hfield and overflow
+            # MuJoCo Warp's per-geom-pair 50-prism buffer (OverflowType.HFIELD). Re-build with max-pooled grid.
+            self.m, self.c = E._build_eval_model(
+                creature, posture=self.posture, app=self.app_id, terrain_cell_m=self.terrain_cell_m
+            )
         m, c = self.m, self.c
         self.app = A.AppScene(m, A.load(self.app_id)) if self.app_id else None
         if m.nq < 7 or m.nv < 6 or int(m.jnt_type[0]) != int(mujoco.mjtJoint.mjJNT_FREE):
@@ -345,7 +352,7 @@ class WarpEnvPool:
                 "torch": v["torch"], "gpu": torch.cuda.get_device_name(self.dev), "worlds": self.N,
                 "nconmax_per_world": self.nconmax, "njmax_per_world": self.njmax,
                 "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU",
-                "terrain": "rocky heightfield on a mocap body, per-world mocap_pos (as RealEarthEnv and the eval)"}
+                "terrain": f"rocky heightfield ({self.terrain_cell_m:.2f} m cell) on a mocap body, per-world mocap_pos"}
 
     def overflow(self) -> dict:
         """Contact/constraint use vs the buffers (MuJoCo Warp drops what does not fit)."""

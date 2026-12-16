@@ -103,6 +103,20 @@ public sealed class BenchmarkResultDto
     public string? Note { get; set; }
 }
 
+/// <summary>Live Google Colab Pro+/Ultra compute-unit balance and burn rate queried via <c>google-colab-cli</c>.</summary>
+public sealed class ColabUsageDto
+{
+    public bool Installed { get; set; }
+    public bool Authenticated { get; set; }
+    public string? AuthMode { get; set; }
+    public double? BalanceCu { get; set; }
+    public double? RateCuPerHr { get; set; }
+    public int? ActiveAssignments { get; set; }
+    public DateTimeOffset? ProbedAt { get; set; }
+    public string? LoginCommand { get; set; }
+    public string? Error { get; set; }
+}
+
 /// <summary>Response for <c>GET /api/global/benchmarks</c> and <c>POST /api/global/benchmarks/run</c>.</summary>
 public sealed class BenchmarkSuiteDto
 {
@@ -110,6 +124,7 @@ public sealed class BenchmarkSuiteDto
     public bool Running { get; set; }
     public string? ActiveSummary { get; set; }
     public DateTimeOffset? ProbedAt { get; set; }
+    public ColabUsageDto? ColabUsage { get; set; }
     public List<ComputeBackendStatusDto> Backends { get; set; } = [];
     public List<BenchmarkResultDto> History { get; set; } = [];
 }

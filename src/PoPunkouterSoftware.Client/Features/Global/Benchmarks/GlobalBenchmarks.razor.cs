@@ -417,6 +417,22 @@ public partial class GlobalBenchmarks
 
     private static string Usd(double value) => value.ToString("C2", Us);
     private static string FormatCost(double? usd) => usd is { } v ? v.ToString("C2", Us) : "—";
+
+    private static string FormatCostWithCu(BenchmarkResultDto r)
+    {
+        var baseCost = FormatCost(r.ProjectedFullCostUsd);
+        if (!string.Equals(r.MethodId, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+            || r.ProjectedFullMinutes is not > 0)
+            return baseCost;
+        var hw = r.Hardware ?? "";
+        var cuPerHour = hw.Contains("H100", StringComparison.OrdinalIgnoreCase) ? 13.5
+            : hw.Contains("L4", StringComparison.OrdinalIgnoreCase) ? 1.7
+            : hw.Contains("T4", StringComparison.OrdinalIgnoreCase) ? 1.2
+            : 9.7;
+        // Include ~2.5 min one-time JIT/setup overhead when estimating a single-run Colab CU burn.
+        var estCu = Math.Max(0.1, ((r.ProjectedFullMinutes.Value + 2.5) / 60.0) * cuPerHour);
+        return $"{baseCost} (~{estCu:0.0} CU)";
+    }
     private static string FormatSps(double sps) => sps >= 10_000 ? $"{sps / 1000.0:0.0}k steps/s" : $"{sps:N0} steps/s";
 
     private static string FormatDuration(double? minutes) => minutes switch
@@ -442,6 +458,25 @@ public partial class GlobalBenchmarks
         "failed" => StatusTone.Bad,
         _ => StatusTone.Muted,
     };
+
+    private static StatusTone ColabBalanceTone(double balanceCu) =>
+        balanceCu >= 100 ? StatusTone.Good : balanceCu >= 10 ? StatusTone.Warn : StatusTone.Bad;
+
+    private async Task CopyColabLoginAsync(string? command)
+    {
+        var cmd = string.IsNullOrWhiteSpace(command)
+            ? "gcloud auth application-default login --scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory"
+            : command;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", cmd);
+            Notifications.Notify(NotificationSeverity.Success, "Colab login command copied", "Run it once in PowerShell to unlock headless Colab GPU probes and live CU balance.", 7000);
+        }
+        catch (Exception)
+        {
+            Notifications.Notify(NotificationSeverity.Info, "Run once in PowerShell", cmd, 9000);
+        }
+    }
 
     public void Dispose()
     {

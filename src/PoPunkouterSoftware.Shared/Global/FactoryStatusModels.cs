@@ -30,6 +30,9 @@ public sealed class FactoryStatusDto
 
     /// <summary>Live compute backends ordered fastest-first (Laptop NVIDIA GPU, Colab GPU, GCP GPU, GCP CPU, Laptop CPU).</summary>
     public List<ComputeBackendStatusDto> ComputeBackends { get; set; } = [];
+
+    /// <summary>Live Google Colab Pro+/Ultra compute-unit balance and burn rate (when running locally with google-colab-cli).</summary>
+    public ColabUsageDto? ColabUsage { get; set; }
 }
 
 /// <summary>Something only the owner can provide. <see cref="Kind"/> is asset | decision | hardware | access; <see cref="Status"/> is open | done | dismissed.</summary>

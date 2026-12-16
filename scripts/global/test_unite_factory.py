@@ -343,5 +343,67 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertIn("upright=2.5", grs)
 
 
+class ColabCliBridgeTests(unittest.TestCase):
+    def test_parse_usage_output_and_warp_flags(self):
+        parsed = F.COLAB.parse_usage_output(
+            "Current balance: 1241.55 compute units\nUsage rate: 9.70/hr\nActive assignments: 1\n"
+        )
+        self.assertEqual(parsed, {"balance_cu": 1241.55, "rate_cu_per_hr": 9.7, "active_assignments": 1})
+        self.assertIsNone(F.COLAB.parse_usage_output("not signed in"))
+
+        cpu_flags = [
+            "--creature", "kim", "--skill", "stand", "--app", "UNITE", "--cpu", "--workers", "8",
+            "--torch-threads", "2", "--steps", "64", "--num-envs", "128", "--iters", "2000",
+            "--curriculum", "full", "--resume-from", "../factory_seeds/kim__stand/latest.pt", "--reset-optimizer",
+        ]
+        wf = F.COLAB.warp_flags_from_plan(cpu_flags, warp_iters=1200, remote_seed="/content/seed_latest.pt")
+        self.assertNotIn("--cpu", wf)
+        self.assertNotIn("--workers", wf)
+        self.assertIn("--backend", wf)
+        self.assertEqual(wf[wf.index("--backend") + 1], "warp")
+        self.assertEqual(wf[wf.index("--num-envs") + 1], "4096")
+        self.assertEqual(wf[wf.index("--iters") + 1], "1200")
+        self.assertEqual(wf[wf.index("--resume-from") + 1], "/content/seed_latest.pt")
+        self.assertIn("--reset-optimizer", wf)
+        self.assertTrue(F.COLAB.warp_supported_skill("stand"))
+        self.assertTrue(F.COLAB.warp_supported_skill("dribble"))
+        self.assertFalse(F.COLAB.warp_supported_skill("hold_centre"))
+
+    def test_judge_finished_colab_promotes_and_updates_seed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            st = F.State(root / "state")
+            charter = F.load_charter()
+            runs_root = root / "cloud_runs"
+            rid = "factory_colab_kim_stand_20261216_150000"
+            run_dir = runs_root / rid
+            brain_dir = run_dir / "kim_stand"
+            brain_dir.mkdir(parents=True)
+            (brain_dir / "eval.json").write_text(json.dumps({"flat": {"pass": True}, "slope": {"pass": True}}), encoding="utf-8")
+            (brain_dir / "policy.json").write_text(json.dumps({"ready": True}), encoding="utf-8")
+            (brain_dir / "latest.pt").write_bytes(b"ckpt")
+            (run_dir / "SUMMARY.txt").write_text("exit code : 0\nseconds : 600\nended : 2026-12-16T15:10:00Z\n", encoding="utf-8")
+            (run_dir / "colab_status.json").write_text(
+                json.dumps({
+                    "run_id": rid, "slug": "kim_stand", "creature": "kim", "skill": "stand",
+                    "behaviour": "kim_stand", "status": "finished", "exit_code": 0,
+                    "started_at": "2026-12-16T15:00:00Z", "ended_at": "2026-12-16T15:10:00Z",
+                }),
+                encoding="utf-8",
+            )
+            orig_seeds = F.SEEDS
+            try:
+                F.SEEDS = root / "seeds"
+                F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-16T00:00:00Z"), runs_root=runs_root)
+            finally:
+                F.SEEDS = orig_seeds
+            res = st.data["runs"][rid]["result"]
+            self.assertEqual(res["verdict"], "promote")
+            self.assertEqual((res["corners_passed"], res["corners_total"]), (2, 2))
+            self.assertTrue((root / "seeds" / "kim__stand" / "latest.pt").is_file())
+            bud = F.spend(st, charter, [], now=F.parse_iso("2026-12-16T15:15:00Z"))
+            self.assertEqual(bud["day_usd"], 0.0, "Colab GPU runs never bill GCP dollars")
+
+
 if __name__ == "__main__":
     unittest.main()

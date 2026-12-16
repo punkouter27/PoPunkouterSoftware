@@ -54,6 +54,7 @@ REQUEST_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_RECENT, MAX_RESULTS = 50, 20
 
 sys.path.insert(0, str(HERE.parent / "gcp"))
+import colab_cli_bridge as COLAB  # noqa: E402  (headless Google Colab Pro+/Ultra GPU CLI bridge)
 import gcp_queue as Q  # noqa: E402  (gcloud helpers and the bucket/VM settings)
 import site_runs  # noqa: E402  (the local site's API)
 
@@ -554,6 +555,142 @@ def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str]
         state.data["pending_adopt"] = True
 
 
+def watch_colab_training(
+    state: State, charter: dict, behaviours: dict, runs_root: Path = CLOUD_RUNS
+) -> list:
+    """Watch active headless Google Colab GPU runs tracked via `unite/cloud_runs/*/colab_status.json`."""
+    training: list[dict] = []
+    if not runs_root.is_dir():
+        return training
+    max_attempts = int(charter.get("max_attempts", 3))
+    for status_path in sorted(runs_root.glob("*/colab_status.json")):
+        try:
+            st = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if st.get("status") != "running":
+            continue
+        run_id = st.get("run_id") or status_path.parent.name
+        creature = st.get("creature")
+        skill = st.get("skill")
+        beh_id = st.get("behaviour") or behaviours.get(behaviour_key(creature, skill), {}).get("id")
+        started = parse_iso(st.get("started_at")) or run_started(run_id) or now_utc()
+        elapsed_s = max(0, int((now_utc() - started).total_seconds()))
+        pid = st.get("pid")
+        # If the local supervisor exited without marking finished (e.g., PC reboot), expire cleanly.
+        if not COLAB._pid_alive(pid) and elapsed_s > 60:
+            st.update({"status": "finished", "exit_code": 1, "ended_at": iso(now_utc()), "last_line": "Supervisor process exited unexpectedly"})
+            try:
+                status_path.write_text(json.dumps(st, indent=2), encoding="utf-8")
+            except OSError:
+                pass
+            rec = state.data["runs"].setdefault(run_id, {})
+            if "result" not in rec:
+                tries = attempts_of(state, creature or "", skill or "")
+                verdict = verdict_of(None, None, False, False, tries, max_attempts)
+                rec["device"] = "colab_gpu"
+                rec["result"] = {
+                    "run_id": run_id, "behaviour": beh_id, "skill": skill or run_id, "finished_at": iso(now_utc()),
+                    "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
+                    "rehearsal": {}, "verdict": verdict, "summary": "Colab supervisor exited unexpectedly",
+                }
+                state.event("rejected", f"{skill or run_id}: Colab supervisor exited unexpectedly", beh_id, run_id, False)
+            continue
+        training.append({
+            "run_id": run_id, "behaviour": beh_id, "skill": skill, "creature": creature,
+            "owner": "factory" if run_id in state.data.get("launched", []) else "manual",
+            "device": "colab_gpu", "started_at": iso(started), "elapsed_s": elapsed_s,
+            "hours_budget": 1.0, "iter": st.get("iter"), "iters": st.get("iters"),
+            "last_line": st.get("last_line") or f"Training on {st.get('gpu') or 'Google Colab GPU'}",
+        })
+    return training
+
+
+def judge_finished_colab(
+    state: State, charter: dict, behaviours: dict, baseline: dt.datetime, runs_root: Path = CLOUD_RUNS
+) -> None:
+    """Evaluate newly finished headless Google Colab GPU runs identically to GCP runs."""
+    if not runs_root.is_dir():
+        return
+    max_attempts = int(charter.get("max_attempts", 3))
+    for status_path in sorted(runs_root.glob("*/colab_status.json")):
+        try:
+            st = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if st.get("status") != "finished":
+            continue
+        run_id = st.get("run_id") or status_path.parent.name
+        rec = state.data["runs"].setdefault(run_id, {})
+        rec["device"] = "colab_gpu"
+        summary_path = status_path.parent / "SUMMARY.txt"
+        if "summary" not in rec and summary_path.is_file():
+            rec["summary"] = parse_summary(summary_path.read_text(encoding="utf-8", errors="replace"))
+        if "result" in rec or rec.get("skip"):
+            continue
+        started = parse_iso(st.get("started_at")) or run_started(run_id)
+        if not started or started < baseline:
+            rec["skip"] = "before the factory started"
+            continue
+        creature = st.get("creature") or ""
+        skill = st.get("skill") or ""
+        slug = st.get("slug") or f"{creature}_{skill}"
+        if not skill:
+            rec["skip"] = "not one UNITE trainer run"
+            continue
+        brain_dir = status_path.parent / slug
+        ev_path, pol_path = brain_dir / "eval.json", brain_dir / "policy.json"
+        ev = json.loads(ev_path.read_text(encoding="utf-8")) if ev_path.is_file() else {}
+        pol = json.loads(pol_path.read_text(encoding="utf-8")) if pol_path.is_file() else {}
+        passed = sum(1 for c in ev.values() if isinstance(c, dict) and c.get("pass"))
+        failing = [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")]
+        beh = st.get("behaviour") or behaviours.get(behaviour_key(creature, skill), {}).get("id")
+        ended = parse_iso(st.get("ended_at")) or parse_iso((rec.get("summary") or {}).get("ended"))
+        tries = attempts_of(state, creature, skill)
+        exit_code = st.get("exit_code")
+        if exit_code not in (None, 0, "0") or not pol:
+            verdict = verdict_of(None, None, False, False, tries, max_attempts)
+            rec["result"] = {
+                "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
+                "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
+                "rehearsal": {}, "verdict": verdict,
+                "summary": f"Colab GPU run failed (exit {exit_code})",
+            }
+            state.event("rejected", f"{skill}: Colab GPU training run failed (exit {exit_code})", beh, run_id, False)
+            state.data["pending_adopt"] = True
+            continue
+        state.event(
+            "finished", f"{skill}: {passed}/{len(ev)} cloud test conditions passed (Colab GPU)", beh, run_id, passed == len(ev)
+        )
+        r1 = creature == charter["creature"]
+        verdict = accept_brain(charter, brain_dir) if r1 else None
+        accepted = bool(verdict and verdict.get("accepted")) if r1 else bool(pol.get("ready"))
+        if (brain_dir / "latest.pt").is_file():
+            seed = SEEDS / f"{creature}__{skill}"
+            if should_update_seed(state, creature, skill, accepted, passed, seed / "latest.pt"):
+                seed.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(brain_dir / "latest.pt", seed / "latest.pt")
+        chips = rehearsal_chips(verdict)
+        stage_fails = [s for s, v in chips.items() if v != "pass"]
+        summary = (
+            f"{passed}/{len(ev)} conditions" + (f"; failing {', '.join(failing)}" if failing else "")
+            + ("; robot rehearsal passed" if chips and not stage_fails else
+               f"; robot rehearsal failed at {', '.join(stage_fails)}" if stage_fails else
+               "; not rehearsed" if r1 and (not verdict or verdict.get("error")) else "")
+        )
+        final_verdict = verdict_of(passed, len(ev), pol.get("ready"), accepted, tries, max_attempts)
+        rel_brain = str(brain_dir.relative_to(REPO)).replace("\\", "/") if REPO in brain_dir.parents else str(brain_dir)
+        rec["result"] = {
+            "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
+            "corners_passed": passed, "corners_total": len(ev), "failing": failing, "accepted": accepted,
+            "rehearsal": chips, "verdict": final_verdict, "summary": summary, "brain_dir": rel_brain,
+        }
+        kind = "accepted" if final_verdict == "promote" else "rejected"
+        said = "ready for your review (mark it Complete on the site)" if kind == "accepted" else summary
+        state.event(kind, f"{skill}: {said}", beh, run_id, kind == "accepted")
+        state.data["pending_adopt"] = True
+
+
 def spend(state: State, charter: dict, training: list, now: dt.datetime | None = None) -> dict:
     b = charter["budget"]
     now_local = (now or now_utc()).astimezone()
@@ -566,7 +703,8 @@ def spend(state: State, charter: dict, training: list, now: dt.datetime | None =
         if not started or not secs:
             continue
         job_id = (rec.get("env") or {}).get("JOB_ID") or run_id
-        cost = run_cost(secs, "gpu" if "gpu" in job_id else "cpu", b)
+        dev = rec.get("device") or ("colab_gpu" if "colab" in job_id else "gpu" if "gpu" in job_id else "cpu")
+        cost = run_cost(secs, dev, b)
         if started.date() == today:
             day_usd += cost
         if started.strftime("%Y-%m") == month:
@@ -1225,20 +1363,56 @@ def maybe_launch(
     # Choose the fastest available backend (Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU).
     controls = owner_controls()
     gcp_gpu_enabled = bool(Q.load_jobs().get("defaults", {}).get("gpu_enabled", False))
-    cpu_busy = cloud.cpu_vm_busy()
+    colab_ok, colab_why, _ = COLAB.is_colab_ready()
+    if colab_ok and not COLAB.warp_supported_skill(item.get("skill")):
+        colab_ok = False
+        colab_why = f"skill '{item.get('skill')}' requires CPU backend"
+    cpu_busy = cloud.cpu_vm_busy() if cloud is not None else True
     device, why = pick_fastest_device(
         charter,
         budget,
         plan["hours"],
-        laptop_gpu_ready=False,  # Local NVIDIA GPU launches use local trainer directly; cloud queue dispatches GCP runs
-        colab_ready=False,       # Colab GPU runs launch via colab-mcp / colab_train_launcher.py
-        gcp_gpu_ready=gcp_gpu_enabled,
-        gcp_cpu_ready=(cpu_busy is False),
+        laptop_gpu_ready=False,  # Local NVIDIA GPU launches use local trainer directly
+        colab_ready=colab_ok,    # Headless Google Colab Pro+/Ultra GPU via google-colab-cli
+        gcp_gpu_ready=(cloud is not None and gcp_gpu_enabled),
+        gcp_cpu_ready=(cloud is not None and cpu_busy is False),
         laptop_cpu_ready=False,
         allowed_override=controls.get("devices"),
     )
     if device is None:
         return why
+    if device == "colab_gpu":
+        slug = re.sub(r"[^a-z0-9_]", "_", f"{plan['creature']}_{plan['skill']}")[:48]
+        run_id = f"factory_colab_{slug}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        n_failed = sum(1 for r in past_results(state, plan["creature"], plan["skill"]) if r.get("verdict") != "promote")
+        warp_iters = 1500 if n_failed else 1200
+        skill_spec_local = None
+        if "--skill-spec" in plan["flags"]:
+            idx = plan["flags"].index("--skill-spec")
+            if idx + 1 < len(plan["flags"]):
+                cand = (REPO / "unite" / "tools" / plan["flags"][idx + 1]).resolve()
+                if cand.is_file():
+                    skill_spec_local = cand
+        COLAB.launch_detached_run(
+            run_id=run_id,
+            slug=slug,
+            creature=plan["creature"],
+            skill=plan["skill"],
+            behaviour=item.get("behaviour"),
+            title=item.get("title") or f"{plan['creature']}: {plan['skill']}",
+            cpu_flags=plan["flags"],
+            seed_local=plan.get("seed"),
+            skill_spec_local=skill_spec_local,
+            warp_iters=warp_iters,
+        )
+        state.data["launched"].append(run_id)
+        rec = state.data["runs"].setdefault(run_id, {})
+        rec["device"] = "colab_gpu"
+        rec["plan"] = {k: plan[k] for k in ("creature", "skill", "notes", "hours")}
+        how = f" ({'; '.join(plan['notes'])})" if plan["notes"] else ""
+        state.event("launched", f"started training '{item['title']}' on {why} ({colab_why}){how}", item.get("behaviour"), run_id)
+        state.save()
+        return None
     job = job_for(item, plan, charter)
     if device == "gpu":
         job = {**job, "device": "gpu"}
@@ -1341,6 +1515,10 @@ def _cycle(charter: dict) -> int:
         except Q.Failed as e:
             error = str(e)
             state.event("error", f"the cloud could not be read: {e}")
+        # Watch & evaluate headless Google Colab GPU runs alongside GCP runs.
+        colab_training = watch_colab_training(state, charter, behaviours)
+        judge_finished_colab(state, charter, behaviours, baseline)
+        training = training + colab_training
     if site is not None and state.data.get("pending_adopt"):
         if site_runs.post("/api/global/training/adopt", {}, timeout=300.0) is not None:
             state.data["pending_adopt"] = False
@@ -1357,20 +1535,26 @@ def _cycle(charter: dict) -> int:
         behaviours = site
         work = work_items(state, charter, behaviours, training)
     why_not = None
-    if cloud is not None and not training and not error:
+    if not training and (cloud is not None or COLAB.detect_auth_mode() is not None):
         try:
             why_not = maybe_launch(cloud, state, charter, work, behaviours, budget, site_up=site is not None)
         except Q.Failed as e:
             why_not = f"launch failed: {e}"
             state.event("error", f"could not start training: {e}")
         if why_not is None:  # something started: show it this cycle
-            training = watch_training(cloud, state, charter, cloud.run_ids(), finished, behaviours)
+            gcp_now = watch_training(cloud, state, charter, cloud.run_ids(), finished, behaviours) if (cloud is not None and not error) else []
+            training = gcp_now + watch_colab_training(state, charter, behaviours)
             work = work_items(state, charter, behaviours, training)
     over = budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]
     paused = owner_controls()["paused"]
     mode = ("off" if not charter.get("enabled", True) else "training" if training else
             "over_budget" if over else "paused" if paused or not charter.get("launching") else "idle")  # fmt: skip
-    note = (f"{len(training)} run(s) on Google Cloud" + (" (paused: nothing new starts)" if paused else "") if training
+    where = (
+        "Google Colab GPU"
+        if training and all(t.get("device") == "colab_gpu" for t in training)
+        else "Google Cloud"
+    )
+    note = (f"{len(training)} run(s) on {where}" + (" (paused: nothing new starts)" if paused else "") if training
             else "Paused on the website: nothing new starts until you press Resume" if paused else
             "Watching only: it starts training once you approve the charter (scripts/global/unite_factory.json)"
             if not charter.get("launching") else f"Not training: {why_not or 'nothing queued'}")  # fmt: skip

@@ -20,6 +20,7 @@ internal static class GlobalFactoryEndpoints
                 {
                     var status = FactoryStatusReader.ReadFile(root);
                     status.ComputeBackends = benchmarks.GetComputeBackends();
+                    status.ColabUsage = benchmarks.GetColabUsage();
                     if (status.HasRun && cloud.IsEnabled)
                         _ = cloud.PublishIfChangedAsync(root, CancellationToken.None);
                     return Results.Ok(status);
@@ -27,6 +28,7 @@ internal static class GlobalFactoryEndpoints
 
                 var remote = await cloud.ReadAsync(ct) ?? FactoryStatusReader.ReadFile(null);
                 remote.ComputeBackends = benchmarks.GetComputeBackends();
+                remote.ColabUsage = benchmarks.GetColabUsage();
                 return Results.Ok(remote);
             })
             .WithTags("Global")
@@ -58,6 +60,7 @@ internal static class GlobalFactoryEndpoints
                 FactoryControls.SetPaused(root, body?.Paused ?? false, clock.GetUtcNow());
                 var status = FactoryStatusReader.ReadFile(root);
                 status.ComputeBackends = benchmarks.GetComputeBackends();
+                status.ColabUsage = benchmarks.GetColabUsage();
                 return Results.Ok(status);
             })
             .WithTags("Global")
@@ -77,6 +80,7 @@ internal static class GlobalFactoryEndpoints
                 FactoryControls.SetDevices(root, cleaned, clock.GetUtcNow());
                 var status = FactoryStatusReader.ReadFile(root);
                 status.ComputeBackends = benchmarks.GetComputeBackends();
+                status.ColabUsage = benchmarks.GetColabUsage();
                 return Results.Ok(status);
             })
             .WithTags("Global")

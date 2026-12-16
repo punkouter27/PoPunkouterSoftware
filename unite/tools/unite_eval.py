@@ -211,7 +211,8 @@ def app_scene_of(skill: str | None) -> str | None:
     return None
 
 
-def _build_eval_model(creature: str, terrain: bool = True, posture: str | None = None, app: str | None = None):
+def _build_eval_model(creature: str, terrain: bool = True, posture: str | None = None, app: str | None = None,
+                      terrain_cell_m: float | None = None):
     """scene.xml + the contract's physics options (R15), plus the rocky terrain (unite_terrain.py), parked under the
     floor until an episode's roughness raises it. terrain=False is the bare scene (the terrain selftest's reference).
     posture (R49): 'gantry' adds the gantry anchor + weld (unite_posture.add_to_spec); None, 'standing'
@@ -225,7 +226,8 @@ def _build_eval_model(creature: str, terrain: bool = True, posture: str | None =
     if terrain or app:
         spec = mujoco.MjSpec.from_file(str(scene_xml))
         if terrain:
-            TR.add_to_spec(spec, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]))
+            TR.add_to_spec(spec, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]),
+                           cell_m=TR.CELL_M if terrain_cell_m is None else float(terrain_cell_m))
         if posture not in (None, "standing", "supine"):
             import unite_posture as P  # noqa: PLC0415 - unite_posture imports this module
 

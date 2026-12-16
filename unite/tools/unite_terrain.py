@@ -57,8 +57,50 @@ RGBA = (0.46, 0.43, 0.39, 1.0)
 GROUP = 3               # hidden by default (641k cells are heavy to draw); show geom group 3 to see it
 
 
-def n_cells() -> int:
-    return int(round(2.0 * HALF_SIZE_M / CELL_M)) + 1
+def n_cells(cell_m: float = CELL_M) -> int:
+    return int(round(2.0 * HALF_SIZE_M / float(cell_m))) + 1
+
+
+def warp_safe_cell_m(m, max_prisms: int = 44) -> float:
+    """Smallest heightfield cell size (>= CELL_M) whose worst-case AABB overlap for any colliding creature geom
+    stays below MuJoCo Warp's fixed 50-prism per-geom-pair hfield collision buffer (OverflowType.HFIELD).
+    Small-geom creatures like Unitree R1 stay at CELL_M (0.04 m, bit-identical); wider human capsules (e.g. Kim)
+    automatically coarsen the Warp hfield grid while preserving peak rock heights via max-pooling."""
+    import mujoco
+
+    max_diam = 0.0
+    for gid in range(int(m.ngeom)):
+        if int(m.geom_bodyid[gid]) <= 0:
+            continue
+        if int(m.geom_contype[gid]) == 0 and int(m.geom_conaffinity[gid]) == 0:
+            continue
+        if int(m.geom_type[gid]) == int(mujoco.mjtGeom.mjGEOM_HFIELD):
+            continue
+        max_diam = max(max_diam, 2.0 * float(m.geom_rbound[gid]))
+    if max_diam <= 0.0:
+        return CELL_M
+    # A geom of diameter D covers up to (ceil(D / cell_m) + 1) cells per axis, 2 triangles (prisms) per cell.
+    max_cells_per_axis = max(2, int(math.floor(math.sqrt(max_prisms / 2.0))) - 1)
+    if math.ceil(max_diam / CELL_M) <= max_cells_per_axis:
+        return CELL_M
+    needed = max_diam / float(max_cells_per_axis)
+    return max(CELL_M, round(math.ceil(needed * 100.0) / 100.0, 2))
+
+
+def downsample_max(hm: np.ndarray, target_n: int) -> np.ndarray:
+    """Max-pool heightmap (n, n) -> (target_n, target_n) so peak rock heights survive coarsening."""
+    if hm.shape == (target_n, target_n):
+        return hm
+    n = hm.shape[0]
+    edges = np.linspace(0, n, target_n + 1, dtype=np.int64)
+    out = np.empty((target_n, target_n), dtype=np.float32)
+    for r in range(target_n):
+        r0, r1 = int(edges[r]), max(int(edges[r]) + 1, int(edges[r + 1]))
+        strip = hm[r0:r1].max(axis=0)
+        for c in range(target_n):
+            c0, c1 = int(edges[c]), max(int(edges[c]) + 1, int(edges[c + 1]))
+            out[r, c] = float(strip[c0:c1].max())
+    return out
 
 
 def _smooth_noise(rng: np.random.Generator, n: int, wavelength_m: float) -> np.ndarray:
@@ -112,7 +154,7 @@ def heightmap(seed: int = SEED) -> np.ndarray:
     return field.astype(np.float32)
 
 
-def add_to_spec(spec, max_rough_m: float) -> None:
+def add_to_spec(spec, max_rough_m: float, cell_m: float = CELL_M) -> None:
     """Add the terrain (hfield + mocap body + geom, parked) to an MjSpec whose worldbody has a `floor` geom. The body
     goes last, so every existing body and geom keeps its id (body 1 stays the creature's root)."""
     import mujoco
@@ -120,7 +162,7 @@ def add_to_spec(spec, max_rough_m: float) -> None:
     floor = spec.geom("floor")
     if floor is None:
         raise SystemExit("unite_terrain: the scene has no geom named 'floor' (INDEX.md: the host supplies one)")
-    n = n_cells()
+    n = n_cells(cell_m)
     spec.add_hfield(name=NAME, size=[HALF_SIZE_M, HALF_SIZE_M, float(max_rough_m), BASE_M], nrow=n, ncol=n,
                     userdata=[0.0] * (n * n))  # filled in fill() after compile (MjSpec needs data or a file)
     body = spec.worldbody.add_body(name=NAME, mocap=True, pos=[0.0, 0.0, OFF_Z_M])
@@ -134,12 +176,16 @@ def add_to_spec(spec, max_rough_m: float) -> None:
 
 
 def fill(m) -> None:
-    """Write the field into a compiled model's hfield data."""
+    """Write the field into a compiled model's hfield data (max-pooled automatically when nrow < default)."""
     import mujoco
 
     hid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_HFIELD, NAME)
-    adr, n = int(m.hfield_adr[hid]), int(m.hfield_nrow[hid]) * int(m.hfield_ncol[hid])
-    m.hfield_data[adr:adr + n] = heightmap().ravel()
+    nrow, ncol = int(m.hfield_nrow[hid]), int(m.hfield_ncol[hid])
+    adr, n = int(m.hfield_adr[hid]), nrow * ncol
+    hm = heightmap()
+    if nrow != hm.shape[0] or ncol != hm.shape[1]:
+        hm = downsample_max(hm, nrow)
+    m.hfield_data[adr:adr + n] = hm.ravel()
 
 
 def mocap_id(m) -> int:

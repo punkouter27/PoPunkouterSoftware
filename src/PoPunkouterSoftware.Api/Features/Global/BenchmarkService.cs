@@ -24,8 +24,28 @@ public sealed class BenchmarkService(
     private readonly object _gate = new();
     private DateTimeOffset? _lastProbeAt;
     private List<ComputeBackendStatusDto>? _cachedBackends;
+    private DateTimeOffset? _lastColabProbeAt;
+    private ColabUsageDto? _cachedColabUsage;
     private bool _running;
     private string? _activeSummary;
+
+    /// <summary>Live Google Colab Pro+/Ultra compute-unit balance and burn rate from <c>scripts/gcp/colab_cli_bridge.py usage --json</c>.</summary>
+    public ColabUsageDto GetColabUsage(bool forceRefresh = false)
+    {
+        lock (_gate)
+        {
+            if (!forceRefresh && _cachedColabUsage is not null && _lastColabProbeAt is { } at && clock.GetUtcNow() - at < TimeSpan.FromSeconds(60))
+                return CloneColab(_cachedColabUsage);
+        }
+
+        var fresh = ProbeColabUsage();
+        lock (_gate)
+        {
+            _cachedColabUsage = CloneColab(fresh);
+            _lastColabProbeAt = clock.GetUtcNow();
+        }
+        return fresh;
+    }
 
     /// <summary>Live compute backends ordered fastest-first, overlaid with the owner's Dark Software Factory switches.</summary>
     public List<ComputeBackendStatusDto> GetComputeBackends(bool forceRefresh = false)
@@ -39,7 +59,7 @@ public sealed class BenchmarkService(
             }
             else
             {
-                raw = ProbeRawBackends();
+                raw = ProbeRawBackends(forceRefresh);
                 _cachedBackends = Clone(raw);
                 _lastProbeAt = clock.GetUtcNow();
             }
@@ -75,6 +95,7 @@ public sealed class BenchmarkService(
     public BenchmarkSuiteDto GetSuite(bool forceProbe = false)
     {
         var backends = GetComputeBackends(forceProbe);
+        var colabUsage = GetColabUsage(forceProbe);
         bool running;
         string? summary;
         DateTimeOffset? probedAt;
@@ -91,6 +112,7 @@ public sealed class BenchmarkService(
             Running = running,
             ActiveSummary = summary,
             ProbedAt = probedAt,
+            ColabUsage = colabUsage,
             Backends = backends,
             History = ReadHistory(),
         };
@@ -297,16 +319,24 @@ public sealed class BenchmarkService(
         }
     }
 
-    private List<ComputeBackendStatusDto> ProbeRawBackends()
+    private List<ComputeBackendStatusDto> ProbeRawBackends(bool forceRefresh = false)
     {
         var isLocal = local.IsAvailable;
         var hasGpu = laptop.HasGpu;
         var arch = RuntimeInformation.OSArchitecture.ToString();
         var cores = Environment.ProcessorCount;
 
-        // Check Colab MCP config presence
-        var mcpConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "config", "mcp_config.json");
-        var colabConfigured = File.Exists(mcpConfigPath) && File.ReadAllText(mcpConfigPath).Contains("colab-mcp", StringComparison.OrdinalIgnoreCase);
+        var colab = GetColabUsage(forceRefresh);
+        var colabReady = isLocal && colab.Authenticated && (colab.BalanceCu is null || colab.BalanceCu >= 10.0);
+        var colabReason = !isLocal
+            ? "Requires running locally on your PC with google-colab-cli authenticated."
+            : colabReady
+                ? colab.BalanceCu is { } bal
+                    ? $"Headless Colab CLI ready ({bal:F2} CU left · {(colab.RateCuPerHr ?? 0):F2} CU/hr · {colab.ActiveAssignments ?? 0} active)."
+                    : "Headless Colab CLI authenticated (A100 / L4 GPU · $0 extra)."
+                : colab.Authenticated && colab.BalanceCu is { } lowBal
+                    ? $"Colab balance below 10 CU safety floor ({lowBal:F2} CU remaining)."
+                    : colab.Error ?? "Sign in once with google-colab-cli (ADC or OAuth2) to enable unattended Colab GPU runs.";
 
         // Check GCP config (cloud_jobs.json) and gcloud presence
         var gcpGpuEnabled = false;
@@ -358,11 +388,9 @@ public sealed class BenchmarkService(
                 Label = ComputeBackendIds.Label(ComputeBackendIds.ColabGpu),
                 ShortLabel = ComputeBackendIds.ShortLabel(ComputeBackendIds.ColabGpu),
                 SpeedRank = 2,
-                Available = colabConfigured && isLocal,
-                Hardware = "Google Colab Ultra GPU (L4 / A100)",
-                Reason = colabConfigured && isLocal
-                    ? "Colab MCP configured (Ultra GPU · $0 extra; connect Colab browser tab when launching)."
-                    : "Configure colab-mcp and sign in to Google Colab in Chrome to activate.",
+                Available = colabReady,
+                Hardware = "Google Colab Ultra GPU (A100 / L4)",
+                Reason = colabReason,
                 CostPerHourUsd = 0.0,
             },
             new ComputeBackendStatusDto
@@ -466,6 +494,84 @@ public sealed class BenchmarkService(
         File.WriteAllText(temp, JsonSerializer.Serialize(items, FileJson));
         File.Move(temp, path, overwrite: true);
     }
+
+    private ColabUsageDto ProbeColabUsage()
+    {
+        if (!local.IsAvailable || local.RepoRoot is not { } root)
+            return new ColabUsageDto { Installed = false, Authenticated = false, Error = "Live Colab balance is only queried when running locally." };
+
+        var bridge = Path.Combine(root, "scripts", "gcp", "colab_cli_bridge.py");
+        if (!File.Exists(bridge))
+            return new ColabUsageDto { Installed = false, Authenticated = false, Error = "scripts/gcp/colab_cli_bridge.py not found." };
+
+        try
+        {
+            var python = FactoryControls.PythonPath(root) ?? "python";
+            var psi = new ProcessStartInfo(python)
+            {
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.ArgumentList.Add(bridge);
+            psi.ArgumentList.Add("usage");
+            psi.ArgumentList.Add("--json");
+
+            using var proc = Process.Start(psi);
+            if (proc is null)
+                return new ColabUsageDto { Installed = false, Authenticated = false, Error = "Could not start Colab CLI probe." };
+
+            proc.StandardInput.Close();
+            var stdout = proc.StandardOutput.ReadToEnd();
+            if (!proc.WaitForExit(15_000))
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+                return new ColabUsageDto { Installed = true, Authenticated = false, Error = "Timed out querying Colab usage." };
+            }
+
+            var line = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).LastOrDefault(l => l.StartsWith('{'));
+            if (line is null)
+                return new ColabUsageDto { Installed = true, Authenticated = false, Error = "Colab usage probe returned no JSON." };
+
+            using var doc = JsonDocument.Parse(line);
+            var r = doc.RootElement;
+            DateTimeOffset? probedAt = null;
+            if (Str(r, "probed_at") is { } s && DateTimeOffset.TryParse(s, out var dto))
+                probedAt = dto;
+            return new ColabUsageDto
+            {
+                Installed = r.TryGetProperty("installed", out var inst) && inst.ValueKind == JsonValueKind.True,
+                Authenticated = r.TryGetProperty("authenticated", out var auth) && auth.ValueKind == JsonValueKind.True,
+                AuthMode = Str(r, "auth_mode"),
+                BalanceCu = Dbl(r, "balance_cu"),
+                RateCuPerHr = Dbl(r, "rate_cu_per_hr"),
+                ActiveAssignments = Lng(r, "active_assignments") is { } n ? (int)n : null,
+                ProbedAt = probedAt,
+                LoginCommand = Str(r, "login_command"),
+                Error = Str(r, "error"),
+            };
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or JsonException)
+        {
+            return new ColabUsageDto { Installed = false, Authenticated = false, Error = ex.Message };
+        }
+    }
+
+    private static ColabUsageDto CloneColab(ColabUsageDto c) => new()
+    {
+        Installed = c.Installed,
+        Authenticated = c.Authenticated,
+        AuthMode = c.AuthMode,
+        BalanceCu = c.BalanceCu,
+        RateCuPerHr = c.RateCuPerHr,
+        ActiveAssignments = c.ActiveAssignments,
+        ProbedAt = c.ProbedAt,
+        LoginCommand = c.LoginCommand,
+        Error = c.Error,
+    };
 
     private static List<ComputeBackendStatusDto> Clone(List<ComputeBackendStatusDto> list) =>
         list.Select(b => new ComputeBackendStatusDto

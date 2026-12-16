@@ -50,6 +50,16 @@
                     {
                         <SeverityBadge Tone="StatusTone.Good" Text="@($"Fastest available: {fastest.Label}")" />
                     }
+                    @if (suite.ColabUsage is { Authenticated: true, BalanceCu: { } cuBal } cu)
+                    {
+                        <SeverityBadge Tone="@ColabBalanceTone(cuBal)" Text="@($"Colab: {cuBal:N1} CU · {(cu.RateCuPerHr ?? 0):0.00}/hr ({cu.ActiveAssignments ?? 0} active)")" />
+                    }
+                    else if (suite.ColabUsage is { Installed: true, Authenticated: false } cuUnauth)
+                    {
+                        <RadzenButton Text="Copy Colab login" Icon="content_copy" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                      Size="ButtonSize.ExtraSmall" Click="@(() => CopyColabLoginAsync(cuUnauth.LoginCommand))"
+                                      aria-label="Copy Colab login command for headless Colab GPU probes" />
+                    }
                 </div>
 
                 <div class="bench-controls">
@@ -129,7 +139,7 @@
                             <div class="bench-method__meta">
                                 <span>@b.Hardware</span>
                                 <span>·</span>
-                                <span>@(b.CostPerHourUsd > 0 ? $"~{Usd(b.CostPerHourUsd)}/hr" : "$0.00/hr")</span>
+                                <span>@(b.Id == ComputeBackendIds.ColabGpu ? "$0.00/hr (~1.7–9.7 CU/hr)" : b.CostPerHourUsd > 0 ? $"~{Usd(b.CostPerHourUsd)}/hr" : "$0.00/hr")</span>
                             </div>
                             <p class="bench-method__reason">@b.Reason</p>
                         </div>
@@ -197,7 +207,7 @@
                                         <span>·</span>
                                         <span>Est. full: <strong>@FormatDuration(row.Result.ProjectedFullMinutes)</strong></span>
                                         <span>·</span>
-                                        <span>Est. cost: <strong>@FormatCost(row.Result.ProjectedFullCostUsd)</strong></span>
+                                        <span>Est. cost: <strong>@FormatCostWithCu(row.Result)</strong></span>
                                     </span>
                                 </div>
                                 <div class="bench-bar-track" aria-hidden="true">
@@ -272,9 +282,9 @@
                                         @FormatDuration(r.ProjectedFullMinutes)
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="ProjectedFullCostUsd" Title="Est. cost" Width="95px">
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="ProjectedFullCostUsd" Title="Est. cost" Width="135px">
                                     <Template Context="r">
-                                        @FormatCost(r.ProjectedFullCostUsd)
+                                        @FormatCostWithCu(r)
                                     </Template>
                                 </RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="Note" Title="Details" Sortable="false">

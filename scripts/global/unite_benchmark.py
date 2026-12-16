@@ -385,12 +385,36 @@ def run_gcp_gpu(model: str, skill: str, seconds: int) -> dict:
 
 
 def run_colab_gpu(model: str, skill: str, seconds: int) -> dict:
+    sys.path.insert(0, str(REPO / "scripts" / "gcp"))
+    try:
+        import colab_cli_bridge as COLAB  # noqa: PLC0415
+    except ImportError:
+        return build_result(
+            method="colab_gpu",
+            status="unavailable",
+            hardware="Google Colab Ultra GPU (L4 / A100)",
+            cost_per_hour=0.0,
+            note="colab_cli_bridge.py not found.",
+        )
+    usage = COLAB.get_usage(timeout=15.0)
+    if not usage.get("authenticated"):
+        return build_result(
+            method="colab_gpu",
+            status="unavailable",
+            hardware="Google Colab Ultra GPU (L4 / A100)",
+            cost_per_hour=0.0,
+            note=usage.get("error") or f"Sign in once via CLI ({COLAB.ADC_LOGIN_CMD}) or use Copy Colab cell.",
+        )
+    probe = COLAB.run_benchmark_probe(model, skill, seconds)
     return build_result(
         method="colab_gpu",
-        status="unavailable",
-        hardware="Google Colab Ultra GPU (L4 / A100)",
+        status=str(probe.get("status") or "failed"),
+        hardware=str(probe.get("hardware") or "Google Colab GPU"),
+        duration_s=float(probe.get("duration_s") or 0.0),
+        steps=int(probe.get("steps") or 0),
+        iters=int(probe.get("iters") or 0),
         cost_per_hour=0.0,
-        note="Colab browser session not connected yet. Open Google Colab in Chrome, connect via colab-mcp, or run scripts/gcp/colab_train_launcher.py.",
+        note=str(probe.get("note") or ""),
     )
 
 
