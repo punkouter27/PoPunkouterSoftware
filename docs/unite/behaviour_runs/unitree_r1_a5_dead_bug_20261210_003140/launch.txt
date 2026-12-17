@@ -1,0 +1,1 @@
+& 'C:\Users\punko\Downloads\_CODEMATT\PoPunkouterSoftware\scripts\global\.local\envs\robottrain\Scripts\python.exe' -u scripts/global/unite_pipeline.py run --creature unitree_r1_a5 --skill supine_dead_bug --run 'unitree_r1_a5_dead_bug_20261210_003140' --device gpu --cool-temp 80 --no-publish --no-accept

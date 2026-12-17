@@ -1,0 +1,39 @@
+{
+  "speed_version": 1,
+  "run_id": "unitree_r1_a5_dead_bug_20261210_003140",
+  "started": "2026-12-10T00:32:03+00:00",
+  "finished": "2026-12-10T01:13:42+00:00",
+  "stopped": false,
+  "trainer": "unite_train.py",
+  "creature": "unitree_r1_a5",
+  "skill": "supine_dead_bug",
+  "backend": {
+    "name": "warp",
+    "mujoco": "4.1.0",
+    "mujoco_warp": "4.1.0",
+    "warp": "1.19.0",
+    "torch": "2.14.1+cu130",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+    "worlds": 4096,
+    "nconmax_per_world": 64,
+    "njmax_per_world": 1024,
+    "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU",
+    "terrain": "rocky heightfield on a mocap body, per-world mocap_pos (as RealEarthEnv and the eval)",
+    "steps_per_s": 17704.7
+  },
+  "num_envs": 4096,
+  "env_steps": 44236800,
+  "wall_s": 2498.6,
+  "steps_per_s": 17704.7,
+  "machine": {
+    "name": "WIN-C2ANEVBHN6Q",
+    "kind": "laptop",
+    "host": "WIN-C2ANEVBHN6Q",
+    "os": "Windows 11",
+    "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+    "logical_cores": 24,
+    "ram_gb": 31.4,
+    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+    "cloud": null
+  }
+}

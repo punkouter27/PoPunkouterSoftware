@@ -1,0 +1,93 @@
+{
+  "nominal": {
+    "episodes": 20,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0044,
+    "peak_torque_frac": 0.5396,
+    "joint_limit_hits_per_min": 0.0,
+    "peak_joint_speed_rad_s": 0.6447,
+    "track_rms_rad": 0.1541,
+    "falls": 0,
+    "sim_minutes": 3.333,
+    "posture": "supine",
+    "pass": false
+  },
+  "friction_lo": {
+    "episodes": 20,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0052,
+    "peak_torque_frac": 0.5291,
+    "joint_limit_hits_per_min": 0.0,
+    "peak_joint_speed_rad_s": 0.9151,
+    "track_rms_rad": 0.1547,
+    "falls": 0,
+    "sim_minutes": 3.333,
+    "posture": "supine",
+    "pass": false
+  },
+  "friction_hi": {
+    "episodes": 20,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0042,
+    "peak_torque_frac": 0.4518,
+    "joint_limit_hits_per_min": 0.0,
+    "peak_joint_speed_rad_s": 0.4676,
+    "track_rms_rad": 0.1454,
+    "falls": 0,
+    "sim_minutes": 3.333,
+    "posture": "supine",
+    "pass": true
+  },
+  "payload_hi": {
+    "episodes": 20,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0043,
+    "peak_torque_frac": 0.5208,
+    "joint_limit_hits_per_min": 0.0,
+    "peak_joint_speed_rad_s": 0.613,
+    "track_rms_rad": 0.1472,
+    "falls": 0,
+    "sim_minutes": 3.333,
+    "posture": "supine",
+    "pass": true
+  },
+  "motor_weak": {
+    "episodes": 20,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0044,
+    "peak_torque_frac": 0.6041,
+    "joint_limit_hits_per_min": 0.0,
+    "peak_joint_speed_rad_s": 0.5712,
+    "track_rms_rad": 0.155,
+    "falls": 0,
+    "sim_minutes": 3.333,
+    "posture": "supine",
+    "pass": false
+  },
+  "latency_max": {
+    "episodes": 20,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0049,
+    "peak_torque_frac": 0.4522,
+    "joint_limit_hits_per_min": 0.0,
+    "peak_joint_speed_rad_s": 0.5128,
+    "track_rms_rad": 0.17,
+    "falls": 0,
+    "sim_minutes": 3.333,
+    "posture": "supine",
+    "pass": false
+  },
+  "sensor_noise": {
+    "episodes": 20,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0045,
+    "peak_torque_frac": 0.5383,
+    "joint_limit_hits_per_min": 0.0,
+    "peak_joint_speed_rad_s": 0.6462,
+    "track_rms_rad": 0.1451,
+    "falls": 0,
+    "sim_minutes": 3.333,
+    "posture": "supine",
+    "pass": true
+  }
+}

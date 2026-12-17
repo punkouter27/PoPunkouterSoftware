@@ -1,0 +1,11 @@
+{
+  "stopped": true,
+  "why": "STOP file",
+  "iter": 385,
+  "iters": 500,
+  "env_steps": 37847040,
+  "creature": "unitree_r1_a5",
+  "skill": "supine_glute_bridge",
+  "checkpoint": "checkpoint.pt",
+  "continue": "--continue-from C:\\Users\\punko\\Downloads\\_CODEMATT\\PoPunkouterSoftware\\docs\\unite\\behaviour_runs\\unitree_r1_a5_glute_bridge_20261209_223854\\checkpoint.pt"
+}
