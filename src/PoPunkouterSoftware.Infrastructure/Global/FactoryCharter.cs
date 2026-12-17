@@ -113,6 +113,43 @@ public static partial class FactoryCharter
         }
     }
 
+    /// <summary>Removes requests and <c>characters.per_character</c> entries referencing <paramref name="modelId"/>.</summary>
+    public static bool RemoveModelReferences(string repoRoot, string modelId)
+    {
+        var root = Load(repoRoot);
+        if (root is null)
+            return false;
+
+        var changed = false;
+        if (root["requests"] is JsonArray reqs)
+        {
+            for (var i = reqs.Count - 1; i >= 0; i--)
+            {
+                if (reqs[i] is not JsonObject o)
+                    continue;
+                var character = o["character"]?.GetValue<string>();
+                var id = o["id"]?.GetValue<string>();
+                if (string.Equals(character, modelId, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(id, modelId, StringComparison.OrdinalIgnoreCase))
+                {
+                    reqs.RemoveAt(i);
+                    changed = true;
+                }
+            }
+        }
+
+        if (root["characters"] is JsonObject chars
+            && chars["per_character"] is JsonObject perChar
+            && perChar.Remove(modelId))
+        {
+            changed = true;
+        }
+
+        if (changed)
+            Save(repoRoot, root);
+        return changed;
+    }
+
     private static string Slugify(string? text, char sep)
     {
         if (string.IsNullOrWhiteSpace(text))

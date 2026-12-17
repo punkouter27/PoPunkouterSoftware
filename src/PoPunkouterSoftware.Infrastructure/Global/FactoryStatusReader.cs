@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Infrastructure;
@@ -13,7 +14,176 @@ public static class FactoryStatusReader
     /// <summary>The status file, relative to the repo root.</summary>
     public const string RelativePath = "scripts/global/.local/unite_factory/status.json";
 
+    /// <summary>Alternate status file path under <c>unite/.local/factory/</c> when present.</summary>
+    public const string AlternateRelativePath = "unite/.local/factory/status.json";
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
     public const string NotRunMessage = "The factory has not run yet. This page fills in once its first cycle finishes.";
+
+    /// <summary>
+    /// Removes references to <paramref name="modelId"/> and its <paramref name="behaviourIds"/> from factory status files
+    /// so <c>/global/factory</c> reflects a model deletion immediately.
+    /// </summary>
+    public static void RemoveModelReferences(string repoRoot, string modelId, IReadOnlyCollection<string>? behaviourIds = null)
+    {
+        var behSet = behaviourIds is { Count: > 0 }
+            ? new HashSet<string>(behaviourIds, StringComparer.OrdinalIgnoreCase)
+            : null;
+        foreach (var rel in new[] { RelativePath, AlternateRelativePath })
+        {
+            var path = Path.Combine(repoRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path))
+                continue;
+            try
+            {
+                if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject root)
+                    continue;
+                if (!FilterStatusObject(root, modelId, behSet))
+                    continue;
+                var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                File.WriteAllText(temp, root.ToJsonString(Indented) + "\n");
+                File.Move(temp, path, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // Best-effort cleanup; never fail model deletion on transient factory file locks.
+            }
+        }
+    }
+
+    private static bool FilterStatusObject(JsonObject root, string modelId, HashSet<string>? behaviourIds)
+    {
+        var changed = false;
+
+        if (root["now"] is JsonObject nowObj && EntryMatchesModel(nowObj, modelId, behaviourIds))
+        {
+            root["now"] = null;
+            changed = true;
+        }
+        else if (root["now"] is JsonArray nowArr && RemoveMatchingEntries(nowArr, modelId, behaviourIds))
+        {
+            changed = true;
+        }
+
+        foreach (var key in new[] { "training", "queue", "results", "recent" })
+        {
+            if (root[key] is JsonArray arr && RemoveMatchingEntries(arr, modelId, behaviourIds))
+                changed = true;
+        }
+
+        if (root["factory"] is JsonObject factory)
+        {
+            if (factory["lanes"] is JsonArray lanes)
+            {
+                foreach (var lane in lanes.OfType<JsonObject>())
+                {
+                    if (string.Equals(NodeStr(lane, "creature"), modelId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        lane["creature"] = null;
+                        lane["skill"] = null;
+                        lane["busy_until"] = null;
+                        lane["manual"] = false;
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed
+                && string.Equals(NodeStr(factory, "mode"), "training", StringComparison.OrdinalIgnoreCase)
+                && (root["training"] is not JsonArray tr || tr.Count == 0))
+            {
+                factory["mode"] = "idle";
+                factory["note"] = "Idle after model deletion";
+            }
+        }
+
+        if (root["requests"] is JsonArray reqs)
+        {
+            for (var i = reqs.Count - 1; i >= 0; i--)
+            {
+                if (reqs[i] is not JsonObject req)
+                    continue;
+                if (string.Equals(NodeStr(req, "character"), modelId, StringComparison.OrdinalIgnoreCase))
+                {
+                    reqs.RemoveAt(i);
+                    changed = true;
+                    continue;
+                }
+                if (req["characters"] is JsonArray chars)
+                {
+                    for (var j = chars.Count - 1; j >= 0; j--)
+                    {
+                        if (chars[j] is JsonValue v && v.TryGetValue<string>(out var c)
+                            && string.Equals(c, modelId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            chars.RemoveAt(j);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    private static bool RemoveMatchingEntries(JsonArray arr, string modelId, HashSet<string>? behaviourIds)
+    {
+        var changed = false;
+        for (var i = arr.Count - 1; i >= 0; i--)
+        {
+            if (arr[i] is JsonObject o && EntryMatchesModel(o, modelId, behaviourIds))
+            {
+                arr.RemoveAt(i);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private static bool EntryMatchesModel(JsonObject o, string modelId, HashSet<string>? behaviourIds)
+    {
+        var creature = NodeStr(o, "creature") ?? NodeStr(o, "modelId") ?? NodeStr(o, "model_id");
+        if (string.Equals(creature, modelId, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var beh = NodeStr(o, "behaviour");
+        if (MatchesBehaviour(beh, modelId, behaviourIds))
+            return true;
+
+        if (NodeStr(o, "id") is { Length: > 0 } id)
+        {
+            var rest = id.Contains(':') ? id[(id.IndexOf(':') + 1)..] : id;
+            if (MatchesBehaviour(rest, modelId, behaviourIds))
+                return true;
+        }
+
+        var runId = NodeStr(o, "run_id") ?? NodeStr(o, "runId");
+        if (!string.IsNullOrEmpty(runId))
+        {
+            if (string.Equals(runId, modelId, StringComparison.OrdinalIgnoreCase)
+                || runId.StartsWith(modelId + "_", StringComparison.OrdinalIgnoreCase)
+                || runId.Contains("_" + modelId + "_", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool MatchesBehaviour(string? value, string modelId, HashSet<string>? behaviourIds)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        if (behaviourIds is not null && behaviourIds.Contains(value))
+            return true;
+        return string.Equals(value, modelId, StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith(modelId + "_", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith(modelId + "-", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? NodeStr(JsonObject o, string name) =>
+        o[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
     private static void ApplyControls(FactoryStatusDto status, string repoRoot, IReadOnlyDictionary<string, string> priorityLabels)

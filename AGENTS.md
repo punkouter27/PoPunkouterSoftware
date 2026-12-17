@@ -1,24 +1,22 @@
 # AGENTS.md — PoPunkouterSoftware
 
-Independent Po Blazor Web App (.NET 10). Owns all its code; only `PoShared` Azure resources are shared.
+Independent .NET 10 Blazor Web App; shares only `PoShared` Azure resources. Hosts all RL/MuJoCo/UNITE work (`docs/training-rule.md`, `unite/docs/AGENTS-SECTION.md`); only Unreal apps and `PoRobotTrain` consume UNITE brains (`/global/home`, `/global/factory`).
 
-Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training starts and ends on its site** (`docs/training-rule.md`); apps, `PoRobotTrain` included, only load brains. **Only Unreal apps and PoRobotTrain (virtual/real Unitree R1) use UNITE**; Unity and other Po apps keep their own training. `/global/home` and `/global/factory` run UNITE jobs only. UNITE work follows `unite/docs/AGENTS-SECTION.md`.
+## Hotspot Map
+- UI pages: `src/PoPunkouterSoftware.Client/Features/{Portfolio,Azure,SignIns,Diag,Global/{Home,Training,Benchmarks,Playground}}/`
+- 3D JS & tokens: `src/PoPunkouterSoftware.Client/wwwroot/{js/unite/,css/po-tokens.css,css/modern-ui.css}`
+- UNITE API & cleanup: `src/PoPunkouterSoftware.Api/Features/Global/{TrainingWiper.cs,ModelImportEndpoints.cs,GlobalBehaviourEndpoints*.cs}`, `scripts/global/remove_model.py`
+- Docs: `README.md`, `docs/{architecture,testing,gcp-training}.md`
 
-## Docs
-- [README.md](README.md): overview, live URL, local run, config.
-- [docs/architecture.md](docs/architecture.md): architecture, decisions, Radzen `ppk-plain` pattern.
-- [docs/testing.md](docs/testing.md): tiers and caps (Unit ≤100, Integration ≤50, E2E API ≤25, E2E UI ≤25).
-- [docs/gcp-training.md](docs/gcp-training.md): Spot training.
-
-## Build & Test
-- Never `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (`-Stop` to stop) and verify `/health/live` is `200`.
-- Local gate: `pwsh ./scripts/verify.ps1`; UI audit: `pwsh ./scripts/audit-ui.ps1`.
-- Every `@page` goes in `tests/routes.json`. Radzen: `AriaLabel=` on CheckBox/ProgressBar, `aria-label=` on Button/DropDown/TextBox.
-- Never test against live (F1 quota). Live checks: ≤6 page loads, `/diag`, `X-Commit`.
+## Fast Loop vs Pre-Push Gate
+- **Dev server (`http://localhost:8000`):** Never raw `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (`-Stop` to stop, `/health/live` = `200`).
+- **Inner loop:** `pwsh ./scripts/verify.ps1 -Fast [-Filter <Class>]` (changed-file `ruff`/`node --check`, Debug build, targeted tests). Format changed files with `dotnet format --include <files>`.
+- **Pre-push gate:** `dotnet format --verify-no-changes`, `dotnet build -c Release` (0 warnings), `pwsh ./scripts/check-conventions.ps1`, `pwsh ./scripts/audit-ui.ps1` (headless default; `-Headed` opt-in).
+- **Screenshots:** Batch once pre-push or when asked using `pwsh -Command "& ./scripts/screenshots.ps1 -Feature <name> -Before HEAD -Screens @(...) -FakeUser"`.
+- Never test against live (F1 quota; live checks ≤6 loads, `/diag`, `X-Commit`).
 
 ## Rules
-- `master` only; `git fetch origin && git rebase --autostash origin/master` before commit; push only when asked (`pwsh ./scripts/sync.ps1`). Never `git stash`.
-- One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets` (`appsettings*.json` or `kv-poshared2`).
-- Shell: `.po-header` (title left, email right), `.po-version` `vYYMMDD` bottom-right (in-flow on phones). Radzen-only controls, FluentValidation by type, no `alert()`/`confirm()`, nav hidden when signed out.
-- Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); UNITE live player (`7424e1c`, `ed02827`).
-- Only run tests related to recently changed functionality; never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less. Run `screenshots.ps1` only when asked or before push.
+- **Act vs Ask:** Execute scoped bug fixes and UI tweaks directly; ask before deleting tracked data, changing contracts, or large refactors.
+- `master` only; rebase with `--autostash` before commit; push only when asked (`pwsh ./scripts/sync.ps1`); never `git stash`. One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets`.
+- Shell: `.po-header`, `.po-version` `vYYMMDD`, every `@page` in `tests/routes.json`, Radzen-only (`AriaLabel=`/`aria-label=`), FluentValidation by type, no `alert()`/`confirm()`, no raw hex outside `po-tokens.css`. Entra owner-only auth on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt).
+- Run only tests related to changed code — never ALL tests. Always ask 3 follow-up questions. Answers >100 words must include a TL;DR ≤20 words.

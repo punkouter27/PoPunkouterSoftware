@@ -17,8 +17,8 @@ namespace PoPunkouterSoftware.Api;
 /// </list>
 /// </summary>
 public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-    LocalTrainingService local, UniteCloudCreatures cloudModels, UniteCloudBrains cloudBrains, UniteToolsClient tools, TimeProvider clock,
-    UniteHistoryService history, ILogger<TrainingWiper> logger)
+    LocalTrainingService local, UniteCloudCreatures cloudModels, UniteCloudBrains cloudBrains, UniteToolsClient tools,
+    BenchmarkService benchmarks, GlobalDataStore dataStore, TimeProvider clock, UniteHistoryService history, ILogger<TrainingWiper> logger)
 {
     /// <summary>An outcome the endpoint turns into a response: a result (200), or a status code and the reason.</summary>
     public sealed record Outcome(TrainingDeleteResultDto? Result, int Status, string? Problem)
@@ -173,78 +173,167 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         return Outcome.Done(result);
     }
 
-    /// <summary>Delete model: every behaviour of the model, its non-deployed published brains, then its files. Never the Unitree R1; deployed models require <paramref name="force"/>.</summary>
+    /// <summary>
+    /// Delete model: stops all in-progress training (Colab, GCP Spot VM, laptop), removes queued/factory entries,
+    /// deletes every behaviour of the model (complete, training, or untrained) and unused AI skills, then removes both
+    /// cloud and local model/brain traces. Never the Unitree R1; deployed models require <paramref name="force"/>.
+    /// </summary>
     public async Task<Outcome> DeleteModelAsync(string id, bool force = false, CancellationToken ct = default)
     {
         if (!BehaviourIds.IsValid(id))
             return Outcome.Refused(StatusCodes.Status400BadRequest, $"'{id}' is not a model id.");
-        if (id != UniteCreatures.R1 && cloudModels.Current.Has(id))
-            return await DeleteCloudModelAsync(id, ct);
-        if (ModelDeleteUnavailable is { } why)
-            return Outcome.Refused(StatusCodes.Status409Conflict, why);
-
         if (id == UniteCreatures.R1)
             return Outcome.Refused(StatusCodes.Status409Conflict, "The Unitree R1 is your physical robot twin: it cannot be deleted.");
 
-        var deployed = ScanDeployed();
-        var apps = deployed.AppsUsingModel(id);
-        if (apps.Count > 0 && !force)
-            return Outcome.Refused(StatusCodes.Status409Conflict, $"Model '{id}' is deployed in {string.Join(", ", apps)} and cannot be deleted.");
-        if (!Directory.Exists(UnitePaths.CreatureDir(local.RepoRoot!, id)))
+        if (cloudModels.IsEnabled && cloudModels.Current.ReadAt == DateTimeOffset.MinValue)
+            await cloudModels.RefreshAsync(ct);
+
+        var hasCloud = cloudModels.Current.Has(id);
+        var canDeleteLocal = ModelDeleteUnavailable is null && local.RepoRoot is not null;
+        var hasLocalDir = canDeleteLocal && Directory.Exists(UnitePaths.CreatureDir(local.RepoRoot!, id));
+        var inLocalCatalog = canDeleteLocal && dataStore.LoadUnite().Creatures.Any(c => string.Equals(c.Id, id, StringComparison.Ordinal));
+
+        if (!canDeleteLocal && !hasCloud)
+            return Outcome.Refused(StatusCodes.Status409Conflict, ModelDeleteUnavailable!);
+        if (hasCloud && !hasLocalDir && !inLocalCatalog && CloudModelDeleteUnavailable is { } cloudWhy)
+            return Outcome.Refused(StatusCodes.Status409Conflict, cloudWhy);
+        if (!hasCloud && !hasLocalDir && !inLocalCatalog)
             return Outcome.Refused(StatusCodes.Status404NotFound, $"There is no model '{id}'.");
 
+        var deployed = canDeleteLocal ? ScanDeployed() : new DeployedUniteAssets();
+        var apps = canDeleteLocal ? deployed.AppsUsingModel(id) : [];
+        if (apps.Count > 0 && !force)
+            return Outcome.Refused(StatusCodes.Status409Conflict, $"Model '{id}' is deployed in {string.Join(", ", apps)} and cannot be deleted.");
+
         if (await store.ListAsync(ct) is not { } records)
             return TableUnavailable();
 
         var result = new TrainingDeleteResultDto();
         var own = records.Where(r => UniteCreatures.OrDefault(r.Creature) == id).ToList();
-        if (await DeleteBehavioursAsync(own, result, deleteRows: true, ct) is { } refused)
+        var ownIds = own.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+
+        // 1. Stop any active Colab or factory-launched cloud runs for this model FIRST.
+        foreach (var colabStop in benchmarks.StopColabRunsForModel(id, ownIds))
+        {
+            if (colabStop.Ok)
+                logger.LogInformation("Stopped active Colab run {RunId} while deleting model {Id}", colabStop.RunId, id);
+            else if (!string.IsNullOrWhiteSpace(colabStop.Output))
+                result.Notes.Add(colabStop.Output);
+        }
+
+        if (local.RepoRoot is { } factoryRoot)
+        {
+            var factoryStatus = FactoryStatusReader.ReadFile(factoryRoot);
+            foreach (var tr in factoryStatus.Training.Where(t =>
+                         string.Equals(t.Creature, id, StringComparison.OrdinalIgnoreCase)
+                         || (!string.IsNullOrWhiteSpace(t.Behaviour) && ownIds.Contains(t.Behaviour))))
+            {
+                if (string.IsNullOrWhiteSpace(tr.RunId))
+                    continue;
+                if (string.Equals(tr.Device, ComputeBackendIds.LaptopCpu, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(tr.Device, ComputeBackendIds.LaptopGpu, StringComparison.OrdinalIgnoreCase))
+                {
+                    laptop.ForceStop(tr.RunId);
+                }
+                else if (cloud.Mode != "unconfigured"
+                         && !string.Equals(tr.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase))
+                {
+                    await cloud.RequestStopAsync(tr.RunId, ct);
+                }
+            }
+        }
+
+        // 2. Stop all running behaviour sessions, delete every run's files, and remove all behaviour rows.
+        if (await DeleteBehavioursAsync(own, result, deleteRows: true, ct, stopRunning: true) is { } refused)
             return refused;
 
-        var ownBrains = ReadPublishedBrains().Where(b => string.Equals(b.Creature, id, StringComparison.Ordinal)).ToList();
-        if (ownBrains.Count > 0)
-            await RemovePublishedBrainsAsync(ownBrains, deployed, result, ct);
+        // 3. Delete orphaned AI-generated skills owned solely by this model's deleted behaviours.
+        var usedByOthers = records
+            .Where(r => !ownIds.Contains(r.Id))
+            .Select(r => r.Skill)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var candidateSkills = own
+            .Select(r => r.Skill)
+            .Where(s => !string.IsNullOrWhiteSpace(s) && !usedByOthers.Contains(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var skillId in candidateSkills)
+        {
+            var (skillFound, _) = await store.GetSkillAsync(skillId, ct);
+            if (skillFound == UniteBehaviourWrite.Ok)
+                await store.DeleteSkillAsync(skillId, ct);
+        }
 
-        await RemoveModelFilesAsync(id, result, ct);
-        if (apps.Count > 0)
-            result.Notes.Add($"Sibling app{(apps.Count == 1 ? "" : "s")} keep their own deployed copies: {string.Join(", ", apps)}.");
+        // 4. Remove queued / priority / charter / status entries for this model and its behaviours.
+        if (local.RepoRoot is { } repoRoot)
+        {
+            FactoryPriorities.RemoveForModel(repoRoot, id, ownIds, clock.GetUtcNow());
+            FactoryCharacters.Remove(repoRoot, id);
+            FactoryCharter.RemoveModelReferences(repoRoot, id);
+            FactoryStatusReader.RemoveModelReferences(repoRoot, id, ownIds);
+        }
+
+        // 5. Delete cloud model and cloud brains when configured / present.
+        var hasCloudBrains = cloudBrains.Current.Brains.Any(b => string.Equals(UniteCreatures.OrDefault(b.Creature), id, StringComparison.Ordinal));
+        if (hasCloud || (tools.IsConfigured && hasCloudBrains))
+        {
+            if (CloudModelDeleteUnavailable is { } unavailableCloud)
+            {
+                result.Notes.Add($"Cloud traces were kept: {unavailableCloud}");
+            }
+            else
+            {
+                var (removedCloudBrains, unpublishProblem) = await tools.RemoveBrainsAsync(id, ct);
+                foreach (var name in removedCloudBrains)
+                {
+                    if (!result.Brains.Contains(name, StringComparer.Ordinal))
+                        result.Brains.Add(name);
+                }
+                if (unpublishProblem is not null)
+                    result.Notes.Add($"Its cloud brains were kept: {unpublishProblem}");
+                else if (removedCloudBrains.Count > 0)
+                    await cloudBrains.RefreshAsync(ct);
+
+                if (hasCloud)
+                {
+                    var (status, problem) = await tools.DeleteAsync(id, ct);
+                    if (problem is not null && status != StatusCodes.Status404NotFound)
+                    {
+                        if (!canDeleteLocal)
+                            return Outcome.Refused(status, problem);
+                        result.Notes.Add($"Cloud model blobs could not be deleted: {problem}");
+                    }
+                    else
+                    {
+                        await cloudModels.RefreshAsync(ct);
+                        if (!result.Models.Contains(id, StringComparer.Ordinal))
+                            result.Models.Add(id);
+                    }
+                }
+            }
+        }
+
+        // 6. Delete local published brains and all local files/caches/logs via remove_model.py.
+        if (canDeleteLocal)
+        {
+            var ownBrains = ReadPublishedBrains().Where(b => string.Equals(b.Creature, id, StringComparison.Ordinal)).ToList();
+            if (ownBrains.Count > 0)
+            {
+                await RemovePublishedBrainsAsync(ownBrains, deployed, result, ct);
+                if (cloudBrains.IsEnabled)
+                    await cloudBrains.RefreshAsync(ct);
+            }
+
+            await RemoveModelFilesAsync(id, result, ct);
+            if (apps.Count > 0)
+                result.Notes.Add($"Sibling app{(apps.Count == 1 ? "" : "s")} keep their own deployed copies: {string.Join(", ", apps)}.");
+        }
+
+        dataStore.InvalidateCache();
+        logger.LogInformation("Deleted model {Id} (cloud={HasCloud}, local={CanLocal}) and {Count} behaviour(s)",
+            id, hasCloud, canDeleteLocal, own.Count);
         await history.RecordAsync(HistoryKinds.Delete, $"model:{id}", $"Deleted model {id}", ct, creature: id,
-            target: TrainingTargets.Laptop, details: DeleteDetails(result));
-        return Outcome.Done(result);
-    }
-
-    /// <summary>
-    /// Delete a model made on the Azure site: its behaviours (runs, candidates, versions, run files) first, then its
-    /// published brains (unpublished from the cloud index, as the PC's Delete model does), then its blobs through the
-    /// UNITE tools service, which is the only writer of the cloud model store.
-    /// </summary>
-    private async Task<Outcome> DeleteCloudModelAsync(string id, CancellationToken ct)
-    {
-        if (CloudModelDeleteUnavailable is { } why)
-            return Outcome.Refused(StatusCodes.Status409Conflict, why);
-        if (await store.ListAsync(ct) is not { } records)
-            return TableUnavailable();
-
-        var result = new TrainingDeleteResultDto();
-        var own = records.Where(r => UniteCreatures.OrDefault(r.Creature) == id).ToList();
-        if (await DeleteBehavioursAsync(own, result, deleteRows: true, ct) is { } refused)
-            return refused;
-
-        var (removed, unpublishProblem) = await tools.RemoveBrainsAsync(id, ct);
-        result.Brains.AddRange(removed);
-        if (unpublishProblem is not null)
-            result.Notes.Add($"Its brains were kept: {unpublishProblem}");
-        else if (removed.Count > 0)
-            await cloudBrains.RefreshAsync(ct);
-
-        var (status, problem) = await tools.DeleteAsync(id, ct);
-        if (problem is not null && status != StatusCodes.Status404NotFound)
-            return Outcome.Refused(status, problem);
-        await cloudModels.RefreshAsync(ct);
-        result.Models.Add(id);
-        logger.LogInformation("Deleted cloud model {Id} and {Count} behaviour(s)", id, own.Count);
-        await history.RecordAsync(HistoryKinds.Delete, $"model:{id}", $"Deleted cloud model {id}", ct, creature: id,
-            target: TrainingTargets.Cloud, details: DeleteDetails(result));
+            target: hasCloud && !canDeleteLocal ? TrainingTargets.Cloud : TrainingTargets.Laptop, details: DeleteDetails(result));
         return Outcome.Done(result);
     }
 
@@ -324,11 +413,12 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     }
 
     /// <summary>
-    /// Refuses (409) when any of <paramref name="records"/> is training; otherwise deletes each run's files, then (when
-    /// <paramref name="deleteRows"/>) each behaviour's rows. Null when it went through.
+    /// When <paramref name="stopRunning"/> is false, refuses (409) when any of <paramref name="records"/> is training;
+    /// when true, stops every active session (Colab, GCP Spot VM, laptop process) before deleting each run's files and
+    /// (when <paramref name="deleteRows"/>) each behaviour's rows. Null when it went through.
     /// </summary>
     private async Task<Outcome?> DeleteBehavioursAsync(List<UniteBehaviourRecord> records, TrainingDeleteResultDto result,
-        bool deleteRows, CancellationToken ct)
+        bool deleteRows, CancellationToken ct, bool stopRunning = false)
     {
         var sessions = new Dictionary<string, List<UniteBehaviourSession>>(StringComparer.Ordinal);
         foreach (var record in records)
@@ -338,12 +428,34 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             sessions[record.Id] = await GlobalBehaviourEndpoints.RefreshAsync(stored, store, cloud, laptop, clock, ct);
         }
 
-        var training = records.Where(r => sessions[r.Id].Any(s => s.State == SessionStates.Running)).ToList();
-        if (training.Count == 1 && UniteBehaviourCatalog.DeleteProblem(training[0], training: true) is { } one)
-            return Outcome.Refused(StatusCodes.Status409Conflict, one);
-        if (training.Count > 1)
-            return Outcome.Refused(StatusCodes.Status409Conflict,
-                $"{string.Join(", ", training.Select(r => r.Title))} are training now. Stop them on UNITE Home first, then delete. Nothing was deleted.");
+        if (stopRunning)
+        {
+            foreach (var record in records)
+            {
+                foreach (var session in sessions[record.Id].Where(s => s.State == SessionStates.Running))
+                {
+                    if (session.Target == TrainingTargets.Cloud)
+                    {
+                        benchmarks.TryStopColabRun(session.RunId);
+                        if (cloud.Mode != "unconfigured")
+                            await cloud.RequestStopAsync(session.RunId, ct);
+                    }
+                    else
+                    {
+                        laptop.ForceStop(session.RunId);
+                    }
+                }
+            }
+        }
+        else
+        {
+            var training = records.Where(r => sessions[r.Id].Any(s => s.State == SessionStates.Running)).ToList();
+            if (training.Count == 1 && UniteBehaviourCatalog.DeleteProblem(training[0], training: true) is { } one)
+                return Outcome.Refused(StatusCodes.Status409Conflict, one);
+            if (training.Count > 1)
+                return Outcome.Refused(StatusCodes.Status409Conflict,
+                    $"{string.Join(", ", training.Select(r => r.Title))} are training now. Stop them on UNITE Home first, then delete. Nothing was deleted.");
+        }
 
         foreach (var record in records)
         {
@@ -426,7 +538,10 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         }
 
         if (ok && problems.Count == 0)
-            result.Models.Add(id);
+        {
+            if (!result.Models.Contains(id, StringComparer.Ordinal))
+                result.Models.Add(id);
+        }
         else
             result.Notes.Add($"Model {id} was not fully deleted: " + (problems.Count > 0 ? string.Join(" ", problems) : output.Trim()));
     }

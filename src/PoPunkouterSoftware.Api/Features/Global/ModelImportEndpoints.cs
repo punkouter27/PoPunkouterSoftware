@@ -1,5 +1,7 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
@@ -131,10 +133,26 @@ internal static class ModelImportEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Delete model (Step 1; owner, 2026-12-08): on the PC only (models are repo files), never the Unitree R1. Its
-        // behaviours and their runs go with it; deployed published brains stay in the brain store. See TrainingWiper.
-        models.MapDelete("/{id}", async (string id, bool? force, TrainingWiper wiper, CancellationToken ct) =>
-                GlobalBehaviourEndpoints.ToResult(await wiper.DeleteModelAsync(id, force == true, ct)))
+        // Delete model (UNITE Home): stops any in-progress training, removes all behaviours, runs, non-deployed brains,
+        // and local/cloud traces. Never the Unitree R1. See TrainingWiper.
+        models.MapDelete("/{id}", async (string id, bool? force, TrainingWiper wiper, GlobalDataStore dataStore,
+                IHubContext<RefreshHub> hub, CancellationToken ct) =>
+            {
+                var outcome = await wiper.DeleteModelAsync(id, force == true, ct);
+                if (outcome.Result is not null)
+                {
+                    dataStore.InvalidateCache();
+                    try
+                    {
+                        await hub.Clients.All.SendAsync("TrainingUpdated", new { modelId = id, kind = "model-deleted" }, ct);
+                    }
+                    catch (Exception)
+                    {
+                        // Non-fatal: the HTTP response still returns the delete summary.
+                    }
+                }
+                return GlobalBehaviourEndpoints.ToResult(outcome);
+            })
             .WithName("DeleteGlobalModel")
             .RequireSameOrigin();
 

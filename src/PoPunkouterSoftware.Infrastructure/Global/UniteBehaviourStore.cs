@@ -37,9 +37,14 @@ public sealed partial class UniteBehaviourStore : IDisposable
     private int _sandboxVersion;
 
     public UniteBehaviourStore(ILogger<UniteBehaviourStore> logger, IConfiguration config, TokenCredential? credential = null)
+        : this(logger, config, credential, UniteSandbox.IsEnabled)
+    {
+    }
+
+    private UniteBehaviourStore(ILogger<UniteBehaviourStore> logger, IConfiguration config, TokenCredential? credential, bool sandbox)
     {
         _logger = logger;
-        _sandbox = UniteSandbox.IsEnabled;
+        _sandbox = sandbox;
         _tables = new TableClientProvider(
             config,
             logger,
@@ -48,6 +53,10 @@ public sealed partial class UniteBehaviourStore : IDisposable
             config["UniteBehaviours:TableName"] ?? DefaultTableName,
             endpointOverride: ResolveCloudEndpoint(config));
     }
+
+    /// <summary>Creates an isolated in-memory store for tests without mutating process environment variables.</summary>
+    public static UniteBehaviourStore CreateInMemoryForTests(ILogger<UniteBehaviourStore> logger, IConfiguration config) =>
+        new(logger, config, credential: null, sandbox: true);
 
     private static string SandboxKey(string partition, string row) => $"{partition}\0{row}";
 

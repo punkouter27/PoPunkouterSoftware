@@ -6,7 +6,7 @@ Removes all local traces of a model and its behaviors on this PC:
   unite/creatures/INDEX.md                                  its row
   src/PoPunkouterSoftware.Api/App_Data/global/unite.json         its entry in "creatures"
   src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery/     <id>.gif, <id>.mesh.gif, <id>.webp, <id>.mesh.webp,
-                                                                  runtime/<id>.gen.js, <id>/ (brain GIFs) and gallery.json entry
+                                                                 runtime/<id>.gen.js, <id>/ and gallery.json entry
   unite/cloud_runs/                                         run dirs for <id> (prefix or policy/speed/colab_status.json)
   unite/behaviour_runs/ & scripts/global/.local/unite_pipeline/  laptop run dirs and pipeline state for <id>
   unite/factory_seeds/                                      seed files/dirs starting with <id>_

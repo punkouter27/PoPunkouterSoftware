@@ -1,22 +1,24 @@
 <#
 .SYNOPSIS
-    The CODECONSISTANT UI audit in one command: every route in tests/routes.json at 1280 and 390 px in a headed
-    Chromium with GPU flags — console/page/iframe errors, failed requests, #blazor-error-ui, WebGPU + WebGL2,
-    sideways scroll, the version stamp, axe serious/critical — with a screenshot per load and audit.json.
+    The CODECONSISTANT UI audit in one command: every route in tests/routes.json at 1280 and 390 px in Chromium
+    with GPU flags (headless by default; pass -Headed for a visible window) — console/page/iframe errors, failed
+    requests, #blazor-error-ui, WebGPU + WebGL2, sideways scroll, the version stamp, axe serious/critical — with
+    a screenshot per load and audit.json.
 
 .DESCRIPTION
     Local (default): publishes Release to a temp folder, starts it on a free port (Development, pinger and outside
-    probes off, the local scan or the anonymised fixture), audits, stops it. -Live audits the live site instead,
-    within the F1 budget: three page loads, desktop, no interaction.
+    probes off, the local scan or the anonymised fixture), audits headless (avoids Windows headed-window 390px
+    scrollbar false positives), stops it. -Live audits the live site instead, within the F1 budget.
 
 .EXAMPLE
-    pwsh ./scripts/audit-ui.ps1                  # local, headed, -Out defaults to a temp folder
-    pwsh ./scripts/audit-ui.ps1 -Headless
+    pwsh ./scripts/audit-ui.ps1                  # local, headless (default), -Out defaults to a temp folder
+    pwsh ./scripts/audit-ui.ps1 -Headed          # visible Chromium window
     pwsh ./scripts/audit-ui.ps1 -Live -Out C:\temp\live-after
 #>
 [CmdletBinding()]
 param(
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) "popunkoutersoftware-audit-$(Get-Date -Format yyMMdd-HHmmss)"),
+    [switch]$Headed,
     [switch]$Headless,
     [switch]$Live
 )
@@ -25,7 +27,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $routes = Join-Path $repoRoot 'tests/routes.json'
 $program = Join-Path $PSScriptRoot 'audit-ui/audit.cs'
-$mode = @(); if (-not $Headless) { $mode += 'headed' }
+$mode = @(); if ($Headed -and -not $Headless) { $mode += 'headed' }
 
 if ($Live) {
     dotnet run $program -- 'https://app-popunkoutersoftware2.azurewebsites.net' $Out $routes live

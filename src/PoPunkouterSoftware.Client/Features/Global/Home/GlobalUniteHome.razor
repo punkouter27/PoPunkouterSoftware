@@ -139,9 +139,9 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Export" Sortable="false" Width="7.5rem">
+                            <RadzenDataGridColumn Title="Actions" Sortable="false" Width="11.5rem">
                                 <Template Context="model">
-                                    <div class="unite-model-export-cell">
+                                    <div class="unite-model-actions-cell">
                                         @if (CanOpenExport(model))
                                         {
                                             <span @onclick:stopPropagation="true">
@@ -150,6 +150,14 @@
                                                               aria-label="@($"Export {model.Name} to a repo")" />
                                             </span>
                                         }
+                                        <span @onclick:stopPropagation="true">
+                                            <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                          Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => OpenDeleteModelModalAsync(model))"
+                                                          Disabled="@(!CanDeleteModel(model))"
+                                                          title="@DeleteModelTooltip(model)"
+                                                          aria-label="@($"Delete {model.Name} and all its behaviors")" />
+                                        </span>
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
@@ -315,6 +323,38 @@
                     {
                         <ActionResult Ok="@packResult.Ok" Summary="@packResult.Summary" Details="@packResult.Details" OpenDetails="@(!packResult.Ok)" />
                     }
+                </div>
+            }
+        </AppModal>
+
+        <AppModal @ref="_deleteModelModal" Title="Delete model" Width="min(520px, 92vw)" CloseOnOverlayClick="@(!_deleteBusy)" OnClosed="OnDeleteModelModalClosed">
+            @if (_deleteModel is { } del)
+            {
+                <div class="app-page global-page app-modal__body unite-delete-modal">
+                    <div class="unite-delete-modal__meta">
+                        <strong>@del.Name</strong>
+                        <span class="global-mono global-note">@del.Id</span>
+                    </div>
+                    <div class="unite-delete-modal__counts">
+                        <SeverityBadge Tone="@(del.HasComplete ? StatusTone.Good : StatusTone.Muted)" Text="@($"{del.CompleteCount} complete")" />
+                        <SeverityBadge Tone="@(del.HasInProgress ? StatusTone.Info : StatusTone.Muted)" Text="@($"{del.InProgressCount} in-progress training")" />
+                    </div>
+                    <p>
+                        This stops any in-progress training and permanently removes the model, all its behaviors
+                        (done or training), run files, checkpoints, and local/cloud traces.
+                    </p>
+                    @if (_deleteError is not null)
+                    {
+                        <p class="behaviour-problem" role="alert">@_deleteError</p>
+                    }
+                    <div class="unite-delete-modal__actions">
+                        <RadzenButton Text="Delete model & behaviors" Icon="delete_forever" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                      Click="ConfirmDeleteModelAsync" Disabled="@_deleteBusy" IsBusy="@_deleteBusy" BusyText="Deleting…"
+                                      aria-label="@($"Confirm delete {del.Name} and all its behaviors")" />
+                        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
+                                      Click="@(() => _deleteModelModal?.Close())" Disabled="@_deleteBusy"
+                                      aria-label="Cancel deleting model" />
+                    </div>
                 </div>
             }
         </AppModal>

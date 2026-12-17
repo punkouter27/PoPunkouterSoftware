@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.AspNetCore.SignalR;
 using PoPunkouterSoftware.Infrastructure;
@@ -25,6 +26,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     private static readonly string[] ActivityFiles = ["train.log", "train_log.csv", "checkpoint.pt"];
 
     private readonly Lazy<bool> _gpu = new(DetectNvidiaGpu);
+    private readonly ConcurrentDictionary<string, Process> _activeProcesses = new(StringComparer.Ordinal);
 
     /// <summary>True when this PC has an NVIDIA GPU (nvidia-smi lists one): the trainer's MuJoCo Warp backend can run.</summary>
     public bool HasGpu => IsAvailable && _gpu.Value;
@@ -224,6 +226,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         psi.ArgumentList.Add(encoded);
 
         var process = Process.Start(psi) ?? throw new InvalidOperationException("PowerShell did not start.");
+        _activeProcesses[runId] = process;
         NotifyTrainingUpdated(runId, behaviourId, "started");
 
         _ = Task.Run(async () =>
@@ -278,6 +281,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             }
             finally
             {
+                _activeProcesses.TryRemove(new KeyValuePair<string, Process>(runId, process));
                 process.Dispose();
             }
         });
@@ -309,6 +313,50 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             RunId = runId,
             Output = "Asked the trainer to stop. It finishes the current iteration (seconds), saves a checkpoint and says STOPPED in its window.",
         };
+    }
+
+    /// <summary>
+    /// Stops a local training run immediately (used when deleting a model): writes <c>STOP</c> if the folder exists
+    /// and terminates any tracked PowerShell/Python process tree so file handles release before deleting the run folder.
+    /// </summary>
+    public bool ForceStop(string runId)
+    {
+        if (!IsAvailable || !BehaviourRunAdoption.IsRunId(runId))
+            return false;
+
+        var stopped = false;
+        var folder = RunFolder(runId);
+        if (Directory.Exists(folder))
+        {
+            try
+            {
+                File.WriteAllText(Path.Combine(folder, "STOP"), $"force stop {clock.GetUtcNow():O}{Environment.NewLine}");
+                stopped = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Best effort before killing the process tree.
+            }
+        }
+
+        if (_activeProcesses.TryRemove(runId, out var proc))
+        {
+            try
+            {
+                if (!proc.HasExited)
+                {
+                    proc.Kill(entireProcessTree: true);
+                    proc.WaitForExit(3000);
+                }
+                stopped = true;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception or ObjectDisposedException)
+            {
+                // Process already exited or disposed.
+            }
+        }
+
+        return stopped;
     }
 
     /// <summary>
@@ -515,19 +563,32 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         if (!IsAvailable)
             return $"The laptop run {runId} is on your PC: delete it from http://localhost:8000 there, or its folder comes back on the next adopt.";
 
+        if (_activeProcesses.ContainsKey(runId))
+            ForceStop(runId);
+
         string? problem = null;
         foreach (var dir in new[] { RunFolder(runId), Path.Combine(local.RepoRoot!, PipelineStateDir, runId) })
         {
             if (!Directory.Exists(dir))
                 continue;
-            try
+            Exception? lastError = null;
+            for (var attempt = 0; attempt < 4; attempt++)
             {
-                Directory.Delete(dir, recursive: true);
+                try
+                {
+                    Directory.Delete(dir, recursive: true);
+                    lastError = null;
+                    break;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    lastError = ex;
+                    if (attempt < 3)
+                        Thread.Sleep(150);
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                problem = $"Part of the laptop run {runId} could not be deleted ({ex.Message}). Close its trainer window and delete again.";
-            }
+            if (lastError is not null)
+                problem = $"Part of the laptop run {runId} could not be deleted ({lastError.Message}). Close its trainer window and delete again.";
         }
 
         if (problem is null)

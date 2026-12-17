@@ -222,6 +222,65 @@ public sealed class BenchmarkService(
         if (string.IsNullOrWhiteSpace(matchedRunId))
             return null;
 
+        return StopColabRunById(root, matchedRunId, matchedSession);
+    }
+
+    /// <summary>
+    /// Stops every active headless Google Colab GPU run belonging to <paramref name="creatureId"/> or any of its
+    /// <paramref name="behaviourIds"/>. Returns one <see cref="TrainActionResponse"/> per matched active run.
+    /// </summary>
+    public List<TrainActionResponse> StopColabRunsForModel(string creatureId, IEnumerable<string>? behaviourIds = null)
+    {
+        var results = new List<TrainActionResponse>();
+        if (!local.IsAvailable || local.RepoRoot is not { } root || string.IsNullOrWhiteSpace(creatureId))
+            return results;
+
+        var runsRoot = Path.Combine(root, "unite", "cloud_runs");
+        if (!Directory.Exists(runsRoot))
+            return results;
+
+        var behSet = behaviourIds is null
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(behaviourIds.Where(b => !string.IsNullOrWhiteSpace(b)), StringComparer.OrdinalIgnoreCase);
+        var modelPrefix = creatureId + "_";
+        var innerToken = "_" + creatureId + "_";
+        var seenRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var statusFile in Directory.EnumerateFiles(runsRoot, "colab_status.json", SearchOption.AllDirectories))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(statusFile));
+                var r = doc.RootElement;
+                if (!string.Equals(Str(r, "status"), "running", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var runId = Str(r, "run_id");
+                if (string.IsNullOrWhiteSpace(runId) || !seenRuns.Add(runId))
+                    continue;
+                var creature = Str(r, "creature");
+                var beh = Str(r, "behaviour");
+                var matches = string.Equals(creature, creatureId, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrWhiteSpace(beh) && (behSet.Contains(beh)
+                        || string.Equals(beh, creatureId, StringComparison.OrdinalIgnoreCase)
+                        || beh.StartsWith(modelPrefix, StringComparison.OrdinalIgnoreCase)))
+                    || runId.StartsWith(modelPrefix, StringComparison.OrdinalIgnoreCase)
+                    || runId.Contains(innerToken, StringComparison.OrdinalIgnoreCase);
+                if (!matches)
+                    continue;
+
+                results.Add(StopColabRunById(root, runId, Str(r, "session")));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // Ignore transient writes while supervisor flushes colab_status.json.
+            }
+        }
+
+        return results;
+    }
+
+    private TrainActionResponse StopColabRunById(string root, string matchedRunId, string? matchedSession)
+    {
         var bridge = Path.Combine(root, "scripts", "gcp", "colab_cli_bridge.py");
         if (!File.Exists(bridge))
             return new TrainActionResponse { Ok = false, RunId = matchedRunId, Output = "scripts/gcp/colab_cli_bridge.py not found." };

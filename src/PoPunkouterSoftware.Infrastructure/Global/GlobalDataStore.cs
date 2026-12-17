@@ -33,6 +33,13 @@ public sealed partial class GlobalDataStore
 
     private sealed record CacheEntry(DateTime LastWriteUtc, long Length, object Value);
 
+    /// <summary>Clears all cached snapshot files so mutations on disk take effect immediately.</summary>
+    public void InvalidateCache()
+    {
+        _cache.Clear();
+        _crawlBrains = null;
+    }
+
     // ─── Raw snapshot reads ─────────────────────────────────────────────────
 
     public GlobalSnapshotDto LoadFleet()

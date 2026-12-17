@@ -49,5 +49,14 @@ public static partial class FactoryCharacters
         FactoryControls.Save(repoRoot, FileName, node);
     }
 
+    /// <summary>Removes <paramref name="modelId"/> from <c>characters.json</c> when present.</summary>
+    public static void Remove(string repoRoot, string modelId)
+    {
+        var node = FactoryControls.Load(repoRoot, FileName);
+        if (node["characters"] is not JsonObject all || !all.Remove(modelId))
+            return;
+        FactoryControls.Save(repoRoot, FileName, node);
+    }
+
     private static string? Text(JsonObject o, string name) => o[name] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;
 }

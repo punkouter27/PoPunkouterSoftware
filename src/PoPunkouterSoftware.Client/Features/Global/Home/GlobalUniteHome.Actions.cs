@@ -214,4 +214,76 @@ public partial class GlobalUniteHome
             _packProgress = null;
         }
     }
+
+    private bool CanDeleteModel(HomeModelRow model)
+    {
+        if (string.Equals(model.Id, UniteCreatures.R1, StringComparison.Ordinal) || _host is null)
+            return false;
+        if (_host.CanDeleteModels)
+            return true;
+        return _host.CanDeleteCloudModels && _host.CloudModels.Contains(model.Id, StringComparer.Ordinal);
+    }
+
+    private string DeleteModelTooltip(HomeModelRow model)
+    {
+        if (string.Equals(model.Id, UniteCreatures.R1, StringComparison.Ordinal))
+            return "Unitree R1 is your physical robot twin and cannot be deleted";
+        if (!CanDeleteModel(model))
+            return _host?.DeleteModelsUnavailableReason ?? "Models cannot be deleted on this host.";
+        return $"Delete {model.Name} and all its behaviors";
+    }
+
+    private async Task OpenDeleteModelModalAsync(HomeModelRow model)
+    {
+        if (!CanDeleteModel(model))
+            return;
+        _deleteModel = model;
+        _deleteError = null;
+        StateHasChanged();
+        if (_deleteModelModal is not null)
+            await _deleteModelModal.OpenAsync("Delete model");
+    }
+
+    private void OnDeleteModelModalClosed()
+    {
+        if (_deleteBusy)
+            return;
+        _deleteModel = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteModelAsync()
+    {
+        if (_deleteModel is not { } model || _deleteBusy)
+            return;
+        _deleteBusy = true;
+        _deleteError = null;
+        StateHasChanged();
+        try
+        {
+            var (result, problem) = await Api.DeleteModelAsync(model.Id, force: true);
+            if (_disposed)
+                return;
+            if (problem is not null)
+            {
+                _deleteError = problem;
+                return;
+            }
+
+            _deleteModel = null;
+            _deleteModelModal?.Close();
+            StatusMessage = TrainingDeleteText.Describe(result, $"Deleted {model.Name}");
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _deleteError = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _deleteBusy = false;
+        }
+    }
 }

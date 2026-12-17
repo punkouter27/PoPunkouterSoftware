@@ -69,6 +69,12 @@ public partial class GlobalUniteHome
     private (string ModelId, bool Ok, string Summary, string Details)? _packResult;
     private string ExportModalTitle => _exportModel is null ? "Export model" : $"Export · {_exportModel.Name}";
 
+    // Centered Delete model modal state
+    private AppModal? _deleteModelModal;
+    private HomeModelRow? _deleteModel;
+    private bool _deleteBusy;
+    private string? _deleteError;
+
     // Add model / behaviour drawer state
     private AppDrawer? _drawer;
     private DrawerMode _drawerMode;
@@ -439,6 +445,13 @@ public partial class GlobalUniteHome
             _exportModel = _models.FirstOrDefault(m => string.Equals(m.Id, _exportModel.Id, StringComparison.Ordinal));
             if (_exportModel is null || !CanOpenExport(_exportModel))
                 _exportModal?.Close();
+        }
+
+        if (_deleteModel is not null && !_deleteBusy)
+        {
+            _deleteModel = _models.FirstOrDefault(m => string.Equals(m.Id, _deleteModel.Id, StringComparison.Ordinal));
+            if (_deleteModel is null)
+                _deleteModelModal?.Close();
         }
     }
 

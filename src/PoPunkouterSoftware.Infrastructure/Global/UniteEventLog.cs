@@ -34,9 +34,14 @@ public sealed class UniteEventLog : IDisposable
     private readonly ConcurrentDictionary<string, UniteHistoryEntryDto> _sandboxRows = new(StringComparer.Ordinal);
 
     public UniteEventLog(ILogger<UniteEventLog> logger, IConfiguration config, TokenCredential? credential = null)
+        : this(logger, config, credential, UniteSandbox.IsEnabled)
+    {
+    }
+
+    private UniteEventLog(ILogger<UniteEventLog> logger, IConfiguration config, TokenCredential? credential, bool sandbox)
     {
         _logger = logger;
-        _sandbox = UniteSandbox.IsEnabled;
+        _sandbox = sandbox;
         _tables = new TableClientProvider(
             config,
             logger,
@@ -45,6 +50,10 @@ public sealed class UniteEventLog : IDisposable
             config["UniteEvents:TableName"] ?? DefaultTableName,
             endpointOverride: UniteBehaviourStore.ResolveCloudEndpoint(config));
     }
+
+    /// <summary>Creates an isolated in-memory event log for tests without mutating process environment variables.</summary>
+    public static UniteEventLog CreateInMemoryForTests(ILogger<UniteEventLog> logger, IConfiguration config) =>
+        new(logger, config, credential: null, sandbox: true);
 
     /// <summary>Raised after entries were written (the History page reloads over SignalR).</summary>
     public event Action? Recorded;

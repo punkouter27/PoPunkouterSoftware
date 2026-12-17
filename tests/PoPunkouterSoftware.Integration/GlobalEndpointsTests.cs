@@ -262,6 +262,25 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
         await Step.RunAsync("Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything", () => Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything());
         await Step.RunAsync("Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound", () => Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound());
+        await Step.RunAsync("Models_DeleteEndpointEnforcesAuthSameOriginAndR1Protection", () => Models_DeleteEndpointEnforcesAuthSameOriginAndR1Protection());
+    }
+
+    private async Task Models_DeleteEndpointEnforcesAuthSameOriginAndR1Protection()
+    {
+        using var anon = app.CreateClient(new() { AllowAutoRedirect = false });
+        (await anon.DeleteAsync("/api/global/models/demo_model")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var noHeader = app.CreateClient(new() { AllowAutoRedirect = false });
+        noHeader.DefaultRequestHeaders.Add("X-Fake-User", "global-tests");
+        (await noHeader.DeleteAsync("/api/global/models/demo_model")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var signedIn = SignedIn(app);
+        var bad = await signedIn.DeleteAsync("/api/global/models/Invalid%20Model");
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var r1 = await signedIn.DeleteAsync($"/api/global/models/{UniteCreatures.R1}?force=true");
+        r1.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await r1.Content.ReadAsStringAsync()).Should().Contain("physical robot twin");
     }
 
     private async Task Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound()

@@ -126,4 +126,39 @@ public static partial class FactoryPriorities
             labels[itemId] = label.Trim();
         return Save(repoRoot, next, now, labels);
     }
+
+    /// <summary>Removes every queued/priority entry belonging to <paramref name="modelId"/> or its behaviours.</summary>
+    public static FactoryPrioritiesDto? RemoveForModel(string repoRoot, string modelId, IReadOnlyCollection<string> behaviourIds, DateTimeOffset now)
+    {
+        var (current, labels) = ReadWithLabels(repoRoot);
+        if (current is null)
+            return null;
+
+        var behSet = behaviourIds.Count > 0
+            ? new HashSet<string>(behaviourIds, StringComparer.OrdinalIgnoreCase)
+            : null;
+        var modelPrefix = modelId + "_";
+        var modelDash = modelId + "-";
+        var labelPrefix = modelId + ":";
+
+        bool Matches(string itemId)
+        {
+            var rest = itemId.Contains(':') ? itemId[(itemId.IndexOf(':') + 1)..] : itemId;
+            if (string.Equals(rest, modelId, StringComparison.OrdinalIgnoreCase)
+                || rest.StartsWith(modelPrefix, StringComparison.OrdinalIgnoreCase)
+                || rest.StartsWith(modelDash, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (behSet is not null && behSet.Contains(rest))
+                return true;
+            return labels.TryGetValue(itemId, out var lbl) && lbl.StartsWith(labelPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var kept = current.Order.Where(id => !Matches(id)).ToList();
+        if (kept.Count == current.Order.Count)
+            return current;
+
+        foreach (var key in labels.Keys.Where(Matches).ToList())
+            labels.Remove(key);
+        return Save(repoRoot, kept, now, labels);
+    }
 }
