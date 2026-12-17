@@ -77,6 +77,17 @@
             }
             else
             {
+                @if (SelectedDeletableModels is { Count: > 0 } selected)
+                {
+                    <div class="unite-bulk-bar" role="region" aria-label="Selected model actions">
+                        <strong class="unite-bulk-bar__count">@Plural(selected.Count, "model") selected</strong>
+                        <RadzenButton Text="@($"Delete selected ({selected.Count})")" Icon="delete" ButtonStyle="ButtonStyle.Danger"
+                                      Size="ButtonSize.Small" Click="OpenBulkDeleteModalAsync"
+                                      aria-label="@($"Delete {Plural(selected.Count, "selected model")} and all their behaviors")" />
+                        <RadzenButton Text="Clear" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.Small"
+                                      Click="ClearSelectedModels" aria-label="Clear model selection" />
+                    </div>
+                }
                 <div class="unite-models-grid-wrap">
                     <RadzenDataGrid TItem="HomeModelRow" @ref="_modelsGrid" Data="@_models"
                                     ExpandMode="DataGridExpandMode.Multiple"
@@ -87,6 +98,24 @@
                                     class="global-datagrid unite-models-grid"
                                     AriaLabel="UNITE models and their behaviors">
                         <Columns>
+                            <RadzenDataGridColumn Sortable="false" Width="2.6rem" TextAlign="TextAlign.Center">
+                                <HeaderTemplate>
+                                    <span @onclick:stopPropagation="true">
+                                        <RadzenCheckBox TValue="bool" Value="@AllDeletableSelected"
+                                                        Change="@ToggleSelectAllDeletable"
+                                                        Disabled="@(DeletableModels.Count == 0)"
+                                                        AriaLabel="Select all deletable models" />
+                                    </span>
+                                </HeaderTemplate>
+                                <Template Context="model">
+                                    <span @onclick:stopPropagation="true" title="@(CanDeleteModel(model) ? $"Select {model.Name}" : DeleteModelTooltip(model))">
+                                        <RadzenCheckBox TValue="bool" Value="@IsModelSelected(model.Id)"
+                                                        Change="@(v => ToggleModelSelected(model.Id, v))"
+                                                        Disabled="@(!CanDeleteModel(model))"
+                                                        AriaLabel="@($"Select {model.Name} for deletion")" />
+                                    </span>
+                                </Template>
+                            </RadzenDataGridColumn>
                             <RadzenDataGridColumn Property="Name" Title="Model">
                                 <Template Context="model">
                                     <div class="unite-model-cell">
@@ -164,27 +193,20 @@
                         </Columns>
                         <Template Context="model">
                             <div class="unite-model-children">
-                                @if (model.CompleteBehaviours.Count == 0)
+                                @if (model.AllBehaviours.Count == 0)
                                 {
                                     <p class="unite-children-empty global-note">
-                                        @if (model.HasInProgress)
-                                        {
-                                            <text>No complete behaviors yet for @model.Name — training is in progress.</text>
-                                        }
-                                        else
-                                        {
-                                            <text>No complete behaviors yet for @model.Name — use Add behavior above to start training one.</text>
-                                        }
+                                        No behaviors yet for @model.Name — use Add behavior above to start training one.
                                     </p>
                                 }
                                 else
                                 {
                                     <div class="unite-child-grid-wrap">
-                                        <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@model.CompleteBehaviours"
+                                        <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@model.AllBehaviours"
                                                         class="global-datagrid unite-child-grid" Density="Density.Compact"
                                                         AllowSorting="true"
                                                         RowClick="@(args => OnBehaviorRowClickAsync(args.Data))"
-                                                        AriaLabel="@($"Complete behaviors for {model.Name}")">
+                                                        AriaLabel="@($"In-progress and complete behaviors for {model.Name}")">
                                             <Columns>
                                                 <RadzenDataGridColumn Property="Name" Title="Behavior">
                                                     <Template Context="item">
@@ -227,12 +249,22 @@
                                                         <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
                                                     </Template>
                                                 </RadzenDataGridColumn>
-                                                <RadzenDataGridColumn Title="3D" Sortable="false" Width="7.5rem">
+                                                <RadzenDataGridColumn Title="Action" Sortable="false" Width="8rem">
                                                     <Template Context="item">
                                                         <span @onclick:stopPropagation="true">
-                                                            <RadzenButton Text="View 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
-                                                                          Click="@(() => OpenWatchModalAsync(item))"
-                                                                          aria-label="@($"View {item.Name} in 3D")" />
+                                                            @if (CanWatchIn3D(item))
+                                                            {
+                                                                <RadzenButton Text="View 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
+                                                                              Click="@(() => OpenWatchModalAsync(item))"
+                                                                              aria-label="@($"View {item.Name} in 3D")" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <RadzenButton Text="Training" Icon="speed" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                                              class="unite-btn-subtle"
+                                                                              Click="@(() => OpenTrainingPage(item))"
+                                                                              aria-label="@($"Open training status for {item.Name}")" />
+                                                            }
                                                         </span>
                                                     </Template>
                                                 </RadzenDataGridColumn>
@@ -327,33 +359,57 @@
             }
         </AppModal>
 
-        <AppModal @ref="_deleteModelModal" Title="Delete model" Width="min(520px, 92vw)" CloseOnOverlayClick="@(!_deleteBusy)" OnClosed="OnDeleteModelModalClosed">
-            @if (_deleteModel is { } del)
+        <AppModal @ref="_deleteModelModal" Title="@DeleteModalTitle" Width="min(560px, 92vw)" CloseOnOverlayClick="@(!_deleteBusy)" OnClosed="OnDeleteModelModalClosed">
+            @if (_deleteTargets.Count > 0)
             {
+                var totalComplete = _deleteTargets.Sum(t => t.CompleteCount);
+                var totalTraining = _deleteTargets.Sum(t => t.InProgressCount);
                 <div class="app-page global-page app-modal__body unite-delete-modal">
-                    <div class="unite-delete-modal__meta">
-                        <strong>@del.Name</strong>
-                        <span class="global-mono global-note">@del.Id</span>
-                    </div>
+                    @if (_deleteTargets.Count == 1)
+                    {
+                        var del = _deleteTargets[0];
+                        <div class="unite-delete-modal__meta">
+                            <strong>@del.Name</strong>
+                            <span class="global-mono global-note">@del.Id</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="unite-delete-modal__list">
+                            @foreach (var del in _deleteTargets)
+                            {
+                                <li>
+                                    <strong>@del.Name</strong>
+                                    <span class="global-mono global-note">@del.Id</span>
+                                </li>
+                            }
+                        </ul>
+                    }
                     <div class="unite-delete-modal__counts">
-                        <SeverityBadge Tone="@(del.HasComplete ? StatusTone.Good : StatusTone.Muted)" Text="@($"{del.CompleteCount} complete")" />
-                        <SeverityBadge Tone="@(del.HasInProgress ? StatusTone.Info : StatusTone.Muted)" Text="@($"{del.InProgressCount} in-progress training")" />
+                        <SeverityBadge Tone="@(totalComplete > 0 ? StatusTone.Good : StatusTone.Muted)" Text="@($"{totalComplete} complete")" />
+                        <SeverityBadge Tone="@(totalTraining > 0 ? StatusTone.Info : StatusTone.Muted)" Text="@($"{totalTraining} in-progress training")" />
                     </div>
                     <p>
-                        This stops any in-progress training and permanently removes the model, all its behaviors
+                        This stops any in-progress training and permanently removes
+                        @(_deleteTargets.Count == 1 ? "the model" : $"all {_deleteTargets.Count} models"), all behaviors
                         (done or training), run files, checkpoints, and local/cloud traces.
                     </p>
+                    @if (_deleteProgress is not null)
+                    {
+                        <p class="global-note" role="status">@_deleteProgress</p>
+                    }
                     @if (_deleteError is not null)
                     {
                         <p class="behaviour-problem" role="alert">@_deleteError</p>
                     }
                     <div class="unite-delete-modal__actions">
-                        <RadzenButton Text="Delete model & behaviors" Icon="delete_forever" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                        <RadzenButton Text="@(_deleteTargets.Count == 1 ? "Delete model & behaviors" : $"Delete {_deleteTargets.Count} models & behaviors")"
+                                      Icon="delete_forever" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
                                       Click="ConfirmDeleteModelAsync" Disabled="@_deleteBusy" IsBusy="@_deleteBusy" BusyText="Deleting…"
-                                      aria-label="@($"Confirm delete {del.Name} and all its behaviors")" />
+                                      aria-label="@($"Confirm delete {Plural(_deleteTargets.Count, "model")} and all behaviors")" />
                         <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
                                       Click="@(() => _deleteModelModal?.Close())" Disabled="@_deleteBusy"
-                                      aria-label="Cancel deleting model" />
+                                      aria-label="Cancel deleting models" />
                     </div>
                 </div>
             }

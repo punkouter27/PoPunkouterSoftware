@@ -233,48 +233,143 @@ public partial class GlobalUniteHome
         return $"Delete {model.Name} and all its behaviors";
     }
 
+    private List<HomeModelRow> DeletableModels => [.. _models.Where(CanDeleteModel)];
+
+    private List<HomeModelRow> SelectedDeletableModels =>
+        [.. _models.Where(m => _selectedModelIds.Contains(m.Id) && CanDeleteModel(m))];
+
+    private bool IsModelSelected(string modelId) => _selectedModelIds.Contains(modelId);
+
+    private bool AllDeletableSelected
+    {
+        get
+        {
+            var deletable = DeletableModels;
+            return deletable.Count > 0 && deletable.All(m => _selectedModelIds.Contains(m.Id));
+        }
+    }
+
+    private void ToggleModelSelected(string modelId, bool selected)
+    {
+        if (selected)
+            _selectedModelIds.Add(modelId);
+        else
+            _selectedModelIds.Remove(modelId);
+    }
+
+    private void ToggleSelectAllDeletable(bool selected)
+    {
+        _selectedModelIds.Clear();
+        if (selected)
+        {
+            foreach (var m in DeletableModels)
+                _selectedModelIds.Add(m.Id);
+        }
+    }
+
+    private void ClearSelectedModels() => _selectedModelIds.Clear();
+
     private async Task OpenDeleteModelModalAsync(HomeModelRow model)
     {
         if (!CanDeleteModel(model))
             return;
-        _deleteModel = model;
+        _deleteTargets = [model];
         _deleteError = null;
+        _deleteProgress = null;
         StateHasChanged();
         if (_deleteModelModal is not null)
-            await _deleteModelModal.OpenAsync("Delete model");
+            await _deleteModelModal.OpenAsync(DeleteModalTitle);
+    }
+
+    private async Task OpenBulkDeleteModalAsync()
+    {
+        var targets = SelectedDeletableModels;
+        if (targets.Count == 0)
+            return;
+        _deleteTargets = targets;
+        _deleteError = null;
+        _deleteProgress = null;
+        StateHasChanged();
+        if (_deleteModelModal is not null)
+            await _deleteModelModal.OpenAsync(DeleteModalTitle);
     }
 
     private void OnDeleteModelModalClosed()
     {
         if (_deleteBusy)
             return;
-        _deleteModel = null;
+        _deleteTargets = [];
+        _deleteProgress = null;
         _deleteError = null;
     }
 
     private async Task ConfirmDeleteModelAsync()
     {
-        if (_deleteModel is not { } model || _deleteBusy)
+        if (_deleteTargets.Count == 0 || _deleteBusy)
             return;
+        var targets = _deleteTargets.ToList();
         _deleteBusy = true;
         _deleteError = null;
+        _deleteProgress = null;
         StateHasChanged();
+
+        var deletedNames = new List<string>();
+        var merged = new TrainingDeleteResultDto();
+        var failures = new List<string>();
         try
         {
-            var (result, problem) = await Api.DeleteModelAsync(model.Id, force: true);
-            if (_disposed)
-                return;
-            if (problem is not null)
+            for (var i = 0; i < targets.Count; i++)
             {
-                _deleteError = problem;
+                var model = targets[i];
+                if (targets.Count > 1)
+                {
+                    _deleteProgress = $"Deleting {i + 1} of {targets.Count}: {model.Name}…";
+                    StateHasChanged();
+                }
+
+                var (result, problem) = await Api.DeleteModelAsync(model.Id, force: true);
+                if (_disposed)
+                    return;
+
+                if (problem is not null)
+                {
+                    failures.Add($"{model.Name}: {problem}");
+                    continue;
+                }
+
+                deletedNames.Add(model.Name);
+                _selectedModelIds.Remove(model.Id);
+                if (result is not null)
+                {
+                    merged.Behaviours.AddRange(result.Behaviours);
+                    merged.Runs += result.Runs;
+                    merged.Brains.AddRange(result.Brains);
+                    merged.Models.AddRange(result.Models);
+                    merged.Notes.AddRange(result.Notes);
+                }
+            }
+
+            if (deletedNames.Count > 0)
+            {
+                Api.InvalidateGlobal();
+                await LoadAsync();
+            }
+
+            if (failures.Count > 0)
+            {
+                _deleteTargets = [.. _deleteTargets.Where(t => !deletedNames.Contains(t.Name, StringComparer.Ordinal))];
+                _deleteError = string.Join(" · ", failures);
+                if (deletedNames.Count > 0)
+                    StatusMessage = $"Deleted {string.Join(", ", deletedNames)}; {Plural(failures.Count, "model")} failed.";
                 return;
             }
 
-            _deleteModel = null;
+            _deleteTargets = [];
             _deleteModelModal?.Close();
-            StatusMessage = TrainingDeleteText.Describe(result, $"Deleted {model.Name}");
-            Api.InvalidateGlobal();
-            await LoadAsync();
+            var headline = deletedNames.Count == 1
+                ? $"Deleted {deletedNames[0]}"
+                : $"Deleted {Plural(deletedNames.Count, "model")} ({string.Join(", ", deletedNames)})";
+            StatusMessage = TrainingDeleteText.Describe(merged, headline);
         }
         catch (Exception ex)
         {
@@ -284,6 +379,7 @@ public partial class GlobalUniteHome
         finally
         {
             _deleteBusy = false;
+            _deleteProgress = null;
         }
     }
 }

@@ -69,11 +69,14 @@ public partial class GlobalUniteHome
     private (string ModelId, bool Ok, string Summary, string Details)? _packResult;
     private string ExportModalTitle => _exportModel is null ? "Export model" : $"Export · {_exportModel.Name}";
 
-    // Centered Delete model modal state
+    // Centered Delete model(s) modal & bulk selection state
+    private readonly HashSet<string> _selectedModelIds = new(StringComparer.Ordinal);
     private AppModal? _deleteModelModal;
-    private HomeModelRow? _deleteModel;
+    private List<HomeModelRow> _deleteTargets = [];
     private bool _deleteBusy;
+    private string? _deleteProgress;
     private string? _deleteError;
+    private string DeleteModalTitle => _deleteTargets.Count <= 1 ? "Delete model" : $"Delete {_deleteTargets.Count} models";
 
     // Add model / behaviour drawer state
     private AppDrawer? _drawer;
@@ -419,7 +422,7 @@ public partial class GlobalUniteHome
 
         if (_watchItem is not null)
         {
-            var refreshed = _models.SelectMany(m => m.CompleteBehaviours)
+            var refreshed = _models.SelectMany(m => m.AllBehaviours)
                 .FirstOrDefault(i => i.Category == _watchItem.Category && i.Id == _watchItem.Id);
             if (refreshed is not null)
             {
@@ -447,10 +450,14 @@ public partial class GlobalUniteHome
                 _exportModal?.Close();
         }
 
-        if (_deleteModel is not null && !_deleteBusy)
+        var validIds = _models.Where(CanDeleteModel).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        _selectedModelIds.IntersectWith(validIds);
+
+        if (_deleteTargets.Count > 0 && !_deleteBusy)
         {
-            _deleteModel = _models.FirstOrDefault(m => string.Equals(m.Id, _deleteModel.Id, StringComparison.Ordinal));
-            if (_deleteModel is null)
+            var byId = _models.ToDictionary(m => m.Id, StringComparer.Ordinal);
+            _deleteTargets = [.. _deleteTargets.Where(t => byId.ContainsKey(t.Id)).Select(t => byId[t.Id])];
+            if (_deleteTargets.Count == 0)
                 _deleteModelModal?.Close();
         }
     }
@@ -472,11 +479,27 @@ public partial class GlobalUniteHome
         args.Attributes["class"] = "is-expandable-row";
     }
 
+    private static bool CanWatchIn3D(UniteInventoryItemDto item) =>
+        !string.IsNullOrWhiteSpace(UniteHomeTree.PlayablePolicySha256(item))
+        || UniteHomeTree.IsCompleteBehaviour(item)
+        || UniteHomeTree.IsPublishedStoreBrain(item);
+
+    private void OpenTrainingPage(UniteInventoryItemDto item)
+    {
+        var target = !string.IsNullOrWhiteSpace(item.ModelId)
+            ? $"/global/factory?model={Uri.EscapeDataString(item.ModelId)}"
+            : "/global/factory";
+        Nav.NavigateTo(target);
+    }
+
     private async Task OnBehaviorRowClickAsync(UniteInventoryItemDto? item)
     {
         if (item is null)
             return;
-        await OpenWatchModalAsync(item);
+        if (CanWatchIn3D(item))
+            await OpenWatchModalAsync(item);
+        else
+            OpenTrainingPage(item);
     }
 
     private async Task OpenWatchModalAsync(UniteInventoryItemDto item, string? corner = null)

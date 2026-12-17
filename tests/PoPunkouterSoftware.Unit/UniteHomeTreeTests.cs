@@ -141,14 +141,19 @@ public sealed class UniteHomeTreeTests
         r1Row.HasComplete.Should().BeTrue();
         r1Row.HasInProgress.Should().BeTrue();
         r1Row.CompleteBehaviours.Select(c => c.Name).Should().Equal("r1_stand_v1", "Walk");
+        r1Row.InProgressItems.Select(i => i.Name).Should().Equal("Glute Bridge");
+        r1Row.AllBehaviours.Select(i => i.Name).Should().Equal("Glute Bridge", "r1_stand_v1", "Walk");
         var spiderRow = homeRows[1];
         spiderRow.HasComplete.Should().BeFalse();
         spiderRow.HasInProgress.Should().BeTrue();
         spiderRow.CompleteBehaviours.Should().BeEmpty();
+        spiderRow.InProgressItems.Select(i => i.Id).Should().Equal("spider_run_1");
+        spiderRow.AllBehaviours.Select(i => i.Id).Should().Equal("spider_run_1");
         var idleRow = homeRows[2];
         idleRow.HasComplete.Should().BeFalse();
         idleRow.HasInProgress.Should().BeFalse();
         idleRow.CompleteBehaviours.Should().BeEmpty();
+        idleRow.AllBehaviours.Should().BeEmpty();
     }
 
     private static void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()

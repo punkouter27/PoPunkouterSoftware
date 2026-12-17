@@ -4,17 +4,19 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
 
-/// <summary>One parent model row on UNITE Home: every created model, with its complete behaviors and active training count.</summary>
+/// <summary>One parent model row on UNITE Home: every created model, with its in-progress and complete behaviors.</summary>
 public sealed record HomeModelRow(
     UniteInventoryItemDto Model,
     List<UniteInventoryItemDto> CompleteBehaviours,
-    int InProgressCount)
+    List<UniteInventoryItemDto> InProgressItems)
 {
     public string Id => Model.Id;
     public string Name => Model.Name;
     public int CompleteCount => CompleteBehaviours.Count;
+    public int InProgressCount => InProgressItems.Count;
     public bool HasComplete => CompleteBehaviours.Count > 0;
-    public bool HasInProgress => InProgressCount > 0;
+    public bool HasInProgress => InProgressItems.Count > 0;
+    public List<UniteInventoryItemDto> AllBehaviours { get; } = [.. InProgressItems, .. CompleteBehaviours];
 }
 
 /// <summary>Selectable model option for adding a behaviour.</summary>
@@ -23,7 +25,8 @@ public sealed record BehaviourModelOption(string Id, string Name, string? BodyTy
 /// <summary>
 /// Pure projection and ordering for UNITE Home's master-detail Radzen grid.
 /// Parent rows include all created models (including newly imported/idle models with zero behaviors);
-/// child rows under each model list complete behaviors only (consolidating Complete behaviours and published store brains).
+/// child rows under each model list in-progress trainings first, followed by complete behaviors
+/// (consolidating Complete behaviours and published store brains).
 /// </summary>
 public static partial class UniteHomeTree
 {
@@ -101,34 +104,67 @@ public static partial class UniteHomeTree
             complete.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
 
             var activeTrainingBehaviourIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var inProgressCount = 0;
+            var completeBehaviourIds = complete
+                .Select(c => !string.IsNullOrWhiteSpace(c.BehaviourId) ? c.BehaviourId : c.Id)
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var inProgress = new List<UniteInventoryItemDto>();
 
-            foreach (var run in own.Where(i => i.Category == UniteInventoryCategories.Training && UniteStages.IsTraining(i)))
+            foreach (var run in own
+                .Where(i => i.Category == UniteInventoryCategories.Training && UniteStages.IsTraining(i))
+                .OrderByDescending(i => i.UpdatedAt)
+                .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
             {
-                inProgressCount++;
+                inProgress.Add(run);
                 if (!string.IsNullOrWhiteSpace(run.BehaviourId))
                     activeTrainingBehaviourIds.Add(run.BehaviourId);
             }
 
-            foreach (var beh in own.Where(i => i.Category == UniteInventoryCategories.Behaviour && IsInProgressItem(i)))
+            foreach (var beh in own
+                .Where(i => i.Category == UniteInventoryCategories.Behaviour && IsInProgressItem(i))
+                .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
             {
-                if (string.IsNullOrWhiteSpace(beh.BehaviourId) || activeTrainingBehaviourIds.Add(beh.BehaviourId))
-                    inProgressCount++;
+                var key = !string.IsNullOrWhiteSpace(beh.BehaviourId) ? beh.BehaviourId : beh.Id;
+                if (completeBehaviourIds.Contains(key))
+                    continue;
+                if (string.IsNullOrWhiteSpace(key) || activeTrainingBehaviourIds.Add(key))
+                    inProgress.Add(beh);
             }
 
             if (factoryTraining is { Count: > 0 })
             {
                 foreach (var ft in factoryTraining.Where(t => string.Equals(t.Creature, model.Id, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (string.IsNullOrWhiteSpace(ft.Behaviour) || activeTrainingBehaviourIds.Add(ft.Behaviour))
-                        inProgressCount++;
+                    if (!string.IsNullOrWhiteSpace(ft.Behaviour) && !activeTrainingBehaviourIds.Add(ft.Behaviour))
+                        continue;
+                    inProgress.Add(FactoryTrainingToItem(model.Id, ft));
                 }
             }
 
-            rows.Add(new HomeModelRow(model, complete, inProgressCount));
+            rows.Add(new HomeModelRow(model, complete, inProgress));
         }
 
         return rows;
+    }
+
+    private static UniteInventoryItemDto FactoryTrainingToItem(string modelId, FactoryTrainingDto ft)
+    {
+        var row = TrainingNowRow.From(ft);
+        var pct = row.Percent;
+        var status = pct is > 0 ? $"Training · {pct}%" : "Training";
+        return new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Training,
+            Id = !string.IsNullOrWhiteSpace(ft.RunId) ? ft.RunId : (!string.IsNullOrWhiteSpace(ft.Behaviour) ? ft.Behaviour : $"{modelId}_{ft.Skill}"),
+            BehaviourId = ft.Behaviour ?? "",
+            ModelId = modelId,
+            Name = !string.IsNullOrWhiteSpace(ft.Skill) ? ft.Skill.Replace('_', ' ') : row.Title,
+            Skill = ft.Skill ?? "",
+            Status = status,
+            Tone = "info",
+            Details = string.Join(" · ", row.Facts),
+            Where = !string.IsNullOrWhiteSpace(ft.Device) ? ft.Device : "Factory",
+        };
     }
 
     public static bool ForcesRunsOpen(string filter, string? search) =>
