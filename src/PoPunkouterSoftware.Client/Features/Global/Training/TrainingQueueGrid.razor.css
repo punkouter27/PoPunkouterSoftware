@@ -65,6 +65,22 @@
         padding-inline: 1px;
         min-width: 0;
     }
+
+    /* Phone rows are tall already: the row buttons sit two by two. */
+    .training-queue__actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        max-width: 4.5rem;
+    }
+
+    /* The grid sets its column widths inline; on a phone the # and Actions columns give room to the behavior. */
+    ::deep .training-queue col:first-child {
+        width: 40px !important;
+    }
+
+    ::deep .training-queue col:last-child {
+        width: 80px !important;
+    }
 }
 
 /* Wider screens: keep the column widths (Behavior takes what is left), so long start times never push the row

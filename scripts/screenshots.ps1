@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     One command for the before/after page a UI change ships with (AGENTS.md, "A UI change ships a before/after page").
 
