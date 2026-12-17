@@ -436,6 +436,14 @@ The `/global` pages came from the `_CODEMATT/global` hub on 2026-11-27 (folder d
   and the Ideas form are gone. A mesh added on Home with "Let the factory train it" is written to `characters.json` beside
   `status.json` (`FactoryCharacters`); the next factory cycle takes it over, closes its request and queues stand, then walk.
   `SuggestionsPanel` shows only what the factory cannot start yet, so no item is both there and in Up next.
+- **2026-12-17 Training queue grid:** Next in line is `TrainingQueueGrid` (Radzen), in start order: model, behavior, status,
+  and when and where it should start (`starts_at`/`lane` from `plan_starts` in `unite_factory.py`, which replays one start per
+  check per lane, the lanes' busy-until and the 15-min wait after a hand-started run; `factory.lanes`, `cool_down_until`,
+  `why_not`). Rows that wait for a model's earlier skill carry `waiting_for`. Drag (Blazor drag events: the CSP allows no
+  inline script) or Top/Up/Down saves `priorities.json` at once, and any order, hold or behaviour change starts a check
+  (`FactoryCheckRunner`, coalesced by `FactoryCheckQueue`). `TrainingQueueText` writes the one line on why nothing starts
+  sooner. Training now lists only real runs. A hold endpoint (`POST /api/global/factory/hold`, `held` in `controls.json`)
+  exists; the grid has no Hold button.
 - **2026-12-15 Cleanup audit:** removed the showroom and RL-report leftovers the 12-12 audit missed (csproj content globs, ruff/docker excludes, allowlist entry, the dead `view=report` link), the Factory "Robot models" drawer and its `FactoryModelDto`, ~20 DTO properties no code read, five dead client helpers, `verify_run.mjs`, `PROMPT-ProfileC.md`, the unused `jsonschema` dependency, and `docs/global-migration.md` (its still-true parts are in the `/global` section above). `GlobalBehaviorDto` is now `GlobalBehaviourDto` (JSON names unchanged). UI: the `/global` host bar is one line, Refresh on Home and History shows only while the live connection is down, the Factory shows spend only near a cap and keeps the idea form closed until asked, and brain hashes moved into tooltips. `deploy.yml` has one change-detection step for the UNITE checks and the tools image (the image check used to depend on the step before it fetching the previous commit).
 - **Live = the trainer's step, in the browser.** `wwwroot/js/unite/unite-sim.js` reimplements
   `RealEarthEnv.step` at `dr_scale = 0`: contract physics option reapplied, deterministic reset, the generated
