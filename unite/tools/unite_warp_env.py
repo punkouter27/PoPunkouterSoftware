@@ -317,6 +317,7 @@ class WarpEnvPool:
         self.dr = z(N)  # each episode's dr_scale (obs noise uses it, as RealEarthEnv does)
         self.step_count = z(N, dt=torch.long)
         self.gait_phase = z(N)
+        self.start_in_cycle = 0.0  # gantry skills: the share of resets that start part-way through the motion
         self.prev_act = z(N, self.n_roles, dt=torch.float32)
         self.guard_last = z(N, len(sorted(jm["act"])))  # the guard's previous target per world (reset: joint angles)
         self.cmd = z(N, 3)
@@ -500,9 +501,34 @@ class WarpEnvPool:
         self.hist[:, ids] = 0.0
         self.has_pending[ids] = False
         self._sample_cmd(ids)
+        if self.start_in_cycle > 0.0 and self.posture == "gantry":
+            self._start_in_cycle(ids)
         self.push_timer[ids] = torch.round(self._u(4.0, 10.0, k) / self.control_dt).long()
         self.ep_ret[ids] = 0.0
         self.ep_len[ids] = 0
+
+    def _start_in_cycle(self, ids) -> None:
+        """Training only (unite_train.py sets start_in_cycle): put a share of the reset worlds at a random point of
+        their motion, in its pose and at its speed. Every world otherwise starts at phase 0 and lives equally long, so
+        a 0.5 s rollout shows the learner one slice of a 3-8 s cycle and it forgets the others (arm_reach and cheer,
+        2026-12-16). Gantry only: a limb placed mid-motion under a lying body could start inside the floor."""
+        torch = self.torch
+        k = int(ids.numel())
+        cmd = self.cmd[ids]
+        on = P.cmd_active(cmd, torch) & (torch_rand(self, k) < self.start_in_cycle)
+        phase = torch.where(on, torch_rand(self, k), torch.zeros_like(cmd[:, 0]))
+        delta = self.motion.delta(phase, cmd, torch)
+        ahead = self.motion.delta(P.advance_phase(phase, cmd, self.control_dt, torch)[0], cmd, torch)
+        rate = torch.where(on[:, None], (ahead - delta) / self.control_dt, torch.zeros_like(delta))
+        row, ri = ids[:, None], self.t_ri
+        q = torch.clamp(self.qpos[row, self.t_adr].double() + delta[:, ri], self.hard_lo[ri], self.hard_hi[ri])
+        self.qpos[row, self.t_adr] = q.to(self.qpos.dtype)
+        self.qvel[row, self.t_vadr] = self.qvel[row, self.t_vadr] + rate[:, ri].to(self.qvel.dtype)
+        act = (delta / self.scale.clamp_min(1e-6)).clamp(self.clip_lo, self.clip_hi).float()
+        self.gait_phase[ids] = phase
+        self.prev_act[ids] = act
+        self.hist[:, ids] = act
+        self.guard_last[ids] = self.qpos[ids][:, self.act_qadr].double()
 
     def _sample_cmd(self, ids, latch: bool = False) -> None:
         torch = self.torch

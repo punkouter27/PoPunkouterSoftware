@@ -796,7 +796,7 @@ def proposals(charter: dict, behaviours: dict, creatures: Path = REPO / "unite" 
 
 
 PRIORITIES = STATE_DIR / "priorities.json"  # the owner's order, written by the site's /global/factory page
-CONTROLS = STATE_DIR / "controls.json"  # pause and answers, written by the same page
+CONTROLS = STATE_DIR / "controls.json"  # pause, answers, devices and held items, written by the same page
 CHARACTERS = STATE_DIR / "characters.json"  # models added on UNITE Home for the factory to train
 MODEL_ID = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 WORK_ID = re.compile(r"^[a-z]+:[a-z0-9_-]{1,64}$")
@@ -809,15 +809,18 @@ GUARD_SEEDS = REPO / "unite" / "guard_seeds"
 
 
 def owner_controls(path: Path = CONTROLS) -> dict:
-    """The owner's switches from the website (/global/factory): {"paused": bool, "answers": {...}, "devices": [...] | None}."""
+    """The owner's switches from the website (/global/factory):
+    {"paused": bool, "answers": {...}, "devices": [...] | None, "held": [work ids the owner put on hold]}."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {"paused": False, "answers": {}, "devices": None}
+        return {"paused": False, "answers": {}, "devices": None, "held": []}
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
     raw_devices = data.get("devices")
     devices = [d for d in raw_devices if isinstance(d, str) and d in DEVICE_SPEED_ORDER] if isinstance(raw_devices, list) else None
-    return {"paused": data.get("paused") is True, "answers": answers, "devices": devices}
+    raw_held = data.get("held")
+    held = [i for i in raw_held if isinstance(i, str) and WORK_ID.match(i)] if isinstance(raw_held, list) else []
+    return {"paused": data.get("paused") is True, "answers": answers, "devices": devices, "held": held}
 
 
 def owner_order(path: Path = PRIORITIES) -> list[str]:
@@ -995,7 +998,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
     busy = {behaviour_key(t.get("creature"), t.get("skill")) for t in training}
     items = []
 
-    def add(item_id, kind, title, creature, skill, score, behaviour=None, reason="", blocked=None):
+    def add(item_id, kind, title, creature, skill, score, behaviour=None, reason="", blocked=None, waiting_for=None):
         key = behaviour_key(creature, skill)
         attempts = attempts_of(state, creature, skill) if skill else 0
         status = ("training" if key in busy else "blocked" if blocked else
@@ -1003,7 +1006,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
         items.append({"id": item_id, "title": title, "kind": kind, "behaviour": behaviour, "skill": skill,
                       "creature": creature, "score": round(float(score), 2), "owner_rank": None,
                       "importance": int(round(float(score))), "attempts": attempts, "max_attempts": max_attempts,
-                      "status": status, "reason": blocked or reason})  # fmt: skip
+                      "status": status, "reason": blocked or reason, "waiting_for": waiting_for})  # fmt: skip
 
     for b in behaviours.values():
         best = b.get("best") or {}
@@ -1068,6 +1071,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
                 b.get("id"),
                 why,
                 blocked,
+                waiting_for=None if done_before or skill not in known_skills else f"character:{cid}-{before}",
             )
 
     # Owner 2026-12-15: the app scan ranks the work (how many games need each skill), and every creature learns the
@@ -1112,9 +1116,14 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
     every_skills = frozenset(ev["skill"] for ev in (charter.get("every_creature") or {}).get("skills", []))
     order = owner_order()
     rank = {item_id: i + 1 for i, item_id in enumerate(order)}
+    held = set(owner_controls()["held"])
     for it in items:
-        matched = [rank[a] for a in priority_aliases(it, every_skills) if a in rank]
+        aliases = priority_aliases(it, every_skills)
+        matched = [rank[a] for a in aliases if a in rank]
         it["owner_rank"] = min(matched) if matched else None
+        # On hold from the Training page (owner, 2026-12-16): kept in the list, never started, not deleted.
+        if it["status"] != "training" and held.intersection(aliases):
+            it["status"], it["reason"] = "held", "on hold: resume it on the Training page"
     return sorted(items, key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, -it["score"]))
 
 
@@ -1352,6 +1361,112 @@ def register_work(work: list, state: State, charter: dict) -> bool:
             state.event("info", f"site went unreachable while registering behaviours ({e}); will retry next cycle")
             break
     return added
+
+
+# --------------------------------------------------------------------------- when each item should start
+
+LANES = (("colab_gpu", "Google Colab"), ("cloud", "Google Cloud"))
+TYPICAL_MIN = {"colab_gpu": 40.0, "cloud": 90.0}  # until there is history
+MANUAL_COOL_DOWN = dt.timedelta(minutes=15)  # maybe_launch waits this long after a run started by hand ends
+
+
+def lane_of(device: str | None) -> str:
+    return "colab_gpu" if device == "colab_gpu" else "cloud"
+
+
+def typical_minutes(state: State) -> dict:
+    """How long a run takes on each lane: the median of the last 6 finished runs there (runs under 10 min crashed)."""
+    spans: dict[str, list[float]] = {"colab_gpu": [], "cloud": []}
+    for run_id, rec in state.data["runs"].items():
+        sm = rec.get("summary") or {}
+        start, end = parse_iso(sm.get("started")), parse_iso(sm.get("ended"))
+        if not start or not end:
+            continue
+        lane = lane_of(rec.get("device"))
+        if lane == "cloud" and not run_id.startswith("factory_"):
+            continue  # hand-started Google Cloud batches ran for hours and say nothing about the factory's runs
+        minutes = (end - start).total_seconds() / 60.0
+        if minutes >= 10:
+            spans[lane].append(minutes)
+    out = {}
+    for lane, values in spans.items():
+        recent = sorted(values[-6:])
+        out[lane] = recent[len(recent) // 2] if recent else TYPICAL_MIN[lane]
+    return out
+
+
+def run_end(t: dict, typical: float, now: dt.datetime) -> dt.datetime:
+    """When a training run will likely end: from its progress once it has some, else a typical run on its lane."""
+    elapsed = float(t.get("elapsed_s") or 0)
+    it, n = t.get("iter"), t.get("iters")
+    if it and n and it >= 0.05 * n:
+        left = elapsed * (n - it) / it
+    else:
+        left = max(typical * 60.0 - elapsed, 300.0)
+    return now + dt.timedelta(seconds=max(0.0, left))
+
+
+def plan_starts(work: list, training: list, state: State, charter: dict, *, now: dt.datetime,
+                next_cycle: dt.datetime, lanes_on: dict, launching: bool) -> dict:
+    """Estimate when and on which lane each queued item starts, the way maybe_launch will start them: in list order,
+    one start per check, on the first lane free for it (Colab first), never within 15 min of a hand-started run's end.
+    Sets starts_at and lane on the queued items; returns the lanes and the cool-down for the Training page."""
+    typical = typical_minutes(state)
+    step = dt.timedelta(minutes=cycle_minutes(charter))
+    free = {lane: now for lane, _ in LANES}
+    lanes = {lane: {"id": lane, "label": label, "on": bool(lanes_on.get(lane)), "busy_until": None, "creature": None,
+                    "skill": None, "manual": False} for lane, label in LANES}  # fmt: skip
+    windows = []
+    launched = set(state.data.get("launched", []))
+    ended = [parse_iso((r.get("summary") or {}).get("ended")) for rid, r in state.data["runs"].items()
+             if rid not in launched and (r.get("summary") or {}).get("ended")]  # fmt: skip
+    last_manual = max((e for e in ended if e), default=None)
+    cool_down = last_manual + MANUAL_COOL_DOWN if last_manual and last_manual + MANUAL_COOL_DOWN > now else None
+    if cool_down:
+        windows.append((now, cool_down))
+    for t in training:
+        lane = lane_of(t.get("device"))
+        end = run_end(t, typical[lane], now)
+        free[lane] = max(free[lane], end)
+        manual = t.get("owner") == "manual"
+        lanes[lane].update(busy_until=iso(free[lane]), creature=t.get("creature"), skill=t.get("skill"), manual=manual)
+        if manual:
+            windows.append((end, end + MANUAL_COOL_DOWN))
+
+    def at_check(when: dt.datetime) -> dt.datetime:
+        if when <= next_cycle:
+            return next_cycle
+        k = -(-(when - next_cycle) // step)  # ceiling
+        return next_cycle + k * step
+
+    used: set[dt.datetime] = set()
+    for it in work:
+        it["starts_at"], it["lane"] = None, None
+        if not launching or it.get("status") != "queued":
+            continue
+        allowed = ["colab_gpu"] if needs_colab(it, charter) else ["colab_gpu", "cloud"]
+        if not COLAB.warp_supported_skill(it.get("skill")):
+            allowed = ["cloud"]
+        best = None
+        for lane in (x for x in allowed if lanes[x]["on"]):
+            when = at_check(max(free[lane], now))
+            for _ in range(500):  # one start per check, and none inside a cool-down
+                inside = next((w for w in windows if w[0] <= when < w[1]), None)
+                if inside:
+                    when = at_check(inside[1])
+                elif when in used:
+                    when += step
+                else:
+                    break
+            if best is None or when < best[0]:
+                best = (when, lane)
+        if best is None:
+            continue
+        when, lane = best
+        it["starts_at"], it["lane"] = iso(when), lane
+        free[lane] = when + dt.timedelta(minutes=typical[lane])
+        used.add(when)
+    return {"lanes": list(lanes.values()), "cool_down_until": iso(cool_down)}
 
 
 def maybe_launch(
@@ -1629,6 +1744,17 @@ def _cycle(charter: dict) -> int:
             if not charter.get("launching") else f"Not training: {why_not or 'nothing queued'}")  # fmt: skip
     if error:
         note += f" (cloud unreadable: {error[:120]})"
+    devices_on = [d for d in charter.get("devices", ["colab_gpu", "gpu", "cpu"]) if d in DEVICE_SPEED_ORDER]
+    switches = owner_controls().get("devices")
+    if switches is not None:
+        devices_on = [d for d in devices_on if d in switches]
+    plan = plan_starts(
+        work, training, state, charter, now=now_utc(),
+        next_cycle=started_at + dt.timedelta(minutes=cycle_minutes(charter)),
+        lanes_on={"colab_gpu": "colab_gpu" in devices_on and COLAB.detect_auth_mode() is not None,
+                  "cloud": cloud is not None and not error and any(d in devices_on for d in ("gpu", "cpu"))},
+        launching=bool(charter.get("launching")) and not paused and not over,
+    )  # fmt: skip
     results = sorted((r["result"] for r in state.data["runs"].values() if r.get("result")),
                      key=lambda r: r.get("finished_at") or r["run_id"], reverse=True)[:MAX_RESULTS]  # fmt: skip
     status = {
@@ -1643,6 +1769,9 @@ def _cycle(charter: dict) -> int:
             "python": sys.executable,
             "last_cycle_at": iso(started_at),
             "next_cycle_at": iso(started_at + dt.timedelta(minutes=cycle_minutes(charter))),
+            "lanes": plan["lanes"],
+            "cool_down_until": plan["cool_down_until"],
+            "why_not": why_not,
         },  # fmt: skip
         "budget": budget,
         "requests": reqs,

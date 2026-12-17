@@ -10,8 +10,8 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* Training: streamlined single page showing all in-progress training runs and the queued/suggested models and behaviors next in line.
-   Code-behind lives in GlobalFactory.razor.cs. *@
+@* Training: the runs going now, then the queue in the owner's order (a Radzen grid: drag to reorder, Hold, Remove,
+   when and where each starts), then the suggestions. Code-behind lives in GlobalFactory.razor.cs. *@
 <GlobalPageShell Title="Training" CssClass="factory-page">
     <Header>
         <div>
@@ -119,7 +119,7 @@
 
             <section class="factory-panel factory-active" aria-labelledby="training-active-title">
                 <div class="factory-panel__head">
-                    <h2 id="training-active-title">In-progress training <span class="app-note">(@ActiveTrainingRows.Count)</span></h2>
+                    <h2 id="training-active-title">Training now <span class="app-note">(@ActiveTrainingRows.Count)</span></h2>
                     @if (!string.IsNullOrWhiteSpace(HighlightModel))
                     {
                         <span class="factory-panel__tools">
@@ -141,77 +141,57 @@
 
             var queued = _order.Where(q => q.CanMove).ToList();
             var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
-            var stalled = _order.Where(q => q.Status is "blocked" or "gave_up" && !suggested.ContainsKey(q.Id ?? "")).ToList();
+            var stalled = _order.Where(q => !q.CanMove && q.Status is "blocked" or "gave_up" && !suggested.ContainsKey(q.Id ?? "")).ToList();
 
-            <div class="factory-grid">
-                <section class="factory-panel" aria-labelledby="factory-queue-title">
-                    <div class="factory-panel__head">
-                        <h2 id="factory-queue-title">Next in line <span class="app-note">(@queued.Count)</span></h2>
-                        <span class="factory-panel__tools">
-                            @if (_dirty)
-                            {
-                                <RadzenButton Text="Save order" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall" Click="SaveOrderAsync"
-                                              Disabled="@_saving" aria-label="Save my order for the factory" />
-                            }
-                            @if (_dirty || _data?.Priorities is not null)
-                            {
-                                <RadzenButton Text="Reset" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                              Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
-                            }
-                        </span>
-                    </div>
-                    @if (queued.Count == 0)
-                    {
-                        <p class="app-note">Nothing queued right now.</p>
-                    }
-                    else
-                    {
-                        <ol class="factory-list factory-queue" aria-label="Models and behaviors waiting to train, in order">
-                            @foreach (var q in queued)
+            <section class="factory-panel factory-queue-panel" aria-labelledby="factory-queue-title">
+                <div class="factory-panel__head">
+                    <h2 id="factory-queue-title">Next in line <span class="app-note">(@queued.Count)</span></h2>
+                    <span class="factory-panel__tools">
+                        @if (_data?.Priorities is not null)
+                        {
+                            <RadzenButton Text="Use the factory's order" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
+                        }
+                    </span>
+                </div>
+                @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, queued, DateTimeOffset.UtcNow) is { } why)
+                {
+                    <p class="factory-why" role="status">@why</p>
+                }
+                @if (queued.Count == 0)
+                {
+                    <p class="app-note">Nothing queued right now.</p>
+                }
+                else
+                {
+                    <p class="app-note factory-queue-help">Drag a row, or use its arrows, to change the order. It saves at once; the top row starts first.</p>
+                    <TrainingQueueGrid Rows="queued" ById="@QueueById" Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
+                                       OnReorder="ReorderAsync" OnHold="HoldAsync" OnRemove="RemoveAsync" />
+                }
+                @if (stalled.Count > 0)
+                {
+                    <details class="factory-more">
+                        <summary>@stalled.Count blocked or given up</summary>
+                        <ul class="factory-list factory-list--muted" aria-label="Blocked or given-up items">
+                            @foreach (var q in stalled)
                             {
                                 <li>
-                                    <span class="factory-arrows">
-                                        <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                      Disabled="@(!CanMove(q, -1))" Click="@(() => Move(q, -1))" aria-label="@($"Move {NameOf(q)} up")" />
-                                        <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                      Disabled="@(!CanMove(q, 1))" Click="@(() => Move(q, 1))" aria-label="@($"Move {NameOf(q)} down")" />
-                                    </span>
-                                    <span class="factory-list__main" title="@q.Reason">
-                                        <span>@NameOf(q)</span>
-                                        @if (q.Attempts is > 0 and var tries)
+                                    <span class="factory-list__main">
+                                        <span>@TrainingQueueText.Model(q) · @TrainingQueueText.Behaviour(q)</span>
+                                        <SeverityBadge Tone="@QueueTone(q)" Text="@QueueLabel(q)" />
+                                        @if (q.Reason is { Length: > 0 } reason)
                                         {
-                                            <span class="app-note">try @(tries + 1)/@(q.MaxAttempts?.ToString(CultureInfo.InvariantCulture) ?? "?")</span>
+                                            <span class="factory-list__sub">@reason</span>
                                         }
                                     </span>
                                 </li>
                             }
-                        </ol>
-                    }
-                    @if (stalled.Count > 0)
-                    {
-                        <details class="factory-more">
-                            <summary>@stalled.Count blocked or given up</summary>
-                            <ul class="factory-list factory-list--muted" aria-label="Blocked or given-up items">
-                                @foreach (var q in stalled)
-                                {
-                                    <li>
-                                        <span class="factory-list__main">
-                                            <span>@NameOf(q)</span>
-                                            <SeverityBadge Tone="@QueueTone(q)" Text="@QueueLabel(q)" />
-                                            @if (q.Reason is { Length: > 0 } why)
-                                            {
-                                                <span class="factory-list__sub">@why</span>
-                                            }
-                                        </span>
-                                    </li>
-                                }
-                            </ul>
-                        </details>
-                    }
-                </section>
+                        </ul>
+                    </details>
+                }
+            </section>
 
-                <SuggestionsPanel Proposals="[.. suggested.Values]" />
-            </div>
+            <SuggestionsPanel Proposals="[.. suggested.Values]" />
         }
 
         <AppModal @ref="_liveModal" Title="@LiveModalTitle" Width="min(760px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnLiveModalClosed">

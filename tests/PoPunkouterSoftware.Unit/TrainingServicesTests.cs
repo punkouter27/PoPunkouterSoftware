@@ -646,8 +646,8 @@ public sealed class TrainingServicesTests
     }
 
     /// <summary>
-    /// The trainer's skill catalog (unite/tasks/catalog.json, embedded): Step 2 offers the skills that fit the model's
-    /// body type; a behaviour described as something new Needs code and cannot start until its plug-in exists.
+    /// The trainer's skill catalog (unite/tasks/catalog.json, embedded): which body types
+    /// each skill fits; a behaviour described as something new Needs code and cannot start until its plug-in exists.
     /// </summary>
     [Fact]
     public void BehaviourSkills_catalog_fit_and_needs_code()
@@ -656,17 +656,14 @@ public sealed class TrainingServicesTests
             .And.OnlyHaveUniqueItems();
         BehaviourSkills.Catalog.Should().OnlyContain(s => BehaviourIds.IsValid(s.Id) && s.BodyTypes.Count > 0 && s.Label.Length > 0);
 
-        BehaviourSkills.For("worm").Select(s => s.Id).Should().Equal("crawl", "crawl_patrol");
-        BehaviourSkills.For("humanoid").Select(s => s.Id).Should().Contain("footwork").And.NotContain("crawl");
         BehaviourSkills.Fits("walk", "quadruped").Should().BeTrue();
         BehaviourSkills.Fits("footwork", "quadruped").Should().BeFalse();
         BehaviourSkills.Fits("walk", null).Should().BeTrue("an unknown body type is not held against a skill");
 
-        BehaviourSkills.Infer("Walk across the room", "humanoid").Should().Be("walk");
-        BehaviourSkills.Infer("creep along the floor", "worm").Should().Be("crawl");
-        BehaviourSkills.Infer("creep along the floor", "humanoid").Should().BeNull("crawl is not a humanoid skill");
-        BehaviourSkills.Infer("juggle three balls", "humanoid").Should().BeNull("nothing matches: it is new and needs code");
         BehaviourSkills.NewSkillId("Juggle 3 balls!").Should().Be("juggle_3_balls");
+        BehaviourSkills.NewSkillId("Stand", "unitree_r1_a5").Should().Be("unitree_r1_a5_stand", "a new behaviour never takes a built-in skill");
+        BehaviourSkills.NewSkillId("Kneel", "grandma", [new UniteSkillDto { Id = "kneel" }, new UniteSkillDto { Id = "grandma_kneel" }])
+            .Should().Be("grandma_kneel_2", "nor another behaviour's generated one");
 
         BehaviourSkills.NeedsCode("walk").Should().BeFalse();
         BehaviourSkills.NeedsCode("juggle_3_balls").Should().BeTrue();

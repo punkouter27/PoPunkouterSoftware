@@ -1,8 +1,8 @@
 {
   "owner": "punkouter27",
-  "scannedAt": "2026-12-16T03:14:12.935568\u002B00:00",
+  "scannedAt": "2026-12-17T03:14:33.6026167\u002B00:00",
   "canScan": false,
-  "message": "Scanned 6 apps on punkouter27; 6 unchanged since the last scan, reused.",
+  "message": "Scanned 6 apps on punkouter27; 5 unchanged since the last scan, reused.",
   "apps": [
     {
       "repo": "PoBasketballUnreal",
@@ -341,36 +341,69 @@
     },
     {
       "repo": "PoHillKingUnreal",
-      "tree": "d15829da0c10aaf4f3f1c54dfa3e1d6f58af2198",
-      "scannedAt": "2026-12-16T02:53:48.4053774\u002B00:00",
-      "summary": "PoHillKingUnreal is a spectator tournament game where eight Unitree R1 humanoid robots compete to stay on a mountain summit while the sea rises. The player does not directly control a fighter; they watch matches, run tournaments, and follow results such as who remains on top and the Elo ladder.",
+      "tree": "34a653d9036634bca46fd44d47e45f463485ce38",
+      "scannedAt": "2026-12-17T03:14:26.8759883\u002B00:00",
+      "summary": "PoHillKingUnreal is an Unreal Engine king-of-the-hill spectator game where eight Unitree R1 humanoid robots compete on a summit as the sea rises. The player mainly watches matches and tournaments, follows results and Elo, and the robots are steered either by a shared walking brain plus game-side coach or, in a proposed amendment, by a game-only hill-fight brain.",
       "characters": [
-        "eight Unitree R1 robots (fighters)"
+        "the eight Unitree R1 robots (fighters)",
+        "opponents",
+        "crowd"
       ],
       "moves": [
         {
-          "skill": "stand",
-          "title": "stand upright",
-          "evidence": "docs/PRD.md A1: \u0027train an R1 brain that can stand\u0027 and README.md: \u0027the last robot standing on the summit wins\u0027",
+          "skill": "walk",
+          "title": "commanded walking and turning",
+          "evidence": "docs/PRD.md A1: \u0027train an R1 brain that can stand, walk forwards, backwards and sideways, and turn on command\u0027",
           "importance": 10,
           "known": true
         },
         {
-          "skill": "walk",
-          "title": "omnidirectional walking on command",
-          "evidence": "docs/PRD.md A1: \u0027walk forwards, backwards and sideways, and turn on command\u0027 and README.md: \u0027Each one walks with the same shared UNITE brain\u0027",
+          "skill": "stand",
+          "title": "stand upright",
+          "evidence": "docs/PRD.md A1: \u0027train an R1 brain that can stand, walk forwards, backwards and sideways, and turn on command\u0027",
           "importance": 10,
           "known": true
         },
         {
           "skill": "hold_centre",
-          "title": "hold balance under bumps and pushes",
-          "evidence": "docs/PRD.md \u00A71: \u0027the brain has to survive a crowd: bumps, shoves and edges\u0027 and docs/AMENDMENT-01-hill-brain.md curriculum step 1: \u0027hold the centre against random pushes\u0027",
+          "title": "balance against pushes",
+          "evidence": "README.md: \u0027PoHillKingUnreal is the first game where that brain has to survive a crowd: bumps, shoves and edges\u0027; docs/AMENDMENT-01-hill-brain.md curriculum step 1: \u0027alone: hold the centre against random pushes\u0027",
           "importance": 9,
           "known": true
+        },
+        {
+          "skill": "footwork",
+          "title": "step around near the summit",
+          "evidence": "docs/PRD.md A1 requires walking \u0027forwards, backwards and sideways\u0027; docs/AMENDMENT-01-hill-brain.md says the brain must \u0027keep away from the edge\u0027 and \u0027back off the edge\u0027",
+          "importance": 8,
+          "known": true
+        },
+        {
+          "skill": "push_opponent",
+          "title": "shove another robot off balance",
+          "evidence": "README.md: \u0027Eight Unitree R1 robots fight for a mountain summit\u0027; docs/AMENDMENT-01-hill-brain.md: \u0027the training should teach the agent to balance and move and not fall off the platform, but also try to push the other humanoids off it\u0027",
+          "importance": 8,
+          "known": false
         }
       ],
-      "creatures": [],
+      "creatures": [
+        {
+          "title": "audience worm",
+          "why": "For sideline crowd motion around the arena; the trainer brief says small extra creatures such as worms can be built and trained for crowds and scenery."
+        },
+        {
+          "title": "crowd spider",
+          "why": "For background creature crowds around the mountain arena and spectator areas; the trainer brief explicitly mentions spiders for crowds and scenery."
+        },
+        {
+          "title": "jointed lamp",
+          "why": "As animated arena scenery or summit-side prop; the trainer brief names jointed props such as a lamp for scenery."
+        },
+        {
+          "title": "jointed cabinet",
+          "why": "As moving background prop dressing in the arena environment; the trainer brief explicitly mentions a cabinet as a trainable jointed prop."
+        }
+      ],
       "sources": [
         "README.md",
         "docs/PRD.md",
@@ -486,9 +519,10 @@
       "apps": [
         "PoBoxUnreal",
         "PoOlympicUnreal",
-        "PoSlapUnreal"
+        "PoSlapUnreal",
+        "PoHillKingUnreal"
       ],
-      "score": 26,
+      "score": 34,
       "why": "PoBoxUnreal: docs/PRD.md \u00A74 lists \u0027footwork (stand, walk, turn, step back, absorb shoves)\u0027 as the core portable skill; README.md diagram shows unite_train.py \u0027--skill stand|footwork\u0027."
     },
     {
@@ -592,6 +626,16 @@
       ],
       "score": 8,
       "why": "PoBasketballUnreal: docs/01_requirements_contract.md: \u0027Tier 4 moving dribble with loose-ball scramble\u0027 and asset names SW_Voice_scramble_start_01, SW_Voice_scramble_save_01"
+    },
+    {
+      "skill": "push_opponent",
+      "title": "shove another robot off balance",
+      "known": false,
+      "apps": [
+        "PoHillKingUnreal"
+      ],
+      "score": 8,
+      "why": "PoHillKingUnreal: README.md: \u0027Eight Unitree R1 robots fight for a mountain summit\u0027; docs/AMENDMENT-01-hill-brain.md: \u0027the training should teach the agent to balance and move and not fall off the platform, but also try to push the other humanoids off it\u0027"
     },
     {
       "skill": "walk_slow",

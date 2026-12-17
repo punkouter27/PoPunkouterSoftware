@@ -852,6 +852,7 @@ def _export_onnx(model, n_obs: int, path: Path) -> float:
     return float(np.abs(got - want).max())
 
 
+START_IN_CYCLE = 0.8  # gantry skills on warp: the share of episodes that start part-way through the motion
 REFERENCE_CRITIC_ITERS = 15  # PPO iterations after a reference warm-up in which only the critic is updated
 
 
@@ -1183,6 +1184,8 @@ def train(args) -> int:
                              nconmax=args.warp_nconmax, njmax=args.warp_njmax, task_reward_fn=task_reward_torch)
         pool.push_on_prob = _push_on_prob(args)
         pool.push_back_frac = _push_back_frac(args)
+        pool.start_in_cycle = START_IN_CYCLE if pool.posture == "gantry" else 0.0
+        args.start_in_cycle = pool.start_in_cycle
         args.backend_info = pool.info()
         print(f"[UNITE] backend warp: {args.num_envs} worlds on {args.backend_info['gpu']} "
               f"(MuJoCo Warp {args.backend_info['mujoco_warp']})", flush=True)
@@ -1651,6 +1654,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
                 "curriculum": getattr(args, "curriculum", "staged"), "push_on_prob": _push_on_prob(args),
                 "push_back_frac": _push_back_frac(args),
                 "reference_warmup_iters": int(getattr(args, "reference_warmup_done", 0) or 0),
+                "start_in_cycle": float(getattr(args, "start_in_cycle", 0.0)),
                 "reward_scale": T.reward_scale() or None,
                 "deploy_guard": DG.DeployGuard.describe(args.creature, args.skill, P),
                 **({"curry_residual": args.residual_meta} if getattr(args, "residual_meta", None) else {}),

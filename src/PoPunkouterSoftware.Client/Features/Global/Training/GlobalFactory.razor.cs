@@ -42,6 +42,7 @@ public partial class GlobalFactory
                 }
             }
 
+            // Only runs going right now (owner, 2026-12-16): a behaviour that is merely unfinished is not training.
             if (_inventory is not null)
             {
                 foreach (var run in _inventory.Items.Where(UniteHomeTree.IsActiveRun))
@@ -55,24 +56,6 @@ public partial class GlobalFactory
                     seenKeys.Add(row.Key);
                     if (!string.IsNullOrWhiteSpace(row.BehaviourId))
                         seenBehaviours.Add(row.BehaviourId);
-                }
-
-                // Also surface any behaviour marked In progress / Training now that isn't already listed above,
-                // so every "N training" badge on UNITE Home has a matching entry here.
-                foreach (var beh in _inventory.Items.Where(i => i.Category == UniteInventoryCategories.Behaviour && UniteHomeTree.IsInProgressItem(i)))
-                {
-                    if (!string.IsNullOrWhiteSpace(beh.BehaviourId) && seenBehaviours.Contains(beh.BehaviourId))
-                        continue;
-                    var title = string.IsNullOrWhiteSpace(beh.ModelId)
-                        ? beh.Name
-                        : $"{UniteStepper.ModelName(beh.ModelId)} · {beh.Name}";
-                    var facts = new List<string>(2);
-                    if (!string.IsNullOrWhiteSpace(beh.Details))
-                        facts.Add(beh.Details);
-                    rows.Add(new TrainingNowRow($"beh:{beh.Id}", title, beh.ProgressPercent, facts, beh.BehaviourId,
-                        ModelId: beh.ModelId, IsRunning: UniteStages.IsTraining(beh)));
-                    if (!string.IsNullOrWhiteSpace(beh.BehaviourId))
-                        seenBehaviours.Add(beh.BehaviourId);
                 }
             }
 
@@ -230,38 +213,58 @@ public partial class GlobalFactory
             .ToDictionary(p => p.Id, p => p.Proposal, StringComparer.Ordinal);
     }
 
-    private static string NameOf(FactoryQueueDto q) => q.Title ?? q.Behaviour ?? q.Skill ?? q.Id ?? "item";
+    private Dictionary<string, FactoryQueueDto> QueueById =>
+        _order.Where(q => q.Id is not null).DistinctBy(q => q.Id).ToDictionary(q => q.Id!, StringComparer.Ordinal);
 
-    private bool CanMove(FactoryQueueDto q, int dir) => Neighbour(_order.IndexOf(q), dir) >= 0;
-
-    private int Neighbour(int index, int dir)
+    /// <summary>A drag or an arrow: the grid's rows in their new order, saved at once (owner, 2026-12-16: no Save button).</summary>
+    private async Task ReorderAsync(List<FactoryQueueDto> rows)
     {
-        for (var j = index + dir; j >= 0 && j < _order.Count; j += dir)
-        {
-            if (_order[j].CanMove)
-                return j;
-        }
-        return -1;
+        // The rows the grid does not show (blocked, given up) keep their places after it.
+        _order = [.. rows, .. _order.Where(q => !rows.Contains(q))];
+        _dirty = true; // the refresh loop must not put the old order back while this saves
+        await PostOrderAsync([.. rows.Where(q => q.Id is not null).Select(q => q.Id!)], null, null);
     }
 
-    private void Move(FactoryQueueDto q, int dir)
+    private async Task ResetOrderAsync() => await PostOrderAsync([], "Order reset", "The factory goes back to its own order from its next check.");
+
+    private async Task HoldAsync((FactoryQueueDto Row, bool Held) hold)
     {
-        var i = _order.IndexOf(q);
-        var j = Neighbour(i, dir);
-        if (i < 0 || j < 0)
+        if (hold.Row.Id is not { } id)
             return;
-        var copy = new List<FactoryQueueDto>(_order);
-        (copy[i], copy[j]) = (copy[j], copy[i]);
-        _order = copy;
-        _dirty = true;
+        var name = TrainingQueueText.Name(hold.Row);
+        await ActAsync(ct => Api.SetFactoryHoldAsync(id, hold.Held, ct), hold.Held ? $"{name} is on hold" : $"{name} resumed",
+            hold.Held ? "It stays in the list and never starts until you resume it." : "It can start again in its place.");
     }
 
-    private async Task SaveOrderAsync() => await PostOrderAsync([.. _order.Where(q => q.CanMove && q.Id is not null).Select(q => q.Id!)], "Order saved",
-        "The factory will use your order on its next check (within 15 min, or press Check).");
+    private async Task RemoveAsync(FactoryQueueDto row)
+    {
+        if (row.Behaviour is not { Length: > 0 } id)
+            return;
+        _acting = true;
+        try
+        {
+            var (result, problem) = await Api.RemoveBehaviourAsync(id, _cts?.Token ?? default);
+            if (problem is not null)
+            {
+                Notifications.Notify(NotificationSeverity.Error, $"Could not delete {TrainingQueueText.Name(row)}", problem, 8000);
+                return;
+            }
+            Notifications.Notify(NotificationSeverity.Success, "Deleted", TrainingDeleteText.Describe(result, $"Deleted {TrainingQueueText.Name(row)}"), 6000);
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, $"Could not delete {TrainingQueueText.Name(row)}", ex.Message, 8000);
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
 
-    private async Task ResetOrderAsync() => await PostOrderAsync([], "Order reset", "The factory goes back to its own order from its next cycle.");
-
-    private async Task PostOrderAsync(List<string> ids, string title, string detail)
+    /// <summary>Saves the order; a null title saves quietly (each drag), and a failure puts the saved order back.</summary>
+    private async Task PostOrderAsync(List<string> ids, string? title, string? detail)
     {
         _saving = true;
         try
@@ -269,15 +272,19 @@ public partial class GlobalFactory
             if (await Api.SaveFactoryPrioritiesAsync(ids, _cts?.Token ?? default) is { } problem)
             {
                 Notifications.Notify(NotificationSeverity.Error, "Could not save the order", problem, 8000);
+                _dirty = false;
+                await LoadAsync();
                 return;
             }
             _dirty = false;
-            Notifications.Notify(NotificationSeverity.Success, title, detail, 6000);
+            if (title is not null)
+                Notifications.Notify(NotificationSeverity.Success, title, detail ?? "", 6000);
             await LoadAsync();
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             Notifications.Notify(NotificationSeverity.Error, "Could not save the order", ex.Message, 8000);
+            _dirty = false;
         }
         finally
         {
@@ -287,7 +294,6 @@ public partial class GlobalFactory
 
     private static string QueueLabel(FactoryQueueDto q) => q.Status switch
     {
-        "training" => "Training",
         "blocked" => "Blocked",
         "gave_up" => "Gave up",
         _ => "Waiting",
@@ -295,7 +301,6 @@ public partial class GlobalFactory
 
     private static StatusTone QueueTone(FactoryQueueDto q) => q.Status switch
     {
-        "training" => StatusTone.Info,
         "blocked" => StatusTone.Warn,
         "gave_up" => StatusTone.Bad,
         _ => StatusTone.Muted,

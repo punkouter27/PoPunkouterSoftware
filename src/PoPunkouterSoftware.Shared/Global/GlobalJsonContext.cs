@@ -41,6 +41,7 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(FactoryStatusDto))]
 [JsonSerializable(typeof(FactoryPrioritiesRequest))]
 [JsonSerializable(typeof(FactoryPauseRequest))]
+[JsonSerializable(typeof(FactoryHoldRequest))]
 [JsonSerializable(typeof(FactoryAnswerRequest))]
 [JsonSerializable(typeof(FactoryAddRequestDto))]
 [JsonSerializable(typeof(FactoryDevicesRequest))]

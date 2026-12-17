@@ -13,9 +13,8 @@ skill** button or coded by hand in `unite/skills/` following the manual guide be
 ## The owner's flow, end to end
 
 1. **Model.** The Unitree R1 (`creatures/unitree_r1_a5/`), UNITE's one creature since v3.4.
-2. **Behaviour.** Pick a matching skill from **Ready to add**, or **Describe a behaviour** and select
-   *"Something new: generate reward with AI"*. The site generates, safety-checks, and (on PC) MuJoCo smoke-tests the
-   reward plug-in automatically, storing it in `UniteBehaviours` so it is immediately pickable.
+2. **Behaviour.** Choose **Add behavior** on the model's row on UNITE Home, then name and describe it.
+   The site generates, safety-checks, and (on PC) MuJoCo smoke-tests the reward plug-in automatically, storing it in `UniteBehaviours` so it is immediately pickable.
 3. **Train & tune** on Steps 3–4 (Step 3 also lets you inspect and iteratively tune an AI-generated reward with
    plain-English feedback), **review** on Step 5, **export** to the app on Step 6.
 

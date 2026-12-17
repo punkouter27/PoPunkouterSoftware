@@ -337,8 +337,10 @@ def build_remote_runner_py(
     run_id: str,
     slug: str,
     warp_flags: list[str],
+    tool_files: list[str] | None = None,
 ) -> str:
-    """Build the self-contained Python script executed on the remote Colab GPU VM."""
+    """Build the self-contained Python script executed on the remote Colab GPU VM. `tool_files`: names of trainer
+    files uploaded to /content/tool_<name>, which replace the cloned ones (a missing one stops the run)."""
     out_rel = f"../cloud_runs/{run_id}/{slug}"
     flags_json = json.dumps(warp_flags)
     return f'''import json, os, shlex, shutil, subprocess, sys, zipfile
@@ -349,6 +351,7 @@ SLUG = {json.dumps(slug)}
 OUT_REL = {json.dumps(out_rel)}
 REPO_DIR = Path("/content/PoPunkouterSoftware")
 WARP_FLAGS = {flags_json}
+TOOL_FILES = {json.dumps(tool_files or [])}
 
 def sh(cmd, cwd=None, check=True):
     print(f"$ {{cmd}}", flush=True)
@@ -381,6 +384,10 @@ if gen_in.is_dir():
     for f in gen_in.iterdir():
         if f.is_file():
             shutil.copy2(f, gen_dst / f.name)
+
+for name in TOOL_FILES:
+    shutil.copy2(f"/content/tool_{{name}}", tools / name)
+    print(f"COLAB_TOOL_FILE: {{name}} replaced with the uploaded copy", flush=True)
 
 flag_str = " ".join(shlex.quote(x) for x in WARP_FLAGS)
 train_cmd = (
@@ -545,6 +552,19 @@ def supervise_run(meta_path: Path) -> int:
                     )
             remote_skill_spec = f"../skills/generated/{sp.name}"
 
+        # Trainer files that are not on GitHub yet. Training with the old ones would waste the run, so a failure ends it.
+        tool_files = [Path(f) for f in meta.get("tool_files") or []]
+        for f in tool_files:
+            up = subprocess.run(
+                [*base, "upload", "-s", session_name, str(f), f"/content/tool_{f.name}"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            if up.returncode != 0:
+                raise RuntimeError(f"Could not upload {f.name}: {(up.stderr or up.stdout)[-160:]}")
+
         # 3. Write remote runner script and execute with live progress streaming.
         req_envs = int(meta.get("num_envs") or 4096)
         if allocated_gpu == "T4" and req_envs > 2048:
@@ -559,7 +579,7 @@ def supervise_run(meta_path: Path) -> int:
         )
         meta["warp_flags"] = warp_flags
         runner_path = run_dir / "colab_runner.py"
-        runner_path.write_text(build_remote_runner_py(run_id, slug, warp_flags), encoding="utf-8")
+        runner_path.write_text(build_remote_runner_py(run_id, slug, warp_flags, [f.name for f in tool_files]), encoding="utf-8")
 
         status["last_line"] = f"Running MuJoCo Warp training on {status['gpu']}..."
         _write_status(status_path, status)
@@ -657,10 +677,16 @@ def launch_detached_run(
     skill_spec_local: Path | None = None,
     warp_iters: int = 1200,
     gpu_order: list[str] | None = None,
+    tool_files: list[Path] | None = None,
 ) -> dict:
-    """Spawn a detached local supervisor process that runs the full Colab GPU job lifecycle."""
+    """Spawn a detached local supervisor process that runs the full Colab GPU job lifecycle. `tool_files`: local
+    unite/tools files to train with instead of GitHub's; the run folder keeps the copies it used."""
     run_dir = CLOUD_RUNS / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
+    kept = []
+    for f in tool_files or []:
+        (run_dir / "tool_files").mkdir(exist_ok=True)
+        kept.append(str(shutil.copy2(f, run_dir / "tool_files" / f.name)))
     meta = {
         "run_id": run_id,
         "slug": slug,
@@ -676,6 +702,7 @@ def launch_detached_run(
         "num_envs": 4096,
         "steps": 24,
         "gpu_order": gpu_order or ["L4", "A100", "T4"],
+        "tool_files": kept,
     }
     meta_path = run_dir / "colab_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")

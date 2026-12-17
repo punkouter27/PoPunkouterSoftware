@@ -81,6 +81,40 @@ public sealed class FactoryInfoDto
 
     /// <summary>A factory check is running right now.</summary>
     public bool CycleRunning { get; set; }
+
+    /// <summary>The two places training runs (Google Colab, Google Cloud), and until when each is busy.</summary>
+    public List<FactoryLaneDto> Lanes { get; set; } = [];
+
+    /// <summary>Nothing new starts before this: the factory waits 15 min after a run started by hand ends.</summary>
+    public DateTimeOffset? CoolDownUntil { get; set; }
+
+    /// <summary>Why the last check started nothing, in the factory's words (null when it started something or both lanes were busy).</summary>
+    public string? WhyNot { get; set; }
+}
+
+/// <summary>One place training runs. <see cref="Id"/> is <c>colab_gpu</c> or <c>cloud</c>.</summary>
+public sealed class FactoryLaneDto
+{
+    public string? Id { get; set; }
+    public string? Label { get; set; }
+
+    /// <summary>Switched on and reachable, so the factory may start work there.</summary>
+    public bool On { get; set; }
+
+    /// <summary>The estimated end of the run there now; null when free.</summary>
+    public DateTimeOffset? BusyUntil { get; set; }
+    public string? Creature { get; set; }
+    public string? Skill { get; set; }
+
+    /// <summary>The run there was started by hand, not by the factory.</summary>
+    public bool Manual { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/global/factory/hold</c>: hold (never start) or resume one work item.</summary>
+public sealed class FactoryHoldRequest
+{
+    public string? Id { get; set; }
+    public bool Held { get; set; }
 }
 
 /// <summary>Body of <c>POST /api/global/factory/pause</c>.</summary>
@@ -153,12 +187,26 @@ public sealed class FactoryQueueDto
     public int? Attempts { get; set; }
     public int? MaxAttempts { get; set; }
 
-    /// <summary>queued | training | blocked | gave_up; null reads as queued.</summary>
+    /// <summary>queued | training | held | blocked | gave_up; null reads as queued.</summary>
     public string? Status { get; set; }
     public string? Reason { get; set; }
 
-    /// <summary>True when the owner can still move it (not training, blocked or given up).</summary>
-    public bool CanMove => Status is null or "" or "queued";
+    /// <summary>The estimated start (queued items only), at a factory check.</summary>
+    public DateTimeOffset? StartsAt { get; set; }
+
+    /// <summary>Where it is expected to start: <c>colab_gpu</c> or <c>cloud</c>.</summary>
+    public string? Lane { get; set; }
+
+    /// <summary>The work id it waits for (a model's walk waits for its stand to pass).</summary>
+    public string? WaitingFor { get; set; }
+
+    public bool IsHeld => Status == "held";
+
+    /// <summary>
+    /// In the Training page's queue, where the owner orders it: waiting, training now (its next try keeps the place),
+    /// on hold, or waiting for another item. Blocked (needs new code) and given-up items are listed apart.
+    /// </summary>
+    public bool CanMove => Status is null or "" or "queued" or "training" or "held" || WaitingFor is not null;
 }
 
 /// <summary>The owner's saved order (<c>priorities.json</c>); the factory reads it on its next cycle.</summary>

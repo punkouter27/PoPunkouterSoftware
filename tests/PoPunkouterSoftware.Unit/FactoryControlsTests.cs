@@ -2,7 +2,7 @@ using PoPunkouterSoftware.Infrastructure;
 
 namespace PoPunkouterSoftware.Unit;
 
-/// <summary>/global/factory owner switches (owner 2026-12-15: everything from the website): pause and answers. Two grouped facts.</summary>
+/// <summary>/global/factory owner switches (owner 2026-12-15: everything from the website): pause and answers, and the check a behaviour change starts. Grouped facts.</summary>
 public sealed class FactoryControlsTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 15, 4, 0, 0, TimeSpan.Zero);
@@ -58,6 +58,17 @@ public sealed class FactoryControlsTests
             queuedView.Queue.First().Title.Should().Be("armchair: run forward");
             queuedView.Queue.First().CanMove.Should().BeTrue();
 
+            // Hold (owner, 2026-12-16) shows at once and never drops the other switches; Resume puts it back in line.
+            FactoryControls.SetHeld(root, "proposal:a", true, Now);
+            FactoryControls.SetHeld(root, "proposal:a", true, Now);
+            FactoryControls.Read(root).Held.Should().Equal("proposal:a");
+            FactoryControls.Read(root).Answers.Should().ContainKey("decision-x");
+            FactoryStatusReader.ReadFile(root).Queue.Single(q => q.Id == "proposal:a").Should()
+                .Match<PoPunkouterSoftware.Shared.FactoryQueueDto>(q => q.IsHeld && q.CanMove && q.StartsAt == null);
+            FactoryControls.SetHeld(root, "proposal:a", false, Now);
+            FactoryControls.Read(root).Held.Should().BeEmpty();
+            FactoryStatusReader.ReadFile(root).Queue.Single(q => q.Id == "proposal:a").Status.Should().NotBe("held");
+
             // Centralized charter additions (requests) persist and overlay onto FactoryStatusReader immediately.
             var charterPath = FactoryCharter.PathIn(root);
             Directory.CreateDirectory(Path.GetDirectoryName(charterPath)!);
@@ -73,5 +84,54 @@ public sealed class FactoryControlsTests
             if (Directory.Exists(root))
                 Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>
+    /// A behaviour change checks at once when idle; while a check runs it waits, then makes ONE more check (the running
+    /// one may have read the behaviours before the change), however many changes came in meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task CheckQueue_ChecksAtOnce_OrOnceMoreAfterTheRunningCheck()
+    {
+        var starts = 0;
+        var busy = false;
+        TaskCompletionSource? running = null;
+        Task? Start()
+        {
+            starts++;
+            busy = true;
+            running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return running.Task.ContinueWith(_ => busy = false, TaskScheduler.Default);
+        }
+
+        var queue = new FactoryCheckQueue(() => busy, Start, TimeProvider.System, TimeSpan.FromMilliseconds(5));
+        var first = queue.RequestAsync();
+        starts.Should().Be(1, "an idle factory checks at once");
+
+        // Three more changes while that check runs: one more check after it, not three.
+        await Task.WhenAll(queue.RequestAsync(), queue.RequestAsync(), queue.RequestAsync());
+        starts.Should().Be(1);
+        running!.SetResult();
+        await WaitUntil(() => starts == 2);
+        running!.SetResult();
+        await first.WaitAsync(TimeSpan.FromSeconds(10));
+        starts.Should().Be(2);
+
+        // The scheduled task's cycle holds the lock: the request waits for it.
+        busy = true;
+        var waiting = queue.RequestAsync();
+        await Task.Delay(50);
+        starts.Should().Be(2, "never while another cycle runs");
+        busy = false;
+        await WaitUntil(() => starts == 3);
+        running!.SetResult();
+        await waiting.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private static async Task WaitUntil(Func<bool> done)
+    {
+        for (var i = 0; i < 400 && !done(); i++)
+            await Task.Delay(5);
+        done().Should().BeTrue();
     }
 }

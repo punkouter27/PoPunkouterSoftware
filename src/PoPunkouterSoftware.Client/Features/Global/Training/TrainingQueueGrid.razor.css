@@ -1,0 +1,41 @@
+/* The training queue grid (TrainingQueueGrid.razor): rows drag to reorder. */
+::deep .training-queue__row {
+    cursor: grab;
+}
+
+::deep .training-queue__row.is-drop-target td {
+    box-shadow: inset 0 2px 0 var(--po-accent, #4f46e5);
+}
+
+.training-queue__pos {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    font-variant-numeric: tabular-nums;
+}
+
+::deep .training-queue__grip {
+    font-size: 1rem;
+    color: var(--po-text-muted);
+}
+
+.training-queue__tries {
+    margin-left: var(--po-space-1);
+}
+
+.training-queue__starts {
+    font-size: var(--po-text-sm);
+}
+
+.training-queue__actions,
+.training-queue__confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.15rem;
+}
+
+.training-queue__confirm {
+    font-size: var(--po-text-sm);
+}

@@ -126,6 +126,8 @@ try
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteEventLog>();
     builder.Services.AddSingleton<UniteHistoryService>();
     builder.Services.AddSingleton<LocalTrainingService>();
+    // A behaviour change starts a factory check on the PC, so Next in line shows it at once (owner, 2026-12-16).
+    builder.Services.AddSingleton<FactoryCheckRunner>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteRunArchive>();
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteFactoryCloudStore>();

@@ -620,8 +620,8 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
 - **Skills come from one catalog plus AI-generated plug-ins** (updated 2026-12-03): built-in skills come from
   `unite/skills/catalog.json` (read by the trainer and embedded in `PoPunkouterSoftware.Shared` via
   `BehaviourSkills`), merged at runtime with AI-generated reward plug-ins stored in `UniteBehaviours` under
-  `_skills / skill-<id>`. Step 2 offers the skills whose `body_types` include the model's contract `kind` ("Ready to
-  add" and "Trains with"). Describing a new behaviour saves it and calls `POST /api/global/behaviours/{id}/generate-skill`
+  `_skills / skill-<id>`. The Add behaviour form never offers
+  existing skills (owner, 2026-12-16): every added behaviour is new. Adding one saves it and calls `POST /api/global/behaviours/{id}/generate-skill`
   (reusing `AiTriageService`'s single Azure AI client, rate-limited by `RateLimits.AiRewrite`) to generate a reward
   plug-in, validate its safety via `SkillPluginValidator` + `validate_skill_plugin.py` (including a 20-step MuJoCo
   smoke test on the PC with one automatic repair attempt), and store it so Step 3 can train it immediately on CPU

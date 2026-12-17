@@ -58,6 +58,21 @@ public static class FactoryStatusReader
         }
 
         var controls = FactoryControls.Read(repoRoot);
+        // Hold and resume show at once; the factory's next check confirms them (and plans the start times again).
+        var held = controls.Held.ToHashSet(StringComparer.Ordinal);
+        foreach (var q in status.Queue)
+        {
+            if (q.Id is { } qid && held.Contains(qid) && q.Status is not ("training" or "held"))
+            {
+                (q.Status, q.StartsAt, q.Lane) = ("held", null, null);
+                q.Reason = "on hold: resume it on the Training page";
+            }
+            else if (q.IsHeld && (q.Id is null || !held.Contains(q.Id)))
+            {
+                q.Status = "queued";
+                q.Reason = "resumed: the next check plans when it starts";
+            }
+        }
         status.Factory.Paused = controls.Paused;
         if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
         {
@@ -141,6 +156,13 @@ public static class FactoryStatusReader
                     Schedule = Str(factory, "schedule"),
                     LastCycleAt = Date(factory, "last_cycle_at"),
                     NextCycleAt = Date(factory, "next_cycle_at"),
+                    CoolDownUntil = Date(factory, "cool_down_until"),
+                    WhyNot = Str(factory, "why_not"),
+                    Lanes = [.. Items(factory, "lanes").Select(l => new FactoryLaneDto
+                    {
+                        Id = Str(l, "id"), Label = Str(l, "label"), On = Bool(l, "on") is true, BusyUntil = Date(l, "busy_until"),
+                        Creature = Str(l, "creature"), Skill = Str(l, "skill"), Manual = Bool(l, "manual") is true,
+                    })],
                 },
                 Budget = new FactoryBudgetDto
                 {
@@ -163,7 +185,8 @@ public static class FactoryStatusReader
                     Title = Str(q, "title"), Kind = Str(q, "kind"), Behaviour = Str(q, "behaviour"), Skill = Str(q, "skill"),
                     Creature = Str(q, "creature"), Score = Num(q, "score"), OwnerRank = (int?)Long(q, "owner_rank"),
                     Importance = Num(q, "importance"), Attempts = (int?)Long(q, "attempts"), MaxAttempts = (int?)Long(q, "max_attempts"),
-                    Status = Str(q, "status"), Reason = Str(q, "reason"),
+                    Status = Str(q, "status"), Reason = Str(q, "reason"), StartsAt = Date(q, "starts_at"), Lane = Str(q, "lane"),
+                    WaitingFor = Str(q, "waiting_for"),
                 })],
                 Results = [.. Items(root, "results").Select(r => new FactoryResultDto
                 {

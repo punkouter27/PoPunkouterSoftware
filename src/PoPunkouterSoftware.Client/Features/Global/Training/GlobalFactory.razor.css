@@ -197,3 +197,16 @@
     color: var(--po-text-muted);
     font-size: var(--po-text-sm);
 }
+
+.factory-queue-panel {
+    margin-bottom: var(--po-space-3);
+}
+
+.factory-why {
+    margin: 0 0 var(--po-space-2);
+    font-size: var(--po-text-sm);
+}
+
+.factory-queue-help {
+    margin: 0 0 var(--po-space-1);
+}

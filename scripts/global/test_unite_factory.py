@@ -371,6 +371,74 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertIn("../factory_seeds/unitree_r1_a5__cheer/latest.pt", retry["flags"])
 
 
+    def test_held_items_stay_listed_but_never_start(self):
+        behaviours = {"unitree_r1_a5/walk_slow": {"id": "unitree_r1_a5_walk_slow", "creature": "unitree_r1_a5",
+                                                  "skill": "walk_slow", "importance": 8, "title": "Walk slowly"}}  # fmt: skip
+        controls = Path(self.d.name) / "controls.json"
+        controls.write_text('{"held": ["behaviour:unitree_r1_a5_walk_slow", "bad id!"]}', encoding="utf-8")
+        orig = F.CONTROLS
+        try:
+            F.owner_controls.__defaults__ = (controls,)
+            self.assertEqual(F.owner_controls()["held"], ["behaviour:unitree_r1_a5_walk_slow"])
+            work = F.work_items(self.state, self.charter, behaviours, [])
+            busy = F.work_items(self.state, self.charter, behaviours, [{"creature": "unitree_r1_a5", "skill": "walk_slow"}])
+        finally:
+            F.owner_controls.__defaults__ = (orig,)
+        held = next(w for w in work if w["id"] == "behaviour:unitree_r1_a5_walk_slow")
+        self.assertEqual(held["status"], "held")
+        self.assertIsNone(held["waiting_for"])
+        self.assertEqual(next(w for w in busy if w["skill"] == "walk_slow")["status"], "training", "a run already going finishes")
+
+
+class StartPlan(unittest.TestCase):
+    """When each queued item should start (owner, 2026-12-16: the Training page shows when and where)."""
+
+    NOW = F.parse_iso("2026-12-17T04:00:00Z")
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        self.state = F.State(Path(self.d.name))
+        self.charter = {**F.load_charter(), "cycle_minutes": 15}
+        # Colab runs cheer by hand (just started: a typical 40 min), Google Cloud is 80% through Kim's stand.
+        self.training = [
+            {"device": "colab_gpu", "owner": "manual", "creature": "unitree_r1_a5", "skill": "cheer", "elapsed_s": 300,
+             "iter": 0, "iters": 1500},
+            {"device": "cpu", "owner": "factory", "creature": "kim", "skill": "stand", "elapsed_s": 4000,
+             "iter": 2400, "iters": 3000},
+        ]  # fmt: skip
+
+    def plan(self, work, **kw):
+        args = {"now": self.NOW, "next_cycle": F.parse_iso("2026-12-17T04:10:00Z"),
+                "lanes_on": {"colab_gpu": True, "cloud": True}, "launching": True, **kw}  # fmt: skip
+        return F.plan_starts(work, self.training, self.state, self.charter, **args)
+
+    @staticmethod
+    def item(skill, status="queued", creature="unitree_r1_a5"):
+        return {"id": f"behaviour:{creature}_{skill}", "creature": creature, "skill": skill, "status": status}
+
+    def test_each_item_starts_at_a_check_on_the_first_free_lane_in_list_order(self):
+        kick, cheer, held, hold = (self.item("kick", creature="kim"), self.item("cheer"), self.item("walk", "held"),
+                                   self.item("hold_centre"))  # fmt: skip
+        out = self.plan([kick, cheer, held, hold])
+        # Google Cloud frees at 04:16:40 -> the 04:25 check; Colab frees at 04:35 but waits 15 min after a hand run.
+        self.assertEqual((kick["starts_at"], kick["lane"]), ("2026-12-17T04:25:00Z", "cloud"))
+        self.assertEqual((cheer["starts_at"], cheer["lane"]), ("2026-12-17T04:55:00Z", "colab_gpu"), "stand skills: Colab only")
+        self.assertIsNone(held["starts_at"])
+        # hold_centre never runs on Colab: after Kick's typical 90 min on Google Cloud.
+        self.assertEqual((hold["starts_at"], hold["lane"]), ("2026-12-17T05:55:00Z", "cloud"))
+        colab = next(lane for lane in out["lanes"] if lane["id"] == "colab_gpu")
+        self.assertEqual((colab["busy_until"], colab["manual"], colab["skill"]), ("2026-12-17T04:35:00Z", True, "cheer"))
+
+    def test_nothing_is_planned_while_paused_or_with_no_lane_for_it(self):
+        kick = self.item("kick", creature="kim")
+        self.plan([kick], launching=False)
+        self.assertIsNone(kick["starts_at"])
+        cheer = self.item("cheer")
+        self.plan([cheer], lanes_on={"colab_gpu": False, "cloud": True})
+        self.assertIsNone(cheer["starts_at"], "a stand skill never starts on Google Cloud")
+
+
 class LaunchChoice(unittest.TestCase):
     """Which queued item starts, with every cloud call replaced."""
 
@@ -419,6 +487,14 @@ class LaunchChoice(unittest.TestCase):
 
 
 class ColabCliBridgeTests(unittest.TestCase):
+    def test_uploaded_trainer_files_replace_the_cloned_ones_before_training(self):
+        runner = F.COLAB.build_remote_runner_py("r", "s", ["--skill", "cheer"], ["unite_train.py"])
+        compile(runner, "runner", "exec")
+        self.assertIn('TOOL_FILES = ["unite_train.py"]', runner)
+        self.assertLess(runner.index("git clone"), runner.index("for name in TOOL_FILES"))
+        self.assertLess(runner.index("for name in TOOL_FILES"), runner.index("sh(train_cmd"))
+        self.assertIn("TOOL_FILES = []", F.COLAB.build_remote_runner_py("r", "s", []))
+
     def test_parse_usage_output_and_warp_flags(self):
         parsed = F.COLAB.parse_usage_output(
             "Current balance: 1241.55 compute units\nUsage rate: 9.70/hr\nActive assignments: 1\n"

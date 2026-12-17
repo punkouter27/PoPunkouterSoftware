@@ -36,7 +36,8 @@ internal static class GlobalFactoryEndpoints
             .RequireAuthorization();
 
         // The owner's order for the work list. Writes only priorities.json; the factory reads it on its next cycle.
-        app.MapPost("/api/global/factory/priorities", (FactoryPrioritiesRequest body, LocalTrainingService local, TimeProvider clock) =>
+        app.MapPost("/api/global/factory/priorities", (FactoryPrioritiesRequest body, LocalTrainingService local, FactoryCheckRunner checks,
+                TimeProvider clock) =>
             {
                 if (local.RepoRoot is not { } root)
                     return Problem("The order can only be saved when the site runs on your PC.", StatusCodes.Status409Conflict);
@@ -44,7 +45,9 @@ internal static class GlobalFactoryEndpoints
                 var problems = FactoryPriorities.Validate(body?.Order, known);
                 if (problems.Count > 0)
                     return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = [.. problems.Take(10)] });
-                return Results.Ok(FactoryPriorities.Save(root, body!.Order, clock.GetUtcNow()) ?? new FactoryPrioritiesDto());
+                var saved = FactoryPriorities.Save(root, body!.Order, clock.GetUtcNow()) ?? new FactoryPrioritiesDto();
+                checks.CheckSoon(); // the start times follow the new order
+                return Results.Ok(saved);
             })
             .WithTags("Global")
             .WithName("SaveGlobalFactoryPriorities")
@@ -65,6 +68,27 @@ internal static class GlobalFactoryEndpoints
             })
             .WithTags("Global")
             .WithName("PauseGlobalFactory")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        // Hold (owner, 2026-12-16): the item stays in the queue but never starts until it is resumed. Nothing is deleted.
+        app.MapPost("/api/global/factory/hold", (FactoryHoldRequest body, LocalTrainingService local, BenchmarkService benchmarks,
+                FactoryCheckRunner checks, TimeProvider clock) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("Items can only be held when the site runs on your PC.", StatusCodes.Status409Conflict);
+                if (body?.Id is not { } id || !FactoryPriorities.IsValidId(id)
+                    || !FactoryStatusReader.ReadFile(root).Queue.Any(q => q.Id == id))
+                    return Problem($"'{body?.Id}' is not in the training queue.", StatusCodes.Status404NotFound);
+                FactoryControls.SetHeld(root, id, body.Held, clock.GetUtcNow());
+                checks.CheckSoon();
+                var status = FactoryStatusReader.ReadFile(root);
+                status.ComputeBackends = benchmarks.GetComputeBackends();
+                status.ColabUsage = benchmarks.GetColabUsage();
+                return Results.Ok(status);
+            })
+            .WithTags("Global")
+            .WithName("HoldGlobalFactoryItem")
             .RequireAuthorization()
             .RequireSameOrigin();
 
@@ -150,60 +174,13 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin();
 
         // One factory cycle now, like the scheduled task: the same script and the Python it last ran with.
-        app.MapPost("/api/global/factory/check", (LocalTrainingService local, TimeProvider clock, ILoggerFactory logs) =>
+        app.MapPost("/api/global/factory/check", (LocalTrainingService local, FactoryCheckRunner checks) =>
             {
                 if (local.RepoRoot is not { } root)
                     return Problem("A check can only run when the site runs on your PC.", StatusCodes.Status409Conflict);
-                if (FactoryControls.IsCycleRunning(root, clock.GetUtcNow()))
-                    return Problem("A check is already running. The page updates when it finishes.", StatusCodes.Status409Conflict);
-                var script = Path.Combine(root, "scripts", "global", "unite_factory.py");
-                if (!File.Exists(script))
-                    return Problem("The factory script is missing from this PC's repo.", StatusCodes.Status409Conflict);
-                var start = new System.Diagnostics.ProcessStartInfo(FactoryControls.PythonPath(root) ?? "python")
-                {
-                    WorkingDirectory = root,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                };
-                start.ArgumentList.Add(script);
-                start.ArgumentList.Add("cycle");
-                var logger = logs.CreateLogger("GlobalFactory");
-                try
-                {
-                    var proc = System.Diagnostics.Process.Start(start);
-                    if (proc is not null)
-                    {
-                        var logPath = Path.Combine(root, "scripts", "global", ".local", "unite_factory", "last_check.log");
-                        _ = Task.Run(async () =>
-                        {
-                            try
-                            {
-                                using (proc)
-                                {
-                                    var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-                                    var stderrTask = proc.StandardError.ReadToEndAsync();
-                                    await proc.WaitForExitAsync();
-                                    var combined = (await stdoutTask) + (await stderrTask);
-                                    Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
-                                    await File.WriteAllTextAsync(logPath, combined);
-                                    if (proc.ExitCode != 0)
-                                        logger.LogWarning("Factory check exited {ExitCode}: {Output}", proc.ExitCode, combined.Length > 400 ? combined[^400..] : combined);
-                                }
-                            }
-                            catch (Exception ex) when (ex is IOException or InvalidOperationException)
-                            {
-                                logger.LogWarning(ex, "Could not capture factory check output");
-                            }
-                        });
-                    }
-                }
-                catch (System.ComponentModel.Win32Exception ex)
-                {
-                    logger.LogWarning(ex, "Could not start a factory check");
-                    return Problem("Python could not be started for the check: " + ex.Message, StatusCodes.Status500InternalServerError);
-                }
+                var (_, problem, code) = checks.Start();
+                if (problem is not null)
+                    return Problem(problem, code);
                 var status = FactoryStatusReader.ReadFile(root);
                 status.Factory.CycleRunning = true;
                 return Results.Ok(status);

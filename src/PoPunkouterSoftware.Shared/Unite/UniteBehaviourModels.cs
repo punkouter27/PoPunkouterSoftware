@@ -192,8 +192,8 @@ internal sealed partial class UniteSkillCatalogJsonContext : JsonSerializerConte
 
 /// <summary>
 /// The trainer's skills: <c>unite/skills/catalog.json</c> (compiled into this assembly) merged with any
-/// AI-generated skills stored at runtime in <c>UniteBehaviours</c>. A behaviour picks a skill that fits its model's
-/// body type, or describes a new one that the site's LLM generates and validates into a trainable reward plug-in.
+/// AI-generated skills stored at runtime in <c>UniteBehaviours</c>. A behaviour added on the site describes
+/// a new skill that the site's LLM generates and validates into a trainable reward plug-in.
 /// </summary>
 public static class BehaviourSkills
 {
@@ -243,21 +243,26 @@ public static class BehaviourSkills
     public static bool Fits(string? skill, string? bodyType, IEnumerable<UniteSkillDto>? extra = null) =>
         Find(skill, extra) is { } s && (string.IsNullOrEmpty(bodyType) || s.BodyTypes.Contains(bodyType, StringComparer.Ordinal));
 
-    /// <summary>The catalog (and generated) skills a model of this body type can train.</summary>
-    public static IEnumerable<UniteSkillDto> For(string? bodyType, IEnumerable<UniteSkillDto>? extra = null) =>
-        All(extra).Where(s => Fits(s.Id, bodyType, extra));
-
-    /// <summary>The first skill for this body type whose words the description contains, or null (then it is new).</summary>
-    public static string? Infer(string? text, string? bodyType = null, IEnumerable<UniteSkillDto>? extra = null)
-    {
-        var t = (text ?? "").ToLowerInvariant();
-        return For(bodyType, extra).FirstOrDefault(s => s.Words.Any(w => t.Contains(w, StringComparison.Ordinal)))?.Id;
-    }
-
     public static string Label(string skill, IEnumerable<UniteSkillDto>? extra = null) => Find(skill, extra)?.Label ?? skill;
 
-    /// <summary>The skill id of a new behaviour described on Step 2: its name as a slug (the plug-in will use it).</summary>
-    public static string NewSkillId(string? name) => MakeId(null, name);
+    /// <summary>
+    /// The skill id of a new behaviour: its name as a slug (the plug-in will use it). A name an existing skill already
+    /// has ("Stand") gets the model in front, then a number, so a new behaviour never trains with someone else's rules.
+    /// </summary>
+    public static string NewSkillId(string? name, string? creature = null, IReadOnlyCollection<UniteSkillDto>? extra = null)
+    {
+        var id = MakeId(null, name);
+        if (NeedsCode(id, extra))
+            return id;
+        var ownName = MakeId(creature, name);
+        id = ownName;
+        for (var n = 2; !NeedsCode(id, extra); n++)
+        {
+            var suffix = $"_{n}";
+            id = ownName[..Math.Min(ownName.Length, BehaviourIds.MaxLength - suffix.Length)] + suffix;
+        }
+        return id;
+    }
 
     /// <summary>A behaviour id from the model and the name: <c>unitree_r1_a5_walk_slowly</c>.</summary>
     public static string MakeId(string? creature, string? name)
