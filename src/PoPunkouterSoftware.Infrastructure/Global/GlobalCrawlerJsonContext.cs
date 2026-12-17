@@ -18,7 +18,6 @@ namespace PoPunkouterSoftware.Infrastructure;
 [JsonSerializable(typeof(GlobalTrainJobsFileDto))]
 [JsonSerializable(typeof(GlobalQueueDto))]
 [JsonSerializable(typeof(GlobalBrainsDto))]
-[JsonSerializable(typeof(GlobalAdoptionDto))]
 [JsonSerializable(typeof(GlobalBenchmarkRunDto))]
 [JsonSerializable(typeof(Dictionary<string, GlobalRlRepoFactDto>))]
 [JsonSerializable(typeof(GlobalRlTimelineEntryDto))]

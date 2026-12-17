@@ -10,9 +10,9 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* UNITE Home: master-detail Radzen grid of models with complete or in-progress training.
-   Expanding a model lists its complete behaviors; clicking a behavior opens a centered 3D viewer modal;
-   clicking a parent model row that has at least one complete behavior opens a centered export modal. *@
+@* UNITE Home: master-detail Radzen grid of all UNITE models.
+   Clicking a parent model row expands or collapses its complete behaviors; clicking a behavior opens a centered 3D viewer modal;
+   the Export button opens a centered export modal for models with complete brains. *@
 <GlobalPageShell Title="UNITE Home" CssClass="unite-home-page" OnHostLoaded="OnHostLoaded">
     <Header>
         <div>
@@ -72,20 +72,20 @@
             @if (_models.Count == 0)
             {
                 <EmptyState>
-                    No models have complete or in-progress training yet. Check <a href="/global/factory">Training</a> or add a model above.
+                    No models yet. Check <a href="/global/factory">Training</a> or add a model above.
                 </EmptyState>
             }
             else
             {
                 <div class="unite-models-grid-wrap">
-                    <RadzenDataGrid TItem="HomeModelRow" Data="@_models"
+                    <RadzenDataGrid TItem="HomeModelRow" @ref="_modelsGrid" Data="@_models"
                                     ExpandMode="DataGridExpandMode.Multiple"
                                     AllowSorting="true"
                                     Density="Density.Compact"
                                     RowClick="@OnModelRowClickAsync"
                                     RowRender="@OnModelRowRender"
                                     class="global-datagrid unite-models-grid"
-                                    AriaLabel="UNITE models with complete or in-progress training">
+                                    AriaLabel="UNITE models and their behaviors">
                         <Columns>
                             <RadzenDataGridColumn Property="Name" Title="Model">
                                 <Template Context="model">
@@ -159,7 +159,14 @@
                                 @if (model.CompleteBehaviours.Count == 0)
                                 {
                                     <p class="unite-children-empty global-note">
-                                        No complete behaviors yet for @model.Name — training is in progress.
+                                        @if (model.HasInProgress)
+                                        {
+                                            <text>No complete behaviors yet for @model.Name — training is in progress.</text>
+                                        }
+                                        else
+                                        {
+                                            <text>No complete behaviors yet for @model.Name — use Add behavior above to start training one.</text>
+                                        }
                                     </p>
                                 }
                                 else
@@ -238,7 +245,9 @@
                 <div class="app-page global-page app-modal__body">
                     <UniteWatch3DModal @key="_watchKey"
                                        Item="_watchItem"
-                                       SelectedCorner="@_watchCorner" />
+                                       SelectedCorner="@_watchCorner"
+                                       CanComplete="@CanComplete"
+                                       OnCompleted="OnBehaviourCompletedAsync" />
                 </div>
             }
         </AppModal>
@@ -324,9 +333,11 @@
             {
                 <div class="app-page global-page app-drawer__body">
                     <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="true"
+                                       Models="@AvailableModels"
                                        BodyType="@_editBodyType" Skills="@_behavioursList?.Skills"
                                        CanGenerateSkills="@(_behavioursList?.CanGenerateSkills == true)"
                                        RequirementsLocked="false"
+                                       OnCreatureSelected="OnEditCreatureSelected"
                                        OnSaved="OnBehaviourSavedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
                 </div>
             }

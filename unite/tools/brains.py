@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import hashlib
 import json
 import os
@@ -69,7 +70,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -260,11 +261,31 @@ def mirror(cloud: dict, local: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- model snapshots
-def model_manifest(folder: Path, creature: str) -> dict:
+def _matches_exclude(rel: str, patterns: Sequence[str] | None) -> bool:
+    return bool(patterns) and any(fnmatch.fnmatch(rel, pat) for pat in patterns)
+
+
+def _find_app_config(start: Path) -> dict | None:
+    """Walk up from start looking for a target repo's unite.app.json."""
+    cur = start if start.is_dir() else start.parent
+    for directory in (cur, *cur.parents):
+        cfg = directory / "unite.app.json"
+        if cfg.is_file():
+            try:
+                data = json.loads(cfg.read_text(encoding="utf-8"))
+                return data if isinstance(data, dict) else None
+            except (OSError, ValueError):
+                return None
+    return None
+
+
+def model_manifest(folder: Path, creature: str, exclude: Sequence[str] | None = None) -> dict:
     """Every file of a model folder with its sha256; model_sha256 hashes that list, so equal folders share one."""
     files = []
     for f in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
         rel = f.relative_to(folder).as_posix()
+        if _matches_exclude(rel, exclude):
+            continue
         files.append({"path": rel, "sha256": sha256(f), "bytes": f.stat().st_size})
     listing = "\n".join(f"{f['path']}\t{f['sha256']}" for f in files)
     contract = folder / "contract.json"
@@ -568,13 +589,25 @@ def cmd_publish(a) -> int:
 
 def cmd_fetch(a) -> int:
     b = lookup(a.key)
-    out = Path(a.out).resolve() / b["name"]
+    out_root = Path(a.out).resolve()
+    out = out_root / b["name"]
     out.mkdir(parents=True, exist_ok=True)
     prefix = b["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/")
     ckpt_name = b.get("checkpoint")
-    want_files = [f for f in b["files"] if a.with_checkpoint or (f != ckpt_name and not f.endswith(".pt"))]
-    cache_src = _cache_dir(prefix)
     onnx_name = next(f for f in b["files"] if f.endswith(".onnx"))
+    sidecar_name = Path(onnx_name).with_suffix(".json").name
+    app_cfg = _find_app_config(out_root)
+    brain_excludes = [str(p) for p in ((app_cfg or {}).get("brain_deploy_exclude") or []) if p]
+    want_files = [
+        f
+        for f in b["files"]
+        if (a.with_checkpoint or (f != ckpt_name and not f.endswith(".pt")))
+        and (f in (onnx_name, sidecar_name) or not _matches_exclude(f, brain_excludes))
+    ]
+    for f in b["files"]:
+        if f not in want_files and _matches_exclude(f, brain_excludes):
+            (out / f).unlink(missing_ok=True)
+    cache_src = _cache_dir(prefix)
     used_cache = (
         all((cache_src / f).is_file() for f in want_files)
         and sha256(cache_src / onnx_name) == b["policy_sha256"]
@@ -666,7 +699,8 @@ def cmd_deploy_model(a) -> int:
     if not (src / "contract.json").is_file():
         print(f"REFUSED: creatures/{creature}/contract.json is missing (restore-model first)", file=sys.stderr)
         return 2
-    manifest = model_manifest(src, creature)
+    model_excludes = [str(p) for p in (app.get("model_deploy_exclude") or []) if p]
+    manifest = model_manifest(src, creature, exclude=model_excludes)
     data_names = list(app.get("unite_data") or DEFAULT_UNITE_DATA)
     envelope16 = L.fingerprint(json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8")))[:16]
     skills = P.load()["skills"]
@@ -718,7 +752,11 @@ def cmd_deploy_model(a) -> int:
     dest = models_root / creature
     with tempfile.TemporaryDirectory(dir=repo) as tmp:
         stage = Path(tmp) / creature
-        shutil.copytree(src, stage, ignore=shutil.ignore_patterns("__pycache__"))
+        stage.mkdir(parents=True, exist_ok=True)
+        for entry in manifest["files"]:
+            dst_file = stage / entry["path"]
+            dst_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / entry["path"], dst_file)
         (stage / "model.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         if bad := check_model_folder(stage, {"sha256": manifest["model_sha256"]}):
             print("REFUSED: the copy does not match its own manifest: " + "; ".join(bad), file=sys.stderr)

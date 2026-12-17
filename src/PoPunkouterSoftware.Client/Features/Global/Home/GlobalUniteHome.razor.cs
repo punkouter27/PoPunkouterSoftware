@@ -39,14 +39,18 @@ public partial class GlobalUniteHome
     private List<string> _exportRepos = [.. BrainExportTargets.All.Select(t => t.Repo)];
 
     private List<HomeModelRow> _models = [];
+    private RadzenDataGrid<HomeModelRow>? _modelsGrid;
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private bool _initialQueryApplied;
+    private string? _resolvingBehaviourQuery;
 
     private bool _loading = true;
     private int _loadCompleted;
     private string _loadDetail = "Fetching models and behaviors…";
     private string? _error;
     private string? _problem;
+    private CancellationTokenSource? _loadCts;
+    private long _loadVersion;
 
     // Centered Watch 3D modal state
     private AppModal? _watchModal;
@@ -82,6 +86,7 @@ public partial class GlobalUniteHome
 
     private bool CanImport => _host is { CanImportModels: true };
     private bool CanExport => _host is { CanExportToRepos: true };
+    private bool CanComplete => _host is { CanPublish: true } || _resultsData is { CanComplete: true };
     private List<string> ExportTargetRepos => [.. _exportRepos];
 
     private string? StatusMessage
@@ -126,7 +131,10 @@ public partial class GlobalUniteHome
         if (AddQuery == UniteStepper.AddBehaviour)
         {
             _addOpened = true;
-            await OpenAddBehaviourDrawerAsync(GlobalBrainStore.DefaultCreature, TitleQuery, TextQuery);
+            var initialModel = !string.IsNullOrWhiteSpace(ModelQuery)
+                ? ModelQuery
+                : _models.FirstOrDefault()?.Id ?? GlobalBrainStore.DefaultCreature;
+            await OpenAddBehaviourDrawerAsync(initialModel, TitleQuery, TextQuery);
         }
         else if (_host is { } host)
         {
@@ -163,25 +171,94 @@ public partial class GlobalUniteHome
 
     private void ApplyQuery()
     {
-        if (_data is null || _models.Count == 0)
+        if (_data is null)
             return;
         if (!string.IsNullOrWhiteSpace(BehaviourQuery))
         {
             if (_watchItem is { } watching && string.Equals(watching.BehaviourId, BehaviourQuery, StringComparison.Ordinal))
                 return;
+            var corner = string.IsNullOrWhiteSpace(CornerQuery) ? null : CornerQuery;
             var match = _models.SelectMany(m => m.CompleteBehaviours)
                 .FirstOrDefault(i => string.Equals(i.Id, BehaviourQuery, StringComparison.Ordinal)
                     || string.Equals(i.BehaviourId, BehaviourQuery, StringComparison.Ordinal));
             if (match is not null)
-                _ = OpenWatchModalAsync(match, string.IsNullOrWhiteSpace(CornerQuery) ? null : CornerQuery);
+            {
+                _ = OpenWatchModalAsync(match, corner);
+                return;
+            }
+            if (!string.Equals(_resolvingBehaviourQuery, BehaviourQuery, StringComparison.Ordinal))
+                _ = ResolveAndOpenBehaviourAsync(BehaviourQuery, corner);
             return;
         }
         if (!string.IsNullOrWhiteSpace(ItemQuery))
         {
             var match = _models.SelectMany(m => m.CompleteBehaviours)
-                .FirstOrDefault(i => ItemKey(i) == ItemQuery);
+                .FirstOrDefault(i => ItemKey(i) == ItemQuery)
+                ?? _data.Items.FirstOrDefault(i => ItemKey(i) == ItemQuery);
             if (match is not null)
                 _ = OpenWatchModalAsync(match, string.IsNullOrWhiteSpace(CornerQuery) ? null : CornerQuery);
+        }
+    }
+
+    private async Task ResolveAndOpenBehaviourAsync(string behaviourId, string? corner)
+    {
+        _resolvingBehaviourQuery = behaviourId;
+        try
+        {
+            var detail = await Api.GetBehaviourAsync(behaviourId);
+            if (_disposed)
+                return;
+            if (detail is not null)
+            {
+                var candidate = detail.Candidates.FirstOrDefault();
+                var latestVersion = detail.Versions.FirstOrDefault();
+                var policySha = candidate?.PolicySha256 ?? latestVersion?.PolicySha256 ?? "";
+                var isComplete = detail.Behaviour.Status == BehaviourStatuses.Complete;
+                var item = new UniteInventoryItemDto
+                {
+                    Category = UniteInventoryCategories.Behaviour,
+                    CategoryLabel = "Behaviour",
+                    Id = detail.Behaviour.Id,
+                    BehaviourId = detail.Behaviour.Id,
+                    Name = detail.Behaviour.Title,
+                    ModelId = UniteCreatures.OrDefault(detail.Behaviour.Creature),
+                    Skill = detail.Behaviour.Skill,
+                    PolicySha256 = policySha,
+                    PublishedSha256 = isComplete ? (latestVersion?.PolicySha256 ?? "") : "",
+                    PublishedBrain = isComplete ? (latestVersion?.BrainName ?? "") : "",
+                    Status = BehaviourStatuses.Label(detail.Behaviour.Status),
+                    Tone = isComplete ? "good" : "info",
+                    Details = candidate is not null
+                        ? $"{detail.Behaviour.Skill} · candidate {TextFormat.ShortSha(candidate.PolicySha256)}"
+                        : detail.Behaviour.Skill,
+                    Corners = candidate?.Corners is { Count: > 0 } corners
+                        ? new Dictionary<string, bool>(corners, StringComparer.Ordinal)
+                        : [],
+                };
+                await OpenWatchModalAsync(item, corner);
+                return;
+            }
+
+            var fallback = _data?.Items.FirstOrDefault(i =>
+                (string.Equals(i.Id, behaviourId, StringComparison.Ordinal)
+                    || string.Equals(i.BehaviourId, behaviourId, StringComparison.Ordinal))
+                && !string.IsNullOrWhiteSpace(UniteHomeTree.PlayablePolicySha256(i)));
+            if (fallback is not null && !_disposed)
+                await OpenWatchModalAsync(fallback, corner);
+        }
+        catch (Exception) when (_disposed)
+        {
+            // Page left while resolving.
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+            await InvokeAsync(StateHasChanged);
+        }
+        finally
+        {
+            if (string.Equals(_resolvingBehaviourQuery, behaviourId, StringComparison.Ordinal))
+                _resolvingBehaviourQuery = null;
         }
     }
 
@@ -203,7 +280,7 @@ public partial class GlobalUniteHome
         if (string.Equals(url, _syncedUrl ?? Nav.Uri, StringComparison.Ordinal))
             return;
         _syncedUrl = url;
-        _ = JS.InvokeVoidAsync("history.replaceState", null, "", url).AsTask();
+        _ = SafeJsInterop.TryInvokeVoidAsync(JS, "history.replaceState", null, "", url);
     }
 
     private async Task StartSignalRAsync()
@@ -233,17 +310,25 @@ public partial class GlobalUniteHome
 
     private async Task LoadAsync()
     {
+        var version = ++_loadVersion;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        _loadCts = cts;
+        var ct = cts.Token;
+
         _loading = true;
         _loadCompleted = 0;
         _loadDetail = "Fetching models and behaviors…";
         _error = null;
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var pending = new HashSet<string>(StringComparer.Ordinal) { "models", "previews", "behaviors", "catalog", "export targets" };
             async Task<T> TrackAsync<T>(Task<T> task, string label)
             {
                 var result = await task;
+                if (version != _loadVersion || _disposed)
+                    return result;
                 _loadCompleted++;
                 pending.Remove(label);
                 _loadDetail = pending.Count > 0
@@ -254,31 +339,47 @@ public partial class GlobalUniteHome
                 return result;
             }
 
-            var invTask = TrackAsync(Api.GetGlobalInventoryAsync(cts.Token), "models");
-            var galTask = TrackAsync(Api.GetGlobalUniteGalleryAsync(cts.Token), "previews");
-            var behTask = TrackAsync(Api.GetGlobalBehavioursAsync(cts.Token), "behaviors");
-            var uniteTask = TrackAsync(Api.GetGlobalUniteAsync(cts.Token), "catalog");
-            var resultsTask = TrackAsync(Api.GetResultsAsync(cts.Token), "export targets");
-            var factoryTask = LoadFactoryQuietlyAsync(cts.Token);
+            var invTask = TrackAsync(Api.GetGlobalInventoryAsync(ct), "models");
+            var galTask = TrackAsync(Api.GetGlobalUniteGalleryAsync(ct), "previews");
+            var behTask = TrackAsync(Api.GetGlobalBehavioursAsync(ct), "behaviors");
+            var uniteTask = TrackAsync(Api.GetGlobalUniteAsync(ct), "catalog");
+            var resultsTask = TrackAsync(Api.GetResultsAsync(ct), "export targets");
+            var factoryTask = LoadFactoryQuietlyAsync(ct);
 
-            _data = await invTask;
-            _gallery = await galTask;
-            _behavioursList = await behTask;
-            _unite = await uniteTask;
-            _resultsData = await resultsTask;
-            _factory = await factoryTask;
+            var inv = await invTask;
+            var gal = await galTask;
+            var beh = await behTask;
+            var unite = await uniteTask;
+            var results = await resultsTask;
+            var factory = await factoryTask;
+
+            if (version != _loadVersion || ct.IsCancellationRequested || _disposed)
+                return;
+
+            _data = inv;
+            _gallery = gal;
+            _behavioursList = beh;
+            _unite = unite;
+            _resultsData = results;
+            _factory = factory;
             if (_resultsData is { Targets.Count: > 0 } res)
                 _exportRepos = [.. res.Targets.Select(t => t.Repo)];
 
             RebuildModels();
         }
+        catch (OperationCanceledException) when (version != _loadVersion || _disposed)
+        {
+            // Superseded by a newer load or page disposal.
+        }
         catch (Exception ex)
         {
-            _error = FriendlyError.Describe(ex);
+            if (version == _loadVersion && !_disposed)
+                _error = FriendlyError.Describe(ex);
         }
         finally
         {
-            _loading = false;
+            if (version == _loadVersion)
+                _loading = false;
         }
     }
 
@@ -304,7 +405,7 @@ public partial class GlobalUniteHome
 
         _models = UniteHomeTree.BuildHomeModels(_data.Items, _factory?.Training);
 
-        if (!_initialQueryApplied && _models.Count > 0)
+        if (!_initialQueryApplied)
         {
             _initialQueryApplied = true;
             ApplyQuery();
@@ -312,10 +413,25 @@ public partial class GlobalUniteHome
 
         if (_watchItem is not null)
         {
-            _watchItem = _models.SelectMany(m => m.CompleteBehaviours)
+            var refreshed = _models.SelectMany(m => m.CompleteBehaviours)
                 .FirstOrDefault(i => i.Category == _watchItem.Category && i.Id == _watchItem.Id);
-            if (_watchItem is null)
+            if (refreshed is not null)
+            {
+                _watchItem = refreshed;
+            }
+            else if (_watchItem.Category == UniteInventoryCategories.Behaviour
+                     && _data.Items.Any(i => i.Category == UniteInventoryCategories.Behaviour
+                         && (string.Equals(i.Id, _watchItem.Id, StringComparison.Ordinal)
+                             || (!string.IsNullOrWhiteSpace(_watchItem.BehaviourId)
+                                 && string.Equals(i.BehaviourId, _watchItem.BehaviourId, StringComparison.Ordinal)))))
+            {
+                // Keep watching an unfinished candidate behavior across background refreshes.
+            }
+            else
+            {
+                _watchItem = null;
                 _watchModal?.Close();
+            }
         }
 
         if (_exportModel is not null)
@@ -331,17 +447,16 @@ public partial class GlobalUniteHome
 
     private async Task OnModelRowClickAsync(DataGridRowMouseEventArgs<HomeModelRow> args)
     {
-        if (args.Data is { } model && CanOpenExport(model))
-            await OpenExportModalAsync(model);
+        if (args.Data is { } model && _modelsGrid is not null)
+            await _modelsGrid.ExpandRow(model);
     }
 
-    private void OnModelRowRender(RowRenderEventArgs<HomeModelRow> args)
+    private static void OnModelRowRender(RowRenderEventArgs<HomeModelRow> args)
     {
-        if (args.Data is not { } model)
+        if (args.Data is null)
             return;
         args.Expandable = true;
-        if (CanOpenExport(model))
-            args.Attributes["class"] = "is-exportable-row";
+        args.Attributes["class"] = "is-expandable-row";
     }
 
     private async Task OnBehaviorRowClickAsync(UniteInventoryItemDto? item)
@@ -410,6 +525,8 @@ public partial class GlobalUniteHome
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
         _statusTimer?.Cancel();
         _statusTimer?.Dispose();
         if (_hub is not null)

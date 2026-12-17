@@ -85,8 +85,14 @@ public sealed class FactoryStatusReaderTests
         var walk = new FactoryQueueDto { Id = "character:kim-walk", Title = "Kim: walk", Creature = "kim", Skill = "walk", Status = "blocked", WaitingFor = stand.Id };
         var kick = new FactoryQueueDto
         {
-            Id = "behaviour:kim_kick", Title = "Kick", Creature = "kim", Status = "queued", Kind = "behaviour", Behaviour = "kim_kick",
-            StartsAt = now.AddMinutes(65), Lane = "colab_gpu",
+            Id = "behaviour:kim_kick",
+            Title = "Kick",
+            Creature = "kim",
+            Status = "queued",
+            Kind = "behaviour",
+            Behaviour = "kim_kick",
+            StartsAt = now.AddMinutes(65),
+            Lane = "colab_gpu",
         };
         var kneel = new FactoryQueueDto { Id = "behaviour:unitree_r1_a5_kneel", Title = "Kneel", Creature = "unitree_r1_a5", Status = "blocked" };
         var byId = new[] { stand, walk, kick, kneel }.ToDictionary(q => q.Id!);

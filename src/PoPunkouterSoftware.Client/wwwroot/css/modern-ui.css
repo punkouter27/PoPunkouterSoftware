@@ -722,6 +722,10 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
     gap: var(--app-space-xs);
 }
 
+.app-kpis--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* KpiTile (Features/Shared): one tile shape for /azure's `.app-kpis` row and /global's
    `.global-kpis` grid. A Tone draws a status edge; Href makes the tile a link. */
 .app-kpi {
@@ -747,6 +751,8 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
 }
 
 .app-kpi--good { box-shadow: inset 3px 0 0 var(--po-success); }
+.app-kpi--warn { box-shadow: inset 3px 0 0 var(--po-warning); }
+.app-kpi--info { box-shadow: inset 3px 0 0 var(--po-info); }
 .app-kpi--bad { box-shadow: inset 3px 0 0 var(--po-danger); }
 
 a.app-kpi.is-link {
@@ -1129,6 +1135,17 @@ a.app-kpi.is-link:focus-visible {
    the per-component `padding: .5rem` / `gap: .35rem` overrides that used to be repeated in
    every breakpoint of every stylesheet. */
 
+/* ── Mobile safe area & touch compliance (Audit #22) ─────────────────────────
+   Declared BEFORE @media (max-width: 640px) so phone side padding is not overridden. */
+@supports (padding: env(safe-area-inset-bottom)) {
+    .app-page {
+        /* The Po rule: main keeps a stamp-high gap so the fixed .po-version badge never covers content. */
+        padding-bottom: calc(var(--po-space-6) + env(safe-area-inset-bottom));
+        padding-left: max(var(--app-space-md), env(safe-area-inset-left));
+        padding-right: max(var(--app-space-md), env(safe-area-inset-right));
+    }
+}
+
 @media (max-width: 640px) {
     :root {
         --app-density: 0.78;
@@ -1136,8 +1153,8 @@ a.app-kpi.is-link:focus-visible {
 
     .app-shell-body,
     .app-page {
-        padding-left: var(--app-space-2xs);
-        padding-right: var(--app-space-2xs);
+        padding-left: max(var(--app-space-2xs), env(safe-area-inset-left, 0px));
+        padding-right: max(var(--app-space-2xs), env(safe-area-inset-right, 0px));
     }
 
     /* The catalog page's own bottom padding is dead space above the fold on a phone;
@@ -1285,16 +1302,6 @@ a.app-kpi.is-link:focus-visible {
     text-align: center;
     color: var(--app-text-muted);
     font-size: var(--app-step--1);
-}
-
-/* ── Mobile safe area & touch compliance (Audit #22) ───────────────────────── */
-@supports (padding: env(safe-area-inset-bottom)) {
-    .app-page {
-        /* The Po rule: main keeps a stamp-high gap so the fixed .po-version badge never covers content. */
-        padding-bottom: calc(var(--po-space-6) + env(safe-area-inset-bottom));
-        padding-left: max(var(--app-space-md), env(safe-area-inset-left));
-        padding-right: max(var(--app-space-md), env(safe-area-inset-right));
-    }
 }
 
 .rz-button.ppk-plain.app-segmented__btn,

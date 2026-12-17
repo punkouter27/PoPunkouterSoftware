@@ -8,7 +8,6 @@
 @inject PortfolioApiClient Api
 @inject NotificationService Notifications
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 
 @* Training: the runs going now, then the queue in the owner's order (a Radzen grid: drag to reorder, Hold, Remove,
    when and where each starts), then the suggestions. Code-behind lives in GlobalFactory.razor.cs. *@
@@ -64,58 +63,13 @@
                 }
             }
 
-            @if (_data?.ComputeBackends is { Count: > 0 } backends)
-            {
-                var activeBackend = backends.FirstOrDefault(x => x.Selected);
-                <section class="factory-compute" aria-label="Dark software factory compute backends">
-                    <div class="factory-compute__head">
-                        <span class="factory-compute__title">Compute (fastest available)</span>
-                        @if (activeBackend is not null)
-                        {
-                            <SeverityBadge Tone="StatusTone.Good" Text="@($"Active: {activeBackend.Label}")" />
-                        }
-                        else
-                        {
-                            <SeverityBadge Tone="StatusTone.Warn" Text="No enabled backend available" />
-                        }
-                        @if (_data?.ColabUsage is { Authenticated: true, BalanceCu: { } cuBal } cu)
-                        {
-                            <SeverityBadge Tone="@ColabBalanceTone(cuBal)" Text="@($"Colab: {cuBal:N1} CU · {(cu.RateCuPerHr ?? 0):0.00}/hr ({cu.ActiveAssignments ?? 0} active)")" />
-                        }
-                        else if (_data?.ColabUsage is { Installed: true, Authenticated: false } cuUnauth)
-                        {
-                            <RadzenButton Text="Copy Colab login" Icon="content_copy" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
-                                          Size="ButtonSize.ExtraSmall" Click="@(() => CopyColabLoginAsync(cuUnauth.LoginCommand))"
-                                          aria-label="Copy Colab login command for unattended Colab GPU runs" />
-                        }
-                        <a class="factory-compute__bench" href="/global/benchmarks">Compare speed in Benchmarks →</a>
-                    </div>
-                    <div class="factory-compute__list">
-                        @foreach (var backend in backends)
-                        {
-                            var b = backend;
-                            <div class="factory-compute__chip @(b.Selected ? "is-selected" : null) @(!b.Available ? "is-unavailable" : null)" title="@b.Reason">
-                                <RadzenCheckBox TValue="bool" Value="@b.Enabled" Disabled="@_acting"
-                                                Change="@((bool enabled) => ToggleBackendAsync(b.Id, enabled))"
-                                                AriaLabel="@($"Enable {b.Label} for the training factory")" />
-                                <span class="factory-compute__name">@b.ShortLabel</span>
-                                @if (b.Selected)
-                                {
-                                    <SeverityBadge Tone="StatusTone.Good" Text="Fastest" />
-                                }
-                                else if (b.Available)
-                                {
-                                    <SeverityBadge Tone="StatusTone.Info" Text="Ready" />
-                                }
-                                else
-                                {
-                                    <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
-                                }
-                            </div>
-                        }
-                    </div>
-                </section>
-            }
+            <ComputeBackendsBar Backends="@_data?.ComputeBackends"
+                                ColabUsage="@_data?.ColabUsage"
+                                AriaLabel="Dark software factory compute backends"
+                                ShowChips="true"
+                                ShowBenchmarksLink="true"
+                                Disabled="@_acting"
+                                OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
 
             <section class="factory-panel factory-active" aria-labelledby="training-active-title">
                 <div class="factory-panel__head">

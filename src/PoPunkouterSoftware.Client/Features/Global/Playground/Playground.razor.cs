@@ -73,6 +73,7 @@ public partial class Playground
     private PlaygroundManifestDto? _manifest;
     private bool _loading = true;
     private string? _error;
+    private string? _webglError;
 
     private bool _playing = true;
     private string _cameraMode = "overview";
@@ -81,6 +82,35 @@ public partial class Playground
     private readonly HashSet<string> _expandedModels = new(StringComparer.OrdinalIgnoreCase);
     private List<TelemetryRow> _telemetry = [];
     private bool _initialSpawnDone;
+
+    private string SelectedPosture
+    {
+        get
+        {
+            if (_selectedAgentId is null)
+                return "standing";
+            if (_telemetry.FirstOrDefault(t => string.Equals(t.AgentId, _selectedAgentId, StringComparison.Ordinal)) is { Posture.Length: > 0 } tel)
+                return tel.Posture;
+            var brain = _manifest?.Brains.FirstOrDefault(b => string.Equals(b.Name, _selectedAgentId, StringComparison.Ordinal));
+            return brain is not null ? (UnitePostures.Of(brain.Skill) ?? "standing") : "standing";
+        }
+    }
+
+    private bool IsFixedPosture => SelectedPosture is "gantry" or "supine";
+
+    private static bool IsSlopedZone(string zoneId) => zoneId is "bumpy" or "ramps" or "stairs";
+
+    private string ShoveTitle => _selectedAgentId is null
+        ? NeedsSelection
+        : IsFixedPosture
+            ? $"Shove is disabled for {SelectedPosture} creatures (fixed to their {(SelectedPosture == "gantry" ? "gantry stand" : "supine mat")})."
+            : "Push the selected creature sideways";
+
+    private string TeleportTitle(ZoneDef z) => _selectedAgentId is null
+        ? NeedsSelection
+        : IsFixedPosture && IsSlopedZone(z.Id)
+            ? $"{z.Label} is disabled for {SelectedPosture} creatures (requires flat ground)."
+            : $"Move the selected creature to {z.Label}";
 
     private bool IsModelExpanded(string creatureId) => _expandedModels.Contains(creatureId);
 
@@ -257,7 +287,7 @@ public partial class Playground
         var next = _activeBrains.FirstOrDefault();
         _selectedAgentId = next;
         if (next is not null)
-            await _module.InvokeVoidAsync("selectAgent", _pgId.Value, next, false);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "selectAgent", _pgId.Value, next, false);
     }
 
     private async Task ToggleBrainSpawnAsync(PlaygroundBrainDto brain)
@@ -267,7 +297,7 @@ public partial class Playground
         if (_activeBrains.Contains(brain.Name))
         {
             _activeBrains.Remove(brain.Name);
-            await _module.InvokeVoidAsync("despawnAgent", _pgId.Value, brain.Name);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "despawnAgent", _pgId.Value, brain.Name);
             await EnsureSelectionAsync();
             return;
         }
@@ -294,7 +324,7 @@ public partial class Playground
         if (model is null)
             return;
         _activeBrains.Add(brain.Name);
-        await _module.InvokeVoidAsync("spawnAgent", _pgId.Value, brain.Name, model, brain, spawnPos, yaw);
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "spawnAgent", _pgId.Value, brain.Name, model, brain, spawnPos, yaw);
     }
 
     private async Task FollowAgentAsync(string agentId)
@@ -303,45 +333,70 @@ public partial class Playground
             return;
         _selectedAgentId = agentId;
         _cameraMode = "follow";
-        await _module.InvokeVoidAsync("selectAgent", _pgId.Value, agentId, true);
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "selectAgent", _pgId.Value, agentId, true);
+    }
+
+    private async Task ResetAgentAsync(string agentId)
+    {
+        if (_pgId is null || _module is null)
+            return;
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "resetAgent", _pgId.Value, agentId);
     }
 
     private async Task SetCameraAsync(string mode)
     {
         _cameraMode = mode;
         if (_pgId is not null && _module is not null)
-            await _module.InvokeVoidAsync("setCameraMode", _pgId.Value, mode);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setCameraMode", _pgId.Value, mode);
     }
 
     private async Task TogglePlayAsync()
     {
         _playing = !_playing;
         if (_pgId is not null && _module is not null)
-            await _module.InvokeVoidAsync("setPlaying", _pgId.Value, _playing);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setPlaying", _pgId.Value, _playing);
     }
 
     private async Task ResetAllAsync()
     {
         if (_pgId is not null && _module is not null)
-            await _module.InvokeVoidAsync("resetAll", _pgId.Value);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "resetAll", _pgId.Value);
     }
 
     private async Task TeleportAsync(string zoneId)
     {
-        if (_pgId is not null && _module is not null)
-            await _module.InvokeVoidAsync("teleportSelected", _pgId.Value, zoneId);
+        if (_pgId is not null && _module is not null && !(IsFixedPosture && IsSlopedZone(zoneId)))
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "teleportSelected", _pgId.Value, zoneId);
     }
 
     private async Task DropPropAsync(string kind)
     {
         if (_pgId is not null && _module is not null)
-            await _module.InvokeVoidAsync("dropPropOnSelected", _pgId.Value, kind);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "dropPropOnSelected", _pgId.Value, kind);
     }
 
     private async Task ShoveSelectedAsync()
     {
-        if (_pgId is not null && _module is not null)
-            await _module.InvokeVoidAsync("shoveSelected", _pgId.Value);
+        if (_pgId is not null && _module is not null && !IsFixedPosture)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "shoveSelected", _pgId.Value);
+    }
+
+    [JSInvokable]
+    public void OnWebGlContextLost(string message)
+    {
+        if (_disposed)
+            return;
+        _webglError = message;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnWebGlContextRestored()
+    {
+        if (_disposed)
+            return;
+        _webglError = null;
+        StateHasChanged();
     }
 
     [JSInvokable]

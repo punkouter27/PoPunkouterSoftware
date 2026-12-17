@@ -66,6 +66,23 @@ function getOrtStats() {
   return { provider: ortProvider, p50Ms, p95Ms, budgetPct: Math.min(100, (p95Ms / dtMs) * 100) };
 }
 
+function isLocomotionSkill(s) {
+  return s === "walk" || s === "walk_slow" || s === "run" || s === "trot"
+    || s === "sprint" || s === "move_forward" || s === "crawl"
+    || s === "crawl_patrol" || s === "footwork";
+}
+
+function defaultCommandFor(s) {
+  if (POSTURE_COMMANDS[s]?.default) return POSTURE_COMMANDS[s].default.slice();
+  if (s === "walk_slow") return [0.2, 0, 0];
+  if (s === "crawl" || s === "crawl_patrol") return [0.12, 0, 0];
+  if (s === "footwork") return [0.2, 0, 0];
+  if (s === "move_forward") return [0.35, 0, 0];
+  if (s === "walk" || s === "trot") return [0.5, 0, 0];
+  if (s === "run" || s === "sprint") return [0.9, 0, 0];
+  return [0, 0, 0];
+}
+
 // The UNITE contract major (RULES.md R46) each MuJoCo pin belongs to. Sidecars written before v2 carry no
 // contract_version, so their MuJoCo pin says which major they are; a sidecar with neither is v1.
 const MAJOR_BY_MUJOCO = { "4.0.0": 1, "4.1.0": 3 };
@@ -235,8 +252,8 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
   sim?.dispose();
   const terrain = await terrainP;
   const presetInfo = POSTURE_COMMANDS[skill] ?? null;
-  const initialCommand = ref?.command ?? presetInfo?.default ?? (skill === "walk" ? [0.5, 0, 0] : [0, 0, 0]);
-  initCtx = { creature, files, contract, runtime, policy, posture, command: initialCommand, termination: gallery.termination, noiseStd };
+  const initialCommand = ref?.command ?? defaultCommandFor(skill);
+  initCtx = { creature, files, contract, runtime, policy, posture, command: initialCommand, termination: gallery.termination, noiseStd, isLocomotion: isLocomotionSkill(skill) };
   const model = loadModel(mujoco, creature, files, terrain, posture);
   sim = new UniteSim({
     mujoco, model, contract, runtime, policy,

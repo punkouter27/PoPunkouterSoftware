@@ -14,15 +14,9 @@ public partial class ModelImportPanel
         {
             _previewModule ??= await Js.InvokeAsync<IJSObjectReference>("import", _stop.Token, "./js/unite/unite-preview.js");
             if (_previewViewerId == 0)
-            {
                 _previewViewerId = await _previewModule.InvokeAsync<int>("mount", _stop.Token, _previewCanvas, _preview);
-                await _previewModule.InvokeVoidAsync("setSpin", _stop.Token, _previewViewerId, _spin);
-                await _previewModule.InvokeVoidAsync("setWireframe", _stop.Token, _previewViewerId, _wireframe);
-            }
             else
-            {
                 await _previewModule.InvokeVoidAsync("update", _stop.Token, _previewViewerId, _preview);
-            }
         }
         catch (Exception ex) when (ex is JSException or OperationCanceledException or ObjectDisposedException)
         {
@@ -78,36 +72,11 @@ public partial class ModelImportPanel
             Category = cat,
             Kind = _genKind,
             Actuated = actuated,
-            PreviousMjcf = string.IsNullOrWhiteSpace(_editableMjcf) ? _preview.Mjcf : _editableMjcf,
+            PreviousMjcf = _preview.Mjcf,
             Feedback = applied,
         }, _stop.Token), updateId: false);
         if (ok)
             _feedback = "";
-    }
-
-    private async Task RefreshMjcfPreviewAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_editableMjcf))
-            return;
-        _problem = null;
-        var kind = _preview?.Kind ?? "free";
-        var cat = _preview?.Category ?? "auto";
-        var prevTitle = _preview?.Title ?? _id;
-        var prevSummary = _preview?.Summary ?? "";
-        var prevModel = _preview?.Model;
-        var ok = await RunPreviewCallAsync(() => Api.PreviewModelMjcfAsync(new ModelPreviewMjcfRequest
-        {
-            Mjcf = _editableMjcf,
-            Kind = kind,
-            Category = cat,
-        }, _stop.Token), updateId: false);
-        if (ok && _preview is not null)
-        {
-            _preview.Title = string.IsNullOrWhiteSpace(prevTitle) ? _id : prevTitle;
-            _preview.Summary = prevSummary;
-            _preview.Model = prevModel;
-            _preview.Description = _prompt.Trim();
-        }
     }
 
     private async Task PreviewPresetAsync()
@@ -136,7 +105,6 @@ public partial class ModelImportPanel
                 return false;
             }
             _preview = preview;
-            _editableMjcf = preview.Mjcf;
             if (updateId && !string.IsNullOrWhiteSpace(preview.SuggestedId))
                 _id = preview.SuggestedId;
             _previewDirty = true;
@@ -163,7 +131,7 @@ public partial class ModelImportPanel
             IdProblem("spider8 or oak_chair");
             return;
         }
-        var mjcf = string.IsNullOrWhiteSpace(_editableMjcf) ? _preview.Mjcf : _editableMjcf;
+        var mjcf = _preview.Mjcf;
         _busy = true;
         try
         {
@@ -192,26 +160,6 @@ public partial class ModelImportPanel
         finally
         {
             _busy = false;
-        }
-    }
-
-    private async Task OnSpinChangedAsync(bool value)
-    {
-        _spin = value;
-        if (_previewModule is not null && _previewViewerId > 0)
-        {
-            try { await _previewModule.InvokeVoidAsync("setSpin", _stop.Token, _previewViewerId, _spin); }
-            catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
-        }
-    }
-
-    private async Task OnWireframeChangedAsync(bool value)
-    {
-        _wireframe = value;
-        if (_previewModule is not null && _previewViewerId > 0)
-        {
-            try { await _previewModule.InvokeVoidAsync("setWireframe", _stop.Token, _previewViewerId, _wireframe); }
-            catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
         }
     }
 

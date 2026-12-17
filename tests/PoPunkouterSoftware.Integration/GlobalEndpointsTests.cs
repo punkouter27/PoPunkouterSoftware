@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Integration;
@@ -15,15 +16,11 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 {
     private static readonly string[] Routes =
     [
-        "/api/global/home",
         "/api/global/fleet",
-        "/api/global/brains",
-        "/api/global/unite-adoption",
         "/api/global/rl",
         "/api/global/unite",
         "/api/global/behaviours",
         "/api/global/results",
-        "/api/global/history",
     ];
 
     private static HttpClient SignedIn(TestWebApp app)
@@ -85,21 +82,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         rl.Should().NotBeNull();
         rl!.TrainNext.Should().NotBeEmpty().And.BeInDescendingOrder(b => b.Urgency);
         rl.Repos.Should().Contain(r => r.VaultBrains > 0 && r.LatestBrain != null);
-    }
-
-    private async Task Brains_ListsTheStoreTheR1BacklogAndPoTargets()
-    {
-        using var client = SignedIn(app);
-
-        var brains = await client.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto);
-
-        brains.Should().NotBeNull();
-        brains!.Generated.Should().NotBeNull();
-        // the committed store holds the published UNITE v3 brains
-        brains.Brains.Should().NotBeEmpty().And.OnlyContain(b => b.PolicySha256.Length == 64 && b.Name.Length > 0);
-        brains.Skills.Should().Contain(s => s.Creature == "unitree_r1_a5" && s.Skill == "stand");
-        brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
-        brains.TargetRepos.Should().NotBeEmpty().And.OnlyContain(r => r.StartsWith("Po", StringComparison.Ordinal));
     }
 
     // The test host has no table storage, so the list is the crawl seed, flagged as not saved.
@@ -178,7 +160,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         missing.Status.Should().Be(HttpStatusCode.Conflict);
         missing.Body.Should().Contain("Mark Complete first");
 
-        var store = (await client.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto))!.Brains;
+        var store = app.Services.GetRequiredService<GlobalDataStore>().LoadBrains().Brains;
         if (store.FirstOrDefault(b => b.Status == "legacy") is { } legacy)
             (await Export(legacy.Name, "PoBoxUnreal")).Body.Should().Contain("legacy");
         if (store.FirstOrDefault(b => b.Status != "legacy") is { } stored)
@@ -187,33 +169,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
             offPc.Status.Should().Be(HttpStatusCode.Conflict);
             offPc.Body.Should().Contain("runs on the PC");
         }
-    }
-
-    private async Task Brains_SendsCamelCaseOnTheWire()
-    {
-        using var client = SignedIn(app);
-
-        var text = await client.GetStringAsync("/api/global/brains");
-
-        text.Should().Contain("\"targetRepos\"").And.Contain("\"nextAction\"").And.Contain("\"storeBrains\"");
-        text.Should().NotContain("\"blob\"", "the store's blob paths are not part of the page");
-    }
-
-    private async Task UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase()
-    {
-        using var client = SignedIn(app);
-
-        var adoption = await client.GetFromJsonAsync("/api/global/unite-adoption", GlobalJsonContext.Default.GlobalAdoptionDto);
-
-        adoption.Should().NotBeNull();
-        adoption!.Generated.Should().NotBeNull();
-        adoption.Repos.Should().NotBeEmpty().And.OnlyContain(r => r.Name.Length > 0 && r.Checks.Count == adoption.Checks.Count);
-        adoption.Summary.RlRepos.Should().BeGreaterThan(0);
-        adoption.Summary.OnUnite.Should().BeLessThanOrEqualTo(adoption.Summary.RlRepos);
-        adoption.Repos.SelectMany(r => r.Checks).Where(c => c.Ok).Should().OnlyContain(c => !string.IsNullOrEmpty(c.Evidence));
-
-        var text = await client.GetStringAsync("/api/global/unite-adoption");
-        text.Should().Contain("\"onUnite\"").And.Contain("\"rlRepos\"").And.NotContain("\"on_unite\"");
     }
 
     private async Task Unite_ListsTheSixCreatures()
@@ -229,17 +184,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         unite.Should().NotBeNull();
         unite!.Creatures.Should().HaveCount(folders);
         unite.Brains.Should().NotBeNull();
-    }
-
-    private async Task Home_CarriesFreshnessAttentionTrendAndBenchmarks()
-    {
-        using var client = SignedIn(app);
-
-        var home = await client.GetFromJsonAsync("/api/global/home", GlobalJsonContext.Default.GlobalHomeDto);
-
-        home.Should().NotBeNull();
-        home!.Benchmarks.Should().NotBeEmpty();
-        home.Flags.Should().NotBeNull();
     }
 
     private async Task OwnerPages_RedirectAnonymousVisitorsToSignIn(string path)
@@ -300,15 +244,11 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalEndpointsTests_Group01()
     {
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/home"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/fleet"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/brains"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/rl"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/results"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/history"));
         await Step.RunAsync("Snapshot_IsCopiedNextToTheApp", () => Snapshot_IsCopiedNextToTheApp());
         await Step.RunAsync("EveryGlobalRoute_AnswersSignedIn", () => EveryGlobalRoute_AnswersSignedIn());
         await Step.RunAsync("Fleet_ReturnsTheRepoList", () => Fleet_ReturnsTheRepoList());
@@ -318,13 +258,10 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     public async Task GlobalEndpointsTests_Group02()
     {
         await Step.RunAsync("Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain", () => Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain());
-        await Step.RunAsync("Brains_ListsTheStoreTheR1BacklogAndPoTargets", () => Brains_ListsTheStoreTheR1BacklogAndPoTargets());
-        await Step.RunAsync("Brains_SendsCamelCaseOnTheWire", () => Brains_SendsCamelCaseOnTheWire());
         await Step.RunAsync("Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable", () => Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable());
         await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
         await Step.RunAsync("Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything", () => Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything());
         await Step.RunAsync("Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound", () => Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound());
-        await Step.RunAsync("History_AnswersWithoutStorage_AndKeepsToItsRanges", () => History_AnswersWithoutStorage_AndKeepsToItsRanges());
     }
 
     private async Task Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound()
@@ -342,36 +279,10 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         (await signedIn.DeleteAsync("/api/global/brains/nonexistent_brain_xyz")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // History (/global/history): the test host reaches neither the behaviour table nor the log, so the page still answers
-    // with an empty, explained history (never a 500); an unknown range falls back to 30 days; all time still plots the
-    // committed speed ledger.
-    private async Task History_AnswersWithoutStorage_AndKeepsToItsRanges()
-    {
-        using var client = SignedIn(app);
-
-        var week = await client.GetFromJsonAsync("/api/global/history?days=7", GlobalJsonContext.Default.UniteHistoryDto);
-        week.Should().NotBeNull();
-        week!.Days.Should().Be(7);
-        week.Since.Should().BeCloseTo(week.Generated.AddDays(-7), TimeSpan.FromSeconds(1));
-        week.Entries.Should().BeEmpty();
-        week.Note.Should().Contain("cannot be reached");
-        week.Summary.SuccessRate.Should().BeNull();
-
-        var odd = await client.GetFromJsonAsync("/api/global/history?days=13", GlobalJsonContext.Default.UniteHistoryDto);
-        odd!.Days.Should().Be(30);
-
-        var all = await client.GetFromJsonAsync("/api/global/history?days=0", GlobalJsonContext.Default.UniteHistoryDto);
-        all!.Since.Should().BeNull();
-        all.Speed.Should().NotBeEmpty("the committed speed ledger has runs with a date in their run id");
-        all.Speed.Should().OnlyContain(s => s.Points.Count > 0 && s.Points.All(p => p.StepsPerS > 0));
-    }
-
     [Fact]
     public async Task GlobalEndpointsTests_Group03()
     {
-        await Step.RunAsync("UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase", () => UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase());
         await Step.RunAsync("Unite_ListsTheSixCreatures", () => Unite_ListsTheSixCreatures());
-        await Step.RunAsync("Home_CarriesFreshnessAttentionTrendAndBenchmarks", () => Home_CarriesFreshnessAttentionTrendAndBenchmarks());
     }
 
     [Fact]

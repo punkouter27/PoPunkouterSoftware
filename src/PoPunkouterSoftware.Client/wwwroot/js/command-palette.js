@@ -25,10 +25,8 @@
                 { id: 'nav-users', title: 'Go to User Sign-Ins', icon: 'group', category: 'Navigation', action: function () { navigate('/users'); } },
                 { id: 'nav-unite', title: 'Go to UNITE Home', icon: 'speed', category: 'Navigation', action: function () { navigate('/global/home'); } },
                 { id: 'nav-playground', title: 'Go to The Playground (3D park)', icon: 'auto_awesome', category: 'Navigation', action: function () { navigate('/playground'); } },
-                { id: 'nav-brains', title: 'Go to Brains library', icon: 'memory', category: 'Navigation', action: function () { navigate('/global/brains'); } },
                 { id: 'nav-training', title: 'Go to Training (factory, up next, requests)', icon: 'speed', category: 'Navigation', action: function () { navigate('/global/factory'); } },
-                { id: 'nav-history', title: 'Go to Training History & Speed', icon: 'timeline', category: 'Navigation', action: function () { navigate('/global/history'); } },
-                { id: 'nav-rules', title: 'Go to UNITE Rules (reference)', icon: 'article', category: 'Navigation', action: function () { navigate('/global/contract'); } },
+                { id: 'nav-benchmarks', title: 'Go to Benchmarks (GPU/CPU speed comparison)', icon: 'speed', category: 'Navigation', action: function () { navigate('/global/benchmarks'); } },
                 { id: 'nav-fleet', title: 'Go to Fleet health (Repos & CI, on Apps)', icon: 'timeline', category: 'Navigation', action: function () { navigate('/#fleet'); } }
             );
         }
@@ -39,7 +37,7 @@
         return cmds;
     }
 
-    var COMMANDS = buildStaticCommands();
+    var COMMANDS = [];
 
     // Per-app launcher rows, built from /api/portfolio the first time the palette opens.
     // Fetched lazily and once per page: the palette is a convenience, and a portfolio request
@@ -183,11 +181,11 @@
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 selectedIndex = (selectedIndex + 1) % Math.max(1, items.length);
-                renderList();
+                updateActiveItem(true);
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 selectedIndex = (selectedIndex - 1 + items.length) % Math.max(1, items.length);
-                renderList();
+                updateActiveItem(true);
             } else if (e.key === 'Enter') {
                 e.preventDefault();
                 if (items[selectedIndex]) {
@@ -239,6 +237,22 @@
             .map(function (x) { return x.cmd; });
     }
 
+    function updateActiveItem(scroll) {
+        if (!list) return;
+        for (var i = 0; i < list.children.length; i++) {
+            var child = list.children[i];
+            var active = i === selectedIndex;
+            child.classList.toggle('is-active', active);
+            child.setAttribute('aria-selected', active ? 'true' : 'false');
+        }
+        if (scroll) {
+            var activeEl = list.children[selectedIndex];
+            if (activeEl && activeEl.scrollIntoViewIfNeeded) {
+                activeEl.scrollIntoViewIfNeeded(false);
+            }
+        }
+    }
+
     function renderList() {
         if (!list) return;
         list.innerHTML = '';
@@ -281,8 +295,9 @@
             });
 
             el.addEventListener('mouseenter', function () {
+                if (selectedIndex === idx) return;
                 selectedIndex = idx;
-                renderList();
+                updateActiveItem(false);
             });
 
             list.appendChild(el);
@@ -295,6 +310,7 @@
     }
 
     function open() {
+        COMMANDS = buildStaticCommands();
         createPalette();
         loadApps();
         isOpen = true;

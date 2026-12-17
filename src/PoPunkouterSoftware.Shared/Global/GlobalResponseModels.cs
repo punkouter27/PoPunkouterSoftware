@@ -59,16 +59,6 @@ public sealed class GlobalRlRepoViewDto
     public string LatestBrainUnite { get; set; } = GlobalUniteStatus.None;
 }
 
-/// <summary>
-/// <c>/api/global/home</c>: latest benchmark attempt, RL speed data-quality flags, and per-repo benchmarks.
-/// </summary>
-public sealed class GlobalHomeDto
-{
-    public GlobalBenchmarkRunDto? Benchmark { get; set; }
-    public List<GlobalRlFlagDto> Flags { get; set; } = [];
-    public List<GlobalRlRepoViewDto> Benchmarks { get; set; } = [];
-}
-
 public sealed class GlobalRlFlagDto
 {
     public string Repo { get; set; } = "";

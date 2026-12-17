@@ -13,6 +13,7 @@
 }
 
 .uwm-head__meta,
+.uwm-head__actions,
 .uwm-head__apps {
     display: flex;
     flex-wrap: wrap;

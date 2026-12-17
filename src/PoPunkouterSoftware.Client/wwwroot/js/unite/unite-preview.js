@@ -198,7 +198,10 @@ export function mount(canvas, data) {
     wireframe: false,
     raf: 0,
     disposed: false,
+    contextLost: false,
     observer: null,
+    cleanupEvents: null,
+    lostBanner: null,
   };
 
   function resize() {
@@ -206,10 +209,64 @@ export function mount(canvas, data) {
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(240, Math.round(rect.width));
     const h = Math.max(180, Math.round(rect.height));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
+
+  function showLostBanner(visible) {
+    const parent = canvas.parentElement;
+    if (!parent) return;
+    if (visible) {
+      if (!v.lostBanner) {
+        const el = document.createElement("div");
+        el.setAttribute("role", "alert");
+        el.textContent = "3D preview WebGL context was lost. Waiting for the browser to restore it…";
+        el.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;background:rgba(15,23,42,0.85);color:#f8fafc;font-size:0.85rem;";
+        if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
+        parent.appendChild(el);
+        v.lostBanner = el;
+      }
+    } else if (v.lostBanner) {
+      v.lostBanner.remove();
+      v.lostBanner = null;
+    }
+  }
+
+  function tick() {
+    if (v.disposed || v.contextLost) {
+      v.raf = 0;
+      return;
+    }
+    v.raf = requestAnimationFrame(tick);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  const onContextLost = (e) => {
+    e.preventDefault();
+    v.contextLost = true;
+    if (v.raf) {
+      cancelAnimationFrame(v.raf);
+      v.raf = 0;
+    }
+    showLostBanner(true);
+  };
+  const onContextRestored = () => {
+    if (v.disposed) return;
+    v.contextLost = false;
+    showLostBanner(false);
+    resize();
+    if (!v.raf) tick();
+  };
+  canvas.addEventListener("webglcontextlost", onContextLost);
+  canvas.addEventListener("webglcontextrestored", onContextRestored);
+  v.cleanupEvents = () => {
+    canvas.removeEventListener("webglcontextlost", onContextLost);
+    canvas.removeEventListener("webglcontextrestored", onContextRestored);
+    showLostBanner(false);
+  };
 
   resize();
   if (typeof ResizeObserver !== "undefined") {
@@ -218,13 +275,6 @@ export function mount(canvas, data) {
   }
 
   populate(v, data);
-
-  function tick() {
-    if (v.disposed) return;
-    v.raf = requestAnimationFrame(tick);
-    controls.update();
-    renderer.render(scene, camera);
-  }
   tick();
 
   viewers.set(id, v);
@@ -258,6 +308,7 @@ export function dispose(id) {
   v.disposed = true;
   viewers.delete(id);
   if (v.raf) cancelAnimationFrame(v.raf);
+  v.cleanupEvents?.();
   v.observer?.disconnect?.();
   v.controls?.dispose?.();
   disposeGroup(v.modelGroup);

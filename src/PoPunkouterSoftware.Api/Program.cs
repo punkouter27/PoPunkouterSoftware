@@ -149,7 +149,6 @@ try
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<BenchmarkService>();
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
-    builder.Services.AddSingleton<AppRepoScanner>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<ModelPrimitiveGenerator>();
@@ -159,7 +158,6 @@ try
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<TrainingWiper>();
     builder.Services.AddSingleton<UniteInventoryService>();
-    builder.Services.AddSingleton<DeployedPackagesService>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();
     builder.Services.AddSingleton<ServicePingerService>();
@@ -369,11 +367,9 @@ try
     app.MapGlobalUniteGalleryEndpoints();
     app.MapPlaygroundEndpoints();
     app.MapGlobalBehaviourEndpoints();
-    app.MapGlobalHistoryEndpoints();
     app.MapGlobalFactoryEndpoints();
     app.MapGlobalBenchmarkEndpoints();
     app.MapModelImportEndpoints();
-    app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 

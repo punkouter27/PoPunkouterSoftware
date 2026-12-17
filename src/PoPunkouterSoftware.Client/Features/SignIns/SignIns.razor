@@ -13,6 +13,7 @@
 <PageTitle>Who signed in · PoPunkouterSoftware</PageTitle>
 
 <main id="main-content" class="app-page signins-page" tabindex="-1">
+    <DevErrorBoundary>
     <header class="signins-header">
         <div class="signins-title">
             <h1>Who signed in</h1>
@@ -102,106 +103,64 @@
             }
 
             <section class="signins-panels" aria-label="Recent and top users">
-                <article class="app-card">
-                    <div class="signins-panel__header">
-                        <div>
-                            <h2 class="signins-panel__title">Past 10 users</h2>
-                            <div class="signins-panel__subtitle">Most recent first</div>
+                @foreach (var panel in new (string Title, string Subtitle, string AriaLabel, IReadOnlyList<SignInPerson> People)[]
+                {
+                    ("Past 10 users", "Most recent first", "Past 10 users, most recent first", RecentTenPeople),
+                    ("Top 10 users", "Most sign-ins first", "Top 10 users by sign-ins", TopTenPeople),
+                })
+                {
+                    <article class="app-card">
+                        <div class="signins-panel__header">
+                            <div>
+                                <h2 class="signins-panel__title">@panel.Title</h2>
+                                <div class="signins-panel__subtitle">@panel.Subtitle</div>
+                            </div>
                         </div>
-                    </div>
-                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Past 10 users, most recent first">
-                        <RadzenDataGrid TItem="SignInPerson" Data="@RecentTenPeople"
-                                        Density="Density.Compact" AllowSorting="true"
-                                        EmptyText="@(string.IsNullOrWhiteSpace(_personSearch) ? "No sign-ins in this window." : $"No one matches “{_personSearch}”.")"
-                                        class="signins-grid"
-                                        AriaLabel="Past 10 users, most recent first">
-                            <Columns>
-                                <RadzenDataGridColumn Property="DisplayName" Title="Person">
-                                    <Template Context="person">
-                                        <span class="signin-person__name">@BreakAtSign(person.DisplayName)</span>
-                                        @{
-                                            var subtitle = SubtitleOf(person);
-                                        }
-                                        @if (subtitle != person.DisplayName)
-                                        {
-                                            <span class="signin-person__email">@BreakAtSign(subtitle)</span>
-                                        }
-                                        <span class="signin-person__dates">
-                                            <span><span class="app-sr-only">Last seen </span>@RelativeTime.Format(person.LastSeen)</span>
-                                        </span>
-                                    </Template>
-                                </RadzenDataGridColumn>
-                                <RadzenDataGridColumn Title="Apps" Sortable="false">
-                                    <Template Context="person">
-                                        <span class="signin-chips">
-                                            @foreach (var app in person.Apps)
-                                            {
-                                                <span class="signin-chip">@app</span>
+                        <div class="app-table-scroll" tabindex="0" role="group" aria-label="@panel.AriaLabel">
+                            <RadzenDataGrid TItem="SignInPerson" Data="@panel.People"
+                                            Density="Density.Compact" AllowSorting="true"
+                                            EmptyText="@(string.IsNullOrWhiteSpace(_personSearch) ? "No sign-ins in this window." : $"No one matches “{_personSearch}”.")"
+                                            class="signins-grid"
+                                            AriaLabel="@panel.AriaLabel">
+                                <Columns>
+                                    <RadzenDataGridColumn Property="DisplayName" Title="Person">
+                                        <Template Context="person">
+                                            <span class="signin-person__name">@BreakAtSign(person.DisplayName)</span>
+                                            @{
+                                                var subtitle = SubtitleOf(person);
                                             }
-                                        </span>
-                                    </Template>
-                                </RadzenDataGridColumn>
-                                <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.25rem" TextAlign="TextAlign.Right" />
-                                <RadzenDataGridColumn Property="LastSeen" Title="Last seen" Width="6.75rem" CssClass="is-date-col" HeaderCssClass="is-date-col">
-                                    <Template Context="person">
-                                        <AppHint Text="@($"{person.DisplayName} last signed in at {person.LastSeen:u}")">@RelativeTime.Format(person.LastSeen)</AppHint>
-                                    </Template>
-                                </RadzenDataGridColumn>
-                            </Columns>
-                        </RadzenDataGrid>
-                    </div>
-                </article>
-
-                <article class="app-card">
-                    <div class="signins-panel__header">
-                        <div>
-                            <h2 class="signins-panel__title">Top 10 users</h2>
-                            <div class="signins-panel__subtitle">Most sign-ins first</div>
+                                            @if (subtitle != person.DisplayName)
+                                            {
+                                                <span class="signin-person__email">@BreakAtSign(subtitle)</span>
+                                            }
+                                            <span class="signin-person__dates">
+                                                <span><span class="app-sr-only">Last seen </span>@RelativeTime.Format(person.LastSeen)</span>
+                                            </span>
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn Title="Apps" Sortable="false">
+                                        <Template Context="person">
+                                            <span class="signin-chips">
+                                                @foreach (var app in person.Apps)
+                                                {
+                                                    <span class="signin-chip">@app</span>
+                                                }
+                                            </span>
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.25rem" TextAlign="TextAlign.Right" />
+                                    <RadzenDataGridColumn Property="LastSeen" Title="Last seen" Width="6.75rem" CssClass="is-date-col" HeaderCssClass="is-date-col">
+                                        <Template Context="person">
+                                            <AppHint Text="@($"{person.DisplayName} last signed in at {person.LastSeen:u}")">@RelativeTime.Format(person.LastSeen)</AppHint>
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                </Columns>
+                            </RadzenDataGrid>
                         </div>
-                    </div>
-                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Top 10 users by sign-ins">
-                        <RadzenDataGrid TItem="SignInPerson" Data="@TopTenPeople"
-                                        Density="Density.Compact" AllowSorting="true"
-                                        EmptyText="@(string.IsNullOrWhiteSpace(_personSearch) ? "No sign-ins in this window." : $"No one matches “{_personSearch}”.")"
-                                        class="signins-grid"
-                                        AriaLabel="Top 10 users by sign-ins">
-                            <Columns>
-                                <RadzenDataGridColumn Property="DisplayName" Title="Person">
-                                    <Template Context="person">
-                                        <span class="signin-person__name">@BreakAtSign(person.DisplayName)</span>
-                                        @{
-                                            var subtitle = SubtitleOf(person);
-                                        }
-                                        @if (subtitle != person.DisplayName)
-                                        {
-                                            <span class="signin-person__email">@BreakAtSign(subtitle)</span>
-                                        }
-                                        <span class="signin-person__dates">
-                                            <span><span class="app-sr-only">Last seen </span>@RelativeTime.Format(person.LastSeen)</span>
-                                        </span>
-                                    </Template>
-                                </RadzenDataGridColumn>
-                                <RadzenDataGridColumn Title="Apps" Sortable="false">
-                                    <Template Context="person">
-                                        <span class="signin-chips">
-                                            @foreach (var app in person.Apps)
-                                            {
-                                                <span class="signin-chip">@app</span>
-                                            }
-                                        </span>
-                                    </Template>
-                                </RadzenDataGridColumn>
-                                <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.25rem" TextAlign="TextAlign.Right" />
-                                <RadzenDataGridColumn Property="LastSeen" Title="Last seen" Width="6.75rem" CssClass="is-date-col" HeaderCssClass="is-date-col">
-                                    <Template Context="person">
-                                        <AppHint Text="@($"{person.DisplayName} last signed in at {person.LastSeen:u}")">@RelativeTime.Format(person.LastSeen)</AppHint>
-                                    </Template>
-                                </RadzenDataGridColumn>
-                            </Columns>
-                        </RadzenDataGrid>
-                    </div>
-                </article>
+                    </article>
+                }
             </section>
         }
     }
+    </DevErrorBoundary>
 </main>

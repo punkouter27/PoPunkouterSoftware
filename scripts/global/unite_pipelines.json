@@ -143,7 +143,7 @@
         "--backend",
         "warp",
         "--resume-from",
-        "unite/behaviour_runs/r1_walk_v12_portable/latest.pt",
+        "unite/guard_seeds/r1_walk_v12_portable/latest.pt",
         "--curriculum",
         "full",
         "--push-on-prob",

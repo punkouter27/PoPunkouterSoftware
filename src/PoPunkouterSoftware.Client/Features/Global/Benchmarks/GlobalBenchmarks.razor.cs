@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.JSInterop;
 using PoPunkouterSoftware.Shared;
 using Radzen;
 
@@ -36,6 +35,7 @@ public partial class GlobalBenchmarks
     private UniteInventoryDto? _inventory;
     private bool _loading = true;
     private bool _submitting;
+    private bool _confirmClear;
     private string? _error;
 
     private List<ModelOption> _modelOptions = [];
@@ -209,7 +209,9 @@ public partial class GlobalBenchmarks
                 i.Category == UniteInventoryCategories.Behaviour
                 && string.Equals(i.ModelId, _selectedModelId, StringComparison.OrdinalIgnoreCase)))
             {
-                var skill = ExtractSkill(beh.Details) ?? beh.Name.ToLowerInvariant().Replace(' ', '_');
+                var skill = !string.IsNullOrWhiteSpace(beh.Skill)
+                    ? beh.Skill
+                    : ExtractSkill(beh.Details) ?? beh.Name.ToLowerInvariant().Replace(' ', '_');
                 var bid = beh.BehaviourId ?? beh.Id;
                 var key = $"beh:{bid}";
                 list.Add(new BehaviourOption(key, bid, beh.Name, skill, $"{beh.Name} ({skill})"));
@@ -283,48 +285,6 @@ public partial class GlobalBenchmarks
         }
     }
 
-    private async Task CopyColabCellAsync()
-    {
-        var chosen = _behaviourOptions.FirstOrDefault(b => string.Equals(b.Key, _selectedBehaviourKey, StringComparison.Ordinal));
-        var skill = chosen?.Skill ?? "stand";
-        var snippet = $$"""
-            # UNITE Colab GPU throughput benchmark ({{_selectedModelId}} · {{skill}}, {{_durationSeconds}}s probe · proven uv+Warp A100 recipe)
-            import csv, json, shutil, subprocess, time
-            from pathlib import Path
-            gpu = subprocess.check_output(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], text=True).strip().splitlines()[0]
-            print("GPU:", gpu, flush=True)
-            repo = Path("/content/PoPunkouterSoftware")
-            if not repo.exists(): subprocess.check_call(["git", "clone", "--depth", "1", "https://github.com/punkouter27/PoPunkouterSoftware.git", str(repo)])
-            else: subprocess.check_call(["git", "-C", str(repo), "pull", "--ff-only"])
-            if not shutil.which("uv"): subprocess.check_call(["pip", "-q", "install", "uv"])
-            out = Path("/content/unite_bench_{{skill}}"); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
-            cmd = ["uv", "run", "--no-project", "--python", "3.12", "--with", "mujoco==4.1.0", "--with", "mujoco-warp==4.1.0", "--with", "warp-lang==1.19.0", "--with", "numpy==2.5.5", "--with", "onnx==1.23.2", "--with", "onnxruntime==1.32.0", "--with", "torch==2.14.1+cu130", "--extra-index-url", "https://download.pytorch.org/whl/cu130", "--index-strategy", "unsafe-best-match", "python", "-u", str(repo/"unite/tools/unite_train.py"), "--backend", "warp", "--creature", "{{_selectedModelId}}", "--skill", "{{skill}}", "--iters", "99999", "--num-envs", "4096", "--steps", "24", "--ckpt-every", "99999", "--out", str(out)]
-            t0, started, csvp = time.monotonic(), None, out/"train_log.csv"
-            with (out/"bench.log").open("w") as lf:
-                p = subprocess.Popen(cmd, cwd=str(repo/"unite/tools"), stdout=lf, stderr=subprocess.STDOUT)
-                while p.poll() is None:
-                    now = time.monotonic()
-                    if started is None and csvp.is_file() and csvp.stat().st_size > 40: started = now
-                    if (started and now - started >= {{_durationSeconds}}) or (now - t0 >= 300): (out/"STOP").write_text("done\n"); break
-                    time.sleep(1.0)
-                p.wait(timeout=30)
-            iters, steps, wall = 0, 0, 0.0
-            for r in csv.DictReader(csvp.open()): iters, steps, wall = max(iters, int(float(r["iter"]))), max(steps, int(float(r["env_steps"]))), max(wall, float(r["wall_s"]))
-            sps = round(steps / max(wall, 0.1), 1)
-            print("BENCHMARK_JSON:" + json.dumps({"gpu": gpu, "steps_per_second": sps, "projected_full_minutes": round((10_000_000/sps)/60, 2), "duration_seconds": round(wall, 1), "iterations_completed": iters}))
-            """;
-        try
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", snippet);
-            Notifications.Notify(NotificationSeverity.Success, "Colab cell copied",
-                $"Paste into Google Colab (GPU runtime) to measure {_selectedModelId} · {skill} throughput.", 6000);
-        }
-        catch (JSException ex)
-        {
-            Notifications.Notify(NotificationSeverity.Warning, "Could not copy automatically", ex.Message, 6000);
-        }
-    }
-
     private async Task DeleteResultAsync(string id)
     {
         _submitting = true;
@@ -344,6 +304,7 @@ public partial class GlobalBenchmarks
 
     private async Task ClearHistoryAsync()
     {
+        _confirmClear = false;
         _submitting = true;
         try
         {
@@ -458,25 +419,6 @@ public partial class GlobalBenchmarks
         "failed" => StatusTone.Bad,
         _ => StatusTone.Muted,
     };
-
-    private static StatusTone ColabBalanceTone(double balanceCu) =>
-        balanceCu >= 100 ? StatusTone.Good : balanceCu >= 10 ? StatusTone.Warn : StatusTone.Bad;
-
-    private async Task CopyColabLoginAsync(string? command)
-    {
-        var cmd = string.IsNullOrWhiteSpace(command)
-            ? "gcloud auth application-default login --scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory"
-            : command;
-        try
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", cmd);
-            Notifications.Notify(NotificationSeverity.Success, "Colab login command copied", "Run it once in PowerShell to unlock headless Colab GPU probes and live CU balance.", 7000);
-        }
-        catch (Exception)
-        {
-            Notifications.Notify(NotificationSeverity.Info, "Run once in PowerShell", cmd, 9000);
-        }
-    }
 
     public void Dispose()
     {

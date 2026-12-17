@@ -1,10 +1,5 @@
 # All training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)
 
-- Every UNITE training run (the Unreal apps and PoRobotTrain, every creature) starts and ends in PoPunkouterSoftware. Start it from the site's
-  training wizard (`/global/training`, Step 3) or from PoPunkouterSoftware's own tools, which register the run with the
-  site. A run the site does not list does not count.
-- The PoPunkouterSoftware site is the owner's one place to review every model and trained behaviour: training status
-  (Step 4), finished behaviours and their evaluation (Step 5), export (Step 6).
-- Command-line runs (`scripts/global/unite_pipeline.py`, `scripts/gcp/gcp_queue.py`) must register with the site so
-  they show on Steps 4 and 5. If a run needs an option Step 3 lacks, add it to Step 3 instead of working around the
-  site. No other repo trains.
+- Every UNITE training run (the Unreal apps and PoRobotTrain, every creature) starts and ends in PoPunkouterSoftware. Start it from UNITE Home (`/global/home`), the Factory queue (`/global/factory`), or PoPunkouterSoftware's own tools, which register the run with the site. A run the site does not list does not count.
+- The PoPunkouterSoftware site is the owner's one place to manage every model and trained behaviour: add models or behaviours and watch/approve/export on `/global/home`, track queued and active runs on `/global/factory`, compare backend throughput on `/global/benchmarks`, and test in `/playground`.
+- Command-line runs (`scripts/global/unite_pipeline.py`, `scripts/gcp/gcp_queue.py`, `scripts/gcp/colab_cli_bridge.py`) must register with the site so they show on `/global/home` and `/global/factory`. If a run needs an option the site lacks, add it to the site instead of working around it. No other repo trains.

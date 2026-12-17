@@ -1,7 +1,8 @@
 @namespace PoPunkouterSoftware.Client
 @using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
 
-@* Viewer-only centered 3D behavior modal: live 3D player with integrated test-condition controls. *@
+@* Centered 3D behavior modal: live 3D player with integrated test-condition controls and Mark Complete for unfinished candidates. *@
 <div class="uwm">
     @if (Item is not null)
     {
@@ -19,16 +20,31 @@
                     }
                 </span>
             </div>
-            @if (Item.DeployedTo.Count > 0)
-            {
-                <div class="uwm-head__apps" aria-label="Deployed in apps">
-                    @foreach (var app in Item.DeployedTo)
-                    {
-                        <SeverityBadge Tone="StatusTone.Good" Text="@app" />
-                    }
-                </div>
-            }
+            <div class="uwm-head__actions">
+                @if (Item.DeployedTo.Count > 0)
+                {
+                    <div class="uwm-head__apps" aria-label="Deployed in apps">
+                        @foreach (var app in Item.DeployedTo)
+                        {
+                            <SeverityBadge Tone="StatusTone.Good" Text="@app" />
+                        }
+                    </div>
+                }
+                @if (ShowMarkComplete)
+                {
+                    <RadzenButton Text="Mark Complete" Icon="check_circle" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
+                                  Click="MarkCompleteAsync" Disabled="@(_completing || !CanComplete)" IsBusy="@_completing"
+                                  BusyText="Publishing…"
+                                  title="@(CanComplete ? "Publish this brain as Complete and add it to The Playground." : "Mark Complete needs your PC (localhost) or the UNITE tools service.")"
+                                  aria-label="@($"Mark {Item.Name} Complete")" />
+                }
+            </div>
         </div>
+
+        @if (_completeResult is { } res)
+        {
+            <ActionResult Ok="@res.Ok" Summary="@_completeSummary" Details="@res.Output" OpenDetails="@(!res.Ok)" />
+        }
 
         @if (!string.IsNullOrWhiteSpace(PolicySha256))
         {
@@ -51,10 +67,46 @@
 @code {
     [Parameter] public UniteInventoryItemDto? Item { get; set; }
     [Parameter] public string? SelectedCorner { get; set; }
+    [Parameter] public bool CanComplete { get; set; }
+    [Parameter] public EventCallback<TrainActionResponse> OnCompleted { get; set; }
+
+    private bool _completing;
+    private TrainActionResponse? _completeResult;
+    private string _completeSummary = "";
 
     private string ModelId => Item?.ModelId ?? "";
     private string BehaviourId => Item?.BehaviourId ?? "";
     private string PolicySha256 => Item is null ? "" : UniteHomeTree.PlayablePolicySha256(Item);
+    private bool ShowMarkComplete => Item is not null
+        && !string.IsNullOrWhiteSpace(BehaviourId)
+        && !string.IsNullOrWhiteSpace(PolicySha256)
+        && !UniteHomeTree.IsCompleteBehaviour(Item);
+
+    private async Task MarkCompleteAsync()
+    {
+        if (_completing || !CanComplete || !ShowMarkComplete)
+            return;
+        _completing = true;
+        _completeResult = null;
+        try
+        {
+            var resp = await Api.CompleteBehaviourAsync(BehaviourId, PolicySha256);
+            _completeResult = resp;
+            _completeSummary = BehaviourTrainingPanel.FirstLine(resp.Output);
+            if (resp.Ok && OnCompleted.HasDelegate)
+                await OnCompleted.InvokeAsync(resp);
+        }
+        catch (Exception ex)
+        {
+            var msg = FriendlyError.Describe(ex);
+            _completeResult = new TrainActionResponse { Ok = false, Mode = "complete", Output = msg };
+            _completeSummary = msg;
+        }
+        finally
+        {
+            _completing = false;
+        }
+    }
 
     private static StatusTone ParseTone(string tone) => tone switch
     {

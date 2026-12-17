@@ -12,17 +12,8 @@ internal static class GlobalEndpoints
     {
         var global = app.MapGroup("/api/global").WithTags("Global").RequireAuthorization();
 
-        global.MapGet("/home", (GlobalDataStore store) => Results.Ok(store.LoadHome()))
-            .WithName("GetGlobalHome");
-
         global.MapGet("/fleet", (GlobalDataStore store) => Results.Ok(store.LoadFleetView()))
             .WithName("GetGlobalFleet");
-
-        global.MapGet("/brains", (GlobalDataStore store) => Results.Ok(store.LoadBrains()))
-            .WithName("GetGlobalBrains");
-
-        global.MapGet("/unite-adoption", (GlobalDataStore store) => Results.Ok(store.LoadAdoption()))
-            .WithName("GetGlobalUniteAdoption");
 
         global.MapGet("/rl", (GlobalDataStore store) => Results.Ok(store.LoadRl()))
             .WithName("GetGlobalRl");

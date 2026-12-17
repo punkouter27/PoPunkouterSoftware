@@ -380,6 +380,7 @@
     .portfolio-stack__table td.is-empty { display: none; }
     .portfolio-stack__table th.is-secondary,
     .portfolio-stack__table td.is-secondary { display: none; }
+    .portfolio-stack__tech > div { grid-template-columns: 1fr; gap: 0.1rem; }
     .is-phone-only { display: inline-flex; }
     .is-desktop-only { display: none; }
 }

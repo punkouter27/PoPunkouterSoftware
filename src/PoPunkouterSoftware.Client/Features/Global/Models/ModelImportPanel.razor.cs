@@ -125,15 +125,12 @@ public partial class ModelImportPanel
     private string _motionMode = "auto";
     private string _genKind = "auto";
     private string _feedback = "";
-    private string _editableMjcf = "";
     private ModelGeneratePreviewDto? _preview;
     private ElementReference _previewCanvas;
     private IJSObjectReference? _previewModule;
     private int _previewViewerId;
     private bool _previewDirty;
     private bool _previewBusy;
-    private bool _spin = true;
-    private bool _wireframe;
 
     private ModelImportStatusDto? _status;
     private ModelImportJobDto? _job;

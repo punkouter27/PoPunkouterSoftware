@@ -33,7 +33,7 @@ CLOUD_RUNS = REPO / "unite" / "cloud_runs"
 USAGE_CACHE = REPO / "scripts" / "global" / ".local" / "unite_factory" / "colab_usage.json"
 REPO_URL = "https://github.com/punkouter27/PoPunkouterSoftware.git"
 
-# Keep in sync with scripts/gcp/colab_train_launcher.py (verified ~105k steps/s on Colab Pro+ A100).
+# Verified ~105k steps/s on Colab Pro+ A100.
 UV_WARP_ARGS = (
     "uv run --no-project --python 3.12 "
     "--with mujoco==4.1.0 "

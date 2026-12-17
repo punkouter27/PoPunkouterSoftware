@@ -157,7 +157,49 @@ def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | N
         for run in superseded_runs(repo, runs_dir, al):
             add_candidate(run, "superseded-behaviour-run", "superseded-smoke-runs")
 
+    # 4. Cloud runs: prune old failed/empty runs and older attempts per (creature, skill).
+    cloud_dir = repo / "unite" / "cloud_runs"
+    if cloud_dir.is_dir():
+        for run in superseded_cloud_runs(repo, cloud_dir, al):
+            add_candidate(run, "superseded-cloud-run", "superseded-cloud-runs")
+
     return candidates
+
+
+def cloud_run_skill(run: pathlib.Path) -> tuple[str, str] | None:
+    """(creature, skill) from policy.json (direct or one level nested), or None if failed/empty."""
+    candidates = [run / "policy.json", *sorted(run.glob("*/policy.json"))]
+    for pol_path in candidates:
+        if not pol_path.is_file():
+            continue
+        try:
+            pol = json.loads(pol_path.read_text(encoding="utf-8"))
+            if pol.get("skill") and pol.get("creature"):
+                return str(pol["creature"]), str(pol["skill"])
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def superseded_cloud_runs(repo: pathlib.Path, cloud_dir: pathlib.Path, al: dict[str, Any]) -> list[pathlib.Path]:
+    runs = sorted((p for p in cloud_dir.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
+    published = published_brains(repo)
+    cutoff = time.time() - float(al.get("activeRunMaxAgeHours", 48)) * 3600
+    newest: dict[tuple[str, str], pathlib.Path] = {}
+    skills: dict[pathlib.Path, tuple[str, str] | None] = {}
+    for run in runs:
+        sk = cloud_run_skill(run)
+        skills[run] = sk
+        if sk is not None:
+            newest[sk] = run
+    keep = set(newest.values())
+    return [
+        r
+        for r in runs
+        if (skills[r] is None or r not in keep)
+        and r.name not in published
+        and r.stat().st_mtime < cutoff
+    ]
 
 
 def run_skill(run: pathlib.Path) -> tuple[str, str]:

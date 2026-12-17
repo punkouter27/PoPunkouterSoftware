@@ -66,8 +66,8 @@ public sealed class UniteHomeTreeTests
         var pinned = UniteHomeTree.OrderChildren([beh, finished, failed], "all", "", new HashSet<string>(), pinnedRunId: "r_fail");
         pinned.Select(i => i.Id).Should().Equal("b1", "r_fail");
 
-        // BuildHomeModels: keeps only models with >=1 complete behavior/store brain or >=1 in-progress training;
-        // child list under each model contains complete behaviors only (deduplicated against matching store brains).
+        // BuildHomeModels: keeps every created model (including newly imported/idle models with 0 complete behaviors
+        // and 0 active runs); child list under each model contains complete behaviors only (deduplicated against matching store brains).
         var r1Model = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "unitree_r1_a5", Name = "Unitree R1" };
         var trainingOnlyModel = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "spider8", Name = "Spider 8" };
         var idleModel = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "empty_bot", Name = "Empty Bot" };
@@ -136,7 +136,7 @@ public sealed class UniteHomeTreeTests
             completeBeh, duplicateBrain, extraStoreBrain, legacyBrain, beh,
             activeRunOnSpider, untrainedOnEmpty
         ]);
-        homeRows.Select(m => m.Id).Should().Equal("unitree_r1_a5", "spider8");
+        homeRows.Select(m => m.Id).Should().Equal("unitree_r1_a5", "spider8", "empty_bot");
         var r1Row = homeRows[0];
         r1Row.HasComplete.Should().BeTrue();
         r1Row.HasInProgress.Should().BeTrue();
@@ -145,6 +145,10 @@ public sealed class UniteHomeTreeTests
         spiderRow.HasComplete.Should().BeFalse();
         spiderRow.HasInProgress.Should().BeTrue();
         spiderRow.CompleteBehaviours.Should().BeEmpty();
+        var idleRow = homeRows[2];
+        idleRow.HasComplete.Should().BeFalse();
+        idleRow.HasInProgress.Should().BeFalse();
+        idleRow.CompleteBehaviours.Should().BeEmpty();
     }
 
     private static void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()

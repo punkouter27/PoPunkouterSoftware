@@ -251,6 +251,15 @@
         align-items: flex-start;
     }
 
+    .signins-page ::deep .signins-search-wrap {
+        min-height: 40px;
+        height: auto;
+    }
+
+    .signins-page ::deep .signins-search-input {
+        font-size: 1rem;
+    }
+
     .signins-page ::deep .signins-grid .is-date-col {
         display: none;
     }

@@ -13,7 +13,6 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
   App_Data/global/brains.json                 UNITE brain store + R1 skills backlog (build_brains.py)
                                               (gallery.json, brains.json and unite.json also get each brain's
                                               contract major, R46: the `contracts` step, this file)
-  App_Data/global/unite_adoption.json         UNITE adoption per repo (build_unite_adoption.py)
 
 Usage (from the repo root):
   python scripts/global/build_global_data.py              # everything
@@ -36,7 +35,6 @@ import sys
 from pathlib import Path
 
 import build_brains
-import build_unite_adoption
 import station_common as sc
 
 UNITE = sc.REPO / "unite"
@@ -486,7 +484,7 @@ def build_speed() -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
     steps = ["fleet", "rl", "unite", "gallery", "queue", "brains", "benchmark",
-             "adoption", "speed", "contracts"]
+             "speed", "contracts"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -531,8 +529,6 @@ def main() -> int:
         build_brains.write()
     if only in (None, "benchmark"):
         build_benchmark()
-    if only in (None, "adoption"):
-        build_unite_adoption.write()
     if only in (None, "speed"):
         build_speed()
     if only in (None, "unite", "gallery", "brains", "contracts"):

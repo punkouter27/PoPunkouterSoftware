@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
-using Microsoft.JSInterop;
 using PoPunkouterSoftware.Shared;
 using Radzen;
 
@@ -399,25 +398,6 @@ public partial class GlobalFactory
         finally
         {
             _acting = false;
-        }
-    }
-
-    private static StatusTone ColabBalanceTone(double balanceCu) =>
-        balanceCu >= 100 ? StatusTone.Good : balanceCu >= 10 ? StatusTone.Warn : StatusTone.Bad;
-
-    private async Task CopyColabLoginAsync(string? command)
-    {
-        var cmd = string.IsNullOrWhiteSpace(command)
-            ? "gcloud auth application-default login --scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory"
-            : command;
-        try
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", cmd);
-            Notifications.Notify(NotificationSeverity.Success, "Colab login command copied", "Run it once in PowerShell to unlock unattended Colab GPU training and live CU balance.", 7000);
-        }
-        catch (Exception)
-        {
-            Notifications.Notify(NotificationSeverity.Info, "Run once in PowerShell", cmd, 9000);
         }
     }
 

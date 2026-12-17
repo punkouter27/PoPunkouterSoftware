@@ -40,6 +40,8 @@
     </RadzenHeader>
     <RadzenBody>
         <div class="app-shell-body">
+            @* Covers static SSR routes (NotFoundPage, SignInPage); interactive WASM pages each
+               wrap their interactive tree in <DevErrorBoundary> (directly or via GlobalPageShell). *@
             <DevErrorBoundary>
                 @Body
             </DevErrorBoundary>

@@ -84,12 +84,12 @@
 
     .fleet-controls ::deep .global-kpis {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 4px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
     }
 
     .fleet-controls ::deep .app-kpi {
-        padding: 4px 6px;
+        padding: 6px 8px;
         min-height: 0;
     }
 
@@ -98,8 +98,8 @@
     }
 
     .fleet-controls ::deep .app-kpi__label {
-        font-size: 0.65rem;
-        line-height: 1.15;
+        font-size: 0.78rem;
+        line-height: 1.25;
     }
 
     .fleet-controls ::deep .global-toolbar {

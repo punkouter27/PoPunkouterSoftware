@@ -1,9 +1,9 @@
 .ucp {
-    margin-top: var(--po-space-4);
-    padding: var(--po-space-3) var(--po-space-4);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
 }
 
 .ucp-head {
@@ -15,7 +15,7 @@
 
 .ucp-head h2 {
     margin: 0;
-    font-size: var(--po-text-lg);
+    font-size: var(--po-text-md);
 }
 
 .ucp-corners {
@@ -27,16 +27,16 @@
 
 .ucp-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    gap: var(--po-space-2) var(--po-space-5);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--po-space-3);
 }
 
 .ucp-row {
     display: grid;
-    grid-template-columns: 8.5rem minmax(0, 1fr) 4.5rem;
-    grid-template-areas: "label input value" ". hint hint";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label value" "input input" "hint hint";
     align-items: center;
-    gap: 0 var(--po-space-2);
+    gap: var(--po-space-1) var(--po-space-2);
     font-size: var(--po-text-sm);
 }
 
@@ -66,19 +66,14 @@
     color: var(--po-text-muted);
 }
 
-/* RadzenSlider renders a div, not an <input>, so `.ucp-row input` never placed it: it fell into the first
-   free cell and pushed the value column off a phone screen (UX review 2026-12-01). */
+/* RadzenSlider and RadzenCheckBox render divs, not native <input>s, so assign their grid area explicitly. */
 .ucp-row ::deep .rz-slider {
     grid-area: input;
     width: 100%;
     min-width: 0;
 }
 
-/* Phones: name and value on one line, the slider full width under them. */
-@media (max-width: 520px) {
-    .ucp-row {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas: "label value" "input input" "hint hint";
-        row-gap: var(--po-space-1);
-    }
+.ucp-row ::deep .rz-chkbox {
+    grid-area: input;
+    justify-self: start;
 }

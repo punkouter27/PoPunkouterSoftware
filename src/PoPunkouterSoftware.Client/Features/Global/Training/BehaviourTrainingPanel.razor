@@ -2,7 +2,6 @@
 @using PoPunkouterSoftware.Shared
 @implements IAsyncDisposable
 @inject PortfolioApiClient Api
-@inject UniteAutopilot Autopilot
 
 @* Train one behaviour: start, continue the newest stopped session, or stop the running one. Code-behind lives in BehaviourTrainingPanel.razor.cs. *@
 @if (_loading && _detail is null)
@@ -38,7 +37,6 @@ else if (_detail is { } d)
                 </summary>
                 <p class="global-note">
                     Generated with <code>@gs.Model</code>@if (gs.SmokeTerms.Count > 0) { <span> · terms: <code>@string.Join(", ", gs.SmokeTerms)</code></span> }.
-                    To tune this reward, open <strong>Watch 3D</strong> and use <strong>Fix what you see</strong>.
                 </p>
                 <pre class="global-code" tabindex="0"><code>@gs.Code</code></pre>
             </details>
@@ -75,7 +73,7 @@ else if (_detail is { } d)
                     <p class="training-rounds" role="status"><strong>@runningNote</strong></p>
                 }
                 <p class="global-note">
-                    This updates by itself. When the run finishes its brain appears on <strong>3. Test in 3D</strong>; Start comes back once this run stops or finishes.
+                    This updates by itself. When the run finishes its brain appears in <strong>Watch 3D</strong>; Start comes back once this run stops or finishes.
                 </p>
                 @{ var canStop = running.Target != TrainingTargets.Laptop || d.LaptopAvailable; }
                 <div class="behaviour-actions">
@@ -198,26 +196,7 @@ else if (_detail is { } d)
                                 </RadzenLabel>
                             </div>
                         }
-                        <div class="tp-quick">
-                            <RadzenCheckBox TValue="bool" Name="tp-autopilot" @bind-Value="_autopilot" AriaLabel="Autopilot: finish the job when training ends"
-                                            Disabled="@(Autopilot.Running)" />
-                            <RadzenLabel Component="tp-autopilot">
-                                <strong>Autopilot</strong> (auto-complete &amp; add to Playground when all tests pass; keep tab open)
-                            </RadzenLabel>
-                        </div>
-                        @if (Autopilot.Running && !Autopilot.IsFor(BehaviourId))
-                        {
-                            <span class="global-note">Autopilot is busy with @Autopilot.BehaviourTitle.</span>
-                        }
                     </div>
-                    @if (CanExport && ExportRepos.Count > 0)
-                    {
-                        <div class="behaviour-field">
-                            <RadzenLabel Component="tp-copy" Text="Autopilot also copies the brain to" />
-                            <RadzenDropDown TValue="string" Name="tp-copy" Data="@CopyChoices" @bind-Value="_copyRepo"
-                                            class="global-select" aria-label="App the autopilot copies the brain to" />
-                        </div>
-                    }
                     @if (seed is not null)
                     {
                         <div class="behaviour-actions training-scratch">
@@ -239,7 +218,7 @@ else if (_detail is { } d)
             <section class="training-export" aria-label="Make a brain from the stopped run">
                 <p>
                     <strong>Use the stopped run as it is:</strong> turn <span class="global-mono">@exportRun</span> into a brain
-                    with no more training (it then runs the 10 test conditions). The brain appears on <strong>3. Test in 3D</strong>.
+                    with no more training (it then runs the 10 test conditions). The brain appears in <strong>Watch 3D</strong>.
                 </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="Make a brain now" Icon="download" ButtonStyle="ButtonStyle.Secondary" Click="ExportAsync" Disabled="@_busy" IsBusy="@_busy" />
@@ -307,7 +286,7 @@ else if (_detail is { } d)
                 </span>
                 @if (OnOpenTest.HasDelegate)
                 {
-                    <RadzenButton Text="Open 3. Test in 3D" Icon="visibility" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                    <RadzenButton Text="Open Watch 3D" Icon="visibility" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                   Click="@(() => OnOpenTest.InvokeAsync())" />
                 }
             </div>

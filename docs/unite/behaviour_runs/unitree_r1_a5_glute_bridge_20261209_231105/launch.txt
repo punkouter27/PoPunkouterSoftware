@@ -1,1 +1,0 @@
-& 'C:\Users\punko\Downloads\_CODEMATT\PoPunkouterSoftware\scripts\global\.local\envs\robottrain\Scripts\python.exe' -u scripts/global/unite_pipeline.py run --creature unitree_r1_a5 --skill supine_glute_bridge --run 'unitree_r1_a5_glute_bridge_20261209_231105' --device gpu --cool-temp 80 --no-publish --no-accept

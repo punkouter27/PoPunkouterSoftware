@@ -64,6 +64,38 @@ class PruneAndAllowlistTest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_cloud_runs_prune_failed_and_superseded_and_keep_newest_per_skill(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="po-audit-test-"))
+        try:
+            cloud = tmp / "unite" / "cloud_runs"
+            old = time.time() - 30 * 86400
+            for i, (name, pol) in enumerate([
+                ("failed_empty_run", None),
+                ("factory_kim_stand_old", {"creature": "kim", "skill": "stand"}),
+                ("factory_kim_stand_new", {"creature": "kim", "skill": "stand"}),
+                ("factory_kim_kick_only", {"creature": "kim", "skill": "kick"}),
+            ]):
+                sub = cloud / name / "inner"
+                sub.mkdir(parents=True)
+                if pol is not None:
+                    (sub / "policy.json").write_text(json.dumps(pol), encoding="utf-8")
+                os.utime(cloud / name, (old + i, old + i))
+            # Recent failed/active run inside 48h window should not be pruned yet.
+            (cloud / "active_in_progress").mkdir(parents=True)
+            candidates = prune_audit.discover_candidates(
+                tmp, {"protectedPaths": [], "protectedGlobs": [], "activeRunMaxAgeHours": 48}
+            )
+            by_path = {c["path"]: c["id"] for c in candidates}
+            self.assertEqual(
+                by_path,
+                {
+                    "unite/cloud_runs/failed_empty_run": "superseded-cloud-run",
+                    "unite/cloud_runs/factory_kim_stand_old": "superseded-cloud-run",
+                },
+            )
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_repo_has_zero_git_tracked_dead_candidates(self):
         al = prune_audit.load_allowlist()
         tracked_dead = [c for c in prune_audit.discover_candidates(REPO, al) if c["gitTracked"]]

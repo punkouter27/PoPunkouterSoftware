@@ -16,6 +16,47 @@ public partial class GlobalUniteHome
             await _drawer.OpenAsync();
     }
 
+    private List<BehaviourModelOption> AvailableModels
+    {
+        get
+        {
+            var bodyTypes = (_unite?.Creatures ?? [])
+                .GroupBy(c => c.Id, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().Kind, StringComparer.Ordinal);
+            var list = new List<BehaviourModelOption>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var m in _models)
+            {
+                if (seen.Add(m.Id))
+                    list.Add(new BehaviourModelOption(m.Id, m.Name, bodyTypes.GetValueOrDefault(m.Id)));
+            }
+            foreach (var c in _unite?.Creatures ?? [])
+            {
+                if (seen.Add(c.Id))
+                    list.Add(new BehaviourModelOption(c.Id, UniteStepper.ModelName(c.Id), c.Kind));
+            }
+            if (list.Count == 0)
+            {
+                var def = GlobalBrainStore.DefaultCreature;
+                list.Add(new BehaviourModelOption(def, UniteStepper.ModelName(def), bodyTypes.GetValueOrDefault(def)));
+            }
+            return list;
+        }
+    }
+
+    private void OnEditCreatureSelected(string modelId)
+    {
+        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
+        _drawerTitle = $"Add behaviour · {UniteStepper.ModelName(modelId)}";
+    }
+
+    private async Task OnBehaviourCompletedAsync(TrainActionResponse resp)
+    {
+        StatusMessage = BehaviourTrainingPanel.FirstLine(resp.Output);
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
+
     private Task OpenAddBehaviourDrawerAsync(string modelId) => OpenAddBehaviourDrawerAsync(modelId, title: null, learn: null);
 
     private async Task OpenAddBehaviourDrawerAsync(string modelId, string? title, string? learn)
@@ -48,7 +89,7 @@ public partial class GlobalUniteHome
         if (_pendingBuild is { } build)
         {
             _pendingBuild = null;
-            StatusMessage = $"Still building {UniteStepper.ModelName(build.ModelId)}. It appears here once training starts.";
+            StatusMessage = $"Still building {UniteStepper.ModelName(build.ModelId)}. It appears here once it is ready.";
             _ = FollowBuildAsync(build.JobId, build.ModelId);
         }
     }

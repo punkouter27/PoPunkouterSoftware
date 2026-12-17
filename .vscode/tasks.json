@@ -95,19 +95,18 @@
 		{
 			"label": "start-api-server",
 			"type": "shell",
-			"command": "dotnet watch run --project ${workspaceFolder}/src/PoPunkouterSoftware.Api/PoPunkouterSoftware.Api.csproj",
+			"command": "pwsh ./scripts/run-dev.ps1",
 			"windows": {
-				"command": "\"${env:ProgramFiles}\\dotnet\\x64\\dotnet.exe\" watch run --project ${workspaceFolder}/src/PoPunkouterSoftware.Api/PoPunkouterSoftware.Api.csproj"
+				"command": "pwsh ./scripts/run-dev.ps1"
 			},
 			"group": "build",
 			"isBackground": true,
-			"dependsOn": ["kill-dotnet"],
 			"presentation": {
 				"echo": true,
 				"reveal": "always",
 				"focus": false,
 				"panel": "dedicated",
-				"label": "API Server (watch :8000)"
+				"label": "API Server (run-dev :8000)"
 			},
 			"problemMatcher": {
 				"pattern": {

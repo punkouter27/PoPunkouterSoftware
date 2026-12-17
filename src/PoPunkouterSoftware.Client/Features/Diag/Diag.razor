@@ -5,13 +5,14 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<PageTitle>System status</PageTitle>
+<PageTitle>System status · PoPunkouterSoftware</PageTitle>
 
 @* System status (the Po /diag contract, see AGENTS.md). Anonymous in Production, so its only source is
    GET /api/diag (DiagReportDto): statuses, latencies and fixed text built server-side by DiagStatusBuilder.
    Layout: one plain-words banner, then API, Data and Services; each row is label, purpose, status pill,
    latency and the problem or detail. *@
 <main id="main-content" class="app-page diag-page po-diag" tabindex="-1">
+    <DevErrorBoundary>
     <header class="diag-header">
         <div>
             <h1>System status</h1>
@@ -44,6 +45,7 @@
         @Section("data", "Data")
         @Section("service", "Services")
     }
+    </DevErrorBoundary>
 </main>
 
 @code {

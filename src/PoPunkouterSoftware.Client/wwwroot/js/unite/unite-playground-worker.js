@@ -56,11 +56,16 @@ async function fetchOk(url, as = "json") {
 }
 
 function isLocomotionSkill(s) {
-  return s === "walk" || s === "run" || s === "trot" || s === "sprint" || s === "move_forward";
+  return s === "walk" || s === "walk_slow" || s === "run" || s === "trot"
+    || s === "sprint" || s === "move_forward" || s === "crawl"
+    || s === "crawl_patrol" || s === "footwork";
 }
 
 function defaultCommandFor(s) {
   if (POSTURE_COMMANDS[s]?.default) return POSTURE_COMMANDS[s].default.slice();
+  if (s === "walk_slow") return [0.2, 0, 0];
+  if (s === "crawl" || s === "crawl_patrol") return [0.12, 0, 0];
+  if (s === "footwork") return [0.2, 0, 0];
   if (s === "move_forward") return [0.35, 0, 0];
   if (s === "walk" || s === "trot") return [0.55, 0, 0];
   if (s === "run" || s === "sprint") return [0.9, 0, 0];
@@ -285,6 +290,8 @@ function placeAtSpawn(ag, pos, yaw, preserveCrates = true) {
   ag.spawnYaw = yaw;
   ag.stayInFlatPlaza = ag.sim.posture === "standing" && Math.hypot(pos[0], pos[1]) < 5.0;
   ag.sim.reset();
+  const baseCmd = defaultCommandFor(ag.skill);
+  ag.sim.setCommand(baseCmd[0], baseCmd[1], baseCmd[2]);
   const d = ag.sim.data;
   const gz = groundHeightAt(pos[0], pos[1]);
   const isGantry = ag.sim.posture === "gantry";
@@ -473,7 +480,12 @@ function dropProp(ag, kind) {
 }
 
 function updateArenaSteering(ag) {
-  if (!ag.sim || !isLocomotionSkill(ag.skill)) return;
+  if (!ag.sim) return;
+  if (ag.sim.fellAtStep !== null) {
+    ag.sim.setCommand(0, 0, 0);
+    return;
+  }
+  if (!isLocomotionSkill(ag.skill)) return;
   const d = ag.sim.data;
   const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0;
   const distFromCenter = Math.hypot(rx, ry);
@@ -557,11 +569,15 @@ async function tick() {
         ag.lastWall = now;
         let stepped = false;
         while (ag.budget >= ag.sim.controlDt) {
-          updateArenaSteering(ag);
-          if (ag.posture === "standing" && ag.envState.windMps > 0.05 && ag.sim.time >= ag.nextGustTime) {
-            const ang = (ag.sim.time * 1.7) % (Math.PI * 2);
-            ag.sim.push(Math.cos(ang) * ag.envState.windMps, Math.sin(ang) * ag.envState.windMps);
-            ag.nextGustTime = ag.sim.time + 4.2;
+          if (ag.sim.fellAtStep !== null) {
+            ag.sim.setCommand(0, 0, 0);
+          } else {
+            updateArenaSteering(ag);
+            if (ag.posture === "standing" && ag.envState.windMps > 0.05 && ag.sim.time >= ag.nextGustTime) {
+              const ang = (ag.sim.time * 1.7) % (Math.PI * 2);
+              ag.sim.push(Math.cos(ang) * ag.envState.windMps, Math.sin(ang) * ag.envState.windMps);
+              ag.nextGustTime = ag.sim.time + 4.2;
+            }
           }
           await ag.sim.step();
           ag.budget -= ag.sim.controlDt;
@@ -777,7 +793,7 @@ async function handleMessage(msg) {
     }
     case "push": {
       const ag = agents.get(msg.agentId);
-      if (!ag?.sim || ag.posture === "gantry") break;
+      if (!ag?.sim || ag.posture === "gantry" || ag.posture === "supine") break;
       ag.sim.push(msg.vx ?? 0.8, msg.vy ?? 0);
       break;
     }

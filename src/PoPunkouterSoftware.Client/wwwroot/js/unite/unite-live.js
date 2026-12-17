@@ -119,6 +119,7 @@ function buildScene(p, geoms, homeZ, posture = "standing") {
     p.objects.set(d.id, obj);
   }
   p.homeZ = homeZ || 0.8;
+  p.follow.set(0, 0, 0);
   if (p.stand) {
     world.remove(p.stand);
     disposeObjectTree(p.stand);
@@ -253,24 +254,26 @@ function applyView(p) {
 }
 
 function applyFrameData(p, f) {
-  let rootSet = false;
   for (const [id, obj] of p.objects) {
-    const i3 = id * 3;
     obj.matrix.copy(worldMatrix(tmpM, f.xpos, f.xmat, id));
     obj.matrixWorldNeedsUpdate = true;
-    if (!rootSet && obj.userData.body === 1) {
-      tmpV.set(f.xpos[i3], f.xpos[i3 + 1], f.xpos[i3 + 2]).applyQuaternion(p.world.quaternion);
-      const dx = tmpV.x - p.follow.x, dy = tmpV.y - p.follow.y;
-      p.follow.set(tmpV.x, tmpV.y, 0);
-      p.camera.position.x += dx; p.camera.position.y += dy;
-      p.controls.target.x += dx; p.controls.target.y += dy;
-      p.sun.position.set(p.follow.x + 3.5, p.follow.y - 4.0, 6.5);
-      p.sun.target.position.set(p.follow.x, p.follow.y, 0.5);
-      rootSet = true;
-    }
+  }
+  if (f.bxpos && f.bxpos.length >= 6) {
+    tmpV.set(f.bxpos[3], f.bxpos[4], f.bxpos[5]).applyQuaternion(p.world.quaternion);
+    const dx = tmpV.x - p.follow.x, dy = tmpV.y - p.follow.y;
+    p.follow.set(tmpV.x, tmpV.y, 0);
+    p.camera.position.x += dx; p.camera.position.y += dy;
+    p.controls.target.x += dx; p.controls.target.y += dy;
+    p.sun.position.set(p.follow.x + 3.5, p.follow.y - 4.0, 6.5);
+    p.sun.target.position.set(p.follow.x, p.follow.y, 0.5);
   }
   applySkin(p, f.bxpos, f.bxmat);
   updateTerrain(p, f.bxpos);
+}
+
+function scheduleRender(p) {
+  if (!p || p.disposed || p.contextLost || p.raf || !p.loop) return;
+  p.raf = requestAnimationFrame(p.loop);
 }
 
 export function start(canvas, opts, dotnet) {
@@ -307,8 +310,10 @@ export function start(canvas, opts, dotnet) {
   const p = {
     id, canvas, renderer, scene, world, camera, controls, sun, worker,
     floorMat: null, terrain: null, stand: null, mat: null, objects: new Map(), follow: new THREE.Vector3(),
-    raf: 0, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
+    raf: 0, loop: null, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
+    playing: false, interacting: false, dampingFrames: 0, contextLost: false, wasPlayingBeforeLoss: false,
     skin: null, view: { skin: opts.view?.skin ?? true, physics: opts.view?.physics ?? false },
+    cleanupEvents: null,
   };
   const safeInvoke = (method, ...args) => {
     if (p.disposed) return;
@@ -317,14 +322,54 @@ export function start(canvas, opts, dotnet) {
   players.set(id, p);
 
   const resize = () => {
+    if (p.disposed) return;
     const w = canvas.clientWidth || 640, h = canvas.clientHeight || 400;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    scheduleRender(p);
   };
   p.resizeObserver = new ResizeObserver(resize);
   p.resizeObserver.observe(canvas);
-  resize();
+
+  const onControlStart = () => { p.interacting = true; scheduleRender(p); };
+  const onControlChange = () => { p.dampingFrames = 12; scheduleRender(p); };
+  const onControlEnd = () => { p.interacting = false; p.dampingFrames = 12; scheduleRender(p); };
+  controls.addEventListener("start", onControlStart);
+  controls.addEventListener("change", onControlChange);
+  controls.addEventListener("end", onControlEnd);
+
+  const onContextLost = (e) => {
+    e.preventDefault();
+    p.contextLost = true;
+    p.wasPlayingBeforeLoss = p.playing;
+    if (p.raf) {
+      cancelAnimationFrame(p.raf);
+      p.raf = 0;
+    }
+    try { worker.postMessage({ type: "pause" }); } catch { /* ignore */ }
+    safeInvoke("OnError", "3D WebGL context was lost. Waiting for the browser to restore it…");
+  };
+  const onContextRestored = () => {
+    if (p.disposed) return;
+    p.contextLost = false;
+    safeInvoke("OnError", null);
+    resize();
+    if (p.wasPlayingBeforeLoss && p.playing) {
+      try { worker.postMessage({ type: "play" }); } catch { /* ignore */ }
+    }
+    scheduleRender(p);
+  };
+  canvas.addEventListener("webglcontextlost", onContextLost);
+  canvas.addEventListener("webglcontextrestored", onContextRestored);
+  p.cleanupEvents = () => {
+    controls.removeEventListener("start", onControlStart);
+    controls.removeEventListener("change", onControlChange);
+    controls.removeEventListener("end", onControlEnd);
+    canvas.removeEventListener("webglcontextlost", onContextLost);
+    canvas.removeEventListener("webglcontextrestored", onContextRestored);
+  };
 
   const skinFile = opts.gallery?.skin;
   const skinLoad = skinFile
@@ -354,6 +399,7 @@ export function start(canvas, opts, dotnet) {
       }
       applyView(p);
       applySkin(p, p.latest?.bxpos, p.latest?.bxmat);
+      scheduleRender(p);
     } catch (err) {
       if (p.disposed) return;
       note = skinFile ? `its skin.glb could not be loaded (${err?.message ?? err})` : "it has no skin.glb";
@@ -373,6 +419,7 @@ export function start(canvas, opts, dotnet) {
         p.terrain = null;
       }
       if (m.terrain) makeTerrain(p, m.terrain);
+      scheduleRender(p);
     } else if (m.type === "ready") {
       buildScene(p, m.geoms, m.homeZ, m.posture ?? "standing");
       if (p.terrain) {
@@ -382,6 +429,7 @@ export function start(canvas, opts, dotnet) {
       }
       if (m.terrain) makeTerrain(p, m.terrain);
       bindSkin(m.bodies ?? []);
+      scheduleRender(p);
       safeInvoke("OnReady", JSON.stringify({
         controlDt: Number(m.controlDt) || 0.02,
         posture: m.posture ?? "standing",
@@ -389,8 +437,9 @@ export function start(canvas, opts, dotnet) {
       }));
     } else if (m.type === "frame") {
       p.last = p.latest = m;
+      scheduleRender(p);
       const now = performance.now();
-      if (now - p.lastReport > 200) {
+      if (m.time === 0 || now - p.lastReport > 200) {
         p.lastReport = now;
         safeInvoke("OnFrame", m.time, m.fellAtStep ?? -1);
       }
@@ -399,16 +448,21 @@ export function start(canvas, opts, dotnet) {
   worker.onerror = (e) => safeInvoke("OnError", e.message || "The physics worker failed to start.");
 
   const loop = () => {
-    if (p.disposed) return;
-    p.raf = requestAnimationFrame(loop);
+    p.raf = 0;
+    if (p.disposed || p.contextLost) return;
     if (p.last) {
       applyFrameData(p, p.last);
       p.last = null;
     }
-    controls.update();
+    const moved = controls.update();
     renderer.render(scene, camera);
+    if (p.dampingFrames > 0) p.dampingFrames -= 1;
+    if (p.playing || p.interacting || moved || p.dampingFrames > 0 || p.last !== null) {
+      p.raf = requestAnimationFrame(loop);
+    }
   };
-  p.raf = requestAnimationFrame(loop);
+  p.loop = loop;
+  resize();
 
   worker.postMessage({
     type: "init",
@@ -420,9 +474,27 @@ export function start(canvas, opts, dotnet) {
   return id;
 }
 
-export function play(id) { players.get(id)?.worker.postMessage({ type: "play" }); }
-export function pause(id) { players.get(id)?.worker.postMessage({ type: "pause" }); }
-export function reset(id) { players.get(id)?.worker.postMessage({ type: "reset" }); }
+export function play(id) {
+  const p = players.get(id);
+  if (!p) return;
+  p.playing = true;
+  if (!p.contextLost) p.worker.postMessage({ type: "play" });
+  scheduleRender(p);
+}
+
+export function pause(id) {
+  const p = players.get(id);
+  if (!p) return;
+  p.playing = false;
+  p.worker.postMessage({ type: "pause" });
+}
+
+export function reset(id) {
+  const p = players.get(id);
+  if (!p) return;
+  p.worker.postMessage({ type: "reset" });
+  scheduleRender(p);
+}
 
 export function push(id, speed) {
   const p = players.get(id);
@@ -440,6 +512,7 @@ export function setConditions(id, conditions) {
   if (!p) return;
   tiltWorld(p, conditions?.slopeDeg ?? 0, conditions?.slopeHeadingDeg ?? 0);
   p.worker.postMessage({ type: "conditions", conditions });
+  scheduleRender(p);
 }
 
 export function setView(id, view) {
@@ -447,6 +520,7 @@ export function setView(id, view) {
   if (!p) return;
   p.view = { skin: !!view?.skin, physics: !!view?.physics };
   applyView(p);
+  scheduleRender(p);
 }
 
 export function dispose(id) {
@@ -454,7 +528,8 @@ export function dispose(id) {
   if (!p) return;
   p.disposed = true;
   players.delete(id);
-  cancelAnimationFrame(p.raf);
+  if (p.raf) cancelAnimationFrame(p.raf);
+  p.cleanupEvents?.();
   p.resizeObserver?.disconnect();
   p.worker.postMessage({ type: "dispose" });
   p.worker.terminate();

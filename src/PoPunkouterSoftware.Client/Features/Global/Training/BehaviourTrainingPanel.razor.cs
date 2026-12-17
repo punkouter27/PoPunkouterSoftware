@@ -10,26 +10,18 @@ public partial class BehaviourTrainingPanel
     /// <summary>Raised after a start or stop, so the page can reload its list (the status may have moved).</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    /// <summary>True when this host can copy a brain into the app repos (the PC): the autopilot then offers it.</summary>
-    [Parameter] public bool CanExport { get; set; }
-
-    [Parameter] public IReadOnlyList<string> ExportRepos { get; set; } = [];
-
     /// <summary>Watch one Complete version in 3D (its policy hash).</summary>
     [Parameter] public EventCallback<string> OnWatch { get; set; }
 
-    /// <summary>Open the 3D tab on this behaviour's newest brain, in one test condition when given.</summary>
+    /// <summary>Open the 3D view on this behaviour's newest brain, in one test condition when given.</summary>
     [Parameter] public EventCallback<string?> OnOpenTest { get; set; }
 
     private sealed record PanelResult(string Kind, bool Ok, string Summary, string? Details, bool OpenDetails = false);
 
-    private const string NoCopy = "No app (The Playground only)";
     private const string ScratchWarning =
         "From scratch: a short run will not learn. The R1 stand from scratch on 10M steps (102 GPU iterations, 2026-12-03) passed 6 of 10 test conditions and fell 31 times a minute.";
 
     private PanelResult? _result;
-    private bool _autopilot;
-    private string _copyRepo = NoCopy;
     private bool _targetChosen;
     private UniteBehaviourDetailDto? _detail;
     private BehaviourTrainRequest _request = new() { Pipeline = true };
@@ -44,7 +36,10 @@ public partial class BehaviourTrainingPanel
     private string? _error;
     private string? _improve;
 
-    private IEnumerable<string> CopyChoices => [NoCopy, .. ExportRepos];
+    public static string FirstLine(string? text) =>
+        string.IsNullOrWhiteSpace(text)
+            ? "Done."
+            : text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "Done.";
 
     private string StartSummary => _request.Target == TrainingTargets.Cloud
         ? UniteTrainingDefaults.Describe(TrainingTargets.Cloud, _request.Hours)
@@ -251,23 +246,18 @@ public partial class BehaviourTrainingPanel
                 Scratch = scratch && !continueRun,
                 Pipeline = _request.Pipeline && _request.Target == TrainingTargets.Laptop && !continueRun && !_request.Quick,
             };
-            var withAutopilot = _autopilot && !dry;
-            var result = withAutopilot
-                ? await Autopilot.StartAsync(BehaviourId, _detail?.Behaviour.Title ?? BehaviourId, request,
-                    CanExport && _copyRepo != NoCopy ? _copyRepo : null)
-                : await Api.TrainBehaviourAsync(BehaviourId, request);
+            var result = await Api.TrainBehaviourAsync(BehaviourId, request);
             _result = dry
-                ? new("run", result.Ok, result.Ok ? "Preview only: nothing was started." : UniteAutopilot.FirstLine(result.Output), result.Output, OpenDetails: true)
+                ? new("run", result.Ok, result.Ok ? "Preview only: nothing was started." : FirstLine(result.Output), result.Output, OpenDetails: true)
                 : new("run", result.Ok,
                     result.Ok
                         ? result.Mode == "queued"
                             ? "Queued #1 for Google Cloud — starts automatically when the active run finishes."
-                            : $"Training started on {TrainingTargets.Label(request.Target)}{(result.RunId is { Length: > 0 } run ? $" (run {run})" : "")}{(withAutopilot ? ", with the autopilot" : "")}."
-                        : UniteAutopilot.FirstLine(result.Output),
+                            : $"Training started on {TrainingTargets.Label(request.Target)}{(result.RunId is { Length: > 0 } run ? $" (run {run})" : "")}."
+                        : FirstLine(result.Output),
                     result.Output);
             if (result.Ok && !dry)
             {
-                _autopilot = false;
                 await LoadAsync();
                 await OnChanged.InvokeAsync();
             }
@@ -290,7 +280,7 @@ public partial class BehaviourTrainingPanel
         try
         {
             var result = await Api.StopBehaviourAsync(BehaviourId);
-            _result = new("run", result.Ok, UniteAutopilot.FirstLine(result.Output), result.Output);
+            _result = new("run", result.Ok, FirstLine(result.Output), result.Output);
             await LoadAsync();
             await OnChanged.InvokeAsync();
         }
@@ -312,7 +302,7 @@ public partial class BehaviourTrainingPanel
         try
         {
             var result = await Api.ExportBehaviourAsync(BehaviourId);
-            _result = new("make", result.Ok, UniteAutopilot.FirstLine(result.Output), result.Output);
+            _result = new("make", result.Ok, FirstLine(result.Output), result.Output);
             await LoadAsync();
             await OnChanged.InvokeAsync();
         }
@@ -334,7 +324,7 @@ public partial class BehaviourTrainingPanel
         try
         {
             var result = await Api.ImproveBehaviourAsync(BehaviourId, _improve);
-            _result = new("improve", result.Ok, UniteAutopilot.FirstLine(result.Output), result.Output);
+            _result = new("improve", result.Ok, FirstLine(result.Output), result.Output);
             if (result.Ok)
                 _improve = null;
             await LoadAsync();

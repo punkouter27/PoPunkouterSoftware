@@ -1,0 +1,114 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@using Radzen
+@inject IJSRuntime JS
+@inject NotificationService Notifications
+
+@* Shared compute-backend status + Colab CU balance/login bar used by /global/factory and /global/benchmarks. *@
+@if (ShowChips)
+{
+    if (Backends is { Count: > 0 } list)
+    {
+        var activeBackend = list.FirstOrDefault(x => x.Selected);
+        <section class="compute-bar compute-bar--card" aria-label="@AriaLabel">
+            <div class="compute-bar__head">
+                <span class="compute-bar__title">@Title</span>
+                @if (activeBackend is not null)
+                {
+                    <SeverityBadge Tone="StatusTone.Good" Text="@($"{ActivePrefix}: {activeBackend.Label}")" />
+                }
+                else
+                {
+                    <SeverityBadge Tone="StatusTone.Warn" Text="No enabled backend available" />
+                }
+                @RenderColabStatus()
+                @if (ShowBenchmarksLink)
+                {
+                    <a class="compute-bar__bench" href="/global/benchmarks">Compare speed in Benchmarks →</a>
+                }
+            </div>
+            <div class="compute-bar__list">
+                @foreach (var backend in list)
+                {
+                    var b = backend;
+                    <div class="compute-bar__chip @(b.Selected ? "is-selected" : null) @(!b.Available ? "is-unavailable" : null)" title="@b.Reason">
+                        <RadzenCheckBox TValue="bool" Value="@b.Enabled" Disabled="@Disabled"
+                                        Change="@((bool enabled) => OnToggleBackend.InvokeAsync((b.Id, enabled)))"
+                                        AriaLabel="@($"Enable {b.Label} for the training factory")" />
+                        <span class="compute-bar__name">@b.ShortLabel</span>
+                        @if (b.Selected)
+                        {
+                            <SeverityBadge Tone="StatusTone.Good" Text="Fastest" />
+                        }
+                        else if (b.Available)
+                        {
+                            <SeverityBadge Tone="StatusTone.Info" Text="Ready" />
+                        }
+                        else
+                        {
+                            <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}
+else
+{
+    var fastest = Backends?.FirstOrDefault(x => x.Selected);
+    <div class="compute-bar__inline">
+        @if (fastest is not null)
+        {
+            <SeverityBadge Tone="StatusTone.Good" Text="@($"{ActivePrefix}: {fastest.Label}")" />
+        }
+        @RenderColabStatus()
+    </div>
+}
+
+@code {
+    private const string DefaultColabLoginCommand =
+        "gcloud auth application-default login --scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory";
+
+    [Parameter] public IReadOnlyList<ComputeBackendStatusDto>? Backends { get; set; }
+    [Parameter] public ColabUsageDto? ColabUsage { get; set; }
+    [Parameter] public string Title { get; set; } = "Compute (fastest available)";
+    [Parameter] public string ActivePrefix { get; set; } = "Active";
+    [Parameter] public string AriaLabel { get; set; } = "Compute backends";
+    [Parameter] public bool ShowChips { get; set; } = true;
+    [Parameter] public bool ShowBenchmarksLink { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<(string Id, bool Enabled)> OnToggleBackend { get; set; }
+
+    private RenderFragment RenderColabStatus() => __builder =>
+    {
+        if (ColabUsage is { Authenticated: true, BalanceCu: { } cuBal } cu)
+        {
+            <SeverityBadge Tone="@ColabBalanceTone(cuBal)" Text="@($"Colab: {cuBal:N1} CU · {(cu.RateCuPerHr ?? 0):0.00}/hr ({cu.ActiveAssignments ?? 0} active)")" />
+        }
+        else if (ColabUsage is { Installed: true, Authenticated: false } cuUnauth)
+        {
+            <RadzenButton Text="Copy Colab login" Icon="content_copy" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                          Size="ButtonSize.ExtraSmall" Click="@(() => CopyColabLoginAsync(cuUnauth.LoginCommand))"
+                          aria-label="Copy Colab login command for unattended Colab GPU runs" />
+        }
+    };
+
+    private static StatusTone ColabBalanceTone(double balanceCu) =>
+        balanceCu >= 100 ? StatusTone.Good : balanceCu >= 10 ? StatusTone.Warn : StatusTone.Bad;
+
+    private async Task CopyColabLoginAsync(string? command)
+    {
+        var cmd = string.IsNullOrWhiteSpace(command) ? DefaultColabLoginCommand : command;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", cmd);
+            Notifications.Notify(NotificationSeverity.Success, "Colab login command copied",
+                "Run it once in PowerShell to unlock unattended Colab GPU runs and live CU balance.", 7000);
+        }
+        catch (Exception)
+        {
+            Notifications.Notify(NotificationSeverity.Info, "Run once in PowerShell", cmd, 9000);
+        }
+    }
+}

@@ -146,7 +146,7 @@ public partial class SignIns
         }
         catch (Exception ex)
         {
-            _loadError = ex.Message;
+            _loadError = FriendlyError.Describe(ex);
         }
         finally
         {

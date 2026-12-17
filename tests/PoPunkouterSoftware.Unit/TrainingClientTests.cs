@@ -104,6 +104,6 @@ public class TrainingClientTests
         PlaygroundLinks.Behaviour("move_v_fast_v3").Should().Be(("move_v_fast", 3));
         PlaygroundLinks.Behaviour("r1_walk").Should().BeNull("not a Mark Complete name");
         PlaygroundLinks.Behaviour("_v2").Should().BeNull();
-        UniteAutopilot.FirstLine(string.Join(Environment.NewLine, "", "Saved v2.", "It is in The Playground too.")).Should().Be("Saved v2.");
+        BehaviourTrainingPanel.FirstLine(string.Join(Environment.NewLine, "", "Saved v2.", "It is in The Playground too.")).Should().Be("Saved v2.");
     }
 }

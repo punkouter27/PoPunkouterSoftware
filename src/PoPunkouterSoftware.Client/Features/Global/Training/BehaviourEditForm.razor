@@ -8,6 +8,20 @@
    (owner, 2026-12-16): when saved, the site calls Azure AI to generate, AST-check and (on PC) MuJoCo smoke-test a reward
    plug-in immediately so it is ready for training with no manual coding. *@
 <form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+    @if (IsNew && Models is { Count: > 0 })
+    {
+        <div class="behaviour-field">
+            <RadzenLabel Component="bf-creature" Text="Model" />
+            <RadzenDropDown TValue="string" Name="bf-creature" Data="@Models"
+                            TextProperty="@nameof(BehaviourModelOption.Name)"
+                            ValueProperty="@nameof(BehaviourModelOption.Id)"
+                            Value="@Request.Creature" Change="@OnCreatureChanged"
+                            Disabled="@_saving" class="global-select"
+                            aria-label="Target model" />
+            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Creature)" />
+        </div>
+    }
+
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="Name" />
         <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
@@ -91,6 +105,12 @@
     /// <summary>The model's contract kind (humanoid, quadruped, arachnid, worm, free); empty while unknown. It picks the example words.</summary>
     [Parameter] public string? BodyType { get; set; }
 
+    /// <summary>Available UNITE models so the user can choose or change the target creature when adding a behaviour.</summary>
+    [Parameter] public IReadOnlyList<BehaviourModelOption>? Models { get; set; }
+
+    /// <summary>Raised when the user selects a different target model.</summary>
+    [Parameter] public EventCallback<string> OnCreatureSelected { get; set; }
+
     /// <summary>Merged catalog + AI-generated skills from the server: a new behaviour never takes one of their ids.</summary>
     [Parameter] public IReadOnlyList<UniteSkillDto>? Skills { get; set; }
 
@@ -105,14 +125,28 @@
 
     private bool _confirmRemove;
 
+    private string? EffectiveBodyType =>
+        Models?.FirstOrDefault(m => string.Equals(m.Id, Request.Creature, StringComparison.Ordinal))?.BodyType
+        ?? BodyType;
+
     /// <summary>Example words for the model's body type: a worm does not walk across a room.</summary>
-    private (string Name, string Learn) Example => BodyType switch
+    private (string Name, string Learn) Example => EffectiveBodyType switch
     {
         "worm" => ("Crawl forward", "Crawl slowly forward in a straight line"),
         "quadruped" => ("Trot across the room", "Trot forward on four legs without falling over"),
         "arachnid" => ("Scuttle forward", "Walk forward on all legs without tipping over"),
         _ => ("Walk across the room", "Stand up and walk forward without falling over"),
     };
+
+    private async Task OnCreatureChanged(object? value)
+    {
+        var selected = value as string;
+        if (string.IsNullOrWhiteSpace(selected))
+            return;
+        Request.Creature = selected;
+        if (OnCreatureSelected.HasDelegate)
+            await OnCreatureSelected.InvokeAsync(selected);
+    }
 
     private async Task RemoveAsync()
     {
@@ -204,7 +238,7 @@
                     return;
                 }
 
-                await OnSaved.InvokeAsync((saved, $"Saved {saved.Title}, but AI reward generation did not finish: {gen.Message ?? "try again with Generate skill."}"));
+                await OnSaved.InvokeAsync((saved, $"Saved {saved.Title}, but AI reward generation did not finish: {gen.Message ?? "saved as a request; you can review it on Training."}"));
                 return;
             }
 

@@ -17,6 +17,7 @@
 }
 
 <main id="main-content" class="app-page portfolio-page" tabindex="-1">
+    <DevErrorBoundary>
     <header class="portfolio-header">
         <div>
             <h1>Apps</h1>
@@ -102,6 +103,7 @@
                              ShowFleet="@(_isAuthenticated && _fleet is not null)"
                              Label="Applications and fleet health: how each app is built" />
     }
+    </DevErrorBoundary>
 </main>
 
 @code {

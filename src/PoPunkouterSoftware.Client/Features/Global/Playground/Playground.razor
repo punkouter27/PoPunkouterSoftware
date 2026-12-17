@@ -43,6 +43,10 @@
                 <code>@missing</code> is not available in The Playground yet.
             </div>
         }
+        @if (_webglError is not null)
+        {
+            <div class="pg-banner is-bad" role="alert">@_webglError</div>
+        }
 
         <div class="pg-layout">
             <section class="pg-stage-col" aria-label="3D Playground landscape">
@@ -55,6 +59,10 @@
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
+                        @if (_cameraMode == "follow" && _selectedAgentId is { } followId)
+                        {
+                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Follow · {DisplayName(followId)}")" />
+                        }
                     </div>
 
                     <div class="pg-tool-group">
@@ -66,7 +74,7 @@
                                       class="pg-btn-subtle" Click="@(() => DropPropAsync("sphere"))"
                                       Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
                         <RadzenButton Text="Shove" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
-                                      Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
+                                      Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null || IsFixedPosture)" title="@ShoveTitle" />
                     </div>
                 </div>
 
@@ -96,9 +104,10 @@
                     <span class="pg-tool-label">Teleport to:</span>
                     @foreach (var z in Zones)
                     {
+                        var zoneDisabled = _selectedAgentId is null || (IsFixedPosture && IsSlopedZone(z.Id));
                         <RadzenButton Text="@z.Label" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => TeleportAsync(z.Id))"
-                                      Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
+                                      Disabled="@zoneDisabled" title="@TeleportTitle(z)" />
                     }
                 </div>
             </section>
@@ -208,6 +217,11 @@
                                                     <div class="pg-brain-actions">
                                                         @if (spawned)
                                                         {
+                                                            <RadzenButton Text="Reset" Icon="refresh"
+                                                                          ButtonStyle="@(tel?.Fell == true ? ButtonStyle.Warning : ButtonStyle.Light)"
+                                                                          Size="ButtonSize.ExtraSmall" class="@(tel?.Fell == true ? null : "pg-btn-subtle")"
+                                                                          Click="@(() => ResetAgentAsync(b.Name))"
+                                                                          aria-label="@($"Reset {b.Name}")" title="Stand up and reset this creature at its spawn point" />
                                                             <RadzenButton Text="@(selected ? "Following" : "Follow")" Icon="visibility"
                                                                           ButtonStyle="@(selected ? ButtonStyle.Primary : ButtonStyle.Light)"
                                                                           Size="ButtonSize.ExtraSmall" class="@(selected ? null : "pg-btn-subtle")"

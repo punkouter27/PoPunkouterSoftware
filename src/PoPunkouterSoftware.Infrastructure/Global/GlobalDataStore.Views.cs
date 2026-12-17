@@ -24,18 +24,4 @@ public sealed partial class GlobalDataStore
             MediaCount = repos.Sum(r => r.Media.Count),
         };
     }
-
-    /// <summary>
-    /// Benchmark summary and RL speed-quality flags used by the RL repos view.
-    /// </summary>
-    public GlobalHomeDto LoadHome()
-    {
-        var rl = LoadRl();
-        return new GlobalHomeDto
-        {
-            Benchmark = LoadBenchmarkRun(),
-            Flags = RlFlags(rl.Repos),
-            Benchmarks = rl.Repos.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-        };
-    }
 }

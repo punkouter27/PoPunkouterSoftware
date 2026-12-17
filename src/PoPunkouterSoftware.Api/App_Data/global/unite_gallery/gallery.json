@@ -1,30 +1,7 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-17T07:01:44-05:00",
+ "generated": "2026-12-17T11:40:42-05:00",
  "creatures": [
-  {
-   "id": "armchair",
-   "kind": "free",
-   "morphology16": "da34917dadcdf433",
-   "interface16": "2fe348fc8ce23d9b",
-   "mujocoVersion": "4.1.0",
-   "gif": "armchair.webp",
-   "meshGif": null,
-   "runtime": "runtime/armchair.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": null,
-   "brains": [],
-   "contractMajor": 4
-  },
   {
    "id": "audience_spider8",
    "kind": "arachnid",
@@ -80,6 +57,29 @@
    "gif": "grandma.webp",
    "meshGif": "grandma.mesh.webp",
    "runtime": "runtime/grandma.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "kim",
+   "kind": "humanoid",
+   "morphology16": "a597ef6990983236",
+   "interface16": "7aadbff7cb87e427",
+   "mujocoVersion": "4.1.0",
+   "gif": "kim.webp",
+   "meshGif": "kim.mesh.webp",
+   "runtime": "runtime/kim.gen.js",
    "controlDt": 0.02,
    "termination": {
     "fallHeightFrac": 0.55,

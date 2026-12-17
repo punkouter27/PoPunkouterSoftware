@@ -174,32 +174,6 @@
                         </div>
                     </div>
                 }
-
-                <details class="model-preview__xml">
-                    <summary>Developer options (wireframe &amp; MuJoCo XML · @_preview.Geoms.Count shapes)</summary>
-                    <div class="model-preview__toggles">
-                        <span class="tp-quick">
-                            <RadzenCheckBox TValue="bool" Name="pv-spin" Value="@_spin" Change="@OnSpinChangedAsync"
-                                            AriaLabel="Auto-rotate 3D preview" />
-                            <RadzenLabel Component="pv-spin" Text="Spin" />
-                        </span>
-                        <span class="tp-quick">
-                            <RadzenCheckBox TValue="bool" Name="pv-wire" Value="@_wireframe" Change="@OnWireframeChangedAsync"
-                                            AriaLabel="Show wireframe in 3D preview" />
-                            <RadzenLabel Component="pv-wire" Text="Wireframe" />
-                        </span>
-                    </div>
-                    <div class="behaviour-form">
-                        <RadzenTextArea Name="mg-mjcf" @bind-Value="_editableMjcf" Rows="10"
-                                        class="model-import__code" aria-label="Editable MuJoCo MJCF XML" />
-                        <div class="behaviour-actions">
-                            <RadzenButton Text="Update 3D preview" Icon="refresh" ButtonStyle="ButtonStyle.Light"
-                                          Click="RefreshMjcfPreviewAsync" Disabled="@(_busy || _previewBusy)"
-                                          IsBusy="@_previewBusy" aria-label="Compile edited XML and update 3D preview" />
-                        </div>
-                    </div>
-                </details>
-
             </section>
         }
     }

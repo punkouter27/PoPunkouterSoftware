@@ -77,5 +77,97 @@ class DeployGuardTest(unittest.TestCase):
             del os.environ["UNITE_DEPLOY_GUARD"]
 
 
+class BrainsDeployExcludeTest(unittest.TestCase):
+    def test_model_and_brain_deploy_excludes_are_respected_and_optional(self):
+        import argparse
+        import json
+        import shutil
+        import tempfile
+
+        import brains as B
+
+        tmp = Path(tempfile.mkdtemp(prefix="po-brains-excl-"))
+        old_index, old_cache = B.INDEX, B.LOCAL_CACHE
+        try:
+            # 1. model_manifest default vs exclude
+            src = tmp / "src_creature"
+            (src / "meshes").mkdir(parents=True)
+            (src / "contract.json").write_text(
+                json.dumps(
+                    {
+                        "hashes": {
+                            "interface_sha256": "a" * 64,
+                            "morphology_sha256": "b" * 64,
+                            "physics_sha256": "c" * 64,
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (src / "creature.xml").write_text("<mujoco/>", encoding="utf-8")
+            (src / "skin.glb").write_bytes(b"glb")
+            (src / "meshes" / "pelvis.STL").write_bytes(b"stl")
+
+            full = B.model_manifest(src, "demo")
+            self.assertEqual(
+                {f["path"] for f in full["files"]},
+                {"contract.json", "creature.xml", "skin.glb", "meshes/pelvis.STL"},
+            )
+            slim = B.model_manifest(src, "demo", exclude=["skin.glb", "meshes/*.STL"])
+            self.assertEqual({f["path"] for f in slim["files"]}, {"contract.json", "creature.xml"})
+
+            # 2. cmd_fetch respects brain_deploy_exclude in target repo's unite.app.json (and keeps onnx + sidecar)
+            repo = tmp / "AppRepo"
+            brains_out = repo / "unite" / "brains"
+            brains_out.mkdir(parents=True)
+            (repo / "unite.app.json").write_text(
+                json.dumps({"brain_deploy_exclude": ["train_log.csv", "policy.onnx"]}), encoding="utf-8"
+            )
+            onnx_bytes = b"fake-onnx"
+            onnx_sha = B.hashlib.sha256(onnx_bytes).hexdigest()
+            cache = tmp / "cache"
+            prefix_dir = cache / "demo" / onnx_sha
+            prefix_dir.mkdir(parents=True)
+            (prefix_dir / "policy.onnx").write_bytes(onnx_bytes)
+            (prefix_dir / "policy.json").write_text("{}", encoding="utf-8")
+            (prefix_dir / "policy.training.json").write_text("{}", encoding="utf-8")
+            (prefix_dir / "train_log.csv").write_text("iter,loss\n", encoding="utf-8")
+
+            B.INDEX = tmp / "brains.json"
+            B.LOCAL_CACHE = cache
+            B.INDEX.write_text(
+                json.dumps(
+                    {
+                        "brains": [
+                            {
+                                "name": "demo_stand",
+                                "creature": "demo",
+                                "status": "release",
+                                "policy_sha256": onnx_sha,
+                                "blob": f"{B.ACCOUNT}/{B.CONTAINER}/demo/{onnx_sha}/",
+                                "files": ["policy.onnx", "policy.json", "policy.training.json", "train_log.csv"],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rc = B.cmd_fetch(
+                argparse.Namespace(
+                    key="demo_stand",
+                    out=str(brains_out),
+                    with_checkpoint=False,
+                    with_model=False,
+                    no_verify=True,
+                )
+            )
+            self.assertEqual(rc, 0)
+            fetched = {p.name for p in (brains_out / "demo_stand").iterdir()}
+            self.assertEqual(fetched, {"policy.onnx", "policy.json", "policy.training.json"})
+        finally:
+            B.INDEX, B.LOCAL_CACHE = old_index, old_cache
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

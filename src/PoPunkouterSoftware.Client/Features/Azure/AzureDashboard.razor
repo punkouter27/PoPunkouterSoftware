@@ -15,6 +15,7 @@
 
 @* Four panes, one question each: status, actions, spend, uptime. *@
 <main id="main-content" class="app-page azure-ops-page" tabindex="-1">
+<DevErrorBoundary>
 @* Alongside the dashboard, never instead of it: a failed reload keeps the last scan on screen. *@
 @if (!string.IsNullOrWhiteSpace(_loadError))
 {
@@ -58,7 +59,7 @@ else if (_summary is not null)
             </div>
         </div>
         @* A series with fewer than two points draws nothing. role="group" lets the aria-label count. *@
-        <div class="app-kpis azure-command-kpis" role="group" aria-label="Azure status summary">
+        <div class="app-kpis app-kpis--2 azure-command-kpis" role="group" aria-label="Azure status summary">
             <KpiTile Value="@($"{summary.HealthPercent}%")"
                      Label="@(summary.BrokenServices == 0 ? "Service health" : $"Health · {summary.BrokenServices} down")">
                 <Sparkline Points="@summary.HealthHistory" Tone="good" AriaLabel="Service health over the last 30 scans" />
@@ -185,4 +186,5 @@ else if (_summary is not null)
     </div>
     </AppDrawer>
 }
+</DevErrorBoundary>
 </main>

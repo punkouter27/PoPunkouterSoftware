@@ -59,27 +59,23 @@ jobs:
           fi
           files=$(git diff --name-only "$BEFORE" HEAD)
           has() { echo "$files" | grep -Eq "$1" && echo true || echo false; }
+          tools_files=$(echo "$files" | grep -Ev '(\.md$|^unite/(docs|prompts|speed|benchmarks)/|^unite/brains\.json$)' || true)
+          tools_hit=$(echo "$tools_files" | grep -Eq '^(unite/|scripts/global/|scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/)' && echo true || echo false)
           printf 'unite=%s\n' "$(has '^(unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)')" >> "$GITHUB_OUTPUT"
-          printf 'tools=%s\n' "$(has '^(unite/|scripts/global/|scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/)')" >> "$GITHUB_OUTPUT"
+          printf 'tools=%s\n' "$tools_hit" >> "$GITHUB_OUTPUT"
 
       # 3. Optional UNITE JS audit + skill/deploy-guard checks.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         if: steps.changed.outputs.unite == 'true'
         with:
-          path: |
-            ~/.cache/uv
-            scripts/unite-live/node_modules
-          key: unite-${{ runner.os }}-${{ hashFiles('unite/tools/pyproject.toml', 'unite/tools/uv.lock', 'scripts/unite-live/package-lock.json') }}
+          path: ~/.cache/uv
+          key: unite-${{ runner.os }}-${{ hashFiles('unite/tools/pyproject.toml', 'unite/tools/uv.lock') }}
           restore-keys: unite-${{ runner.os }}-
 
       - name: UNITE tool & JS checks
         if: steps.changed.outputs.unite == 'true'
-        env:
-          MUJOCO_GL: osmesa
         run: |
           npm --prefix scripts/unite-live audit --omit=dev --audit-level=high
-          [ -d scripts/unite-live/node_modules ] || npm ci --prefix scripts/unite-live --no-audit --no-fund
-          dpkg -s libosmesa6 >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libosmesa6; }
           command -v uv >/dev/null 2>&1 || pipx install uv
           uv run --project unite/tools python unite/tools/test_task_plugins.py
           uv run --project unite/tools python unite/tools/test_deploy_guard.py
@@ -117,7 +113,12 @@ jobs:
         if: steps.changed.outputs.tools == 'true'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker build -f scripts/unite-tools-service/Dockerfile -t "$TOOLS_IMAGE:$GITHUB_SHA" -t "$TOOLS_IMAGE:latest" .
+          docker buildx create --name po-builder --driver docker-container --use
+          docker buildx build -f scripts/unite-tools-service/Dockerfile \
+            --cache-from "type=registry,ref=$TOOLS_IMAGE:buildcache" \
+            --cache-to "type=registry,ref=$TOOLS_IMAGE:buildcache,mode=max" \
+            -t "$TOOLS_IMAGE:$GITHUB_SHA" -t "$TOOLS_IMAGE:latest" \
+            --load .
           docker run --rm -e UNITE_TOOLS_KEY=ci "$TOOLS_IMAGE:$GITHUB_SHA" python -c "import mujoco, torch, onnxruntime, azure.storage.blob; print('image ok', mujoco.__version__)"
           docker push "$TOOLS_IMAGE:$GITHUB_SHA"
           docker push "$TOOLS_IMAGE:latest"

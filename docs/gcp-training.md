@@ -11,7 +11,7 @@ refuse GPU jobs until it is set to `true`.
 
 There are two launchers over the same catalog (`scripts/gcp/cloud_jobs.json`):
 
-| | Web app — `/global/start` "Train in Google Cloud" | `scripts/gcp/gcp_queue.py` (PC only) |
+| | Web app — `/global/home` & `/global/factory` ("Train in Google Cloud") | `scripts/gcp/gcp_queue.py` (PC only) |
 | --- | --- | --- |
 | Code | `GcpTrainingService` + `TrainingPayloadBuilder` | `gcp_queue.py`, `vm/bootstrap.sh`, `vm/run_job.sh` |
 | Where it runs | Azure or the PC | the PC |
@@ -39,8 +39,10 @@ PC's disk casing when it packs.
 | Job | Device | Trainer | Writes back |
 | --- | --- | --- | --- |
 | `unite_r1_stand_release` | cpu | `PoPunkouterSoftware/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill stand --iters 4900 --num-envs 16 --steps 128 --cpu`, 4 seeds in parallel (release tier) | `unite/cloud_runs` |
-| `unite_r1_walk_backstep_cpu` | cpu | `PoPunkouterSoftware/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill walk --cpu --workers 8 --num-envs 64 --steps 64 --iters 2500 --resume-from … --curriculum full` (fine-tune from the walk brain) | `unite/cloud_runs` |
 | `unite_r1_supine_hold_cpu` | cpu | `PoPunkouterSoftware/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill supine_hold --curriculum full --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu` (posture skill) | `unite/cloud_runs` |
+| `unite_r1_guarded_stand_cpu` | cpu | `PoPunkouterSoftware/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill stand --cpu --workers 8 --num-envs 128 --steps 64 --iters 3000 --curriculum full --resume-from ../guard_seeds/r1_stand_guarded_1/latest.pt` (safety-guarded stand) | `unite/cloud_runs` |
+| `unite_r1_guarded_walk_cpu` | cpu | `PoPunkouterSoftware/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill walk --cpu --workers 8 --num-envs 64 --steps 64 --iters 3000 --curriculum full --resume-from ../guard_seeds/r1_walk_v12_portable/latest.pt` (safety-guarded walk) | `unite/cloud_runs` |
+| `unite_r1_walk_slow_cpu` | cpu | `PoPunkouterSoftware/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill walk_slow --cpu --workers 8 --num-envs 128 --steps 64 --iters 3000 --curriculum full --resume-from ../guard_seeds/r1_walk_guarded_1/latest.pt` (safety-guarded slow walk) | `unite/cloud_runs` |
 
 Every job is a CPU job. The per-app jobs (`boxunreal_stand_cpu`, `slap_queue`) went with the task
 trainers retired on 2026-12-02, and the non-UNITE GPU jobs were pruned in the 2026-12-02 audit.

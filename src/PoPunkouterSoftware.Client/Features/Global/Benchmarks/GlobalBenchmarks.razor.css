@@ -197,3 +197,23 @@
 .bench-grid-wrap {
     overflow-x: auto;
 }
+
+.bench-clear-confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1);
+}
+
+.bench-phone-meta {
+    display: none;
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    white-space: normal;
+}
+
+@media (max-width: 640px) {
+    .bench-phone-meta {
+        display: block;
+    }
+}

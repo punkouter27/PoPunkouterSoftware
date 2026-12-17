@@ -34,7 +34,9 @@
         {
             <ErrorRetryBanner Title="@ErrorTitle" Message="@Error" OnRetry="OnRetry" />
         }
-        @ChildContent
+        <DevErrorBoundary>
+            @ChildContent
+        </DevErrorBoundary>
     </main>
 </CascadingValue>
 

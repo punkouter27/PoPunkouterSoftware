@@ -82,6 +82,7 @@
     width: 100%;
     height: 100%;
     cursor: grab;
+    touch-action: none;
 }
 
 .pg-canvas:active {
@@ -146,7 +147,7 @@
 
 .pg-card__head h2 {
     margin: 0;
-    font-size: var(--po-text-base);
+    font-size: var(--po-text-md);
 }
 
 .pg-roster {
@@ -211,6 +212,7 @@
 
 .pg-brain-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--po-space-2);
@@ -249,6 +251,7 @@
 
 .pg-brain-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
@@ -291,5 +294,21 @@
     .pg-side {
         position: static;
         max-height: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .pg-canvas-wrap {
+        height: 46vh;
+        min-height: 280px;
+    }
+
+    .pg-brain-list {
+        padding-left: var(--po-space-2);
+    }
+
+    .pg-brain-actions {
+        width: 100%;
+        justify-content: flex-end;
     }
 }

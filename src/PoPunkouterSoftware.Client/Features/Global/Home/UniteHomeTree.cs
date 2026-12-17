@@ -4,7 +4,7 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
 
-/// <summary>One parent model row on UNITE Home: only models with at least one complete behavior or in-progress training.</summary>
+/// <summary>One parent model row on UNITE Home: every created model, with its complete behaviors and active training count.</summary>
 public sealed record HomeModelRow(
     UniteInventoryItemDto Model,
     List<UniteInventoryItemDto> CompleteBehaviours,
@@ -17,9 +17,12 @@ public sealed record HomeModelRow(
     public bool HasInProgress => InProgressCount > 0;
 }
 
+/// <summary>Selectable model option for adding a behaviour.</summary>
+public sealed record BehaviourModelOption(string Id, string Name, string? BodyType);
+
 /// <summary>
 /// Pure projection and ordering for UNITE Home's master-detail Radzen grid.
-/// Parent rows include created models that have at least one complete behavior or in-progress training;
+/// Parent rows include all created models (including newly imported/idle models with zero behaviors);
 /// child rows under each model list complete behaviors only (consolidating Complete behaviours and published store brains).
 /// </summary>
 public static partial class UniteHomeTree
@@ -45,9 +48,9 @@ public static partial class UniteHomeTree
         !string.IsNullOrWhiteSpace(item.PublishedSha256) ? item.PublishedSha256 : item.PolicySha256;
 
     /// <summary>
-    /// Builds the Home model rows: every created model that has at least one complete behavior (or published store brain)
-    /// or at least one in-progress training. Under each model, only complete behaviors are listed (deduplicated against
-    /// matching store brains so each skill/brain appears once).
+    /// Builds the Home model rows: every created model (including newly imported/idle models with 0 complete behaviors
+    /// and 0 active runs). Under each model, only complete behaviors are listed (deduplicated against matching store
+    /// brains so each skill/brain appears once).
     /// </summary>
     public static List<HomeModelRow> BuildHomeModels(
         IReadOnlyList<UniteInventoryItemDto> items,
@@ -122,8 +125,7 @@ public static partial class UniteHomeTree
                 }
             }
 
-            if (complete.Count > 0 || inProgressCount > 0)
-                rows.Add(new HomeModelRow(model, complete, inProgressCount));
+            rows.Add(new HomeModelRow(model, complete, inProgressCount));
         }
 
         return rows;

@@ -1,8 +1,8 @@
-<#
+﻿<#
 .SYNOPSIS
     The whole local gate, in the order deploy.yml runs it, plus the E2E tiers it does not: ruff, Python tests,
     the UNITE tool checks (deploy.yml runs them only when UNITE files change), format, Release build (0 warnings),
-    conventions, Unit, Integration, then locally only UNITE E2E (scripts/e2e-unite.ps1), E2E API + E2E UI.
+    conventions, Unit, Integration, then locally only E2E API + E2E UI.
     Stops at the first red step. Nothing here touches the live site.
 
 .EXAMPLE
@@ -38,7 +38,6 @@ try {
         'integration'  = { dotnet test tests/PoPunkouterSoftware.Integration -c Release --no-build }
     }
     if (-not $SkipE2E) {
-        $steps['unite e2e'] = { pwsh -NoProfile -File scripts/e2e-unite.ps1 }
         $steps['e2e'] = { pwsh -NoProfile -File scripts/run-e2eui.ps1 -Tiers E2EAPI,E2EUI }
     }
 

@@ -323,13 +323,9 @@ function removeAgentVisuals(pg, agent) {
     disposeObjectTree(agent.mat);
     agent.mat = null;
   }
-  for (const [name, obj] of agent.propMeshes) {
-    if (name.startsWith("pg_crate_")) {
-      pg.retainedCrates.push(obj);
-    } else {
-      pg.world.remove(obj);
-      disposeObjectTree(obj);
-    }
+  for (const obj of agent.propMeshes.values()) {
+    pg.world.remove(obj);
+    disposeObjectTree(obj);
   }
   agent.propMeshes.clear();
   if (agent.badge) {
@@ -413,7 +409,7 @@ function applyAgentFrame(pg, agent, msg) {
     mesh.matrixWorldNeedsUpdate = true;
   }
   for (const [name, mesh] of agent.propMeshes) {
-    if (!seenProps.has(name) && !name.startsWith("pg_crate_")) {
+    if (!seenProps.has(name)) {
       pg.world.remove(mesh);
       disposeObjectTree(mesh);
       agent.propMeshes.delete(name);
@@ -491,13 +487,14 @@ export function createPlayground(canvas, dotNetRef) {
     agents: new Map(), // agentId -> { workerEntry, objects, skin, propMeshes, badge, rootPos, ... }
     workerPool: [], // [{ worker, agentIds: Set }]
     skinBufferCache: new Map(), // skinUrl -> Promise<ArrayBuffer>
-    retainedCrates: [], // crate meshes kept in scene even if their spawning agent is removed
     followOffset: new THREE.Vector3(), // Follow aims at rootPos + this (scene space); Zoom in sets it to the body's centre
     selectedAgentId: null,
     pendingZoomAgentId: null,
     cameraMode: "overview", // "overview" | "follow" | "free"
     clickMode: "select", // "select" | "shove"
     playing: true,
+    contextLost: false,
+    wasPlayingBeforeLoss: false,
     env: { gravityScale: 1.0, friction: 1.0, windMps: 0.0, noiseScale: 0.0, motorScale: 1.0 },
     loader: new GLTFLoader(),
     raycaster: new THREE.Raycaster(),
@@ -509,8 +506,9 @@ export function createPlayground(canvas, dotNetRef) {
 
   const resize = () => {
     if (pg.disposed) return;
-    const w = Math.max(320, canvas.clientWidth || canvas.parentElement?.clientWidth || 800);
-    const h = Math.max(420, canvas.clientHeight || 560);
+    const w = Math.max(1, Math.round(canvas.clientWidth || canvas.parentElement?.clientWidth || 800));
+    const h = Math.max(1, Math.round(canvas.clientHeight || canvas.parentElement?.clientHeight || 560));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -546,7 +544,7 @@ export function createPlayground(canvas, dotNetRef) {
     pg.selectedAgentId = hitAgentId;
     if (pg.clickMode === "shove") {
       const ag = pg.agents.get(hitAgentId);
-      if (ag) {
+      if (ag && ag.posture !== "gantry" && ag.posture !== "supine") {
         // Push away from camera horizontally in MuJoCo XY plane
         camera.getWorldDirection(tmpV);
         const vx = tmpV.x, vy = -tmpV.z;
@@ -563,15 +561,47 @@ export function createPlayground(canvas, dotNetRef) {
     }
     pushTelemetry(pg, true);
   };
+  const onContextLost = (e) => {
+    e.preventDefault();
+    pg.contextLost = true;
+    pg.wasPlayingBeforeLoss = pg.playing;
+    if (pg.rafId) {
+      cancelAnimationFrame(pg.rafId);
+      pg.rafId = 0;
+    }
+    for (const entry of pg.workerPool) {
+      try { entry.worker.postMessage({ type: "pause" }); } catch { /* ignore */ }
+    }
+    pg.dotNetRef?.invokeMethodAsync("OnWebGlContextLost", "3D WebGL context was lost. Waiting for the browser to restore it…").catch(() => {});
+  };
+  const onContextRestored = () => {
+    if (pg.disposed) return;
+    pg.contextLost = false;
+    resize();
+    if (pg.wasPlayingBeforeLoss && pg.playing) {
+      for (const entry of pg.workerPool) {
+        try { entry.worker.postMessage({ type: "play" }); } catch { /* ignore */ }
+      }
+    }
+    pg.dotNetRef?.invokeMethodAsync("OnWebGlContextRestored").catch(() => {});
+    if (!pg.rafId) pg.rafId = requestAnimationFrame(animate);
+  };
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("webglcontextlost", onContextLost);
+  canvas.addEventListener("webglcontextrestored", onContextRestored);
   pg.cleanupEvents = () => {
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointerup", onPointerUp);
+    canvas.removeEventListener("webglcontextlost", onContextLost);
+    canvas.removeEventListener("webglcontextrestored", onContextRestored);
   };
 
   const animate = (now) => {
-    if (pg.disposed) return;
+    if (pg.disposed || pg.contextLost) {
+      pg.rafId = 0;
+      return;
+    }
     pg.rafId = requestAnimationFrame(animate);
 
     if (shoveArrow.visible && now > pg.shoveHideAt) {
@@ -597,7 +627,7 @@ export function createPlayground(canvas, dotNetRef) {
     controls.update();
     renderer.render(scene, camera);
 
-    if (now - pg.lastTelemetryPush > 350) {
+    if (pg.playing && now - pg.lastTelemetryPush > 350) {
       pushTelemetry(pg, false);
     }
   };
@@ -898,7 +928,19 @@ export function resetAll(instanceId) {
   for (const entry of pg.workerPool) {
     entry.worker.postMessage({ type: "reset" });
   }
+  pushTelemetry(pg, true);
 }
+
+export function resetAgent(instanceId, agentId) {
+  const pg = instances.get(instanceId);
+  if (!pg || !agentId) return;
+  const ag = pg.agents.get(agentId);
+  if (!ag) return;
+  ag.workerEntry.worker.postMessage({ type: "reset", agentId });
+  pushTelemetry(pg, true);
+}
+
+const SLOPED_ZONES = new Set(["bumpy", "ramps", "stairs"]);
 
 export function teleportSelected(instanceId, zoneId) {
   const pg = instances.get(instanceId);
@@ -906,6 +948,7 @@ export function teleportSelected(instanceId, zoneId) {
   const ag = pg.agents.get(pg.selectedAgentId);
   const z = PLAYGROUND_ZONES.find((item) => item.id === zoneId);
   if (!ag || !z) return;
+  if ((ag.posture === "gantry" || ag.posture === "supine") && SLOPED_ZONES.has(zoneId)) return;
   ag.workerEntry.worker.postMessage({ type: "teleport", agentId: ag.agentId, pos: z.spawn, yaw: z.yaw });
   pg.cameraMode = "follow";
   pg.followOffset.set(0, 0, 0);
@@ -913,6 +956,7 @@ export function teleportSelected(instanceId, zoneId) {
   pg.controls.target.copy(tmpPos);
   pg.camera.position.set(tmpPos.x + 4.5, tmpPos.y + 3.6, tmpPos.z + 4.5);
   pg.controls.update();
+  pushTelemetry(pg, true);
 }
 
 export function dropPropOnSelected(instanceId, kind) {
@@ -927,8 +971,14 @@ export function shoveSelected(instanceId) {
   const pg = instances.get(instanceId);
   if (!pg || !pg.selectedAgentId) return;
   const ag = pg.agents.get(pg.selectedAgentId);
-  if (!ag) return;
-  ag.workerEntry.worker.postMessage({ type: "push", agentId: ag.agentId, vx: 1.1, vy: 0.35 });
+  if (!ag || ag.posture === "gantry" || ag.posture === "supine") return;
+  const vx = 1.1, vy = 0.35;
+  ag.workerEntry.worker.postMessage({ type: "push", agentId: ag.agentId, vx, vy });
+  tmpPos.copy(ag.rootPos).applyQuaternion(pg.world.quaternion);
+  pg.shoveArrow.position.copy(tmpPos).add(new THREE.Vector3(0, 0.35, 0));
+  pg.shoveArrow.setDirection(new THREE.Vector3(vx, 0, -vy).normalize());
+  pg.shoveArrow.visible = true;
+  pg.shoveHideAt = performance.now() + 700;
 }
 
 export function disposePlayground(instanceId) {
@@ -941,11 +991,6 @@ export function disposePlayground(instanceId) {
   for (const aid of Array.from(pg.agents.keys())) {
     despawnAgent(instanceId, aid);
   }
-  for (const obj of pg.retainedCrates) {
-    pg.world.remove(obj);
-    disposeObjectTree(obj);
-  }
-  pg.retainedCrates.length = 0;
   for (const entry of pg.workerPool) {
     try { entry.worker.postMessage({ type: "dispose" }); } catch { /* ignore */ }
     try { entry.worker.terminate(); } catch { /* ignore */ }

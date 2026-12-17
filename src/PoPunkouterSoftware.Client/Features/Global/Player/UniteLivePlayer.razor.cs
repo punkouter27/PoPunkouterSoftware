@@ -363,10 +363,10 @@ public partial class UniteLivePlayer
     }
 
     [JSInvokable]
-    public void OnError(string text)
+    public void OnError(string? text)
     {
         if (_disposed) return;
-        _error = text;
+        _error = string.IsNullOrWhiteSpace(text) ? null : text;
         StateHasChanged();
     }
 
