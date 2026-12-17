@@ -252,10 +252,57 @@
   },
   "PoHillKingUnreal": {
     "benchmark": null,
-    "onnx_total_found": 0,
-    "onnx_shipped_count": 0,
-    "onnx_samples": [],
-    "mjcf_count": 1,
+    "onnx_total_found": 2,
+    "onnx_shipped_count": 2,
+    "onnx_samples": [
+      {
+        "rel": "PoHillKingUnreal/unite/brains/r1_stand_v5_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoHillKingUnreal/unite/brains/r1_walk_v12_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      }
+    ],
+    "mjcf_count": 2,
     "mjcf_samples": [
       {
         "rel": "PoHillKingUnreal/Plugins/UnrealRoboticsLab/Content/TestData/issue72_includes/parent.xml",
@@ -264,6 +311,15 @@
         "free_joints": 1,
         "actuated_joints": 0,
         "actuators": 0,
+        "timestep": null
+      },
+      {
+        "rel": "PoHillKingUnreal/unite/models/unitree_r1_a5/creature.xml",
+        "bodies": 27,
+        "joints_total": 28,
+        "free_joints": 1,
+        "actuated_joints": 27,
+        "actuators": 26,
         "timestep": null
       }
     ],

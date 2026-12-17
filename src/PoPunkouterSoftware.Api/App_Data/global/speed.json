@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T07:07:07-05:00",
+ "generated": "2026-12-17T07:05:43-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -53,14 +53,14 @@
    "gpu": null,
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
-   "runs": 15,
-   "envSteps": 175667200,
-   "hours": 13.28,
-   "medianStepsPerS": 3587.8,
+   "runs": 16,
+   "envSteps": 224819200,
+   "hours": 17.79,
+   "medianStepsPerS": 3582.9,
    "bestStepsPerS": 6505.0,
-   "hoursPer10M": 0.77,
+   "hoursPer10M": 0.78,
    "usdPer10M": 0.062,
-   "lastUsed": "2026-12-16T05:04:31+00:00",
+   "lastUsed": "2026-12-17T04:13:33+00:00",
    "derivedRuns": 0
   },
   {
@@ -1118,26 +1118,12 @@
    "creature": "grandma",
    "skill": "stand",
    "numEnvs": 128,
-   "envSteps": 16384000,
-   "wallS": 3804.3,
-   "stepsPerS": 4306.7,
-   "started": "2026-12-15T19:31:48+00:00",
+   "envSteps": 24576000,
+   "wallS": 5672.8,
+   "stepsPerS": 4332.2,
+   "started": "2026-12-17T00:45:11+00:00",
    "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_stand_20261215_143018/docs/unite/cloud_runs/factory_grandma_stand_20261215_143018/grandma_stand/speed.json"
-  },
-  {
-   "runId": "kim_stand",
-   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
-   "backend": "cpu",
-   "creature": "kim",
-   "skill": "stand",
-   "numEnvs": 128,
-   "envSteps": 12288000,
-   "wallS": 2857.0,
-   "stepsPerS": 4301.0,
-   "started": "2026-12-16T04:16:54+00:00",
-   "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/factory_kim_stand_20261215_231526/docs/unite/cloud_runs/factory_kim_stand_20261215_231526/kim_stand/speed.json"
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_stand_20261216_194402/unite/cloud_runs/factory_grandma_stand_20261216_194402/grandma_stand/speed.json"
   },
   {
    "runId": "pbu-261128-191436",
@@ -1180,6 +1166,20 @@
    "started": null,
    "derived": true,
    "source": "gs://po-rl-training-7106-jobs/jobs/pbu-261128-225933/run/train_log.csv"
+  },
+  {
+   "runId": "kim_stand",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "kim",
+   "skill": "stand",
+   "numEnvs": 128,
+   "envSteps": 24576000,
+   "wallS": 6183.3,
+   "stepsPerS": 3974.6,
+   "started": "2026-12-17T02:30:30+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_kim_stand_20261216_212920/unite/cloud_runs/factory_kim_stand_20261216_212920/kim_stand/speed.json"
   },
   {
    "runId": "unitree_r1_a5_walk_slow",
@@ -1258,12 +1258,12 @@
    "creature": "unitree_r1_a5",
    "skill": "footwork",
    "numEnvs": 128,
-   "envSteps": 16384000,
-   "wallS": 4588.4,
-   "stepsPerS": 3570.7,
-   "started": "2026-12-16T02:47:34+00:00",
+   "envSteps": 24576000,
+   "wallS": 6868.4,
+   "stepsPerS": 3578.1,
+   "started": "2026-12-16T15:30:45+00:00",
    "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/factory_unitree_r1_a5_footwork_20261215_214525/docs/unite/cloud_runs/factory_unitree_r1_a5_footwork_20261215_214525/unitree_r1_a5_footwork/speed.json"
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_unitree_r1_a5_footwork_20261216_102926/unite/cloud_runs/factory_unitree_r1_a5_footwork_20261216_102926/unitree_r1_a5_footwork/speed.json"
   },
   {
    "runId": "pbu-261128-184550",
@@ -1544,6 +1544,20 @@
    "started": "2026-12-14T21:50:24+00:00",
    "derived": false,
    "source": "gs://po-rl-training-7106-jobs/jobs/unite_r1_guarded_stand_walk_cpu_20261214_164951/docs/unite/cloud_runs/unite_r1_guarded_stand_walk_cpu_20261214_164951/r1_stand_guarded/speed.json"
+  },
+  {
+   "runId": "unitree_r1_a5_dribble",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "unitree_r1_a5",
+   "skill": "dribble",
+   "numEnvs": 128,
+   "envSteps": 20480000,
+   "wallS": 8742.0,
+   "stepsPerS": 2342.7,
+   "started": "2026-12-16T19:46:39+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_unitree_r1_a5_dribble_20261216_144442/unite/cloud_runs/factory_unitree_r1_a5_dribble_20261216_144442/unitree_r1_a5_dribble/speed.json"
   },
   {
    "runId": "r1_supine_leg_cycle_v1",
