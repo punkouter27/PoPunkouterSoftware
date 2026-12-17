@@ -126,13 +126,6 @@
     gap: var(--po-space-2);
 }
 
-.unite-model-apps {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-}
-
 .unite-model-children {
     padding: var(--po-space-2) var(--po-space-3);
     background: var(--po-surface-2);

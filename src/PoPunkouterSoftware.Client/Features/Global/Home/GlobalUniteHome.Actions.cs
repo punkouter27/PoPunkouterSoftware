@@ -120,7 +120,7 @@ public partial class GlobalUniteHome
 
     private void OnPackReposChanged(object? value)
     {
-        var allowed = UnrealExportRepos.ToHashSet(StringComparer.Ordinal);
+        var allowed = ExportTargetRepos.ToHashSet(StringComparer.Ordinal);
         _packSelectedRepos = value is IEnumerable<string> list
             ? [.. list.Where(r => allowed.Contains(r)).Distinct(StringComparer.Ordinal)]
             : [];
@@ -132,7 +132,7 @@ public partial class GlobalUniteHome
     private async Task CopyPackAsync(string modelId)
     {
         var brains = PackBrains(modelId);
-        var allowed = UnrealExportRepos.ToHashSet(StringComparer.Ordinal);
+        var allowed = ExportTargetRepos.ToHashSet(StringComparer.Ordinal);
         var repos = _packSelectedRepos.Where(r => allowed.Contains(r)).ToList();
         if (brains.Count == 0 || repos.Count == 0)
             return;

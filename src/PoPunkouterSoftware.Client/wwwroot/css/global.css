@@ -133,6 +133,18 @@
     min-width: 12em;
 }
 
+/* Radzen multiselect popup (portaled to body): keep the Select All header distinct and give
+   enough height for the 7 UNITE target repos without clipping the first option. */
+.rz-multiselect-panel .rz-multiselect-header {
+    border-bottom: 1px solid var(--po-border);
+    background-color: var(--po-surface);
+    gap: var(--po-space-2);
+}
+
+.rz-multiselect-panel .rz-multiselect-items-wrapper {
+    max-height: 280px !important;
+}
+
 .rz-numeric.global-num {
     flex: 0 0 auto;
     width: 7.5em;

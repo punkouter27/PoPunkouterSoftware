@@ -11,7 +11,6 @@ public partial class GlobalUniteHome
 {
     private enum DrawerMode { None, AddModel, AddBehaviour }
 
-    private const int AppsShown = 3;
     private const int StatusSeconds = 8;
     private const int LoadTotalSteps = 5;
 
@@ -83,7 +82,7 @@ public partial class GlobalUniteHome
 
     private bool CanImport => _host is { CanImportModels: true };
     private bool CanExport => _host is { CanExportToRepos: true };
-    private List<string> UnrealExportRepos => [.. _exportRepos.Where(r => r.EndsWith("Unreal", StringComparison.Ordinal))];
+    private List<string> ExportTargetRepos => [.. _exportRepos];
 
     private string? StatusMessage
     {
