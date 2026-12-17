@@ -1,0 +1,98 @@
+{
+  "_readme": "What this app needs from UNITE. DRAFT written from PoPunkouterSoftware's app scan (unite/apps/app_scan.json); correct it, fill stand_in (what the game uses today: an animation, ragdoll, nothing), then set confirmed to true. Not read by the factory yet: once confirmed and copied into the app repo, the scan will be checked against it.",
+  "app": "PoSlapUnreal",
+  "confirmed": false,
+  "drafted_from_scan": "2026-12-16T02:53:58.5829899+00:00",
+  "summary": "PoSlap Unreal is a competitive Power Slap simulation in Unreal where MuJoCo-driven humanoid athletes face off in autonomous matches, with the player influencing strike power/accuracy and defender brace timing. Players watch or present slap bouts between characters like Grandpa and Kim in an arena with commentary, cameras, and tournament-style presentation.",
+  "characters": [
+    "the slap athlete / striker",
+    "the slap athlete / defender",
+    "the guard/idle athlete role",
+    "opponent athlete",
+    "spectators / crowd"
+  ],
+  "moves": [
+    {
+      "skill": "stand",
+      "title": "stand balanced in the arena",
+      "importance": 10,
+      "known": true,
+      "evidence": "README.md: 'MuJoCo moves the athletes'; docs/BRAIN_IO.md observation includes pelvis height, gravity direction, and foot contacts; role 0 target is own foot-box centre, implying upright stance control.",
+      "stand_in": null
+    },
+    {
+      "skill": "throw_slap",
+      "title": "deliver a palm slap strike",
+      "importance": 10,
+      "known": false,
+      "evidence": "README.md: 'Power Slap biomechanics simulation'; 'Striker (+1)' role; Grandpa has '12.8 m/s palm strikes' and Kim '11.6 m/s'; docs/BRAIN_IO.md includes 'strike command' and opponent last strike stats.",
+      "stand_in": null
+    },
+    {
+      "skill": "brace_defence",
+      "title": "brace to receive a slap",
+      "importance": 10,
+      "known": false,
+      "evidence": "docs/BRAIN_IO.md: Defender role (-1) and input 141 is 'defence command: player brace timing (+1 brace now)'.",
+      "stand_in": null
+    },
+    {
+      "skill": "arm_reach",
+      "title": "reach the striking arm toward target",
+      "importance": 9,
+      "known": true,
+      "evidence": "docs/BRAIN_IO.md: target is opponent 'head geom centre'; observations include own palm position (130–132) and palm facing (133–135), which directly support guided hand placement.",
+      "stand_in": null
+    },
+    {
+      "skill": "hold_centre",
+      "title": "hold position on the spot",
+      "importance": 8,
+      "known": true,
+      "evidence": "docs/BRAIN_IO.md: role 0 uses 'own foot-box centre − pelvis' as the target, and the unified policy has a Guard (0) role.",
+      "stand_in": null
+    },
+    {
+      "skill": "footwork",
+      "title": "step and reposition while slapping",
+      "importance": 8,
+      "known": true,
+      "evidence": "docs/reward_config.md penalizes 'foot_slip' in both envs and docs/BRAIN_IO.md defines heel/toe world contacts, showing deliberate foot placement matters during slap bouts.",
+      "stand_in": null
+    },
+    {
+      "skill": "waist_twist",
+      "title": "wind up the trunk for power",
+      "importance": 7,
+      "known": true,
+      "evidence": "README.md: Grandpa uses a 'deep 34° trunk wind-up' and Kim a 'snappy whip' with crouch, indicating torso rotation/lean is part of the motion.",
+      "stand_in": null
+    },
+    {
+      "skill": "get_up",
+      "title": "get back up after a fall",
+      "importance": 10,
+      "known": false,
+      "evidence": "Owner rule 2026-12-15: every creature must get back up after a fall.",
+      "stand_in": null
+    }
+  ],
+  "creatures": [
+    {
+      "title": "crowd worm",
+      "why": "README.md calls this an 'RL Spectator Arena', and small trained creatures are suitable as autonomous sideline spectators in the arena crowd."
+    },
+    {
+      "title": "crowd spider",
+      "why": "Could populate arena corners, railings, or background scenery as small autonomous ambience creatures around the slap platform."
+    },
+    {
+      "title": "jointed lamp",
+      "why": "Could appear as animated backstage or broadcast-set dressing in the showcase and commentary presentation areas."
+    },
+    {
+      "title": "jointed cabinet",
+      "why": "Could be a moving prop in arena backrooms, tunnels, or set decoration for the broadcast environment."
+    }
+  ]
+}

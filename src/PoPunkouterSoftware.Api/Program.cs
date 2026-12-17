@@ -34,7 +34,22 @@ try
         o.ForwardLimit = 1;
     });
 
-    // ─── Azure Key Vault — default to shared PoShared vault unless overridden ───
+    // ─── Azure credential & Key Vault — default to shared PoShared vault unless overridden ───
+    // In Development, go straight to Environment / Azure CLI (`az login` per scripts/run-dev.ps1)
+    // instead of waiting 60-120s for ManagedIdentity / VisualStudio / broker probes that never apply on a dev PC.
+    TokenCredential azureCredential = new DefaultAzureCredential(builder.Environment.IsDevelopment()
+        ? new DefaultAzureCredentialOptions
+        {
+            ExcludeManagedIdentityCredential = true,
+            ExcludeWorkloadIdentityCredential = true,
+            ExcludeVisualStudioCredential = true,
+            ExcludeVisualStudioCodeCredential = true,
+            ExcludeAzurePowerShellCredential = true,
+            ExcludeAzureDeveloperCliCredential = true,
+            ExcludeInteractiveBrowserCredential = true,
+        }
+        : new DefaultAzureCredentialOptions());
+
     // Skipped under the "Testing" environment so integration/E2E runs are hermetic
     // and never bind to (or leak secrets from) the real shared vault.
     var kvUriStr = PoPlatform.ResolveKeyVaultUri(builder.Configuration);
@@ -44,7 +59,7 @@ try
         {
             builder.Configuration.AddAzureKeyVault(
                 new Uri(kvUriStr),
-                new DefaultAzureCredential(),
+                azureCredential,
                 new AppKeyVaultSecretManager());
         }
         catch (Exception ex)
@@ -99,7 +114,7 @@ try
     // Shared credential and ArmClient registered as Singletons so every service
     // and endpoint reuses the same credential chain walk instead of re-initialising
     // DefaultAzureCredential on every scan or control action.
-    builder.Services.AddSingleton<TokenCredential>(_ => new DefaultAzureCredential());
+    builder.Services.AddSingleton(azureCredential);
     builder.Services.AddSingleton<ArmClient>(sp =>
         new ArmClient(sp.GetRequiredService<TokenCredential>()));
 
@@ -126,10 +141,15 @@ try
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteEventLog>();
     builder.Services.AddSingleton<UniteHistoryService>();
     builder.Services.AddSingleton<LocalTrainingService>();
+    // A behaviour change starts a factory check on the PC, so Next in line shows it at once (owner, 2026-12-16).
+    builder.Services.AddSingleton<FactoryCheckRunner>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteRunArchive>();
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteFactoryCloudStore>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
+    builder.Services.AddSingleton<BenchmarkService>();
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
+    builder.Services.AddSingleton<AppRepoScanner>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<ModelPrimitiveGenerator>();
@@ -351,6 +371,7 @@ try
     app.MapGlobalBehaviourEndpoints();
     app.MapGlobalHistoryEndpoints();
     app.MapGlobalFactoryEndpoints();
+    app.MapGlobalBenchmarkEndpoints();
     app.MapModelImportEndpoints();
     app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();
@@ -361,12 +382,29 @@ try
             Results.Redirect($"/global/home{ctx.Request.QueryString}", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
+    app.MapGet("/global/brains", () =>
+        Results.Redirect("/global/home", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/contract", () =>
+        Results.Redirect("/global/home", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
     app.MapGet("/global/unite/gallery", () =>
-        Results.Redirect("/global/brains", permanent: false))
+        Results.Redirect("/global/home", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/rl", (string? view) =>
-        Results.Redirect(view is "history" or "progress" ? "/global/history" : "/global/brains?view=repos", permanent: false))
+        Results.Redirect(view is "history" or "progress" ? "/global/factory" : "/global/home", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/history", () =>
+        Results.Redirect("/global/factory", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    // Fleet health is a section of the home page (owner, 2026-12-16); ?filter= carries over as ?fleet=.
+    app.MapGet("/global/fleet", (string? filter) =>
+        Results.Redirect(PoPunkouterSoftware.Client.FleetHealthSection.FilterHref(string.IsNullOrWhiteSpace(filter) ? "all" : filter), permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
 

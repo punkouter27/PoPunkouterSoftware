@@ -25,13 +25,13 @@ public static class BehaviourTrainingPlan
 
     public const string GpuIndex = "--extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match";
 
-    public const string TrainerDir = "docs/unite/tools";
+    public const string TrainerDir = "unite/tools";
 
     /// <summary>Cloud runs write here (synced to the bucket); git-ignored.</summary>
-    public const string CloudRunsDir = "docs/unite/cloud_runs";
+    public const string CloudRunsDir = "unite/cloud_runs";
 
     /// <summary>Laptop runs write here; git-ignored, since brains never enter this public repo.</summary>
-    public const string LaptopRunsDir = "docs/unite/behaviour_runs";
+    public const string LaptopRunsDir = "unite/behaviour_runs";
 
     public const double MinHours = 0.25;
     public const double MaxHours = 12;
@@ -235,11 +235,11 @@ public static class BehaviourTrainingPlan
         var device = gpu ? "gpu" : "cpu";
         var resume = improveCheckpointPath is null
             ? ""
-            : $" --resume-from {Quote(improveCheckpointPath.Replace("../behaviour_runs/", "docs/unite/behaviour_runs/", StringComparison.Ordinal))}";
+            : $" --resume-from {Quote(improveCheckpointPath.Replace("../behaviour_runs/", "unite/behaviour_runs/", StringComparison.Ordinal))}";
         var curr = fullCurriculum || improveCheckpointPath is not null ? " --curriculum full" : "";
         var spec = skillSpecPath is null
             ? ""
-            : $" --skill-spec {Quote(skillSpecPath.Replace("../behaviour_runs/", "docs/unite/behaviour_runs/", StringComparison.Ordinal))}";
+            : $" --skill-spec {Quote(skillSpecPath.Replace("../behaviour_runs/", "unite/behaviour_runs/", StringComparison.Ordinal))}";
         var pyExe = string.IsNullOrWhiteSpace(localPython) ? "python" : $"& {Quote(localPython)}";
         return $"{pyExe} -u scripts/global/unite_pipeline.py run --creature {b.Creature} --skill {b.Skill} " +
                $"--run {Quote(runId)} --device {device} --cool-temp 80 --no-publish --no-accept{resume}{curr}{spec}";
@@ -300,7 +300,7 @@ public static class BehaviourTrainingPlan
         if (b.Status == BehaviourStatuses.Complete)
             return $"{b.Title} is Complete (v{b.LatestVersion}). Improve it to train a new version.";
         if (BehaviourSkills.NeedsCode(b.Skill, dynamicSkills))
-            return $"{b.Title} needs code first: no trainer reward exists for '{b.Skill}' yet. Generate its reward with AI on Step 2 (or add its plug-in per docs/unite/skills/README.md).";
+            return $"{b.Title} needs code first: no trainer reward exists for '{b.Skill}' yet. Generate its reward with AI on Step 2 (or add its plug-in per unite/skills/README.md).";
         if (!BehaviourSkills.Fits(b.Skill, bodyType, dynamicSkills))
             return $"{b.Title} trains '{b.Skill}' ({BehaviourSkills.Label(b.Skill, dynamicSkills)}), which is not a skill for a {bodyType}.";
         if (!TrainingTargets.IsKnown(request.Target))

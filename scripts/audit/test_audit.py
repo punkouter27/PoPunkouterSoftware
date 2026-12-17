@@ -22,9 +22,9 @@ REPO = prune_audit.REPO
 class PruneAndAllowlistTest(unittest.TestCase):
     def test_allowlist_protects_creatures_tools_and_security_pins(self):
         al = prune_audit.load_allowlist()
-        self.assertTrue(prune_audit.is_allowlisted("docs/unite/creatures/unitree_r1_a5/contract.json", al))
-        self.assertTrue(prune_audit.is_allowlisted("docs/unite/tools/unite_train.py", al))
-        self.assertFalse(prune_audit.is_allowlisted("docs/unite/behaviour_runs/old_smoke_run", al))
+        self.assertTrue(prune_audit.is_allowlisted("unite/creatures/unitree_r1_a5/contract.json", al))
+        self.assertTrue(prune_audit.is_allowlisted("unite/tools/unite_train.py", al))
+        self.assertFalse(prune_audit.is_allowlisted("unite/behaviour_runs/old_smoke_run", al))
         self.assertIn("Microsoft.OpenApi", al["protectedNuGetTransitivePins"])
         self.assertIn("Microsoft.AspNetCore.SignalR.Common", al["protectedNuGetTransitivePins"])
 
@@ -49,9 +49,9 @@ class PruneAndAllowlistTest(unittest.TestCase):
     def test_behaviour_runs_keep_published_newest_per_skill_and_recent(self):
         tmp = pathlib.Path(tempfile.mkdtemp(prefix="po-audit-test-"))
         try:
-            runs = tmp / "docs" / "unite" / "behaviour_runs"
-            (tmp / "docs" / "unite" / "brains.json").parent.mkdir(parents=True, exist_ok=True)
-            (tmp / "docs" / "unite" / "brains.json").write_text('{"brains": [{"name": "r1_walk_v12_portable"}]}')
+            runs = tmp / "unite" / "behaviour_runs"
+            (tmp / "unite" / "brains.json").parent.mkdir(parents=True, exist_ok=True)
+            (tmp / "unite" / "brains.json").write_text('{"brains": [{"name": "r1_walk_v12_portable"}]}')
             old = time.time() - 30 * 86400
             names = ["r1_walk_v3", "r1_walk_v12", "r1_cheer_q1206", "r1_cheer_q1206b", "r1_walk_long_q1206c"]
             for i, name in enumerate(names):
@@ -108,8 +108,8 @@ class SecurityAndFootprintGuardrailsTest(unittest.TestCase):
         cfg = json.loads((REPO / "scripts/gcp/cloud_jobs.json").read_text(encoding="utf-8"))
         excludes = set(cfg["common_excludes"])
         required_excludes = (
-            "docs/unite/reports",
-            "docs/unite/behaviour_runs",
+            "unite/reports",
+            "unite/behaviour_runs",
             "scripts/global/.local",
             ".quarantine",
         )

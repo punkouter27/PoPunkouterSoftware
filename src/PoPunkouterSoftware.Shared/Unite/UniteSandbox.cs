@@ -3,7 +3,7 @@ namespace PoPunkouterSoftware.Shared;
 /// <summary>
 /// Hermetic local sandbox settings for fast end-to-end verification (<c>UNITE_SANDBOX=1</c>, Development only).
 /// When enabled, UNITE stores behaviour state in a temp directory instead of cloud Azure Table Storage, keeps
-/// published brains in a local-only cache/index instead of touching <c>docs/unite/brains.json</c> or Azure
+/// published brains in a local-only cache/index instead of touching <c>unite/brains.json</c> or Azure
 /// <c>stpobrains</c>, and runs a fast smoke training schedule so Steps 1–6 complete in under 2 minutes with
 /// zero cloud side effects.
 /// </summary>

@@ -1,0 +1,231 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Client;
+
+/// <summary>One parent model row on UNITE Home: only models with at least one complete behavior or in-progress training.</summary>
+public sealed record HomeModelRow(
+    UniteInventoryItemDto Model,
+    List<UniteInventoryItemDto> CompleteBehaviours,
+    int InProgressCount)
+{
+    public string Id => Model.Id;
+    public string Name => Model.Name;
+    public int CompleteCount => CompleteBehaviours.Count;
+    public bool HasComplete => CompleteBehaviours.Count > 0;
+    public bool HasInProgress => InProgressCount > 0;
+}
+
+/// <summary>
+/// Pure projection and ordering for UNITE Home's master-detail Radzen grid.
+/// Parent rows include created models that have at least one complete behavior or in-progress training;
+/// child rows under each model list complete behaviors only (consolidating Complete behaviours and published store brains).
+/// </summary>
+public static partial class UniteHomeTree
+{
+    public static bool IsCompleteBehaviour(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && (UniteStages.HasPublished(item)
+            || string.Equals(item.Status, "Complete", StringComparison.OrdinalIgnoreCase));
+
+    public static bool IsPublishedStoreBrain(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Brain
+        && item.InStore
+        && !item.Status.StartsWith("Legacy", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsInProgressItem(UniteInventoryItemDto item) =>
+        (item.Category == UniteInventoryCategories.Training && UniteStages.IsTraining(item))
+        || (item.Category == UniteInventoryCategories.Behaviour
+            && (UniteStages.IsTraining(item)
+                || string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Policy hash to play for a complete behavior or brain (prefers its published brain hash).</summary>
+    public static string PlayablePolicySha256(UniteInventoryItemDto item) =>
+        !string.IsNullOrWhiteSpace(item.PublishedSha256) ? item.PublishedSha256 : item.PolicySha256;
+
+    /// <summary>
+    /// Builds the Home model rows: every created model that has at least one complete behavior (or published store brain)
+    /// or at least one in-progress training. Under each model, only complete behaviors are listed (deduplicated against
+    /// matching store brains so each skill/brain appears once).
+    /// </summary>
+    public static List<HomeModelRow> BuildHomeModels(
+        IReadOnlyList<UniteInventoryItemDto> items,
+        IReadOnlyList<FactoryTrainingDto>? factoryTraining = null)
+    {
+        var models = items
+            .Where(IsModel)
+            .ToList();
+        var nonModels = items
+            .Where(i => !IsModel(i))
+            .ToList();
+
+        var rows = new List<HomeModelRow>(models.Count);
+        foreach (var model in models)
+        {
+            var own = nonModels
+                .Where(i => string.Equals(i.ModelId, model.Id, StringComparison.Ordinal))
+                .ToList();
+
+            var complete = new List<UniteInventoryItemDto>();
+            var coveredBrainNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var coveredShas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var beh in own.Where(IsCompleteBehaviour).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                complete.Add(beh);
+                if (!string.IsNullOrWhiteSpace(beh.PublishedBrain))
+                    coveredBrainNames.Add(beh.PublishedBrain);
+                if (!string.IsNullOrWhiteSpace(beh.PublishedSha256))
+                    coveredShas.Add(beh.PublishedSha256);
+                if (!string.IsNullOrWhiteSpace(beh.PolicySha256))
+                    coveredShas.Add(beh.PolicySha256);
+            }
+
+            foreach (var brain in own.Where(IsPublishedStoreBrain).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var dupByName = !string.IsNullOrWhiteSpace(brain.Name) && coveredBrainNames.Contains(brain.Name);
+                var dupBySha = !string.IsNullOrWhiteSpace(brain.PolicySha256) && coveredShas.Contains(brain.PolicySha256);
+                if (dupByName || dupBySha)
+                    continue;
+                complete.Add(brain);
+                if (!string.IsNullOrWhiteSpace(brain.Name))
+                    coveredBrainNames.Add(brain.Name);
+                if (!string.IsNullOrWhiteSpace(brain.PolicySha256))
+                    coveredShas.Add(brain.PolicySha256);
+            }
+
+            complete.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+
+            var activeTrainingBehaviourIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var inProgressCount = 0;
+
+            foreach (var run in own.Where(i => i.Category == UniteInventoryCategories.Training && UniteStages.IsTraining(i)))
+            {
+                inProgressCount++;
+                if (!string.IsNullOrWhiteSpace(run.BehaviourId))
+                    activeTrainingBehaviourIds.Add(run.BehaviourId);
+            }
+
+            foreach (var beh in own.Where(i => i.Category == UniteInventoryCategories.Behaviour && IsInProgressItem(i)))
+            {
+                if (string.IsNullOrWhiteSpace(beh.BehaviourId) || activeTrainingBehaviourIds.Add(beh.BehaviourId))
+                    inProgressCount++;
+            }
+
+            if (factoryTraining is { Count: > 0 })
+            {
+                foreach (var ft in factoryTraining.Where(t => string.Equals(t.Creature, model.Id, StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (string.IsNullOrWhiteSpace(ft.Behaviour) || activeTrainingBehaviourIds.Add(ft.Behaviour))
+                        inProgressCount++;
+                }
+            }
+
+            if (complete.Count > 0 || inProgressCount > 0)
+                rows.Add(new HomeModelRow(model, complete, inProgressCount));
+        }
+
+        return rows;
+    }
+
+    public static bool ForcesRunsOpen(string filter, string? search) =>
+        string.Equals(filter, UniteInventoryCategories.Training, StringComparison.Ordinal)
+        || !string.IsNullOrWhiteSpace(search);
+
+    public static bool IsActiveRun(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Training
+        && item.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase);
+
+    public static List<UniteInventoryItemDto> OrderChildren(
+        IReadOnlyList<UniteInventoryItemDto> items,
+        string filter,
+        string? search,
+        IReadOnlySet<string> expandedBehaviours,
+        string? pinnedRunId = null)
+    {
+        var ordered = new List<UniteInventoryItemDto>(items.Count);
+        var behaviours = items.Where(i => i.Category == UniteInventoryCategories.Behaviour)
+            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var runsByBehaviour = items.Where(i => i.Category == UniteInventoryCategories.Training && !string.IsNullOrWhiteSpace(i.BehaviourId))
+            .GroupBy(i => i.BehaviourId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.UpdatedAt).ToList(), StringComparer.Ordinal);
+        var placedRuns = new HashSet<string>(StringComparer.Ordinal);
+        var showRuns = ForcesRunsOpen(filter, search);
+
+        foreach (var b in behaviours)
+        {
+            ordered.Add(b);
+            if (runsByBehaviour.TryGetValue(b.BehaviourId, out var runs))
+            {
+                var showAll = showRuns || expandedBehaviours.Contains(b.BehaviourId);
+                foreach (var r in runs)
+                {
+                    placedRuns.Add(r.Id);
+                    if (showAll || string.Equals(r.Id, pinnedRunId, StringComparison.Ordinal))
+                        ordered.Add(r);
+                }
+            }
+        }
+
+        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Training && !placedRuns.Contains(i.Id))
+            .OrderByDescending(i => i.UpdatedAt));
+        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Brain)
+            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase));
+        ordered.AddRange(items.Where(i => i.Category is not (UniteInventoryCategories.Behaviour or UniteInventoryCategories.Training or UniteInventoryCategories.Brain)));
+        return ordered;
+    }
+
+    public static string DisplayName(UniteInventoryItemDto item, bool isNestedRun, TimeZoneInfo? timeZone = null)
+    {
+        if (!isNestedRun)
+            return item.Name;
+
+        var stamp = FormatRunTimestamp(item, timeZone);
+        if (stamp is null)
+            return item.Id.Length > 0 ? item.Id : item.Name;
+
+        return string.IsNullOrWhiteSpace(item.Where)
+            ? stamp
+            : $"{stamp} · {item.Where}";
+    }
+
+    /// <summary>The items that belong to no model in the inventory: deployed brains whose model is gone, orphan runs, AI skills.</summary>
+    public static List<UniteInventoryItemDto> Unlinked(IReadOnlyCollection<UniteInventoryItemDto> items)
+    {
+        var models = items.Where(IsModel).Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. items.Where(i => !IsModel(i) && (string.IsNullOrWhiteSpace(i.ModelId) || !models.Contains(i.ModelId)))];
+    }
+
+    private static bool IsModel(UniteInventoryItemDto item) =>
+        item.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject;
+
+    public static string ItemLine(UniteInventoryItemDto item, bool isNestedRun)
+    {
+        var where = item.DeployedTo.Count > 0
+            ? $"in {string.Join(", ", item.DeployedTo)}"
+            : isNestedRun ? "" : item.Where;
+        return string.Join(" · ", new[] { item.Details, where }.Where(p => !string.IsNullOrWhiteSpace(p)));
+    }
+
+    private static string? FormatRunTimestamp(UniteInventoryItemDto item, TimeZoneInfo? timeZone)
+    {
+        if (item.UpdatedAt is { } when)
+        {
+            var local = TimeZoneInfo.ConvertTime(when, timeZone ?? TimeZoneInfo.Local);
+            return local.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        var match = RunIdTimestampRegex().Match(item.Id);
+        if (match.Success && DateTime.TryParseExact(
+                match.Groups[1].Value, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
+            return parsed.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(@"_(\d{8}_\d{6})$")]
+    private static partial Regex RunIdTimestampRegex();
+}

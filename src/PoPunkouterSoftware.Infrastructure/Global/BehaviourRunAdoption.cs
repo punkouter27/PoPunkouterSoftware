@@ -258,7 +258,7 @@ public static class BehaviourRunAdoption
     private static readonly string[] RunFiles = ["/train_log.csv", "/checkpoint.pt", "/policy.json", "/policy.training.json", "/stopped.json"];
 
     /// <summary>
-    /// The run folder a one-level bucket listing of <paramref name="root"/> (<c>jobs/&lt;run&gt;/docs/unite/cloud_runs/&lt;run&gt;</c>)
+    /// The run folder a one-level bucket listing of <paramref name="root"/> (<c>jobs/&lt;run&gt;/unite/cloud_runs/&lt;run&gt;</c>)
     /// shows: root itself when the trainer's files are there (the site's own jobs), else its first sub-folder (catalog
     /// jobs write one, with their log beside it); null when nothing is there yet.
     /// </summary>

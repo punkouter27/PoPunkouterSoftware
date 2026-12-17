@@ -21,13 +21,18 @@ public sealed class FactoryStatusDto
     public List<FactoryResultDto> Results { get; set; } = [];
     public List<FactoryEventDto> Recent { get; set; } = [];
     public List<FactoryProposalDto> Proposals { get; set; } = [];
-    public List<FactoryModelDto> Models { get; set; } = [];
 
     /// <summary>Things the factory needs a human to supply.</summary>
     public List<FactoryRequestDto> Requests { get; set; } = [];
 
     /// <summary>The owner's saved order, or null when none is saved.</summary>
     public FactoryPrioritiesDto? Priorities { get; set; }
+
+    /// <summary>Live compute backends ordered fastest-first (Laptop NVIDIA GPU, Colab GPU, GCP GPU, GCP CPU, Laptop CPU).</summary>
+    public List<ComputeBackendStatusDto> ComputeBackends { get; set; } = [];
+
+    /// <summary>Live Google Colab Pro+/Ultra compute-unit balance and burn rate (when running locally with google-colab-cli).</summary>
+    public ColabUsageDto? ColabUsage { get; set; }
 }
 
 /// <summary>Something only the owner can provide. <see cref="Kind"/> is asset | decision | hardware | access; <see cref="Status"/> is open | done | dismissed.</summary>
@@ -45,17 +50,17 @@ public sealed class FactoryRequestDto
     /// <summary>Plain-language requirements for the thing being asked for.</summary>
     public string? Spec { get; set; }
 
-    /// <summary>File types an <c>asset</c> request takes (".fbx", ".glb", ...); empty means the default list.</summary>
-    public List<string> Accept { get; set; } = [];
-
     /// <summary>The owner's answer, shown under a done decision.</summary>
     public string? Answer { get; set; }
 
-    /// <summary>Creature ids imported from this request's files.</summary>
+    /// <summary>The model id an <c>asset</c> request expects ("kim"), when it asks for one named character.</summary>
+    public string? Character { get; set; }
+
+    /// <summary>The models made for this request on UNITE Home.</summary>
     public List<string> Characters { get; set; } = [];
 
-    /// <summary>Files already received for this request.</summary>
-    public List<FactoryFileDto> Submitted { get; set; } = [];
+    /// <summary>A standing request (the shared character library): it stays open after a model is made for it.</summary>
+    public bool KeepOpen { get; set; }
 
     public bool IsOpen => !string.Equals(Status, "done", StringComparison.OrdinalIgnoreCase)
         && !string.Equals(Status, "dismissed", StringComparison.OrdinalIgnoreCase);
@@ -76,6 +81,33 @@ public sealed class FactoryInfoDto
 
     /// <summary>A factory check is running right now.</summary>
     public bool CycleRunning { get; set; }
+
+    /// <summary>The two places training runs (Google Colab, Google Cloud), and until when each is busy.</summary>
+    public List<FactoryLaneDto> Lanes { get; set; } = [];
+
+    /// <summary>Nothing new starts before this: the factory waits 15 min after a run started by hand ends.</summary>
+    public DateTimeOffset? CoolDownUntil { get; set; }
+
+    /// <summary>Why the last check started nothing, in the factory's words (null when it started something or both lanes were busy).</summary>
+    public string? WhyNot { get; set; }
+}
+
+/// <summary>One place training runs. <see cref="Id"/> is <c>colab_gpu</c> or <c>cloud</c>.</summary>
+public sealed class FactoryLaneDto
+{
+    public string? Id { get; set; }
+    public string? Label { get; set; }
+
+    /// <summary>Switched on and reachable, so the factory may start work there.</summary>
+    public bool On { get; set; }
+
+    /// <summary>The estimated end of the run there now; null when free.</summary>
+    public DateTimeOffset? BusyUntil { get; set; }
+    public string? Creature { get; set; }
+    public string? Skill { get; set; }
+
+    /// <summary>The run there was started by hand, not by the factory.</summary>
+    public bool Manual { get; set; }
 }
 
 /// <summary>Body of <c>POST /api/global/factory/pause</c>.</summary>
@@ -88,6 +120,17 @@ public sealed class FactoryPauseRequest
 public sealed class FactoryAnswerRequest
 {
     public string? Answer { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/global/factory/requests</c>: adds a centralized request to <c>unite_factory.json</c>.</summary>
+public sealed class FactoryAddRequestDto
+{
+    /// <summary><c>asset</c> (a mesh is needed) or <c>decision</c> (question).</summary>
+    public string? Kind { get; set; }
+    public string? Title { get; set; }
+    public string? Detail { get; set; }
+    public string? App { get; set; }
+    public string? Character { get; set; }
 }
 
 public sealed class FactoryBudgetDto
@@ -141,8 +184,20 @@ public sealed class FactoryQueueDto
     public string? Status { get; set; }
     public string? Reason { get; set; }
 
-    /// <summary>True when the owner can still move it (not training, blocked or given up).</summary>
-    public bool CanMove => Status is null or "" or "queued";
+    /// <summary>The estimated start (queued items only), at a factory check.</summary>
+    public DateTimeOffset? StartsAt { get; set; }
+
+    /// <summary>Where it is expected to start: <c>colab_gpu</c> or <c>cloud</c>.</summary>
+    public string? Lane { get; set; }
+
+    /// <summary>The work id it waits for (a model's walk waits for its stand to pass).</summary>
+    public string? WaitingFor { get; set; }
+
+    /// <summary>
+    /// In the Training page's queue, where the owner orders it: waiting, training now (its next try keeps the place),
+    /// or waiting for another item. Blocked (needs new code) and given-up items are listed apart.
+    /// </summary>
+    public bool CanMove => Status is null or "" or "queued" or "training" || WaitingFor is not null;
 }
 
 /// <summary>The owner's saved order (<c>priorities.json</c>); the factory reads it on its next cycle.</summary>
@@ -202,35 +257,4 @@ public sealed class FactoryProposalDto
     public double? Score { get; set; }
     public string? Why { get; set; }
     public string? Status { get; set; }
-}
-
-public sealed class FactoryModelDto
-{
-    public string? Name { get; set; }
-    public string? Source { get; set; }
-    public string? Url { get; set; }
-    public string? Status { get; set; }
-}
-
-
-/// <summary>A file received for a request.</summary>
-public sealed class FactoryFileDto
-{
-    public string File { get; set; } = "";
-    public long? Size { get; set; }
-    public DateTimeOffset? At { get; set; }
-}
-
-/// <summary><c>POST /api/global/factory/requests/{id}/files</c>: what was saved now and everything now in the request's folder.</summary>
-public sealed class FactoryUploadResultDto
-{
-    public List<FactoryFileDto> Saved { get; set; } = [];
-    public List<FactoryFileDto> Files { get; set; } = [];
-}
-
-/// <summary>Limits shared by the Factory page and its upload endpoint.</summary>
-public static class FactoryUploads
-{
-    public const long MaxFileBytes = 500L * 1024 * 1024;
-    public static readonly string[] DefaultAccept = [".fbx", ".glb", ".gltf", ".zip"];
 }

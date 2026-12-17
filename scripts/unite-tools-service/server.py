@@ -1,7 +1,7 @@
 """UNITE tools service: the Python half of Step 1 when the site runs in Azure (owner, 2026-12-09).
 
 The site (F1 App Service) cannot run Python, MuJoCo or the GIF renderer, so this small HTTP service runs them in an
-Azure Container App that scales to zero. It wraps the same repo tools the PC uses (docs/unite/tools) and saves every
+Azure Container App that scales to zero. It wraps the same repo tools the PC uses (unite/tools) and saves every
 finished model to the blob store, never to git:
 
     stpobrains/creatures/<id>/files/<path>        the creature package (contract.json, creature.xml, scene.xml, ...)
@@ -44,7 +44,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = Path(os.environ.get("UNITE_REPO") or HERE.parents[1])
-UNITE = REPO / "docs" / "unite"
+UNITE = REPO / "unite"
 TOOLS = UNITE / "tools"
 CREATURES = UNITE / "creatures"
 GLOBAL_SCRIPTS = REPO / "scripts" / "global"

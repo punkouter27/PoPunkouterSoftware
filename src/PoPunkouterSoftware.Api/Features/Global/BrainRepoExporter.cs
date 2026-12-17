@@ -17,8 +17,9 @@ namespace PoPunkouterSoftware.Api;
 /// 4. Optionally runs the target repo's acceptance check (<c>accept_brain.ps1</c>) and appends its verdict.
 /// </summary>
 public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTrainingService local, GlobalDataStore data,
-    ILogger<BrainRepoExporter> logger)
+    IConfiguration config, ILogger<BrainRepoExporter> logger)
 {
+    private string GitHubOwner => config["AppScan:Owner"] is { Length: > 0 } owner ? owner : "punkouter27";
     /// <summary>fetch runs verify_policy.py (sidecar check) with its own interpreter, so it needs that tool's pinned packages.</summary>
     private static readonly List<string> UvPython = UniteToolRunner.UvArgs(UniteToolRunner.VerifyPackages);
 
@@ -32,7 +33,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     public IReadOnlyList<BrainExportTargets.Target> Targets => BrainExportTargets.Discover(WorkspaceRoot);
 
     /// <summary>
-    /// The shared brain store index: the live <c>docs/unite/brains.json</c> when the repo is here (Mark Complete just
+    /// The shared brain store index: the live <c>unite/brains.json</c> when the repo is here (Mark Complete just
     /// changed it), else the crawl's snapshot.
     /// </summary>
     public IReadOnlyList<BrainStoreIndex.Entry> ReadIndex()
@@ -76,8 +77,116 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         if (BrainExportTargets.ResolveFolder(workspace, target.Repo, targets) is not { } folder)
             return Fail($"{target.Repo} is not an app Copy to apps can write to.");
 
-        var tools = UnitePaths.ToolsDir(root);
         var log = new StringBuilder();
+        var ok = await ExportOneIntoRepoAsync(brain, target, root, workspace, repoDir, folder, targets, adoptCreature, runAccept, includeUe5Presets, log, ct);
+        return new TrainActionResponse
+        {
+            Ok = ok,
+            Mode = "export-to-repo",
+            Output = log.ToString().TrimEnd(),
+        };
+    }
+
+    /// <summary>
+    /// Clones a registered Unreal app repo from GitHub into a clean temp folder, copies the model and every brain in the
+    /// pack (contract adoption, hash-checked brains, model files, UE5 presets, optional acceptance), commits, and pushes
+    /// directly to GitHub.
+    /// </summary>
+    public async Task<TrainActionResponse> CopyPackToGitHubAsync(string modelId, IReadOnlyList<BrainStoreIndex.Entry> brains,
+        BrainExportTargets.Target target, bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
+    {
+        if (!IsAvailable || local.RepoRoot is not { } root)
+            return Fail(NotOnPc);
+        if (!target.Repo.EndsWith("Unreal", StringComparison.Ordinal))
+            return Fail($"{target.Repo} is not a registered Unreal app repo.");
+        if (brains.Count == 0)
+            return Fail($"No brains selected to copy for '{modelId}'.");
+
+        var owner = GitHubOwner;
+        var slug = $"{owner}/{target.Repo}";
+        var remoteUrl = $"https://github.com/{slug}.git";
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"unite-pack-{target.Repo}-{Guid.NewGuid():N}");
+        var repoDir = Path.Combine(tempRoot, target.Repo);
+        var log = new StringBuilder();
+        var inv = CultureInfo.InvariantCulture;
+
+        try
+        {
+            Directory.CreateDirectory(tempRoot);
+            var (cloned, cloneOut) = await CloneFromGitHubAsync(slug, remoteUrl, tempRoot, repoDir, ct);
+            log.AppendLine(inv, $"[Clone {slug}] {(cloned ? "OK" : "FAILED")}");
+            if (!string.IsNullOrWhiteSpace(cloneOut))
+                log.AppendLine(cloneOut.Trim());
+            log.AppendLine();
+            if (!cloned)
+                return Fail(log.AppendLine(inv, $"Could not clone {remoteUrl}. Make sure GitHub CLI (gh auth login) or git credentials have push access to {slug}.").ToString().TrimEnd());
+
+            if (!BrainExportTargets.IsUniteApp(target.Repo, repoDir))
+                return Fail(log.AppendLine(inv, $"{slug} does not contain a .uproject file (RULES.md R52).").ToString().TrimEnd());
+
+            // Honor unite.app.json from the cloned repo when present.
+            var discovered = BrainExportTargets.Discover(tempRoot);
+            var effectiveTarget = BrainExportTargets.Find(target.Repo, discovered) ?? target;
+            if (BrainExportTargets.ResolveFolder(tempRoot, effectiveTarget.Repo, discovered) is not { } folder)
+                return Fail(log.AppendLine(inv, $"Could not resolve UNITE brains folder inside {slug}.").ToString().TrimEnd());
+
+            foreach (var brain in brains)
+            {
+                log.AppendLine(inv, $"=== {brain.Name} -> {slug} ===");
+                var ok = await ExportOneIntoRepoAsync(brain, effectiveTarget, root, tempRoot, repoDir, folder, discovered,
+                    adoptCreature: true, runAccept: runAccept, includeUe5Presets: includeUe5Presets, log, ct);
+                log.AppendLine();
+                if (!ok)
+                    return Fail(log.AppendLine(inv, $"Stopped before pushing to {slug}: exporting '{brain.Name}' failed.").ToString().TrimEnd());
+            }
+
+            var (statusOk, statusOut) = await RunProcessAsync("git", repoDir, ["status", "--porcelain"], TimeSpan.FromMinutes(1), ct);
+            if (!statusOk)
+                return Fail(log.AppendLine(inv, $"git status failed: {statusOut}").ToString().TrimEnd());
+
+            if (string.IsNullOrWhiteSpace(statusOut))
+            {
+                log.AppendLine(inv, $"[GitHub {slug}] Already up to date (no file changes to push).");
+                return new TrainActionResponse { Ok = true, Mode = "copy-pack-github", Output = log.ToString().TrimEnd() };
+            }
+
+            var (addOk, addOut) = await RunProcessAsync("git", repoDir, ["add", "-A"], TimeSpan.FromMinutes(1), ct);
+            if (!addOk)
+                return Fail(log.AppendLine(inv, $"git add failed: {addOut}").ToString().TrimEnd());
+
+            var commitMsg = $"UNITE: copy {modelId} pack ({brains.Count} {(brains.Count == 1 ? "brain" : "brains")})";
+            var (commitOk, commitOut) = await RunProcessAsync("git", repoDir, ["commit", "-m", commitMsg], TimeSpan.FromMinutes(1), ct);
+            log.AppendLine(inv, $"[Commit] {(commitOk ? "OK" : "FAILED")}");
+            if (!string.IsNullOrWhiteSpace(commitOut))
+                log.AppendLine(commitOut.Trim());
+            if (!commitOk)
+                return Fail(log.ToString().TrimEnd());
+
+            var (pushOk, pushOut) = await RunProcessAsync("git", repoDir, ["push", "origin", "HEAD"], TimeSpan.FromMinutes(3), ct);
+            log.AppendLine();
+            log.AppendLine(inv, $"[Push -> {remoteUrl}] {(pushOk ? "OK" : "FAILED")}");
+            if (!string.IsNullOrWhiteSpace(pushOut))
+                log.AppendLine(pushOut.Trim());
+            if (!pushOk)
+                return Fail(log.ToString().TrimEnd());
+
+            var (shaOk, shaOut) = await RunProcessAsync("git", repoDir, ["rev-parse", "--short", "HEAD"], TimeSpan.FromSeconds(15), ct);
+            var sha = shaOk ? shaOut.Trim() : "";
+            log.AppendLine();
+            log.AppendLine(inv, $"Pushed {modelId} pack ({brains.Count} {(brains.Count == 1 ? "brain" : "brains")}) to https://github.com/{slug}{(sha.Length > 0 ? $" (commit {sha})" : "")}.");
+            return new TrainActionResponse { Ok = true, Mode = "copy-pack-github", Output = log.ToString().TrimEnd() };
+        }
+        finally
+        {
+            DeleteTempDirectory(tempRoot);
+        }
+    }
+
+    private async Task<bool> ExportOneIntoRepoAsync(BrainStoreIndex.Entry brain, BrainExportTargets.Target target,
+        string root, string workspace, string repoDir, string folder, IReadOnlyList<BrainExportTargets.Target> targets,
+        bool adoptCreature, bool runAccept, bool includeUe5Presets, StringBuilder log, CancellationToken ct)
+    {
+        var tools = UnitePaths.ToolsDir(root);
         var inv = CultureInfo.InvariantCulture;
 
         // 0. The model this brain was trained on must be in creatures/<id>/ for step 2a to deploy it, so when that folder is
@@ -90,7 +199,10 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             log.AppendLine(restoreOut.Trim());
             log.AppendLine();
             if (!restored)
-                return Fail(log.AppendLine(inv, $"Stopped: {brain.Creature}'s model is not in creatures/ and could not be restored from the store.").ToString());
+            {
+                log.AppendLine(inv, $"Stopped: {brain.Creature}'s model is not in creatures/ and could not be restored from the store.");
+                return false;
+            }
         }
 
         // 1. Adopt creature contract into target repo if missing (so custom rigged FBX brains are never refused on load).
@@ -105,19 +217,15 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             log.AppendLine();
             if (!adoptOk)
             {
-                return new TrainActionResponse
-                {
-                    Ok = false,
-                    Mode = "export-to-repo",
-                    Output = log.AppendLine(inv, $"Stopped before fetching brain: could not adopt creature '{brain.Creature}' into {target.Repo}.").ToString(),
-                };
+                log.AppendLine(inv, $"Stopped before fetching brain: could not adopt creature '{brain.Creature}' into {target.Repo}.");
+                return false;
             }
             // a creature with no skin.glb has nothing to import
             if (target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
                 && File.Exists(Path.Combine(tools, "..", "creatures", brain.Creature, "skin.glb")))
             {
                 log.AppendLine(inv, $"Hint: to import {brain.Creature}'s skin.glb as SK_{brain.Creature}_Proxy in UE5 Editor, run:");
-                log.AppendLine(inv, $"  UnrealEditor-Cmd <project>.uproject -ExecutePythonScript=\"PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature {brain.Creature}\"");
+                log.AppendLine(inv, $"  UnrealEditor-Cmd <project>.uproject -ExecutePythonScript=\"PoPunkouterSoftware/unite/tools/ue_import_skin.py --creature {brain.Creature}\"");
                 log.AppendLine();
             }
         }
@@ -145,7 +253,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         if (!ok)
         {
             log.AppendLine("Not exported. brains.py fetch needs the Azure CLI signed in with Storage Blob Data Reader on stpobrains (az login).");
-            return new TrainActionResponse { Ok = false, Mode = "export-to-repo", Output = log.ToString() };
+            return false;
         }
 
         var brainDir = Path.Combine(folder, brain.Name);
@@ -163,7 +271,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             if (!deployOk)
             {
                 log.AppendLine("Stopped: the brain is in the repo but its model is not; the app cannot run it from its own copy (R26).");
-                return new TrainActionResponse { Ok = false, Mode = "export-to-repo", Output = log.ToString() };
+                return false;
             }
         }
 
@@ -184,12 +292,72 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         //    self-test when it plays this creature (PoBoxUnreal's ring has two R1s: any other model gets the first check only).
         if (runAccept)
             ok &= await AcceptAsync(brain, target, workspace, repoDir, brainDir, tools, root, log, ct);
-        return new TrainActionResponse
+        return ok;
+    }
+
+    private static async Task<(bool Ok, string Output)> CloneFromGitHubAsync(string slug, string remoteUrl, string workDir, string repoDir, CancellationToken ct)
+    {
+        var log = new StringBuilder();
+        // Blobless shallow sparse clone: skips multi-GB Unreal Content/ .uasset and Git LFS files (~5-10s instead of minutes).
+        var (cloned, cloneOut) = await RunProcessAsync("git", workDir,
+            ["clone", "--depth", "1", "--filter=blob:none", "--sparse", remoteUrl, repoDir],
+            TimeSpan.FromMinutes(2), ct);
+        if (!string.IsNullOrWhiteSpace(cloneOut))
+            log.AppendLine(cloneOut);
+        if (!cloned)
+            return (false, log.ToString().Trim());
+
+        var (sparseOk, sparseOut) = await RunProcessAsync("git", repoDir,
+            [
+                "sparse-checkout", "set", "--no-cone",
+                "/unite.app.json", "/contracts.lock.json",
+                "/unite/**", "/agents/**", "/Source/**", "/sim/**", "/Scripts/**", "/scripts/**",
+                "*.uproject",
+            ],
+            TimeSpan.FromMinutes(2), ct);
+        if (!string.IsNullOrWhiteSpace(sparseOut))
+            log.AppendLine(sparseOut);
+        return (sparseOk, log.ToString().Trim());
+    }
+
+    private static async Task<(bool Ok, string Output)> RunProcessAsync(string fileName, string workDir, IReadOnlyList<string> args, TimeSpan timeoutSpan, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(fileName)
         {
-            Ok = ok,
-            Mode = "export-to-repo",
-            Output = log.ToString().TrimEnd(),
+            WorkingDirectory = workDir,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
         };
+        psi.Environment["GIT_LFS_SKIP_SMUDGE"] = "1";
+        psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        foreach (var a in args)
+            psi.ArgumentList.Add(a);
+        using var proc = Process.Start(psi) ?? throw new InvalidOperationException($"{fileName} did not start.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(timeoutSpan);
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync(timeout.Token);
+        var stderrTask = proc.StandardError.ReadToEndAsync(timeout.Token);
+        await proc.WaitForExitAsync(timeout.Token);
+        var text = ((await stdoutTask) + "\n" + (await stderrTask)).Trim();
+        return (proc.ExitCode == 0, text);
+    }
+
+    private static void DeleteTempDirectory(string path)
+    {
+        if (!Directory.Exists(path))
+            return;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+            Directory.Delete(path, recursive: true);
+        }
+        catch (Exception)
+        {
+            // Best-effort temp cleanup.
+        }
     }
 
     private static readonly List<string> AcceptPython =

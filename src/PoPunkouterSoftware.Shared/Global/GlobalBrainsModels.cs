@@ -9,7 +9,7 @@ public sealed class GlobalBrainsDto
 {
     public DateTimeOffset? Generated { get; set; }
 
-    /// <summary>The entries of <c>docs/unite/brains.json</c> at crawl time (blob path left out).</summary>
+    /// <summary>The entries of <c>unite/brains.json</c> at crawl time (blob path left out).</summary>
     public List<GlobalStoreBrainDto> Brains { get; set; } = [];
 
     /// <summary>UNITE sidecars found in the run folders <c>unite_skills.json</c> names, newest first.</summary>
@@ -49,9 +49,6 @@ public sealed class GlobalStoreBrainDto
     public int? CornersPassed { get; set; }
     public int? CornersTotal { get; set; }
     public List<string> FailingCorners { get; set; } = [];
-
-    /// <summary>The local sidecar the corner counts came from (workspace-relative), when found.</summary>
-    public string? RunPath { get; set; }
 
     /// <summary>The UNITE contract major (R46) the brain was built for; null in a snapshot crawled before it was recorded.</summary>
     public int? ContractMajor { get; set; }

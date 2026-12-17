@@ -1,0 +1,55 @@
+@namespace PoPunkouterSoftware.Client
+
+@* "Training now": one row per running run, the same on UNITE Home and Training · Now. Renders nothing when nothing trains. *@
+@if (Rows.Count > 0)
+{
+    <section class="training-now" aria-label="Active training runs">
+        @foreach (var row in Rows)
+        {
+            var highlighted = !string.IsNullOrWhiteSpace(HighlightModel)
+                && string.Equals(row.ModelId, HighlightModel, StringComparison.OrdinalIgnoreCase);
+            <div class="training-now__row @(highlighted ? "is-highlighted" : null)"
+                 data-highlighted="@(highlighted ? "true" : null)"
+                 title="@row.Tooltip" @key="row.Key">
+                <SeverityBadge Tone="@(row.IsRunning ? StatusTone.Info : StatusTone.Warn)"
+                               Text="@(row.IsRunning ? "Training now" : "In progress")" />
+                <strong>@row.Title</strong>
+                @if (row.Percent is { } pct)
+                {
+                    <div class="training-now__bar">
+                        <RadzenProgressBar Value="@pct" ShowValue="false" Style="height:6px" AriaLabel="@($"{row.Title} {pct:0.#}% done")" />
+                        <span class="global-mono">@($"{pct:0}%")</span>
+                    </div>
+                }
+                @foreach (var fact in row.Facts)
+                {
+                    <span class="global-note">@fact</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(row.BehaviourId) || ShowOpenAlways)
+                {
+                    <div class="training-now__actions">
+                        <RadzenButton Text="Open live" Icon="speed" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                      Click="@(() => OnOpen.InvokeAsync(row))" aria-label="@($"Open live: {row.Title}")" />
+                        @if (row.IsRunning && !string.IsNullOrWhiteSpace(row.BehaviourId))
+                        {
+                            <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                          Click="@(() => OnStop.InvokeAsync(row))" Disabled="@Busy" aria-label="@($"Stop training: {row.Title}")" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TrainingNowRow> Rows { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? HighlightModel { get; set; }
+
+    /// <summary>True when the page can open a run that has no behaviour (Home opens the run itself).</summary>
+    [Parameter] public bool ShowOpenAlways { get; set; }
+
+    [Parameter] public EventCallback<TrainingNowRow> OnOpen { get; set; }
+    [Parameter] public EventCallback<TrainingNowRow> OnStop { get; set; }
+}

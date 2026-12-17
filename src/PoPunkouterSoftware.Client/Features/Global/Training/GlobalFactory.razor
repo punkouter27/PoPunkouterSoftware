@@ -1,0 +1,209 @@
+@page "/global/factory"
+@namespace PoPunkouterSoftware.Client
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+@implements IDisposable
+@inject PortfolioApiClient Api
+@inject NotificationService Notifications
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@* Training: the runs going now, then the queue in the owner's order (a Radzen grid: drag to reorder, Hold, Remove,
+   when and where each starts), then the suggestions. Code-behind lives in GlobalFactory.razor.cs. *@
+<GlobalPageShell Title="Training" CssClass="factory-page">
+    <Header>
+        <div>
+            <h1>Training</h1>
+            <p class="app-note">@UniteSections.Training</p>
+        </div>
+        @if (_data is { HasRun: true } head)
+        {
+            <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
+        }
+    </Header>
+    <ChildContent>
+        @if (_loading && _data is null && _inventory is null)
+        {
+            <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading training status" />
+        }
+        else if (_error is not null && _data is null && _inventory is null)
+        {
+            <ErrorRetryBanner Title="Training status could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+        }
+        else
+        {
+            @if (_data is { HasRun: true } status)
+            {
+                var f = status.Factory;
+                var b = status.Budget;
+                <section class="factory-head" aria-label="Factory state">
+                    <SeverityBadge Tone="@ModeTone(f.Mode)" Text="@ModeLabel(f.Mode)" />
+                    @if (ActiveTrainingRows.Count == 0 && f.Note is { Length: > 0 } note)
+                    {
+                        <span class="factory-note">@note</span>
+                    }
+                    <span class="app-note factory-meta" title="@BudgetText(b)">next check @NextText(f.NextCycleAt)</span>
+                    @if (NearCap(b))
+                    {
+                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
+                    }
+                    <span class="factory-actions">
+                        <RadzenButton Text="@(f.CycleRunning ? "Checking..." : "Check")" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                      Size="ButtonSize.Small" Click="CheckNowAsync" Disabled="@(_acting || f.CycleRunning)"
+                                      aria-label="Run a factory check now instead of waiting for the schedule" />
+                        <RadzenButton Text="@(f.Paused ? "Resume" : "Pause")" ButtonStyle="@(f.Paused ? ButtonStyle.Primary : ButtonStyle.Base)" Variant="@(f.Paused ? Variant.Filled : Variant.Outlined)"
+                                      Size="ButtonSize.Small" Click="@(() => SetPausedAsync(!f.Paused))" Disabled="@_acting"
+                                      aria-label="@(f.Paused ? "Resume: let the factory start new training" : "Pause: start no new training (runs already going finish)")" />
+                    </span>
+                </section>
+                @if (f.Paused)
+                {
+                    <p class="app-note factory-banner" role="status">Paused: checks keep running, but nothing new starts until you press Resume.</p>
+                }
+            }
+
+            @if (_data?.ComputeBackends is { Count: > 0 } backends)
+            {
+                var activeBackend = backends.FirstOrDefault(x => x.Selected);
+                <section class="factory-compute" aria-label="Dark software factory compute backends">
+                    <div class="factory-compute__head">
+                        <span class="factory-compute__title">Compute (fastest available)</span>
+                        @if (activeBackend is not null)
+                        {
+                            <SeverityBadge Tone="StatusTone.Good" Text="@($"Active: {activeBackend.Label}")" />
+                        }
+                        else
+                        {
+                            <SeverityBadge Tone="StatusTone.Warn" Text="No enabled backend available" />
+                        }
+                        @if (_data?.ColabUsage is { Authenticated: true, BalanceCu: { } cuBal } cu)
+                        {
+                            <SeverityBadge Tone="@ColabBalanceTone(cuBal)" Text="@($"Colab: {cuBal:N1} CU · {(cu.RateCuPerHr ?? 0):0.00}/hr ({cu.ActiveAssignments ?? 0} active)")" />
+                        }
+                        else if (_data?.ColabUsage is { Installed: true, Authenticated: false } cuUnauth)
+                        {
+                            <RadzenButton Text="Copy Colab login" Icon="content_copy" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                          Size="ButtonSize.ExtraSmall" Click="@(() => CopyColabLoginAsync(cuUnauth.LoginCommand))"
+                                          aria-label="Copy Colab login command for unattended Colab GPU runs" />
+                        }
+                        <a class="factory-compute__bench" href="/global/benchmarks">Compare speed in Benchmarks →</a>
+                    </div>
+                    <div class="factory-compute__list">
+                        @foreach (var backend in backends)
+                        {
+                            var b = backend;
+                            <div class="factory-compute__chip @(b.Selected ? "is-selected" : null) @(!b.Available ? "is-unavailable" : null)" title="@b.Reason">
+                                <RadzenCheckBox TValue="bool" Value="@b.Enabled" Disabled="@_acting"
+                                                Change="@((bool enabled) => ToggleBackendAsync(b.Id, enabled))"
+                                                AriaLabel="@($"Enable {b.Label} for the training factory")" />
+                                <span class="factory-compute__name">@b.ShortLabel</span>
+                                @if (b.Selected)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Good" Text="Fastest" />
+                                }
+                                else if (b.Available)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Info" Text="Ready" />
+                                }
+                                else
+                                {
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            <section class="factory-panel factory-active" aria-labelledby="training-active-title">
+                <div class="factory-panel__head">
+                    <h2 id="training-active-title">Training now <span class="app-note">(@ActiveTrainingRows.Count)</span></h2>
+                    @if (!string.IsNullOrWhiteSpace(HighlightModel))
+                    {
+                        <span class="factory-panel__tools">
+                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Highlighted: {UniteStepper.ModelName(HighlightModel)}")" />
+                            <RadzenButton Text="Clear" Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="ClearHighlight" aria-label="Clear highlighted model" />
+                        </span>
+                    }
+                </div>
+                @if (ActiveTrainingRows.Count == 0)
+                {
+                    <p class="app-note">No training runs in progress right now.</p>
+                }
+                else
+                {
+                    <TrainingNowStrip Rows="@ActiveTrainingRows" HighlightModel="@HighlightModel" Busy="@_acting" OnOpen="OpenLive" OnStop="StopRunAsync" />
+                }
+            </section>
+
+            var queued = _order.Where(q => q.CanMove).ToList();
+            var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
+            var stalled = _order.Where(q => !q.CanMove && q.Status is "blocked" or "gave_up" && !suggested.ContainsKey(q.Id ?? "")).ToList();
+
+            <section class="factory-panel factory-queue-panel" aria-labelledby="factory-queue-title">
+                <div class="factory-panel__head">
+                    <h2 id="factory-queue-title">Next in line <span class="app-note">(@queued.Count)</span></h2>
+                    <span class="factory-panel__tools">
+                        @if (_data?.Priorities is not null)
+                        {
+                            <RadzenButton Text="Use the factory's order" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
+                        }
+                    </span>
+                </div>
+                @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, queued, DateTimeOffset.UtcNow) is { } why)
+                {
+                    <p class="factory-why" role="status">@why</p>
+                }
+                @if (queued.Count == 0)
+                {
+                    <p class="app-note">Nothing queued right now.</p>
+                }
+                else
+                {
+                    <p class="app-note factory-queue-help">Drag a row, or use its arrows, to change the order. It saves at once; the top row starts first.</p>
+                    <TrainingQueueGrid Rows="queued" ById="@QueueById" Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
+                                       OnReorder="ReorderAsync" OnRemove="RemoveAsync" />
+                }
+                @if (stalled.Count > 0)
+                {
+                    <details class="factory-more">
+                        <summary>@stalled.Count blocked or given up</summary>
+                        <ul class="factory-list factory-list--muted" aria-label="Blocked or given-up items">
+                            @foreach (var q in stalled)
+                            {
+                                <li>
+                                    <span class="factory-list__main">
+                                        <span>@TrainingQueueText.Model(q) · @TrainingQueueText.Behaviour(q)</span>
+                                        <SeverityBadge Tone="@QueueTone(q)" Text="@QueueLabel(q)" />
+                                        @if (q.Reason is { Length: > 0 } reason)
+                                        {
+                                            <span class="factory-list__sub">@reason</span>
+                                        }
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </section>
+
+            <SuggestionsPanel Proposals="[.. suggested.Values]" />
+        }
+
+        <AppModal @ref="_liveModal" Title="@LiveModalTitle" Width="min(760px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnLiveModalClosed">
+            @if (_liveRow is { BehaviourId.Length: > 0 } live)
+            {
+                <div class="app-page global-page app-modal__body">
+                    <BehaviourTrainingPanel @key="_liveKey"
+                                            BehaviourId="@live.BehaviourId"
+                                            OnOpenTest="OpenTestFromLiveModal"
+                                            OnChanged="LoadAsync" />
+                </div>
+            }
+        </AppModal>
+    </ChildContent>
+</GlobalPageShell>

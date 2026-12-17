@@ -611,7 +611,7 @@ def launch(s, job, hours, run_id, self_stop, extra_excludes=()):
     env_path = tarball.parent / "job.env"
     if not DRY_RUN:
         # newline="\n": the VM sources this with bash; on Windows text mode would write CRLF, every value would end in
-        # \r ("sleep 300\r", "docs/unite/tools\r missing") and the job died in seconds (2026-12-02).
+        # \r ("sleep 300\r", "unite/tools\r missing") and the job died in seconds (2026-12-02).
         env_path.write_text(env_file_text(job_env(s, job, hours, run_id, self_stop)), encoding="utf-8", newline="\n")
     print(f"[env ] {env_path}", flush=True)
 
@@ -633,7 +633,7 @@ def launch(s, job, hours, run_id, self_stop, extra_excludes=()):
         f"mkdir -p {remote_dir} && cd {remote_dir}"
         f" && tar -xzf /tmp/{run_id}.{tarball.name}"
         f" && cp /tmp/{run_id}.{env_path.name} ./job.env"
-        " && nohup bash /tmp/po-run-job.sh job.env > runner.log 2>&1 < /dev/null & echo started"
+        " && (nohup setsid bash /tmp/po-run-job.sh job.env > runner.log 2>&1 < /dev/null &) && echo started"
     )
     ssh(s, command, capture=False)
     print(f"[run ] {run_id} -> {s.gcs_job_uri(run_id)}", flush=True)
@@ -703,7 +703,7 @@ def cmd_logs(s, args):
 
 
 def tell_site(job, hours, run_id) -> bool:
-    """One record of training: a UNITE job (one unite_train.py brain under docs/unite/cloud_runs/<run>) records
+    """One record of training: a UNITE job (one unite_train.py brain under unite/cloud_runs/<run>) records
     itself on the local site's /global/training (Step 4 while it trains, Step 5 when done). Best effort; the run is
     started either way, and `python scripts/global/site_runs.py adopt` records it later."""
     command = expand(job["command"], hours, run_id)

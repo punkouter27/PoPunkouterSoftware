@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
     The whole local gate, in the order deploy.yml runs it, plus the E2E tiers it does not: ruff, Python tests,
-    UNITE E2E (scripts/e2e-unite.ps1; deploy.yml runs it only when UNITE files change), format,
-    Release build (0 warnings), conventions, Unit, Integration, E2E API + E2E UI.
+    the UNITE tool checks (deploy.yml runs them only when UNITE files change), format, Release build (0 warnings),
+    conventions, Unit, Integration, then locally only UNITE E2E (scripts/e2e-unite.ps1), E2E API + E2E UI.
     Stops at the first red step. Nothing here touches the live site.
 
 .EXAMPLE
@@ -23,8 +23,13 @@ try {
             if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/gcp -p 'test_*.py' }
             if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/audit -p 'test_*.py' }
             if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/unite-tools-service -p 'test_*.py' }
-            if ($LASTEXITCODE -eq 0) { python -m unittest docs/unite/tools/test_task_plugins.py }
             if ($LASTEXITCODE -eq 0) { python scripts/audit/prune_audit.py --check }
+        }
+        # As deploy.yml: the tools project's own env. torch has no win_arm64 wheel, so ARM64 Windows uses x64 Python.
+        'unite tools'  = {
+            $py = if ($IsWindows -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { @('--python', 'cpython-3.12-windows-x86_64-none') } else { @() }
+            uv run --project unite/tools @py python unite/tools/test_task_plugins.py
+            if ($LASTEXITCODE -eq 0) { uv run --project unite/tools @py python unite/tools/test_deploy_guard.py }
         }
         'format'       = { dotnet format PoPunkouterSoftware.slnx --verify-no-changes }
         'build'        = { dotnet build PoPunkouterSoftware.slnx -c Release }
@@ -33,7 +38,7 @@ try {
         'integration'  = { dotnet test tests/PoPunkouterSoftware.Integration -c Release --no-build }
     }
     if (-not $SkipE2E) {
-        $steps.Insert(2, 'unite e2e', { pwsh -NoProfile -File scripts/e2e-unite.ps1 })
+        $steps['unite e2e'] = { pwsh -NoProfile -File scripts/e2e-unite.ps1 }
         $steps['e2e'] = { pwsh -NoProfile -File scripts/run-e2eui.ps1 -Tiers E2EAPI,E2EUI }
     }
 

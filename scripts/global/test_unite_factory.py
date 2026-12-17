@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import unite_factory as F
 
@@ -53,22 +55,67 @@ class FactoryHelpers(unittest.TestCase):
         budget = {"cpu_usd_per_hour": 0.08, "gpu_usd_per_hour": 0.35}
         self.assertAlmostEqual(F.run_cost(3600, "cpu", budget), 0.08)
         self.assertAlmostEqual(F.run_cost(1800, "gpu", budget), 0.175)
+        self.assertEqual(F.run_cost(3600, "colab_gpu", budget), 0.0)
+        self.assertEqual(F.run_cost(3600, "laptop_gpu", budget), 0.0)
+        self.assertEqual(F.run_cost(3600, "laptop_cpu", budget), 0.0)
         self.assertEqual(F.run_cost(-5, "cpu", budget), 0.0)
 
-    def test_intake_lists_dropped_files_only_for_a_valid_request(self):
+        # Fastest-first selection: Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
+        ch = {"devices": ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"], "budget": budget}
+        bud = {"day_usd": 0.0, "day_cap_usd": 20.0, "month_usd": 0.0, "month_cap_usd": 30.0}
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=True, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "laptop_gpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "colab_gpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "gpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=True)[0], "cpu")
+        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False, laptop_cpu_ready=True)[0], "laptop_cpu")
+        self.assertIsNone(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False, laptop_cpu_ready=False)[0])
+
+    def test_models_added_on_home_are_taken_over_and_close_their_request(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "mesh-box-boxer-a").mkdir()
-            (root / "mesh-box-boxer-a" / "Boxer_180cm.fbx").write_bytes(b"x" * 10)
-            (root / "mesh-box-boxer-a" / ".partial").write_bytes(b"")
-            files = F.intake_files("mesh-box-boxer-a", root)
-            self.assertEqual([(f["file"], f["size"]) for f in files], [("Boxer_180cm.fbx", 10)])
-            self.assertEqual(F.intake_files("../etc", root), [])
-            self.assertEqual(F.intake_files("mesh-none", root), [])
+            state = F.State(root / "state")
+            charter = {**F.load_charter(), "requests": [
+                {"id": "mesh-kim", "kind": "asset", "title": "Kim", "app": "PoOlympicUnreal"},
+                {"id": "mesh-any", "kind": "asset", "title": "Any", "keep_open": True},
+            ]}  # fmt: skip
+            f = root / "characters.json"
+            self.assertEqual(F.site_characters(f), {}, "no file yet")
+            f.write_text(json.dumps({"characters": {
+                "kim": {"file": "Kim.fbx", "request": "mesh-kim", "train": True, "at": "t1"},
+                "ninja": {"file": "Ninja.glb", "request": "mesh-any", "train": False, "at": "t1"},
+                "ghost": {"file": "Ghost.glb", "request": None, "train": True, "at": "t1"},
+                "../evil": {"train": True},
+            }}), encoding="utf-8")  # fmt: skip
+            added = F.site_characters(f)
+            self.assertEqual(sorted(added), ["ghost", "kim", "ninja"])
+            for built in ("kim", "ninja"):
+                (root / "creatures" / built).mkdir(parents=True)
+            F.adopt_characters(state, charter, added, root / "creatures")
+            F.adopt_characters(state, charter, added, root / "creatures")
+            self.assertEqual(sorted(state.data["characters"]), ["kim", "ninja"], "a model that was deleted is left out")
+            self.assertEqual(len(state.new_events), 2, "each one is announced once")
+            by_id = {r["id"]: r for r in F.requests(state, charter)}
+            self.assertEqual((by_id["mesh-kim"]["status"], by_id["mesh-kim"]["characters"]), ("done", ["kim"]))
+            self.assertEqual((by_id["mesh-any"]["status"], by_id["mesh-any"]["characters"]), ("open", ["ninja"]))
+            work = [w for w in F.work_items(state, charter, {}, []) if w["kind"] == "character"]
+            self.assertEqual([w["id"] for w in work], ["character:kim-stand", "character:kim-walk"])
+            self.assertEqual([w["status"] for w in work], ["queued", "blocked"], "walk waits for stand")
 
     def test_verdict_and_rehearsal_chips(self):
         self.assertEqual(F.verdict_of(10, 10, True, True), "promote")
         self.assertEqual(F.verdict_of(10, 10, True, False), "retry")
+        self.assertEqual(F.verdict_of(8, 10, False, False, attempts=3, max_attempts=3), "give_up")
+        with tempfile.TemporaryDirectory() as d:
+            st = F.State(Path(d))
+            seed = Path(d) / "latest.pt"
+            self.assertTrue(F.should_update_seed(st, "grandma", "stand", False, 7, seed))
+            seed.write_bytes(b"v1")
+            self.assertFalse(F.should_update_seed(st, "grandma", "stand", False, 5, seed), "never regress seed")
+            self.assertTrue(F.should_update_seed(st, "grandma", "stand", False, 9, seed))
+            st.event("info", "one")
+            st.save()
+            st.save()
+            self.assertEqual(len(st.recent()), 1, "repeated save() in one cycle never duplicates events")
         chips = F.rehearsal_chips(
             {
                 "rehearsal": {
@@ -85,7 +132,7 @@ class FactoryHelpers(unittest.TestCase):
 
     def test_the_charter_is_complete(self):
         c = F.load_charter()
-        self.assertEqual(c["devices"], ["cpu"], "the owner approved cheap CPU training only (2026-12-14)")
+        self.assertEqual(c["devices"], ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"], "fastest-first backend order (2026-12-16)")
         ids = [r["id"] for r in c["requests"]]
         self.assertEqual(len(ids), len(set(ids)))
         for r in c["requests"]:
@@ -97,16 +144,7 @@ class FactoryHelpers(unittest.TestCase):
         self.assertEqual(props, sorted(props, key=lambda p: -p["score"]), "best proposal first")
         self.assertTrue(any(p["skill"].startswith("audience:") for p in props), "audience members are proposed")
         self.assertTrue(any(r["kind"] == "decision" for r in c["requests"]))
-
-
-class Characters(unittest.TestCase):
-    def test_each_mesh_gets_a_unique_character_id_and_its_height(self):
-        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", set()), "grandma")
-        self.assertEqual(F.character_id({}, "RIGGED_ACCURIG_UNREAL_Grandma.fbx", {"grandma"}), "grandma_2")
-        self.assertEqual(F.character_id({"character": "kim"}, "whatever.glb", set()), "kim")
-        self.assertEqual(F.character_id({}, "2nd_Boxer_180cm.fbx", set()), "c_2nd_boxer")
-        self.assertEqual(F.height_from_name("Boxer_180cm.fbx"), 1.8)
-        self.assertIsNone(F.height_from_name("Boxer.fbx"))
+        self.assertEqual(F.azure_blob_account(), "stpopunkoutersoftware2")
 
 
 class WorkListAndRecipes(unittest.TestCase):
@@ -138,12 +176,39 @@ class WorkListAndRecipes(unittest.TestCase):
             F.owner_order.__defaults__ = (orig,)
         self.assertEqual(work[0]["id"], "audience:audience_worm3")
         self.assertEqual(work[0]["owner_rank"], 1)
+        # Priority aliases keep owner rank even when an item transitions between behaviour:* and proposal:*/audience:*
+        prio.write_text('{"order": ["behaviour:unitree_r1_a5_hold_centre"]}', encoding="utf-8")
+        try:
+            F.owner_order.__defaults__ = (prio,)
+            work_offline = F.work_items(self.state, self.charter, {}, [])
+        finally:
+            F.owner_order.__defaults__ = (orig,)
+        self.assertEqual(work_offline[0]["id"], "proposal:hold_centre")
+        self.assertEqual(work_offline[0]["owner_rank"], 1)
         rest = [w for w in work if w["owner_rank"] is None]
         self.assertEqual(rest, sorted(rest, key=lambda w: -w["score"]))
         get_up = next(w for w in work if w["id"] == "proposal:get_up")
         self.assertEqual(get_up["status"], "blocked", "get_up needs new skill code before it can train")
         busy = F.work_items(self.state, self.charter, behaviours, [{"creature": "unitree_r1_a5", "skill": "walk_slow"}])
         self.assertEqual(next(w for w in busy if w["skill"] == "walk_slow")["status"], "training")
+        # Owner 2026-12-15: the app scan ranks the work; skills two apps need join it; every creature gets get_up.
+        scan = Path(self.d.name) / "app_scan.json"
+        scan.write_text(json.dumps({"scannedAt": "2026-12-15T00:00:00Z", "apps": [{"repo": "A", "creatures": [
+            {"title": "worm"}]}, {"repo": "B"}, {"repo": "C", "error": "GitHub 500"}], "needs": [
+            {"skill": "hold_centre", "apps": ["A", "B"], "score": 20, "known": True, "title": "Hold"},
+            {"skill": "jump_shot", "apps": ["A", "B"], "score": 16, "known": False, "title": "Jump shot"},
+            {"skill": "waist_twist", "apps": ["A"], "score": 9, "known": True, "title": "Twist"}]}), encoding="utf-8")
+        orig_scan = F.APP_SCAN
+        try:
+            F.app_scan_ranking.__defaults__ = (scan,)
+            ranked = {w["id"]: w for w in F.work_items(self.state, self.charter, {}, [])}
+        finally:
+            F.app_scan_ranking.__defaults__ = (orig_scan,)
+        self.assertEqual(ranked["proposal:hold_centre"]["score"], 10.0, "2/2 readable apps at importance 10")
+        self.assertEqual(ranked["scan:jump_shot"]["status"], "blocked", "a new skill needs code before it trains")
+        self.assertNotIn("scan:waist_twist", ranked, "one app is not enough to queue a skill by itself")
+        self.assertEqual(ranked["audience:audience_worm3"]["score"], 2.5, "a creature idea in 1/2 apps")
+        self.assertEqual(ranked["every:audience_worm3-get_up"]["status"], "blocked")
 
     def test_recipes_adjust_after_a_failed_attempt_and_jobs_are_one_brain(self):
         item = {
@@ -174,6 +239,302 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(F.trainer_args(job["command"].replace("{run_id}", "r"))["skill"], "walk_slow")
         worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
         self.assertNotIn("--reward-scale", worm["flags"])
+        # Non-R1 adapts on failed retry; app_scene (dribble) avoids R1 push-heavy balance flags
+        self.state.data["runs"]["g1"] = {
+            "plan": {"creature": "grandma", "skill": "stand"},
+            "result": {"run_id": "g1", "skill": "stand", "failing": ["push"], "verdict": "retry", "finished_at": "x"},
+        }
+        g_retry = F.recipe({"creature": "grandma", "skill": "stand"}, self.state, self.charter)
+        self.assertIn("--push-on-prob", g_retry["flags"])
+        self.assertEqual(g_retry["hours"], 4.0)
+        dribble = F.recipe({"creature": "unitree_r1_a5", "skill": "dribble"}, self.state, self.charter)
+        self.assertNotIn("--push-on-prob", dribble["flags"])
+        # Per-job tarball excludes prune unrelated creatures and seed folders
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "creatures" / "grandma").mkdir(parents=True)
+            (root / "creatures" / "unitree_r1_a5").mkdir(parents=True)
+            (root / "guard_seeds" / "r1_stand_guarded_1").mkdir(parents=True)
+            (root / "factory_seeds" / "grandma__stand").mkdir(parents=True)
+            (root / "factory_seeds" / "other__walk").mkdir(parents=True)
+            seed = root / "factory_seeds" / "grandma__stand" / "latest.pt"
+            seed.write_bytes(b"pt")
+            ex = F.job_excludes(
+                {"creature": "grandma", "seed": seed},
+                root / "creatures",
+                root / "guard_seeds",
+                root / "factory_seeds",
+            )
+            self.assertIn("PoPunkouterSoftware/unite/creatures/unitree_r1_a5", ex)
+            self.assertNotIn("PoPunkouterSoftware/unite/creatures/grandma", ex)
+            self.assertIn("PoPunkouterSoftware/unite/guard_seeds", ex)
+            self.assertIn("PoPunkouterSoftware/unite/factory_seeds/other__walk", ex)
+            self.assertNotIn("PoPunkouterSoftware/unite/factory_seeds/grandma__stand", ex)
+
+    def test_recipes_use_staged_curriculum_unseeded_reset_optimizer_and_accumulate_fixes(self):
+        # Unseeded creature starts with staged curriculum (not full_earth from iter 1)
+        worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
+        self.assertEqual(worm["flags"][worm["flags"].index("--curriculum") + 1], "staged")
+        self.assertNotIn("--reset-optimizer", worm["flags"])
+
+        # Seeded R1 run uses full curriculum + --reset-optimizer so decayed checkpoint lr is not inherited
+        with tempfile.TemporaryDirectory() as td:
+            seeds = Path(td) / "factory_seeds"
+            seed_file = seeds / "unitree_r1_a5__hold_centre" / "latest.pt"
+            seed_file.parent.mkdir(parents=True)
+            seed_file.write_bytes(b"pt")
+            orig_seeds = F.SEEDS
+            orig_repo = F.REPO
+            try:
+                F.SEEDS = seeds
+                # Point REPO so relative_to(REPO / "unite") resolves cleanly
+                fake_repo = Path(td)
+                (fake_repo / "unite").mkdir(exist_ok=True)
+                seed_in_unite = fake_repo / "unite" / "factory_seeds" / "unitree_r1_a5__hold_centre" / "latest.pt"
+                seed_in_unite.parent.mkdir(parents=True)
+                seed_in_unite.write_bytes(b"pt")
+                F.REPO = fake_repo
+                F.SEEDS = fake_repo / "unite" / "factory_seeds"
+
+                # Attempt 1 failed motor_weak + push; attempt 2 fixed motor_weak but still failed push
+                self.state.data["runs"]["h1"] = {
+                    "plan": {"creature": "unitree_r1_a5", "skill": "hold_centre"},
+                    "result": {
+                        "run_id": "h1", "skill": "hold_centre", "failing": ["motor_weak", "push"],
+                        "rehearsal": {}, "verdict": "retry", "finished_at": "2026-12-15T10:00:00Z",
+                    },
+                }
+                self.state.data["runs"]["h2"] = {
+                    "plan": {"creature": "unitree_r1_a5", "skill": "hold_centre"},
+                    "result": {
+                        "run_id": "h2", "skill": "hold_centre", "failing": ["push"],
+                        "rehearsal": {}, "verdict": "retry", "finished_at": "2026-12-15T12:00:00Z",
+                    },
+                }
+                h3 = F.recipe({"creature": "unitree_r1_a5", "skill": "hold_centre"}, self.state, self.charter)
+            finally:
+                F.SEEDS = orig_seeds
+                F.REPO = orig_repo
+
+        self.assertEqual(h3["flags"][h3["flags"].index("--curriculum") + 1], "full")
+        self.assertIn("--reset-optimizer", h3["flags"])
+        self.assertEqual(h3["flags"][h3["flags"].index("--iters") + 1], "3000")
+        rs = h3["flags"][h3["flags"].index("--reward-scale") + 1]
+        # Cumulative: keeps motor_weak torque_l2 bump from h1 (3 + 1.5 = 4.5)
+        # and escalates fall for 2 push fails (80 + 40 = 120)
+        self.assertIn("torque_l2=4.5", rs)
+        self.assertIn("fall=120", rs)
+
+        # Non-R1 (grandma) escalates push + slope fixes across retries
+        self.state.data["runs"]["g1"] = {
+            "plan": {"creature": "grandma", "skill": "stand"},
+            "result": {"run_id": "g1", "skill": "stand", "failing": ["push", "slope"],
+                       "verdict": "retry", "finished_at": "t1"},
+        }
+        self.state.data["runs"]["g2"] = {
+            "plan": {"creature": "grandma", "skill": "stand"},
+            "result": {"run_id": "g2", "skill": "stand", "failing": ["push", "slope"],
+                       "verdict": "retry", "finished_at": "t2"},
+        }
+        g3 = F.recipe({"creature": "grandma", "skill": "stand"}, self.state, self.charter)
+        grs = g3["flags"][g3["flags"].index("--reward-scale") + 1]
+        self.assertEqual(g3["flags"][g3["flags"].index("--iters") + 1], "3000")
+        self.assertEqual(g3["flags"][g3["flags"].index("--push-on-prob") + 1], "0.95")
+        self.assertIn("fall=40", grs)
+        self.assertIn("upright=2.5", grs)
+
+
+    def test_posture_skills_train_like_the_posture_pipelines_and_retries_continue(self):
+        self.assertTrue({"arm_reach", "cheer", "supine_glute_bridge"} <= F.posture_skills())
+        self.assertFalse({"stand", "walk"} & F.posture_skills())
+        item = {"creature": "unitree_r1_a5", "skill": "cheer"}
+        orig_seeds, orig_repo = F.SEEDS, F.REPO
+        try:
+            F.REPO = Path(self.d.name)
+            F.SEEDS = F.REPO / "unite" / "factory_seeds"
+            new = F.recipe(item, self.state, self.charter)
+            seed = F.SEEDS / "unitree_r1_a5__cheer" / "latest.pt"
+            seed.parent.mkdir(parents=True)
+            seed.write_bytes(b"pt")
+            retry = F.recipe(item, self.state, self.charter)
+        finally:
+            F.SEEDS, F.REPO = orig_seeds, orig_repo
+        for plan in (new, retry):
+            for flag in ("--reward-scale", "--push-on-prob", "--cpu", "--reset-optimizer"):
+                self.assertNotIn(flag, plan["flags"])
+            self.assertEqual(plan["flags"][plan["flags"].index("--init-std") + 1], "0.2")
+            self.assertEqual(plan["warp_iters"], 1500)
+        self.assertEqual(new["flags"][new["flags"].index("--reference-warmup") + 1], "150")
+        self.assertIsNone(new["seed"])
+        self.assertNotIn("--reference-warmup", retry["flags"])
+        self.assertEqual(retry["seed"], seed)
+        self.assertIn("../factory_seeds/unitree_r1_a5__cheer/latest.pt", retry["flags"])
+
+
+class StartPlan(unittest.TestCase):
+    """When each queued item should start (owner, 2026-12-16: the Training page shows when and where)."""
+
+    NOW = F.parse_iso("2026-12-17T04:00:00Z")
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        self.state = F.State(Path(self.d.name))
+        self.charter = {**F.load_charter(), "cycle_minutes": 15}
+        # Colab runs cheer by hand (just started: a typical 40 min), Google Cloud is 80% through Kim's stand.
+        self.training = [
+            {"device": "colab_gpu", "owner": "manual", "creature": "unitree_r1_a5", "skill": "cheer", "elapsed_s": 300,
+             "iter": 0, "iters": 1500},
+            {"device": "cpu", "owner": "factory", "creature": "kim", "skill": "stand", "elapsed_s": 4000,
+             "iter": 2400, "iters": 3000},
+        ]  # fmt: skip
+
+    def plan(self, work, **kw):
+        args = {"now": self.NOW, "next_cycle": F.parse_iso("2026-12-17T04:10:00Z"),
+                "lanes_on": {"colab_gpu": True, "cloud": True}, "launching": True, **kw}  # fmt: skip
+        return F.plan_starts(work, self.training, self.state, self.charter, **args)
+
+    @staticmethod
+    def item(skill, status="queued", creature="unitree_r1_a5"):
+        return {"id": f"behaviour:{creature}_{skill}", "creature": creature, "skill": skill, "status": status}
+
+    def test_each_item_starts_at_a_check_on_the_first_free_lane_in_list_order(self):
+        kick, cheer, blocked, hold = (self.item("kick", creature="kim"), self.item("cheer"), self.item("walk", "blocked"),
+                                      self.item("hold_centre"))  # fmt: skip
+        out = self.plan([kick, cheer, blocked, hold])
+        # Google Cloud frees at 04:16:40 -> the 04:25 check; Colab frees at 04:35 but waits 15 min after a hand run.
+        self.assertEqual((kick["starts_at"], kick["lane"]), ("2026-12-17T04:25:00Z", "cloud"))
+        self.assertEqual((cheer["starts_at"], cheer["lane"]), ("2026-12-17T04:55:00Z", "colab_gpu"), "stand skills: Colab only")
+        self.assertIsNone(blocked["starts_at"])
+        # hold_centre never runs on Colab: after Kick's typical 90 min on Google Cloud.
+        self.assertEqual((hold["starts_at"], hold["lane"]), ("2026-12-17T05:55:00Z", "cloud"))
+        colab = next(lane for lane in out["lanes"] if lane["id"] == "colab_gpu")
+        self.assertEqual((colab["busy_until"], colab["manual"], colab["skill"]), ("2026-12-17T04:35:00Z", True, "cheer"))
+
+    def test_nothing_is_planned_while_paused_or_with_no_lane_for_it(self):
+        kick = self.item("kick", creature="kim")
+        self.plan([kick], launching=False)
+        self.assertIsNone(kick["starts_at"])
+        cheer = self.item("cheer")
+        self.plan([cheer], lanes_on={"colab_gpu": False, "cloud": True})
+        self.assertIsNone(cheer["starts_at"], "a stand skill never starts on Google Cloud")
+
+
+class LaunchChoice(unittest.TestCase):
+    """Which queued item starts, with every cloud call replaced."""
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        self.state = F.State(Path(self.d.name))
+        self.charter = {**F.load_charter(), "launching": True, "devices": ["colab_gpu", "cpu"]}
+        self.budget = {"day_usd": 0, "day_cap_usd": 100, "month_usd": 0, "month_cap_usd": 100}
+        self.work = [
+            {"id": f"behaviour:{s}", "kind": "behaviour", "title": s, "creature": "unitree_r1_a5", "skill": s,
+             "status": "queued", "behaviour": s, "importance": 5} for s in ("cheer", "walk_slow")]  # fmt: skip
+        self.cloud = mock.Mock(**{"cpu_vm_busy.return_value": False})
+
+    def launch(self, *, colab_ready=True, devices=None, work=None, **lanes):
+        with (
+            mock.patch.object(F, "owner_controls", return_value={"paused": False, "devices": devices}),
+            mock.patch.object(F, "Q") as q,
+            mock.patch.object(F.COLAB, "is_colab_ready", return_value=(colab_ready, "test", None)),
+            mock.patch.object(F.COLAB, "launch_detached_run") as colab,
+        ):
+            q.load_jobs.return_value = {"defaults": {}, "jobs": [
+                {"id": self.charter.get("job_template", "unite_r1_walk_slow_cpu"), "source": "PoPunkouterSoftware"}]}  # fmt: skip
+            why = F.maybe_launch(self.cloud, self.state, self.charter, work or self.work, {}, self.budget, **lanes)
+        return why, colab, q.launch
+
+    def test_a_posture_skill_goes_to_colab_with_its_own_length(self):
+        why, colab, gcp = self.launch()
+        self.assertIsNone(why)
+        self.assertEqual((colab.call_args.kwargs["skill"], colab.call_args.kwargs["warp_iters"]), ("cheer", 1500))
+        gcp.assert_not_called()
+
+    def test_a_posture_skill_waits_for_colab_without_holding_up_google_cloud(self):
+        for case in ({"colab_busy": True}, {"colab_ready": False}, {"devices": ["cpu"]}):
+            with self.subTest(case):
+                why, colab, gcp = self.launch(**case)
+                self.assertIsNone(why)
+                colab.assert_not_called()
+                self.assertIn("--skill walk_slow", gcp.call_args.args[1]["command"])
+
+    def test_a_posture_skill_never_starts_on_a_cpu(self):
+        why, colab, gcp = self.launch(colab_busy=True, work=self.work[:1])
+        self.assertIn("Colab GPU only", why)
+        colab.assert_not_called()
+        gcp.assert_not_called()
+
+
+class ColabCliBridgeTests(unittest.TestCase):
+    def test_uploaded_trainer_files_replace_the_cloned_ones_before_training(self):
+        runner = F.COLAB.build_remote_runner_py("r", "s", ["--skill", "cheer"], ["unite_train.py"])
+        compile(runner, "runner", "exec")
+        self.assertIn('TOOL_FILES = ["unite_train.py"]', runner)
+        self.assertLess(runner.index("git clone"), runner.index("for name in TOOL_FILES"))
+        self.assertLess(runner.index("for name in TOOL_FILES"), runner.index("sh(train_cmd"))
+        self.assertIn("TOOL_FILES = []", F.COLAB.build_remote_runner_py("r", "s", []))
+
+    def test_parse_usage_output_and_warp_flags(self):
+        parsed = F.COLAB.parse_usage_output(
+            "Current balance: 1241.55 compute units\nUsage rate: 9.70/hr\nActive assignments: 1\n"
+        )
+        self.assertEqual(parsed, {"balance_cu": 1241.55, "rate_cu_per_hr": 9.7, "active_assignments": 1})
+        self.assertIsNone(F.COLAB.parse_usage_output("not signed in"))
+
+        cpu_flags = [
+            "--creature", "kim", "--skill", "stand", "--app", "UNITE", "--cpu", "--workers", "8",
+            "--torch-threads", "2", "--steps", "64", "--num-envs", "128", "--iters", "2000",
+            "--curriculum", "full", "--resume-from", "../factory_seeds/kim__stand/latest.pt", "--reset-optimizer",
+        ]
+        wf = F.COLAB.warp_flags_from_plan(cpu_flags, warp_iters=1200, remote_seed="/content/seed_latest.pt")
+        self.assertNotIn("--cpu", wf)
+        self.assertNotIn("--workers", wf)
+        self.assertIn("--backend", wf)
+        self.assertEqual(wf[wf.index("--backend") + 1], "warp")
+        self.assertEqual(wf[wf.index("--num-envs") + 1], "4096")
+        self.assertEqual(wf[wf.index("--iters") + 1], "1200")
+        self.assertEqual(wf[wf.index("--resume-from") + 1], "/content/seed_latest.pt")
+        self.assertIn("--reset-optimizer", wf)
+        self.assertTrue(F.COLAB.warp_supported_skill("stand"))
+        self.assertTrue(F.COLAB.warp_supported_skill("dribble"))
+        self.assertFalse(F.COLAB.warp_supported_skill("hold_centre"))
+
+    def test_judge_finished_colab_promotes_and_updates_seed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            st = F.State(root / "state")
+            charter = F.load_charter()
+            runs_root = root / "cloud_runs"
+            rid = "factory_colab_kim_stand_20261216_150000"
+            run_dir = runs_root / rid
+            brain_dir = run_dir / "kim_stand"
+            brain_dir.mkdir(parents=True)
+            (brain_dir / "eval.json").write_text(json.dumps({"flat": {"pass": True}, "slope": {"pass": True}}), encoding="utf-8")
+            (brain_dir / "policy.json").write_text(json.dumps({"ready": True}), encoding="utf-8")
+            (brain_dir / "latest.pt").write_bytes(b"ckpt")
+            (run_dir / "SUMMARY.txt").write_text("exit code : 0\nseconds : 600\nended : 2026-12-16T15:10:00Z\n", encoding="utf-8")
+            (run_dir / "colab_status.json").write_text(
+                json.dumps({
+                    "run_id": rid, "slug": "kim_stand", "creature": "kim", "skill": "stand",
+                    "behaviour": "kim_stand", "status": "finished", "exit_code": 0,
+                    "started_at": "2026-12-16T15:00:00Z", "ended_at": "2026-12-16T15:10:00Z",
+                }),
+                encoding="utf-8",
+            )
+            orig_seeds = F.SEEDS
+            try:
+                F.SEEDS = root / "seeds"
+                F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-16T00:00:00Z"), runs_root=runs_root)
+            finally:
+                F.SEEDS = orig_seeds
+            res = st.data["runs"][rid]["result"]
+            self.assertEqual(res["verdict"], "promote")
+            self.assertEqual((res["corners_passed"], res["corners_total"]), (2, 2))
+            self.assertTrue((root / "seeds" / "kim__stand" / "latest.pt").is_file())
+            bud = F.spend(st, charter, [], now=F.parse_iso("2026-12-16T15:15:00Z"))
+            self.assertEqual(bud["day_usd"], 0.0, "Colab GPU runs never bill GCP dollars")
 
 
 if __name__ == "__main__":

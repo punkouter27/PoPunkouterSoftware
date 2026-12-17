@@ -3,7 +3,7 @@
 // It loads the SAME sim core the /global/unite/live page runs (src/.../wwwroot/js/unite/unite-sim.js) with the
 // same MuJoCo WASM build (@mujoco/mujoco 4.1.0, the version every UNITE v3 contract pins), replays each brain in
 // App_Data/global/unite_gallery/gallery.json from the deterministic reset, and compares every qpos with the
-// trainer-side reference docs/unite/tools/render_brain.py wrote. Exit 1 when any brain drifts more than
+// trainer-side reference unite/tools/render_brain.py wrote. Exit 1 when any brain drifts more than
 // --tol degrees or falls at a different step.
 //
 //   cd scripts/unite-live && npm install && node parity.mjs [--creature unitree_r1_a5] [--tol 0.5] [--corners]
@@ -24,13 +24,13 @@ import * as ort from "onnxruntime-web";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../..");
 const gallery = path.join(repo, "src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery");
-const creatures = path.join(repo, "docs/unite/creatures");
+const creatures = path.join(repo, "unite/creatures");
 const cache = path.join(process.env.LOCALAPPDATA ?? path.join(process.env.HOME ?? "", ".cache"), "PoPunkouterSoftware", "brains");
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const only = arg("creature", null);
 const tol = Number(arg("tol", "0.5"));
 const corners = process.argv.includes("--corners");
-const envelope = JSON.parse(fs.readFileSync(path.join(repo, "docs/unite/training-envelope.json"), "utf8"));
+const envelope = JSON.parse(fs.readFileSync(path.join(repo, "unite/training-envelope.json"), "utf8"));
 
 const { loadModel, UniteSim, parity, conditionsFromCorner, NOMINAL } = await import(pathToFileURL(path.join(repo, "src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js")).href);
 const mujoco = await loadMujoco();

@@ -80,7 +80,8 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("GetGlobalBehaviours");
 
         behaviours.MapPost("/", async (UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
-                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks,
+                CancellationToken ct) =>
             {
                 var validation = await validator.ValidateAsync(request, ct);
                 if (!validation.IsValid)
@@ -102,7 +103,10 @@ internal static partial class GlobalBehaviourEndpoints
                     return mismatch;
 
                 var record = UniteBehaviourCatalog.Create(request, clock.GetUtcNow());
-                return await store.AddAsync(record, ct) switch
+                var added = await store.AddAsync(record, ct);
+                if (added == UniteBehaviourWrite.Ok)
+                    checks.CheckSoon();
+                return added switch
                 {
                     UniteBehaviourWrite.Ok => Results.Created($"/api/global/behaviours/{record.Id}", Project(record, data, dynamicSkills)),
                     UniteBehaviourWrite.Conflict => Results.Problem($"A behaviour with the id '{record.Id}' already exists.", statusCode: StatusCodes.Status409Conflict),
@@ -114,7 +118,8 @@ internal static partial class GlobalBehaviourEndpoints
             .ProducesValidationProblem();
 
         behaviours.MapPut("/{id}", async (string id, UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
-                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks,
+                CancellationToken ct) =>
             {
                 // The route names the behaviour; an id in the body cannot redirect the edit to another one.
                 request.Id = id;
@@ -136,7 +141,10 @@ internal static partial class GlobalBehaviourEndpoints
                 if (edited is null)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
 
-                return await store.ReplaceAsync(edited, etag, ct) switch
+                var replaced = await store.ReplaceAsync(edited, etag, ct);
+                if (replaced == UniteBehaviourWrite.Ok)
+                    checks.CheckSoon();
+                return replaced switch
                 {
                     UniteBehaviourWrite.Ok => Results.Ok(Project(edited, data, dynamicSkills)),
                     UniteBehaviourWrite.Conflict => Results.Problem($"{current.Title} changed while you were editing it. Reload and try again.", statusCode: StatusCodes.Status409Conflict),
@@ -150,8 +158,13 @@ internal static partial class GlobalBehaviourEndpoints
 
         // Delete behaviour (Step 2 Edit drawer; owner, 2026-12-08): the behaviour, its runs, candidates and versions and
         // each run's files, never while it trains. Published brains stay in the brain store. See TrainingWiper.
-        behaviours.MapDelete("/{id}", async (string id, TrainingWiper wiper, CancellationToken ct) =>
-                ToResult(await wiper.DeleteBehaviourAsync(id, ct)))
+        behaviours.MapDelete("/{id}", async (string id, TrainingWiper wiper, FactoryCheckRunner checks, CancellationToken ct) =>
+            {
+                var outcome = await wiper.DeleteBehaviourAsync(id, ct);
+                if (outcome.Result is not null)
+                    checks.CheckSoon();
+                return ToResult(outcome);
+            })
             .WithName("RemoveGlobalBehaviour")
             .RequireSameOrigin();
 
@@ -174,7 +187,7 @@ internal static partial class GlobalBehaviourEndpoints
         // ── AI skill generation (Step 2 / Step 3): turn a plain-English behaviour into a validated reward plug-in ──
         behaviours.MapPost("/{id}/generate-skill", async (string id, GenerateSkillRequest request, GlobalDataStore data,
                 UniteBehaviourStore store, BehaviourSkillGenerator generator, GcpTrainingService cloud,
-                BehaviourLaptopTrainer laptop, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+                BehaviourLaptopTrainer laptop, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, _) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -205,6 +218,7 @@ internal static partial class GlobalBehaviourEndpoints
                 var write = await store.SaveSkillAsync(generated, ct);
                 if (write != UniteBehaviourWrite.Ok)
                     return Unavailable();
+                checks.CheckSoon(); // its reward exists now: the factory can queue it
 
                 var skillDto = generated.ToSkillDto();
                 return Results.Ok(new GenerateSkillResponse
@@ -442,13 +456,13 @@ internal static partial class GlobalBehaviourEndpoints
 
     /// <summary>
     /// Refuses launching a Google Cloud VM when a newly imported/edited creature has uncommitted local changes in
-    /// <c>docs/unite/creatures/&lt;id&gt;/</c> (cloud VMs clone git and would fail without those files).
+    /// <c>unite/creatures/&lt;id&gt;/</c> (cloud VMs clone git and would fail without those files).
     /// </summary>
     private static string? UncommittedCreatureProblem(string repoRoot, string creature)
     {
         if (!BehaviourIds.IsValid(creature))
             return null;
-        var relPath = $"docs/unite/creatures/{creature}";
+        var relPath = $"unite/creatures/{creature}";
         if (!Directory.Exists(UnitePaths.CreatureDir(repoRoot, creature)))
             return null;
         try

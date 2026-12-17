@@ -10,7 +10,7 @@ namespace PoPunkouterSoftware.Api;
 /// <summary>
 /// Generates, compiles, and previews non-skinned programmatic UNITE creatures and objects (worms, spiders, chairs,
 /// cabinets, props, custom mechanisms) from plain-English descriptions using Azure AI Foundry (<see cref="AiTriageService"/>)
-/// and verifies every draft in real MuJoCo 4.1.0 via <c>docs/unite/tools/unite_primitive.py --preview-mjcf</c>.
+/// and verifies every draft in real MuJoCo 4.1.0 via <c>unite/tools/unite_primitive.py --preview-mjcf</c>.
 /// Failures trigger one automatic repair attempt with the exact MuJoCo error.
 /// </summary>
 public sealed partial class ModelPrimitiveGenerator(
@@ -33,7 +33,7 @@ public sealed partial class ModelPrimitiveGenerator(
     public string? PreviewUnavailable =>
         IsLocal
             ? !File.Exists(Path.Combine(UnitePaths.ToolsDir(local.RepoRoot!), "unite_primitive.py"))
-                ? "The UNITE primitive generator (docs/unite/tools/unite_primitive.py) is missing from this repo checkout."
+                ? "The UNITE primitive generator (unite/tools/unite_primitive.py) is missing from this repo checkout."
                 : null
             : tools.IsConfigured
                 ? null
@@ -333,7 +333,7 @@ public sealed partial class ModelPrimitiveGenerator(
         if (request.Actuated is true)
             sb.AppendLine("Motion requirement: include motorized 1-DoF hinge/slide joints and matching <actuator><position .../> entries.");
         else if (request.Actuated is false)
-            sb.AppendLine("Motion requirement: passive/rigid object only — do NOT add <actuator> motors (0 joints for rigid props, or passive damped hinges/slides for doors/drawers).");
+            sb.AppendLine("Motion requirement: rigid object only — 0 internal joints and no <actuator> block (if any joints are added, pair every joint with a <position> actuator so it can move).");
 
         if (!string.IsNullOrWhiteSpace(request.PreviousMjcf))
         {
@@ -396,8 +396,9 @@ public sealed partial class ModelPrimitiveGenerator(
            - For motorized creatures or motorized mechanisms, pair each driven joint with a <position> actuator in <actuator>
              with sane kp, kv, ctrlrange matching the joint range, and finite forcerange.
            - For static/rigid furniture (chairs, tables, stools, crates), use 0 internal joints and no <actuator> block.
-           - For articulated furniture (cabinets, doors, drawers, chests), use hinge joints for doors and slide joints
-             for drawers, with damping >= 0.5 (and actuators if requested or helpful).
+           - For articulated solid-body objects (cabinets, doors, drawers, chests, lamps, jointed furniture), use hinge or slide joints
+             with damping >= 0.5 AND pair EVERY internal joint with a matching <position> actuator in <actuator> (with sane kp, kv,
+             ctrlrange matching the joint range, and finite forcerange) so the object can move its joints and create movement.
         8. Walking / locomotion joint axes:
            - Because forward is +X and up is +Z, leg hip-pitch and knee-pitch hinges that swing legs forward and backward
              along +X MUST use axis="0 1 0" (pitch around +Y). Never put walking pitch joints on axis="1 0 0" (that is

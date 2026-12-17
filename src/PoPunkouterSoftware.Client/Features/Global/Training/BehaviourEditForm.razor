@@ -1,0 +1,223 @@
+@namespace PoPunkouterSoftware.Client
+@using FluentValidation
+@using PoPunkouterSoftware.Shared
+@inject IValidator<UniteBehaviourEditRequest> Validator
+@inject PortfolioApiClient Api
+
+@* Add one behaviour: give it a name and describe what it should learn. Every behaviour added here is something new
+   (owner, 2026-12-16): when saved, the site calls Azure AI to generate, AST-check and (on PC) MuJoCo smoke-test a reward
+   plug-in immediately so it is ready for training with no manual coding. *@
+<form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-title" Text="Name" />
+        <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
+                       Placeholder="@Example.Name" class="global-search" />
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Title)" />
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Id)" />
+    </div>
+
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-requirements" Text="What should it learn?" />
+        <RadzenTextArea Name="bf-requirements" @bind-Value="Request.Requirements"
+                        Rows="4" Disabled="@RequirementsLocked" MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements"
+                        Placeholder="@Example.Learn" class="global-search" />
+        @if (RequirementsLocked)
+        {
+            <span class="global-note">Frozen in the Complete version.</span>
+        }
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Requirements)" />
+    </div>
+
+    @if (IsNew)
+    {
+        <p class="global-note" role="status">
+            @if (CanGenerateSkills)
+            {
+                <text>Saving writes the scoring rules for this behaviour with AI and checks them, so it can join the training queue.</text>
+            }
+            else
+            {
+                <text>AI is off on this host, so this saves as a request until its scoring rules are generated.</text>
+            }
+        </p>
+    }
+    <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Skill)" />
+
+    @if (_progressNote is not null)
+    {
+        <p class="global-note" role="status" aria-live="polite">@_progressNote</p>
+    }
+
+    @if (_problem is not null)
+    {
+        <p class="behaviour-problem" role="alert">@_problem</p>
+    }
+
+    <div class="behaviour-actions">
+        <RadzenButton ButtonType="ButtonType.Submit" Text="@SubmitText" Disabled="@_saving" IsBusy="@_saving" />
+        <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Text="Cancel" Click="@(() => OnCancel.InvokeAsync())" Disabled="@_saving" />
+    </div>
+
+    @if (!IsNew)
+    {
+        @* Delete asks once more in place (owner, 2026-12-08): the behaviour goes with all its training and non-deployed brains. *@
+        <div class="behaviour-actions behaviour-remove">
+            @if (_confirmRemove)
+            {
+                <span class="global-note" role="status">
+                    Delete @Request.Title, all its training (runs, results, versions and their files), and any of its brains not deployed to another app? This cannot be undone.
+                    Brains deployed to other apps are kept.
+                </span>
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete"
+                              Click="RemoveAsync" Disabled="@_saving" IsBusy="@_saving" />
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Keep"
+                              Click="@(() => _confirmRemove = false)" Disabled="@_saving" />
+            }
+            else
+            {
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Delete behaviour"
+                              Icon="delete" Click="@(() => _confirmRemove = true)" Disabled="@_saving" />
+            }
+        </div>
+    }
+</form>
+
+@code {
+    /// <summary>A copy the form may change; the caller's list is untouched until the save succeeds.</summary>
+    [Parameter, EditorRequired] public UniteBehaviourEditRequest Request { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; }
+    [Parameter] public bool RequirementsLocked { get; set; }
+
+    /// <summary>The model's contract kind (humanoid, quadruped, arachnid, worm, free); empty while unknown. It picks the example words.</summary>
+    [Parameter] public string? BodyType { get; set; }
+
+    /// <summary>Merged catalog + AI-generated skills from the server: a new behaviour never takes one of their ids.</summary>
+    [Parameter] public IReadOnlyList<UniteSkillDto>? Skills { get; set; }
+
+    /// <summary>True when the host can call Azure AI to generate a new reward plug-in on save.</summary>
+    [Parameter] public bool CanGenerateSkills { get; set; }
+
+    [Parameter] public EventCallback<(UniteBehaviourDto Behaviour, string? Note)> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>The behaviour was deleted (the sentence saying so, with anything left behind): the list reloads.</summary>
+    [Parameter] public EventCallback<string> OnRemoved { get; set; }
+
+    private bool _confirmRemove;
+
+    /// <summary>Example words for the model's body type: a worm does not walk across a room.</summary>
+    private (string Name, string Learn) Example => BodyType switch
+    {
+        "worm" => ("Crawl forward", "Crawl slowly forward in a straight line"),
+        "quadruped" => ("Trot across the room", "Trot forward on four legs without falling over"),
+        "arachnid" => ("Scuttle forward", "Walk forward on all legs without tipping over"),
+        _ => ("Walk across the room", "Stand up and walk forward without falling over"),
+    };
+
+    private async Task RemoveAsync()
+    {
+        if (_saving)
+            return;
+        _saving = true;
+        _problem = null;
+        try
+        {
+            var (result, problem) = await Api.RemoveBehaviourAsync(Request.Id);
+            if (problem is not null)
+            {
+                _problem = problem;
+                _confirmRemove = false;
+                return;
+            }
+
+            await OnRemoved.InvokeAsync(TrainingDeleteText.Describe(result, $"Deleted {Request.Title}"));
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Dictionary<string, string> _errors = [];
+    private string Model => UniteCreatures.OrDefault(Request.Creature);
+
+    private string? _problem;
+    private string? _progressNote;
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrEmpty(Request.Creature))
+            Request.Creature = GlobalBrainStore.DefaultCreature;
+    }
+
+    private string SubmitText => !IsNew
+        ? "Save changes"
+        : CanGenerateSkills
+            ? "Add & generate with AI"
+            : "Request behaviour";
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+            return;
+
+        if (IsNew)
+        {
+            Request.Id = BehaviourSkills.MakeId(Model, Request.Title);
+            Request.Skill = BehaviourSkills.NewSkillId(Request.Title, Model, Skills);
+        }
+        if (Request.Importance is < 1 or > 10)
+            Request.Importance = 5;
+
+        var validation = Validator.Validate(Request);
+        _errors = validation.Errors
+            .GroupBy(e => e.PropertyName)
+            .ToDictionary(g => g.Key, g => g.First().ErrorMessage);
+        _problem = null;
+        _progressNote = null;
+        if (!validation.IsValid)
+            return;
+
+        _saving = true;
+        try
+        {
+            var (saved, problem) = await Api.SaveBehaviourAsync(Request, IsNew);
+            if (saved is null)
+            {
+                _problem = problem;
+                return;
+            }
+
+            if (IsNew && CanGenerateSkills && saved.NeedsCode)
+            {
+                _progressNote = $"Generating and checking the '{saved.Skill}' reward with AI…";
+                StateHasChanged();
+                var gen = await Api.GenerateBehaviourSkillAsync(saved.Id);
+                if (gen.Ok && gen.Behaviour is not null)
+                {
+                    await OnSaved.InvokeAsync((gen.Behaviour, gen.Message));
+                    return;
+                }
+
+                await OnSaved.InvokeAsync((saved, $"Saved {saved.Title}, but AI reward generation did not finish: {gen.Message ?? "try again with Generate skill."}"));
+                return;
+            }
+
+            await OnSaved.InvokeAsync((saved, null));
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _saving = false;
+            _progressNote = null;
+        }
+    }
+}

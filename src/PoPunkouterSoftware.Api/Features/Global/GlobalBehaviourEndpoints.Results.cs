@@ -20,7 +20,7 @@ internal static partial class GlobalBehaviourEndpoints
         // ── Mark Complete and Improve (slice 6) ──
 
         behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
-                BehaviourPublisher publisher, PlaygroundStore playground, TimeProvider clock, CancellationToken ct) =>
+                BehaviourPublisher publisher, PlaygroundStore playground, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -50,6 +50,7 @@ internal static partial class GlobalBehaviourEndpoints
                 }
 
                 var saved = await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, ct);
+                checks.CheckSoon(); // Complete leaves the queue
 
                 // Mark Complete also puts the brain in The Playground (owner, 2026-12-10: it was a second button, and
                 // the Playground page said it happened by itself). Best effort: the brain is Complete either way, and
@@ -315,6 +316,43 @@ internal static partial class GlobalBehaviourEndpoints
             })
             .WithTags("Global")
             .WithName("ExportGlobalBrainToRepo")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        // Copy model pack directly to a registered Unreal app's GitHub repo (clone, adopt, fetch brains, deploy model, commit & push).
+        app.MapPost("/api/global/models/{modelId}/copy-pack", async (string modelId, ModelPackExportRequest request,
+                BrainRepoExporter exporter, UniteHistoryService history, CancellationToken ct) =>
+            {
+                var unrealTargets = exporter.Targets.Where(t => t.Repo.EndsWith("Unreal", StringComparison.Ordinal)).ToList();
+                if (BrainExportTargets.Find(request.Repo, unrealTargets) is not { } target)
+                {
+                    return Results.Problem(
+                        $"'{request.Repo}' is not a registered Unreal app repo. Choose one of: {string.Join(", ", unrealTargets.Select(t => t.Repo))}.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+                if (request.Brains.Count == 0)
+                    return Results.Problem("Select at least one brain to copy in the pack.", statusCode: StatusCodes.Status400BadRequest);
+                if (!exporter.IsAvailable)
+                    return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
+
+                var index = exporter.ReadIndex();
+                var brains = new List<BrainStoreIndex.Entry>(request.Brains.Count);
+                foreach (var name in request.Brains.Distinct(StringComparer.Ordinal))
+                {
+                    if (BrainStoreIndex.ExportProblem(index, name) is { } problem)
+                        return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                    brains.Add(BrainStoreIndex.Find(index, name)!);
+                }
+
+                var exported = await exporter.CopyPackToGitHubAsync(modelId, brains, target, request.RunAccept, request.IncludeUe5Presets, ct);
+                await history.RecordAsync(HistoryKinds.Export, $"pack:{target.Repo}:{modelId}",
+                    $"Pushed {modelId} pack ({brains.Count} brain(s)) to GitHub ({target.Repo})", ct,
+                    outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: modelId,
+                    details: [$"Model: {modelId}", $"Repo: {target.Repo}", $"Brains: {string.Join(", ", brains.Select(b => b.Name))}"]);
+                return Results.Ok(exported);
+            })
+            .WithTags("Global")
+            .WithName("CopyModelPackToGitHub")
             .RequireAuthorization()
             .RequireSameOrigin();
 

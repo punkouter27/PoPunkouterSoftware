@@ -7,11 +7,11 @@ namespace PoPunkouterSoftware.Api;
 /// <summary>
 /// The PC half of Mark Complete (U10/U11 in docs/architecture.md, UNITE contract): puts the approved brain in the shared brain store with
 /// <c>brains.py publish</c> and writes its plain-language run report with <c>run_report.py</c>. Both are the UNITE tools,
-/// run on the PC because publishing updates the git-tracked <c>docs/unite/brains.json</c> (committed from here) and
+/// run on the PC because publishing updates the git-tracked <c>unite/brains.json</c> (committed from here) and
 /// needs the owner's <c>az</c> sign-in on <c>stpobrains</c>.
 /// </summary>
 /// <remarks>
-/// A cloud result's files are first copied from the bucket into <c>docs/unite/cloud_runs/&lt;run&gt;/</c> (git-ignored),
+/// A cloud result's files are first copied from the bucket into <c>unite/cloud_runs/&lt;run&gt;/</c> (git-ignored),
 /// where the tools expect them. The .onnx is re-hashed before anything is published.
 /// </remarks>
 public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrainingService local, GcpTrainingService cloud,
@@ -100,7 +100,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
                 ? "Brain list refreshed: UNITE Home shows the new brain."
                 : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
 
-            log.AppendLine("The brain is in the shared brain store's index: the Azure site shows it now. docs/unite/brains.json (its git snapshot) changed: commit it with the next git sync.");
+            log.AppendLine("The brain is in the shared brain store's index: the Azure site shows it now. unite/brains.json (its git snapshot) changed: commit it with the next git sync.");
         }
         else
         {
@@ -112,7 +112,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
     /// <summary>
     /// Mark Complete in Azure: the tools service copies the run from the bucket (links and a read-only token from here),
     /// publishes the brain with brains.py, keeps its entry in the store's own index (option A, owner 2026-12-10) and writes
-    /// the run report there. The PC's sync copies the entry into docs/unite/brains.json later.
+    /// the run report there. The PC's sync copies the entry into unite/brains.json later.
     /// </summary>
     private async Task<Result> PublishRemoteAsync(UniteBehaviourRecord behaviour, BehaviourCandidateDto candidate, int version,
         BehaviourVersionDto? previous, CancellationToken ct)
@@ -164,7 +164,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
         var report = job.Result is { ValueKind: System.Text.Json.JsonValueKind.Object } r && r.TryGetProperty("report", out var slug)
             ? slug.GetString()
             : null;
-        log.AppendLine("The brain is in the shared brain store and its cloud index; the PC's sync copies it into docs/unite/brains.json.");
+        log.AppendLine("The brain is in the shared brain store and its cloud index; the PC's sync copies it into unite/brains.json.");
         return new Result(true, log.ToString(), report is null ? null : report + ".html");
     }
 

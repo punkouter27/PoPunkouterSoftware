@@ -2,7 +2,7 @@ namespace PoPunkouterSoftware.Api;
 
 /// <summary>
 /// Resolves whether the web app is running locally on the owner's PC (<c>Development</c> environment with
-/// <c>docs/unite/tools/unite_train.py</c> present). In Azure/Production this service is always unavailable.
+/// <c>unite/tools/unite_train.py</c> present). In Azure/Production this service is always unavailable.
 /// </summary>
 public sealed class LocalTrainingService
 {
@@ -16,7 +16,7 @@ public sealed class LocalTrainingService
         _env = env;
         _repoRoot = FindRepoRoot(env.ContentRootPath);
         _workspaceRoot = _repoRoot is null ? null : Directory.GetParent(_repoRoot)?.FullName;
-        _hasTrainer = _repoRoot is not null && File.Exists(Path.Combine(_repoRoot, "docs", "unite", "tools", "unite_train.py"));
+        _hasTrainer = _repoRoot is not null && File.Exists(Path.Combine(_repoRoot, "unite", "tools", "unite_train.py"));
     }
 
     /// <summary>True only when the web app is running locally on the owner's PC with the UNITE trainer present.</summary>

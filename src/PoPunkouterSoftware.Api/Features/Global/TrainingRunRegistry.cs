@@ -77,7 +77,7 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
     }
 
     /// <summary>
-    /// Gives every UNITE run on this PC that has no session one: laptop run folders (<c>docs/unite/behaviour_runs/*</c>)
+    /// Gives every UNITE run on this PC that has no session one: laptop run folders (<c>unite/behaviour_runs/*</c>)
     /// and cloud runs launched from here (<c>scripts/gcp/runs/*/job.env</c>, artifacts pulled or still in the bucket).
     /// Idempotent: a run already recorded (on any behaviour) is left as it is. Null when the table cannot be reached.
     /// </summary>

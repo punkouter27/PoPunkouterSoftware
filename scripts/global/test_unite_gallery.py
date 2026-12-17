@@ -1,4 +1,4 @@
-"""The gallery's and the live player's default commands follow docs/unite/postures.json, so a new posture skill
+"""The gallery's and the live player's default commands follow unite/postures.json, so a new posture skill
 cannot be forgotten again (supine_glute_bridge and supine_dead_bug were).
 
 Run:  python -m pytest -q scripts/global/test_unite_gallery.py
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import unite_gallery as ug  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
-SKILLS = json.loads((REPO / "docs" / "unite" / "postures.json").read_text(encoding="utf-8"))["skills"]
+SKILLS = json.loads((REPO / "unite" / "postures.json").read_text(encoding="utf-8"))["skills"]
 SIM_JS = (REPO / "src" / "PoPunkouterSoftware.Client" / "wwwroot" / "js" / "unite" / "unite-sim.js").read_text(
     encoding="utf-8")
 

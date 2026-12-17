@@ -6,12 +6,15 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
+/// <summary>What the factory does with an uploaded mesh once it is a model: train it, and close the request it answers.</summary>
+public sealed record MeshHandover(bool Train, string? Request);
+
 /// <summary>
 /// Step 1 · Add a model (RULES.md C1): an uploaded rigged skinned mesh goes through the UNITE pipeline on this PC —
-/// <c>docs/unite/tools/unite_import.py</c> (read the rig, work out bodies/joints/masses/roles, bind the skin), then
+/// <c>unite/tools/unite_import.py</c> (read the rig, work out bodies/joints/masses/roles, bind the skin), then
 /// <c>check_creatures.py</c> and <c>build_skin.py --check</c>, then the crawl's <c>--only unite</c> step so the model
 /// shows on Step 1. Only when this app runs on the PC (Development, the repo beside it): the importer needs Python,
-/// Blender for FBX and write access to <c>docs/unite/creatures</c>. One import at a time; jobs live in memory.
+/// Blender for FBX and write access to <c>unite/creatures</c>. One import at a time; jobs live in memory.
 /// Every process gets its arguments as a list (no shell), and the model id is validated before it reaches one.
 /// On the Azure site (owner, 2026-12-09) a model made from code (preset or AI/custom MJCF) is built by the UNITE tools
 /// service (<see cref="UniteToolsClient"/>) into the blob store (<see cref="UniteCloudCreatures"/>); this class only
@@ -33,7 +36,9 @@ public sealed partial class ModelImporter(
 {
     private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    public const int MaxMegabytes = 200;
+    /// <summary>The largest mesh file this PC takes.</summary>
+    public const int LocalMaxMegabytes = 500;
+    private const int CloudMaxMegabytes = 200;
     private const int LogLines = 60;
     private const string Uv = "uv";
     private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4", "pillow==13.0.0"];
@@ -50,6 +55,8 @@ public sealed partial class ModelImporter(
     /// <summary>True when the UNITE tools run on this PC (Development with the repo); otherwise the tools service runs them.</summary>
     public bool IsLocal => env.IsDevelopment() && local.RepoRoot is not null && !tools.UseOnPc;
 
+    private int MaxMegabytes => IsLocal ? LocalMaxMegabytes : CloudMaxMegabytes;
+
     /// <summary>Null when a rigged mesh can be uploaded here, else why not (plain words for the page).</summary>
     public string? Unavailable =>
         !IsLocal
@@ -57,7 +64,7 @@ public sealed partial class ModelImporter(
                 ? null
                 : "Uploading a rigged mesh needs the UNITE tools service and the site's blob store, which are not set up on this host."
             : !File.Exists(Path.Combine(ToolsDir!, "unite_import.py"))
-                ? "The UNITE importer (docs/unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
+                ? "The UNITE importer (unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
                 : null;
 
     /// <summary>Null when a model can be made from code (preset or MJCF) here or through the tools service, else why not.</summary>
@@ -65,7 +72,7 @@ public sealed partial class ModelImporter(
         IsLocal
             ? File.Exists(Path.Combine(ToolsDir!, "unite_primitive.py"))
                 ? null
-                : "The UNITE creature generator (docs/unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master."
+                : "The UNITE creature generator (unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master."
             : tools.IsConfigured
                 ? null
                 : "Adding a model needs the UNITE tools service, which is not set up on this host (UniteTools:BaseUrl, UniteTools:ApiKey).";
@@ -134,7 +141,7 @@ public sealed partial class ModelImporter(
                 if (!isImported)
                     return $"'{id}' is a built-in model and cannot be replaced by mesh import. Pick another id.";
                 if (!force)
-                    return $"A model called '{id}' already exists. Pick another id or check 'Replace existing imported model'.";
+                    return $"A model called '{id}' already exists. Pick another id, or tick 'Replace a model that already has this id' under Advanced.";
             }
         }
         return null;
@@ -155,19 +162,25 @@ public sealed partial class ModelImporter(
             .Any(dir => File.Exists(Path.Combine(dir.Trim(), exeName)));
     }
 
+    private const string NoBlender = "Importing an .fbx requires Blender on this PC (not found in Program Files, PATH or BLENDER env var). Install Blender or export as .glb.";
+
     /// <summary>Saves the upload and starts the pipeline in the background; the page polls <see cref="Get"/>.</summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartAsync(IFormFile file, string id, double? heightM, double? massKg,
-        string convention, string forward = "auto", bool force = false, bool neutralPose = false, CancellationToken ct = default)
+        string convention, string forward = "auto", bool force = false, bool neutralPose = false,
+        MeshHandover? handover = null, CancellationToken ct = default)
     {
         if (Unavailable is { } why)
             return (null, why);
         if (ValidateId(id, force) is { } bad)
             return (null, bad);
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!ModelImportFields.Extensions.Contains(ext))
-            return (null, "Upload a rigged mesh as .glb or .fbx.");
+        if (!ModelImportFields.Extensions.Contains(ext) && !(ext == ModelImportFields.Zip && IsLocal))
+            return (null, IsLocal ? "Upload a rigged mesh as .glb, .fbx or a .zip of one." : "Upload a rigged mesh as .glb or .fbx.");
+        if (handover?.Request is { } asked && IsLocal
+            && (!FactoryCharacters.IsValidRequestId(asked) || FactoryStatusReader.ReadFile(local.RepoRoot).Requests.All(r => r.Id != asked)))
+            return (null, "The request this mesh was for is not on the Training page any more. Open Add model without it.");
         if (ext == ".fbx" && IsLocal && !HasBlender())
-            return (null, "Importing an .fbx requires Blender on this PC (not found in Program Files, PATH or BLENDER env var). Install Blender or export as .glb.");
+            return (null, NoBlender);
         if (file.Length <= 0 || file.Length > MaxMegabytes * 1024L * 1024L)
             return (null, $"The file must be between 1 byte and {MaxMegabytes} MB.");
         if (!await HasExpectedMagicHeaderAsync(file, ext, ct))
@@ -193,7 +206,7 @@ public sealed partial class ModelImporter(
             _jobs[job.Id] = job;
             await PersistAsync(job, ct);
             // the import outlives the upload request on purpose: the page polls the job
-            _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention, forward, force, neutralPose), CancellationToken.None);
+            _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention, forward, force, neutralPose, handover), CancellationToken.None);
             return (job.Snapshot(), null);
         }
         catch (Exception ex)
@@ -246,7 +259,7 @@ public sealed partial class ModelImporter(
     }
 
     /// <summary>
-    /// Saves a custom/AI-generated programmatic MJCF model into <c>docs/unite/creatures/&lt;id&gt;</c> via
+    /// Saves a custom/AI-generated programmatic MJCF model into <c>unite/creatures/&lt;id&gt;</c> via
     /// <c>unite_primitive.py custom</c> (no rig, no skin), then runs the UNITE checks and refreshes the catalogue.
     /// </summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartCustomPrimitiveAsync(ModelCustomCreateRequest request, CancellationToken ct = default)

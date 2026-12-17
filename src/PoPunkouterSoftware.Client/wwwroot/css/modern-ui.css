@@ -380,9 +380,8 @@ a {
     padding: var(--app-space-lg) var(--app-space-md) var(--app-space-xl);
 }
 
-/* ── Top bar: the brand upper-left, the settings gear upper-right ────────────
-   The estate header (.po-header in po-tokens.css draws the title and the gear). The page
-   links were hidden from 2026-10-20 and removed on 2026-10-30. */
+/* ── Top bar: the brand upper-left, the Microsoft session controls upper-right ─
+   The estate header (.po-header in po-tokens.css draws the title). */
 .app-topbar {
     display: flex;
     align-items: center;
@@ -811,7 +810,7 @@ a.app-kpi.is-link:focus-visible {
    never scrolls horizontally; a per-table container is the escape hatch it allows. The
    element carries tabindex="0" + role="group" so a keyboard can reach what is off-screen. */
 /* Segmented choice: a row of pill buttons, one `is-active`, each with aria-pressed. The /users
-   window picker and every /settings row. */
+   window picker. */
 .app-segmented {
     display: flex;
     gap: var(--app-space-3xs);
@@ -1385,7 +1384,6 @@ a.app-kpi.is-link:focus-visible {
 
 @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-        .portfolio-stack,
         .app-pane,
         .signins-page .app-card {
             animation: app-rise linear backwards;

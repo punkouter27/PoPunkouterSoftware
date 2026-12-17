@@ -127,9 +127,10 @@ window.appScrollActiveNav = function () {
 };
 
 /**
- * Expand any ancestor <details> (e.g. collapsed contract checks) and scroll to the target rule id.
+ * Expand any ancestor <details> (e.g. collapsed contract checks) and scroll to the target id: to the middle of the
+ * window for a rule, or with block "start" to the top for a whole section.
  */
-window.appScrollToRule = function (id) {
+window.appScrollToRule = function (id, block) {
     const el = document.getElementById(id);
     if (!el) return;
     let parent = el.parentElement;
@@ -139,8 +140,10 @@ window.appScrollToRule = function (id) {
     }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     requestAnimationFrame(() => {
-        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+        el.scrollIntoView({ block: block || 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
         if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+        // Focus moves there for keyboard and screen-reader users; a ring round a whole section only looks like an error.
+        if (block === 'start') el.style.outline = 'none';
         el.focus({ preventScroll: true });
     });
 };

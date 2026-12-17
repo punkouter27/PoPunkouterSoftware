@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Shared;
 /// </summary>
 public sealed class TrainingRunRegisterRequest
 {
-    /// <summary>The run's folder name: <c>docs/unite/behaviour_runs/&lt;run&gt;</c> (laptop) or <c>jobs/&lt;run&gt;</c> in the bucket (cloud).</summary>
+    /// <summary>The run's folder name: <c>unite/behaviour_runs/&lt;run&gt;</c> (laptop) or <c>jobs/&lt;run&gt;</c> in the bucket (cloud).</summary>
     public string RunId { get; set; } = "";
 
     /// <summary>One of <see cref="TrainingTargets"/>.</summary>

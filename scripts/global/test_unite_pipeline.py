@@ -90,8 +90,8 @@ class ConfigurationTest(unittest.TestCase):
             self.assertIn((up.WORKSPACE / job["repo"] / job["python"]).resolve(), required)
             # UNITE trains only with this repo's reference trainer (RULES.md, AGENTS.md), never an app's own.
             self.assertEqual(job["repo"], "PoPunkouterSoftware")
-            self.assertIn("docs/unite/tools/unite_train.py", job["train"])
-            self.assertTrue((up.REPO / "docs" / "unite" / "tools" / "unite_train.py").is_file())
+            self.assertIn("unite/tools/unite_train.py", job["train"])
+            self.assertTrue((up.REPO / "unite" / "tools" / "unite_train.py").is_file())
             self.assertEqual(up.repo_dir(job), up.REPO)
 
 

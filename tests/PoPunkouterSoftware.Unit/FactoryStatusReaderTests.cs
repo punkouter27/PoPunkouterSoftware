@@ -1,3 +1,4 @@
+using PoPunkouterSoftware.Client;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -40,7 +41,13 @@ public sealed class FactoryStatusReaderTests
         var run = s.Training.Should().ContainSingle().Subject;
         (run.Iter, run.Iters, run.ElapsedS).Should().Be((1500L, 3000L, 3900d));
         s.Queue.Select(q => q.Id).Should().Equal("behaviour:unitree_r1_a5_walk_slow", "proposal:hold_centre", "behaviour:unitree_r1_a5_stand");
-        (s.Queue[0].OwnerRank, s.Queue[0].Score, s.Queue[0].CanMove, s.Queue[2].CanMove).Should().Be((1, 8d, true, false));
+        (s.Queue[0].OwnerRank, s.Queue[0].Score, s.Queue[0].CanMove).Should().Be((1, 8d, true));
+        s.Queue[2].CanMove.Should().BeTrue("a run training now keeps its place for its next try");
+        (s.Queue[0].StartsAt, s.Queue[0].Lane, s.Queue[1].StartsAt).Should().Be((new DateTimeOffset(2026, 12, 15, 3, 0, 0, TimeSpan.Zero), "colab_gpu", (DateTimeOffset?)null));
+        s.Factory.Lanes.Select(l => (l.Id, l.On, l.Manual)).Should().Equal(("colab_gpu", true, false), ("cloud", true, true));
+        s.Factory.Lanes[1].BusyUntil.Should().Be(new DateTimeOffset(2026, 12, 15, 3, 10, 0, TimeSpan.Zero));
+        FactoryStatusReader.Parse("""{"queue":[{"id":"character:kim-walk","status":"blocked","waiting_for":"character:kim-stand"},{"id":"x:y","status":"blocked"}]}""")
+            .Queue.Select(q => q.CanMove).Should().Equal([true, false], "a model's walk waits in line for its stand; needs-code items are listed apart");
         FactoryStatusReader.Parse("""{"queue":[{"behaviour":"old_one","importance":3}]}""").Queue.Single().Id.Should().Be("behaviour:old_one");
         var result = s.Results.Single();
         (result.CornersPassed, result.CornersTotal, result.Accepted, result.Verdict).Should().Be((8, 10, false, "retry"));
@@ -52,16 +59,9 @@ public sealed class FactoryStatusReaderTests
         (ask.Kind, ask.App, ask.IsOpen).Should().Be(("asset", "PoOlympicUnreal", true));
         FactoryStatusReader.Parse("""{"requests":[{"id":"d","kind":"decision","status":"done","answer":"yes","characters":["grandma"]}]}""").Requests.Single()
             .Should().Match<FactoryRequestDto>(r => r.Answer == "yes" && r.Characters.Count == 1 && r.Characters[0] == "grandma" && !r.IsOpen);
-        ask.Accept.Should().Contain(".glb");
         ask.Spec.Should().Contain("UE5");
-        ask.Submitted.Should().ContainSingle().Which.File.Should().Be("Grandma_draft.fbx");
         ask.Blocks.Should().Equal("unitree_r1_a5_sprint");
-        s.Models.Single().Url.Should().StartWith("https://github.com/");
-    }
 
-    [Fact]
-    public void Parse_BadOrOddJson_NeverThrows_AndSaysWhy()
-    {
         var bad = FactoryStatusReader.Parse("{ not json");
         bad.HasRun.Should().BeFalse();
         bad.Message.Should().Contain("not valid JSON");
@@ -69,11 +69,46 @@ public sealed class FactoryStatusReaderTests
         FactoryStatusReader.Parse("[1,2]").HasRun.Should().BeFalse();
 
         // Wrong types and missing parts just become blanks.
-        var odd = FactoryStatusReader.Parse("""{"factory": 5, "budget": {"day_usd": "x"}, "training": [7, {"iter": "a"}], "models": [{"url": "javascript:alert(1)"}]}""");
+        var odd = FactoryStatusReader.Parse("""{"factory": 5, "budget": {"day_usd": "x"}, "training": [7, {"iter": "a"}]}""");
         odd.HasRun.Should().BeTrue();
         odd.Factory.Mode.Should().BeNull();
         odd.Budget.DayUsd.Should().BeNull();
         odd.Training.Should().ContainSingle().Which.Iter.Should().BeNull();
-        odd.Models.Single().Url.Should().BeNull();
+    }
+
+    /// <summary>The Training page's queue words (owner, 2026-12-16): each row names its model, and one line says what starts next and why not yet.</summary>
+    [Fact]
+    public void QueueText_NamesTheModel_AndSaysWhyNothingStartsYet()
+    {
+        var now = new DateTimeOffset(2026, 12, 17, 4, 0, 0, TimeSpan.Zero);
+        var stand = new FactoryQueueDto { Id = "character:kim-stand", Title = "Kim: stand", Creature = "kim", Skill = "stand", Status = "training" };
+        var walk = new FactoryQueueDto { Id = "character:kim-walk", Title = "Kim: walk", Creature = "kim", Skill = "walk", Status = "blocked", WaitingFor = stand.Id };
+        var kick = new FactoryQueueDto
+        {
+            Id = "behaviour:kim_kick", Title = "Kick", Creature = "kim", Status = "queued", Kind = "behaviour", Behaviour = "kim_kick",
+            StartsAt = now.AddMinutes(65), Lane = "colab_gpu",
+        };
+        var kneel = new FactoryQueueDto { Id = "behaviour:unitree_r1_a5_kneel", Title = "Kneel", Creature = "unitree_r1_a5", Status = "blocked" };
+        var byId = new[] { stand, walk, kick, kneel }.ToDictionary(q => q.Id!);
+        var busy = new FactoryLaneDto { Id = "colab_gpu", BusyUntil = now.AddMinutes(50), Creature = "unitree_r1_a5", Skill = "cheer", Manual = true };
+        var lanes = new[] { busy, new FactoryLaneDto { Id = "cloud", BusyUntil = now.AddMinutes(20), Creature = "kim", Skill = "stand" } };
+
+        (TrainingQueueText.Model(kick), TrainingQueueText.Behaviour(stand), TrainingQueueText.Model(kneel)).Should().Be(("Kim", "Stand", "Unitree R1"));
+        TrainingQueueText.StatusLabel(walk, byId, isNext: false).Should().Be("Waits for Stand");
+        TrainingQueueText.StatusLabel(kick, byId, isNext: true).Should().Be("Next");
+        TrainingQueueText.StatusLabel(kneel, byId, isNext: false).Should().Be("Waiting");
+        TrainingQueueText.Starts(kick, lanes, byId, now).Should().EndWith("· Google Colab").And.StartWith("about ");
+        TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");
+        TrainingQueueText.Starts(walk, lanes, byId, now).Should().Be("after Stand passes");
+
+        var status = new FactoryStatusDto { HasRun = true, Factory = new FactoryInfoDto { Lanes = [.. lanes] } };
+        TrainingQueueText.WaitingLine(status, [stand, walk, kick, kneel], now).Should()
+            .StartWith("Next to start: Kick (Kim), about ")
+            .And.Contain("Google Colab is busy until about")
+            .And.Contain("with cheer on Unitree R1 (started by hand)")
+            .And.EndWith(", and the factory waits 15 min after a run started by hand ends.");
+        TrainingQueueText.WaitingLine(status, [stand, walk, kneel], now).Should().Be("Nothing is waiting to start.");
+        status.Factory.Paused = true;
+        TrainingQueueText.WaitingLine(status, [kick], now).Should().BeNull("the paused banner says it");
     }
 }

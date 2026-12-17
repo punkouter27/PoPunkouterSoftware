@@ -223,7 +223,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var unite = await client.GetFromJsonAsync("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto);
 
         // Every UNITE model folder (built-in and imported from a rigged mesh) is catalogued, so the count grows with them.
-        var folders = Directory.GetDirectories(RepoPaths.At("docs", "unite", "creatures"))
+        var folders = Directory.GetDirectories(RepoPaths.At("unite", "creatures"))
             .Count(d => File.Exists(Path.Combine(d, "contract.json")));
 
         unite.Should().NotBeNull();
@@ -279,13 +279,16 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.Content.ReadAsStringAsync()).Should().Contain("Global");
 
-        // Top-level legacy aliases keep bookmarks working.
+        // Top-level legacy aliases keep bookmarks working after Brains/History consolidation.
         foreach (var (old, target) in new[]
                  {
                      ("/global", "/global/home"),
-                     ("/global/unite/gallery", "/global/brains"),
-                     ("/global/rl", "/global/brains?view=repos"),
-                     ("/global/rl?view=history", "/global/history"),
+                     ("/global/brains", "/global/home"),
+                     ("/global/contract", "/global/home"),
+                     ("/global/unite/gallery", "/global/home"),
+                     ("/global/rl", "/global/home"),
+                     ("/global/rl?view=history", "/global/factory"),
+                     ("/global/history", "/global/factory"),
                  })
         {
             var moved = await signedIn.GetAsync(old);

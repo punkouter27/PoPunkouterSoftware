@@ -170,6 +170,15 @@ public sealed class BrainExportRequest
     public bool IncludeUe5Presets { get; set; } = true;
 }
 
+/// <summary>Body of <c>POST /api/global/models/{modelId}/copy-pack</c>: copy a model and its brains directly to a registered Unreal GitHub repo.</summary>
+public sealed class ModelPackExportRequest
+{
+    public string Repo { get; set; } = "";
+    public List<string> Brains { get; set; } = [];
+    public bool RunAccept { get; set; }
+    public bool IncludeUe5Presets { get; set; } = true;
+}
+
 /// <summary>A repo "Export to repo" can write to, as the Results page lists it.</summary>
 public sealed class BrainExportTargetDto
 {

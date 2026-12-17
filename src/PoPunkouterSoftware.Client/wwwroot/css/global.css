@@ -246,6 +246,14 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--po-space-2);
+}
+
+/* The tabs with the host badge at the end of the same line; on a phone the badge takes the next line. */
+.global-topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2) var(--po-space-3);
     margin: 0 0 var(--po-space-3);
     padding-bottom: var(--po-space-2);
     border-bottom: 1px solid var(--po-border);
@@ -392,36 +400,8 @@ a.global-card h3 { color: var(--po-accent); }
 .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .brains-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 
-/* Host environment capabilities strip (Local PC vs Azure cloud mode) */
-.global-hostbar {
-    display: block;
-    padding: 6px 12px;
-    margin-bottom: var(--po-space-2);
-    border: 1px solid var(--po-border);
-    border-left: 4px solid var(--po-info);
-    border-radius: var(--po-radius-sm);
-    background: var(--po-surface);
-    font-size: var(--po-text-xs);
-    line-height: 1.4;
-}
-.global-hostbar[data-env="local"] { border-left-color: var(--po-success); }
-/* Closed on the PC it is just the "Local PC" badge: nothing is missing, so no box. */
-.global-hostbar[data-env="local"]:not([open]) { display: inline-block; padding: 0; border: 0; background: none; }
-.global-hostbar[data-env="azure"] { border-left-color: var(--po-warning); }
-.global-hostbar > summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    cursor: pointer;
-    list-style: none;
-}
-.global-hostbar > summary::-webkit-details-marker { display: none; }
-.global-hostbar__text { flex: 1 1 0; min-width: 0; }
-.global-hostbar > summary::after { content: "▾"; color: var(--po-text-muted); font-size: 0.75rem; }
-.global-hostbar[open] > summary::after { content: "▴"; }
-.global-hostbar__body { padding-top: 6px; }
-.global-hostbar__body p { margin: 0 0 4px; }
+/* Host badge (Local PC vs Azure cloud mode) at the end of the tab line. */
+.global-hostbar { display: inline-flex; align-items: center; margin-left: auto; font-size: var(--po-text-xs); line-height: 1.4; }
 
 /* Grids that hide secondary columns on a phone say so, once, above the grid (never on wider screens). */
 .global-phone-hint { display: none; }

@@ -1,7 +1,8 @@
 /* ── Page + header ──────────────────────────────────────────────────────────── */
 .portfolio-page {
     display: grid;
-    gap: var(--app-space-lg);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--app-space-md);
 }
 
 .portfolio-header {
@@ -10,7 +11,7 @@
     align-items: end;
     justify-content: space-between;
     gap: var(--app-space-md);
-    padding: var(--app-space-2xs) 0 var(--app-space-sm);
+    padding: var(--app-space-2xs) 0 var(--app-space-xs);
 }
 
 .portfolio-header h1 {
@@ -25,21 +26,6 @@
     max-width: 60ch;
 }
 
-/* ── RL training section header ──────────────────────────────────────────────
-   Same type scale as the page header, one step down. */
-.portfolio-section-header h2 {
-    margin: var(--app-space-sm) 0 0;
-    font-size: var(--app-step-3);
-    line-height: 1.1;
-}
-
-.portfolio-section-header p {
-    margin: var(--app-space-2xs) 0 0;
-    color: var(--app-text-muted);
-    max-width: 60ch;
-}
-
-/* ── Count and freshness, on the title row ────────────────────────────────── */
 .portfolio-summary {
     display: flex;
     align-items: center;
@@ -54,27 +40,33 @@
     color: var(--app-text);
 }
 
-/* Body text colour, not --app-accent-warm: the warm accent fell below 4.5:1 on the page background (axe
-   color-contrast, seen whenever the stored scan is older than 12 h). The word "stale" carries it. */
 .portfolio-summary .is-stale {
     color: var(--app-text);
     font-weight: 600;
 }
 
-/* ── First-screen contract (mobile portrait) ─────────────────────────────────────
-   A 24-item catalogue is a list, and paging a list fights the reader — so `/` keeps
-   ordinary scrolling and instead guarantees that the FIRST SCREEN is complete:
-   title, the freshness row, and a whole first app row, inside 844px minus the
-   chrome. That budget is what the numbers below are sized against, and
-   `PortfolioUiTests.Home_FirstScreen_ShowsAWholeRow` is what stops them drifting.
+/* ── Owner-only Fleet filter strip above the unified grid ─────────────────── */
+.fleet-controls {
+    display: grid;
+    gap: var(--app-space-xs);
+}
 
-   The lede paragraph is the one thing dropped, not truncated: at 390px it wraps to three
-   lines that restate the h1 and the wordmark above it. It stays in the DOM
-   for assistive tech and for every wider viewport. */
+.fleet-kpis {
+    margin: 0;
+}
+
+.fleet-toolbar {
+    margin: 0;
+}
+
+/* ── First-screen contract (mobile portrait) ───────────────────────────────────
+   Keep the header and owner filter strip ultra-compact on phones so the first
+   app row fits completely above the 844px fold. */
 @media (max-width: 640px) {
     .portfolio-header {
         align-items: start;
         padding-bottom: 0;
+        gap: var(--app-space-xs);
     }
 
     .portfolio-header p {
@@ -87,7 +79,35 @@
     }
 
     .portfolio-page {
-        gap: var(--app-space-sm);
+        gap: var(--app-space-xs);
+    }
+
+    .fleet-controls ::deep .global-kpis {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+    }
+
+    .fleet-controls ::deep .app-kpi {
+        padding: 4px 6px;
+        min-height: 0;
+    }
+
+    .fleet-controls ::deep .app-kpi__value {
+        font-size: var(--app-step-0);
+    }
+
+    .fleet-controls ::deep .app-kpi__label {
+        font-size: 0.65rem;
+        line-height: 1.15;
+    }
+
+    .fleet-controls ::deep .global-toolbar {
+        gap: 4px;
+    }
+
+    .fleet-controls ::deep .global-search {
+        min-width: 0;
+        flex: 1 1 100%;
     }
 }
-

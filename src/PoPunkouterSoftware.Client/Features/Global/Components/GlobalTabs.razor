@@ -4,51 +4,28 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* Top navigation bar for /global and /playground pages. Fleet shows tabs only when it has multiple pages;
-   UNITE shows one flat nav strip (Home, The Playground, Brains, History, Reference). *@
-@if (_fleet)
-{
-    @if (FleetNav.Pages.Length > 1)
+@* Top navigation bar for /global and /playground pages: three flat tabs (Home, The Playground, Training).
+   Fleet health is a section of the home page now (2026-12-16), so every page that renders this is a UNITE page. *@
+<nav class="global-views unite-nav" aria-label="UNITE pages">
+    @foreach (var (path, label, title) in UnitePages)
     {
-        <nav class="global-views global-fleet-tabs" aria-label="Fleet pages">
-            @foreach (var (path, label) in FleetNav.Pages)
-            {
-                var on = IsPath(path);
-                <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)">@label</a>
-            }
-        </nav>
+        var on = IsPath(path);
+        <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)" title="@title">@label</a>
     }
-}
-else
-{
-    <nav class="global-views unite-nav" aria-label="UNITE pages">
-        @foreach (var (path, label, title) in UnitePages)
-        {
-            var on = IsPath(path);
-            <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)" title="@title">@label</a>
-        }
-    </nav>
-}
+</nav>
 
 @code {
     private static readonly (string Path, string Label, string Title)[] UnitePages =
     [
-        (UniteStepper.HomePath, "Home", "Models, behaviours, training, 3D eval and ship on one page"),
-        ("/playground", "The Playground", "The 3D park where your Complete brains run together"),
-        (Features.Global.GlobalBrains.BrainsPath, "Brains", "Shared brain store, per-repo status and deployed packages"),
-        ("/global/history", "History", "Training runs, speed, cloud cost and action history"),
-        ("/global/factory", "Factory", "What the training factory is doing now and what it did recently"),
-        ("/global/contract", "Reference", "The UNITE contract and adoption by repo"),
+        (UniteStepper.HomePath, "Home", UniteSections.Home),
+        ("/playground", "The Playground", UniteSections.Playground),
+        ("/global/factory", "Training", UniteSections.Training),
+        ("/global/benchmarks", "Benchmarks", UniteSections.Benchmarks),
     ];
 
     private bool _scrollPending = true;
-    private bool _fleet;
 
-    protected override void OnInitialized()
-    {
-        _fleet = FleetNav.IsFleet(new Uri(Nav.Uri).AbsolutePath);
-        Nav.LocationChanged += OnLocationChanged;
-    }
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -68,7 +45,6 @@ else
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         InvokeAsync(() =>
         {
-            _fleet = FleetNav.IsFleet(new Uri(Nav.Uri).AbsolutePath);
             _scrollPending = true;
             StateHasChanged();
         });

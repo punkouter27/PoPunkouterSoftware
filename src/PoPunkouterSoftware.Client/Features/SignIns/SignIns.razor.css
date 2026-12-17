@@ -1,10 +1,5 @@
-/* Every rule below the page root uses `.signins-page ::deep …`: most markup lives in child
-   components (SignInRoster, SignInFeed), and a bare media override loses to its base rule on
-   specificity (see docs/architecture.md). */
-
 .signins-page {
     display: grid;
-    /* minmax(0, 1fr), not `auto`: an auto track floors at its widest child and crops the page at 390px. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--app-space-md);
     align-content: start;
@@ -36,8 +31,6 @@
 
 /* ── Totals: one line in the header ───────────────────────────────────────── */
 
-/* Ordered after the title and before the window picker in the DOM; `order` puts the picker
-   on the title's line and the stats on a line of their own beneath both. */
 .signins-page ::deep .signins-stats {
     order: 3;
     flex-basis: 100%;
@@ -66,48 +59,13 @@
     color: var(--app-accent-warm);
 }
 
-/* ── Reach per app ────────────────────────────────────────────────────────── */
+/* ── Filter toolbar ───────────────────────────────────────────────────────── */
 
-.signins-page ::deep .signins-reach a {
-    color: var(--app-text);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.signins-page ::deep .signins-reach a:hover,
-.signins-page ::deep .signins-reach a:focus-visible {
-    text-decoration: underline;
-}
-
-.signins-page ::deep .signins-reach__bar {
-    display: block;
-    height: 4px;
-    margin-top: .25rem;
-    border-radius: 999px;
-    background: var(--app-accent);
-}
-
-/* ── Panels ───────────────────────────────────────────────────────────────── */
-
-.signins-page ::deep .signins-panels {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--app-space-sm);
-    align-items: start;
-}
-
-.signins-page ::deep .signins-panels > .app-card {
-    min-width: 0;
-    padding: var(--app-space-sm);
-}
-
-.signins-page ::deep .signins-panel__header {
+.signins-page ::deep .signins-toolbar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--app-space-sm);
-    margin-bottom: var(--app-space-xs);
 }
 
 .signins-page ::deep .signins-anon-toggle {
@@ -147,8 +105,6 @@
     min-width: 140px;
 }
 
-/* The field is a RadzenTextBox (owner decision 2026-11-21). Radzen's hover and focus states repaint it as a
-   white, bordered, inset box inside our pill; the pill's own :focus-within ring is the focus signal here. */
 .signins-page ::deep .signins-search-wrap .rz-textbox.signins-search-input,
 .signins-page ::deep .signins-search-wrap .rz-textbox.signins-search-input:hover,
 .signins-page ::deep .signins-search-wrap .rz-textbox.signins-search-input:focus,
@@ -162,8 +118,6 @@
     min-height: 0;
 }
 
-/* Chromium and Safari draw their own clear button on type="search"; ours (which Firefox
-   needs) sat right beside it, two × in a row. */
 .signins-page ::deep .signins-search-input::-webkit-search-cancel-button {
     -webkit-appearance: none;
     display: none;
@@ -177,6 +131,29 @@
     cursor: pointer;
     line-height: 1;
     padding: 0 2px;
+}
+
+/* ── Two equal RadzenDataGrid cards ───────────────────────────────────────── */
+
+.signins-page ::deep .signins-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--app-space-sm);
+    align-items: start;
+}
+
+.signins-page ::deep .signins-panels > .app-card {
+    min-width: 0;
+    padding: var(--app-space-sm);
+}
+
+.signins-page ::deep .signins-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--app-space-sm);
+    margin-bottom: var(--app-space-xs);
 }
 
 .signins-page ::deep .signins-panel__title {
@@ -208,10 +185,25 @@
     font-size: var(--app-step--1);
 }
 
-/* ── Tables ───────────────────────────────────────────────────────────────── */
+/* ── RadzenDataGrid cells ─────────────────────────────────────────────────── */
 
-/* Table chrome and its sideways-scroll container are the shared `.app-table` and
-   `.app-table-scroll` in modern-ui.css; only the roster-specific cells live here. */
+.signins-page ::deep .signins-grid {
+    width: 100%;
+    border: 0;
+    background: transparent;
+}
+
+.signins-page ::deep .signins-grid table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.signins-page ::deep .signins-grid td,
+.signins-page ::deep .signins-grid th {
+    white-space: normal;
+    overflow-wrap: break-word;
+    vertical-align: middle;
+}
 
 .signins-page ::deep .signin-person__name {
     display: block;
@@ -240,25 +232,26 @@
     background: var(--app-surface-soft);
     color: var(--app-text-muted);
     font-size: var(--app-step--2);
+    overflow-wrap: break-word;
+    max-width: 100%;
 }
 
-/* The phone-only copy of the two date columns. Hidden wherever the real columns render, so
-   exactly one copy of each date is ever in the accessibility tree. */
 .signins-page ::deep .signin-person__dates {
     display: none;
 }
 
-/* ── Mobile roster: three columns, not five ─────────────────────────────────
-   Measured on the running app at 393px: the table was 493px inside a 339px scroller — the
-   sign-in count and both dates were off-screen, the app-name chips were cut mid-word at
-   the clip edge, and nothing indicated the table scrolled at all. Dropping the two date
-   columns (repeated under the person's name by .signin-person__dates) is what makes the
-   remaining three fit, so the roster needs no horizontal scroll on a phone.
+@media (max-width: 1080px) {
+    .signins-page ::deep .signins-panels {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 
-   The 640px breakpoint is the app's phone breakpoint, matching --app-density's second
-   step in modern-ui.css. */
 @media (max-width: 640px) {
-    .signins-page ::deep .app-table .is-date-col {
+    .signins-page ::deep .signins-header {
+        align-items: flex-start;
+    }
+
+    .signins-page ::deep .signins-grid .is-date-col {
         display: none;
     }
 
@@ -272,100 +265,7 @@
         font-weight: 400;
     }
 
-    /* The person cell holds a name, a masked address and now two dates on one line each;
-       letting it wrap is what keeps a long address from setting the column's min-content
-       width and dragging the table wide again. */
-    /* A masked address wraps at its "@" (a <wbr> in SignInRoster), not anywhere: at 390px
-       "ma*******b@wsp.com" alone held the column wide enough to push the sign-in count past
-       the scroller's edge even after the date columns went. */
-    .signins-page ::deep .app-table tbody th {
-        white-space: normal;
-    }
-
-    .signins-page ::deep .app-table th,
-    .signins-page ::deep .app-table td {
-        padding-inline: var(--app-space-3xs);
-    }
-}
-
-/* ── Raw feed disclosure (chrome is the shared `.app-disclosure`) ──────────── */
-
-.signins-page ::deep .signin-empty {
-    color: var(--app-text-soft);
-    font-size: var(--app-step--1);
-    padding: var(--app-space-xs) 0;
-}
-
-/* ── Breakpoints ──────────────────────────────────────────────────────────── */
-
-@media (max-width: 900px) {
-    .signins-page ::deep .signins-panels {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 640px) {
-    .signins-page ::deep .signins-header {
-        align-items: flex-start;
-    }
-
-    .signins-page ::deep .app-disclosure .rz-chart {
-        height: 230px;
-    }
-
-    /* Radzen reserves one legend row under the plot. At 390px seven app names wrapped onto three
-       rows and the first ran over the date labels; one row that scrolls sideways keeps them apart. */
-    .signins-page ::deep .app-disclosure .rz-legend-bottom .rz-legend-items {
-        display: flex;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        overflow-y: hidden;
-        max-width: 100%;
-        scrollbar-width: thin;
-    }
-
-    .signins-page ::deep .app-disclosure .rz-legend-bottom .rz-legend-item {
-        flex: 0 0 auto;
-        white-space: nowrap;
-    }
-
-    /* Recent sign-ins: the masked address wraps instead of running past the card, and the
-       provider column (always "Microsoft" or "GitHub") gives its width to the person. */
-    .signins-page ::deep .signin-feed-provider {
-        display: none;
-    }
-
     .signins-page ::deep .signin-person__email {
         overflow-wrap: anywhere;
     }
-
-    /* Measured at 390px: the feed was 357px in a 338px box because "PoPunkouterSoftware" in the App chip would not
-       break. The chip may wrap inside itself, so the whole table fits without sideways scrolling. */
-    .signins-page ::deep .app-table td {
-        white-space: normal;
-    }
-
-    .signins-page ::deep .app-table td .signin-chip {
-        overflow-wrap: break-word;
-    }
-}
-
-/* A long filter is one unbroken word; without this the "No one matches" line ran out of the card. */
-.signins-page ::deep .signin-empty {
-    overflow-wrap: anywhere;
-}
-
-/* "Show more" under the roster and the feed. */
-.signins-page ::deep .signins-more {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 10px;
-}
-
-.signins-reach__cost {
-    display: block;
-    font-size: var(--po-text-xs);
-    font-weight: 400;
-    color: var(--app-text-muted);
 }

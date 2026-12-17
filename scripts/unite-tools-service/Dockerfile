@@ -33,14 +33,14 @@ RUN file="Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.
  && ln -s /opt/blender/blender /usr/local/bin/blender \
  && blender -b --factory-startup --python-expr "import bpy; print('blender ok', bpy.app.version_string)" | grep "blender ok"
 
-# CPU torch only (render_brain.py imports unite_train); the rest pinned as in docs/unite/tools/pyproject.toml.
+# CPU torch only (render_brain.py imports unite_train); the rest pinned as in unite/tools/pyproject.toml.
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.14.1 \
- && pip install --no-cache-dir jsonschema==4.26.0 mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 \
+ && pip install --no-cache-dir mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 \
       pillow==13.0.0 pyyaml==6.0.4 azure-identity==1.27.1 azure-storage-blob==12.31.1
 
 ENV PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 MUJOCO_GL=osmesa PORT=8080 UNITE_REPO=/app BLENDER=/opt/blender/blender
 WORKDIR /app
-COPY docs/unite docs/unite
+COPY unite unite
 COPY scripts/global scripts/global
 COPY src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery
 COPY scripts/unite-tools-service/server.py scripts/unite-tools-service/server.py

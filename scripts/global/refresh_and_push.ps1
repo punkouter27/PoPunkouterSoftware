@@ -4,10 +4,10 @@
   pushes it so the live site shows it.
 
 .DESCRIPTION
-  0. uv run --script docs/unite/tools/recheck_brains.py run   (brains graded under older pass rules, at most 45 min)
-  0b. python docs/unite/tools/brains.py pull-cloud   (brains marked Complete on the Azure site, and their run reports)
+  0. uv run --script unite/tools/recheck_brains.py run   (brains graded under older pass rules, at most 45 min)
+  0b. python unite/tools/brains.py pull-cloud   (brains marked Complete on the Azure site, and their run reports)
   1. python scripts/global/build_global_data.py   (crawl of every repo, about 2 minutes)
-  2. commits ONLY src/PoPunkouterSoftware.Api/App_Data/global and docs/unite/brains.json when they changed
+  2. commits ONLY src/PoPunkouterSoftware.Api/App_Data/global and unite/brains.json when they changed
   3. git fetch, rebase onto origin/master, push   (the push deploys; about 5 minutes)
 
   It never touches other files: anything else that is modified or staged in the repo stays
@@ -26,7 +26,7 @@ param([switch]$NoPush, [switch]$NoCrawl)
 $ErrorActionPreference = 'Continue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $snapshot = 'src/PoPunkouterSoftware.Api/App_Data/global'
-$brainIndex = 'docs/unite/brains.json'
+$brainIndex = 'unite/brains.json'
 $logDir = Join-Path $PSScriptRoot '.local\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir 'refresh.log'
@@ -43,12 +43,12 @@ if (-not (Test-Path $python)) { $python = 'python' }
 
 Log "Refresh started (push: $(-not $NoPush), crawl: $(-not $NoCrawl))"
 if (-not $NoCrawl) {
-    # Re-check every brain graded under older pass rules (docs/unite/tools/recheck_brains.py, owner 2026-12-05) before
+    # Re-check every brain graded under older pass rules (unite/tools/recheck_brains.py, owner 2026-12-05) before
     # the crawl reads their verdicts. Nothing to do on most mornings; capped so a rule change cannot hold up the refresh.
     # It writes only git-ignored run folders. Best effort: a failure here never stops the crawl.
     if (Get-Command uv -ErrorAction SilentlyContinue) {
         Push-Location $repo
-        & uv run --script docs/unite/tools/recheck_brains.py run --max-minutes 45 --status scripts/global/.local/recheck/status.json 2>&1 |
+        & uv run --script unite/tools/recheck_brains.py run --max-minutes 45 --status scripts/global/.local/recheck/status.json 2>&1 |
             ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
         Pop-Location
         Log "Brain re-check finished (exit $LASTEXITCODE)."
@@ -57,20 +57,20 @@ if (-not $NoCrawl) {
     # Brains marked Complete on the Azure site live in the brain store's own index until they are copied into git here
     # (owner 2026-12-10, option A). Before the crawl, so it reads them. Best effort: a failure never stops the crawl.
     Push-Location $repo
-    & $python docs/unite/tools/brains.py pull-cloud 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
+    & $python unite/tools/brains.py pull-cloud 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
     Pop-Location
     Log "Cloud brains pulled (exit $LASTEXITCODE)."
 
-    # Models created on the Azure site live in stpobrains/creatures/ until copied into docs/unite/creatures/ here.
+    # Models created on the Azure site live in stpobrains/creatures/ until copied into unite/creatures/ here.
     $pulledModels = @()
     Push-Location $repo
-    $pullModelOut = & $python docs/unite/tools/brains.py pull-cloud-models 2>&1
+    $pullModelOut = & $python unite/tools/brains.py pull-cloud-models 2>&1
     $pullModelExit = $LASTEXITCODE
     Pop-Location
     foreach ($line in $pullModelOut) {
         Add-Content -LiteralPath $log -Value "  $line"
         if ($line -match '^\s+\+\s+([a-z][a-z0-9_]{1,31})$') {
-            $pulledModels += "docs/unite/creatures/$($Matches[1])"
+            $pulledModels += "unite/creatures/$($Matches[1])"
         }
     }
     Log "Cloud models pulled ($($pulledModels.Count) new, exit $pullModelExit)."

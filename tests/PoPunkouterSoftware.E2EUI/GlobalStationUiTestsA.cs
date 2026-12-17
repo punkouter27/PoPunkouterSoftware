@@ -4,9 +4,7 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// Fleet Health, Briefing, Disk and Lessons, ported from GLOBAL's station pages, in a real browser.
-/// The local helper is a Playwright route (as in <see cref="GlobalUiTests"/>), so nothing ever runs
-/// on the machine: "connected" answers like the helper, "offline" answers that no helper is there.
+/// Unified Home grid with owner-only Fleet health filters & columns in a real browser.
 /// </summary>
 public class GlobalStationUiTestsA : IAsyncLifetime
 {
@@ -66,49 +64,39 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         overflow.Should().BeLessThanOrEqualTo(1, $"the page must not scroll sideways at {label}");
     }
 
-    // ─── Fleet Health ────────────────────────────────────────────────────────
-
     private async Task Fleet_ShowsAlertsAndKpiFilters(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(connected: false, width, height, isMobile);
-        await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GotoAsync($"{BaseUrl}/", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // Four actionable tiles, each a link that filters the table; disk lives on Disk only.
-        await Assertions.Expect(page.GetByText("repos with unpushed commits")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".global-kpis a.app-kpi")).ToHaveCountAsync(4);
-        await Assertions.Expect(page.GetByText("on disk (all folders)")).ToHaveCountAsync(0);
-        // On a phone Git, Last commit and CI hide (is-secondary); "no tests" is an alert badge, not a column.
-        var secondary = new[] { "CI (latest)", "Git", "Last commit" };
-        foreach (var header in new[] { "Alerts" })
-            await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true })).ToBeVisibleAsync();
-        foreach (var header in secondary)
+        // Exactly one unified portfolio + fleet table on the home page.
+        await Assertions.Expect(page.Locator(".portfolio-stack")).ToHaveCountAsync(1, new() { Timeout = 40_000 });
+        var fleet = page.Locator("section#fleet");
+        var table = page.Locator(".portfolio-stack__table");
+
+        var glance = page.Locator(".portfolio-summary a.fleet-glance");
+        await Assertions.Expect(glance).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        (await glance.GetAttributeAsync("href")).Should().EndWith("#fleet");
+
+        await Assertions.Expect(fleet.Locator(".global-kpis a.app-kpi")).ToHaveCountAsync(4, new() { Timeout = 40_000 });
+        if (!isMobile)
         {
-            var cell = page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true });
-            if (isMobile)
-                await Assertions.Expect(cell).ToBeHiddenAsync();
-            else
-                await Assertions.Expect(cell).ToBeVisibleAsync();
+            foreach (var header in new[] { "Alerts", "Git", "CI (latest)" })
+                await Assertions.Expect(table.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true })).ToBeVisibleAsync();
         }
-        await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Disk", Exact = true })).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Tests", Exact = true })).ToHaveCountAsync(0);
 
-        await Assertions.Expect(page.GetByText("Latest commits across the fleet")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Uncommitted files" })).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Copy VS Code command" })).ToHaveCountAsync(0);
-
-        var all = await page.Locator(".fleet-table tbody tr").CountAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "RL games", Exact = true }).ClickAsync();
-        var rl = await page.Locator(".fleet-table tbody tr").CountAsync();
+        var all = await table.Locator("tbody tr.portfolio-stack__row").CountAsync();
+        await fleet.GetByRole(AriaRole.Button, new() { Name = "RL games", Exact = true }).ClickAsync();
+        var rl = await table.Locator("tbody tr.portfolio-stack__row").CountAsync();
         rl.Should().BeGreaterThan(0).And.BeLessThan(all);
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Needs attention" }).ClickAsync();
-        var flagged = page.Locator(".fleet-table tbody tr");
+        await fleet.GetByRole(AriaRole.Button, new() { Name = "Needs attention" }).ClickAsync();
+        var flagged = table.Locator("tbody tr.portfolio-stack__row");
         (await flagged.CountAsync()).Should().BeGreaterThan(0);
         (await flagged.Locator("text=all clear").CountAsync()).Should().Be(0, "every row under Needs attention has something to look at");
 
-        // A KPI tile is the filter: the unpushed tile narrows the table to repos with unpushed commits.
-        await page.Locator(".global-kpis a.app-kpi[href$='filter=unpushed']").ClickAsync();
-        await Assertions.Expect(page.Locator(".global-kpis a.app-kpi[aria-current='true']")).ToHaveCountAsync(1);
+        await fleet.Locator(".global-kpis a.app-kpi[href*='fleet=unpushed']").ClickAsync();
+        await Assertions.Expect(fleet.Locator(".global-kpis a.app-kpi[aria-current='true']")).ToHaveCountAsync(1);
 
         await AssertNoSidewaysScrollAsync(page, label);
         await CaptureAsync(page, $"global-fleet-{label}.png");

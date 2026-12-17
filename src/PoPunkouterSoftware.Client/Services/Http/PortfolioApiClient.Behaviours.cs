@@ -54,19 +54,6 @@ public sealed partial class PortfolioApiClient
     public Task<FactoryStatusDto?> GetFactoryAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/factory", GlobalJsonContext.Default.FactoryStatusDto, ct);
 
-    /// <summary>Sends mesh files for an open <c>asset</c> request (Factory page); the server keeps them under docs/unite/intake/meshes/{id}.</summary>
-    public async Task<(FactoryUploadResultDto? Result, string? Problem)> UploadFactoryFilesAsync(
-        string requestId, IReadOnlyList<(Stream Stream, string Name)> files, CancellationToken ct = default)
-    {
-        using var form = new MultipartFormDataContent();
-        foreach (var (stream, name) in files)
-            form.Add(new StreamContent(stream), "files", name);
-        using var resp = await _http.PostAsync($"/api/global/factory/requests/{Uri.EscapeDataString(requestId)}/files", form, ct);
-        if (resp.IsSuccessStatusCode)
-            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.FactoryUploadResultDto, ct), null);
-        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The upload failed ({(int)resp.StatusCode}).");
-    }
-
     /// <summary>Saves the owner's order for the factory's work list; an empty list resets it. Returns null on success, else the problem text.</summary>
     public async Task<string?> SaveFactoryPrioritiesAsync(IReadOnlyList<string> order, CancellationToken ct = default)
     {
@@ -79,6 +66,41 @@ public sealed partial class PortfolioApiClient
     public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryPausedAsync(bool paused, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { Paused = paused }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
 
+    /// <summary>Saves the enabled compute backends for the Dark Software Factory (fastest available is chosen automatically).</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryDevicesAsync(IReadOnlyList<string> devices, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/devices", JsonContent.Create(new FactoryDevicesRequest { Devices = [.. devices] }, GlobalJsonContext.Default.FactoryDevicesRequest), ct);
+
+    /// <summary>Loads compute backend availability and persisted throughput benchmark history.</summary>
+    public Task<BenchmarkSuiteDto?> GetBenchmarksAsync(bool refresh = false, CancellationToken ct = default) =>
+        _http.GetFromJsonAsync(refresh ? "/api/global/benchmarks?refresh=true" : "/api/global/benchmarks", GlobalJsonContext.Default.BenchmarkSuiteDto, ct);
+
+    /// <summary>Starts a throughput benchmark probe across selected compute methods for one model + behavior.</summary>
+    public async Task<(BenchmarkSuiteDto? Suite, string? Problem)> RunBenchmarksAsync(BenchmarkRunRequest request, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsJsonAsync("/api/global/benchmarks/run", request, GlobalJsonContext.Default.BenchmarkRunRequest, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BenchmarkSuiteDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not start benchmark ({(int)resp.StatusCode}).");
+    }
+
+    /// <summary>Deletes one saved benchmark history entry.</summary>
+    public async Task<(BenchmarkSuiteDto? Suite, string? Problem)> DeleteBenchmarkAsync(string id, CancellationToken ct = default)
+    {
+        using var resp = await _http.DeleteAsync($"/api/global/benchmarks/{Uri.EscapeDataString(id)}", ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BenchmarkSuiteDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Delete failed ({(int)resp.StatusCode}).");
+    }
+
+    /// <summary>Clears all saved benchmark history.</summary>
+    public async Task<(BenchmarkSuiteDto? Suite, string? Problem)> ClearBenchmarksAsync(CancellationToken ct = default)
+    {
+        using var resp = await _http.DeleteAsync("/api/global/benchmarks", ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BenchmarkSuiteDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Clear failed ({(int)resp.StatusCode}).");
+    }
+
     /// <summary>Answers one of the factory's questions (Factory page).</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> AnswerFactoryRequestAsync(string requestId, string answer, CancellationToken ct = default) =>
         PostFactoryAsync($"/api/global/factory/requests/{Uri.EscapeDataString(requestId)}/answer",
@@ -87,6 +109,10 @@ public sealed partial class PortfolioApiClient
     /// <summary>Runs one factory check now instead of waiting for the schedule (Factory page).</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> CheckFactoryNowAsync(CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/check", null, ct);
+
+    /// <summary>Adds a centralized request (a mesh or a decision) to unite_factory.json (Factory page).</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> AddFactoryRequestAsync(FactoryAddRequestDto request, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/requests", JsonContent.Create(request, GlobalJsonContext.Default.FactoryAddRequestDto), ct);
 
     private async Task<(FactoryStatusDto? Status, string? Problem)> PostFactoryAsync(string path, HttpContent? body, CancellationToken ct)
     {
@@ -114,6 +140,22 @@ public sealed partial class PortfolioApiClient
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/export-to-repo", content, ct);
         return await ReadTrainingResponseAsync(resp, "Copy to apps", ct);
+    }
+
+    /// <summary>Copies a model and its brains into a registered Unreal app's GitHub repo (clone, deploy, commit and push).</summary>
+    public async Task<TrainActionResponse> CopyModelPackToGitHubAsync(string modelId, IReadOnlyList<string> brains, string repo,
+        bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new ModelPackExportRequest
+        {
+            Repo = repo,
+            Brains = [.. brains],
+            RunAccept = runAccept,
+            IncludeUe5Presets = includeUe5Presets,
+        }, GlobalJsonContext.Default.ModelPackExportRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/models/{Uri.EscapeDataString(modelId)}/copy-pack", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Copy pack to GitHub", ct);
     }
 
     /// <summary>The last acceptance check of <paramref name="brainName"/> for <paramref name="repo"/>, or null when none ran.</summary>

@@ -1,70 +1,157 @@
 @namespace PoPunkouterSoftware.Client
 @page "/"
 @rendermode WasmRenderModes.Interactive
+@using Microsoft.AspNetCore.Components.Authorization
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
 
-<PageTitle>Web apps · PoPunkouterSoftware</PageTitle>
+<PageTitle>Apps · PoPunkouterSoftware</PageTitle>
+
+@if (_isAuthenticated)
+{
+    <HeadContent>
+        <link rel="stylesheet" href="css/global.css" />
+    </HeadContent>
+}
 
 <main id="main-content" class="app-page portfolio-page" tabindex="-1">
     <header class="portfolio-header">
         <div>
-            <h1>Web apps</h1>
-            <p>Small tools and experiments built with .NET and Azure. Read across a row to see how one app is made, or down a column to compare them.</p>
+            <h1>Apps</h1>
+            <p>Web apps and reinforcement-learning games built with .NET, Azure, Unity and Unreal. Read across a row to see how one app is made, or down a column to compare them.</p>
         </div>
-        @* No Sync button: /azure's "Rescan Azure" is the one place to start a scan. *@
-        @if (data is not null && data.Apps.Count > 0)
+        @if (_allRows.Count > 0)
         {
             <div class="portfolio-summary" aria-live="polite">
-                <strong>@data.Apps.Count apps</strong>
-                @if (data.GeneratedAt is DateTime updated)
+                <strong>@_allRows.Count apps</strong>
+                @if (data?.GeneratedAt is DateTime updated)
                 {
                     <span class="@(data.Stale ? "is-stale" : null)">Updated @RelativeTime.Format(updated)@(data.Stale ? " · stale" : "")</span>
                 }
+                <AuthorizeView>
+                    <Authorized>
+                        <FleetGlance />
+                    </Authorized>
+                </AuthorizeView>
             </div>
         }
     </header>
 
-    @* Alongside the catalog, never instead of it: a failed reload keeps the last list on screen. *@
     @if (!string.IsNullOrWhiteSpace(_loadError))
     {
         <ErrorRetryBanner Title="@(data is null ? "The app list could not be loaded." : "The app list could not be updated — showing the last known catalog.")"
                           Message="@_loadError" OnRetry="LoadAppsAsync" />
     }
 
+    @* Owner-only Fleet health filter controls, attached directly to the single unified grid below.
+       Public visitors never see this bar or any fleet columns. *@
+    <AuthorizeView>
+        <Authorized>
+            <section id="@FleetHealthSection.SectionId" class="fleet-controls" aria-label="Fleet health filters">
+                @if (_fleetError is not null)
+                {
+                    <ErrorRetryBanner Title="The fleet crawl could not be loaded" Message="@_fleetError" OnRetry="LoadFleetAsync" />
+                }
+                else if (_tally is { } tally)
+                {
+                    <div class="global-kpis fleet-kpis" role="group" aria-label="Fleet totals. Each tile filters the table.">
+                        <KpiTile Value="@($"{tally.CiFailing.Count}")" Label="@("CI failing" + (tally.CiFailing.Count > 0 ? ": " + string.Join(", ", tally.CiFailing) : ""))"
+                                 Tone="@(tally.CiFailing.Count > 0 ? StatusTone.Bad : StatusTone.Good)" Href="@FleetHealthSection.FilterHref("ci")" aria-current="@Current("ci")" />
+                        <KpiTile Value="@($"{tally.Dirty}")" Label="uncommitted"
+                                 Tone="@(tally.Dirty > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FleetHealthSection.FilterHref("dirty")" aria-current="@Current("dirty")" />
+                        <KpiTile Value="@($"{tally.Unpushed}")" Label="unpushed"
+                                 Tone="@(tally.Unpushed > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FleetHealthSection.FilterHref("unpushed")" aria-current="@Current("unpushed")" />
+                        <KpiTile Value="@($"{tally.Stale}")" Label="@($"stale (> {FleetHealthSection.StaleDays}d)")"
+                                 Tone="@(tally.Stale > 0 ? StatusTone.Warn : StatusTone.Good)" Href="@FleetHealthSection.FilterHref("stale")" aria-current="@Current("stale")" />
+                    </div>
+
+                    <div class="global-toolbar fleet-toolbar">
+                        <RadzenTextBox Name="fleet-search" type="search" class="global-search" Placeholder="Filter apps, repos, branches or commits…" Immediate="true"
+                                       @bind-Value="_search" @bind-Value:after="ApplyFilters" aria-label="Filter apps and repos" />
+                        @foreach (var (key, label) in FleetHealthSection.Chips)
+                        {
+                            var k = key;
+                            <FilterChip On="@(_filter == k)" Click="() => SetFilter(k)">@label</FilterChip>
+                        }
+                        <span class="global-count">
+                            @_visibleRows.Count of @_allRows.Count@(FleetHealthSection.TileFilters.GetValueOrDefault(_filter) is { } tile ? $" · {tile}" : "")
+                        </span>
+                    </div>
+                }
+            </section>
+        </Authorized>
+    </AuthorizeView>
+
     @if (_loading && data is null)
     {
         <LoadingSkeleton Variant="cards" TileCount="6" AriaLabel="Loading portfolio" />
     }
-    else if (data?.Apps.Count == 0)
+    else if (_allRows.Count == 0)
     {
         <EmptyState>No apps are configured yet.</EmptyState>
     }
-    else if (data is not null)
+    else if (_visibleRows.Count == 0)
     {
-        <PortfolioStackTable Apps="_webApps" Label="Web applications: how each one is built" GroupNoun="web apps" />
-        @if (_rlApps.Count > 0)
-        {
-            @* Unity games whose players are trained with RL, playable as WebGL builds. *@
-            <header class="portfolio-section-header">
-                <h2 id="rl-training">RL training</h2>
-                <p>Games whose players are trained with reinforcement learning, running in the browser.</p>
-            </header>
-            <PortfolioStackTable Apps="_rlApps" Label="RL training games: how each one is built" GroupNoun="RL games" />
-        }
+        <EmptyState>No apps or repos match the current filter.</EmptyState>
+    }
+    else
+    {
+        <PortfolioStackTable Rows="_visibleRows"
+                             ShowFleet="@(_isAuthenticated && _fleet is not null)"
+                             Label="Applications and fleet health: how each app is built" />
     }
 </main>
 
 @code {
-    private PortfolioResponse? data;
+    [SupplyParameterFromQuery(Name = "fleet")] public string? FleetFilter { get; set; }
 
-    // Built once per response, not per render: PortfolioStackTable guards on list identity.
-    private IReadOnlyList<PortfolioApp> _webApps = [];
-    private IReadOnlyList<PortfolioApp> _rlApps = [];
+    private PortfolioResponse? data;
+    private GlobalFleetDto? _fleet;
+    private FleetHealthSection.Tally? _tally;
+    private bool _isAuthenticated;
     private bool _loading;
     private string? _loadError;
+    private string? _fleetError;
 
-    protected override Task OnInitializedAsync() => LoadAppsAsync();
+    private string _filter = "all";
+    private string _search = "";
+    private List<FleetHealthSection.UnifiedAppRow> _allRows = [];
+    private IReadOnlyList<FleetHealthSection.UnifiedAppRow> _visibleRows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        _isAuthenticated = auth.User.Identity?.IsAuthenticated == true;
+        ApplyQueryFilter();
+
+        var portfolioTask = LoadAppsAsync();
+        var fleetTask = _isAuthenticated ? LoadFleetAsync() : Task.CompletedTask;
+        await Task.WhenAll(portfolioTask, fleetTask);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ApplyQueryFilter())
+            ApplyFilters();
+    }
+
+    private bool ApplyQueryFilter()
+    {
+        var next = FleetFilter is { } q
+            && (FleetHealthSection.Chips.Any(c => c.Key == q) || FleetHealthSection.TileFilters.ContainsKey(q))
+            ? q
+            : "all";
+        if (next == _filter)
+            return false;
+        _filter = next;
+        return true;
+    }
+
+    private string? Current(string key) => _filter == key ? "true" : null;
+
+    private void SetFilter(string key) => Nav.NavigateTo(FleetHealthSection.FilterHref(key), replace: true);
 
     private async Task LoadAppsAsync()
     {
@@ -74,11 +161,9 @@
         _loadError = null;
         try
         {
-            // Fail in seconds: the shared HttpClient's 5-minute timeout is sized for the report endpoint.
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             data = await Api.GetPortfolioAsync(cts.Token);
-            _webApps = data?.Apps.Where(a => a.Category != PortfolioApp.RlTraining).ToList() ?? [];
-            _rlApps = data?.Apps.Where(a => a.Category == PortfolioApp.RlTraining).ToList() ?? [];
+            RebuildRows();
         }
         catch (Exception ex)
         {
@@ -89,5 +174,34 @@
         {
             _loading = false;
         }
+    }
+
+    private async Task LoadFleetAsync()
+    {
+        _fleetError = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _fleet = await Api.GetGlobalFleetAsync(cts.Token);
+            _tally = _fleet is { Repos.Count: > 0 } ? FleetHealthSection.Count(_fleet) : null;
+            RebuildRows();
+        }
+        catch (Exception ex)
+        {
+            _fleetError = FriendlyError.Describe(ex);
+        }
+    }
+
+    private void RebuildRows()
+    {
+        _allRows = FleetHealthSection.BuildUnifiedRows(data?.Apps ?? [], _isAuthenticated ? _fleet : null);
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        _visibleRows = _isAuthenticated && _fleet is not null
+            ? FleetHealthSection.FilterRows(_allRows, _filter, _search)
+            : [.. _allRows];
     }
 }

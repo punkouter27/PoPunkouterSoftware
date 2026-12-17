@@ -21,7 +21,7 @@ public static class CandidateEvaluator
     public sealed record ContractFacts(string InterfaceSha256, int NObs, int NAction, int EnvelopeVersion, int ContractMajor = 1);
 
     /// <summary>
-    /// The current envelope's <c>envelope_version</c> from <c>docs/unite/training-envelope.json</c>; 2 when it cannot be
+    /// The current envelope's <c>envelope_version</c> from <c>unite/training-envelope.json</c>; 2 when it cannot be
     /// read. U6 compares a brain's sidecar against this, so the check follows the envelope instead of a fixed number.
     /// </summary>
     public static int ReadEnvelopeVersion(string? envelopeJson) =>

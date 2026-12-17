@@ -1,0 +1,67 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+
+@* Viewer-only centered 3D behavior modal: live 3D player with integrated test-condition controls. *@
+<div class="uwm">
+    @if (Item is not null)
+    {
+        <div class="uwm-head">
+            <div class="uwm-head__meta">
+                <SeverityBadge Tone="@ParseTone(Item.Tone)" Text="@Item.Status" />
+                <span class="global-note">
+                    @if (!string.IsNullOrWhiteSpace(ModelId))
+                    {
+                        <span>@UniteStepper.ModelName(ModelId)</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Item.Details))
+                    {
+                        <span>@(string.IsNullOrWhiteSpace(ModelId) ? "" : " · ")@Item.Details</span>
+                    }
+                </span>
+            </div>
+            @if (Item.DeployedTo.Count > 0)
+            {
+                <div class="uwm-head__apps" aria-label="Deployed in apps">
+                    @foreach (var app in Item.DeployedTo)
+                    {
+                        <SeverityBadge Tone="StatusTone.Good" Text="@app" />
+                    }
+                </div>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(PolicySha256))
+        {
+            <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}")"
+                             BehaviourId="@BehaviourId"
+                             PolicySha256="@PolicySha256"
+                             CreatureId="@ModelId"
+                             Corner="@SelectedCorner"
+                             CornerResults="@Item.Corners"
+                             Title="@Item.Name"
+                             AutoPlay="true" />
+        }
+        else
+        {
+            <p class="global-note">No 3D policy is available yet for <strong>@Item.Name</strong>.</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public UniteInventoryItemDto? Item { get; set; }
+    [Parameter] public string? SelectedCorner { get; set; }
+
+    private string ModelId => Item?.ModelId ?? "";
+    private string BehaviourId => Item?.BehaviourId ?? "";
+    private string PolicySha256 => Item is null ? "" : UniteHomeTree.PlayablePolicySha256(Item);
+
+    private static StatusTone ParseTone(string tone) => tone switch
+    {
+        "good" => StatusTone.Good,
+        "info" => StatusTone.Info,
+        "warn" => StatusTone.Warn,
+        "bad" => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+}

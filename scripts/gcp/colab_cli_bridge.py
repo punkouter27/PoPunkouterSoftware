@@ -1,0 +1,946 @@
+"""Headless Google Colab Pro+/Ultra CLI bridge for UNITE Dark Software Factory and Benchmarks.
+
+Wraps Google's official `google-colab-cli` (`colab`) so unattended factory cycles and local API probes
+can check live Compute Units (`colab usage`), launch GPU training (`A100` -> `L4` fallback) with
+automatic session teardown, upload warm-start checkpoints, download artifacts, and never hang waiting
+for interactive stdin when credentials are not yet configured.
+
+Usage:
+    python scripts/gcp/colab_cli_bridge.py usage --json
+    python scripts/gcp/colab_cli_bridge.py sessions --json
+    python scripts/gcp/colab_cli_bridge.py supervise --meta unite/cloud_runs/<run_id>/colab_meta.json
+    python scripts/gcp/colab_cli_bridge.py stop --run-id <run_id>
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+CLOUD_RUNS = REPO / "unite" / "cloud_runs"
+USAGE_CACHE = REPO / "scripts" / "global" / ".local" / "unite_factory" / "colab_usage.json"
+REPO_URL = "https://github.com/punkouter27/PoPunkouterSoftware.git"
+
+# Keep in sync with scripts/gcp/colab_train_launcher.py (verified ~105k steps/s on Colab Pro+ A100).
+UV_WARP_ARGS = (
+    "uv run --no-project --python 3.12 "
+    "--with mujoco==4.1.0 "
+    "--with mujoco-warp==4.1.0 "
+    "--with warp-lang==1.19.0 "
+    "--with numpy==2.5.5 "
+    "--with onnx==1.23.2 "
+    "--with onnxruntime==1.32.0 "
+    "--with torch==2.14.1+cu130 "
+    "--extra-index-url https://download.pytorch.org/whl/cu130 "
+    "--index-strategy unsafe-best-match"
+)
+
+ADC_LOGIN_CMD = (
+    "gcloud auth application-default login "
+    "--scopes=openid,https://www.googleapis.com/auth/cloud-platform,"
+    "https://www.googleapis.com/auth/userinfo.email,"
+    "https://www.googleapis.com/auth/colaboratory"
+)
+
+MIN_CU_BALANCE = 10.0  # Keep a safety floor before launching a new unattended Colab GPU run.
+
+_BALANCE_RE = re.compile(r"Current balance:\s*([0-9]+(?:\.[0-9]+)?)\s*compute units", re.IGNORECASE)
+_RATE_RE = re.compile(r"Usage rate:\s*([0-9]+(?:\.[0-9]+)?)\s*/\s*hr", re.IGNORECASE)
+_ASSIGN_RE = re.compile(r"Active assignments:\s*(\d+)", re.IGNORECASE)
+_ITER_RE = re.compile(r"^\s*iter\s+(\d+)\s*/\s*(\d+)\b")
+_GPU_LINE_RE = re.compile(r"COLAB_GPU:\s*(.+)$")
+_SPS_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*(?:k\s*)?steps/s", re.IGNORECASE)
+
+
+def now_utc() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def iso(t: dt.datetime) -> str:
+    return t.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def find_colab_cmd() -> list[str] | None:
+    """Locate the installed `colab` CLI executable (or `uvx` fallback)."""
+    direct = shutil.which("colab")
+    if direct:
+        return [direct]
+    home = Path.home()
+    candidates = [
+        home / ".local" / "bin" / ("colab.exe" if os.name == "nt" else "colab"),
+        home / "AppData" / "Roaming" / "uv" / "tools" / "google-colab-cli" / "Scripts" / "colab.exe",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return [str(cand)]
+    uvx = shutil.which("uvx")
+    if uvx:
+        return [uvx, "--from", "google-colab-cli", "colab"]
+    return None
+
+
+def _adc_path() -> Path | None:
+    env_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if env_path and Path(env_path).is_file():
+        return Path(env_path)
+    if os.name == "nt":
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            p = Path(appdata) / "gcloud" / "application_default_credentials.json"
+            if p.is_file():
+                return p
+    p = Path.home() / ".config" / "gcloud" / "application_default_credentials.json"
+    return p if p.is_file() else None
+
+
+def _has_keyring_oauth_token() -> bool:
+    """Non-blocking check for a stored `google-colab-cli` OAuth2 token in the OS keyring."""
+    legacy = Path.home() / ".config" / "colab-cli" / "token.json"
+    if legacy.is_file():
+        return True
+    tool_py = Path.home() / "AppData" / "Roaming" / "uv" / "tools" / "google-colab-cli" / "Scripts" / "python.exe"
+    py = str(tool_py) if tool_py.is_file() else sys.executable
+    try:
+        res = subprocess.run(
+            [py, "-c", "import keyring; print('1' if keyring.get_password('google-colab-cli','oauth_token') else '0')"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=6,
+        )
+        return res.returncode == 0 and res.stdout.strip().endswith("1")
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def detect_auth_mode() -> str | None:
+    """Return `'adc'` or `'oauth2'` if credentials are already present locally, else `None` (never prompts)."""
+    if _adc_path() is not None:
+        return "adc"
+    if _has_keyring_oauth_token():
+        return "oauth2"
+    return None
+
+
+def parse_usage_output(text: str) -> dict | None:
+    """Parse `colab usage` output into structured balance, rate, and active assignments."""
+    m_bal = _BALANCE_RE.search(text or "")
+    if not m_bal:
+        return None
+    m_rate = _RATE_RE.search(text or "")
+    m_cnt = _ASSIGN_RE.search(text or "")
+    return {
+        "balance_cu": round(float(m_bal.group(1)), 2),
+        "rate_cu_per_hr": round(float(m_rate.group(1)), 2) if m_rate else 0.0,
+        "active_assignments": int(m_cnt.group(1)) if m_cnt else 0,
+    }
+
+
+def _save_usage_cache(payload: dict) -> None:
+    try:
+        USAGE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = USAGE_CACHE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        os.replace(tmp, USAGE_CACHE)
+    except OSError:
+        pass
+
+
+def get_usage(timeout: float = 20.0, *, write_cache: bool = True) -> dict:
+    """Query live Colab Compute Units balance and burn rate without ever hanging on interactive login."""
+    cmd = find_colab_cmd()
+    probed_at = iso(now_utc())
+    if cmd is None:
+        return {
+            "installed": False,
+            "authenticated": False,
+            "auth_mode": None,
+            "balance_cu": None,
+            "rate_cu_per_hr": None,
+            "active_assignments": None,
+            "probed_at": probed_at,
+            "login_command": "uv tool install google-colab-cli",
+            "error": "google-colab-cli is not installed (run: uv tool install google-colab-cli).",
+        }
+    auth_mode = detect_auth_mode()
+    if auth_mode is None:
+        res = {
+            "installed": True,
+            "authenticated": False,
+            "auth_mode": None,
+            "balance_cu": None,
+            "rate_cu_per_hr": None,
+            "active_assignments": None,
+            "probed_at": probed_at,
+            "login_command": ADC_LOGIN_CMD,
+            "error": f"Colab CLI not signed in yet. Run once: {ADC_LOGIN_CMD}",
+        }
+        if write_cache:
+            _save_usage_cache(res)
+        return res
+
+    try:
+        proc = subprocess.run(
+            [*cmd, "--auth", auth_mode, "usage"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {
+            "installed": True,
+            "authenticated": False,
+            "auth_mode": auth_mode,
+            "balance_cu": None,
+            "rate_cu_per_hr": None,
+            "active_assignments": None,
+            "probed_at": probed_at,
+            "login_command": ADC_LOGIN_CMD,
+            "error": f"colab usage failed: {exc}",
+        }
+
+    parsed = parse_usage_output((proc.stdout or "") + "\n" + (proc.stderr or ""))
+    if proc.returncode == 0 and parsed is not None:
+        res = {
+            "installed": True,
+            "authenticated": True,
+            "auth_mode": auth_mode,
+            **parsed,
+            "probed_at": probed_at,
+            "login_command": ADC_LOGIN_CMD,
+            "error": None,
+        }
+        if write_cache:
+            _save_usage_cache(res)
+        return res
+
+    err_tail = ((proc.stderr or proc.stdout or "").strip().splitlines() or ["unknown error"])[-1][:240]
+    res = {
+        "installed": True,
+        "authenticated": False,
+        "auth_mode": auth_mode,
+        "balance_cu": None,
+        "rate_cu_per_hr": None,
+        "active_assignments": None,
+        "probed_at": probed_at,
+        "login_command": ADC_LOGIN_CMD,
+        "error": f"colab usage exited {proc.returncode}: {err_tail}",
+    }
+    if write_cache:
+        _save_usage_cache(res)
+    return res
+
+
+def warp_flags_from_plan(
+    flags: list[str],
+    *,
+    num_envs: int = 4096,
+    steps: int = 24,
+    warp_iters: int = 1200,
+    remote_seed: str | None = None,
+    remote_skill_spec: str | None = None,
+) -> list[str]:
+    """Convert a factory CPU `unite_train.py` flag list into MuJoCo Warp GPU flags for Colab."""
+    out: list[str] = []
+    skip_next = False
+    drop_with_arg = {"--workers", "--torch-threads", "--steps", "--num-envs", "--iters", "--backend", "--resume-from", "--skill-spec"}
+    drop_bare = {"--cpu"}
+    for tok in flags:
+        if skip_next:
+            skip_next = False
+            continue
+        if tok in drop_bare:
+            continue
+        if tok in drop_with_arg:
+            skip_next = True
+            continue
+        out.append(tok)
+    out += ["--backend", "warp", "--num-envs", str(num_envs), "--steps", str(steps), "--iters", str(warp_iters)]
+    if remote_seed:
+        out += ["--resume-from", remote_seed]
+    if remote_skill_spec:
+        out += ["--skill-spec", remote_skill_spec]
+    return out
+
+
+def warp_supported_skill(skill: str | None) -> bool:
+    """True when `unite_train.py --backend warp` supports training this skill."""
+    return bool(skill) and skill != "hold_centre"
+
+
+def _pid_alive(pid: int | None) -> bool:
+    if not pid or pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            res = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            return str(pid) in (res.stdout or "")
+        except (OSError, subprocess.SubprocessError):
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def active_colab_runs(runs_root: Path = CLOUD_RUNS) -> list[dict]:
+    """Return metadata dicts for currently running local Colab supervisor runs."""
+    active: list[dict] = []
+    if not runs_root.is_dir():
+        return active
+    for p in sorted(runs_root.glob("*/colab_status.json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if data.get("status") != "running":
+            continue
+        if _pid_alive(data.get("pid")):
+            active.append(data)
+    return active
+
+
+def is_colab_ready(*, min_cu: float = MIN_CU_BALANCE, runs_root: Path = CLOUD_RUNS) -> tuple[bool, str, dict | None]:
+    """Check whether headless Colab GPU is authenticated, idle, and above the CU safety floor."""
+    if active_colab_runs(runs_root):
+        return False, "Colab GPU already has a training run in progress", None
+    u = get_usage(timeout=15.0)
+    if not u.get("authenticated"):
+        return False, u.get("error") or "Colab CLI not signed in", u
+    bal = u.get("balance_cu")
+    if bal is not None and bal < min_cu:
+        return False, f"Colab balance too low ({bal:.2f} CU < {min_cu:.0f} CU floor)", u
+    return True, f"Google Colab GPU ready ({bal:.2f} CU left)" if bal is not None else "Google Colab GPU ready", u
+
+
+def build_remote_runner_py(
+    run_id: str,
+    slug: str,
+    warp_flags: list[str],
+    tool_files: list[str] | None = None,
+) -> str:
+    """Build the self-contained Python script executed on the remote Colab GPU VM. `tool_files`: names of trainer
+    files uploaded to /content/tool_<name>, which replace the cloned ones (a missing one stops the run)."""
+    out_rel = f"../cloud_runs/{run_id}/{slug}"
+    flags_json = json.dumps(warp_flags)
+    return f'''import json, os, shlex, shutil, subprocess, sys, zipfile
+from pathlib import Path
+
+RUN_ID = {json.dumps(run_id)}
+SLUG = {json.dumps(slug)}
+OUT_REL = {json.dumps(out_rel)}
+REPO_DIR = Path("/content/PoPunkouterSoftware")
+WARP_FLAGS = {flags_json}
+TOOL_FILES = {json.dumps(tool_files or [])}
+
+def sh(cmd, cwd=None, check=True):
+    print(f"$ {{cmd}}", flush=True)
+    return subprocess.run(cmd, shell=True, cwd=str(cwd) if cwd else None, check=check)
+
+gpu_res = subprocess.run(
+    "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader",
+    shell=True, capture_output=True, text=True,
+)
+gpu_line = (gpu_res.stdout or "").strip().splitlines()[0] if (gpu_res.stdout or "").strip() else "NVIDIA GPU"
+print(f"COLAB_GPU: {{gpu_line}}", flush=True)
+
+if not REPO_DIR.is_dir():
+    sh("git clone --depth 1 {REPO_URL} /content/PoPunkouterSoftware")
+else:
+    sh("git pull --ff-only", cwd=REPO_DIR)
+
+if not shutil.which("uv"):
+    sh("pip install -q uv")
+
+tools = REPO_DIR / "unite" / "tools"
+out_dir = (tools / OUT_REL).resolve()
+out_dir.mkdir(parents=True, exist_ok=True)
+
+# Copy uploaded generated skill files if present in /content/generated_skill/
+gen_in = Path("/content/generated_skill")
+if gen_in.is_dir():
+    gen_dst = REPO_DIR / "unite" / "skills" / "generated"
+    gen_dst.mkdir(parents=True, exist_ok=True)
+    for f in gen_in.iterdir():
+        if f.is_file():
+            shutil.copy2(f, gen_dst / f.name)
+
+for name in TOOL_FILES:
+    shutil.copy2(f"/content/tool_{{name}}", tools / name)
+    print(f"COLAB_TOOL_FILE: {{name}} replaced with the uploaded copy", flush=True)
+
+flag_str = " ".join(shlex.quote(x) for x in WARP_FLAGS)
+train_cmd = (
+    "{UV_WARP_ARGS} "
+    f"python -u unite_train.py {{flag_str}} --out {{shlex.quote(OUT_REL)}}"
+)
+res = sh(train_cmd, cwd=tools, check=False)
+print(f"COLAB_EXIT_CODE: {{res.returncode}}", flush=True)
+
+zip_path = Path(f"/content/{{RUN_ID}}.zip")
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+    for p in sorted(out_dir.rglob("*")):
+        if p.is_file():
+            zf.write(p, p.relative_to(out_dir.parent))
+print(f"COLAB_PACKAGED: {{zip_path}} ({{zip_path.stat().st_size}} bytes)", flush=True)
+sys.exit(res.returncode)
+'''
+
+
+def _write_status(status_path: Path, data: dict) -> None:
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = status_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, status_path)
+
+
+def _write_summary(run_dir: Path, meta: dict, exit_code: int, started: dt.datetime, ended: dt.datetime, tail_lines: list[str]) -> None:
+    secs = max(0, int((ended - started).total_seconds()))
+    body = [
+        f"job        : {meta.get('job_id', 'colab_gpu')}",
+        f"run        : {meta['run_id']}",
+        f"command    : {' '.join(meta.get('warp_flags') or [])}",
+        f"status     : {'finished' if exit_code == 0 else 'failed'}",
+        f"exit code  : {exit_code}",
+        f"started    : {iso(started)}",
+        f"ended      : {iso(ended)}",
+        f"seconds    : {secs}",
+        f"gpu        : {meta.get('gpu_actual') or meta.get('gpu_requested') or 'Colab GPU'}",
+        "--- last 40 progress lines ---",
+        *tail_lines[-40:],
+        "",
+    ]
+    (run_dir / "SUMMARY.txt").write_text("\n".join(body), encoding="utf-8")
+
+
+def supervise_run(meta_path: Path) -> int:
+    """Provision a Colab GPU VM, stream training logs, download artifacts, and always stop the VM."""
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    run_id = meta["run_id"]
+    slug = meta["slug"]
+    run_dir = CLOUD_RUNS / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    status_path = run_dir / "colab_status.json"
+    log_path = run_dir / f"{slug}.log"
+    session_name = re.sub(r"[^a-zA-Z0-9_-]", "-", f"unite-{run_id}")[:48]
+    started = now_utc()
+
+    cmd = find_colab_cmd()
+    auth_mode = detect_auth_mode()
+    status = {
+        "run_id": run_id,
+        "slug": slug,
+        "session": session_name,
+        "creature": meta.get("creature"),
+        "skill": meta.get("skill"),
+        "behaviour": meta.get("behaviour"),
+        "title": meta.get("title") or f"{meta.get('creature')} · {meta.get('skill')}",
+        "device": "colab_gpu",
+        "status": "running",
+        "pid": os.getpid(),
+        "started_at": iso(started),
+        "ended_at": None,
+        "exit_code": None,
+        "gpu": None,
+        "iter": 0,
+        "iters": int(meta.get("warp_iters") or 1200),
+        "last_line": "Starting Colab GPU session...",
+        "out": f"../cloud_runs/{run_id}/{slug}",
+    }
+    _write_status(status_path, status)
+
+    if not cmd or not auth_mode:
+        ended = now_utc()
+        status.update({"status": "finished", "exit_code": 2, "ended_at": iso(ended), "last_line": "Colab CLI not authenticated"})
+        _write_status(status_path, status)
+        _write_summary(run_dir, meta, 2, started, ended, ["Colab CLI not authenticated"])
+        return 2
+
+    base = [*cmd, "--auth", auth_mode]
+    tail: list[str] = []
+    allocated_gpu: str | None = None
+    exit_code = 1
+
+    def log_line(line: str) -> None:
+        clean = line.rstrip("\r\n")
+        tail.append(clean)
+        if len(tail) > 120:
+            del tail[:40]
+        with log_path.open("a", encoding="utf-8", errors="replace") as lf:
+            lf.write(clean + "\n")
+
+    try:
+        # 1. Provision optimal Colab GPU (L4 -> A100 -> T4 fallback; fast fail per tier so 503 capacity moves on quickly).
+        gpus = meta.get("gpu_order") or ["L4", "A100", "T4"]
+        prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
+        for gpu in gpus:
+            log_line(f"[colab] Requesting {gpu} runtime ({session_name})...")
+            status["last_line"] = f"Requesting Colab {gpu} GPU..."
+            _write_status(status_path, status)
+            prov = subprocess.run(
+                [*base, "new", "-s", session_name, "--gpu", gpu],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=50,
+                env=prov_env,
+            )
+            if prov.returncode == 0:
+                allocated_gpu = gpu
+                status["gpu"] = f"Colab {gpu}"
+                meta["gpu_requested"] = gpu
+                log_line(f"[colab] Allocated {gpu} session '{session_name}'.")
+                break
+            err = ((prov.stderr or prov.stdout or "").strip().splitlines() or [""])[-1][:180]
+            log_line(f"[colab] {gpu} unavailable ({err}); trying next...")
+
+        if not allocated_gpu:
+            raise RuntimeError("Could not allocate a Colab L4, A100, or T4 GPU runtime.")
+
+        # 2. Upload optional warm-start checkpoint & generated skill files.
+        seed_local = meta.get("seed_local")
+        remote_seed = None
+        if seed_local and Path(seed_local).is_file():
+            log_line(f"[colab] Uploading warm-start seed {seed_local}...")
+            status["last_line"] = "Uploading warm-start checkpoint..."
+            _write_status(status_path, status)
+            up = subprocess.run(
+                [*base, "upload", "-s", session_name, str(seed_local), "/content/seed_latest.pt"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+            if up.returncode == 0:
+                remote_seed = "/content/seed_latest.pt"
+            else:
+                log_line(f"[colab] Seed upload failed (continuing from scratch): {(up.stderr or up.stdout)[-160:]}")
+
+        skill_spec_local = meta.get("skill_spec_local")
+        remote_skill_spec = None
+        if skill_spec_local and Path(skill_spec_local).is_file():
+            sp = Path(skill_spec_local)
+            py_sp = sp.with_suffix(".py")
+            for f in (sp, py_sp):
+                if f.is_file():
+                    subprocess.run(
+                        [*base, "upload", "-s", session_name, str(f), f"/content/generated_skill/{f.name}"],
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        timeout=60,
+                    )
+            remote_skill_spec = f"../skills/generated/{sp.name}"
+
+        # Trainer files that are not on GitHub yet. Training with the old ones would waste the run, so a failure ends it.
+        tool_files = [Path(f) for f in meta.get("tool_files") or []]
+        for f in tool_files:
+            up = subprocess.run(
+                [*base, "upload", "-s", session_name, str(f), f"/content/tool_{f.name}"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            if up.returncode != 0:
+                raise RuntimeError(f"Could not upload {f.name}: {(up.stderr or up.stdout)[-160:]}")
+
+        # 3. Write remote runner script and execute with live progress streaming.
+        req_envs = int(meta.get("num_envs") or 4096)
+        if allocated_gpu == "T4" and req_envs > 2048:
+            req_envs = 2048  # Stay comfortably inside T4's 15 GB VRAM.
+        warp_flags = warp_flags_from_plan(
+            meta.get("cpu_flags") or [],
+            num_envs=req_envs,
+            steps=int(meta.get("steps") or 24),
+            warp_iters=int(meta.get("warp_iters") or 1200),
+            remote_seed=remote_seed,
+            remote_skill_spec=remote_skill_spec,
+        )
+        meta["warp_flags"] = warp_flags
+        runner_path = run_dir / "colab_runner.py"
+        runner_path.write_text(build_remote_runner_py(run_id, slug, warp_flags, [f.name for f in tool_files]), encoding="utf-8")
+
+        status["last_line"] = f"Running MuJoCo Warp training on {status['gpu']}..."
+        _write_status(status_path, status)
+
+        proc = subprocess.Popen(
+            [*base, "exec", "-s", session_name, "--timeout", "0", "-f", str(runner_path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+        last_flush = time.monotonic()
+        assert proc.stdout is not None
+        for raw_line in proc.stdout:
+            line = raw_line.rstrip("\r\n")
+            log_line(line)
+            m_gpu = _GPU_LINE_RE.search(line)
+            if m_gpu:
+                meta["gpu_actual"] = m_gpu.group(1).strip()
+                status["gpu"] = meta["gpu_actual"]
+            m_it = _ITER_RE.match(line)
+            if m_it:
+                status["iter"] = int(m_it.group(1))
+                status["iters"] = int(m_it.group(2))
+                status["last_line"] = line[:200]
+            if time.monotonic() - last_flush >= 4.0:
+                _write_status(status_path, status)
+                last_flush = time.monotonic()
+        proc.wait()
+        exit_code = proc.returncode
+
+        # 4. Download packaged zip and unpack into unite/cloud_runs/{run_id}/.
+        local_zip = run_dir / f"{run_id}.zip"
+        status["last_line"] = "Downloading trained brain and eval artifacts..."
+        _write_status(status_path, status)
+        dl = subprocess.run(
+            [*base, "download", "-s", session_name, f"/content/{run_id}.zip", str(local_zip)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        if dl.returncode == 0 and local_zip.is_file():
+            with zipfile.ZipFile(local_zip, "r") as zf:
+                zf.extractall(run_dir)
+            log_line(f"[colab] Downloaded and extracted {local_zip.name} ({local_zip.stat().st_size:,} bytes).")
+        else:
+            log_line(f"[colab] Download failed: {(dl.stderr or dl.stdout)[-200:]}")
+            if exit_code == 0:
+                exit_code = 3
+    except Exception as exc:
+        log_line(f"[colab] ERROR: {exc}")
+        status["last_line"] = f"Error: {str(exc)[:180]}"
+        exit_code = 1
+    finally:
+        # 5. ALWAYS release the Colab VM so idle compute units never leak.
+        if allocated_gpu:
+            try:
+                subprocess.run(
+                    [*base, "stop", "-s", session_name],
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                log_line(f"[colab] Stopped session '{session_name}' cleanly.")
+            except (OSError, subprocess.SubprocessError) as exc:
+                log_line(f"[colab] Warning: stop failed for '{session_name}': {exc}")
+        ended = now_utc()
+        status["status"] = "finished"
+        status["exit_code"] = exit_code
+        status["ended_at"] = iso(ended)
+        if exit_code == 0:
+            status["last_line"] = f"Finished on {status.get('gpu') or 'Colab GPU'}"
+        _write_status(status_path, status)
+        _write_summary(run_dir, meta, exit_code, started, ended, tail)
+        # Refresh live CU balance cache after teardown.
+        get_usage(timeout=15.0)
+    return exit_code
+
+
+def launch_detached_run(
+    *,
+    run_id: str,
+    slug: str,
+    creature: str,
+    skill: str,
+    behaviour: str | None,
+    title: str,
+    cpu_flags: list[str],
+    seed_local: Path | None = None,
+    skill_spec_local: Path | None = None,
+    warp_iters: int = 1200,
+    gpu_order: list[str] | None = None,
+    tool_files: list[Path] | None = None,
+) -> dict:
+    """Spawn a detached local supervisor process that runs the full Colab GPU job lifecycle. `tool_files`: local
+    unite/tools files to train with instead of GitHub's; the run folder keeps the copies it used."""
+    run_dir = CLOUD_RUNS / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    kept = []
+    for f in tool_files or []:
+        (run_dir / "tool_files").mkdir(exist_ok=True)
+        kept.append(str(shutil.copy2(f, run_dir / "tool_files" / f.name)))
+    meta = {
+        "run_id": run_id,
+        "slug": slug,
+        "job_id": f"factory_colab_{slug}",
+        "creature": creature,
+        "skill": skill,
+        "behaviour": behaviour,
+        "title": title,
+        "cpu_flags": cpu_flags,
+        "seed_local": str(seed_local) if seed_local and seed_local.is_file() else None,
+        "skill_spec_local": str(skill_spec_local) if skill_spec_local and skill_spec_local.is_file() else None,
+        "warp_iters": warp_iters,
+        "num_envs": 4096,
+        "steps": 24,
+        "gpu_order": gpu_order or ["L4", "A100", "T4"],
+        "tool_files": kept,
+    }
+    meta_path = run_dir / "colab_meta.json"
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+
+    # Pre-create initial running status so an immediate UI poll sees it right away.
+    status_path = run_dir / "colab_status.json"
+    popen_kwargs: dict = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "cwd": str(REPO),
+    }
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW
+    else:
+        popen_kwargs["start_new_session"] = True
+
+    proc = subprocess.Popen(
+        [sys.executable, str(Path(__file__).resolve()), "supervise", "--meta", str(meta_path)],
+        **popen_kwargs,
+    )
+    _write_status(
+        status_path,
+        {
+            "run_id": run_id,
+            "slug": slug,
+            "session": re.sub(r"[^a-zA-Z0-9_-]", "-", f"unite-{run_id}")[:48],
+            "creature": creature,
+            "skill": skill,
+            "behaviour": behaviour,
+            "title": title,
+            "device": "colab_gpu",
+            "status": "running",
+            "pid": proc.pid,
+            "started_at": iso(now_utc()),
+            "ended_at": None,
+            "exit_code": None,
+            "gpu": None,
+            "iter": 0,
+            "iters": warp_iters,
+            "last_line": "Launching Colab GPU supervisor...",
+            "out": f"../cloud_runs/{run_id}/{slug}",
+        },
+    )
+    return {"run_id": run_id, "pid": proc.pid, "meta_path": str(meta_path)}
+
+
+def stop_run(run_id: str) -> dict:
+    """Stop a running Colab factory job and release its remote Colab VM."""
+    run_dir = CLOUD_RUNS / run_id
+    status_path = run_dir / "colab_status.json"
+    if not status_path.is_file():
+        return {"ok": False, "message": f"No colab_status.json for {run_id}"}
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    session = status.get("session")
+    pid = status.get("pid")
+    cmd = find_colab_cmd()
+    auth_mode = detect_auth_mode()
+    if cmd and auth_mode and session:
+        try:
+            subprocess.run(
+                [*cmd, "--auth", auth_mode, "stop", "-s", session],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if pid and _pid_alive(pid):
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+            else:
+                os.kill(pid, 15)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    status.update({"status": "finished", "exit_code": 130, "ended_at": iso(now_utc()), "last_line": "Stopped by owner"})
+    _write_status(status_path, status)
+    return {"ok": True, "run_id": run_id, "session": session}
+
+
+def run_benchmark_probe(creature: str, skill: str, seconds: int = 60, gpu_order: list[str] | None = None) -> dict:
+    """Run a short headless MuJoCo Warp throughput probe on Colab GPU and release the VM immediately."""
+    cmd = find_colab_cmd()
+    auth_mode = detect_auth_mode()
+    if not cmd or not auth_mode:
+        return {"status": "unavailable", "hardware": "Google Colab GPU", "note": f"Not signed in. Run: {ADC_LOGIN_CMD}"}
+
+    base = [*cmd, "--auth", auth_mode]
+    session_name = f"unite-bench-{dt.datetime.now().strftime('%H%M%S')}"
+    allocated = None
+    probe_script = f'''import csv, os, shutil, subprocess, time
+from pathlib import Path
+
+REPO = Path("/content/PoPunkouterSoftware")
+gpu = subprocess.run("nvidia-smi --query-gpu=name --format=csv,noheader", shell=True, capture_output=True, text=True).stdout.strip().splitlines()
+print("BENCH_GPU:" + (gpu[0].strip() if gpu else "Colab GPU"), flush=True)
+if not REPO.is_dir():
+    subprocess.run("git clone --depth 1 {REPO_URL} /content/PoPunkouterSoftware", shell=True, check=True)
+else:
+    subprocess.run("git pull --ff-only", shell=True, cwd=REPO, check=False)
+if not shutil.which("uv"):
+    subprocess.run("pip install -q uv", shell=True, check=True)
+out = Path("/content/bench_out")
+shutil.rmtree(out, ignore_errors=True)
+t0 = time.monotonic()
+proc = subprocess.Popen(
+    "{UV_WARP_ARGS} python -u unite_train.py --creature {creature} --skill {skill} --app UNITE --backend warp --num-envs 4096 --steps 24 --iters 400 --curriculum staged --out /content/bench_out",
+    shell=True, cwd=REPO / "unite" / "tools", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+)
+iters, steps, t_first = 0, 0, None
+assert proc.stdout is not None
+for line in proc.stdout:
+    if "iter " in line and "/" in line:
+        if t_first is None:
+            t_first = time.monotonic()
+        if time.monotonic() - t_first >= {int(seconds)}:
+            proc.terminate()
+            break
+    if time.monotonic() - t0 >= {int(seconds) + 240}:
+        proc.terminate()
+        break
+proc.wait(timeout=30)
+csv_p = out / "train_log.csv"
+elapsed = max(1.0, time.monotonic() - (t_first or t0))
+if csv_p.is_file():
+    with csv_p.open() as f:
+        for row in csv.DictReader(f):
+            for k in ("iter", "iteration"):
+                if row.get(k): iters = max(iters, int(float(row[k])))
+            for k in ("steps", "env_steps", "total_steps"):
+                if row.get(k): steps = max(steps, int(float(row[k])))
+            for k in ("elapsed_s", "wall_s", "time_s"):
+                if row.get(k): elapsed = max(elapsed, float(row[k]))
+if steps == 0 and iters > 0:
+    steps = iters * 4096 * 24
+print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
+'''
+    try:
+        prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
+        for gpu in (gpu_order or ["L4", "A100", "T4"]):
+            r = subprocess.run(
+                [*base, "new", "-s", session_name, "--gpu", gpu],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=50, env=prov_env,
+            )
+            if r.returncode == 0:
+                allocated = gpu
+                break
+        if not allocated:
+            return {"status": "failed", "hardware": "Google Colab GPU", "note": "Could not allocate a Colab L4, A100, or T4 runtime."}
+        if allocated == "T4":
+            probe_script = probe_script.replace("--num-envs 4096", "--num-envs 2048").replace("iters * 4096 * 24", "iters * 2048 * 24")
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
+            tf.write(probe_script)
+            tmp_script = Path(tf.name)
+        try:
+            ex = subprocess.run(
+                [*base, "exec", "-s", session_name, "--timeout", "0", "-f", str(tmp_script)],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=seconds + 420,
+            )
+        finally:
+            tmp_script.unlink(missing_ok=True)
+        out_text = (ex.stdout or "") + "\n" + (ex.stderr or "")
+        hw = f"Colab {allocated}"
+        iters, steps, elapsed = 0, 0, float(seconds)
+        for line in out_text.splitlines():
+            if line.startswith("BENCH_GPU:"):
+                hw = f"{line.split(':', 1)[1].strip()} (Colab Pro+)"
+            elif line.startswith("BENCH_RESULT:"):
+                parts = line.split(":", 1)[1].strip().split("|")
+                if len(parts) == 3:
+                    iters, steps, elapsed = int(parts[0]), int(parts[1]), float(parts[2])
+        if steps <= 0:
+            tail = " | ".join(l.strip() for l in out_text.splitlines() if l.strip())[-240:]
+            return {"status": "failed", "hardware": hw, "note": f"Colab Warp probe completed 0 steps. {tail}"}
+        return {
+            "status": "ok",
+            "hardware": hw,
+            "duration_s": elapsed,
+            "steps": steps,
+            "iters": iters,
+            "note": f"Headless Colab CLI ({allocated}) MuJoCo Warp probe.",
+        }
+    except Exception as exc:
+        return {"status": "failed", "hardware": "Google Colab GPU", "note": str(exc)[:220]}
+    finally:
+        if allocated:
+            try:
+                subprocess.run([*base, "stop", "-s", session_name], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        get_usage(timeout=15.0)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_usage = sub.add_parser("usage", help="Query live Colab Compute Units balance and burn rate")
+    p_usage.add_argument("--json", action="store_true")
+
+    p_sup = sub.add_parser("supervise", help="Run a Colab GPU training session from a meta JSON file")
+    p_sup.add_argument("--meta", type=Path, required=True)
+
+    p_stop = sub.add_parser("stop", help="Stop a running Colab factory job")
+    p_stop.add_argument("--run-id", required=True)
+
+    p_probe = sub.add_parser("probe", help="Run a short headless Colab GPU benchmark probe")
+    p_probe.add_argument("--model", required=True)
+    p_probe.add_argument("--skill", required=True)
+    p_probe.add_argument("--seconds", type=int, default=60)
+
+    args = ap.parse_args(argv)
+    if args.cmd == "usage":
+        data = get_usage()
+        if args.json:
+            print(json.dumps(data))
+        else:
+            if data.get("authenticated"):
+                print(f"Balance: {data['balance_cu']:.2f} CU | Rate: {data['rate_cu_per_hr']:.2f}/hr | Active: {data['active_assignments']}")
+            else:
+                print(data.get("error") or "Not authenticated")
+        return 0 if data.get("authenticated") else 1
+    if args.cmd == "supervise":
+        return supervise_run(args.meta)
+    if args.cmd == "stop":
+        res = stop_run(args.run_id)
+        print(json.dumps(res))
+        return 0 if res.get("ok") else 1
+    if args.cmd == "probe":
+        print(json.dumps(run_benchmark_probe(args.model, args.skill, args.seconds)))
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

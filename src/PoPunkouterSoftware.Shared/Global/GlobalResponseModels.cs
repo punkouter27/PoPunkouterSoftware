@@ -32,7 +32,7 @@ public sealed class GlobalRlDto
     public string? RecordedAt { get; set; }
 
     /// <summary>What to train next: the triage list (<c>config/behaviors.json</c>), most urgent first.</summary>
-    public List<GlobalBehaviorDto> TrainNext { get; set; } = [];
+    public List<GlobalBehaviourDto> TrainNext { get; set; } = [];
 }
 
 public sealed class GlobalRlRepoViewDto

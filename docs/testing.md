@@ -7,7 +7,7 @@ re-fetched the same document).
 
 | Tier | Project | Cap | Runs in CI | Needs | Without it |
 | --- | --- | --- | --- | --- | --- |
-| Python | `scripts/{global,gcp,audit}`, `docs/unite/tools` | 100 | yes | Python 3 | — |
+| Python | `scripts/{global,gcp,audit}`, `unite/tools` | 100 | yes | Python 3 | — |
 | Unit | `tests/PoPunkouterSoftware.Unit` | 100 | yes | nothing | — |
 | Integration | `tests/PoPunkouterSoftware.Integration` | 50 | yes | nothing (no Azurite) | — |
 | E2E API | `tests/PoPunkouterSoftware.E2EAPI` | 25 | no | an app at `BASE_URL` (default http://localhost:8000) | every test skips with "No app is answering at …" |

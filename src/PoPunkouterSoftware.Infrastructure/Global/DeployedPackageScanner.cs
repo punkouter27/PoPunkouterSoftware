@@ -30,7 +30,7 @@ public static class DeployedPackageScanner
 
     /// <summary>Builds the audit for every UNITE app found under <paramref name="workspaceRoot"/>.</summary>
     /// <param name="workspaceRoot">The folder holding this repo and its sibling repos.</param>
-    /// <param name="uniteDir">This repo's <c>docs/unite</c> (current creature contracts), or null.</param>
+    /// <param name="uniteDir">This repo's <c>unite</c> (current creature contracts), or null.</param>
     /// <param name="storeIndex">The shared brain store index (<c>brains.json</c>).</param>
     /// <param name="storePublished">Optional publish date per store entry name.</param>
     public static DeployedPackagesDto Scan(string workspaceRoot, string? uniteDir,

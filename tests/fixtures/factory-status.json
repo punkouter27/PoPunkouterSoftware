@@ -1,7 +1,10 @@
 {
   "version": 1,
   "generated_at": "2026-12-15T02:00:00Z",
-  "factory": {"enabled": true, "mode": "training", "note": "1 run on Google Cloud", "schedule": "hourly", "last_cycle_at": "2026-12-15T02:00:00Z", "next_cycle_at": "2026-12-15T03:00:00Z"},
+  "factory": {"enabled": true, "mode": "training", "note": "1 run on Google Cloud", "schedule": "hourly", "last_cycle_at": "2026-12-15T02:00:00Z", "next_cycle_at": "2026-12-15T03:00:00Z",
+              "lanes": [{"id": "colab_gpu", "label": "Google Colab", "on": true, "busy_until": null, "creature": null, "skill": null, "manual": false},
+                        {"id": "cloud", "label": "Google Cloud", "on": true, "busy_until": "2026-12-15T03:10:00Z", "creature": "unitree_r1_a5", "skill": "stand", "manual": true}],
+              "cool_down_until": null, "why_not": null},
   "budget": {"day_usd": 0.42, "day_cap_usd": 3.0, "month_usd": 1.1, "month_cap_usd": 30.0, "cpu_usd_per_hour": 0.08, "gpu_usd_per_hour": 0.35},
   "training": [
     {"run_id": "unite_r1_guarded_stand_cpu_20261214_205537", "behaviour": "unitree_r1_a5_stand", "skill": "stand", "creature": "unitree_r1_a5",
@@ -10,7 +13,8 @@
   ],
   "queue": [
     {"id": "behaviour:unitree_r1_a5_walk_slow", "title": "Walk slowly (real R1)", "kind": "behaviour", "behaviour": "unitree_r1_a5_walk_slow", "skill": "walk_slow", "creature": "unitree_r1_a5",
-     "score": 8.0, "owner_rank": 1, "importance": 8, "attempts": 0, "max_attempts": 3, "status": "queued", "reason": "no passing brain yet"},
+     "score": 8.0, "owner_rank": 1, "importance": 8, "attempts": 0, "max_attempts": 3, "status": "queued", "reason": "no passing brain yet",
+     "starts_at": "2026-12-15T03:00:00Z", "lane": "colab_gpu", "waiting_for": null},
     {"id": "proposal:hold_centre", "title": "Stay balanced when pushed", "kind": "proposal", "behaviour": null, "skill": "hold_centre", "creature": "unitree_r1_a5",
      "score": 7.5, "owner_rank": null, "importance": 7, "attempts": 0, "max_attempts": 3, "status": "queued", "reason": "real-robot safety basic; no behaviour yet"},
     {"id": "behaviour:unitree_r1_a5_stand", "title": "Stand (real R1)", "kind": "behaviour", "behaviour": "unitree_r1_a5_stand", "skill": "stand", "creature": "unitree_r1_a5",

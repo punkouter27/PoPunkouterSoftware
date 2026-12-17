@@ -34,6 +34,7 @@ public sealed class PlaygroundStore(
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IPlaygroundFiles? _files;
     private (DateTimeOffset At, HashSet<string> Names)? _names;
+    private readonly HashSet<string> _unresolvableBrains = new(StringComparer.OrdinalIgnoreCase);
 
     public void Dispose() => _gate.Dispose();
 
@@ -43,16 +44,50 @@ public sealed class PlaygroundStore(
     /// <summary>The store in use (chosen once, from configuration).</summary>
     public IPlaygroundFiles Files => _files ??= PlaygroundFiles.Create(config, credential, RootDir);
 
-    /// <summary>Reads the current Playground manifest, auto-syncing once if the store has never been populated.</summary>
+    /// <summary>Reads the current Playground manifest, auto-syncing any newly finished models and behaviors.</summary>
     public async Task<PlaygroundManifestDto> GetManifestAsync(CancellationToken ct = default)
     {
         var existing = await ReadManifestAsync(ct);
-        if (existing.Brains.Count > 0)
+        if (existing.Brains.Count > 0 && !HasMissingFinishedBrains(existing))
             return existing;
 
-        var synced = await SyncAllAsync(ct);
+        var synced = await SyncAllAsync(clearUnresolvable: false, ct);
         return synced.Manifest;
     }
+
+    private bool HasMissingFinishedBrains(PlaygroundManifestDto manifest)
+    {
+        var have = manifest.Brains.Select(b => b.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var creature in data.LoadUniteGallery().Creatures)
+        {
+            if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creature.Id))
+                continue;
+            foreach (var brain in creature.Brains)
+            {
+                if (IsFinishedBrain(brain.Name, brain.PolicySha256, brain.Status)
+                    && !have.Contains(brain.Name)
+                    && !_unresolvableBrains.Contains(brain.Name))
+                    return true;
+            }
+        }
+
+        foreach (var brain in data.LoadBrains().Brains)
+        {
+            if (GlobalUniteGalleryEndpoints.CreatureId().IsMatch(brain.Creature)
+                && IsFinishedBrain(brain.Name, brain.PolicySha256, brain.Status)
+                && !have.Contains(brain.Name)
+                && !_unresolvableBrains.Contains(brain.Name))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsFinishedBrain(string? name, string? sha, string? status) =>
+        !string.IsNullOrWhiteSpace(name)
+        && !string.IsNullOrWhiteSpace(sha)
+        && SanitizeName(name) == name
+        && !string.Equals(status, "legacy", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The names of the brains that have a copy here, for UNITE Home's "In the Playground" mark. Never syncs, and is
@@ -74,15 +109,21 @@ public sealed class PlaygroundStore(
     }
 
     /// <summary>
-    /// Copies all finished published brains in the gallery and their creature models into the Playground's store, while
-    /// preserving any previously copied Playground models/brains that no longer exist upstream. A model already in the
-    /// store is not copied again (Export to Playground refreshes it).
+    /// Copies all finished published brains (from both the gallery and the live brain store) and their creature models into
+    /// the Playground's store, while preserving any previously copied Playground models/brains that no longer exist upstream.
+    /// A model already in the store is not copied again (Export to Playground refreshes it).
     /// </summary>
-    public async Task<PlaygroundSyncResponseDto> SyncAllAsync(CancellationToken ct = default)
+    public Task<PlaygroundSyncResponseDto> SyncAllAsync(CancellationToken ct = default) =>
+        SyncAllAsync(clearUnresolvable: true, ct);
+
+    private async Task<PlaygroundSyncResponseDto> SyncAllAsync(bool clearUnresolvable, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
         {
+            if (clearUnresolvable)
+                _unresolvableBrains.Clear();
+
             var manifest = await ReadManifestAsync(ct);
             var modelsById = manifest.Models.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
             var brainsByName = manifest.Brains.ToDictionary(b => b.Name, StringComparer.OrdinalIgnoreCase);
@@ -91,8 +132,13 @@ public sealed class PlaygroundStore(
             var modelsCopied = 0;
             var brainsCopied = 0;
             var skipped = 0;
+            var galleryCreatures = data.LoadUniteGallery().Creatures;
+            var galleryByCreature = galleryCreatures
+                .Where(c => !string.IsNullOrWhiteSpace(c.Id))
+                .GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-            foreach (var creature in data.LoadUniteGallery().Creatures)
+            foreach (var creature in galleryCreatures)
             {
                 if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creature.Id))
                     continue;
@@ -105,7 +151,7 @@ public sealed class PlaygroundStore(
 
                 foreach (var brain in creature.Brains)
                 {
-                    if (string.IsNullOrWhiteSpace(brain.Name) || string.IsNullOrWhiteSpace(brain.PolicySha256) || SanitizeName(brain.Name) != brain.Name)
+                    if (!IsFinishedBrain(brain.Name, brain.PolicySha256, brain.Status))
                         continue;
 
                     if (!await Files.ExistsAsync(BrainPath(brain.Name, "policy.onnx"), ct))
@@ -114,6 +160,7 @@ public sealed class PlaygroundStore(
                             UniteBrainStore.BlobName(brain.Blob, brain.OnnxFile), UniteBrainStore.BlobName(brain.Blob, brain.SidecarFile), ct);
                         if (onnx is null || sidecar is null)
                         {
+                            _unresolvableBrains.Add(brain.Name);
                             skipped++;
                             continue;
                         }
@@ -124,6 +171,7 @@ public sealed class PlaygroundStore(
 
                     if (modelsById.ContainsKey(creature.Id))
                     {
+                        _unresolvableBrains.Remove(brain.Name);
                         brainsByName[brain.Name] = new PlaygroundBrainDto
                         {
                             Name = brain.Name,
@@ -138,7 +186,69 @@ public sealed class PlaygroundStore(
                             CornersTotal = brain.Corners?.Count ?? 0,
                         };
                     }
+                    else
+                    {
+                        _unresolvableBrains.Add(brain.Name);
+                    }
                 }
+            }
+
+            // Also include any newly published non-legacy brains from the shared brain store not yet in the gallery snapshot.
+            foreach (var brain in data.LoadBrains().Brains)
+            {
+                if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(brain.Creature)
+                    || !IsFinishedBrain(brain.Name, brain.PolicySha256, brain.Status))
+                    continue;
+                if (brainsByName.ContainsKey(brain.Name) && modelsById.ContainsKey(brain.Creature))
+                    continue;
+
+                galleryByCreature.TryGetValue(brain.Creature, out var galleryCreature);
+                if (!modelsById.ContainsKey(brain.Creature) && await CopyModelAsync(brain.Creature, galleryCreature, now, ct) is { } copiedModel)
+                {
+                    modelsById[brain.Creature] = copiedModel;
+                    modelsCopied++;
+                }
+
+                if (!modelsById.ContainsKey(brain.Creature))
+                {
+                    _unresolvableBrains.Add(brain.Name);
+                    skipped++;
+                    continue;
+                }
+
+                if (!await Files.ExistsAsync(BrainPath(brain.Name, "policy.onnx"), ct))
+                {
+                    var folder = $"stpobrains/{UniteBrainStore.ContainerName}/{brain.Creature}/{brain.PolicySha256}/";
+                    var onnxFile = brain.Files.FirstOrDefault(f => f.EndsWith(".onnx", StringComparison.OrdinalIgnoreCase)) ?? "policy.onnx";
+                    var sidecarFile = brain.Files.FirstOrDefault(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                                                                      && !f.EndsWith(".training.json", StringComparison.OrdinalIgnoreCase)) ?? "policy.json";
+                    var (onnx, sidecar) = await ResolveBrainBytesAsync(brain.Name, brain.PolicySha256,
+                        UniteBrainStore.BlobName(folder, onnxFile), UniteBrainStore.BlobName(folder, sidecarFile), ct);
+                    if (onnx is null || sidecar is null)
+                    {
+                        _unresolvableBrains.Add(brain.Name);
+                        skipped++;
+                        continue;
+                    }
+                    await Files.WriteAsync(BrainPath(brain.Name, "policy.json"), sidecar, ct);
+                    await Files.WriteAsync(BrainPath(brain.Name, "policy.onnx"), onnx, ct);
+                    brainsCopied++;
+                }
+
+                _unresolvableBrains.Remove(brain.Name);
+                brainsByName[brain.Name] = new PlaygroundBrainDto
+                {
+                    Name = brain.Name,
+                    CreatureId = brain.Creature,
+                    Skill = string.IsNullOrWhiteSpace(brain.Skill) ? "stand" : brain.Skill,
+                    Status = string.IsNullOrWhiteSpace(brain.Status) ? "release" : brain.Status,
+                    Portable = brain.Portable,
+                    PolicySha256 = brain.PolicySha256,
+                    Published = brain.Published ?? now[..10],
+                    CopiedAtUtc = brainsByName.TryGetValue(brain.Name, out var prev) ? prev.CopiedAtUtc : now,
+                    CornersPassed = brain.CornersPassed ?? 0,
+                    CornersTotal = brain.CornersTotal ?? 0,
+                };
             }
 
             manifest.SyncedAtUtc = now;
@@ -233,6 +343,7 @@ public sealed class PlaygroundStore(
                 .OrderBy(b => b.CreatureId, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
             manifest.SyncedAtUtc = now;
+            _unresolvableBrains.Remove(brain.Name);
             await WriteManifestAsync(manifest, ct);
             logger.LogInformation("Exported brain {Brain} ({Creature}) to The Playground ({Where})", brain.Name, model.Id, Files.Where);
             return new PlaygroundSyncResponseDto

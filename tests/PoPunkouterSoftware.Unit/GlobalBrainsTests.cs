@@ -145,10 +145,10 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.CanCopy(Brain("x", status: "legacy")).Should().BeFalse("loaders refuse legacy brains");
         GlobalBrainStore.CanCopy(new GlobalStoreBrainDto { Name = "short", PolicySha256 = "abc" }).Should().BeFalse();
 
-        GlobalBrainStore.FetchCommand(sha, "PoBoxUnreal").Should().Be($"python docs\\unite\\tools\\brains.py fetch {sha} --out ..\\PoBoxUnreal\\unite/brains");
+        GlobalBrainStore.FetchCommand(sha, "PoBoxUnreal").Should().Be($"python unite\\tools\\brains.py fetch {sha} --out ..\\PoBoxUnreal\\unite/brains");
         GlobalBrainStore.FetchCommand(sha, null).Should().Contain("<TargetRepo>");
-        GlobalBrainStore.ShortSha(sha).Should().HaveLength(12);
-        GlobalBrainStore.ShortSha(null).Should().Be("–");
+        TextFormat.ShortSha(sha).Should().HaveLength(12);
+        TextFormat.ShortSha(null).Should().Be("–");
         GlobalBrainStore.Corners(7, 10).Should().Be("7/10");
         GlobalBrainStore.Corners(null, null).Should().BeNull();
     }
@@ -361,10 +361,10 @@ public sealed class GlobalBrainsTests : IDisposable
         BehaviourRunAdoption.ParseTrainerCommand("for s in 0 1; do python unite_train.py --creature a --skill b --out ../cloud_runs/x/seed$s; done")
             .Should().BeNull("four seeds are four brains, not one run");
         BehaviourRunAdoption.ParseTrainerCommand("python train.py --creature a --skill b").Should().BeNull();
-        BehaviourRunAdoption.CloudCheckpoint("gs://b", "run1", "walk").Should().Be("gs://b/jobs/run1/docs/unite/cloud_runs/run1/walk/checkpoint.pt");
+        BehaviourRunAdoption.CloudCheckpoint("gs://b", "run1", "walk").Should().Be("gs://b/jobs/run1/unite/cloud_runs/run1/walk/checkpoint.pt");
         BehaviourRunAdoption.CloudCheckpoint("gs://b", "run1", "").Should().Be(BehaviourTrainingPlan.CloudCheckpoint("gs://b", "run1"));
 
-        const string root = "jobs/run1/docs/unite/cloud_runs/run1";
+        const string root = "jobs/run1/unite/cloud_runs/run1";
         BehaviourRunAdoption.RunDirFromListing(root, System.Text.Json.Nodes.JsonNode.Parse($$"""{"items":[{"name":"{{root}}/policy.json"}]}"""))
             .Should().Be(root, "the site's own jobs write into the run folder");
         BehaviourRunAdoption.RunDirFromListing(root, System.Text.Json.Nodes.JsonNode.Parse($$"""{"items":[{"name":"{{root}}/walk.log"}],"prefixes":["{{root}}/walk/"]}"""))

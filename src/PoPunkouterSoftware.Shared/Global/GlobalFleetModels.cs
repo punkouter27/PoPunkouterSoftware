@@ -53,7 +53,6 @@ public sealed class GlobalGitDto
     public int Behind { get; set; }
     public DateTimeOffset? LastCommitIso { get; set; }
     public string? LastCommitMsg { get; set; }
-    public string? LastCommitHash { get; set; }
     public double? DaysSinceCommit { get; set; }
 
     // SnakeCaseLower leaves a digit fused to the preceding word ("Commits7d"), while the
@@ -63,7 +62,6 @@ public sealed class GlobalGitDto
 
     [JsonPropertyName("commits_30d")]
     public int Commits30d { get; set; }
-    public int CommitsTotal { get; set; }
     public string? Remote { get; set; }
     public string? Slug { get; set; }
     public List<GlobalCommitDto> RecentCommits { get; set; } = [];
@@ -71,7 +69,6 @@ public sealed class GlobalGitDto
 
 public sealed class GlobalCommitDto
 {
-    public DateTimeOffset? Iso { get; set; }
     public string? Hash { get; set; }
     public string? Msg { get; set; }
 }
@@ -107,14 +104,11 @@ public sealed class GlobalDocsDto
     public Dictionary<string, bool> Files { get; set; } = [];
     public List<string> Tests { get; set; } = [];
     public string? LiveUrl { get; set; }
-    public bool BenchmarkPs1 { get; set; }
-    public bool BenchmarkHistory { get; set; }
 }
 
 public sealed class GlobalMediaDto
 {
     public int Count { get; set; }
-    public int GifCount { get; set; }
     public List<GlobalMediaItemDto> Newest { get; set; } = [];
     public List<GlobalMediaItemDto> Showcase { get; set; } = [];
 }
@@ -125,13 +119,6 @@ public sealed class GlobalMediaItemDto
     public string? Ext { get; set; }
     public double Kb { get; set; }
     public long Mtime { get; set; }
-
-    // Written by scripts/global/showroom_thumbs.py: the small WebP copies served by
-    // /api/global/showroom/{name}, and whether GitHub has the file (null = unknown) and in Git LFS.
-    public string? Thumb { get; set; }
-    public string? Hero { get; set; }
-    public bool? Pushed { get; set; }
-    public bool Lfs { get; set; }
 }
 
 public sealed class GlobalBrainDto

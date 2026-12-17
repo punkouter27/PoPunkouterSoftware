@@ -6,7 +6,7 @@ namespace PoPunkouterSoftware.Api;
 
 /// <summary>
 /// Single source of truth for pinned UNITE Python packages and subprocess execution on the PC.
-/// Prefers the pre-installed <c>scripts/global/.local/envs/robottrain</c> (or <c>docs/unite/tools/.venv</c>)
+/// Prefers the pre-installed <c>scripts/global/.local/envs/robottrain</c> (or <c>unite/tools/.venv</c>)
 /// Python when present, falling back to <c>uv run --no-project --python 3.12 [--with …] python …</c>.
 /// </summary>
 internal static class UniteToolRunner
@@ -61,7 +61,7 @@ internal static class UniteToolRunner
         return null;
     }
 
-    /// <summary>Resolves <c>robottrain</c>, <c>docs/unite/tools/.venv</c>, or <c>uv run</c> with <paramref name="fallbackPackages"/>.</summary>
+    /// <summary>Resolves <c>robottrain</c>, <c>unite/tools/.venv</c>, or <c>uv run</c> with <paramref name="fallbackPackages"/>.</summary>
     internal static (string Exe, List<string> PrefixArgs) ResolvePython(string repoRoot, string toolsDir, params string[] fallbackPackages)
     {
         var candidates = new[]

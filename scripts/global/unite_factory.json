@@ -2,13 +2,12 @@
   "_readme": "The UNITE factory's charter (owner 2026-12-14): what it watches, what it may spend, and what it asks the owner for. Read by scripts/global/unite_factory.py every cycle; edit this file to change its goals. With 'launching' false the factory only watches, tests finished brains and reports.",
   "enabled": true,
   "launching": true,
-  "_launching": "owner 2026-12-14: cheap CPU training may run in the background all the time ('it can't spend money too quickly'); CPU only, one run at a time, inside the budget caps, max_attempts per creature + skill. GPU stays off until the owner says so.",
-  "devices": ["cpu"],
+  "_launching": "owner 2026-12-16: always use the fastest available backend (laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > laptop CPU), automatically skipping unavailable ones (e.g. no NVIDIA GPU on a Surface laptop).",
+  "devices": ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"],
   "max_attempts": 3,
   "job_template": "unite_r1_walk_slow_cpu",
-  "blender": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
   "characters": {
-    "_comment": "Owner 2026-12-14: every submitted human mesh is a UNIQUE character with its own body (there is only one R1 mesh). The factory imports each rigged .fbx/.glb from docs/unite/intake/meshes/<request>/ with docs/unite/tools/unite_import.py as a new creature (its height from a '_163cm' in the file name if given, else 1.70 m: the owner's characters are all about 5 ft 7 in), then trains these skills for it, in order.",
+    "_comment": "Owner 2026-12-14: every submitted human mesh is a UNIQUE character with its own body (there is only one R1 mesh). The owner adds each one on UNITE Home (Add model, or Add on Home beside a request), which builds it (its height from a '_163cm' in the file name if given, else 1.70 m when the file's own size is implausible: the owner's characters are all about 5 ft 7 in); the factory then trains these skills for it, in order.",
     "skills": [{"skill": "stand", "score": 6.5}, {"skill": "walk", "score": 5.5}],
     "per_character": {
       "_comment": "Owner 2026-12-14: Grandma is PoBoxUnreal's single character; she must learn to balance, then box.",
@@ -18,6 +17,17 @@
         "skills": [{"skill": "stand", "score": 7.5}, {"skill": "hold_centre", "score": 7.0}, {"skill": "box", "score": 6.5}]
       }
     }
+  },
+  "every_creature": {
+    "_comment": "Owner 2026-12-15: every creature (the R1, each character, each audience creature) must learn to get back up after a fall. Queued for each at the top; blocked until the trainer has get_up code, so the factory trains the next idea meanwhile.",
+    "skills": [{"skill": "get_up", "title": "get back up after a fall", "score": 10.0, "why": "Owner 2026-12-15: every creature must get back up after falling.", "blocked": "needs new trainer code: a get-up task that starts lying down (supine posture) and ends standing"}]
+  },
+  "app_scan": {
+    "_comment": "Owner 2026-12-15: the site reads each app's GitHub repo (unite/apps/app_scan.json; Training · Now, What the apps need). The factory asks for a new scan every every_hours (only changed repos go to the AI) and ranks the work by it: a skill scores 7 x its share of apps + 0.3 x its mean importance. Skills found in at least min_apps apps join the queue by themselves.",
+    "enabled": true,
+    "rank": true,
+    "every_hours": 24,
+    "min_apps": 2
   },
   "cycle_minutes": 15,
   "creature": "unitree_r1_a5",
@@ -101,6 +111,7 @@
     },
     {
       "id": "mesh-library-humanoid",
+      "keep_open": true,
       "kind": "asset",
       "title": "Any new human skinned mesh (shared character library)",
       "detail": "Every human mesh you add here joins the shared library: any Unreal app can use it as a new character on the R1 body. Add as many as you have.",
@@ -109,21 +120,20 @@
     }
   ],
   "proposals": [
-    {"skill": "get_up", "title": "Get up from the ground", "score": 9.5, "why": "All six Unreal apps need it (knockdowns, falls, the Olympic get-up event) and none has it; the real robot needs it too. Needs new skill code."},
+    {"skill": "get_up", "title": "Get up from the ground", "score": 10.0, "why": "Owner 2026-12-15: every creature must get back up after a fall (every_creature); the app scan finds it in PoRaceUnreal and PoOlympicUnreal, and the real robot needs it too. Needs new skill code."},
     {"skill": "hold_centre", "title": "Stay balanced when pushed", "score": 8.5, "why": "PoBoxUnreal, PoHillKingUnreal, PoOlympicUnreal (Push Shock) and PoSlapUnreal; it is also the real robot's failing push test."},
     {"skill": "footwork", "title": "Step around in place (shuffle, pivot)", "score": 7.0, "why": "PoBoxUnreal, PoOlympicUnreal (crab shuffle, 360 turntable) and PoBasketballUnreal."},
     {"skill": "walk", "title": "Walk and run faster, on slopes and stairs", "score": 6.5, "why": "PoRaceUnreal, PoOlympicUnreal and PoHillKingUnreal (a rising mountain)."},
     {"skill": "dribble", "title": "Dribble a basketball", "score": 5.0, "why": "PoBasketballUnreal only; the skill already exists in the catalog."}
   ],
   "audience": {
-    "_comment": "Audience members made from code (docs/unite/tools/unite_primitive.py presets, or custom MJCF): small, cheap to train on CPU, for the stands of every Unreal app. Once launching is on, the factory builds each one (local, free), trains its cheer behaviour, and offers the brain to the apps; each app still needs an audience area that loads UNITE creatures (see the decision request).",
+    "_comment": "Audience members made from code (unite/tools/unite_primitive.py presets, or custom MJCF): small, cheap to train on CPU, for the stands of every Unreal app. Once launching is on, the factory builds each one (local, free), trains its cheer behaviour, and offers the brain to the apps; each app still needs an audience area that loads UNITE creatures (see the decision request).",
     "apps": ["PoBasketballUnreal", "PoOlympicUnreal", "PoSlapUnreal", "PoRaceUnreal", "PoHillKingUnreal", "PoBoxUnreal"],
     "members": [
       {"id": "audience_worm3", "preset": "worm", "args": ["--segments", "3"], "skill": "crawl_patrol", "title": "Audience: worm that crawls back and forth on the sideline", "score": 6.0, "why": "PoBasketballUnreal: a worm pacing the sideline. 4 motors, 0.36 kg: the cheapest creature to train (crawl_patrol: forward and back along a line)."},
       {"id": "audience_spider8", "preset": "spider", "args": ["--legs", "8"], "skill": "stand", "title": "Audience: spider that bobs on its legs", "score": 5.0, "why": "24 motors, 2.45 kg; stand works for spiders (arachnid body type)."},
       {"id": "audience_cabinet2", "preset": "cabinet", "args": ["--doors", "2"], "skill": null, "title": "Audience: cabinet that claps its doors", "score": 4.5, "why": "3 motors (two doors and a drawer); needs a small new 'clap' skill (a reward plug-in)."},
-      {"id": "audience_lamp", "preset": "custom", "args": [], "skill": null, "title": "Audience: desk lamp that nods", "score": 4.0, "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same 'clap'-style rhythm skill."},
-      {"id": "audience_chair", "preset": "chair", "args": [], "skill": null, "title": "Audience: chairs and props (no motors)", "score": 2.0, "why": "No joints: scenery only, no training. The armchair creature already exists."}
+      {"id": "audience_lamp", "preset": "custom", "args": [], "skill": null, "title": "Audience: desk lamp that nods", "score": 4.0, "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same 'clap'-style rhythm skill."}
     ]
   },
   "scout": {

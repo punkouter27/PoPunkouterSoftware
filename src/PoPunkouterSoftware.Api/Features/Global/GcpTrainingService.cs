@@ -143,6 +143,16 @@ public sealed partial class GcpTrainingService
             var active = (await ListTrainingVmsAsync(token, ct)).Where(v => v.IsActive).ToList();
             if (active.FirstOrDefault(v => v.Job == TrainingPayloadBuilder.LabelValue(job.Id)) is { } same)
                 return Fail($"{job.Id} is already running on {same.Name} ({same.Zone}, {same.Status}). Stop it first or wait for it to finish.");
+            if (device == "cpu" && active.Count > 0)
+            {
+                var busy = active[0];
+                return new TrainActionResponse
+                {
+                    Ok = false,
+                    Mode = "quota-busy",
+                    Output = $"Google Cloud's CPU VM is busy ({busy.Name} in {busy.Zone} is running {busy.Job}).",
+                };
+            }
 
             var errors = new List<string>();
             foreach (var machine in profile.MachineTypes)
@@ -162,9 +172,14 @@ public sealed partial class GcpTrainingService
                             errors.Add($"{machine} in {zone}: {failure}");
                             if (quota)
                             {
-                                return Fail($"Google Cloud has no CPU quota left for another {device.ToUpperInvariant()} VM (the project allows 12 vCPUs). " +
-                                            "A VM that just stopped can hold its quota for a minute or two while it is deleted: try again shortly.\n" +
-                                            string.Join("\n", errors));
+                                return new TrainActionResponse
+                                {
+                                    Ok = false,
+                                    Mode = "quota-busy",
+                                    Output = $"Google Cloud has no CPU quota left for another {device.ToUpperInvariant()} VM (the project allows 12 vCPUs). " +
+                                             "A VM that just stopped can hold its quota for a minute or two while it is deleted: try again shortly.\n" +
+                                             string.Join("\n", errors),
+                                };
                             }
 
                             continue;

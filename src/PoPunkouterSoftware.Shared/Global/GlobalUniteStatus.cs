@@ -12,7 +12,7 @@ public static class GlobalUniteStatus
     public const string Dev = "dev";
     public const string None = "none";
 
-    /// <summary>The UNITE interface every portable brain speaks (docs/unite contract.json).</summary>
+    /// <summary>The UNITE interface every portable brain speaks (unite contract.json).</summary>
     public const int Obs = 131;
     public const int Act = 28;
 
@@ -24,7 +24,7 @@ public static class GlobalUniteStatus
     };
 
     /// <summary>
-    /// The status of one <c>.onnx</c> file: a match in the brain store index (<c>docs/unite/brains.json</c>)
+    /// The status of one <c>.onnx</c> file: a match in the brain store index (<c>unite/brains.json</c>)
     /// by brain name, or by file name within the same app, decides portable vs dev; otherwise the
     /// UNITE interface (131 → 28) makes it a dev brain and anything else is not UNITE.
     /// </summary>

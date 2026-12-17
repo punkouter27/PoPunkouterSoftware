@@ -1,0 +1,309 @@
+@page "/global/benchmarks"
+@namespace PoPunkouterSoftware.Client
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+@implements IDisposable
+@inject PortfolioApiClient Api
+@inject NotificationService Notifications
+@inject IJSRuntime JS
+
+@* Benchmarks: run short throughput probes across available compute methods (Laptop GPU, Google Colab, GCP GPU, GCP CPU, Laptop CPU)
+   and compare steps/sec, projected full-training duration, and cost per behavior. Code-behind lives in GlobalBenchmarks.razor.cs. *@
+<GlobalPageShell Title="Benchmarks" CssClass="bench-page">
+    <Header>
+        <div>
+            <h1>Benchmarks</h1>
+            <p class="app-note">@UniteSections.Benchmarks</p>
+        </div>
+        <div class="bench-head-actions">
+            <RadzenButton Text="Refresh probes" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                          Size="ButtonSize.Small" Click="@(() => LoadAsync(forceProbe: true))" Disabled="@_loading"
+                          aria-label="Refresh probes and benchmark history" />
+        </div>
+    </Header>
+
+    <ChildContent>
+        @if (_loading && _suite is null)
+        {
+            <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading compute benchmarks" />
+        }
+        else if (_error is not null && _suite is null)
+        {
+            <ErrorRetryBanner Title="Benchmarks could not be loaded" Message="@_error" OnRetry="@(() => LoadAsync(forceProbe: true))" />
+        }
+        else if (_suite is { } suite)
+        {
+            @if (suite.Running)
+            {
+                <div class="bench-running" role="status" aria-live="polite">
+                    <SeverityBadge Tone="StatusTone.Info" Text="Benchmarking" />
+                    <span>@(suite.ActiveSummary ?? "Running throughput probes...")</span>
+                </div>
+            }
+
+            <section class="bench-card" aria-labelledby="bench-run-title">
+                <div class="bench-card__head">
+                    <h2 id="bench-run-title">Run a throughput probe</h2>
+                    @if (suite.Backends.FirstOrDefault(b => b.Selected) is { } fastest)
+                    {
+                        <SeverityBadge Tone="StatusTone.Good" Text="@($"Fastest available: {fastest.Label}")" />
+                    }
+                    @if (suite.ColabUsage is { Authenticated: true, BalanceCu: { } cuBal } cu)
+                    {
+                        <SeverityBadge Tone="@ColabBalanceTone(cuBal)" Text="@($"Colab: {cuBal:N1} CU · {(cu.RateCuPerHr ?? 0):0.00}/hr ({cu.ActiveAssignments ?? 0} active)")" />
+                    }
+                    else if (suite.ColabUsage is { Installed: true, Authenticated: false } cuUnauth)
+                    {
+                        <RadzenButton Text="Copy Colab login" Icon="content_copy" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                      Size="ButtonSize.ExtraSmall" Click="@(() => CopyColabLoginAsync(cuUnauth.LoginCommand))"
+                                      aria-label="Copy Colab login command for headless Colab GPU probes" />
+                    }
+                </div>
+
+                <div class="bench-controls">
+                    <div class="bench-field">
+                        <RadzenLabel Component="bench-model" Text="Model" />
+                        <RadzenDropDown Name="bench-model" TValue="string" Data="@_modelOptions"
+                                        TextProperty="Label" ValueProperty="Id"
+                                        Value="@_selectedModelId" Change="@OnModelChanged"
+                                        Disabled="@(suite.Running || _submitting)"
+                                        aria-label="Select model to benchmark" />
+                    </div>
+
+                    <div class="bench-field">
+                        <RadzenLabel Component="bench-behaviour" Text="Behavior / skill" />
+                        <RadzenDropDown Name="bench-behaviour" TValue="string" Data="@_behaviourOptions"
+                                        TextProperty="Label" ValueProperty="Key"
+                                        @bind-Value="_selectedBehaviourKey"
+                                        Disabled="@(suite.Running || _submitting)"
+                                        aria-label="Select behavior or skill to benchmark" />
+                    </div>
+
+                    <div class="bench-field bench-field--narrow">
+                        <RadzenLabel Component="bench-duration" Text="Probe duration" />
+                        <RadzenDropDown Name="bench-duration" TValue="int" Data="@DurationOptions"
+                                        TextProperty="Label" ValueProperty="Seconds"
+                                        @bind-Value="_durationSeconds"
+                                        Disabled="@(suite.Running || _submitting)"
+                                        aria-label="Select probe duration in seconds" />
+                    </div>
+
+                    <div class="bench-run-btn">
+                        <RadzenButton Text="@(suite.Running ? "Running..." : "Run benchmark")" Icon="speed"
+                                      ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
+                                      Click="RunBenchmarkAsync"
+                                      Disabled="@(!suite.LocalAvailable || suite.Running || _submitting || _selectedMethods.Count == 0)"
+                                      IsBusy="@(_submitting || suite.Running)"
+                                      aria-label="Run benchmark on selected compute methods" />
+                        <RadzenButton Text="Copy Colab cell" Icon="content_copy"
+                                      ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Size="ButtonSize.Medium"
+                                      Click="CopyColabCellAsync"
+                                      aria-label="Copy Colab cell to benchmark this behavior on Google Colab GPU" />
+                    </div>
+                </div>
+
+                @if (!suite.LocalAvailable)
+                {
+                    <p class="app-note bench-note" role="status">
+                        Launching new probes requires the local app on your PC (<code>http://localhost:8000</code>). Saved results below remain readable anywhere.
+                    </p>
+                }
+
+                <div class="bench-methods" role="group" aria-label="Compute methods to benchmark">
+                    @foreach (var backend in suite.Backends)
+                    {
+                        var b = backend;
+                        var checkedMethod = _selectedMethods.Contains(b.Id);
+                        <div class="bench-method @(checkedMethod ? "is-checked" : null) @(!b.Available ? "is-unavailable" : null)">
+                            <div class="bench-method__top">
+                                <RadzenCheckBox TValue="bool" Value="@checkedMethod"
+                                                Disabled="@(suite.Running || _submitting)"
+                                                Change="@((bool val) => ToggleMethod(b.Id, val))"
+                                                AriaLabel="@($"Include {b.Label} in benchmark run")" />
+                                <strong class="bench-method__name">@b.Label</strong>
+                                @if (b.Selected)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Good" Text="Fastest" />
+                                }
+                                else if (b.Available)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Info" Text="Available" />
+                                }
+                                else
+                                {
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                                }
+                            </div>
+                            <div class="bench-method__meta">
+                                <span>@b.Hardware</span>
+                                <span>·</span>
+                                <span>@(b.Id == ComputeBackendIds.ColabGpu ? "$0.00/hr (~1.7–9.7 CU/hr)" : b.CostPerHourUsd > 0 ? $"~{Usd(b.CostPerHourUsd)}/hr" : "$0.00/hr")</span>
+                            </div>
+                            <p class="bench-method__reason">@b.Reason</p>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            var chart = BuildComparisonChart();
+            <section class="bench-card" aria-labelledby="bench-compare-title">
+                <div class="bench-card__head">
+                    <div>
+                        <h2 id="bench-compare-title">Side-by-side speed &amp; cost comparison</h2>
+                        @if (chart.Rows.Count > 0)
+                        {
+                            <p class="app-note bench-sub">
+                                Latest measured throughput for <strong>@chart.ScopeLabel</strong> (projected to 10M steps per full training run).
+                            </p>
+                        }
+                    </div>
+                    @if (chart.Groups.Count > 1)
+                    {
+                        <div class="bench-scope-chips" role="group" aria-label="Select benchmarked behavior to compare">
+                            @foreach (var grp in chart.Groups)
+                            {
+                                var g = grp;
+                                var active = string.Equals(g.Key, chart.ActiveKey, StringComparison.OrdinalIgnoreCase);
+                                <RadzenButton Text="@($"{g.Label} ({g.MethodCount})")"
+                                              ButtonStyle="@(active ? ButtonStyle.Primary : ButtonStyle.Base)"
+                                              Variant="@(active ? Variant.Filled : Variant.Outlined)"
+                                              Size="ButtonSize.ExtraSmall"
+                                              Click="@(() => SelectCompareGroup(g.Key))"
+                                              aria-label="@($"Compare {g.Label} ({g.MethodCount})")" />
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (chart.Rows.Count == 0)
+                {
+                    <p class="app-note">
+                        No completed speed measurements yet. Pick a model and behavior above and click <strong>Run benchmark</strong> to populate side-by-side speed and cost bars.
+                    </p>
+                }
+                else
+                {
+                    <div class="bench-bars" role="list" aria-label="Speed comparison bars">
+                        @foreach (var row in chart.Rows)
+                        {
+                            var pct = chart.MaxSps > 0 ? Math.Max(6, Math.Round(row.Result.StepsPerSecond / chart.MaxSps * 100.0, 1)) : 6;
+                            <div class="bench-bar-row @(row.IsFastest ? "is-fastest" : null)" role="listitem">
+                                <div class="bench-bar-row__head">
+                                    <span class="bench-bar-row__name">
+                                        <strong>@row.Result.MethodLabel</strong>
+                                        @if (row.IsFastest)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Good" Text="Fastest" />
+                                        }
+                                        @if (row.SpeedupText is { Length: > 0 } mult)
+                                        {
+                                            <span class="app-note">@mult</span>
+                                        }
+                                    </span>
+                                    <span class="bench-bar-row__metrics">
+                                        <strong>@FormatSps(row.Result.StepsPerSecond)</strong>
+                                        <span>·</span>
+                                        <span>Est. full: <strong>@FormatDuration(row.Result.ProjectedFullMinutes)</strong></span>
+                                        <span>·</span>
+                                        <span>Est. cost: <strong>@FormatCostWithCu(row.Result)</strong></span>
+                                    </span>
+                                </div>
+                                <div class="bench-bar-track" aria-hidden="true">
+                                    <div class="bench-bar-fill @(row.IsFastest ? "is-fastest" : null)"
+                                         style="@($"width: {pct.ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="bench-card" aria-labelledby="bench-history-title">
+                <div class="bench-card__head">
+                    <h2 id="bench-history-title">Saved benchmark history <span class="app-note">(@suite.History.Count)</span></h2>
+                    @if (suite.History.Count > 0)
+                    {
+                        <RadzenButton Text="Clear history" Icon="delete_sweep" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text"
+                                      Size="ButtonSize.ExtraSmall" Click="ClearHistoryAsync" Disabled="@_submitting"
+                                      aria-label="Clear history of saved benchmarks" />
+                    }
+                </div>
+
+                @if (suite.History.Count == 0)
+                {
+                    <p class="app-note">Saved probe results appear here automatically and persist across restarts.</p>
+                }
+                else
+                {
+                    <div class="bench-grid-wrap">
+                        <RadzenDataGrid TItem="BenchmarkResultDto" Data="@suite.History"
+                                        AllowSorting="true" AllowPaging="true" PageSize="10"
+                                        Density="Density.Compact"
+                                        AriaLabel="Saved benchmark history">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="RecordedAt" Title="When" Width="110px">
+                                    <Template Context="r">
+                                        <span title="@r.RecordedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)">@GlobalFormat.Ago(r.RecordedAt)</span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="ModelName" Title="Model" Width="130px" />
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="BehaviourTitle" Title="Behavior" Width="140px">
+                                    <Template Context="r">
+                                        <span>@r.BehaviourTitle</span>
+                                        @if (!string.Equals(r.BehaviourTitle, r.Skill, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <div class="app-note global-mono">@r.Skill</div>
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="MethodLabel" Title="Method" Width="175px">
+                                    <Template Context="r">
+                                        <strong>@r.MethodLabel</strong>
+                                        @if (!string.IsNullOrWhiteSpace(r.Hardware))
+                                        {
+                                            <div class="app-note">@r.Hardware</div>
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="Status" Title="Status" Width="105px">
+                                    <Template Context="r">
+                                        <SeverityBadge Tone="@StatusToneFor(r.Status)" Text="@StatusLabel(r.Status)" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="StepsPerSecond" Title="Steps/sec" Width="115px">
+                                    <Template Context="r">
+                                        <strong>@(r.StepsPerSecond > 0 ? FormatSps(r.StepsPerSecond) : "—")</strong>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="ProjectedFullMinutes" Title="Est. full (10M)" Width="125px">
+                                    <Template Context="r">
+                                        @FormatDuration(r.ProjectedFullMinutes)
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="ProjectedFullCostUsd" Title="Est. cost" Width="135px">
+                                    <Template Context="r">
+                                        @FormatCostWithCu(r)
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="Note" Title="Details" Sortable="false">
+                                    <Template Context="r">
+                                        <span class="app-note">@(r.Note ?? "—")</span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="BenchmarkResultDto" Title="" Sortable="false" Width="48px">
+                                    <Template Context="r">
+                                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                                      Click="@(() => DeleteResultAsync(r.Id))" Disabled="@_submitting"
+                                                      aria-label="@($"Delete benchmark result for {r.MethodLabel} on {r.BehaviourTitle}")" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </div>
+                }
+            </section>
+        }
+    </ChildContent>
+</GlobalPageShell>

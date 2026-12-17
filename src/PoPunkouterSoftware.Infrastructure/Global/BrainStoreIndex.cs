@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// The shared brain store index (<c>docs/unite/brains.json</c>, R44) as far as Export to repo needs it, with no I/O:
+/// The shared brain store index (<c>unite/brains.json</c>, R44) as far as Export to repo needs it, with no I/O:
 /// which brains are stored, and whether one may be exported.
 /// </summary>
 public static class BrainStoreIndex

@@ -19,11 +19,11 @@ Then reload `/global` — the API re-reads a file when its timestamp changes, so
 | `fleet` | `collect_fleet.py` | `fleet.json`, `history/station_timeline.jsonl` | `/api/global/fleet`, `/api/global/home` |
 | `rl` | `collect_rl_facts.py`, `record_rl_history.py` | `rl_facts.json`, `rl/rl_timeline.jsonl` | `/api/global/rl` |
 | `unite` | `build_global_data.py` (inline) | `unite.json` | `/api/global/unite` |
-| `gallery` (also after `unite`) | `unite_gallery.py` (needs a Python with mujoco, onnxruntime, Pillow: this one or `UNITE_PYTHON`; `az login` to fetch brains) | `unite_gallery/gallery.json`, a turntable GIF per creature, a 6 s GIF + reference trajectory per brain (`docs/unite/tools/render_brain.py`), `runtime/<id>.gen.js` (`emit_contract.py --emit-js`). Brains are cached outside the repo and never written into it (UNITE R44); work is keyed by hash, `--force` redoes it | `/api/global/unite/gallery[/{path}]`; the live player also reads `/api/global/unite/creatures/{id}/{path}` and `/api/global/unite/brains/{sha}/onnx\|sidecar` |
+| `gallery` (also after `unite`) | `unite_gallery.py` (needs a Python with mujoco, onnxruntime, Pillow: this one or `UNITE_PYTHON`; `az login` to fetch brains) | `unite_gallery/gallery.json`, a turntable GIF per creature, a 6 s GIF + reference trajectory per brain (`unite/tools/render_brain.py`), `runtime/<id>.gen.js` (`emit_contract.py --emit-js`). Brains are cached outside the repo and never written into it (UNITE R44); work is keyed by hash, `--force` redoes it | `/api/global/unite/gallery[/{path}]`; the live player also reads `/api/global/unite/creatures/{id}/{path}` and `/api/global/unite/brains/{sha}/onnx\|sidecar` |
 | `queue` | `build_global_data.py` (inline) | `queue.json` (jobs, missing requirements, cloud jobs, the behaviours ranked by urgency from `config/behaviors.json`, past queue runs from `.local/runs`) | `/global/start` Step 3 training choices |
-| `brains` | `build_brains.py` | `brains.json`: the UNITE brain store index (`docs/unite/brains.json`, blob paths dropped), the UNITE sidecars found in the run folders `config/unite_skills.json` names (tier, portable, 10-corner pass count), and the R1 skills backlog from `config/unite_skills.json` with each skill's status (none / dev / release / portable / robot-ready) and next action | `/api/global/brains` |
+| `brains` | `build_brains.py` | `brains.json`: the UNITE brain store index (`unite/brains.json`, blob paths dropped), the UNITE sidecars found in the run folders `config/unite_skills.json` names (tier, portable, 10-corner pass count), and the R1 skills backlog from `config/unite_skills.json` with each skill's status (none / dev / release / portable / robot-ready) and next action | `/api/global/brains` |
 | `benchmark` | `build_global_data.py` (inline) | `benchmark_last.json` (newest `run_benchmarks.ps1` attempt) | `/api/global/home` |
-| `adoption` | `build_unite_adoption.py` | `unite_adoption.json`: per Po repo, the UNITE adoption checks of `docs/unite/RULES.md` sections 5 and 8 (lock + hashes, contract loader, export guard, runtime refusal + test, `agents/registry.json`, R24 line), each with the file it found, the repo's brains in the store, and its class (UNITE native / adopting / not started / out of scope / no RL; only Unreal apps and `PoRobotTrain` are in UNITE scope). Heuristics in the module docstring | `/api/global/unite-adoption` (shown on `/global/contract#adoption`) |
+| `adoption` | `build_unite_adoption.py` | `unite_adoption.json`: per Po repo, the UNITE adoption checks of `unite/RULES.md` sections 5 and 8 (lock + hashes, contract loader, export guard, runtime refusal + test, `agents/registry.json`, R24 line), each with the file it found, the repo's brains in the store, and its class (UNITE native / adopting / not started / out of scope / no RL; only Unreal apps and `PoRobotTrain` are in UNITE scope). Heuristics in the module docstring | `/api/global/unite-adoption` (shown on `/global/contract#adoption`) |
 
 `config/` holds the hand-edited inputs: `train_jobs.json`, `behaviors.json`, and `unite_skills.json`. Edit those directly.
 
@@ -31,7 +31,7 @@ Then reload `/global` — the API re-reads a file when its timestamp changes, so
 
 Every crawler only reads the sibling repos; nothing here writes into another repo or deletes anything.
 Brains are copied into an app only through Step 6 on the site (`/global/export`), which runs
-`docs/unite/tools/brains.py fetch <sha>` with the hash and sidecar re-verified.
+`unite/tools/brains.py fetch <sha>` with the hash and sidecar re-verified.
 
 ## Things that run on the PC
 
@@ -64,8 +64,7 @@ python scripts/global/build_global_data.py --only fleet
 `build_station.py`, `pages_a/b/c.py`, `hub_extras.py` and the `.bat`/`.ps1` launchers generated
 HTML pages; the app renders those pages now, so they were not carried over. The local helper
 (`local_helper.py` on `127.0.0.1:5050`), `vault_import.py` and the `standards`, `briefing` and `disk`
-data were retired with their pages (see [docs/global-migration.md](../../docs/global-migration.md)).
-`rl_reports/` keeps only the generators `build_rl_reports.py` still calls for the two RL reports.
+data were retired with their pages, and so were the two RL reports (`rl_reports/`).
 
-The UNITE tools and prefabs moved to [`docs/unite`](../../docs/unite/README.md), beside the data
+The UNITE tools and prefabs moved to [`unite`](../../unite/README.md), beside the data
 they operate on.

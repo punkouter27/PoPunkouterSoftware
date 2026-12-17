@@ -8,7 +8,7 @@ namespace PoPunkouterSoftware.Api;
 /// <summary>
 /// Trains a behaviour on the owner's laptop when this app runs there (localhost, Development): runs the UNITE trainer
 /// directly with the local <c>robottrain</c> Python (falling back to <c>uv</c>), streaming output into
-/// <c>docs/unite/behaviour_runs/&lt;run&gt;/train.log</c> and broadcasting live updates over SignalR (<see cref="RefreshHub"/>).
+/// <c>unite/behaviour_runs/&lt;run&gt;/train.log</c> and broadcasting live updates over SignalR (<see cref="RefreshHub"/>).
 /// Stop writes a <c>STOP</c> file the trainer checks after every iteration. A run that stops running is copied to the
 /// cloud run archive (<see cref="UniteRunArchive"/>), which is where the Azure site reads it.
 /// </summary>
@@ -74,7 +74,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     public bool HasLatestCheckpoint(string runId) =>
         IsAvailable && BehaviourRunAdoption.IsRunId(runId) && File.Exists(Path.Combine(RunFolder(runId), "latest.pt"));
 
-    /// <summary>The folder holding every laptop run (<c>docs/unite/behaviour_runs</c>).</summary>
+    /// <summary>The folder holding every laptop run (<c>unite/behaviour_runs</c>).</summary>
     public string RunsRoot => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunsDir);
 
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
@@ -504,7 +504,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     }
 
     /// <summary>
-    /// Deletes a laptop run: its folder under <c>docs/unite/behaviour_runs</c> and its pipeline status (Delete behaviour /
+    /// Deletes a laptop run: its folder under <c>unite/behaviour_runs</c> and its pipeline status (Delete behaviour /
     /// Delete all, owner 2026-12-08). Null when it is gone, else why it stayed (seen from Azure, or a file still open).
     /// A folder left behind would be adopted again by the next <c>/api/global/training/adopt</c>.
     /// </summary>

@@ -1,0 +1,100 @@
+/* The training queue grid (TrainingQueueGrid.razor): rows drag to reorder. */
+::deep .training-queue__row {
+    cursor: grab;
+}
+
+::deep .training-queue__row.is-drop-target td {
+    box-shadow: inset 0 2px 0 var(--po-accent, #4f46e5);
+}
+
+.training-queue__pos {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+::deep .training-queue__grip {
+    font-size: 1rem;
+    color: var(--po-text-muted);
+}
+
+.training-queue__tries {
+    margin-left: var(--po-space-1);
+}
+
+.training-queue__starts {
+    font-size: var(--po-text-sm);
+}
+
+.training-queue__actions {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    align-items: center;
+    gap: 0.15rem;
+}
+
+.training-queue__confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.15rem;
+}
+
+.training-queue__confirm {
+    font-size: var(--po-text-sm);
+}
+
+.training-queue__phone {
+    display: none;
+}
+
+/* Phones: Model, Status and Starts fold under the behavior. */
+@media (max-width: 640px) {
+    .training-queue__phone {
+        display: block;
+        margin-top: 0.15rem;
+        color: var(--po-text-muted);
+        font-size: var(--po-text-xs);
+    }
+
+    ::deep .training-queue__actions .rz-button {
+        padding-inline: 1px;
+        min-width: 0;
+    }
+
+    /* Phone rows are tall already: the row buttons sit two by two. */
+    .training-queue__actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        max-width: 4.5rem;
+    }
+
+    /* The grid sets its column widths inline; on a phone the # and Actions columns give room to the behavior. */
+    ::deep .training-queue col:first-child {
+        width: 40px !important;
+    }
+
+    ::deep .training-queue col:last-child {
+        width: 80px !important;
+    }
+}
+
+/* Wider screens: keep the column widths (Behavior takes what is left), so long start times never push the row
+   buttons out of view. Phones hide three columns instead, which a fixed layout would still reserve. */
+@media (min-width: 641px) {
+    ::deep .training-queue .rz-grid-table {
+        table-layout: fixed;
+    }
+}
+
+/* Radzen truncates cell text with an ellipsis; names and start times wrap instead, at every width. */
+::deep .training-queue .rz-cell-data {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+}

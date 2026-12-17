@@ -1,0 +1,38 @@
+/* Training · Now: the one list of suggestions, in the same frame as Up next. */
+.suggestions {
+    min-width: 0;
+    padding: var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-md);
+}
+
+.suggestions h2 {
+    margin: 0;
+    font-size: var(--po-text-md, 1rem);
+}
+
+.suggestions p { margin: var(--po-space-1) 0 var(--po-space-2); }
+
+.suggestions ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.suggestions li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1) var(--po-space-3);
+    padding: var(--po-space-2) 0;
+    border-top: 1px solid var(--po-border);
+}
+
+.suggestions__text {
+    flex: 1 1 14rem;
+    min-width: 0;
+    font-size: var(--po-text-sm);
+    overflow-wrap: break-word;
+}
+
+.suggestions__text span { margin-left: var(--po-space-1); }

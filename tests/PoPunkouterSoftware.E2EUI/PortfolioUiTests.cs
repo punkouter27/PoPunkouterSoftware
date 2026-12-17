@@ -93,6 +93,9 @@ public class PortfolioUiTests : IAsyncLifetime
             await Assertions.Expect(anon.Locator(".po-header__link")).ToHaveCountAsync(0);
             await Assertions.Expect(anon.Locator(".app-bottom-nav")).ToHaveCountAsync(0);
             await Assertions.Expect(anon.Locator(".po-header a[href='/auth/login/microsoft']")).ToBeVisibleAsync();
+            // Fleet health is owner-only: a public visitor's home page has no trace of it.
+            await Assertions.Expect(anon.Locator("#fleet")).ToHaveCountAsync(0);
+            await Assertions.Expect(anon.Locator(".fleet-glance")).ToHaveCountAsync(0);
             await anon.CloseAsync();
 
             var signedIn = await NewPageAsync(width, height, isMobile);
@@ -100,7 +103,7 @@ public class PortfolioUiTests : IAsyncLifetime
             await Assertions.Expect(signedIn.Locator(ShellSpec.EmailSelector)).ToHaveTextAsync("owner@example.com");
             var email = (await signedIn.Locator(ShellSpec.EmailSelector).BoundingBoxAsync())!;
             (email.X + email.Width).Should().BeGreaterThan(width * ShellSpec.EmailMinRight, $"the signed-in email sits top-right at {label}");
-            await Assertions.Expect(signedIn.Locator(".po-header__link")).ToHaveCountAsync(4); // Azure, Users, Unite, Fleet (The Playground is a Unite tab)
+            await Assertions.Expect(signedIn.Locator(".po-header__link")).ToHaveCountAsync(3); // Azure, Users, Unite (The Playground is a Unite tab; Fleet health is a section of Apps)
             if (isMobile)
                 await Assertions.Expect(signedIn.Locator(".app-bottom-nav")).ToBeVisibleAsync();
             await signedIn.CloseAsync();
@@ -116,10 +119,11 @@ public class PortfolioUiTests : IAsyncLifetime
         response!.Ok.Should().BeTrue();
         (await page.TitleAsync()).Should().Contain("PoPunkouterSoftware");
         await Assertions.Expect(page.GetByText("PoPunkouterSoftware").First).ToBeVisibleAsync();
-        // Authenticated local tests get the brand plus the four owner links (Azure, Users, Unite, Fleet); the settings gear stays removed.
-        await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(5);
-        // Unite opens on Home (/global/home) and Fleet on its repos page (PoHeader); The Playground is a Unite tab.
-        foreach (var href in new[] { "/", "/azure", "/users", "/global/home", "/global/fleet" })
+        // Authenticated local tests get the brand plus the three owner links (Azure, Users, Unite); the settings gear stays removed.
+        await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(4);
+        // Unite opens on Home (/global/home); The Playground is a Unite tab and Fleet health a section of this page.
+        await Assertions.Expect(page.Locator(".app-topbar a[href='/global/fleet']")).ToHaveCountAsync(0);
+        foreach (var href in new[] { "/", "/azure", "/users", "/global/home" })
             await Assertions.Expect(page.Locator($".app-topbar a[href='{href}']")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".po-header__email")).ToHaveTextAsync("owner@example.com");
         await Assertions.Expect(page.Locator(".po-header .po-header__settings")).ToHaveCountAsync(0);
@@ -760,9 +764,10 @@ public class PortfolioUiTests : IAsyncLifetime
             addresses.Should().NotBeEmpty("the roster shows at least one address");
             addresses.Should().OnlyContain(a => a.Contains('*'), "every address on screen is masked");
 
-            // The raw feed starts closed; open it before measuring the widest state.
-            await page.EvaluateAsync("() => document.querySelectorAll('details.app-disclosure').forEach(d => d.open = true)");
-            await Assertions.Expect(page.Locator(".app-disclosure .app-table").First).ToBeVisibleAsync();
+            // Two RadzenDataGrids: Past 10 users (most recent) and Top 10 users (most sign-ins).
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Past 10 users", Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Top 10 users", Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".signins-grid")).ToHaveCountAsync(2);
         }
 
         // Measured with everything expanded — a collapsed <details> cannot overflow, so

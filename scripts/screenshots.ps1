@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     One command for the before/after page a UI change ships with (AGENTS.md, "A UI change ships a before/after page").
 
@@ -107,9 +107,21 @@ try {
         $fixture = Join-Path $repoRoot 'tests/fixtures/azure-full-report.json'
         $scanSource = if (Test-Path $scan) { $scan } elseif (Test-Path $fixture) { $fixture } else { $null }
         if ($scanSource) { New-Item -ItemType Directory -Force (Join-Path $pub 'App_Data') | Out-Null; Copy-Item $scanSource (Join-Path $pub 'App_Data/azure-full-report.json') }
+        # Mirror the repo's local factory status (read-only copy) so /global/factory renders real data in isolated publish dirs.
+        $factorySrc = Join-Path $repoRoot 'scripts/global/.local/unite_factory'
+        if (Test-Path (Join-Path $factorySrc 'status.json')) {
+            $factoryDst = Join-Path $pub 'scripts/global/.local/unite_factory'
+            New-Item -ItemType Directory -Force $factoryDst, (Join-Path $pub 'unite/tools') | Out-Null
+            New-Item -ItemType File -Force (Join-Path $pub 'PoPunkouterSoftware.slnx'), (Join-Path $pub 'unite/tools/unite_train.py') | Out-Null
+            foreach ($f in @('status.json', 'priorities.json', 'controls.json')) {
+                $p = Join-Path $factorySrc $f
+                if (Test-Path $p) { Copy-Item $p (Join-Path $factoryDst $f) }
+            }
+        }
 
         $env:ASPNETCORE_ENVIRONMENT = 'Development'
         $env:ASPNETCORE_URLS = "http://localhost:$Port"
+        $env:KeyVault__Disabled = 'true'
         $env:Pinger__Enabled = 'false'
         $env:Diag__ProbeServices = 'false'
         $app = Start-Process -FilePath (Join-Path $pub 'PoPunkouterSoftware.Api.exe') -WorkingDirectory $pub -PassThru `

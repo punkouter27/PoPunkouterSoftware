@@ -4,7 +4,6 @@ The GLOBAL station used to generate static HTML from these crawls. The pages now
 PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces data only:
 
   App_Data/global/fleet.json                  crawl of every repo (collect_fleet.py)
-  App_Data/global/showroom/*.webp             small showroom pictures (showroom_thumbs.py)
   App_Data/global/unite_gallery/              UNITE GIFs, reference trajectories, runtimes (unite_gallery.py)
   App_Data/global/history/station_timeline.jsonl
   App_Data/global/rl_facts.json               (collect_rl_facts.py)
@@ -14,7 +13,6 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
   App_Data/global/brains.json                 UNITE brain store + R1 skills backlog (build_brains.py)
                                               (gallery.json, brains.json and unite.json also get each brain's
                                               contract major, R46: the `contracts` step, this file)
-  App_Data/global/reports/rl-*.html           GLOBAL's RL reports (build_rl_reports.py)
   App_Data/global/unite_adoption.json         UNITE adoption per repo (build_unite_adoption.py)
 
 Usage (from the repo root):
@@ -22,7 +20,7 @@ Usage (from the repo root):
   python scripts/global/build_global_data.py --no-gh      # skip the GitHub CI calls
   python scripts/global/build_global_data.py --only unite # just refresh the UNITE catalogue
   python scripts/global/build_global_data.py --only rl    # facts + history only
-  python scripts/global/build_global_data.py --only speed # training speed per machine (docs/unite/speed)
+  python scripts/global/build_global_data.py --only speed # training speed per machine (unite/speed)
   python scripts/global/build_global_data.py --only contracts # just mark each brain's contract major (no render)
 """
 
@@ -41,7 +39,7 @@ import build_brains
 import build_unite_adoption
 import station_common as sc
 
-UNITE = sc.REPO / "docs" / "unite"
+UNITE = sc.REPO / "unite"
 CREATURES = UNITE / "creatures"
 
 
@@ -135,9 +133,9 @@ def build_unite() -> Path:
     payload = {
         "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "contract": _contract_version(),
-        "rules": {"path": "docs/unite/RULES.md", "sha256": _sha16(rules_path) if rules_path.exists() else "",
+        "rules": {"path": "unite/RULES.md", "sha256": _sha16(rules_path) if rules_path.exists() else "",
                   "markdown": rules},
-        "changelog": {"path": "docs/unite/CHANGELOG.md",
+        "changelog": {"path": "unite/CHANGELOG.md",
                       "sha256": _sha16(changelog_path) if changelog_path.exists() else "",
                       "markdown": changelog},
         "documents": documents,
@@ -432,7 +430,7 @@ def build_benchmark() -> Path | None:
 
 
 def build_speed() -> Path:
-    """Training speed (/global/speed): refresh docs/unite/speed/runs.jsonl from this machine's run folders and the
+    """Training speed (/global/speed): refresh unite/speed/runs.jsonl from this machine's run folders and the
     Google Cloud bucket (speed_ledger.py collect; the bucket is skipped without gcloud), then summarise it per place
     (a machine + backend: one laptop's GPU and CPU are two places) into speed.json."""
     import json
@@ -478,7 +476,7 @@ def build_speed() -> Path:
     } for r in sorted(runs, key=lambda r: -r["steps_per_s"])]
     out = sc.write_json(sc.OUT / "speed.json", {
         "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "ledger": "docs/unite/speed/runs.jsonl", "cloudUsdPerHour": usd_per_hour,
+        "ledger": "unite/speed/runs.jsonl", "cloudUsdPerHour": usd_per_hour,
         "places": summary, "runs": rows,
     })
     print(f"  wrote {out.relative_to(sc.REPO)} ({len(summary)} places, {len(rows)} runs)")
@@ -511,13 +509,13 @@ def main() -> int:
             _run("unite_gallery.py")
         elif shutil.which("uv"):
             # Only what the gallery imports, not the tools project (whose torch has no win_arm64 wheel: a
-            # `--project` run there left an empty docs/unite/tools/.venv and skipped the gallery, so a new model
+            # `--project` run there left an empty unite/tools/.venv and skipped the gallery, so a new model
             # never reached gallery.json). On Windows ARM the x64 Python, as the trainer and the app's tools use.
             import platform
             python = ("cpython-3.12-windows-x86_64-none"
                       if sys.platform == "win32" and platform.machine().upper() == "ARM64" else "3.12")
             packages = ["mujoco==4.1.0", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow", "pyyaml==6.0.4",
-                        "jsonschema==4.26.0", "onnx==1.23.2"]
+                        "onnx==1.23.2"]
             print("\n== uv run unite_gallery.py", flush=True)
             subprocess.run(
                 ["uv", "run", "--no-project", "--python", python,

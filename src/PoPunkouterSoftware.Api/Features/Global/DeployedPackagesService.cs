@@ -30,11 +30,11 @@ public sealed class DeployedPackagesService(LocalTrainingService local, BrainRep
             ReadPublishedDates(local.RepoRoot!));
         result.Generated = now;
         if (index.Count == 0)
-            result.Note = "The brain store index (docs/unite/brains.json) could not be read, so every package shows as not in the store.";
+            result.Note = "The brain store index (unite/brains.json) could not be read, so every package shows as not in the store.";
         return result;
     }
 
-    /// <summary>The <c>published</c> date of each entry in <c>docs/unite/brains.json</c>.</summary>
+    /// <summary>The <c>published</c> date of each entry in <c>unite/brains.json</c>.</summary>
     private Dictionary<string, string> ReadPublishedDates(string repoRoot)
     {
         var dates = new Dictionary<string, string>(StringComparer.Ordinal);

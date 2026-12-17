@@ -1,0 +1,176 @@
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Client;
+
+public partial class GlobalUniteHome
+{
+    private Task OpenAddModelDrawerAsync() => OpenAddModelDrawerAsync(upload: false, text: null, request: null);
+
+    private async Task OpenAddModelDrawerAsync(bool upload, string? text, string? request)
+    {
+        (_addUpload, _addText, _addRequest) = (upload, text, request);
+        _drawerMode = DrawerMode.AddModel;
+        _drawerTitle = "Add a model";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private Task OpenAddBehaviourDrawerAsync(string modelId) => OpenAddBehaviourDrawerAsync(modelId, title: null, learn: null);
+
+    private async Task OpenAddBehaviourDrawerAsync(string modelId, string? title, string? learn)
+    {
+        _editForm = new UniteBehaviourEditRequest
+        {
+            Creature = modelId,
+            Title = GlobalFormat.Shorten(title, UniteBehaviourEditRequestValidator.MaxTitle),
+            Requirements = GlobalFormat.Shorten(learn, UniteBehaviourEditRequestValidator.MaxRequirements),
+            Skill = "",
+            Importance = 5,
+        };
+        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
+        _drawerMode = DrawerMode.AddBehaviour;
+        _drawerTitle = $"Add behaviour · {UniteStepper.ModelName(modelId)}";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private void CloseDrawer()
+    {
+        Dialogs.CloseSide();
+        _drawerMode = DrawerMode.None;
+    }
+
+    private void OnDrawerClosed()
+    {
+        _drawerMode = DrawerMode.None;
+        if (_pendingBuild is { } build)
+        {
+            _pendingBuild = null;
+            StatusMessage = $"Still building {UniteStepper.ModelName(build.ModelId)}. It appears here once training starts.";
+            _ = FollowBuildAsync(build.JobId, build.ModelId);
+        }
+    }
+
+    private void OnModelBuildStarted((string JobId, string ModelId) build) => _pendingBuild = build;
+
+    private async Task FollowBuildAsync(string jobId, string modelId)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            for (var i = 0; i < 800 && !_disposed && await timer.WaitForNextTickAsync(); i++)
+            {
+                ModelImportJobDto? job;
+                try
+                {
+                    job = await Api.GetModelImportAsync(jobId);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+                {
+                    continue;
+                }
+                if (job is { State: ModelImportStates.Running })
+                    continue;
+                if (_disposed)
+                    return;
+                if (job is { State: ModelImportStates.Done })
+                    await OnModelImportedAsync(modelId);
+                else
+                    _problem = $"Building {UniteStepper.ModelName(modelId)} failed: {job?.Error ?? "the build was lost."} Use Add model to try again.";
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page went away mid-wait.
+        }
+    }
+
+    private async Task OnModelImportedAsync(string modelId)
+    {
+        _pendingBuild = null;
+        StatusMessage = $"Added model {UniteStepper.ModelName(modelId)}.";
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
+
+    private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)
+    {
+        CloseDrawer();
+        StatusMessage = string.IsNullOrWhiteSpace(saved.Note)
+            ? $"Saved {saved.Behaviour.Title}. Track progress on Training."
+            : $"Saved {saved.Behaviour.Title}. {saved.Note}";
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
+
+    private async Task OnBehaviourRemovedAsync(string message)
+    {
+        CloseDrawer();
+        StatusMessage = message;
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
+
+    /// <summary>The complete brains a model export copies to target Unreal repos.</summary>
+    private List<string> PackBrains(string modelId) => UniteModelPack.Brains(_data?.Items ?? [], modelId);
+
+    private void OnPackReposChanged(object? value)
+    {
+        var allowed = UnrealExportRepos.ToHashSet(StringComparer.Ordinal);
+        _packSelectedRepos = value is IEnumerable<string> list
+            ? [.. list.Where(r => allowed.Contains(r)).Distinct(StringComparer.Ordinal)]
+            : [];
+    }
+
+    /// <summary>
+    /// Exports the model and all of its complete brains (hash checked) + UE5 presets to the selected Unreal GitHub repo(s).
+    /// </summary>
+    private async Task CopyPackAsync(string modelId)
+    {
+        var brains = PackBrains(modelId);
+        var allowed = UnrealExportRepos.ToHashSet(StringComparer.Ordinal);
+        var repos = _packSelectedRepos.Where(r => allowed.Contains(r)).ToList();
+        if (brains.Count == 0 || repos.Count == 0)
+            return;
+        var name = UniteStepper.ModelName(modelId);
+        _packBusy = true;
+        _packResult = null;
+        var log = new System.Text.StringBuilder();
+        var failed = new List<string>();
+        var done = 0;
+        try
+        {
+            foreach (var repo in repos)
+            {
+                _packProgress = $"Exporting {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
+                StateHasChanged();
+                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: _packAccept, includeUe5Presets: true);
+                done++;
+                log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {name} → {repo} (GitHub): {(resp.Ok ? "OK" : "FAILED")} ===");
+                log.AppendLine(resp.Output);
+                log.AppendLine();
+                if (!resp.Ok)
+                    failed.Add(repo);
+            }
+            var summary = failed.Count == 0
+                ? $"Exported {name} and {Plural(brains.Count, "brain")} to GitHub: {string.Join(", ", repos)}{(_packAccept ? " (acceptance passed)" : "")}."
+                : $"{failed.Count} of {repos.Count} GitHub repo export(s) failed ({string.Join(", ", failed)}). See Details.";
+            _packResult = (modelId, failed.Count == 0, summary, log.ToString().Trim());
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _packResult = (modelId, false, FriendlyError.Describe(ex), log.ToString().Trim());
+        }
+        finally
+        {
+            _packBusy = false;
+            _packProgress = null;
+        }
+    }
+}

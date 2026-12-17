@@ -1,0 +1,212 @@
+/* Training (/global/factory): streamlined in-progress training + next-in-line layout. Every colour is a --po-* token. */
+
+.factory-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2) var(--po-space-3);
+    padding: var(--po-space-2) var(--po-space-3);
+    margin-bottom: var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-md);
+    background: var(--po-surface-subtle, var(--po-surface));
+}
+
+.factory-note {
+    font-size: var(--po-text-sm);
+}
+
+.factory-meta {
+    margin: 0;
+    font-size: var(--po-text-sm);
+}
+
+.factory-banner {
+    margin: 0 0 var(--po-space-3);
+}
+
+.factory-actions {
+    display: inline-flex;
+    gap: var(--po-space-2);
+    margin-left: auto;
+}
+
+.factory-compute {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-2);
+    padding: var(--po-space-2) var(--po-space-3);
+    margin-bottom: var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-md);
+    background: var(--po-surface);
+}
+
+.factory-compute__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+}
+
+.factory-compute__title {
+    font-size: var(--po-text-sm);
+    font-weight: 600;
+}
+
+.factory-compute__bench {
+    margin-left: auto;
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+    color: var(--po-accent);
+    text-decoration: none;
+}
+
+.factory-compute__bench:hover {
+    text-decoration: underline;
+}
+
+.factory-compute__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-2);
+}
+
+.factory-compute__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--po-space-1);
+    padding: 4px var(--po-space-2);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface-2);
+    font-size: var(--po-text-xs);
+}
+
+.factory-compute__chip.is-selected {
+    border-color: var(--po-success);
+    background: var(--po-success-soft);
+}
+
+.factory-compute__chip.is-unavailable {
+    border-style: dashed;
+}
+
+.factory-compute__name {
+    font-weight: 600;
+}
+
+.factory-active {
+    margin-bottom: var(--po-space-3);
+}
+
+.factory-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--po-space-3);
+    align-items: start;
+}
+
+@media (min-width: 960px) {
+    .factory-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    }
+}
+
+.factory-panel {
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-md);
+    padding: var(--po-space-3);
+    min-width: 0;
+}
+
+.factory-panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--po-space-1) var(--po-space-2);
+    margin-bottom: var(--po-space-2);
+}
+
+.factory-panel__head h2 {
+    margin: 0;
+    font-size: var(--po-text-md, 1rem);
+}
+
+.factory-panel__tools {
+    display: inline-flex;
+    gap: var(--po-space-1);
+    align-items: center;
+}
+
+.factory-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.factory-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1) var(--po-space-2);
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--po-border);
+}
+
+.factory-list li:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.factory-list__main {
+    flex: 1 1 12rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem var(--po-space-2);
+    min-width: 0;
+    font-size: var(--po-text-sm);
+}
+
+.factory-list__sub {
+    flex-basis: 100%;
+    color: var(--po-text-muted);
+    font-size: var(--po-text-xs, 0.8rem);
+}
+
+.factory-list--muted {
+    opacity: 0.65;
+}
+
+.factory-arrows {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.factory-more {
+    margin-top: var(--po-space-2);
+    font-size: var(--po-text-sm);
+}
+
+.factory-more summary {
+    cursor: pointer;
+    color: var(--po-text-muted);
+    font-size: var(--po-text-sm);
+}
+
+.factory-queue-panel {
+    margin-bottom: var(--po-space-3);
+}
+
+.factory-why {
+    margin: 0 0 var(--po-space-2);
+    font-size: var(--po-text-sm);
+}
+
+.factory-queue-help {
+    margin: 0 0 var(--po-space-1);
+}

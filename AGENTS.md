@@ -2,18 +2,18 @@
 
 Independent Po Blazor Web App (.NET 10). Owns all its code; only `PoShared` Azure resources are shared.
 
-Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training starts and ends on its site** (`docs/training-rule.md`); apps, `PoRobotTrain` included, only load brains. **Only the Unreal apps and PoRobotTrain (virtual and real Unitree R1) use UNITE**; Unity and other Po apps keep their own training. `/global/start` offers UNITE jobs only. UNITE work follows `docs/unite/docs/AGENTS-SECTION.md`.
+Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training starts and ends on its site** (`docs/training-rule.md`); apps, `PoRobotTrain` included, only load brains. **Only the Unreal apps and PoRobotTrain (virtual and real Unitree R1) use UNITE**; Unity and other Po apps keep their own training. `/global/start` offers UNITE jobs only. UNITE work follows `unite/docs/AGENTS-SECTION.md`.
 
 ## Docs
 - [README.md](README.md): overview, live URL, local run, config.
 - [docs/architecture.md](docs/architecture.md): architecture, decisions, Radzen `ppk-plain` pattern.
 - [docs/testing.md](docs/testing.md): tiers and caps (Unit ≤100, Integration ≤50, E2E API ≤25, E2E UI ≤25).
-- [docs/global-migration.md](docs/global-migration.md), [docs/gcp-training.md](docs/gcp-training.md): `/global` pages, Spot training.
+- [docs/gcp-training.md](docs/gcp-training.md): Spot training.
 
 ## Build & Test
 - Never `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (`-Stop` to stop) and verify `/health/live` is `200`.
 - Local gate: `pwsh ./scripts/verify.ps1`; UI audit: `pwsh ./scripts/audit-ui.ps1`.
-- Every `@page` goes in `tests/routes.json`. Radzen controls take `AriaLabel=`, not `aria-label`.
+- Every `@page` goes in `tests/routes.json`. Radzen: `AriaLabel=` on CheckBox/ProgressBar, `aria-label=` on Button/DropDown/TextBox.
 - Never test against live (F1 quota). Live checks: ≤6 page loads, `/diag`, `X-Commit`.
 
 ## Rules
@@ -21,4 +21,4 @@ Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training start
 - One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets` (`appsettings*.json` or `kv-poshared2`).
 - Shell: `.po-header` (title left, email right), `.po-version` `vYYMMDD` bottom-right (in-flow on phones). Radzen-only controls, FluentValidation by type, no `alert()`/`confirm()`, nav hidden when signed out.
 - Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); UNITE live player (`7424e1c`, `ed02827`).
-- Only run tests related to recently changed functionality; never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less. UI changes ship `SCREENSHOTS/YYMMDD-<name>.html` + `.png`.
+- Only run tests related to recently changed functionality; never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less. Run `screenshots.ps1` only when asked or before push.

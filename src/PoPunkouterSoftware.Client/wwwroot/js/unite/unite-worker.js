@@ -89,7 +89,7 @@ function describeGeoms(model) {
   const vert = model.mesh_vert, face = model.mesh_face;
   const vadr = model.mesh_vertadr, vnum = model.mesh_vertnum, fadr = model.mesh_faceadr, fnum = model.mesh_facenum;
   // MuJoCo shows groups 0-2 by default; 3+ are collision-only. A body with nothing visible (G1's limbs are
-  // group-3 capsules only) shows its collision shapes instead, as docs/unite/tools/render_brain.py does.
+  // group-3 capsules only) shows its collision shapes instead, as unite/tools/render_brain.py does.
   const visibleBodies = new Set();
   for (let g = 0; g < model.ngeom; g++) if (group[g] <= 2 && rgba[g * 4 + 3] > 0) visibleBodies.add(body[g]);
   for (let g = 0; g < model.ngeom; g++) {

@@ -1,5 +1,5 @@
 {
-  "_readme": "UNITE train-until-ready jobs for scripts/global/unite_pipeline.py. UNITE trains only with docs/unite/tools/unite_train.py in this repo (RULES.md, AGENTS.md), so every job runs it here (\"repo\": \"PoPunkouterSoftware\" = this checkout) with the job's Python; apps only load the result. Paths are relative to the repo. {run} is the run name, {out} the run folder. The driver trains in chunks (first chunk first_iters, then chunk_iters; with iters_mode \"chunk\" --iters is the chunk's length and later chunks warm-start from the previous chunk's latest.pt), reads the 10-corner eval after each chunk, keeps the best chunk, and stops when the sidecar says ready (v4; portable on a v3 sidecar), when patience chunks bring no improvement, or at max_iters. On the GPU (--backend warp, 4096 worlds x 24 steps) every chunk of 102+ iterations is 10M+ env steps on its own, the release tier (R41). R1 only: the owner's robot is a Unitree R1. Posture jobs (UNITE v3.2, R49-R51: r1_air_step, r1_leg_swing, r1_arm_wave on the gantry; r1_supine_* lying on the back) stop when the sidecar is ready (v4: ready on that posture only, never a free-standing brain). A job whose first --resume-from file does not exist trains a new brain instead.",
+  "_readme": "UNITE train-until-ready jobs for scripts/global/unite_pipeline.py. UNITE trains only with unite/tools/unite_train.py in this repo (RULES.md, AGENTS.md), so every job runs it here (\"repo\": \"PoPunkouterSoftware\" = this checkout) with the job's Python; apps only load the result. Paths are relative to the repo. {run} is the run name, {out} the run folder. The driver trains in chunks (first chunk first_iters, then chunk_iters; with iters_mode \"chunk\" --iters is the chunk's length and later chunks warm-start from the previous chunk's latest.pt), reads the 10-corner eval after each chunk, keeps the best chunk, and stops when the sidecar says ready (v4; portable on a v3 sidecar), when patience chunks bring no improvement, or at max_iters. On the GPU (--backend warp, 4096 worlds x 24 steps) every chunk of 102+ iterations is 10M+ env steps on its own, the release tier (R41). R1 only: the owner's robot is a Unitree R1. Posture jobs (UNITE v3.2, R49-R51: r1_air_step, r1_leg_swing, r1_arm_wave on the gantry; r1_supine_* lying on the back) stop when the sidecar is ready (v4: ready on that posture only, never a free-standing brain). A job whose first --resume-from file does not exist trains a new brain instead.",
   "jobs": [
     {
       "id": "r1_stand",
@@ -11,7 +11,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -21,7 +21,7 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/behaviour_runs/r1_stand_v4_portable/latest.pt",
+        "unite/behaviour_runs/r1_stand_v5_portable/latest.pt",
         "--curriculum",
         "full",
         "--push-on-prob",
@@ -44,7 +44,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 250,
       "chunk_iters": 250,
       "max_iters": 1000,
@@ -72,7 +72,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -82,7 +82,7 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/behaviour_runs/r1_stand_v5_portable/latest.pt",
+        "unite/behaviour_runs/r1_stand_v5_portable/latest.pt",
         "--curriculum",
         "full",
         "--push-on-prob",
@@ -105,7 +105,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 250,
       "chunk_iters": 250,
       "max_iters": 1500,
@@ -133,7 +133,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -143,7 +143,7 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/behaviour_runs/r1_walk_v12_portable/latest.pt",
+        "unite/behaviour_runs/r1_walk_v12_portable/latest.pt",
         "--curriculum",
         "full",
         "--push-on-prob",
@@ -166,7 +166,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 250,
       "chunk_iters": 250,
       "max_iters": 1500,
@@ -194,7 +194,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -204,7 +204,7 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/behaviour_runs/r1_stand_release/latest.pt",
+        "unite/behaviour_runs/r1_stand_v5_portable/latest.pt",
         "--curriculum",
         "full"
       ],
@@ -215,7 +215,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 500,
       "chunk_iters": 500,
       "max_iters": 2000,
@@ -242,7 +242,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -265,7 +265,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 300,
       "chunk_iters": 300,
       "max_iters": 1500,
@@ -292,7 +292,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -315,7 +315,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 300,
       "chunk_iters": 300,
       "max_iters": 1500,
@@ -342,7 +342,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -365,7 +365,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 300,
       "chunk_iters": 300,
       "max_iters": 1500,
@@ -392,7 +392,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -415,7 +415,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 300,
       "chunk_iters": 300,
       "max_iters": 1500,
@@ -442,7 +442,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -465,7 +465,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 300,
       "chunk_iters": 300,
       "max_iters": 1500,
@@ -492,7 +492,7 @@
       "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
-        "docs/unite/tools/unite_train.py",
+        "unite/tools/unite_train.py",
         "--creature",
         "unitree_r1_a5",
         "--skill",
@@ -515,7 +515,7 @@
         "--resume-from",
         "{out}/latest.pt"
       ],
-      "out": "docs/unite/behaviour_runs/{run}",
+      "out": "unite/behaviour_runs/{run}",
       "first_iters": 300,
       "chunk_iters": 300,
       "max_iters": 1500,

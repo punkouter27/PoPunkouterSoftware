@@ -1,0 +1,76 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* Training: suggested models and behaviors next in line. Combines factory proposals (models & behaviors)
+   and the highest-priority unfinished behaviors from apps (/api/global/rl). Each item links to Home's Add drawer. *@
+<section class="suggestions" aria-labelledby="suggestions-title">
+    <h2 id="suggestions-title">Suggested models &amp; behaviors <span class="app-note">(@Rows.Count)</span></h2>
+    @if (Rows.Count == 0)
+    {
+        <p class="app-note">No suggested models or behaviors right now.</p>
+    }
+    else
+    {
+        <p class="app-note">Not yet in the queue. Add one on Home to put it in line.</p>
+        <ul aria-label="Suggested models and behaviors, next in line">
+            @foreach (var row in Rows)
+            {
+                <li>
+                    <div class="suggestions__text">
+                        <SeverityBadge Tone="@(row.IsModel ? StatusTone.Info : StatusTone.Muted)" Text="@(row.IsModel ? "Model" : "Behavior")" />
+                        <strong>@row.Title</strong>
+                        @if (row.App is { Length: > 0 } app)
+                        {
+                            <span class="app-note">@app</span>
+                        }
+                        @if (row.Why is { Length: > 0 } why)
+                        {
+                            <div class="app-note">@GlobalFormat.Shorten(why, 180)</div>
+                        }
+                    </div>
+                    <a class="po-link-btn small" href="@row.Href" aria-label="@($"{row.Action}: {row.Title}")">@row.Action ›</a>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private const int FromApps = 6;
+    private const int GoodEnough = 90;
+    private const string AudiencePrefix = "audience:";
+
+    [Parameter] public IReadOnlyList<FactoryProposalDto> Proposals { get; set; } = [];
+
+    private sealed record Row(bool IsModel, string Title, string? App, string? Why, string Action, string Href);
+
+    private GlobalRlDto? _rl;
+
+    private List<Row> Rows =>
+    [
+        .. Proposals.Select(FromFactory),
+        .. (_rl?.TrainNext ?? []).Where(b => b.Quality < GoodEnough).Take(FromApps).Select(FromApp),
+    ];
+
+    /// <summary>An audience member has no body yet, so it starts as a model; the rest are behaviors.</summary>
+    private static Row FromFactory(FactoryProposalDto p) => p.Skill?.StartsWith(AudiencePrefix, StringComparison.Ordinal) == true
+        ? new(true, p.Title!, null, p.Why, "Add model", UniteStepper.AddModelHref(p.Title!.Replace("Audience: ", "", StringComparison.Ordinal)))
+        : new(false, p.Title!, null, p.Why, "Add behavior", UniteStepper.AddBehaviourHref(p.Title!, p.Why));
+
+    private static Row FromApp(GlobalBehaviourDto b) =>
+        new(false, b.Behaviour, b.Repo, b.NextAction, "Add behavior", UniteStepper.AddBehaviourHref(b.Behaviour, b.NextAction));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _rl = await Api.GetGlobalRlAsync(cts.Token);
+        }
+        catch (Exception)
+        {
+            _rl = null;
+        }
+    }
+}

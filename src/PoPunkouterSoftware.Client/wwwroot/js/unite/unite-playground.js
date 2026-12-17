@@ -883,12 +883,6 @@ export function setCameraMode(instanceId, mode) {
   pushTelemetry(pg, true);
 }
 
-export function setClickMode(instanceId, mode) {
-  const pg = instances.get(instanceId);
-  if (!pg) return;
-  pg.clickMode = mode === "shove" ? "shove" : "select";
-}
-
 export function setPlaying(instanceId, play) {
   const pg = instances.get(instanceId);
   if (!pg) return;
@@ -903,15 +897,6 @@ export function resetAll(instanceId) {
   if (!pg) return;
   for (const entry of pg.workerPool) {
     entry.worker.postMessage({ type: "reset" });
-  }
-}
-
-export function setEnvironment(instanceId, env) {
-  const pg = instances.get(instanceId);
-  if (!pg) return;
-  pg.env = { ...pg.env, ...env };
-  for (const entry of pg.workerPool) {
-    entry.worker.postMessage({ type: "env", env: pg.env });
   }
 }
 

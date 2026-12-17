@@ -8,7 +8,7 @@ namespace PoPunkouterSoftware.Api;
 /// <summary>
 /// Generates and smoke-tests UNITE reward plug-ins on demand from a behaviour's plain-English
 /// description using the app's single Azure AI Foundry client (<see cref="AiTriageService"/>).
-/// On the PC (when <c>docs/unite/tools/validate_skill_plugin.py</c> and Python are available),
+/// On the PC (when <c>unite/tools/validate_skill_plugin.py</c> and Python are available),
 /// every generated plug-in is AST-checked and stepped for 20 MuJoCo steps on the target creature
 /// before saving; failures trigger one automatic repair round with the exact traceback.
 /// </summary>

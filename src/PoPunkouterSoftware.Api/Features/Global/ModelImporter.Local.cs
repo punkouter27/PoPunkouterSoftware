@@ -9,10 +9,26 @@ namespace PoPunkouterSoftware.Api;
 
 public sealed partial class ModelImporter
 {
-    private async Task RunAsync(Job job, string path, double? heightM, double? massKg, string convention, string forward, bool force, bool neutralPose)
+    private async Task RunAsync(Job job, string path, double? heightM, double? massKg, string convention, string forward, bool force, bool neutralPose,
+        MeshHandover? handover)
     {
+        var upload = path;
         try
         {
+            // 0. A .zip holds the mesh and its textures; the height may be in the file's name ("Grandma_163cm.fbx").
+            job.Begin(ModelImportSteps.Convert);
+            if (Path.GetExtension(path) == ModelImportFields.Zip)
+            {
+                var (mesh, problem) = MeshUploads.Unzip(path, Path.Combine(Path.GetDirectoryName(path)!, "unpacked"));
+                if (mesh is null || (Path.GetExtension(mesh).Equals(".fbx", StringComparison.OrdinalIgnoreCase) && !HasBlender()))
+                {
+                    job.Fail(problem ?? NoBlender);
+                    return;
+                }
+                path = mesh;
+            }
+            heightM ??= MeshUploads.HeightFromName(job.FileName) ?? MeshUploads.HeightFromName(Path.GetFileName(path));
+
             // 1. unite_import.py: convert, physics, skin (and its own checks), reported as "STEP: <name>" lines.
             var args = UniteToolRunner.UvArgs(ToolPackages);
             // --keep-textures: the uploaded mesh keeps its colour (unite_import caps the texture at 1024 px)
@@ -25,10 +41,19 @@ public sealed partial class ModelImporter
                 args.Add("--force");
             if (neutralPose)
                 args.Add("--neutral-pose");
-            job.Begin(ModelImportSteps.Convert);
             var (code, lastJson) = await RunProcessAsync(job, Uv, args, ToolsDir!, onStep: s => job.Begin(s));
             if (lastJson is { } json)
                 job.Result = TryParse(json);
+            if (code == 0 && heightM is null && job.Result is { Ok: true } odd && odd.Warnings.Any(w => w.Contains("unusual humanoid height", StringComparison.Ordinal)))
+            {
+                // The file's units look wrong (AccuRig exports read 1.14 m): import again at a typical adult height.
+                args.AddRange(["--height-m", MeshUploads.DefaultHumanHeightM.ToString(CultureInfo.InvariantCulture)]);
+                if (!force)
+                    args.Add("--force");
+                (code, lastJson) = await RunProcessAsync(job, Uv, args, ToolsDir!);
+                job.Result = lastJson is { } again ? TryParse(again) : null;
+                job.Result?.Warnings.Add("The file's own size looked wrong, so it was made 1.70 m tall. Set the height under Advanced to change it.");
+            }
             if (code != 0 || job.Result is not { Ok: true })
             {
                 job.Fail(job.Result?.Error ?? $"The importer stopped (exit {code}). See the log.");
@@ -48,7 +73,12 @@ public sealed partial class ModelImporter
             }
 
             if (await CheckAndListAsync(job))
+            {
                 logger.LogInformation("Model {Id} imported from {File}", job.ModelId, job.FileName);
+                // A worm cannot stand or walk; the other body plans can.
+                if (handover is { } h2 && (h2.Train || h2.Request is not null))
+                    FactoryCharacters.Add(local.RepoRoot!, job.ModelId, job.FileName, h2.Request, h2.Train && job.Result.Kind != "worm", clock.GetUtcNow());
+            }
         }
         catch (Exception ex)
         {
@@ -59,7 +89,7 @@ public sealed partial class ModelImporter
         {
             job.EndedAt ??= clock.GetUtcNow();
             await PersistAsync(job, CancellationToken.None);
-            TryDeleteTempUploadDir(path);
+            TryDeleteTempUploadDir(upload);
             _one.Release();
         }
     }
@@ -205,6 +235,8 @@ public sealed partial class ModelImporter
         var read = await stream.ReadAsync(header.AsMemory(0, header.Length), ct);
         if (ext == ".glb")
             return read >= 4 && header[0] == (byte)'g' && header[1] == (byte)'l' && header[2] == (byte)'T' && header[3] == (byte)'F';
+        if (ext == ModelImportFields.Zip)
+            return read >= 4 && header[0] == (byte)'P' && header[1] == (byte)'K';
         if (ext == ".fbx")
         {
             var text = System.Text.Encoding.ASCII.GetString(header, 0, read);

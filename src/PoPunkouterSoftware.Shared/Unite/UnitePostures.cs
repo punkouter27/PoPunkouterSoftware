@@ -1,7 +1,7 @@
 namespace PoPunkouterSoftware.Shared;
 
 /// <summary>
-/// How the R1 is held while a skill runs (UNITE postures, <c>docs/unite/postures.json</c>): hung on the gantry stand,
+/// How the R1 is held while a skill runs (UNITE postures, <c>unite/postures.json</c>): hung on the gantry stand,
 /// lying on its back on the mat, or standing free on its own feet. A skill not in postures.json is free standing (stand,
 /// walk and every earlier skill). The skill lists mirror postures.json; UnitePosturesTests fails when they drift.
 /// </summary>

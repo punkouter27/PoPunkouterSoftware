@@ -26,7 +26,7 @@ class RemoveModelTests(unittest.TestCase):
     def test_removes_the_model_and_only_its_entries_in_the_crawl_style(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            creatures = repo / "docs" / "unite" / "creatures"
+            creatures = repo / "unite" / "creatures"
             gallery = repo / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery"
             (creatures / "demo3" / "meshes").mkdir(parents=True)
             (creatures / "demo3" / "contract.json").write_text("{}", encoding="utf-8")

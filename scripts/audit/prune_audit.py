@@ -38,9 +38,9 @@ QUARANTINE_ROOT = REPO / ".quarantine"
 # Order parent directories before nested globs so sizes are never double-counted.
 CANDIDATE_RULES: list[dict[str, Any]] = [
     {"id": "gcp-run-artifacts", "glob": "scripts/gcp/runs/*", "category": "cloud-run-artifacts"},
-    {"id": "duplicate-tools-venv", "path": "docs/unite/tools/.venv", "category": "duplicate-venv"},
-    {"id": "committed-unite-runs", "glob": "docs/unite/runs/*", "category": "obsolete-checkpoints"},
-    {"id": "unite-reports", "glob": "docs/unite/reports/*", "category": "tracked-report-gifs"},
+    {"id": "duplicate-tools-venv", "path": "unite/tools/.venv", "category": "duplicate-venv"},
+    {"id": "committed-unite-runs", "glob": "unite/runs/*", "category": "obsolete-checkpoints"},
+    {"id": "unite-reports", "glob": "unite/reports/*", "category": "tracked-report-gifs"},
     {"id": "api-logs", "path": "src/PoPunkouterSoftware.Api/logs", "category": "unrotated-logs"},
     {
         "id": "stale-history-snapshots",
@@ -152,7 +152,7 @@ def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | N
                 add_candidate(p, "superseded-screenshots", "obsolete-screenshots")
 
     # 3. Local behaviour runs: keep published brains, the newest attempt of each skill and recent runs.
-    runs_dir = repo / "docs" / "unite" / "behaviour_runs"
+    runs_dir = repo / "unite" / "behaviour_runs"
     if runs_dir.is_dir():
         for run in superseded_runs(repo, runs_dir, al):
             add_candidate(run, "superseded-behaviour-run", "superseded-smoke-runs")
@@ -173,7 +173,7 @@ def run_skill(run: pathlib.Path) -> tuple[str, str]:
 
 def published_brains(repo: pathlib.Path) -> set[str]:
     try:
-        index = json.loads((repo / "docs" / "unite" / "brains.json").read_text(encoding="utf-8"))
+        index = json.loads((repo / "unite" / "brains.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return set()
     names = {m for m in re.findall(r'"name":\s*"([^"]+)"', json.dumps(index))}

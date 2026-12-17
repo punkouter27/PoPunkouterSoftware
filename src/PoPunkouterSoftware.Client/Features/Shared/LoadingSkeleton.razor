@@ -5,15 +5,44 @@
 
 @* role="status": aria-label is prohibited on a role-less div (axe, aria-prohibited-attr), and
    a loading placeholder IS a status region — the label is now actually announced. *@
-<div class="loading-skeleton @(Variant == "summary" ? "is-summary" : "is-cards")" role="status" aria-label="@AriaLabel">
-    @for (var i = 0; i < TileCount; i++)
+<div class="loading-skeleton-wrap" role="status" aria-label="@AriaLabel">
+    @if (ShowProgress)
     {
-        <div></div>
+        <div class="loading-skeleton__bar">
+            <div class="loading-skeleton__head">
+                <span class="loading-skeleton__label">@AriaLabel</span>
+                @if (!string.IsNullOrWhiteSpace(Detail))
+                {
+                    <span class="loading-skeleton__detail">@Detail</span>
+                }
+                @if (Progress is { } pct)
+                {
+                    <span class="loading-skeleton__pct">@($"{Math.Clamp(pct, 0, 100):0}%")</span>
+                }
+            </div>
+            @if (Progress is { } value)
+            {
+                <RadzenProgressBar Value="@Math.Clamp(value, 0, 100)" ShowValue="false" Style="height: 6px;" AriaLabel="@AriaLabel" />
+            }
+            else
+            {
+                <RadzenProgressBar Mode="ProgressBarMode.Indeterminate" ShowValue="false" Style="height: 6px;" AriaLabel="@AriaLabel" />
+            }
+        </div>
     }
+    <div class="loading-skeleton @(Variant == "summary" ? "is-summary" : "is-cards")" aria-hidden="true">
+        @for (var i = 0; i < TileCount; i++)
+        {
+            <div></div>
+        }
+    </div>
 </div>
 
 @code {
     [Parameter] public string Variant { get; set; } = "cards";
     [Parameter] public int TileCount { get; set; } = 6;
     [Parameter] public string AriaLabel { get; set; } = "Loading";
+    [Parameter] public bool ShowProgress { get; set; } = true;
+    [Parameter] public double? Progress { get; set; }
+    [Parameter] public string? Detail { get; set; }
 }

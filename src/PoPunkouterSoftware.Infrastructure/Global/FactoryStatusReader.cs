@@ -16,12 +16,33 @@ public static class FactoryStatusReader
     public const string NotRunMessage = "The factory has not run yet. This page fills in once its first cycle finishes.";
 
     /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
-    private static void ApplyControls(FactoryStatusDto status, string repoRoot)
+    private static void ApplyControls(FactoryStatusDto status, string repoRoot, IReadOnlyDictionary<string, string> priorityLabels)
     {
         // The owner's saved order shows at once, sorted the way the factory will (their order first, then the rest).
+        // Any newly queued behaviour in priorities.json not yet in status.json appears immediately as queued.
         if (status.Priorities is { Order.Count: > 0 } saved)
         {
+            var known = status.Queue.Where(q => q.Id is not null).Select(q => q.Id!).ToHashSet(StringComparer.Ordinal);
+            foreach (var id in saved.Order)
+            {
+                if (!known.Add(id) || !id.StartsWith("behaviour:", StringComparison.Ordinal))
+                    continue;
+                var bid = id["behaviour:".Length..];
+                var title = priorityLabels.TryGetValue(id, out var lbl) ? lbl : bid.Replace('_', ' ');
+                status.Queue.Add(new FactoryQueueDto
+                {
+                    Id = id,
+                    Kind = "behaviour",
+                    Behaviour = bid,
+                    Title = title,
+                    Status = "queued",
+                    Reason = "queued from UNITE Home (starts on next cloud slot)",
+                });
+            }
+
             var rank = saved.Order.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i, StringComparer.Ordinal);
+            foreach (var q in status.Queue)
+                q.OwnerRank = RankOf(q) is { } r ? r + 1 : null;
             status.Queue = [.. status.Queue
                 .Select((q, i) => (q, i))
                 .OrderBy(x => RankOf(x.q) ?? int.MaxValue)
@@ -30,10 +51,36 @@ public static class FactoryStatusReader
 
             int? RankOf(FactoryQueueDto q) => q.Id is { } id && rank.TryGetValue(id, out var r) ? r : null;
         }
+        else
+        {
+            foreach (var q in status.Queue)
+                q.OwnerRank = null;
+        }
 
         var controls = FactoryControls.Read(repoRoot);
         status.Factory.Paused = controls.Paused;
+        if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
+        {
+            status.Factory.Mode = "paused";
+            status.Factory.Note = "Paused on the website: nothing new starts until you press Resume";
+        }
+        else if (!controls.Paused && status.Factory.Mode == "paused" && status.Factory.Enabled is not false)
+        {
+            status.Factory.Mode = "idle";
+            status.Factory.Note = "Resumed: the factory will check what to train on its next cycle";
+        }
         status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
+        FactoryCharter.OverlayPending(status, repoRoot);
+        // A model just built on Home answers its request at once.
+        foreach (var (model, character) in FactoryCharacters.Read(repoRoot))
+        {
+            if (status.Requests.FirstOrDefault(r => r.Id == character.Request) is not { } made || !Directory.Exists(UnitePaths.CreatureDir(repoRoot, model)))
+                continue;
+            if (!made.Characters.Contains(model))
+                made.Characters.Add(model);
+            if (!made.KeepOpen)
+                made.Status = "done";
+        }
         foreach (var r in status.Requests)
         {
             if (r.IsOpen && r.Id is { } id && controls.Answers.TryGetValue(id, out var answer))
@@ -56,8 +103,9 @@ public static class FactoryStatusReader
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
             var status = Parse(reader.ReadToEnd());
-            status.Priorities = FactoryPriorities.Read(repoRoot);
-            ApplyControls(status, repoRoot);
+            var (priorities, labels) = FactoryPriorities.ReadWithLabels(repoRoot);
+            status.Priorities = priorities;
+            ApplyControls(status, repoRoot, labels);
             return status;
         }
         catch (IOException ex)
@@ -93,6 +141,13 @@ public static class FactoryStatusReader
                     Schedule = Str(factory, "schedule"),
                     LastCycleAt = Date(factory, "last_cycle_at"),
                     NextCycleAt = Date(factory, "next_cycle_at"),
+                    CoolDownUntil = Date(factory, "cool_down_until"),
+                    WhyNot = Str(factory, "why_not"),
+                    Lanes = [.. Items(factory, "lanes").Select(l => new FactoryLaneDto
+                    {
+                        Id = Str(l, "id"), Label = Str(l, "label"), On = Bool(l, "on") is true, BusyUntil = Date(l, "busy_until"),
+                        Creature = Str(l, "creature"), Skill = Str(l, "skill"), Manual = Bool(l, "manual") is true,
+                    })],
                 },
                 Budget = new FactoryBudgetDto
                 {
@@ -115,7 +170,8 @@ public static class FactoryStatusReader
                     Title = Str(q, "title"), Kind = Str(q, "kind"), Behaviour = Str(q, "behaviour"), Skill = Str(q, "skill"),
                     Creature = Str(q, "creature"), Score = Num(q, "score"), OwnerRank = (int?)Long(q, "owner_rank"),
                     Importance = Num(q, "importance"), Attempts = (int?)Long(q, "attempts"), MaxAttempts = (int?)Long(q, "max_attempts"),
-                    Status = Str(q, "status"), Reason = Str(q, "reason"),
+                    Status = Str(q, "status"), Reason = Str(q, "reason"), StartsAt = Date(q, "starts_at"), Lane = Str(q, "lane"),
+                    WaitingFor = Str(q, "waiting_for"),
                 })],
                 Results = [.. Items(root, "results").Select(r => new FactoryResultDto
                 {
@@ -137,14 +193,8 @@ public static class FactoryStatusReader
                 {
                     Id = Str(q, "id"), Kind = Str(q, "kind"), Title = Str(q, "title"), Detail = Str(q, "detail"), App = Str(q, "app"),
                     Blocks = [.. Strings(q, "blocks")], CreatedAt = Date(q, "created_at"), Status = Str(q, "status"),
-                    Spec = Str(q, "spec"), Answer = Str(q, "answer"), Characters = [.. Strings(q, "characters")], Accept = [.. Strings(q, "accept")], Submitted = [.. Items(q, "submitted").Select(f => new FactoryFileDto
-                    {
-                        File = Str(f, "file") ?? "", Size = Long(f, "size"), At = Date(f, "at"),
-                    })],
-                })],
-                Models = [.. Items(root, "models").Select(m => new FactoryModelDto
-                {
-                    Name = Str(m, "name"), Source = Str(m, "source"), Url = SafeUrl(Str(m, "url")), Status = Str(m, "status"),
+                    Spec = Str(q, "spec"), Answer = Str(q, "answer"), Characters = [.. Strings(q, "characters")],
+                    Character = Str(q, "character"), KeepOpen = Bool(q, "keep_open") is true,
                 })],
             };
         }
@@ -155,9 +205,6 @@ public static class FactoryStatusReader
     }
 
     private static FactoryStatusDto Empty(string message) => new() { HasRun = false, Message = message };
-
-    private static string? SafeUrl(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? uri.AbsoluteUri : null;
 
     private static JsonElement Obj(JsonElement parent, string name) =>
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object ? v : default;

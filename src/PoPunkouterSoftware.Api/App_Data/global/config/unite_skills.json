@@ -1,8 +1,8 @@
 {
- "_readme": "The Unitree R1 skills to build (hand-edited). build_global_data.py --only brains matches each skill to the brain store (docs/unite/brains.json) and to the run folders in run_globs (UNITE sidecars on this PC), and writes its status into App_Data/global/brains.json.",
+ "_readme": "The Unitree R1 skills to build (hand-edited). build_global_data.py --only brains matches each skill to the brain store (unite/brains.json) and to the run folders in run_globs (UNITE sidecars on this PC), and writes its status into App_Data/global/brains.json.",
  "run_globs": [
-  "PoPunkouterSoftware/docs/unite/behaviour_runs/*/policy.json",
-  "PoPunkouterSoftware/scripts/gcp/runs/*/artifacts/docs/unite/cloud_runs/*/*/policy.json",
+  "PoPunkouterSoftware/unite/behaviour_runs/*/policy.json",
+  "PoPunkouterSoftware/scripts/gcp/runs/*/artifacts/unite/cloud_runs/*/*/policy.json",
   "PoBoxUnreal/unite/brains/*/*.json",
   "PoRobotTrain/unite/brains/*/policy.json"
  ],
@@ -23,7 +23,7 @@
    "title": "Walk",
    "description": "Follow a velocity command (forward, sideways, turn) on the ground, so the physical R1 can leave the stand.",
    "importance": 9,
-   "jobs": ["unite_r1_walk_backstep_cpu"]
+   "jobs": ["unite_r1_guarded_walk_cpu"]
   },
   {
    "id": "r1_arm_wave",

@@ -5,7 +5,7 @@
                                                 [--no-accept] [--cool-temp 80] [--dry-run]
     python scripts/global/unite_pipeline.py status [<run>]
 
-The job (scripts/global/unite_pipelines.json) names the trainer: for UNITE that is docs/unite/tools/unite_train.py in
+The job (scripts/global/unite_pipelines.json) names the trainer: for UNITE that is unite/tools/unite_train.py in
 this repo (RULES.md, AGENTS.md: UNITE trains only here); "repo": "PoPunkouterSoftware" means this checkout. The driver
 runs it with the job's Python, in chunks: train a chunk (the trainer itself exports, runs the certified 10-corner eval
 and writes the sidecar at the end of every invocation), read eval.json and the sidecar, keep the best chunk under
@@ -20,8 +20,8 @@ It stops on the first of:
   * plateau    - `patience` chunks in a row did not beat the best corner count / total falls;
   * budget     - max_iters reached.
 
-On `portable` it publishes the best chunk to the shared brain store (docs/unite/tools/brains.py publish, R44), writes
-the plain-language run report (docs/unite/tools/run_report.py, R45), and runs each consumer's own acceptance script
+On `portable` it publishes the best chunk to the shared brain store (unite/tools/brains.py publish, R44), writes
+the plain-language run report (unite/tools/run_report.py, R45), and runs each consumer's own acceptance script
 (<Consumer>/Scripts/accept_brain.ps1 -Brain <onnx>, which must print one JSON line {"accepted": bool, ...}).
 Before each GPU chunk it waits for the GPU to cool below --cool-temp (laptop GPUs throttle hard when hot).
 
@@ -53,7 +53,7 @@ REPO = HERE.parents[1]  # PoPunkouterSoftware
 WORKSPACE = Path(os.environ.get("CODEMATT_ROOT", REPO.parent)).resolve()
 JOBS = HERE / "unite_pipelines.json"
 STATE = HERE / ".local" / "unite_pipeline"
-UNITE_TOOLS = REPO / "docs" / "unite" / "tools"
+UNITE_TOOLS = REPO / "unite" / "tools"
 
 DRY = False
 
@@ -210,10 +210,10 @@ def run_cmd(argv: list[str], cwd: Path, log: Path | None = None) -> int:
 
 def unite_version(repo: Path) -> str | None:
     """The UNITE MAJOR.MINOR of the trainer this job runs (RULES.md R46, CONTRACT_MAJOR / CONTRACT_MINOR in
-    docs/unite/tools/pocontract_lib.py; read as text, the lib pulls in MuJoCo)."""
+    unite/tools/pocontract_lib.py; read as text, the lib pulls in MuJoCo)."""
     import re
 
-    lib = repo / "docs" / "unite" / "tools" / "pocontract_lib.py"
+    lib = repo / "unite" / "tools" / "pocontract_lib.py"
     text = lib.read_text(encoding="utf-8") if lib.exists() else ""
     major = re.search(r"^CONTRACT_MAJOR\s*=\s*(\d+)", text, re.M)
     minor = re.search(r"^CONTRACT_MINOR\s*=\s*(\d+)", text, re.M)
@@ -293,7 +293,7 @@ def tell_site(job: dict, run: str, state: str, st: Status, iters: int | None = N
     """One record of training: the local site lists this run on /global/training (Step 4, then Step 5). Only for UNITE
     runs in this repo's laptop run folder, the one the site reads; never blocks or fails the run. `iters` is the
     coming chunk's --iters: each chunk's train_log counts from 1, so Step 4's percent is of the chunk."""
-    if DRY or job["repo"] != "PoPunkouterSoftware" or not job["out"].startswith("docs/unite/behaviour_runs/"):
+    if DRY or job["repo"] != "PoPunkouterSoftware" or not job["out"].startswith("unite/behaviour_runs/"):
         return
     site_runs.register_run(run, "laptop", job["creature"], job["skill"], state, started=st.data.get("started"),
                            source="unite_pipeline.py", iters=iters)
@@ -314,11 +314,11 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
                 consumers: list[str] | None = None, python_override: str | None = None) -> dict:
     """Build a chunked UNITE job on the fly for any UNITE creature and any skill."""
     gpu = device == "gpu"
-    postures = read_json(REPO / "docs" / "unite" / "postures.json") or {}
+    postures = read_json(REPO / "unite" / "postures.json") or {}
     posture = ((postures.get("skills") or {}).get(skill) or {}).get("posture")
     is_posture = bool(posture and posture != "standing")
     eff_curriculum = curriculum or ("full" if is_posture else None)
-    train = ["-u", "docs/unite/tools/unite_train.py", "--creature", creature, "--skill", skill, "--app", "UNITE"]
+    train = ["-u", "unite/tools/unite_train.py", "--creature", creature, "--skill", skill, "--app", "UNITE"]
     if gpu:
         train += ["--backend", "warp"]
     else:
@@ -384,7 +384,7 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
         "iters_flag": "--iters",
         "iters_mode": "chunk",
         "resume": ["--resume-from", "{out}/latest.pt", "--curriculum", "full"],
-        "out": "docs/unite/behaviour_runs/{run}",
+        "out": "unite/behaviour_runs/{run}",
         "first_iters": first_iters or (300 if (gpu and is_posture) else (500 if gpu else 1000)),
         "chunk_iters": chunk_iters_n or (300 if (gpu and is_posture) else (500 if gpu else 1000)),
         "max_iters": max_iters or (1500 if (gpu and is_posture) else (3000 if gpu else 4000)),

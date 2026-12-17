@@ -232,22 +232,35 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             await behForm.Locator("input[name='bf-title']").FillAsync(host.BehaviourTitle);
             await behForm.Locator("textarea[name='bf-requirements']").FillAsync("Raise one arm and wave it on the stand. E2E TEST: a throwaway behaviour made by the UNITE twin test.");
             await behForm.Locator("textarea[name='bf-requirements']").BlurAsync();
-            var skillDropdown = behForm.Locator(".rz-dropdown[aria-label='Trains with']");
-            await skillDropdown.WaitForAsync(new() { Timeout = 15_000 });
-            if (!(await RadzenUi.Label(skillDropdown).InnerTextAsync()).StartsWith($"{UniteTwinHost.Skill}:", StringComparison.Ordinal))
+            // The form only makes new, AI-generated skills (owner, 2026-12-16). This test trains a built-in one, so it checks
+            // the form, leaves it unsaved, and adds its behaviour with the app's own API.
+            (await behForm.Locator(".rz-dropdown").CountAsync()).Should().Be(0, "a new behaviour is always something new: there is no skill to pick");
+            await behForm.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
+            var addHeaders = new Dictionary<string, string> { ["X-Management-Request"] = "1" };
+            if (!host.IsAzure)
+                addHeaders["X-Fake-User"] = "browser-test";
+            var added = await page.Context.APIRequest.PostAsync($"{host.BaseUrl}/api/global/behaviours", new()
             {
-                await skillDropdown.ClickAsync();
-                await RadzenUi.VisibleItems(page).Filter(new() { HasTextRegex = new Regex($"^\\s*{UniteTwinHost.Skill}:") }).First.ClickAsync();
-            }
-
-            (await RadzenUi.Label(skillDropdown).InnerTextAsync()).Should().StartWith($"{UniteTwinHost.Skill}:");
-            await behForm.Locator("button[type='submit']").ClickAsync();
+                Headers = addHeaders,
+                DataObject = new
+                {
+                    id = host.BehaviourId,
+                    creature = UniteTwinHost.ModelId,
+                    skill = UniteTwinHost.Skill,
+                    title = host.BehaviourTitle,
+                    requirements = "Raise one arm and wave it on the stand. E2E TEST: a throwaway behaviour made by the UNITE twin test.",
+                },
+            });
+            added.Ok.Should().BeTrue($"the test behaviour must be added (HTTP {added.Status})");
+            await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 120_000 });
+            await modelCard.WaitForAsync(new() { Timeout = 60_000 });
 
             var inspector = page.Locator(".unite-wb__inspector");
-            var startSection = inspector.Locator(".training-start");
-            await startSection.WaitForAsync(new() { Timeout = 30_000 });
             var behaviourRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasText = host.BehaviourTitle }).First;
             await behaviourRow.WaitForAsync(new() { Timeout = 20_000 });
+            await behaviourRow.ClickAsync();
+            var startSection = inspector.Locator(".training-start");
+            await startSection.WaitForAsync(new() { Timeout = 30_000 });
             await CaptureAsync("02-behaviour-added.png", "2. Behaviour created & Train tab open", $"Created '{host.BehaviourTitle}' ({UniteTwinHost.Skill}) for {UniteTwinHost.ModelId}; ready to train on {host.TrainOn}.");
 
             // ── 2. Train on this host's target (Quick test) ──
@@ -464,7 +477,8 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
             await Task.Delay(host.PollEvery);
             var refresh = page.Locator(".unite-home-head-actions").GetByRole(AriaRole.Button, new() { Name = "Refresh" });
-            if (await refresh.IsEnabledAsync())
+            // Refresh shows only while the live connection is down; otherwise the page updates itself.
+            if (await refresh.CountAsync() > 0 && await refresh.IsEnabledAsync())
                 await refresh.ClickAsync();
         }
 
@@ -633,7 +647,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         if (host.IsAzure)
             return;
 
-        var runsRoot = Path.Combine(FindRepoRoot(), "docs", "unite", "behaviour_runs");
+        var runsRoot = Path.Combine(FindRepoRoot(), "unite", "behaviour_runs");
         if (!Directory.Exists(runsRoot))
             return;
         // This run's folder, and any left by an interrupted earlier run of this twin: <behaviour id>_<yyyyMMdd_HHmmss>.
@@ -654,7 +668,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         // deletes its blob folder (creature/sha256/); it exits non-zero when the brain is not there.
         UniteTwinHost.AssertTestOwned(brainName);
         var repoRoot = FindRepoRoot();
-        var tools = Path.Combine(repoRoot, "docs", "unite", "tools");
+        var tools = Path.Combine(repoRoot, "unite", "tools");
         var script = Path.Combine(tools, "brains.py");
         var robottrain = Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe");
         var uv = FindOnPath("uv.exe") ?? FindOnPath("uv");
@@ -700,7 +714,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            if (Directory.Exists(Path.Combine(dir.FullName, "docs", "unite")))
+            if (Directory.Exists(Path.Combine(dir.FullName, "unite")))
                 return dir.FullName;
         }
 

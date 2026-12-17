@@ -65,12 +65,17 @@ APP_ICONS = [
     # AzurePriorityQueue restart/start, AzureUptimeHeatmap error and alert chips,
     # PortfolioAppCard streak chip.
     "restart_alt", "bug_report", "local_fire_department",
+    # js/command-palette.js: Brains library and UNITE Rules.
+    "memory", "article",
+    # TrainingQueueGrid: drag grip, Move to top, Hold / Resume.
+    "drag_indicator", "vertical_align_top", "pause", "play_arrow",
 ]
 
 # Emitted by Radzen.Blazor's own components. Not greppable from this repo — they live in the
 # compiled assembly — so this list is deliberately generous.
 RADZEN_ICONS = [
-    "arrow_drop_down", "arrow_drop_up", "expand_more", "chevron_left", "chevron_right",
+    "arrow_drop_down", "arrow_drop_up", "arrow_left", "arrow_right", "expand_less", "expand_more",
+    "chevron_left", "chevron_right",
     "first_page", "last_page", "keyboard_arrow_left", "keyboard_arrow_right",
     "keyboard_arrow_up", "keyboard_arrow_down", "arrow_upward", "arrow_downward",
     "filter_alt", "search", "more_vert", "more_horiz", "check", "done", "clear", "cancel",
@@ -81,6 +86,8 @@ RADZEN_ICONS = [
     # RadzenAlert's Warning icon (every ErrorRetryBanner). Missing, it rendered the "warning"
     # glyph followed by the literal text "_amber".
     "warning_amber",
+    # RadzenPager's previous / next page (the History and factory activity grids).
+    "navigate_before", "navigate_next",
 ]
 
 ICON_NAMES = sorted(set(APP_ICONS) | set(RADZEN_ICONS))

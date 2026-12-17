@@ -113,9 +113,6 @@ export function buildPlaygroundProps(crateCount = DEFAULT_CRATE_COUNT) {
   return props;
 }
 
-/** Dynamic rigid-body props pooled in each worker (parked at z=-12 until dropped via UI). */
-export const PLAYGROUND_PROPS = Object.freeze(buildPlaygroundProps(DEFAULT_CRATE_COUNT));
-
 /** Which named Playground zone contains MuJoCo (x, y). */
 export function zoneAt(x, y) {
   if (y >= -7.45 && y <= -5.85 && x >= -10.5 && x <= 10.5) return "Gantry Stands";

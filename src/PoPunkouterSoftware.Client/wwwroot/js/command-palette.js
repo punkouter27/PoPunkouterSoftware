@@ -26,8 +26,10 @@
                 { id: 'nav-unite', title: 'Go to UNITE Home', icon: 'speed', category: 'Navigation', action: function () { navigate('/global/home'); } },
                 { id: 'nav-playground', title: 'Go to The Playground (3D park)', icon: 'auto_awesome', category: 'Navigation', action: function () { navigate('/playground'); } },
                 { id: 'nav-brains', title: 'Go to Brains library', icon: 'memory', category: 'Navigation', action: function () { navigate('/global/brains'); } },
-                { id: 'nav-history', title: 'Go to UNITE History & Speed', icon: 'timeline', category: 'Navigation', action: function () { navigate('/global/history'); } },
-                { id: 'nav-fleet', title: 'Go to Fleet (Repos & CI)', icon: 'timeline', category: 'Navigation', action: function () { navigate('/global/fleet'); } }
+                { id: 'nav-training', title: 'Go to Training (factory, up next, requests)', icon: 'speed', category: 'Navigation', action: function () { navigate('/global/factory'); } },
+                { id: 'nav-history', title: 'Go to Training History & Speed', icon: 'timeline', category: 'Navigation', action: function () { navigate('/global/history'); } },
+                { id: 'nav-rules', title: 'Go to UNITE Rules (reference)', icon: 'article', category: 'Navigation', action: function () { navigate('/global/contract'); } },
+                { id: 'nav-fleet', title: 'Go to Fleet health (Repos & CI, on Apps)', icon: 'timeline', category: 'Navigation', action: function () { navigate('/#fleet'); } }
             );
         }
         cmds.push(
