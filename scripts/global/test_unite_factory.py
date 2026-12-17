@@ -371,25 +371,6 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertIn("../factory_seeds/unitree_r1_a5__cheer/latest.pt", retry["flags"])
 
 
-    def test_held_items_stay_listed_but_never_start(self):
-        behaviours = {"unitree_r1_a5/walk_slow": {"id": "unitree_r1_a5_walk_slow", "creature": "unitree_r1_a5",
-                                                  "skill": "walk_slow", "importance": 8, "title": "Walk slowly"}}  # fmt: skip
-        controls = Path(self.d.name) / "controls.json"
-        controls.write_text('{"held": ["behaviour:unitree_r1_a5_walk_slow", "bad id!"]}', encoding="utf-8")
-        orig = F.CONTROLS
-        try:
-            F.owner_controls.__defaults__ = (controls,)
-            self.assertEqual(F.owner_controls()["held"], ["behaviour:unitree_r1_a5_walk_slow"])
-            work = F.work_items(self.state, self.charter, behaviours, [])
-            busy = F.work_items(self.state, self.charter, behaviours, [{"creature": "unitree_r1_a5", "skill": "walk_slow"}])
-        finally:
-            F.owner_controls.__defaults__ = (orig,)
-        held = next(w for w in work if w["id"] == "behaviour:unitree_r1_a5_walk_slow")
-        self.assertEqual(held["status"], "held")
-        self.assertIsNone(held["waiting_for"])
-        self.assertEqual(next(w for w in busy if w["skill"] == "walk_slow")["status"], "training", "a run already going finishes")
-
-
 class StartPlan(unittest.TestCase):
     """When each queued item should start (owner, 2026-12-16: the Training page shows when and where)."""
 
@@ -418,13 +399,13 @@ class StartPlan(unittest.TestCase):
         return {"id": f"behaviour:{creature}_{skill}", "creature": creature, "skill": skill, "status": status}
 
     def test_each_item_starts_at_a_check_on_the_first_free_lane_in_list_order(self):
-        kick, cheer, held, hold = (self.item("kick", creature="kim"), self.item("cheer"), self.item("walk", "held"),
-                                   self.item("hold_centre"))  # fmt: skip
-        out = self.plan([kick, cheer, held, hold])
+        kick, cheer, blocked, hold = (self.item("kick", creature="kim"), self.item("cheer"), self.item("walk", "blocked"),
+                                      self.item("hold_centre"))  # fmt: skip
+        out = self.plan([kick, cheer, blocked, hold])
         # Google Cloud frees at 04:16:40 -> the 04:25 check; Colab frees at 04:35 but waits 15 min after a hand run.
         self.assertEqual((kick["starts_at"], kick["lane"]), ("2026-12-17T04:25:00Z", "cloud"))
         self.assertEqual((cheer["starts_at"], cheer["lane"]), ("2026-12-17T04:55:00Z", "colab_gpu"), "stand skills: Colab only")
-        self.assertIsNone(held["starts_at"])
+        self.assertIsNone(blocked["starts_at"])
         # hold_centre never runs on Colab: after Kick's typical 90 min on Google Cloud.
         self.assertEqual((hold["starts_at"], hold["lane"]), ("2026-12-17T05:55:00Z", "cloud"))
         colab = next(lane for lane in out["lanes"] if lane["id"] == "colab_gpu")

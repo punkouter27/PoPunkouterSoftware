@@ -88,7 +88,7 @@ public sealed class FactoryStatusReaderTests
             Id = "behaviour:kim_kick", Title = "Kick", Creature = "kim", Status = "queued", Kind = "behaviour", Behaviour = "kim_kick",
             StartsAt = now.AddMinutes(65), Lane = "colab_gpu",
         };
-        var kneel = new FactoryQueueDto { Id = "behaviour:unitree_r1_a5_kneel", Title = "Kneel", Creature = "unitree_r1_a5", Status = "held" };
+        var kneel = new FactoryQueueDto { Id = "behaviour:unitree_r1_a5_kneel", Title = "Kneel", Creature = "unitree_r1_a5", Status = "blocked" };
         var byId = new[] { stand, walk, kick, kneel }.ToDictionary(q => q.Id!);
         var busy = new FactoryLaneDto { Id = "colab_gpu", BusyUntil = now.AddMinutes(50), Creature = "unitree_r1_a5", Skill = "cheer", Manual = true };
         var lanes = new[] { busy, new FactoryLaneDto { Id = "cloud", BusyUntil = now.AddMinutes(20), Creature = "kim", Skill = "stand" } };
@@ -96,7 +96,7 @@ public sealed class FactoryStatusReaderTests
         (TrainingQueueText.Model(kick), TrainingQueueText.Behaviour(stand), TrainingQueueText.Model(kneel)).Should().Be(("Kim", "Stand", "Unitree R1"));
         TrainingQueueText.StatusLabel(walk, byId, isNext: false).Should().Be("Waits for Stand");
         TrainingQueueText.StatusLabel(kick, byId, isNext: true).Should().Be("Next");
-        TrainingQueueText.StatusLabel(kneel, byId, isNext: false).Should().Be("On hold");
+        TrainingQueueText.StatusLabel(kneel, byId, isNext: false).Should().Be("Waiting");
         TrainingQueueText.Starts(kick, lanes, byId, now).Should().EndWith("· Google Colab").And.StartWith("about ");
         TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");
         TrainingQueueText.Starts(walk, lanes, byId, now).Should().Be("after Stand passes");

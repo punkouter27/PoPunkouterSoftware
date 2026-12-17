@@ -166,7 +166,7 @@
                 {
                     <p class="app-note factory-queue-help">Drag a row, or use its arrows, to change the order. It saves at once; the top row starts first.</p>
                     <TrainingQueueGrid Rows="queued" ById="@QueueById" Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
-                                       OnReorder="ReorderAsync" OnHold="HoldAsync" OnRemove="RemoveAsync" />
+                                       OnReorder="ReorderAsync" OnRemove="RemoveAsync" />
                 }
                 @if (stalled.Count > 0)
                 {

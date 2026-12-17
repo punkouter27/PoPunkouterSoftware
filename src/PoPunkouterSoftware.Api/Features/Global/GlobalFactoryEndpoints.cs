@@ -71,27 +71,6 @@ internal static class GlobalFactoryEndpoints
             .RequireAuthorization()
             .RequireSameOrigin();
 
-        // Hold (owner, 2026-12-16): the item stays in the queue but never starts until it is resumed. Nothing is deleted.
-        app.MapPost("/api/global/factory/hold", (FactoryHoldRequest body, LocalTrainingService local, BenchmarkService benchmarks,
-                FactoryCheckRunner checks, TimeProvider clock) =>
-            {
-                if (local.RepoRoot is not { } root)
-                    return Problem("Items can only be held when the site runs on your PC.", StatusCodes.Status409Conflict);
-                if (body?.Id is not { } id || !FactoryPriorities.IsValidId(id)
-                    || !FactoryStatusReader.ReadFile(root).Queue.Any(q => q.Id == id))
-                    return Problem($"'{body?.Id}' is not in the training queue.", StatusCodes.Status404NotFound);
-                FactoryControls.SetHeld(root, id, body.Held, clock.GetUtcNow());
-                checks.CheckSoon();
-                var status = FactoryStatusReader.ReadFile(root);
-                status.ComputeBackends = benchmarks.GetComputeBackends();
-                status.ColabUsage = benchmarks.GetColabUsage();
-                return Results.Ok(status);
-            })
-            .WithTags("Global")
-            .WithName("HoldGlobalFactoryItem")
-            .RequireAuthorization()
-            .RequireSameOrigin();
-
         app.MapPost("/api/global/factory/devices", (FactoryDevicesRequest body, LocalTrainingService local, BenchmarkService benchmarks, TimeProvider clock) =>
             {
                 if (local.RepoRoot is not { } root)

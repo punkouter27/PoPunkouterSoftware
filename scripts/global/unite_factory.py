@@ -796,7 +796,7 @@ def proposals(charter: dict, behaviours: dict, creatures: Path = REPO / "unite" 
 
 
 PRIORITIES = STATE_DIR / "priorities.json"  # the owner's order, written by the site's /global/factory page
-CONTROLS = STATE_DIR / "controls.json"  # pause, answers, devices and held items, written by the same page
+CONTROLS = STATE_DIR / "controls.json"  # pause, answers and devices, written by the same page
 CHARACTERS = STATE_DIR / "characters.json"  # models added on UNITE Home for the factory to train
 MODEL_ID = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 WORK_ID = re.compile(r"^[a-z]+:[a-z0-9_-]{1,64}$")
@@ -810,17 +810,15 @@ GUARD_SEEDS = REPO / "unite" / "guard_seeds"
 
 def owner_controls(path: Path = CONTROLS) -> dict:
     """The owner's switches from the website (/global/factory):
-    {"paused": bool, "answers": {...}, "devices": [...] | None, "held": [work ids the owner put on hold]}."""
+    {"paused": bool, "answers": {...}, "devices": [...] | None}."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {"paused": False, "answers": {}, "devices": None, "held": []}
+        return {"paused": False, "answers": {}, "devices": None}
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
     raw_devices = data.get("devices")
     devices = [d for d in raw_devices if isinstance(d, str) and d in DEVICE_SPEED_ORDER] if isinstance(raw_devices, list) else None
-    raw_held = data.get("held")
-    held = [i for i in raw_held if isinstance(i, str) and WORK_ID.match(i)] if isinstance(raw_held, list) else []
-    return {"paused": data.get("paused") is True, "answers": answers, "devices": devices, "held": held}
+    return {"paused": data.get("paused") is True, "answers": answers, "devices": devices}
 
 
 def owner_order(path: Path = PRIORITIES) -> list[str]:
@@ -1116,14 +1114,10 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
     every_skills = frozenset(ev["skill"] for ev in (charter.get("every_creature") or {}).get("skills", []))
     order = owner_order()
     rank = {item_id: i + 1 for i, item_id in enumerate(order)}
-    held = set(owner_controls()["held"])
     for it in items:
         aliases = priority_aliases(it, every_skills)
         matched = [rank[a] for a in aliases if a in rank]
         it["owner_rank"] = min(matched) if matched else None
-        # On hold from the Training page (owner, 2026-12-16): kept in the list, never started, not deleted.
-        if it["status"] != "training" and held.intersection(aliases):
-            it["status"], it["reason"] = "held", "on hold: resume it on the Training page"
     return sorted(items, key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, -it["score"]))
 
 

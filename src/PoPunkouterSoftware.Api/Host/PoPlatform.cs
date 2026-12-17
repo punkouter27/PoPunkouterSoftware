@@ -18,7 +18,9 @@ public static class PoPlatform
     /// Program.cs and the Key Vault health check both read it here, so they always agree.
     /// </summary>
     public static string ResolveKeyVaultUri(IConfiguration configuration) =>
-        configuration["KeyVault:Uri"] ?? configuration["AzureKeyVaultUri"] ?? "https://kv-poshared2.vault.azure.net/";
+        configuration.GetValue("KeyVault:Disabled", false)
+            ? ""
+            : configuration["KeyVault:Uri"] ?? configuration["AzureKeyVaultUri"] ?? "https://kv-poshared2.vault.azure.net/";
 
     /// <summary>This app's name, used as the log property, the cookie stem and the liveness label.</summary>
     public const string AppName = "PoPunkouterSoftware";

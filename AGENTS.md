@@ -21,4 +21,4 @@ Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training start
 - One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets` (`appsettings*.json` or `kv-poshared2`).
 - Shell: `.po-header` (title left, email right), `.po-version` `vYYMMDD` bottom-right (in-flow on phones). Radzen-only controls, FluentValidation by type, no `alert()`/`confirm()`, nav hidden when signed out.
 - Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); UNITE live player (`7424e1c`, `ed02827`).
-- Only run tests related to recently changed functionality; never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less. UI changes ship `SCREENSHOTS/YYMMDD-<name>.html` + `.png`.
+- Only run tests related to recently changed functionality; never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less. Run `screenshots.ps1` only when asked or before push.

@@ -34,7 +34,22 @@ try
         o.ForwardLimit = 1;
     });
 
-    // ─── Azure Key Vault — default to shared PoShared vault unless overridden ───
+    // ─── Azure credential & Key Vault — default to shared PoShared vault unless overridden ───
+    // In Development, go straight to Environment / Azure CLI (`az login` per scripts/run-dev.ps1)
+    // instead of waiting 60-120s for ManagedIdentity / VisualStudio / broker probes that never apply on a dev PC.
+    TokenCredential azureCredential = new DefaultAzureCredential(builder.Environment.IsDevelopment()
+        ? new DefaultAzureCredentialOptions
+        {
+            ExcludeManagedIdentityCredential = true,
+            ExcludeWorkloadIdentityCredential = true,
+            ExcludeVisualStudioCredential = true,
+            ExcludeVisualStudioCodeCredential = true,
+            ExcludeAzurePowerShellCredential = true,
+            ExcludeAzureDeveloperCliCredential = true,
+            ExcludeInteractiveBrowserCredential = true,
+        }
+        : new DefaultAzureCredentialOptions());
+
     // Skipped under the "Testing" environment so integration/E2E runs are hermetic
     // and never bind to (or leak secrets from) the real shared vault.
     var kvUriStr = PoPlatform.ResolveKeyVaultUri(builder.Configuration);
@@ -44,7 +59,7 @@ try
         {
             builder.Configuration.AddAzureKeyVault(
                 new Uri(kvUriStr),
-                new DefaultAzureCredential(),
+                azureCredential,
                 new AppKeyVaultSecretManager());
         }
         catch (Exception ex)
@@ -99,7 +114,7 @@ try
     // Shared credential and ArmClient registered as Singletons so every service
     // and endpoint reuses the same credential chain walk instead of re-initialising
     // DefaultAzureCredential on every scan or control action.
-    builder.Services.AddSingleton<TokenCredential>(_ => new DefaultAzureCredential());
+    builder.Services.AddSingleton(azureCredential);
     builder.Services.AddSingleton<ArmClient>(sp =>
         new ArmClient(sp.GetRequiredService<TokenCredential>()));
 

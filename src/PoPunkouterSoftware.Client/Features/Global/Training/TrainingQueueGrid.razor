@@ -4,12 +4,14 @@
 
 @* The training queue in the owner's order (owner, 2026-12-16): one Radzen grid, every row named by its model, with when
    and where it should start. Drag a row, or use Top / Up / Down (the keyboard way), to reorder: the order saves at once.
-   Hold keeps a row but never starts it; Remove deletes a behaviour added on Home, after an inline confirm. *@
+   Remove deletes a behaviour added on Home, after an inline confirm. *@
+@* The wrapper carries this component's CSS scope, so its ::deep rules reach inside the grid. *@
+<div class="training-queue-wrap">
 <RadzenDataGrid @ref="_grid" TItem="FactoryQueueDto" Data="@Rows" RowRender="@OnRowRender"
                 AllowSorting="false" AllowPaging="false" Density="Density.Compact"
                 class="global-datagrid training-queue" AriaLabel="Training queue, in the order it starts">
     <Columns>
-        <RadzenDataGridColumn Title="#" Width="56px" TextAlign="TextAlign.Center">
+        <RadzenDataGridColumn Title="#" Width="60px" TextAlign="TextAlign.Center">
             <Template Context="q">
                 <span class="training-queue__pos" title="Drag the row to move it">
                     <RadzenIcon Icon="drag_indicator" class="training-queue__grip" aria-hidden="true" />
@@ -17,7 +19,7 @@
                 </span>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Model" Width="130px">
+        <RadzenDataGridColumn Title="Model" Width="120px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">@TrainingQueueText.Model(q)</Template>
         </RadzenDataGridColumn>
         <RadzenDataGridColumn Title="Behavior" MinWidth="140px">
@@ -27,19 +29,23 @@
                 {
                     <span class="app-note training-queue__tries">try @(tries + 1) of @(q.MaxAttempts ?? 3)</span>
                 }
+                @* Phones hide the Model, Status and Starts columns: the same facts sit under the behavior. *@
+                <span class="is-phone-only training-queue__phone">
+                    @TrainingQueueText.Model(q) · @TrainingQueueText.StatusLabel(q, ById, q == NextRow) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
+                </span>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Status" Width="150px">
+        <RadzenDataGridColumn Title="Status" Width="150px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">
                 <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow)" />
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Starts" Width="210px">
+        <RadzenDataGridColumn Title="Starts" Width="200px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">
                 <span class="training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)</span>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Actions" Width="250px" TextAlign="TextAlign.Right">
+        <RadzenDataGridColumn Title="Actions" Width="160px" TextAlign="TextAlign.Right">
             <Template Context="q">
                 @if (_confirmRemove == q.Id)
                 {
@@ -62,13 +68,6 @@
                                       Disabled="@(Busy || i <= 0)" Click="@(() => MoveTo(q, i - 1))" aria-label="@($"Move {name} up")" title="Up" />
                         <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
                                       Disabled="@(Busy || i >= Rows.Count - 1)" Click="@(() => MoveTo(q, i + 1))" aria-label="@($"Move {name} down")" title="Down" />
-                        @if (q.Status != "training")
-                        {
-                            <RadzenButton Text="@(q.IsHeld ? "Resume" : "Hold")" Icon="@(q.IsHeld ? "play_arrow" : "pause")" ButtonStyle="ButtonStyle.Base"
-                                          Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall" Disabled="@Busy"
-                                          Click="@(() => OnHold.InvokeAsync((q, !q.IsHeld)))"
-                                          aria-label="@(q.IsHeld ? $"Resume {name}: let it start" : $"Hold {name}: keep it, never start it")" />
-                        }
                         @if (CanRemove(q))
                         {
                             <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Disabled="@Busy"
@@ -80,6 +79,7 @@
         </RadzenDataGridColumn>
     </Columns>
 </RadzenDataGrid>
+</div>
 
 @code {
     /// <summary>The rows in the owner's order (the queue items the owner can order).</summary>
@@ -93,7 +93,6 @@
 
     /// <summary>The whole new order (every row, top first).</summary>
     [Parameter] public EventCallback<List<FactoryQueueDto>> OnReorder { get; set; }
-    [Parameter] public EventCallback<(FactoryQueueDto Row, bool Held)> OnHold { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnRemove { get; set; }
 
     private RadzenDataGrid<FactoryQueueDto>? _grid;

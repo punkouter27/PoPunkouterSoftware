@@ -6,7 +6,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
 /// The owner's switches for the UNITE factory, set on /global/factory (owner 2026-12-15: everything from the website,
-/// no command line): pause or resume new training, answers to the factory's questions, and items put on hold. Stored in
+/// no command line): pause or resume new training and answers to the factory's questions. Stored in
 /// <c>controls.json</c> next to status.json; the factory reads it on every cycle.
 /// </summary>
 public static class FactoryControls
@@ -18,11 +18,7 @@ public static class FactoryControls
 
     private static string Dir(string repoRoot) => Path.Combine(repoRoot, "scripts", "global", ".local", "unite_factory");
 
-    public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers, IReadOnlyList<string>? Devices = null)
-    {
-        /// <summary>Work ids on hold: listed on the Training page, never started.</summary>
-        public IReadOnlyList<string> Held { get; init; } = [];
-    }
+    public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers, IReadOnlyList<string>? Devices = null);
 
     public static Snapshot Read(string repoRoot)
     {
@@ -47,25 +43,7 @@ public static class FactoryControls
                     devices.Add(s);
             }
         }
-        var held = node["held"] is JsonArray h
-            ? h.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var s) ? s : null).OfType<string>().Distinct(StringComparer.Ordinal).ToList()
-            : [];
-        return new Snapshot(paused, answers, devices) { Held = held };
-    }
-
-    /// <summary>Puts one work item on hold (the factory never starts it) or takes it off.</summary>
-    public static void SetHeld(string repoRoot, string workId, bool held, DateTimeOffset now)
-    {
-        var node = Load(repoRoot, FileName);
-        var ids = Read(repoRoot).Held.Where(i => i != workId).ToList();
-        if (held)
-            ids.Add(workId);
-        var arr = new JsonArray();
-        foreach (var id in ids)
-            arr.Add(id);
-        node["held"] = arr;
-        node["held_at"] = Stamp(now);
-        Save(repoRoot, FileName, node);
+        return new Snapshot(paused, answers, devices);
     }
 
     public static void SetDevices(string repoRoot, IReadOnlyList<string> devices, DateTimeOffset now)

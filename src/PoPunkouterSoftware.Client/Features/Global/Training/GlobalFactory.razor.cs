@@ -227,15 +227,6 @@ public partial class GlobalFactory
 
     private async Task ResetOrderAsync() => await PostOrderAsync([], "Order reset", "The factory goes back to its own order from its next check.");
 
-    private async Task HoldAsync((FactoryQueueDto Row, bool Held) hold)
-    {
-        if (hold.Row.Id is not { } id)
-            return;
-        var name = TrainingQueueText.Name(hold.Row);
-        await ActAsync(ct => Api.SetFactoryHoldAsync(id, hold.Held, ct), hold.Held ? $"{name} is on hold" : $"{name} resumed",
-            hold.Held ? "It stays in the list and never starts until you resume it." : "It can start again in its place.");
-    }
-
     private async Task RemoveAsync(FactoryQueueDto row)
     {
         if (row.Behaviour is not { Length: > 0 } id)

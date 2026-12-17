@@ -58,17 +58,6 @@ public sealed class FactoryControlsTests
             queuedView.Queue.First().Title.Should().Be("armchair: run forward");
             queuedView.Queue.First().CanMove.Should().BeTrue();
 
-            // Hold (owner, 2026-12-16) shows at once and never drops the other switches; Resume puts it back in line.
-            FactoryControls.SetHeld(root, "proposal:a", true, Now);
-            FactoryControls.SetHeld(root, "proposal:a", true, Now);
-            FactoryControls.Read(root).Held.Should().Equal("proposal:a");
-            FactoryControls.Read(root).Answers.Should().ContainKey("decision-x");
-            FactoryStatusReader.ReadFile(root).Queue.Single(q => q.Id == "proposal:a").Should()
-                .Match<PoPunkouterSoftware.Shared.FactoryQueueDto>(q => q.IsHeld && q.CanMove && q.StartsAt == null);
-            FactoryControls.SetHeld(root, "proposal:a", false, Now);
-            FactoryControls.Read(root).Held.Should().BeEmpty();
-            FactoryStatusReader.ReadFile(root).Queue.Single(q => q.Id == "proposal:a").Status.Should().NotBe("held");
-
             // Centralized charter additions (requests) persist and overlay onto FactoryStatusReader immediately.
             var charterPath = FactoryCharter.PathIn(root);
             Directory.CreateDirectory(Path.GetDirectoryName(charterPath)!);

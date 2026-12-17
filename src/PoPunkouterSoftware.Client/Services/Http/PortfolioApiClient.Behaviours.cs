@@ -66,10 +66,6 @@ public sealed partial class PortfolioApiClient
     public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryPausedAsync(bool paused, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { Paused = paused }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
 
-    /// <summary>Holds one queue item (it never starts) or resumes it (Training page). Returns the fresh status, or the problem text.</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryHoldAsync(string id, bool held, CancellationToken ct = default) =>
-        PostFactoryAsync("/api/global/factory/hold", JsonContent.Create(new FactoryHoldRequest { Id = id, Held = held }, GlobalJsonContext.Default.FactoryHoldRequest), ct);
-
     /// <summary>Saves the enabled compute backends for the Dark Software Factory (fastest available is chosen automatically).</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryDevicesAsync(IReadOnlyList<string> devices, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/devices", JsonContent.Create(new FactoryDevicesRequest { Devices = [.. devices] }, GlobalJsonContext.Default.FactoryDevicesRequest), ct);

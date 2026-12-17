@@ -58,21 +58,6 @@ public static class FactoryStatusReader
         }
 
         var controls = FactoryControls.Read(repoRoot);
-        // Hold and resume show at once; the factory's next check confirms them (and plans the start times again).
-        var held = controls.Held.ToHashSet(StringComparer.Ordinal);
-        foreach (var q in status.Queue)
-        {
-            if (q.Id is { } qid && held.Contains(qid) && q.Status is not ("training" or "held"))
-            {
-                (q.Status, q.StartsAt, q.Lane) = ("held", null, null);
-                q.Reason = "on hold: resume it on the Training page";
-            }
-            else if (q.IsHeld && (q.Id is null || !held.Contains(q.Id)))
-            {
-                q.Status = "queued";
-                q.Reason = "resumed: the next check plans when it starts";
-            }
-        }
         status.Factory.Paused = controls.Paused;
         if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
         {

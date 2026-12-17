@@ -12,6 +12,7 @@
     align-items: center;
     gap: 0.15rem;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 ::deep .training-queue__grip {
@@ -27,7 +28,14 @@
     font-size: var(--po-text-sm);
 }
 
-.training-queue__actions,
+.training-queue__actions {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    align-items: center;
+    gap: 0.15rem;
+}
+
 .training-queue__confirm {
     display: inline-flex;
     flex-wrap: wrap;
@@ -38,4 +46,39 @@
 
 .training-queue__confirm {
     font-size: var(--po-text-sm);
+}
+
+.training-queue__phone {
+    display: none;
+}
+
+/* Phones: Model, Status and Starts fold under the behavior. */
+@media (max-width: 640px) {
+    .training-queue__phone {
+        display: block;
+        margin-top: 0.15rem;
+        color: var(--po-text-muted);
+        font-size: var(--po-text-xs);
+    }
+
+    ::deep .training-queue__actions .rz-button {
+        padding-inline: 1px;
+        min-width: 0;
+    }
+}
+
+/* Wider screens: keep the column widths (Behavior takes what is left), so long start times never push the row
+   buttons out of view. Phones hide three columns instead, which a fixed layout would still reserve. */
+@media (min-width: 641px) {
+    ::deep .training-queue .rz-grid-table {
+        table-layout: fixed;
+    }
+}
+
+/* Radzen truncates cell text with an ellipsis; names and start times wrap instead, at every width. */
+::deep .training-queue .rz-cell-data {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
 }

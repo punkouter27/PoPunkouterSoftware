@@ -40,7 +40,7 @@ public static class TrainingQueueText
         _ => lane,
     };
 
-    /// <summary>"11:35 PM", "tomorrow 1:05 AM" or "Dec 19 9:00 AM", in local time.</summary>
+    /// <summary>"11:35 PM", "1:05 AM tomorrow" or "9:00 AM, Dec 19", in local time.</summary>
     public static string Clock(DateTimeOffset when, DateTimeOffset now)
     {
         var local = when.ToLocalTime();
@@ -49,15 +49,14 @@ public static class TrainingQueueText
         return days switch
         {
             0 => time,
-            1 => "tomorrow " + time,
-            _ => local.ToString("MMM d ", Us) + time,
+            1 => time + " tomorrow",
+            _ => time + local.ToString(", MMM d", Us),
         };
     }
 
     public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext) => q switch
     {
         { Status: "training" } => "Training now",
-        { IsHeld: true } => "On hold",
         { WaitingFor: { } parent } => byId.TryGetValue(parent, out var p) ? $"Waits for {Behaviour(p)}" : "Waits for another item",
         _ when isNext => "Next",
         _ => "Waiting",
@@ -66,7 +65,6 @@ public static class TrainingQueueText
     public static StatusTone Tone(FactoryQueueDto q, bool isNext) => q switch
     {
         { Status: "training" } => StatusTone.Info,
-        { IsHeld: true } => StatusTone.Warn,
         { WaitingFor: not null } => StatusTone.Muted,
         _ when isNext => StatusTone.Good,
         _ => StatusTone.Muted,
@@ -81,8 +79,6 @@ public static class TrainingQueueText
             var lane = lanes.FirstOrDefault(l => l.Creature == q.Creature && l.Skill == q.Skill && l.BusyUntil is not null);
             return lane?.BusyUntil is { } end ? $"ends about {Clock(end, now)}" : "running";
         }
-        if (q.IsHeld)
-            return "not until you resume it";
         if (q.WaitingFor is { } parent)
             return byId.TryGetValue(parent, out var p) ? $"after {Behaviour(p)} passes" : "after the item it needs passes";
         return q.StartsAt is { } at

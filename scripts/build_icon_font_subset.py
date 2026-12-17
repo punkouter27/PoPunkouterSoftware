@@ -67,6 +67,8 @@ APP_ICONS = [
     "restart_alt", "bug_report", "local_fire_department",
     # js/command-palette.js: Brains library and UNITE Rules.
     "memory", "article",
+    # TrainingQueueGrid: drag grip, Move to top, Hold / Resume.
+    "drag_indicator", "vertical_align_top", "pause", "play_arrow",
 ]
 
 # Emitted by Radzen.Blazor's own components. Not greppable from this repo — they live in the

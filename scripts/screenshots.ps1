@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     One command for the before/after page a UI change ships with (AGENTS.md, "A UI change ships a before/after page").
 
@@ -121,6 +121,7 @@ try {
 
         $env:ASPNETCORE_ENVIRONMENT = 'Development'
         $env:ASPNETCORE_URLS = "http://localhost:$Port"
+        $env:KeyVault__Disabled = 'true'
         $env:Pinger__Enabled = 'false'
         $env:Diag__ProbeServices = 'false'
         $app = Start-Process -FilePath (Join-Path $pub 'PoPunkouterSoftware.Api.exe') -WorkingDirectory $pub -PassThru `

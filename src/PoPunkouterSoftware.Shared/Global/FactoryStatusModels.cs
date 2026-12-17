@@ -110,13 +110,6 @@ public sealed class FactoryLaneDto
     public bool Manual { get; set; }
 }
 
-/// <summary>Body of <c>POST /api/global/factory/hold</c>: hold (never start) or resume one work item.</summary>
-public sealed class FactoryHoldRequest
-{
-    public string? Id { get; set; }
-    public bool Held { get; set; }
-}
-
 /// <summary>Body of <c>POST /api/global/factory/pause</c>.</summary>
 public sealed class FactoryPauseRequest
 {
@@ -187,7 +180,7 @@ public sealed class FactoryQueueDto
     public int? Attempts { get; set; }
     public int? MaxAttempts { get; set; }
 
-    /// <summary>queued | training | held | blocked | gave_up; null reads as queued.</summary>
+    /// <summary>queued | training | blocked | gave_up; null reads as queued.</summary>
     public string? Status { get; set; }
     public string? Reason { get; set; }
 
@@ -200,13 +193,11 @@ public sealed class FactoryQueueDto
     /// <summary>The work id it waits for (a model's walk waits for its stand to pass).</summary>
     public string? WaitingFor { get; set; }
 
-    public bool IsHeld => Status == "held";
-
     /// <summary>
     /// In the Training page's queue, where the owner orders it: waiting, training now (its next try keeps the place),
-    /// on hold, or waiting for another item. Blocked (needs new code) and given-up items are listed apart.
+    /// or waiting for another item. Blocked (needs new code) and given-up items are listed apart.
     /// </summary>
-    public bool CanMove => Status is null or "" or "queued" or "training" or "held" || WaitingFor is not null;
+    public bool CanMove => Status is null or "" or "queued" or "training" || WaitingFor is not null;
 }
 
 /// <summary>The owner's saved order (<c>priorities.json</c>); the factory reads it on its next cycle.</summary>
