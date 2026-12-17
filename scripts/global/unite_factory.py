@@ -801,6 +801,7 @@ CHARACTERS = STATE_DIR / "characters.json"  # models added on UNITE Home for the
 MODEL_ID = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 WORK_ID = re.compile(r"^[a-z]+:[a-z0-9_-]{1,64}$")
 CATALOG = REPO / "unite" / "skills" / "catalog.json"
+POSTURES = REPO / "unite" / "postures.json"
 CREATURES = REPO / "unite" / "creatures"
 GENERATED = REPO / "unite" / "skills" / "generated"
 SEEDS = REPO / "unite" / "factory_seeds"  # gitignored: the warm start each factory run ships with
@@ -842,6 +843,17 @@ def app_scene_skills() -> set[str]:
         return {x["id"] for x in json.loads(CATALOG.read_text(encoding="utf-8"))["skills"] if x.get("app_scene")}
     except (OSError, ValueError, KeyError):
         return set()
+
+
+def posture_skills() -> set[str]:
+    """Skills the R1 does on the stand (gantry) or on its back (supine), never free-standing. An unreadable file
+    raises: treating such a skill as free-standing would train the wrong thing for hours."""
+    return set(json.loads(POSTURES.read_text(encoding="utf-8"))["skills"])
+
+
+def needs_colab(item: dict, charter: dict) -> bool:
+    """R1 posture skills train on the GPU only: their reference warm-up needs the trainer's warp backend."""
+    return item["creature"] == charter["creature"] and item["skill"] in posture_skills()
 
 
 def generated_skills(behaviours: dict | None) -> set[str]:
@@ -1114,6 +1126,7 @@ R1_MOVE = {"fall": 60, "track_lin_vel_xy": 2.5, "upright": 2, "action_l2": 0.5, 
            "joint_limit": 10}  # fmt: skip
 R1_SEED = {"stand": "r1_stand_guarded_1", "hold_centre": "r1_stand_guarded_1", "walk": "r1_walk_guarded_1",
            "walk_slow": "r1_walk_guarded_1", "footwork": "r1_walk_guarded_1"}  # fmt: skip
+POSTURE_ITERS = 1500  # what unite_pipelines.json gives a posture skill in total
 
 
 def past_results(state: State, creature: str, skill: str) -> list[dict]:
@@ -1132,6 +1145,23 @@ def last_result(state: State, creature: str, skill: str) -> dict | None:
     return history[-1] if history else None
 
 
+def posture_recipe(creature: str, skill: str) -> dict:
+    """The recipe of unite_pipelines.json's posture jobs: the skill's own rewards and limits (postures.json), no pushes
+    or balance rewards. A new brain starts on the skill's reference motion; a retry continues from the best checkpoint,
+    where the trainer skips that warm-up."""
+    seed = SEEDS / f"{creature}__{skill}" / "latest.pt"
+    flags = ["--creature", creature, "--skill", skill, "--app", "UNITE", "--curriculum", "full", "--init-std", "0.2"]
+    if seed.is_file():
+        flags += ["--resume-from", "../" + seed.relative_to(REPO / "unite").as_posix()]
+        notes = [f"warm start from {seed.parent.name}"]
+    else:
+        seed = None
+        flags += ["--reference-warmup", "150"]
+        notes = ["starts from the reference motion"]
+    return {"flags": flags, "hours": 2.0, "notes": notes, "creature": creature, "skill": skill, "seed": seed,
+            "warp_iters": POSTURE_ITERS}  # fmt: skip
+
+
 def recipe(item: dict, state: State, charter: dict) -> dict:
     """The trainer flags for one work item: the R1's guarded recipes (excluding app-scene skills like dribble),
     plain defaults for other creatures, adjusted cumulatively across failed attempts (pushes failing -> more push
@@ -1139,6 +1169,8 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
     guard stepping in -> smoother actions; from-scratch runs use staged curriculum; warm starts reset the optimizer
     so retries are not pinned at a decayed checkpoint lr)."""
     creature, skill = item["creature"], item["skill"]
+    if needs_colab(item, charter):
+        return posture_recipe(creature, skill)
     r1 = creature == charter["creature"]
     is_app_scene = skill in app_scene_skills()
     seed_dir, notes = SEEDS / f"{creature}__{skill}", []
@@ -1351,9 +1383,21 @@ def maybe_launch(
     )  # fmt: skip
     if recent_manual and now_utc() - recent_manual < dt.timedelta(minutes=15):
         return "a manual run just ended (a queued manual run may start on the machine)"
-    item = next((it for it in work if it["status"] == "queued"), None)
-    if item is None:
+    queued = [it for it in work if it["status"] == "queued"]
+    if not queued:
         return "nothing is queued"
+    controls = owner_controls()
+    device_switches = controls.get("devices")
+    if "colab_gpu" not in (allowed_devices if device_switches is None else device_switches):
+        colab_ok, colab_why = False, "Colab GPU is switched off"
+    elif colab_busy:
+        colab_ok, colab_why = False, "Colab GPU lane already busy"
+    else:
+        colab_ok, colab_why, _ = COLAB.is_colab_ready()
+    # An item that can only train on Colab waits for it without holding up the Google Cloud lane.
+    item = next((it for it in queued if colab_ok or not needs_colab(it, charter)), None)
+    if item is None:
+        return f"'{queued[0]['title']}' trains on the Colab GPU only ({colab_why})"
     if item["kind"] == "audience":
         member = next(m for m in charter["audience"]["members"] if f"audience:{m['id']}" == item["id"])
         if not build_audience(member, state):
@@ -1376,15 +1420,11 @@ def maybe_launch(
         plan["notes"].append(f"AI-generated skill ({spec})")
     # Choose the fastest available backend (Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU).
     # Colab GPU and Google Cloud are independent lanes so 1 Colab GPU job can run in parallel with 1 GCP job.
-    controls = owner_controls()
     gcp_gpu_enabled = bool(Q.load_jobs().get("defaults", {}).get("gpu_enabled", False))
-    if colab_busy:
-        colab_ok, colab_why = False, "Colab GPU lane already busy"
-    else:
-        colab_ok, colab_why, _ = COLAB.is_colab_ready()
-        if colab_ok and not COLAB.warp_supported_skill(item.get("skill")):
-            colab_ok = False
-            colab_why = f"skill '{item.get('skill')}' requires CPU backend"
+    if colab_ok and not COLAB.warp_supported_skill(item.get("skill")):
+        colab_ok = False
+        colab_why = f"skill '{item.get('skill')}' requires CPU backend"
+    gcp_busy = gcp_busy or needs_colab(item, charter)
     cpu_busy = True if gcp_busy else (cloud.cpu_vm_busy() if cloud is not None else True)
     device, why = pick_fastest_device(
         charter,
@@ -1395,7 +1435,7 @@ def maybe_launch(
         gcp_gpu_ready=(not gcp_busy and cloud is not None and gcp_gpu_enabled),
         gcp_cpu_ready=(not gcp_busy and cloud is not None and cpu_busy is False),
         laptop_cpu_ready=False,
-        allowed_override=controls.get("devices"),
+        allowed_override=device_switches,
     )
     if device is None:
         return why
@@ -1403,7 +1443,7 @@ def maybe_launch(
         slug = re.sub(r"[^a-z0-9_]", "_", f"{plan['creature']}_{plan['skill']}")[:48]
         run_id = f"factory_colab_{slug}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
         n_failed = sum(1 for r in past_results(state, plan["creature"], plan["skill"]) if r.get("verdict") != "promote")
-        warp_iters = 1500 if n_failed else 1200
+        warp_iters = plan.get("warp_iters") or (1500 if n_failed else 1200)
         skill_spec_local = None
         if "--skill-spec" in plan["flags"]:
             idx = plan["flags"].index("--skill-spec")
@@ -1699,7 +1739,12 @@ def show_next(args) -> int:
     item = next((it for it in work if it["status"] == "queued"), None)
     if item:
         plan = recipe(item, state, charter)
-        print(f"next: {item['title']} ({plan['hours']:g} h)\n  " + job_for(item, plan, charter)["command"])
+        if needs_colab(item, charter):
+            command = "Colab GPU: unite_train.py " + " ".join(
+                COLAB.warp_flags_from_plan(plan["flags"], warp_iters=plan["warp_iters"], remote_seed=plan["seed"]))  # fmt: skip
+        else:
+            command = job_for(item, plan, charter)["command"]
+        print(f"next: {item['title']} ({plan['hours']:g} h)\n  {command}")
     return 0
 
 

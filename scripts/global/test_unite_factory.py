@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import unite_factory as F
 
@@ -341,6 +342,80 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(g3["flags"][g3["flags"].index("--push-on-prob") + 1], "0.95")
         self.assertIn("fall=40", grs)
         self.assertIn("upright=2.5", grs)
+
+
+    def test_posture_skills_train_like_the_posture_pipelines_and_retries_continue(self):
+        self.assertTrue({"arm_reach", "cheer", "supine_glute_bridge"} <= F.posture_skills())
+        self.assertFalse({"stand", "walk"} & F.posture_skills())
+        item = {"creature": "unitree_r1_a5", "skill": "cheer"}
+        orig_seeds, orig_repo = F.SEEDS, F.REPO
+        try:
+            F.REPO = Path(self.d.name)
+            F.SEEDS = F.REPO / "unite" / "factory_seeds"
+            new = F.recipe(item, self.state, self.charter)
+            seed = F.SEEDS / "unitree_r1_a5__cheer" / "latest.pt"
+            seed.parent.mkdir(parents=True)
+            seed.write_bytes(b"pt")
+            retry = F.recipe(item, self.state, self.charter)
+        finally:
+            F.SEEDS, F.REPO = orig_seeds, orig_repo
+        for plan in (new, retry):
+            for flag in ("--reward-scale", "--push-on-prob", "--cpu", "--reset-optimizer"):
+                self.assertNotIn(flag, plan["flags"])
+            self.assertEqual(plan["flags"][plan["flags"].index("--init-std") + 1], "0.2")
+            self.assertEqual(plan["warp_iters"], 1500)
+        self.assertEqual(new["flags"][new["flags"].index("--reference-warmup") + 1], "150")
+        self.assertIsNone(new["seed"])
+        self.assertNotIn("--reference-warmup", retry["flags"])
+        self.assertEqual(retry["seed"], seed)
+        self.assertIn("../factory_seeds/unitree_r1_a5__cheer/latest.pt", retry["flags"])
+
+
+class LaunchChoice(unittest.TestCase):
+    """Which queued item starts, with every cloud call replaced."""
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        self.state = F.State(Path(self.d.name))
+        self.charter = {**F.load_charter(), "launching": True, "devices": ["colab_gpu", "cpu"]}
+        self.budget = {"day_usd": 0, "day_cap_usd": 100, "month_usd": 0, "month_cap_usd": 100}
+        self.work = [
+            {"id": f"behaviour:{s}", "kind": "behaviour", "title": s, "creature": "unitree_r1_a5", "skill": s,
+             "status": "queued", "behaviour": s, "importance": 5} for s in ("cheer", "walk_slow")]  # fmt: skip
+        self.cloud = mock.Mock(**{"cpu_vm_busy.return_value": False})
+
+    def launch(self, *, colab_ready=True, devices=None, work=None, **lanes):
+        with (
+            mock.patch.object(F, "owner_controls", return_value={"paused": False, "devices": devices}),
+            mock.patch.object(F, "Q") as q,
+            mock.patch.object(F.COLAB, "is_colab_ready", return_value=(colab_ready, "test", None)),
+            mock.patch.object(F.COLAB, "launch_detached_run") as colab,
+        ):
+            q.load_jobs.return_value = {"defaults": {}, "jobs": [
+                {"id": self.charter.get("job_template", "unite_r1_walk_slow_cpu"), "source": "PoPunkouterSoftware"}]}  # fmt: skip
+            why = F.maybe_launch(self.cloud, self.state, self.charter, work or self.work, {}, self.budget, **lanes)
+        return why, colab, q.launch
+
+    def test_a_posture_skill_goes_to_colab_with_its_own_length(self):
+        why, colab, gcp = self.launch()
+        self.assertIsNone(why)
+        self.assertEqual((colab.call_args.kwargs["skill"], colab.call_args.kwargs["warp_iters"]), ("cheer", 1500))
+        gcp.assert_not_called()
+
+    def test_a_posture_skill_waits_for_colab_without_holding_up_google_cloud(self):
+        for case in ({"colab_busy": True}, {"colab_ready": False}, {"devices": ["cpu"]}):
+            with self.subTest(case):
+                why, colab, gcp = self.launch(**case)
+                self.assertIsNone(why)
+                colab.assert_not_called()
+                self.assertIn("--skill walk_slow", gcp.call_args.args[1]["command"])
+
+    def test_a_posture_skill_never_starts_on_a_cpu(self):
+        why, colab, gcp = self.launch(colab_busy=True, work=self.work[:1])
+        self.assertIn("Colab GPU only", why)
+        colab.assert_not_called()
+        gcp.assert_not_called()
 
 
 class ColabCliBridgeTests(unittest.TestCase):
