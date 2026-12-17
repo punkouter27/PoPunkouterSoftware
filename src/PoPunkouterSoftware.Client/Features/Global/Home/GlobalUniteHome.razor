@@ -139,22 +139,9 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Export" Sortable="false" Width="13rem">
+                            <RadzenDataGridColumn Title="Export" Sortable="false" Width="7.5rem">
                                 <Template Context="model">
                                     <div class="unite-model-export-cell">
-                                        @if (model.Model.DeployedTo.Count > 0)
-                                        {
-                                            <div class="unite-model-apps" aria-label="@($"Apps using {model.Name}")">
-                                                @foreach (var app in model.Model.DeployedTo.Take(AppsShown))
-                                                {
-                                                    <SeverityBadge Tone="StatusTone.Good" Text="@app" />
-                                                }
-                                                @if (model.Model.DeployedTo.Count > AppsShown)
-                                                {
-                                                    <span class="global-note">+@(model.Model.DeployedTo.Count - AppsShown)</span>
-                                                }
-                                            </div>
-                                        }
                                         @if (CanOpenExport(model))
                                         {
                                             <span @onclick:stopPropagation="true">
@@ -260,11 +247,11 @@
             @if (_exportModel is { } exp)
             {
                 var packBrains = PackBrains(exp.Id);
-                var unrealRepos = UnrealExportRepos;
+                var targetRepos = ExportTargetRepos;
                 <div class="app-page global-page app-modal__body unite-export-modal">
                     <p>
                         Export <strong>@exp.Name</strong> and its complete behavior brains directly to the selected
-                        Unreal app GitHub repo(s): adopts the model, copies hash-checked brains and UE5 presets, commits, and pushes.
+                        UNITE app GitHub repo(s): adopts the model, copies hash-checked brains (and UE5 presets for Unreal repos), commits, and pushes.
                     </p>
                     @if (packBrains.Count == 0)
                     {
@@ -286,16 +273,17 @@
                     }
                     else if (packBrains.Count > 0)
                     {
-                        <div class="unite-pack__controls" role="group" aria-label="Target Unreal app repositories">
+                        <div class="unite-pack__controls" role="group" aria-label="Target UNITE app repositories">
                             <RadzenDropDown TValue="IEnumerable<string>" Name="@($"pack-repos-{exp.Id}")"
-                                            Data="@unrealRepos"
+                                            Data="@targetRepos"
                                             Value="@_packSelectedRepos"
                                             Change="@(v => OnPackReposChanged(v))"
                                             Multiple="true" AllowClear="true" Chips="true"
+                                            SelectAllText="Select all"
                                             Placeholder="Select target repo(s)…"
                                             Disabled="@_packBusy"
                                             class="global-select unite-pack__select"
-                                            aria-label="Target Unreal app repositories" />
+                                            aria-label="Target UNITE app repositories" />
                             <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="upload"
                                           Text="@(_packSelectedRepos.Count > 0 ? $"Export ({Plural(_packSelectedRepos.Count, "repo")})" : "Export")"
                                           Click="@(() => CopyPackAsync(exp.Id))"

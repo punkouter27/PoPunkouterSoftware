@@ -97,8 +97,9 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     {
         if (!IsAvailable || local.RepoRoot is not { } root)
             return Fail(NotOnPc);
-        if (!target.Repo.EndsWith("Unreal", StringComparison.Ordinal))
-            return Fail($"{target.Repo} is not a registered Unreal app repo.");
+        if (!target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
+            && !string.Equals(target.Repo, "PoRobotTrain", StringComparison.Ordinal))
+            return Fail($"{target.Repo} is not a registered UNITE app repo.");
         if (brains.Count == 0)
             return Fail($"No brains selected to copy for '{modelId}'.");
 
@@ -122,7 +123,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                 return Fail(log.AppendLine(inv, $"Could not clone {remoteUrl}. Make sure GitHub CLI (gh auth login) or git credentials have push access to {slug}.").ToString().TrimEnd());
 
             if (!BrainExportTargets.IsUniteApp(target.Repo, repoDir))
-                return Fail(log.AppendLine(inv, $"{slug} does not contain a .uproject file (RULES.md R52).").ToString().TrimEnd());
+                return Fail(log.AppendLine(inv, $"{slug} is not a UNITE app: only Unreal apps (with a .uproject) and PoRobotTrain receive brains (RULES.md R52).").ToString().TrimEnd());
 
             // Honor unite.app.json from the cloned repo when present.
             var discovered = BrainExportTargets.Discover(tempRoot);

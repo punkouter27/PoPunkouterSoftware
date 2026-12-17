@@ -91,6 +91,17 @@
   --rz-secondary-light: var(--po-accent-soft);
   --rz-secondary-dark: var(--po-border);
   --rz-on-secondary: var(--po-text);
+  --rz-on-secondary-light: var(--po-text);
+  --rz-on-secondary-lighter: var(--po-text);
+  --rz-on-secondary-dark: var(--po-text);
+  --rz-on-secondary-darker: var(--po-text);
+  --rz-on-primary-lighter: var(--po-accent);
+  --rz-dropdown-item-hover-background-color: var(--po-accent-soft);
+  --rz-dropdown-item-hover-color: var(--po-text);
+  --rz-dropdown-item-selected-background-color: var(--po-accent-soft);
+  --rz-dropdown-item-selected-color: var(--po-text);
+  --rz-dropdown-item-selected-hover-background-color: var(--po-surface-2);
+  --rz-dropdown-item-selected-hover-color: var(--po-text);
   --rz-input-placeholder-color: var(--po-text-muted);
   --rz-success: var(--po-success);
   --rz-warning: var(--po-warning);

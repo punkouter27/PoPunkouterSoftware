@@ -319,15 +319,15 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireAuthorization()
             .RequireSameOrigin();
 
-        // Copy model pack directly to a registered Unreal app's GitHub repo (clone, adopt, fetch brains, deploy model, commit & push).
+        // Copy model pack directly to a registered UNITE app's GitHub repo (clone, adopt, fetch brains, deploy model, commit & push).
         app.MapPost("/api/global/models/{modelId}/copy-pack", async (string modelId, ModelPackExportRequest request,
                 BrainRepoExporter exporter, UniteHistoryService history, CancellationToken ct) =>
             {
-                var unrealTargets = exporter.Targets.Where(t => t.Repo.EndsWith("Unreal", StringComparison.Ordinal)).ToList();
-                if (BrainExportTargets.Find(request.Repo, unrealTargets) is not { } target)
+                var targets = exporter.Targets;
+                if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
                 {
                     return Results.Problem(
-                        $"'{request.Repo}' is not a registered Unreal app repo. Choose one of: {string.Join(", ", unrealTargets.Select(t => t.Repo))}.",
+                        $"'{request.Repo}' is not a registered UNITE app repo. Choose one of: {string.Join(", ", targets.Select(t => t.Repo))}.",
                         statusCode: StatusCodes.Status400BadRequest);
                 }
                 if (request.Brains.Count == 0)
