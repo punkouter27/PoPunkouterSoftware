@@ -63,12 +63,45 @@ class FactoryHelpers(unittest.TestCase):
         # Fastest-first selection: Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
         ch = {"devices": ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"], "budget": budget}
         bud = {"day_usd": 0.0, "day_cap_usd": 20.0, "month_usd": 0.0, "month_cap_usd": 30.0}
-        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=True, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "laptop_gpu")
-        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "colab_gpu")
-        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=True, gcp_cpu_ready=True)[0], "gpu")
-        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=True)[0], "cpu")
-        self.assertEqual(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False, laptop_cpu_ready=True)[0], "laptop_cpu")
-        self.assertIsNone(F.pick_fastest_device(ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False, laptop_cpu_ready=False)[0])
+        self.assertEqual(
+            F.pick_fastest_device(
+                ch, bud, 2.0, laptop_gpu_ready=True, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True
+            )[0],
+            "laptop_gpu",
+        )
+        self.assertEqual(
+            F.pick_fastest_device(
+                ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True
+            )[0],
+            "colab_gpu",
+        )
+        self.assertEqual(
+            F.pick_fastest_device(
+                ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=True, gcp_cpu_ready=True
+            )[0],
+            "gpu",
+        )
+        self.assertEqual(
+            F.pick_fastest_device(
+                ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=True
+            )[0],
+            "cpu",
+        )
+        self.assertEqual(
+            F.pick_fastest_device(
+                ch, bud, 2.0,
+                laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False,
+                laptop_cpu_ready=True,
+            )[0],
+            "laptop_cpu",
+        )
+        self.assertIsNone(
+            F.pick_fastest_device(
+                ch, bud, 2.0,
+                laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False,
+                laptop_cpu_ready=False,
+            )[0]
+        )
 
     def test_models_added_on_home_are_taken_over_and_close_their_request(self):
         with tempfile.TemporaryDirectory() as d:
@@ -132,7 +165,11 @@ class FactoryHelpers(unittest.TestCase):
 
     def test_the_charter_is_complete(self):
         c = F.load_charter()
-        self.assertEqual(c["devices"], ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"], "fastest-first backend order (2026-12-16)")
+        self.assertEqual(
+            c["devices"],
+            ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"],
+            "fastest-first backend order (2026-12-16)",
+        )
         ids = [r["id"] for r in c["requests"]]
         self.assertEqual(len(ids), len(set(ids)))
         for r in c["requests"]:
@@ -399,17 +436,23 @@ class StartPlan(unittest.TestCase):
         return {"id": f"behaviour:{creature}_{skill}", "creature": creature, "skill": skill, "status": status}
 
     def test_each_item_starts_at_a_check_on_the_first_free_lane_in_list_order(self):
-        kick, cheer, blocked, hold = (self.item("kick", creature="kim"), self.item("cheer"), self.item("walk", "blocked"),
-                                      self.item("hold_centre"))  # fmt: skip
+        kick = self.item("kick", creature="kim")
+        cheer = self.item("cheer")
+        blocked = self.item("walk", "blocked")
+        hold = self.item("hold_centre")
         out = self.plan([kick, cheer, blocked, hold])
         # Google Cloud frees at 04:16:40 -> the 04:25 check; Colab frees at 04:35 but waits 15 min after a hand run.
         self.assertEqual((kick["starts_at"], kick["lane"]), ("2026-12-17T04:25:00Z", "cloud"))
-        self.assertEqual((cheer["starts_at"], cheer["lane"]), ("2026-12-17T04:55:00Z", "colab_gpu"), "stand skills: Colab only")
+        self.assertEqual(
+            (cheer["starts_at"], cheer["lane"]), ("2026-12-17T04:55:00Z", "colab_gpu"), "stand skills: Colab only"
+        )
         self.assertIsNone(blocked["starts_at"])
         # hold_centre never runs on Colab: after Kick's typical 90 min on Google Cloud.
         self.assertEqual((hold["starts_at"], hold["lane"]), ("2026-12-17T05:55:00Z", "cloud"))
         colab = next(lane for lane in out["lanes"] if lane["id"] == "colab_gpu")
-        self.assertEqual((colab["busy_until"], colab["manual"], colab["skill"]), ("2026-12-17T04:35:00Z", True, "cheer"))
+        self.assertEqual(
+            (colab["busy_until"], colab["manual"], colab["skill"]), ("2026-12-17T04:35:00Z", True, "cheer")
+        )
 
     def test_nothing_is_planned_while_paused_or_with_no_lane_for_it(self):
         kick = self.item("kick", creature="kim")
@@ -441,8 +484,15 @@ class LaunchChoice(unittest.TestCase):
             mock.patch.object(F.COLAB, "is_colab_ready", return_value=(colab_ready, "test", None)),
             mock.patch.object(F.COLAB, "launch_detached_run") as colab,
         ):
-            q.load_jobs.return_value = {"defaults": {}, "jobs": [
-                {"id": self.charter.get("job_template", "unite_r1_walk_slow_cpu"), "source": "PoPunkouterSoftware"}]}  # fmt: skip
+            q.load_jobs.return_value = {
+                "defaults": {},
+                "jobs": [
+                    {
+                        "id": self.charter.get("job_template", "unite_r1_walk_slow_cpu"),
+                        "source": "PoPunkouterSoftware",
+                    }
+                ],
+            }
             why = F.maybe_launch(self.cloud, self.state, self.charter, work or self.work, {}, self.budget, **lanes)
         return why, colab, q.launch
 
@@ -511,10 +561,12 @@ class ColabCliBridgeTests(unittest.TestCase):
             run_dir = runs_root / rid
             brain_dir = run_dir / "kim_stand"
             brain_dir.mkdir(parents=True)
-            (brain_dir / "eval.json").write_text(json.dumps({"flat": {"pass": True}, "slope": {"pass": True}}), encoding="utf-8")
+            eval_json = json.dumps({"flat": {"pass": True}, "slope": {"pass": True}})
+            (brain_dir / "eval.json").write_text(eval_json, encoding="utf-8")
             (brain_dir / "policy.json").write_text(json.dumps({"ready": True}), encoding="utf-8")
             (brain_dir / "latest.pt").write_bytes(b"ckpt")
-            (run_dir / "SUMMARY.txt").write_text("exit code : 0\nseconds : 600\nended : 2026-12-16T15:10:00Z\n", encoding="utf-8")
+            summary_txt = "exit code : 0\nseconds : 600\nended : 2026-12-16T15:10:00Z\n"
+            (run_dir / "SUMMARY.txt").write_text(summary_txt, encoding="utf-8")
             (run_dir / "colab_status.json").write_text(
                 json.dumps({
                     "run_id": rid, "slug": "kim_stand", "creature": "kim", "skill": "stand",

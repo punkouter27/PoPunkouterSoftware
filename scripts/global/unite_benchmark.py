@@ -35,7 +35,11 @@ def find_nvidia_gpu() -> str | None:
     if not exe:
         return None
     try:
-        res = subprocess.run([exe, "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True, timeout=5)
+        res = subprocess.run(
+            [exe, "--query-gpu=name", "--format=csv,noheader"],
+            capture_output=True, text=True, timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         if res.returncode == 0 and res.stdout.strip():
             return res.stdout.strip().splitlines()[0].strip()
     except (OSError, subprocess.SubprocessError):
@@ -146,7 +150,8 @@ def run_local(model: str, skill: str, seconds: int, use_gpu: bool) -> dict:
     num_envs = 4096 if use_gpu else max(4, min(16, os.cpu_count() or 8))
     rollout_steps = 24 if use_gpu else 64
     base_cmd, runtime_tag = find_trainer_cmd(use_gpu)
-    hardware = gpu_name if use_gpu and gpu_name else f"{platform.machine()} · {os.cpu_count() or '?'} cores ({runtime_tag})"
+    cpu_label = f"{platform.machine()} · {os.cpu_count() or '?'} cores ({runtime_tag})"
+    hardware = gpu_name if use_gpu and gpu_name else cpu_label
 
     with tempfile.TemporaryDirectory(prefix="unite_bench_") as tmp:
         out_dir = Path(tmp) / "run"
@@ -171,7 +176,9 @@ def run_local(model: str, skill: str, seconds: int, use_gpu: bool) -> dict:
             try:
                 proc = subprocess.Popen(cmd, cwd=str(TRAINER.parent), stdout=logf, stderr=subprocess.STDOUT)
             except OSError as exc:
-                return build_result(method=method, status="failed", hardware=hardware, note=f"Could not start trainer: {exc}")
+                return build_result(
+                    method=method, status="failed", hardware=hardware, note=f"Could not start trainer: {exc}"
+                )
 
             # Wait until training starts writing iterations (grace for uv/import startup), then time the probe.
             csv_path = out_dir / "train_log.csv"
@@ -214,7 +221,7 @@ def run_local(model: str, skill: str, seconds: int, use_gpu: bool) -> dict:
 
         measured_s = csv_elapsed if csv_elapsed > 0.5 else wall_s
         if steps <= 0:
-            tail = " | ".join(l.strip() for l in log_text.splitlines()[-4:] if l.strip())
+            tail = " | ".join(line.strip() for line in log_text.splitlines()[-4:] if line.strip())
             return build_result(
                 method=method,
                 status="failed",
@@ -292,7 +299,10 @@ def find_recorded_gcp_cpu_speed(model: str, skill: str) -> dict | None:
         steps=int(best.get("env_steps") or 0),
         iters=0,
         cost_per_hour=0.08,
-        note=f"Measured from GCP CPU run {best.get('run_id', 'ledger')} ({best.get('creature')}/{best.get('skill')}) — zero VM boot cost.",
+        note=(
+            f"Measured from GCP CPU run {best.get('run_id', 'ledger')} "
+            f"({best.get('creature')}/{best.get('skill')}) — zero VM boot cost."
+        ),
     )
 
 
@@ -305,7 +315,10 @@ def run_gcp_cpu(model: str, skill: str, seconds: int) -> dict:
 
     gcloud = shutil.which("gcloud.cmd") or shutil.which("gcloud")
     if not gcloud:
-        local_gc = Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Cloud SDK" / "google-cloud-sdk" / "bin" / "gcloud.cmd"
+        local_gc = (
+            Path(os.environ.get("LOCALAPPDATA", ""))
+            / "Google" / "Cloud SDK" / "google-cloud-sdk" / "bin" / "gcloud.cmd"
+        )
         if local_gc.is_file():
             gcloud = str(local_gc)
     if not gcloud:
@@ -329,8 +342,12 @@ def run_gcp_cpu(model: str, skill: str, seconds: int) -> dict:
 
     try:
         st = subprocess.run(
-            [gcloud, "compute", "instances", "describe", vm, "--project", project, "--zone", zone, "--format=value(status)"],
+            [
+                gcloud, "compute", "instances", "describe", vm,
+                "--project", project, "--zone", zone, "--format=value(status)",
+            ],
             capture_output=True, text=True, timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         vm_status = (st.stdout or "").strip().upper()
     except (OSError, subprocess.SubprocessError) as exc:
@@ -356,7 +373,10 @@ def run_gcp_cpu(model: str, skill: str, seconds: int) -> dict:
         status="unavailable",
         hardware=f"GCP Spot CPU ({vm})",
         cost_per_hour=0.08,
-        note=f"{vm} is {vm_status or 'TERMINATED'} with no prior {model} speed record yet (best practice: avoids booting a cold VM for a short probe).",
+        note=(
+            f"{vm} is {vm_status or 'TERMINATED'} with no prior {model} speed record yet "
+            "(best practice: avoids booting a cold VM for a short probe)."
+        ),
     )
 
 

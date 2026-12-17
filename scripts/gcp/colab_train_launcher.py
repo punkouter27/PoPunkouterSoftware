@@ -47,7 +47,11 @@ def build_colab_script(
     """Returns (run_id, python_cell_source) for running UNITE GPU training in a Colab GPU runtime."""
     rid = run_id or f"colab_{creature}_{skill}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
     out_rel = f"../cloud_runs/{rid}/{creature}_{skill}"
-    resume_flag = f" --resume-from {resume_from.strip()} --reset-optimizer --curriculum full" if resume_from.strip() else " --curriculum staged"
+    resume_flag = (
+        f" --resume-from {resume_from.strip()} --reset-optimizer --curriculum full"
+        if resume_from.strip()
+        else " --curriculum staged"
+    )
     flags = f" {extra_flags.strip()}" if extra_flags.strip() else ""
     cell = f'''# UNITE GPU training on Google Colab Pro+/Ultra (MuJoCo Warp · verified ~105k steps/s on A100)
 import json, os, shutil, subprocess, zipfile
@@ -108,7 +112,8 @@ if os.environ.get("UNITE_COLAB_DOWNLOAD", "1") == "1":
 
 # Optional: upload artifacts to GCS when authenticated so UNITE factory ingests automatically
 if os.environ.get("UNITE_UPLOAD_GCS", "0") == "1":
-    sh(f"gsutil -m rsync -r {{out_dir}} {{BUCKET}}/jobs/{{RUN_ID}}/unite/cloud_runs/{{RUN_ID}}/{creature}_{skill}", check=False)
+    dst = f"{{BUCKET}}/jobs/{{RUN_ID}}/unite/cloud_runs/{{RUN_ID}}/{creature}_{skill}"
+    sh(f"gsutil -m rsync -r {{out_dir}} {{dst}}", check=False)
 '''
     return rid, cell
 

@@ -49,6 +49,7 @@ CHARTER = HERE / "unite_factory.json"
 STATE_DIR = HERE / ".local" / "unite_factory"
 CLOUD_RUNS = REPO / "unite" / "cloud_runs"
 TASK_NAME = "PoPunkouterSoftware UNITE factory"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RUN_ID = re.compile(r"^(?P<job>.+)_(?P<stamp>\d{8}_\d{6})$")
 REQUEST_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_RECENT, MAX_RESULTS = 50, 20
@@ -148,7 +149,8 @@ def run_cost(seconds: float, device: str, budget: dict) -> float:
     return round(max(0.0, seconds) / 3600.0 * rate, 4)
 
 
-# Speed rank of UNITE backends (fastest first): Laptop NVIDIA GPU > Colab Ultra GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
+# Speed rank of UNITE backends (fastest first):
+# Laptop NVIDIA GPU > Colab Ultra GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
 DEVICE_SPEED_ORDER = ("laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu")
 
 
@@ -158,7 +160,7 @@ def has_local_nvidia_gpu() -> bool:
     if not exe:
         return False
     try:
-        res = subprocess.run([exe, "-L"], capture_output=True, text=True, timeout=5)
+        res = subprocess.run([exe, "-L"], capture_output=True, text=True, timeout=5, creationflags=NO_WINDOW)
         return res.returncode == 0 and "GPU " in (res.stdout or "")
     except (OSError, subprocess.SubprocessError):
         return False
@@ -196,7 +198,10 @@ def pick_fastest_device(
             est_cost = run_cost(est_hours * 3600.0, "gpu", charter["budget"])
             if not gcp_gpu_ready:
                 reasons.append("GCP GPU unavailable/quota 0")
-            elif budget["day_usd"] + est_cost > budget["day_cap_usd"] or budget["month_usd"] + est_cost > budget["month_cap_usd"]:
+            elif (
+                budget["day_usd"] + est_cost > budget["day_cap_usd"]
+                or budget["month_usd"] + est_cost > budget["month_cap_usd"]
+            ):
                 reasons.append(f"GCP GPU (~${est_cost:.2f}) exceeds budget")
             else:
                 return "gpu", "Google Cloud Spot GPU"
@@ -204,7 +209,10 @@ def pick_fastest_device(
             est_cost = run_cost(est_hours * 3600.0, "cpu", charter["budget"])
             if not gcp_cpu_ready:
                 reasons.append("GCP CPU VM busy")
-            elif budget["day_usd"] + est_cost > budget["day_cap_usd"] or budget["month_usd"] + est_cost > budget["month_cap_usd"]:
+            elif (
+                budget["day_usd"] + est_cost > budget["day_cap_usd"]
+                or budget["month_usd"] + est_cost > budget["month_cap_usd"]
+            ):
                 reasons.append(f"GCP CPU (~${est_cost:.2f}) exceeds budget")
             else:
                 return "cpu", "Google Cloud Spot CPU"
@@ -324,7 +332,7 @@ class Cloud:
                     "--project", self.s.project, "--quiet", "--strict-host-key-checking=no",
                     "--command", "pgrep -f 'po-run-job\\.sh|unite_train\\.py' >/dev/null && echo BUSY || echo IDLE",
                 ],
-                capture_output=True, text=True, timeout=25,
+                capture_output=True, text=True, timeout=25, creationflags=NO_WINDOW,
             )  # fmt: skip
         except (OSError, subprocess.TimeoutExpired):
             return None
@@ -457,7 +465,7 @@ def accept_brain(charter: dict, brain_dir: Path) -> dict | None:
     try:
         p = subprocess.run(["pwsh", "-NoProfile", "-File", str(script), "-Brain", str(onnx),
                             "-Seconds", str(charter["accept"].get("seconds", 20))],
-                           capture_output=True, text=True, timeout=3600)  # fmt: skip
+                           capture_output=True, text=True, timeout=3600, creationflags=NO_WINDOW)  # fmt: skip
         return json.loads(p.stdout.strip().splitlines()[-1])
     except (OSError, ValueError, IndexError, subprocess.TimeoutExpired) as e:
         return {"accepted": False, "error": f"{type(e).__name__}: {e}"}
@@ -583,7 +591,12 @@ def watch_colab_training(
         pid = st.get("pid")
         # If the local supervisor exited without marking finished (e.g., PC reboot), expire cleanly.
         if not COLAB._pid_alive(pid) and elapsed_s > 60:
-            st.update({"status": "finished", "exit_code": 1, "ended_at": iso(now_utc()), "last_line": "Supervisor process exited unexpectedly"})
+            st.update({
+                "status": "finished",
+                "exit_code": 1,
+                "ended_at": iso(now_utc()),
+                "last_line": "Supervisor process exited unexpectedly",
+            })
             try:
                 status_path.write_text(json.dumps(st, indent=2), encoding="utf-8")
             except OSError:
@@ -598,7 +611,9 @@ def watch_colab_training(
                     "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
                     "rehearsal": {}, "verdict": verdict, "summary": "Colab supervisor exited unexpectedly",
                 }
-                state.event("rejected", f"{skill or run_id}: Colab supervisor exited unexpectedly", beh_id, run_id, False)
+                state.event(
+                    "rejected", f"{skill or run_id}: Colab supervisor exited unexpectedly", beh_id, run_id, False
+                )
             continue
         training.append({
             "run_id": run_id, "behaviour": beh_id, "skill": skill, "creature": creature,
@@ -664,7 +679,11 @@ def judge_finished_colab(
             state.data["pending_adopt"] = True
             continue
         state.event(
-            "finished", f"{skill}: {passed}/{len(ev)} cloud test conditions passed (Colab GPU)", beh, run_id, passed == len(ev)
+            "finished",
+            f"{skill}: {passed}/{len(ev)} cloud test conditions passed (Colab GPU)",
+            beh,
+            run_id,
+            passed == len(ev),
         )
         r1 = creature == charter["creature"]
         verdict = accept_brain(charter, brain_dir) if r1 else None
@@ -817,7 +836,11 @@ def owner_controls(path: Path = CONTROLS) -> dict:
         return {"paused": False, "answers": {}, "devices": None}
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
     raw_devices = data.get("devices")
-    devices = [d for d in raw_devices if isinstance(d, str) and d in DEVICE_SPEED_ORDER] if isinstance(raw_devices, list) else None
+    devices = (
+        [d for d in raw_devices if isinstance(d, str) and d in DEVICE_SPEED_ORDER]
+        if isinstance(raw_devices, list)
+        else None
+    )
     return {"paused": data.get("paused") is True, "answers": answers, "devices": devices}
 
 
@@ -1301,7 +1324,8 @@ def build_audience(member: dict, state: State) -> bool:
     tools = REPO / "unite" / "tools"
     py = tools / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     p = subprocess.run([str(py), "unite_primitive.py", member["preset"], "--id", member["id"], *member.get("args", []),
-                        "--json"], cwd=tools, capture_output=True, text=True, timeout=1800)  # fmt: skip
+                        "--json"], cwd=tools, capture_output=True, text=True, timeout=1800,
+                       creationflags=NO_WINDOW)  # fmt: skip
     ok = p.returncode == 0 and (CREATURES / member["id"]).is_dir()
     state.event("info" if ok else "error", f"built the audience creature {member['id']}" if ok else
                 f"could not build {member['id']}: {(p.stderr or p.stdout).strip()[-200:]}")  # fmt: skip
@@ -1577,7 +1601,12 @@ def maybe_launch(
         rec["device"] = "colab_gpu"
         rec["plan"] = {k: plan[k] for k in ("creature", "skill", "notes", "hours")}
         how = f" ({'; '.join(plan['notes'])})" if plan["notes"] else ""
-        state.event("launched", f"started training '{item['title']}' on {why} ({colab_why}){how}", item.get("behaviour"), run_id)
+        state.event(
+            "launched",
+            f"started training '{item['title']}' on {why} ({colab_why}){how}",
+            item.get("behaviour"),
+            run_id,
+        )
         state.save()
         return None
     job = job_for(item, plan, charter)
@@ -1716,7 +1745,11 @@ def _cycle(charter: dict) -> int:
             why_not = f"launch failed: {e}"
             state.event("error", f"could not start training: {e}")
         if why_not is None:  # something started: show it this cycle
-            gcp_now = watch_training(cloud, state, charter, cloud.run_ids(), finished, behaviours) if (cloud is not None and not error) else []
+            gcp_now = (
+                watch_training(cloud, state, charter, cloud.run_ids(), finished, behaviours)
+                if (cloud is not None and not error)
+                else []
+            )
             training = gcp_now + watch_colab_training(state, charter, behaviours)
             work = work_items(state, charter, behaviours, training)
     over = budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]
@@ -1760,7 +1793,7 @@ def _cycle(charter: dict) -> int:
             "note": note,
             "schedule": f"every {cycle_minutes(charter)} min",
             "paused": paused,
-            "python": sys.executable,
+            "python": _console_python(),
             "last_cycle_at": iso(started_at),
             "next_cycle_at": iso(started_at + dt.timedelta(minutes=cycle_minutes(charter))),
             "lanes": plan["lanes"],
@@ -1817,7 +1850,7 @@ def sync_status_to_azure(status_path: Path) -> bool:
                 "--file", str(status_path),
                 "--overwrite", "--auth-mode", "login", "--only-show-errors",
             ],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW,
         )  # fmt: skip
         if p.returncode == 0:
             print(f"[azure] synced status.json to {account}/unite-runs/_factory/status.json", flush=True)
@@ -1863,8 +1896,10 @@ def show_next(args) -> int:
     if item:
         plan = recipe(item, state, charter)
         if needs_colab(item, charter):
-            command = "Colab GPU: unite_train.py " + " ".join(
-                COLAB.warp_flags_from_plan(plan["flags"], warp_iters=plan["warp_iters"], remote_seed=plan["seed"]))  # fmt: skip
+            warp_flags = COLAB.warp_flags_from_plan(
+                plan["flags"], warp_iters=plan["warp_iters"], remote_seed=plan["seed"]
+            )
+            command = "Colab GPU: unite_train.py " + " ".join(warp_flags)
         else:
             command = job_for(item, plan, charter)["command"]
         print(f"next: {item['title']} ({plan['hours']:g} h)\n  {command}")
@@ -1879,9 +1914,29 @@ def cycle_minutes(charter: dict) -> int:
         return 15
 
 
+def _console_python() -> str:
+    """Console python.exe beside sys.executable (for FactoryCheckRunner's redirected stdio when task runs pythonw)."""
+    py = Path(sys.executable)
+    if py.name.lower() == "pythonw.exe":
+        console = py.with_name("python.exe")
+        if console.is_file():
+            return str(console)
+    return str(py)
+
+
+def _windowless_python() -> str:
+    """Windowless pythonw.exe on Windows so Task Scheduler never pops up a console window every cycle."""
+    py = Path(sys.executable)
+    if os.name == "nt":
+        pyw = py.with_name("pythonw.exe")
+        if pyw.is_file():
+            return str(pyw)
+    return str(py)
+
+
 def register(args) -> int:
     minutes = cycle_minutes(load_charter())
-    py = sys.executable
+    py = _windowless_python()
     script = Path(__file__).resolve()
     ps = (
         f"$a = New-ScheduledTaskAction -Execute '{py}' -Argument '\"{script}\" cycle' -WorkingDirectory '{REPO}';"

@@ -55,6 +55,7 @@ ADC_LOGIN_CMD = (
 )
 
 MIN_CU_BALANCE = 10.0  # Keep a safety floor before launching a new unattended Colab GPU run.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _BALANCE_RE = re.compile(r"Current balance:\s*([0-9]+(?:\.[0-9]+)?)\s*compute units", re.IGNORECASE)
 _RATE_RE = re.compile(r"Usage rate:\s*([0-9]+(?:\.[0-9]+)?)\s*/\s*hr", re.IGNORECASE)
@@ -119,6 +120,7 @@ def _has_keyring_oauth_token() -> bool:
             capture_output=True,
             text=True,
             timeout=6,
+            creationflags=NO_WINDOW,
         )
         return res.returncode == 0 and res.stdout.strip().endswith("1")
     except (OSError, subprocess.SubprocessError):
@@ -198,6 +200,7 @@ def get_usage(timeout: float = 20.0, *, write_cache: bool = True) -> dict:
             capture_output=True,
             text=True,
             timeout=timeout,
+            creationflags=NO_WINDOW,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return {
@@ -256,7 +259,10 @@ def warp_flags_from_plan(
     """Convert a factory CPU `unite_train.py` flag list into MuJoCo Warp GPU flags for Colab."""
     out: list[str] = []
     skip_next = False
-    drop_with_arg = {"--workers", "--torch-threads", "--steps", "--num-envs", "--iters", "--backend", "--resume-from", "--skill-spec"}
+    drop_with_arg = {
+        "--workers", "--torch-threads", "--steps", "--num-envs",
+        "--iters", "--backend", "--resume-from", "--skill-spec",
+    }
     drop_bare = {"--cpu"}
     for tok in flags:
         if skip_next:
@@ -292,6 +298,7 @@ def _pid_alive(pid: int | None) -> bool:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                creationflags=NO_WINDOW,
             )
             return str(pid) in (res.stdout or "")
         except (OSError, subprocess.SubprocessError):
@@ -414,7 +421,14 @@ def _write_status(status_path: Path, data: dict) -> None:
     os.replace(tmp, status_path)
 
 
-def _write_summary(run_dir: Path, meta: dict, exit_code: int, started: dt.datetime, ended: dt.datetime, tail_lines: list[str]) -> None:
+def _write_summary(
+    run_dir: Path,
+    meta: dict,
+    exit_code: int,
+    started: dt.datetime,
+    ended: dt.datetime,
+    tail_lines: list[str],
+) -> None:
     secs = max(0, int((ended - started).total_seconds()))
     body = [
         f"job        : {meta.get('job_id', 'colab_gpu')}",
@@ -471,7 +485,12 @@ def supervise_run(meta_path: Path) -> int:
 
     if not cmd or not auth_mode:
         ended = now_utc()
-        status.update({"status": "finished", "exit_code": 2, "ended_at": iso(ended), "last_line": "Colab CLI not authenticated"})
+        status.update({
+            "status": "finished",
+            "exit_code": 2,
+            "ended_at": iso(ended),
+            "last_line": "Colab CLI not authenticated",
+        })
         _write_status(status_path, status)
         _write_summary(run_dir, meta, 2, started, ended, ["Colab CLI not authenticated"])
         return 2
@@ -490,7 +509,7 @@ def supervise_run(meta_path: Path) -> int:
             lf.write(clean + "\n")
 
     try:
-        # 1. Provision optimal Colab GPU (L4 -> A100 -> T4 fallback; fast fail per tier so 503 capacity moves on quickly).
+        # 1. Provision optimal Colab GPU (L4 -> A100 -> T4 fallback; fast fail so 503 capacity moves on quickly).
         gpus = meta.get("gpu_order") or ["L4", "A100", "T4"]
         prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
         for gpu in gpus:
@@ -504,6 +523,7 @@ def supervise_run(meta_path: Path) -> int:
                 text=True,
                 timeout=50,
                 env=prov_env,
+                creationflags=NO_WINDOW,
             )
             if prov.returncode == 0:
                 allocated_gpu = gpu
@@ -530,6 +550,7 @@ def supervise_run(meta_path: Path) -> int:
                 capture_output=True,
                 text=True,
                 timeout=180,
+                creationflags=NO_WINDOW,
             )
             if up.returncode == 0:
                 remote_seed = "/content/seed_latest.pt"
@@ -549,10 +570,11 @@ def supervise_run(meta_path: Path) -> int:
                         capture_output=True,
                         text=True,
                         timeout=60,
+                        creationflags=NO_WINDOW,
                     )
             remote_skill_spec = f"../skills/generated/{sp.name}"
 
-        # Trainer files that are not on GitHub yet. Training with the old ones would waste the run, so a failure ends it.
+        # Trainer files not on GitHub yet. Training with the old ones would waste the run, so a failure ends it.
         tool_files = [Path(f) for f in meta.get("tool_files") or []]
         for f in tool_files:
             up = subprocess.run(
@@ -561,6 +583,7 @@ def supervise_run(meta_path: Path) -> int:
                 capture_output=True,
                 text=True,
                 timeout=60,
+                creationflags=NO_WINDOW,
             )
             if up.returncode != 0:
                 raise RuntimeError(f"Could not upload {f.name}: {(up.stderr or up.stdout)[-160:]}")
@@ -579,7 +602,8 @@ def supervise_run(meta_path: Path) -> int:
         )
         meta["warp_flags"] = warp_flags
         runner_path = run_dir / "colab_runner.py"
-        runner_path.write_text(build_remote_runner_py(run_id, slug, warp_flags, [f.name for f in tool_files]), encoding="utf-8")
+        runner_src = build_remote_runner_py(run_id, slug, warp_flags, [f.name for f in tool_files])
+        runner_path.write_text(runner_src, encoding="utf-8")
 
         status["last_line"] = f"Running MuJoCo Warp training on {status['gpu']}..."
         _write_status(status_path, status)
@@ -593,6 +617,7 @@ def supervise_run(meta_path: Path) -> int:
             encoding="utf-8",
             errors="replace",
             bufsize=1,
+            creationflags=NO_WINDOW,
         )
         last_flush = time.monotonic()
         assert proc.stdout is not None
@@ -624,6 +649,7 @@ def supervise_run(meta_path: Path) -> int:
             capture_output=True,
             text=True,
             timeout=300,
+            creationflags=NO_WINDOW,
         )
         if dl.returncode == 0 and local_zip.is_file():
             with zipfile.ZipFile(local_zip, "r") as zf:
@@ -647,6 +673,7 @@ def supervise_run(meta_path: Path) -> int:
                     capture_output=True,
                     text=True,
                     timeout=60,
+                    creationflags=NO_WINDOW,
                 )
                 log_line(f"[colab] Stopped session '{session_name}' cleanly.")
             except (OSError, subprocess.SubprocessError) as exc:
@@ -716,7 +743,9 @@ def launch_detached_run(
         "cwd": str(REPO),
     }
     if os.name == "nt":
-        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW
+        popen_kwargs["creationflags"] = (
+            subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW
+        )
     else:
         popen_kwargs["start_new_session"] = True
 
@@ -769,13 +798,20 @@ def stop_run(run_id: str) -> dict:
                 capture_output=True,
                 text=True,
                 timeout=30,
+                creationflags=NO_WINDOW,
             )
         except (OSError, subprocess.SubprocessError):
             pass
     if pid and _pid_alive(pid):
         try:
             if os.name == "nt":
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(pid)],
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=10,
+                    creationflags=NO_WINDOW,
+                )
             else:
                 os.kill(pid, 15)
         except (OSError, subprocess.SubprocessError):
@@ -799,7 +835,9 @@ def run_benchmark_probe(creature: str, skill: str, seconds: int = 60, gpu_order:
 from pathlib import Path
 
 REPO = Path("/content/PoPunkouterSoftware")
-gpu = subprocess.run("nvidia-smi --query-gpu=name --format=csv,noheader", shell=True, capture_output=True, text=True).stdout.strip().splitlines()
+gpu = subprocess.run(
+    "nvidia-smi --query-gpu=name --format=csv,noheader", shell=True, capture_output=True, text=True
+).stdout.strip().splitlines()
 print("BENCH_GPU:" + (gpu[0].strip() if gpu else "Colab GPU"), flush=True)
 if not REPO.is_dir():
     subprocess.run("git clone --depth 1 {REPO_URL} /content/PoPunkouterSoftware", shell=True, check=True)
@@ -811,7 +849,8 @@ out = Path("/content/bench_out")
 shutil.rmtree(out, ignore_errors=True)
 t0 = time.monotonic()
 proc = subprocess.Popen(
-    "{UV_WARP_ARGS} python -u unite_train.py --creature {creature} --skill {skill} --app UNITE --backend warp --num-envs 4096 --steps 24 --iters 400 --curriculum staged --out /content/bench_out",
+    "{UV_WARP_ARGS} python -u unite_train.py --creature {creature} --skill {skill} --app UNITE "
+    "--backend warp --num-envs 4096 --steps 24 --iters 400 --curriculum staged --out /content/bench_out",
     shell=True, cwd=REPO / "unite" / "tools", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
 )
 iters, steps, t_first = 0, 0, None
@@ -848,14 +887,22 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
             r = subprocess.run(
                 [*base, "new", "-s", session_name, "--gpu", gpu],
                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=50, env=prov_env,
+                creationflags=NO_WINDOW,
             )
             if r.returncode == 0:
                 allocated = gpu
                 break
         if not allocated:
-            return {"status": "failed", "hardware": "Google Colab GPU", "note": "Could not allocate a Colab L4, A100, or T4 runtime."}
+            return {
+                "status": "failed",
+                "hardware": "Google Colab GPU",
+                "note": "Could not allocate a Colab L4, A100, or T4 runtime.",
+            }
         if allocated == "T4":
-            probe_script = probe_script.replace("--num-envs 4096", "--num-envs 2048").replace("iters * 4096 * 24", "iters * 2048 * 24")
+            probe_script = (
+                probe_script.replace("--num-envs 4096", "--num-envs 2048")
+                .replace("iters * 4096 * 24", "iters * 2048 * 24")
+            )
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
             tf.write(probe_script)
             tmp_script = Path(tf.name)
@@ -866,6 +913,7 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
                 capture_output=True,
                 text=True,
                 timeout=seconds + 420,
+                creationflags=NO_WINDOW,
             )
         finally:
             tmp_script.unlink(missing_ok=True)
@@ -880,7 +928,7 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
                 if len(parts) == 3:
                     iters, steps, elapsed = int(parts[0]), int(parts[1]), float(parts[2])
         if steps <= 0:
-            tail = " | ".join(l.strip() for l in out_text.splitlines() if l.strip())[-240:]
+            tail = " | ".join(line.strip() for line in out_text.splitlines() if line.strip())[-240:]
             return {"status": "failed", "hardware": hw, "note": f"Colab Warp probe completed 0 steps. {tail}"}
         return {
             "status": "ok",
@@ -895,7 +943,10 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
     finally:
         if allocated:
             try:
-                subprocess.run([*base, "stop", "-s", session_name], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+                subprocess.run(
+                    [*base, "stop", "-s", session_name],
+                    stdin=subprocess.DEVNULL, capture_output=True, timeout=60, creationflags=NO_WINDOW,
+                )
             except (OSError, subprocess.SubprocessError):
                 pass
         get_usage(timeout=15.0)
@@ -926,7 +977,10 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(data))
         else:
             if data.get("authenticated"):
-                print(f"Balance: {data['balance_cu']:.2f} CU | Rate: {data['rate_cu_per_hr']:.2f}/hr | Active: {data['active_assignments']}")
+                print(
+                    f"Balance: {data['balance_cu']:.2f} CU | Rate: {data['rate_cu_per_hr']:.2f}/hr "
+                    f"| Active: {data['active_assignments']}"
+                )
             else:
                 print(data.get("error") or "Not authenticated")
         return 0 if data.get("authenticated") else 1

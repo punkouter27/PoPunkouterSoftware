@@ -95,6 +95,7 @@ def call(argv, check=True, capture=True, input_text=None):
         encoding="utf-8",
         errors="replace",
         input=input_text,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if capture else 0,
     )
     if check and proc.returncode != 0:
         detail = ((proc.stderr or "") + (proc.stdout or "")).strip() if capture else ""
