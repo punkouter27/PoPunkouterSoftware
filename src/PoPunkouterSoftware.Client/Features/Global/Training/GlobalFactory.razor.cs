@@ -510,17 +510,18 @@ public partial class GlobalFactory
         return (merged, liveById);
     }
 
-    private Dictionary<string, int> BuildCompletionByRowId(IReadOnlyList<FactoryQueueDto> rows)
+    private (Dictionary<string, int> PercentById, Dictionary<string, string> BestScoreById) BuildEvalProgressByRowId(IReadOnlyList<FactoryQueueDto> rows)
     {
-        var map = new Dictionary<string, int>(StringComparer.Ordinal);
+        var pctMap = new Dictionary<string, int>(StringComparer.Ordinal);
+        var scoreMap = new Dictionary<string, string>(StringComparer.Ordinal);
         if (_inventory is null || rows.Count == 0)
-            return map;
+            return (pctMap, scoreMap);
 
         var behaviours = _inventory.Items
             .Where(i => i.Category == UniteInventoryCategories.Behaviour && i.Corners.Count > 0)
             .ToList();
         if (behaviours.Count == 0)
-            return map;
+            return (pctMap, scoreMap);
 
         foreach (var q in rows)
         {
@@ -532,10 +533,14 @@ public partial class GlobalFactory
                 || (!string.IsNullOrWhiteSpace(q.Creature) && !string.IsNullOrWhiteSpace(q.Skill)
                     && string.Equals(b.ModelId, q.Creature, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(b.Skill, q.Skill, StringComparison.OrdinalIgnoreCase)));
-            if (match is not null && UniteHomeTree.CompletionPercent(match) is { } pct)
-                map[qid] = pct;
+            if (match is null)
+                continue;
+            var passed = match.Corners.Count(kv => kv.Value);
+            scoreMap[qid] = $"{passed}/{match.Corners.Count}";
+            if (UniteHomeTree.CompletionPercent(match) is { } pct)
+                pctMap[qid] = pct;
         }
-        return map;
+        return (pctMap, scoreMap);
     }
 
     /// <summary>A drag or an arrow: the grid's rows in their new order, saved at once (owner, 2026-12-16: no Save button).</summary>

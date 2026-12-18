@@ -22,6 +22,13 @@
     font-weight: 600;
 }
 
+.compute-bar__caption {
+    margin: 0;
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    line-height: 1.4;
+}
+
 .compute-bar__bench {
     margin-left: auto;
     font-size: var(--po-text-xs);
@@ -56,8 +63,18 @@
     background: var(--po-success-soft);
 }
 
+.compute-bar__chip.is-busy {
+    border-color: var(--po-accent);
+    background: var(--po-accent-soft);
+}
+
+.compute-bar__chip.is-off {
+    opacity: 0.72;
+}
+
 .compute-bar__chip.is-unavailable {
     border-style: dashed;
+    opacity: 0.62;
 }
 
 .compute-bar__name {

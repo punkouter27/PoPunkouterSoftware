@@ -1558,9 +1558,14 @@ def maybe_launch(
     allowed_devices = [d for d in charter.get("devices", ["colab_gpu", "gpu", "cpu"]) if d in DEVICE_SPEED_ORDER]
     if not charter.get("launching") or not allowed_devices:
         return "launching is off in the charter"
-    if owner_controls()["paused"]:
+    controls = owner_controls()
+    if controls["paused"]:
         return "paused on the website"
-    if budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]:
+    device_switches = controls.get("devices")
+    effective_devices = allowed_devices if device_switches is None else device_switches
+    has_free_backend = any(d in ("colab_gpu", "laptop_gpu", "laptop_cpu") for d in effective_devices)
+    over_cap = budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]
+    if over_cap and not has_free_backend:
         return "the budget cap is reached"
     # Wait 15 min only after a manual run (gives a manual queue script room); factory runs chain immediately.
     launched = set(state.data.get("launched", []))
@@ -1574,9 +1579,7 @@ def maybe_launch(
     queued = [it for it in work if it["status"] == "queued"]
     if not queued:
         return "nothing is queued"
-    controls = owner_controls()
-    device_switches = controls.get("devices")
-    if "colab_gpu" not in (allowed_devices if device_switches is None else device_switches):
+    if "colab_gpu" not in effective_devices:
         colab_ok, colab_why = False, "Colab GPU is switched off"
     elif colab_busy:
         colab_ok, colab_why = False, "Colab GPU lane already busy"
@@ -1614,19 +1617,37 @@ def maybe_launch(
         colab_why = f"skill '{item.get('skill')}' requires CPU backend"
     gcp_busy = gcp_busy or needs_colab(item, charter)
     cpu_busy = True if gcp_busy else (cloud.cpu_vm_busy() if cloud is not None else True)
+    can_laptop = site_up and bool(item.get("behaviour"))
+    laptop_gpu_ok = can_laptop and has_local_nvidia_gpu()
+    # Local laptop CPU only triggers as a fallback when no cloud job is currently running.
+    laptop_cpu_ok = can_laptop and not colab_busy and not gcp_busy
     device, why = pick_fastest_device(
         charter,
         budget,
         plan["hours"],
-        laptop_gpu_ready=False,  # Local NVIDIA GPU launches use local trainer directly
+        laptop_gpu_ready=laptop_gpu_ok,
         colab_ready=colab_ok,    # Headless Google Colab Pro+/Ultra GPU via google-colab-cli
         gcp_gpu_ready=(not gcp_busy and cloud is not None and gcp_gpu_enabled),
         gcp_cpu_ready=(not gcp_busy and cloud is not None and cpu_busy is False),
-        laptop_cpu_ready=False,
+        laptop_cpu_ready=laptop_cpu_ok,
         allowed_override=device_switches,
     )
     if device is None:
         return why
+    if device in ("laptop_gpu", "laptop_cpu"):
+        beh_id = item.get("behaviour")
+        ans = site_runs.post(f"/api/global/behaviours/{beh_id}/train", {"target": "laptop"}, timeout=30.0)
+        if not ans:
+            return f"could not start local training on {why} (site unavailable or laptop busy)"
+        run_id = ans.get("runId") or f"factory_local_{beh_id}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        state.data["launched"].append(run_id)
+        rec = state.data["runs"].setdefault(run_id, {})
+        rec["device"] = device
+        rec["plan"] = {k: plan[k] for k in ("creature", "skill", "notes", "hours")}
+        how = f" ({'; '.join(plan['notes'])})" if plan["notes"] else ""
+        state.event("launched", f"started training '{item['title']}' on {why}{how}", beh_id, run_id)
+        state.save()
+        return None
     if device == "colab_gpu":
         slug = re.sub(r"[^a-z0-9_]", "_", f"{plan['creature']}_{plan['skill']}")[:48]
         run_id = f"factory_colab_{slug}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"

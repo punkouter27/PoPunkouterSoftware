@@ -42,7 +42,11 @@
                             <span class="app-note" aria-hidden="true">·</span>
                         }
                         <span class="training-queue__title" title="@(live?.Tooltip ?? q.Reason)">@itemTitle</span>
-                        @if (q.Attempts is > 0 and var tries && q.Status != "training" && live is null)
+                        @if ((q.Status == "training" || live is not null) && BestScoreOf(q) is { Length: > 0 } bestScore)
+                        {
+                            <span class="app-note training-queue__tries" title="Best prior evaluation score">Best @bestScore</span>
+                        }
+                        else if (q.Attempts is > 0 and var tries && q.Status != "training" && live is null)
                         {
                             <span class="app-note training-queue__tries">try @(tries + 1) of @(q.MaxAttempts ?? 3)</span>
                         }
@@ -64,7 +68,7 @@
                         </div>
                     }
                     <span class="is-phone-only training-queue__phone">
-                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, CompletionOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
                     </span>
                 </div>
             </Template>
@@ -72,7 +76,7 @@
         <RadzenDataGridColumn Title="Status" Width="175px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">
                 <div class="training-queue__status-cell">
-                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, CompletionOf(q))" />
+                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q))" />
                     <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)</span>
                 </div>
             </Template>
@@ -133,6 +137,9 @@
     /// <summary>Behavior completion percentages (0–100 from evaluated test conditions) keyed by queue row id.</summary>
     [Parameter] public IReadOnlyDictionary<string, int> CompletionById { get; set; } = new Dictionary<string, int>();
 
+    /// <summary>Best prior evaluation score (e.g. "8/10") keyed by queue row id, shown on actively training rows.</summary>
+    [Parameter] public IReadOnlyDictionary<string, string> BestScoreById { get; set; } = new Dictionary<string, string>();
+
     /// <summary>Optional highlighted behavior id (from ?behaviour=...).</summary>
     [Parameter] public string? HighlightBehaviour { get; set; }
 
@@ -192,6 +199,18 @@
 
     private int? CompletionOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && CompletionById.TryGetValue(id, out var pct) ? pct : null;
+
+    private string? BestScoreOf(FactoryQueueDto q) =>
+        q.Id is { Length: > 0 } id && BestScoreById.TryGetValue(id, out var score) ? score : null;
+
+    /// <summary>Percentage inside the Status chip: live run progress while training, else prior evaluation %.</summary>
+    private int? StatusPercentOf(FactoryQueueDto q)
+    {
+        var live = LiveOf(q);
+        if (q.Status == "training" || live is not null)
+            return live?.Percent is { } runPct ? (int)Math.Round(runPct) : null;
+        return CompletionOf(q);
+    }
 
     /// <summary>The row that starts next: the first one waiting with nothing in its way.</summary>
     private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q => q.Status is null or "" or "queued" && q.WaitingFor is null);

@@ -537,6 +537,21 @@ class LaunchChoice(unittest.TestCase):
         colab.assert_not_called()
         gcp.assert_not_called()
 
+        # When cloud credits/budget are exhausted and laptop_cpu is enabled, maybe_launch falls back to local laptop.
+        over_budget = {"day_usd": 20, "day_cap_usd": 20, "month_usd": 30, "month_cap_usd": 30}
+        fb_controls = {"paused": False, "devices": ["colab_gpu", "cpu", "laptop_cpu"]}
+        with (
+            mock.patch.object(F, "owner_controls", return_value=fb_controls),
+            mock.patch.object(F, "Q") as q,
+            mock.patch.object(F.COLAB, "is_colab_ready", return_value=(False, "out of CU", None)),
+            mock.patch.object(F, "has_local_nvidia_gpu", return_value=False),
+            mock.patch.object(F.site_runs, "post", return_value={"runId": "local_fallback_1"}) as post,
+        ):
+            q.load_jobs.return_value = {"defaults": {}, "jobs": []}
+            why_fb = F.maybe_launch(self.cloud, self.state, self.charter, self.work[1:], {}, over_budget, site_up=True)
+        self.assertIsNone(why_fb)
+        post.assert_called_once_with("/api/global/behaviours/walk_slow/train", {"target": "laptop"}, timeout=30.0)
+
 
 class ColabCliBridgeTests(unittest.TestCase):
     def test_uploaded_trainer_files_replace_the_cloned_ones_before_training(self):

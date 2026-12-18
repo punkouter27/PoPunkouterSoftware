@@ -27,26 +27,50 @@
                     <a class="compute-bar__bench" href="/global/benchmarks">Compare speed in Benchmarks →</a>
                 }
             </div>
+            <p class="compute-bar__caption">Checked backends can run factory jobs; fastest available is picked first (local laptop acts as fallback if cloud credits run out).</p>
             <div class="compute-bar__list">
                 @foreach (var backend in list)
                 {
                     var b = backend;
-                    <div class="compute-bar__chip @(b.Selected ? "is-selected" : null) @(!b.Available ? "is-unavailable" : null)" title="@b.Reason">
-                        <RadzenCheckBox TValue="bool" Value="@b.Enabled" Disabled="@Disabled"
+                    var busy = b.Available ? RunningOn(b.Id) : null;
+                    var chipClass = !b.Available
+                        ? "is-unavailable"
+                        : busy is not null
+                            ? "is-busy"
+                            : !b.Enabled
+                                ? "is-off"
+                                : b.Selected
+                                    ? "is-selected"
+                                    : null;
+                    var tip = busy is not null
+                        ? $"Training {DescribeRun(busy)} · {b.Reason}"
+                        : b.Available && !b.Enabled
+                            ? $"Turned off · {b.Reason}"
+                            : b.Reason;
+                    <div class="compute-bar__chip @chipClass" title="@tip">
+                        <RadzenCheckBox TValue="bool" Value="@(b.Available && b.Enabled)" Disabled="@(Disabled || !b.Available)"
                                         Change="@((bool enabled) => OnToggleBackend.InvokeAsync((b.Id, enabled)))"
-                                        AriaLabel="@($"Enable {b.Label} for the training factory")" />
+                                        AriaLabel="@(b.Available ? $"Enable {b.Label} for the training factory" : $"{b.Label} is unavailable on this host")" />
                         <span class="compute-bar__name">@b.ShortLabel</span>
-                        @if (b.Selected)
+                        @if (!b.Available)
+                        {
+                            <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                        }
+                        else if (busy is not null)
+                        {
+                            <SeverityBadge Tone="StatusTone.Info" Text="Training" />
+                        }
+                        else if (!b.Enabled)
+                        {
+                            <SeverityBadge Tone="StatusTone.Muted" Text="Off" />
+                        }
+                        else if (b.Selected)
                         {
                             <SeverityBadge Tone="StatusTone.Good" Text="Fastest" />
                         }
-                        else if (b.Available)
-                        {
-                            <SeverityBadge Tone="StatusTone.Info" Text="Ready" />
-                        }
                         else
                         {
-                            <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                            <SeverityBadge Tone="StatusTone.Info" Text="Ready" />
                         }
                     </div>
                 }
@@ -72,6 +96,7 @@ else
 
     [Parameter] public IReadOnlyList<ComputeBackendStatusDto>? Backends { get; set; }
     [Parameter] public ColabUsageDto? ColabUsage { get; set; }
+    [Parameter] public IReadOnlyList<FactoryTrainingDto>? ActiveTraining { get; set; }
     [Parameter] public string Title { get; set; } = "Compute (fastest available)";
     [Parameter] public string ActivePrefix { get; set; } = "Active";
     [Parameter] public string AriaLabel { get; set; } = "Compute backends";
@@ -79,6 +104,17 @@ else
     [Parameter] public bool ShowBenchmarksLink { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<(string Id, bool Enabled)> OnToggleBackend { get; set; }
+
+    private FactoryTrainingDto? RunningOn(string backendId) =>
+        ActiveTraining?.FirstOrDefault(t => string.Equals(t.Device, backendId, StringComparison.OrdinalIgnoreCase));
+
+    private static string DescribeRun(FactoryTrainingDto run)
+    {
+        var skill = !string.IsNullOrWhiteSpace(run.Skill) ? run.Skill.Replace('_', ' ') : "behavior";
+        return !string.IsNullOrWhiteSpace(run.Creature)
+            ? $"{skill} on {UniteStepper.ModelName(run.Creature)}"
+            : skill;
+    }
 
     private RenderFragment RenderColabStatus() => __builder =>
     {
