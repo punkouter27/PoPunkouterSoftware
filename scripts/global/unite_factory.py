@@ -627,6 +627,14 @@ def watch_colab_training(
     return training
 
 
+def is_colab_alloc_failure(st: dict) -> bool:
+    """True when a Colab run never got a GPU runtime (capacity/session refusal), so it should not burn a retry."""
+    if st.get("gpu"):
+        return False
+    msg = (st.get("last_line") or "").lower()
+    return any(tok in msg for tok in ("could not allocate a colab", "allocation refused", "precondition failed"))
+
+
 def judge_finished_colab(
     state: State, charter: dict, behaviours: dict, baseline: dt.datetime, runs_root: Path = CLOUD_RUNS
 ) -> None:
@@ -670,14 +678,27 @@ def judge_finished_colab(
         tries = attempts_of(state, creature, skill)
         exit_code = st.get("exit_code")
         if exit_code not in (None, 0, "0") or not pol:
-            verdict = verdict_of(None, None, False, False, tries, max_attempts)
-            rec["result"] = {
-                "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
-                "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
-                "rehearsal": {}, "verdict": verdict,
-                "summary": f"Colab GPU run failed (exit {exit_code})",
-            }
-            state.event("rejected", f"{skill}: Colab GPU training run failed (exit {exit_code})", beh, run_id, False)
+            alloc_fail = is_colab_alloc_failure(st)
+            if alloc_fail:
+                rec["result"] = {
+                    "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
+                    "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
+                    "rehearsal": {}, "verdict": "retry", "infra_fail": True,
+                    "summary": "Colab GPU unavailable (allocation refused; retry not counted)",
+                }
+                state.event("skipped", f"{skill}: Colab GPU allocation refused (does not count against retry cap)",
+                            beh, run_id, False)
+            else:
+                verdict = verdict_of(None, None, False, False, tries, max_attempts)
+                rec["result"] = {
+                    "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
+                    "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
+                    "rehearsal": {}, "verdict": verdict,
+                    "summary": f"Colab GPU run failed (exit {exit_code})",
+                }
+                state.event(
+                    "rejected", f"{skill}: Colab GPU training run failed (exit {exit_code})", beh, run_id, False
+                )
             state.data["pending_adopt"] = True
             continue
         state.event(
@@ -910,8 +931,10 @@ def fetch_skill_files(behaviour_id: str | None) -> str | None:
 def attempts_of(state: State, creature: str, skill: str) -> int:
     n = 0
     for run_id in state.data["launched"]:
-        t = trainer_args((state.data["runs"].get(run_id, {}).get("env") or {}).get("COMMAND", "")) or \
-            state.data["runs"].get(run_id, {}).get("plan", {})  # fmt: skip
+        rec = state.data["runs"].get(run_id, {})
+        if (rec.get("result") or {}).get("infra_fail"):
+            continue
+        t = trainer_args((rec.get("env") or {}).get("COMMAND", "")) or rec.get("plan", {})
         if t.get("creature") == creature and t.get("skill") == skill:
             n += 1
     offset = int((state.data.get("attempt_resets") or {}).get(behaviour_key(creature, skill), 0))

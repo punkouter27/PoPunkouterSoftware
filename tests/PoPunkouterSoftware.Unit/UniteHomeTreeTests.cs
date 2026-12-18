@@ -358,5 +358,22 @@ public sealed class UniteHomeTreeTests
         };
         UniteHomeTree.CanStartOrRestart(runningBehaviour).Should().BeFalse();
         UniteHomeTree.IsReadyToComplete(runningBehaviour).Should().BeFalse();
+
+        // Queued behaviors show their Software Factory queue rank ("Queued #1 · 80%", blue) and hide Restart once already #1.
+        var factoryStatus = new FactoryStatusDto
+        {
+            Queue =
+            [
+                new FactoryQueueDto { Id = "behaviour:audience_spider8_stand", Behaviour = "audience_spider8_stand", Status = "queued" },
+                new FactoryQueueDto { Id = "behaviour:audience_worm3_crawl_patrol", Behaviour = "audience_worm3_crawl_patrol", Status = "queued" },
+            ],
+        };
+        var spiderPos = UniteHomeTree.QueuePosition(eightOfTen, factoryStatus);
+        spiderPos.Should().Be(1);
+        UniteHomeTree.StatusBadgeText(eightOfTen, spiderPos).Should().Be("Queued #1 · 80%");
+        UniteHomeTree.StatusBadgeTone(eightOfTen, spiderPos).Should().Be("info");
+        UniteHomeTree.CanStartOrRestart(eightOfTen, spiderPos).Should().BeFalse("already #1 in queue");
+        UniteHomeTree.CanStartOrRestart(failedBehaviour, queuePosition: 2).Should().BeTrue("queued behind #1 can be bumped to #1");
+        UniteHomeTree.QueuePosition(runningBehaviour, factoryStatus).Should().BeNull();
     }
 }

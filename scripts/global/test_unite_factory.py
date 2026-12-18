@@ -609,6 +609,29 @@ class ColabCliBridgeTests(unittest.TestCase):
             bud = F.spend(st, charter, [], now=F.parse_iso("2026-12-16T15:15:00Z"))
             self.assertEqual(bud["day_usd"], 0.0, "Colab GPU runs never bill GCP dollars")
 
+    def test_colab_allocation_refusal_does_not_burn_retry_attempt(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            st = F.State(root / "state")
+            charter = F.load_charter()
+            runs_root = root / "cloud_runs"
+            rid = "factory_colab_audience_spider8_stand_20261218_104008"
+            (runs_root / rid).mkdir(parents=True)
+            (runs_root / rid / "colab_status.json").write_text(json.dumps({
+                "run_id": rid, "slug": "audience_spider8_stand", "creature": "audience_spider8",
+                "skill": "stand", "behaviour": "audience_spider8_stand", "device": "colab_gpu",
+                "status": "finished", "exit_code": 1, "gpu": None,
+                "started_at": "2026-12-18T15:40:08Z", "ended_at": "2026-12-18T15:40:20Z",
+                "last_line": "Error: Could not allocate a Colab L4, A100, or T4 GPU runtime.",
+            }), encoding="utf-8")
+            st.data["launched"].append(rid)
+            st.data["runs"][rid] = {"device": "colab_gpu", "plan": {"creature": "audience_spider8", "skill": "stand"}}
+            F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-18T00:00:00Z"), runs_root=runs_root)
+            rec = st.data["runs"][rid]["result"]
+            self.assertTrue(rec.get("infra_fail"))
+            self.assertEqual(rec["verdict"], "retry")
+            self.assertEqual(F.attempts_of(st, "audience_spider8", "stand"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -267,8 +267,9 @@
                                                 </RadzenDataGridColumn>
                                                 <RadzenDataGridColumn Property="Status" Title="Status" Width="11.5rem">
                                                     <Template Context="item">
+                                                        @{ var queuePos = UniteHomeTree.QueuePosition(item, _factory); }
                                                         <div class="unite-status-cell">
-                                                            <SeverityBadge Tone="@ParseTone(UniteHomeTree.StatusBadgeTone(item))" Text="@UniteHomeTree.StatusBadgeText(item)" />
+                                                            <SeverityBadge Tone="@ParseTone(UniteHomeTree.StatusBadgeTone(item, queuePos))" Text="@UniteHomeTree.StatusBadgeText(item, queuePos)" />
                                                             @if (UniteHomeTree.StatusTargetText(item) is { Length: > 0 } targetLabel)
                                                             {
                                                                 <span class="unite-status-target">@targetLabel</span>
@@ -278,6 +279,7 @@
                                                 </RadzenDataGridColumn>
                                                 <RadzenDataGridColumn Title="Action" Sortable="false" Width="9.5rem">
                                                     <Template Context="item">
+                                                        @{ var queuePos = UniteHomeTree.QueuePosition(item, _factory); }
                                                         @if (CanWatchIn3D(item))
                                                         {
                                                             <span @onclick:stopPropagation="true">
@@ -297,13 +299,13 @@
                                                                               aria-label="@($"Mark complete: {item.Name}")" />
                                                             </span>
                                                         }
-                                                        else if (UniteHomeTree.CanStartOrRestart(item) && CanQueueTraining)
+                                                        else if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
                                                         {
                                                             var label = UniteHomeTree.StartButtonLabel(item);
                                                             var busy = IsBehaviourActionBusy(item);
                                                             <span @onclick:stopPropagation="true">
                                                                 <RadzenButton Text="@(busy ? "Queueing…" : label)"
-                                                                              Icon="@(label == "Start" ? "play_arrow" : "replay")"
+                                                                              Icon="@(label == "Start" ? "play_arrow" : "restart_alt")"
                                                                               ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
                                                                               Size="ButtonSize.ExtraSmall"
                                                                               Disabled="@(_busyBehaviourId is not null)"

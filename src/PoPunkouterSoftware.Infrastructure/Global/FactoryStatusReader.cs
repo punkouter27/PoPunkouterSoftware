@@ -62,6 +62,8 @@ public static class FactoryStatusReader
                         continue;
                     if (runs[runId] is not JsonObject rec)
                         continue;
+                    if (rec["result"] is JsonObject res && res["infra_fail"] is JsonValue inf && inf.TryGetValue<bool>(out var isInfra) && isInfra)
+                        continue;
                     var (rc, rs) = ExtractCreatureAndSkill(rec);
                     if (string.Equals(rc, creature, StringComparison.OrdinalIgnoreCase)
                         && string.Equals(rs, skill, StringComparison.OrdinalIgnoreCase))

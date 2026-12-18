@@ -61,12 +61,58 @@ public static partial class UniteHomeTree
         && !string.IsNullOrWhiteSpace(item.PolicySha256)
         && !string.IsNullOrWhiteSpace(item.BehaviourId);
 
-    /// <summary>True when a behavior is incomplete, not actively running, and not already 100% ready to complete.</summary>
-    public static bool CanStartOrRestart(UniteInventoryItemDto item) =>
+    /// <summary>
+    /// 1-based position in the Software Factory's waiting queue (1 = next to start), or null when not queued.
+    /// Falls back to <c>priorities.json</c> immediately after a Restart click before the next cycle rewrites <c>status.json</c>.
+    /// </summary>
+    public static int? QueuePosition(UniteInventoryItemDto item, FactoryStatusDto? factory)
+    {
+        if (factory is null
+            || item.Category != UniteInventoryCategories.Behaviour
+            || IsCompleteBehaviour(item)
+            || UniteStages.IsTraining(item)
+            || IsReadyToComplete(item))
+        {
+            return null;
+        }
+
+        var behId = item.BehaviourId;
+        var expectedId = !string.IsNullOrWhiteSpace(behId) ? $"behaviour:{behId}" : null;
+
+        bool MatchesQueue(FactoryQueueDto q) =>
+            (!string.IsNullOrWhiteSpace(behId) && string.Equals(q.Behaviour, behId, StringComparison.OrdinalIgnoreCase))
+            || (expectedId is not null && string.Equals(q.Id, expectedId, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(item.ModelId) && !string.IsNullOrWhiteSpace(item.Skill)
+                && string.Equals(q.Creature, item.ModelId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(q.Skill, item.Skill, StringComparison.OrdinalIgnoreCase));
+
+        var rank = 0;
+        foreach (var q in factory.Queue)
+        {
+            if (q.Status is not (null or "" or "queued"))
+                continue;
+            rank++;
+            if (MatchesQueue(q))
+                return rank;
+        }
+
+        if (expectedId is not null && factory.Priorities?.Order is { Count: > 0 } order)
+        {
+            var idx = order.FindIndex(id => string.Equals(id, expectedId, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0)
+                return idx + 1;
+        }
+
+        return null;
+    }
+
+    /// <summary>True when a behavior is incomplete, not actively running, not 100% ready, and not already #1 in the queue.</summary>
+    public static bool CanStartOrRestart(UniteInventoryItemDto item, int? queuePosition = null) =>
         item.Category == UniteInventoryCategories.Behaviour
         && !IsCompleteBehaviour(item)
         && !UniteStages.IsTraining(item)
         && !IsReadyToComplete(item)
+        && queuePosition != 1
         && !string.Equals(item.Status, "Retired", StringComparison.OrdinalIgnoreCase)
         && !string.IsNullOrWhiteSpace(item.BehaviourId);
 
@@ -78,13 +124,20 @@ public static partial class UniteHomeTree
             : "Restart";
 
     /// <summary>
-    /// Status chip label for UNITE Home child rows: shows "Ready · 100%" when all test corners pass (no point stopping),
-    /// "Stopped · {pct}%" when an unfinished behavior is idle between runs, and keeps "Training now" for running jobs.
+    /// Status chip label for UNITE Home child rows: shows "Ready · 100%" when all test corners pass,
+    /// "Queued #N · {pct}%" when waiting in the Software Factory queue, "Stopped · {pct}%" when idle between runs,
+    /// and keeps "Training now" for actively running jobs.
     /// </summary>
-    public static string StatusBadgeText(UniteInventoryItemDto item)
+    public static string StatusBadgeText(UniteInventoryItemDto item, int? queuePosition = null)
     {
         if (IsReadyToComplete(item))
             return "Ready · 100%";
+
+        if (queuePosition is > 0 and var pos)
+        {
+            var pct = CompletionPercent(item);
+            return string.Create(CultureInfo.InvariantCulture, $"Queued #{pos} · {pct}%");
+        }
 
         if (string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase))
         {
@@ -95,9 +148,9 @@ public static partial class UniteHomeTree
         return item.Status;
     }
 
-    /// <summary>Severity tone slug for UNITE Home child rows (upgrades 100% ready rows to green).</summary>
-    public static string StatusBadgeTone(UniteInventoryItemDto item) =>
-        IsReadyToComplete(item) ? "good" : item.Tone;
+    /// <summary>Severity tone slug for UNITE Home child rows (green for 100% ready, blue for queued).</summary>
+    public static string StatusBadgeTone(UniteInventoryItemDto item, int? queuePosition = null) =>
+        IsReadyToComplete(item) ? "good" : queuePosition is > 0 ? "info" : item.Tone;
 
     /// <summary>Completion percentage (0–100) for an in-progress behavior: evaluated corner pass rate, else live run progress, else 0.</summary>
     public static int CompletionPercent(UniteInventoryItemDto item)
