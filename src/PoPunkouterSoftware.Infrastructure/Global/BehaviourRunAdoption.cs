@@ -275,6 +275,88 @@ public static class BehaviourRunAdoption
             .FirstOrDefault();
     }
 
+    /// <summary>Parsed metadata and live/final status of a headless Google Colab GPU run (<c>colab_meta.json</c> + <c>colab_status.json</c>).</summary>
+    public sealed record ColabRunInfo(
+        RunIdentity Identity,
+        string? Subfolder,
+        DateTimeOffset? Started,
+        int? Planned,
+        string State,
+        string? Note,
+        DateTimeOffset? Ended);
+
+    /// <summary>
+    /// Reads a headless Google Colab GPU run from <c>unite/cloud_runs/&lt;run&gt;/colab_meta.json</c> and
+    /// <c>colab_status.json</c> (no I/O). Null when neither JSON names a valid creature and skill.
+    /// </summary>
+    public static ColabRunInfo? ReadColabRun(string? metaJson, string? statusJson, bool hasCard = false)
+    {
+        static JsonNode? Parse(string? json)
+        {
+            try
+            {
+                return string.IsNullOrWhiteSpace(json) ? null : JsonNode.Parse(json);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return null;
+            }
+        }
+
+        static int? Int(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
+        static DateTimeOffset? Stamp(JsonNode? n) =>
+            DateTimeOffset.TryParse(Text(n), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out var dt) ? dt : null;
+
+        var meta = Parse(metaJson);
+        var status = Parse(statusJson);
+        if (meta is null && status is null)
+            return null;
+
+        var creature = Text(meta?["creature"]) ?? Text(status?["creature"]);
+        var skill = Text(meta?["skill"]) ?? Text(status?["skill"]);
+        if (creature is null || skill is null || !BehaviourIds.IsValid(creature) || !BehaviourIds.IsValid(skill))
+            return null;
+
+        var slug = Text(meta?["slug"]) ?? Text(status?["slug"]);
+        var subfolder = slug is not null && IsRunId(slug) ? slug : null;
+        var started = Stamp(status?["started_at"]);
+        var ended = Stamp(status?["ended_at"]);
+        var planned = Int(meta?["warp_iters"]) ?? Int(status?["iters"]);
+        var rawStatus = Text(status?["status"]);
+        var exitCode = Int(status?["exit_code"]);
+        var gpu = Text(status?["gpu"]);
+        var lastLine = Text(status?["last_line"]);
+
+        string state;
+        string note;
+        if (hasCard)
+        {
+            state = SessionStates.Finished;
+            note = gpu is not null
+                ? $"Finished on Google Colab GPU ({gpu}): brain, card, and 10-corner results are on this PC."
+                : "Finished on Google Colab GPU: brain, card, and 10-corner results are on this PC.";
+        }
+        else if (string.Equals(rawStatus, "running", StringComparison.OrdinalIgnoreCase))
+        {
+            state = SessionStates.Running;
+            note = lastLine ?? (gpu is not null ? $"Training on Google Colab GPU ({gpu})." : "Training on Google Colab GPU.");
+        }
+        else if (string.Equals(rawStatus, "finished", StringComparison.OrdinalIgnoreCase) && exitCode == 0)
+        {
+            state = SessionStates.Finished;
+            note = lastLine ?? "Finished on Google Colab GPU.";
+        }
+        else
+        {
+            state = SessionStates.Failed;
+            note = lastLine ?? "Google Colab GPU run ended without producing a brain.";
+        }
+
+        return new ColabRunInfo(new RunIdentity(creature, skill), subfolder, started, planned, state, note,
+            state == SessionStates.Running ? null : ended);
+    }
+
     private static string? Text(JsonNode? node) =>
         node is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;
 }

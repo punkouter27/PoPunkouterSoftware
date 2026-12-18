@@ -97,6 +97,9 @@ public sealed partial class GcpTrainingService
                 new DateTimeOffset(File.GetLastWriteTimeUtc(card), TimeSpan.Zero));
         }
 
+        if (ProbeLocalColab(runId) is { } colab)
+            return colab;
+
         if (Mode == "unconfigured")
             return null;
 
@@ -273,6 +276,26 @@ public sealed partial class GcpTrainingService
 
     /// <summary>The repo on this PC (Development only), for runs pulled by gcp_queue.py.</summary>
     public string? RepoRoot => _env.IsDevelopment() ? _repoRoot.Value : null;
+
+    /// <summary>Probes a local headless Google Colab GPU run under <c>unite/cloud_runs/&lt;runId&gt;/</c>, or null if not a Colab run.</summary>
+    public CloudRunProbe? ProbeLocalColab(string runId)
+    {
+        if (!_env.IsDevelopment() || !BehaviourRunAdoption.IsRunId(runId) || _repoRoot.Value is not { } repo)
+            return null;
+        var dir = Path.Combine(repo, BehaviourTrainingPlan.CloudRunsDir, runId);
+        var metaPath = Path.Combine(dir, "colab_meta.json");
+        var statusPath = Path.Combine(dir, "colab_status.json");
+        if (!File.Exists(metaPath) && !File.Exists(statusPath))
+            return null;
+
+        var meta = File.Exists(metaPath) ? File.ReadAllText(metaPath) : null;
+        var status = File.Exists(statusPath) ? File.ReadAllText(statusPath) : null;
+        var pulled = PulledRunDir(runId);
+        var hasCard = pulled is not null && File.Exists(Path.Combine(pulled, "policy.training.json"));
+        var hasCkpt = pulled is not null && File.Exists(Path.Combine(pulled, "checkpoint.pt"));
+        var info = BehaviourRunAdoption.ReadColabRun(meta, status, hasCard);
+        return info is null ? null : new CloudRunProbe(info.State, hasCkpt, info.Note, info.Ended);
+    }
 
     /// <summary>When the object was last written, or null when it does not exist.</summary>
     private async Task<DateTimeOffset?> ObjectUpdatedAsync(string token, string name, CancellationToken ct)

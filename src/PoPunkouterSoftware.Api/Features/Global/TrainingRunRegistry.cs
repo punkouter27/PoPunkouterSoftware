@@ -140,6 +140,24 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             found.Add((session, await cloud.ProbeRunAsync(runId, ct)));
         }
 
+        foreach (var (runId, identity, subfolder, started, planned, probe, why) in ColabRuns())
+        {
+            if (known.TryGetValue((TrainingTargets.Cloud, runId), out var recorded))
+            {
+                result.Known.Add(await CorrectAsync(recorded, started, planned, ct) ?? runId);
+                continue;
+            }
+
+            if (Pick(records, identity, why, runId, result) is not { } record)
+                continue;
+            var checkpoint = string.IsNullOrEmpty(subfolder)
+                ? $"{BehaviourTrainingPlan.CloudRunsDir}/{runId}/checkpoint.pt"
+                : $"{BehaviourTrainingPlan.CloudRunsDir}/{runId}/{subfolder}/checkpoint.pt";
+            var session = NewSession(record, runId, TrainingTargets.Cloud, started, checkpoint, "Google Colab GPU") with
+            { PlannedIterations = planned };
+            found.Add((session, probe));
+        }
+
         var now = clock.GetUtcNow();
         foreach (var (session, probe) in found)
         {
@@ -313,6 +331,51 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             var pulled = cloud.PulledRunDir(runId) is { } p && File.Exists(Path.Combine(p, "policy.json")) ? File.ReadAllText(Path.Combine(p, "policy.json")) : null;
             var identity = pulled is null ? command.Identity : BehaviourRunAdoption.ReadSidecar(pulled);
             yield return (runId, identity, subfolder, started, planned, identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
+        }
+    }
+
+    /// <summary>
+    /// Headless Google Colab GPU runs launched from this PC (<c>unite/cloud_runs/*/colab_meta.json</c> +
+    /// <c>colab_status.json</c>): adopted into the behaviour's sessions so UNITE Home shows their real status and 10-corner results.
+    /// </summary>
+    private IEnumerable<(string RunId, BehaviourRunAdoption.RunIdentity? Identity, string? Subfolder, DateTimeOffset Started, int? Planned, CloudRunProbe? Probe, string? Why)> ColabRuns()
+    {
+        if (cloud.RepoRoot is not { } repo)
+            yield break;
+        var root = Path.Combine(repo, BehaviourTrainingPlan.CloudRunsDir);
+        if (!Directory.Exists(root))
+            yield break;
+
+        foreach (var dir in Directory.GetDirectories(root).Order(StringComparer.Ordinal))
+        {
+            var runId = Path.GetFileName(dir);
+            var metaPath = Path.Combine(dir, "colab_meta.json");
+            var statusPath = Path.Combine(dir, "colab_status.json");
+            if (!BehaviourRunAdoption.IsRunId(runId) || (!File.Exists(metaPath) && !File.Exists(statusPath)))
+                continue;
+
+            var meta = File.Exists(metaPath) ? File.ReadAllText(metaPath) : null;
+            var status = File.Exists(statusPath) ? File.ReadAllText(statusPath) : null;
+            var pulledDir = cloud.PulledRunDir(runId);
+            var hasCard = pulledDir is not null && File.Exists(Path.Combine(pulledDir, "policy.training.json"));
+            var hasCkpt = pulledDir is not null && File.Exists(Path.Combine(pulledDir, "checkpoint.pt"));
+            var info = BehaviourRunAdoption.ReadColabRun(meta, status, hasCard);
+            var fallbackStart = new DateTimeOffset(
+                File.Exists(metaPath) ? File.GetLastWriteTimeUtc(metaPath) : File.GetLastWriteTimeUtc(statusPath),
+                TimeSpan.Zero);
+            if (info is null)
+            {
+                yield return (runId, null, null, fallbackStart, null, null, "colab_meta.json/colab_status.json does not name a valid creature and skill.");
+                continue;
+            }
+
+            var pulledSidecar = pulledDir is not null && File.Exists(Path.Combine(pulledDir, "policy.json"))
+                ? File.ReadAllText(Path.Combine(pulledDir, "policy.json"))
+                : null;
+            var identity = pulledSidecar is null ? info.Identity : BehaviourRunAdoption.ReadSidecar(pulledSidecar);
+            var probe = new CloudRunProbe(info.State, hasCkpt, info.Note, info.Ended);
+            yield return (runId, identity, info.Subfolder, info.Started ?? fallbackStart, info.Planned, probe,
+                identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
         }
     }
 

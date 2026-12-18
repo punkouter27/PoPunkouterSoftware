@@ -178,8 +178,10 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.ProducedAt).First(), StringComparer.Ordinal);
             var newestCandidate = candidates.OrderByDescending(c => c.ProducedAt).FirstOrDefault();
 
-            var hasRunning = sessions.Any(s => s.State == SessionStates.Running);
+            var runningSession = sessions.OrderByDescending(s => s.StartedAt).FirstOrDefault(s => s.State == SessionStates.Running);
+            var hasRunning = runningSession is not null;
             var latestSession = sessions.OrderByDescending(s => s.StartedAt).FirstOrDefault();
+            var displaySession = runningSession ?? latestSession;
             var (bStatus, bTone) = UniteRunStatus.ResolveBehaviour(
                 b.Retired,
                 hasRunning,
@@ -210,7 +212,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Status = bStatus,
                 Tone = bTone,
                 Corners = newestCandidate?.Corners is { Count: > 0 } bc ? new Dictionary<string, bool>(bc, StringComparer.Ordinal) : [],
-                Where = "",
+                TrainingTarget = displaySession?.Target ?? "",
+                Where = displaySession is null ? "" : TrainingTargets.Describe(displaySession.Target, displaySession.RunId, displaySession.Note),
                 Details = $"{b.Skill} · {versionPart}",
                 UpdatedAt = b.UpdatedAt,
                 Href = hasRunning
@@ -267,7 +270,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     EpisodeSeconds = progress.EpisodeSeconds,
                     FallsPerMinute = progress.FallsPerMinute,
                     EtaMinutes = progress.EtaMinutes,
-                    Where = TrainingTargets.Label(s.Target),
+                    Where = TrainingTargets.Describe(s.Target, s.RunId, s.Note),
                     Details = runDetails,
                     UpdatedAt = s.EndedAt ?? s.StartedAt,
                     Href = s.State == SessionStates.Finished

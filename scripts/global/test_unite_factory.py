@@ -274,8 +274,13 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(again["flags"][again["flags"].index("--push-on-prob") + 1], "0.99")
         job = F.job_for(item, again, self.charter)
         self.assertEqual(F.trainer_args(job["command"].replace("{run_id}", "r"))["skill"], "walk_slow")
+        spider = F.recipe({"creature": "audience_spider8", "skill": "stand"}, self.state, self.charter)
+        self.assertNotIn("--reward-scale", spider["flags"])
         worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
-        self.assertNotIn("--reward-scale", worm["flags"])
+        wrs = worm["flags"][worm["flags"].index("--reward-scale") + 1]
+        self.assertIn("track_lin_vel_xy=5", wrs)
+        self.assertIn("action_l2=0.05", wrs)
+        self.assertEqual(worm["flags"][worm["flags"].index("--init-std") + 1], "1.5")
         # Non-R1 adapts on failed retry; app_scene (dribble) avoids R1 push-heavy balance flags
         self.state.data["runs"]["g1"] = {
             "plan": {"creature": "grandma", "skill": "stand"},

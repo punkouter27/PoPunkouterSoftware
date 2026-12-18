@@ -16,6 +16,34 @@ public static class TrainingTargets
         Laptop => "Laptop",
         _ => "Google Cloud",
     };
+
+    /// <summary>Human-friendly training environment label for a session (Laptop, Google Colab, or Google Cloud).</summary>
+    public static string Describe(string? target, string? runId = null, string? note = null)
+    {
+        if (string.IsNullOrWhiteSpace(target))
+            return "";
+        if (string.Equals(target, Laptop, StringComparison.OrdinalIgnoreCase))
+            return "Laptop";
+        var isColab = (!string.IsNullOrWhiteSpace(runId) && runId.Contains("_colab_", StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(note) && note.Contains("Colab", StringComparison.OrdinalIgnoreCase));
+        return isColab ? "Google Colab" : "Google Cloud";
+    }
+
+    /// <summary>Human-friendly label for a factory device id (<c>colab_gpu</c>, <c>gpu</c>, <c>cpu</c>, <c>laptop</c>).</summary>
+    public static string DeviceLabel(string? device)
+    {
+        if (string.IsNullOrWhiteSpace(device))
+            return "";
+        var trimmed = device.Trim();
+        return trimmed.ToLowerInvariant() switch
+        {
+            "colab_gpu" or "colab" => "Google Colab",
+            "gpu" or "gcp_gpu" => "Google Cloud GPU",
+            "cpu" or "gcp_cpu" or "cloud" => "Google Cloud",
+            "laptop" or "laptop_gpu" or "laptop_cpu" => "Laptop",
+            _ => trimmed,
+        };
+    }
 }
 
 /// <summary>The one training schedule for every behaviour (the release tier needs ≥ 10⁷ env steps, UNITE R41).</summary>

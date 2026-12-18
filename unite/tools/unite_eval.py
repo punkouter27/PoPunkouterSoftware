@@ -63,8 +63,9 @@ SKILL_TASKS = {
     "crawl": {"kind": "locomotion", "vx": [0.08, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
               "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
     # Audience worms (owner 2026-12-14): crawl both ways along a line, e.g. up and down a PoBasketballUnreal sideline.
+    # min_speed_mps avoids near-zero vx commands where sitting still collects free velocity-tracking reward.
     "crawl_patrol": {"kind": "locomotion", "vx": [-0.15, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
-                     "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
+                     "min_speed_mps": 0.08, "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
 }
 
@@ -182,7 +183,14 @@ def sample_command(skill: str, rng: np.random.Generator) -> np.ndarray:
     t = skill_task(skill)
     if t["still_prob"] >= 1.0 or (t["still_prob"] > 0.0 and rng.random() < t["still_prob"]):
         return np.zeros(3, dtype=np.float64)
-    return np.array([rng.uniform(*t["vx"]), rng.uniform(*t["vy"]), rng.uniform(*t["wz"])], dtype=np.float64)
+    min_spd = float(t.get("min_speed_mps") or 0.0)
+    if min_spd > 0.0 and t["vx"][0] < 0.0 < t["vx"][1]:
+        hi = max(abs(float(t["vx"][0])), abs(float(t["vx"][1])))
+        sign = -1.0 if rng.random() < 0.5 else 1.0
+        vx = sign * rng.uniform(min(min_spd, hi), hi)
+    else:
+        vx = rng.uniform(*t["vx"])
+    return np.array([vx, rng.uniform(*t["vy"]), rng.uniform(*t["wz"])], dtype=np.float64)
 
 
 def gravity_in_body(quat, gravity_world) -> np.ndarray:

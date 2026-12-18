@@ -293,6 +293,19 @@
     margin-left: 3px;
 }
 
+.unite-status-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+.unite-status-target {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    line-height: 1.2;
+}
+
 .unite-home-cat {
     display: inline-block;
     padding: 1px 7px;

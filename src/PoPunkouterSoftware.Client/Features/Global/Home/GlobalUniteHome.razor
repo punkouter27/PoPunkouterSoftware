@@ -219,7 +219,7 @@
                                                                 }
                                                                 <span class="unite-home-name" title="@item.Name">@item.Name</span>
                                                             </div>
-                                                            @if (UniteHomeTree.ItemLine(item, isNestedRun: false) is { Length: > 0 } detailsLine)
+                                                            @if (UniteHomeTree.ItemLine(item, isNestedRun: false, includeWhere: false) is { Length: > 0 } detailsLine)
                                                             {
                                                                 <div class="unite-item__sub">
                                                                     <span class="unite-home-details" title="@detailsLine">@detailsLine</span>
@@ -265,9 +265,15 @@
                                                         </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>
-                                                <RadzenDataGridColumn Property="Status" Title="Status" Width="8.5rem">
+                                                <RadzenDataGridColumn Property="Status" Title="Status" Width="11.5rem">
                                                     <Template Context="item">
-                                                        <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
+                                                        <div class="unite-status-cell">
+                                                            <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@UniteHomeTree.StatusBadgeText(item)" />
+                                                            @if (UniteHomeTree.StatusTargetText(item) is { Length: > 0 } targetLabel)
+                                                            {
+                                                                <span class="unite-status-target">@targetLabel</span>
+                                                            }
+                                                        </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>
                                                 <RadzenDataGridColumn Title="Action" Sortable="false" Width="8rem">

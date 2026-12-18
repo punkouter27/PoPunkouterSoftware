@@ -51,6 +51,49 @@ public static partial class UniteHomeTree
     public static bool CanWatchIn3D(UniteInventoryItemDto item) =>
         IsCompleteBehaviour(item) || IsPublishedStoreBrain(item);
 
+    /// <summary>
+    /// Status chip label for UNITE Home child rows: shows "Stopped · {pct}%" when an unfinished behavior is idle
+    /// between runs (keeping "Training now" / "Training · {pct}%" exclusively for actively running jobs).
+    /// </summary>
+    public static string StatusBadgeText(UniteInventoryItemDto item)
+    {
+        if (string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase))
+        {
+            var pct = CompletionPercent(item);
+            return string.Create(CultureInfo.InvariantCulture, $"Stopped · {pct}%");
+        }
+
+        return item.Status;
+    }
+
+    /// <summary>Completion percentage (0–100) for an in-progress behavior: evaluated corner pass rate, else live run progress, else 0.</summary>
+    public static int CompletionPercent(UniteInventoryItemDto item)
+    {
+        if (item.Corners.Count > 0)
+        {
+            var passed = item.Corners.Count(kv => kv.Value);
+            return (int)Math.Clamp(Math.Round(100.0 * passed / item.Corners.Count), 0, 100);
+        }
+
+        if (item.ProgressPercent is { } p && !double.IsNaN(p) && !double.IsInfinity(p))
+            return (int)Math.Clamp(Math.Round(p), 0, 100);
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Where/how a behavior is being trained (e.g. <c>Google Colab</c>, <c>Google Cloud</c>, <c>Laptop</c>),
+    /// shown beneath the status badge on UNITE Home when available.
+    /// </summary>
+    public static string StatusTargetText(UniteInventoryItemDto item)
+    {
+        if (!string.IsNullOrWhiteSpace(item.Where))
+            return TrainingTargets.DeviceLabel(item.Where);
+        if (!string.IsNullOrWhiteSpace(item.TrainingTarget))
+            return TrainingTargets.Describe(item.TrainingTarget, item.Id);
+        return "";
+    }
+
     /// <summary>Policy hash to play for a complete behavior or brain (prefers its published brain hash).</summary>
     public static string PlayablePolicySha256(UniteInventoryItemDto item) =>
         !string.IsNullOrWhiteSpace(item.PublishedSha256) ? item.PublishedSha256 : item.PolicySha256;
@@ -156,7 +199,7 @@ public static partial class UniteHomeTree
     {
         var row = TrainingNowRow.From(ft);
         var pct = row.Percent;
-        var status = pct is > 0 ? $"Training · {pct}%" : "Training";
+        var status = pct is { } p ? $"Training · {p}%" : "Training";
         return new UniteInventoryItemDto
         {
             Category = UniteInventoryCategories.Training,
@@ -168,7 +211,7 @@ public static partial class UniteHomeTree
             Status = status,
             Tone = "info",
             Details = string.Join(" · ", row.Facts),
-            Where = !string.IsNullOrWhiteSpace(ft.Device) ? ft.Device : "Factory",
+            Where = !string.IsNullOrWhiteSpace(ft.Device) ? TrainingTargets.DeviceLabel(ft.Device) : "Factory",
         };
     }
 
@@ -243,11 +286,11 @@ public static partial class UniteHomeTree
     private static bool IsModel(UniteInventoryItemDto item) =>
         item.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject;
 
-    public static string ItemLine(UniteInventoryItemDto item, bool isNestedRun)
+    public static string ItemLine(UniteInventoryItemDto item, bool isNestedRun, bool includeWhere = true)
     {
         var where = item.DeployedTo.Count > 0
             ? $"in {string.Join(", ", item.DeployedTo)}"
-            : isNestedRun ? "" : item.Where;
+            : (isNestedRun || !includeWhere) ? "" : item.Where;
         return string.Join(" · ", new[] { item.Details, where }.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
 

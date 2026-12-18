@@ -565,6 +565,20 @@ public sealed class TrainingServicesTests
         var row = UniteBehaviourStore.CandidateToEntity("r1_walk", smoke);
         row.RowKey.Should().Be(UniteBehaviourStore.CandidatePrefix + smoke.PolicySha256);
         UniteBehaviourStore.CandidateFromEntity(row)!.Checks.Should().BeEquivalentTo(smoke.Checks);
+
+        // Headless Google Colab GPU runs are parsed from colab_meta.json + colab_status.json for site adoption.
+        var colabMeta = """{"creature":"audience_worm3","skill":"crawl_patrol","slug":"audience_worm3_crawl_patrol","warp_iters":2000}""";
+        var colabDone = """{"status":"finished","exit_code":0,"gpu":"NVIDIA L4","started_at":"2026-12-17T18:23:56Z","ended_at":"2026-12-17T18:45:00Z"}""";
+        var parsedDone = BehaviourRunAdoption.ReadColabRun(colabMeta, colabDone, hasCard: true);
+        parsedDone.Should().NotBeNull();
+        parsedDone!.Identity.Should().Be(new BehaviourRunAdoption.RunIdentity("audience_worm3", "crawl_patrol"));
+        parsedDone.Subfolder.Should().Be("audience_worm3_crawl_patrol");
+        parsedDone.Planned.Should().Be(2000);
+        parsedDone.State.Should().Be(SessionStates.Finished);
+        var colabFailed = """{"status":"finished","exit_code":1,"last_line":"Error: Could not allocate a Colab GPU."}""";
+        BehaviourRunAdoption.ReadColabRun(colabMeta, colabFailed, hasCard: false)!.State.Should().Be(SessionStates.Failed);
+        var colabRunning = """{"status":"running","gpu":"Tesla T4","last_line":"iter 400/2000"}""";
+        BehaviourRunAdoption.ReadColabRun(colabMeta, colabRunning, hasCard: false)!.State.Should().Be(SessionStates.Running);
     }
 
     [Fact]

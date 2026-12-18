@@ -257,9 +257,12 @@ internal static partial class GlobalBehaviourEndpoints
 
         var refreshed = await Task.WhenAll(sessions.Select(async session =>
         {
-            // A stopped laptop run is re-read too (only files): exported by hand (unite_train.py --export-from), it finishes.
+            // A stopped laptop run or a locally pulled cloud run is re-read too (only files): e.g. exported by hand
+            // or artifacts pulled after a Spot/VM check marked it failed.
             var stoppedOnLaptop = session.Target == TrainingTargets.Laptop && session.State is SessionStates.Stopped or SessionStates.Failed;
-            if (session.State != SessionStates.Running && !stoppedOnLaptop)
+            var pulledOnPc = session.Target == TrainingTargets.Cloud && session.State is SessionStates.Stopped or SessionStates.Failed
+                && cloud.PulledRunDir(session.RunId) is not null;
+            if (session.State != SessionStates.Running && !stoppedOnLaptop && !pulledOnPc)
                 return session;
 
             var probe = session.Target == TrainingTargets.Cloud

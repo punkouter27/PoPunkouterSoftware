@@ -272,5 +272,49 @@ public sealed class UniteHomeTreeTests
         };
         UniteHomeTree.IsInProgressItem(failedBehaviour).Should().BeTrue("failed unevaluated behaviors stay visible under their model");
         UniteHomeTree.CanWatchIn3D(failedBehaviour).Should().BeFalse();
+
+        // StatusBadgeText enriches "In progress" with completion percentage (corners passed, live progress, or 0%).
+        var eightOfTen = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Status = "In progress",
+            Corners = new Dictionary<string, bool>
+            {
+                ["nominal"] = true,
+                ["friction_lo"] = true,
+                ["friction_hi"] = true,
+                ["payload_hi"] = true,
+                ["motor_weak"] = true,
+                ["latency_max"] = true,
+                ["rough"] = true,
+                ["sensor_noise"] = true,
+                ["push"] = false,
+                ["slope"] = false,
+            },
+        };
+        UniteHomeTree.StatusBadgeText(eightOfTen).Should().Be("Stopped · 80%");
+        UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "In progress", ProgressPercent = 42.6 })
+            .Should().Be("Stopped · 43%");
+        UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "In progress" })
+            .Should().Be("Stopped · 0%");
+        UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "Training now" })
+            .Should().Be("Training now");
+        UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "Complete" })
+            .Should().Be("Complete");
+        UniteHomeTree.StatusBadgeText(failedBehaviour).Should().Be("Failed · Spot reclaimed");
+
+        // Training target labels resolve Laptop, Google Colab, and Google Cloud for the Status column (preserving casing).
+        TrainingTargets.Describe(TrainingTargets.Laptop, "r1_stand_20261217").Should().Be("Laptop");
+        TrainingTargets.Describe(TrainingTargets.Cloud, "factory_colab_audience_spider8_stand_20261217_150857").Should().Be("Google Colab");
+        TrainingTargets.Describe(TrainingTargets.Cloud, "factory_grandma_stand_20261216_194402").Should().Be("Google Cloud");
+        TrainingTargets.Describe(TrainingTargets.Cloud, "run1", "Finished on Google Colab GPU").Should().Be("Google Colab");
+        TrainingTargets.DeviceLabel("colab_gpu").Should().Be("Google Colab");
+        TrainingTargets.DeviceLabel("Google Colab").Should().Be("Google Colab");
+        UniteHomeTree.StatusTargetText(new UniteInventoryItemDto { Where = "colab_gpu" }).Should().Be("Google Colab");
+        UniteHomeTree.StatusTargetText(new UniteInventoryItemDto { Where = "Google Colab" }).Should().Be("Google Colab");
+        UniteHomeTree.StatusTargetText(new UniteInventoryItemDto { TrainingTarget = TrainingTargets.Laptop }).Should().Be("Laptop");
+        UniteHomeTree.StatusTargetText(new UniteInventoryItemDto()).Should().BeEmpty();
+        UniteHomeTree.ItemLine(new UniteInventoryItemDto { Details = "stand · no version yet", Where = "Google Colab" }, isNestedRun: false, includeWhere: false)
+            .Should().Be("stand · no version yet");
     }
 }

@@ -482,7 +482,9 @@ def rehearsal_chips(verdict: dict | None) -> dict:
 
 
 def should_update_seed(state: State, creature: str, skill: str, accepted: bool, passed: int, seed_file: Path) -> bool:
-    """Keep the best warm-start checkpoint; never overwrite a stronger checkpoint with a regression."""
+    """Keep the best warm-start checkpoint; never save a 0-pass collapse or overwrite a stronger checkpoint."""
+    if not accepted and int(passed) <= 0:
+        return False
     key = f"{creature}__{skill}"
     score = [1 if accepted else 0, int(passed)]
     prev = state.data.get("best_seeds", {}).get(key)
@@ -1205,7 +1207,9 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         guard_seed = GUARD_SEEDS / R1_SEED[skill] / "latest.pt"
         if guard_seed.is_file():
             seed = guard_seed
-    chosen_seed = seed if seed.is_file() else None
+    best_seed_score = (state.data.get("best_seeds") or {}).get(f"{creature}__{skill}")
+    zero_pass_seed = isinstance(best_seed_score, list) and len(best_seed_score) == 2 and best_seed_score == [0, 0]
+    chosen_seed = seed if (seed.is_file() and not zero_pass_seed) else None
     curriculum = "full" if chosen_seed is not None else "staged"
     flags = ["--creature", creature, "--skill", skill, "--app", "UNITE", "--cpu", "--workers", "8",
              "--torch-threads", "2", "--steps", "64", "--curriculum", curriculum, "--ckpt-every", "100"]  # fmt: skip
@@ -1246,6 +1250,24 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
                   "--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items()),
                   "--lr", "0.00015" if moving else "0.0002", "--desired-kl", "0.012" if moving else "0.015",
                   "--entropy-coef", "0.001" if moving else "0.002"]  # fmt: skip
+    elif skill in ("crawl", "crawl_patrol"):
+        # Crawlers need large joint waves (small action_scale) and strong velocity reward to beat sitting still;
+        # avoid biped fall=40/upright=2.5 penalties that trap PPO at a=0 when nominal hasn't moved yet.
+        iters, hours = (2500, 4.0) if n_failed else (2000, 3.5)
+        rs = {"track_lin_vel_xy": 5.0, "action_l2": 0.05, "action_rate": 0.1, "ang_vel_xy": 0.1,
+              "upright": 0.5, "alive": 0.3}
+        nominal_ever_passed = any("nominal" not in (r.get("failing") or []) for r in failed if r.get("corners_total"))
+        if nominal_ever_passed and push_fails:
+            flags += ["--push-on-prob", "0.85"]
+            notes.append("more push training")
+        if nominal_ever_passed and slope_fails:
+            flags += ["--slope-on-prob", "0.85"]
+            notes.append("stronger slope training")
+        flags += ["--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items()),
+                  "--init-std", "1.5", "--num-envs", "128", "--iters", str(iters)]  # fmt: skip
+        notes.append("crawler locomotion scale (high velocity weight, low action penalty)")
+        if chosen_seed is not None:
+            flags += ["--lr", "0.0003"]
     else:
         iters, hours = (2000, 4.0) if is_app_scene else (2000, 3.5)
         rs: dict[str, float] = {}
