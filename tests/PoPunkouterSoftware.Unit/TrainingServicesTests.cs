@@ -453,8 +453,8 @@ public sealed class TrainingServicesTests
         var contract = CandidateEvaluator.ReadContract(File.ReadAllText(RepoFile("unite", "creatures", "unitree_r1_a5", "contract.json")))!;
         contract.NObs.Should().Be(131);
         contract.NAction.Should().Be(28);
-        // U6 follows the envelope file (v5 since 2026-12-17, compatible with v4), not a fixed number; unreadable falls back to 2.
-        CandidateEvaluator.ReadEnvelopeVersion(File.ReadAllText(RepoFile("unite", "training-envelope.json"))).Should().BeGreaterThanOrEqualTo(5);
+        // U6 follows the envelope file (v6 since 2026-12-18, compatible with v4 and v5), not a fixed number; unreadable falls back to 2.
+        CandidateEvaluator.ReadEnvelopeVersion(File.ReadAllText(RepoFile("unite", "training-envelope.json"))).Should().BeGreaterThanOrEqualTo(6);
         CandidateEvaluator.ReadEnvelopeVersion(null).Should().Be(2);
 
         var session = new UniteBehaviourSession
@@ -541,13 +541,27 @@ public sealed class TrainingServicesTests
         var notReady = CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
         (notReady.Scope, notReady.Ready).Should().Be(("portable", false));
         notReady.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("falls_per_min");
-        var v5Contract = contract with { EnvelopeVersion = 5 };
+        var v6Contract = contract with { EnvelopeVersion = 6 };
         v4["envelope_version"] = 4;
-        State(CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), v5Contract)!, "U6")
-            .Should().Be(ContractChecks.Pass, "v4 brains share the exact physical envelope with v5");
+        State(CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), v6Contract)!, "U6")
+            .Should().Be(ContractChecks.Pass, "v4 brains share the exact physical envelope with v6");
+        v4["envelope_version"] = 5;
+        State(CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), v6Contract)!, "U6")
+            .Should().Be(ContractChecks.Pass, "v5 brains share the exact physical envelope with v6");
         v4["envelope_version"] = 3;
-        State(CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), v5Contract)!, "U6")
+        State(CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), v6Contract)!, "U6")
             .Should().Be(ContractChecks.Fail);
+
+        // Two-tier v6 U8 check: virtual models pass U8 with 5/5 game-world corners; physical R1 still requires 10/10.
+        var virtualEval = new System.Text.Json.Nodes.JsonObject();
+        foreach (var k in new[] { "nominal", "friction_lo", "push", "slope", "rough" })
+            virtualEval[k] = eval[k]!.DeepClone();
+        var virtualSidecar = System.Text.Json.Nodes.JsonNode.Parse(sidecar.ToJsonString())!;
+        virtualSidecar["creature"] = "grandma";
+        State(CandidateEvaluator.Evaluate(session, at, virtualSidecar.ToJsonString(), Fixture("policy.training.json"), virtualEval.ToJsonString(), v6Contract, "grandma")!, "U8")
+            .Should().Be(ContractChecks.Pass, "virtual/game models use the 5-corner game-world standard");
+        State(CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), virtualEval.ToJsonString(), v6Contract, UniteBehaviourCatalog.R1)!, "U8")
+            .Should().Be(ContractChecks.Fail, "physical R1 still requires all 10 hardware corners");
         UniteBrainScope.Describe("portable", true, false).Should().Be("Portable, ready");
         UniteBrainScope.Describe("posture", true, true, "gantry").Should().Be("Gantry posture, ready for the robot");
         UniteBrainScope.Describe("app", true, false, null, "PoBasketballUnreal").Should().Be("App brain (PoBasketballUnreal), ready");

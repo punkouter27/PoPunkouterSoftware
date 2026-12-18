@@ -706,7 +706,7 @@ def cmd_deploy_model(a) -> int:
     env_json = json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8"))
     envelope16 = L.fingerprint(env_json)[:16]
     allowed_env16 = {envelope16}
-    if env_json.get("envelope_version") == 5:
+    if env_json.get("envelope_version") in (5, 6):
         allowed_env16.update(sha[:16] for sha in T.COMPATIBLE_ENVELOPES.values())
     skills = P.load()["skills"]
 

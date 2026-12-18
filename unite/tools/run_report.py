@@ -32,6 +32,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_training as T  # noqa: E402
+
 UNITE = Path(__file__).resolve().parent.parent
 SITE_RUNS = UNITE.parent / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "reports" / "runs"
 CONTROL_DT = 0.02  # every UNITE policy runs at 50 Hz (contract), so one env step = 0.02 s of one robot's life
@@ -175,9 +178,9 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     sc = sidecar_for(card_path)
     before = load(before_path) if before_path else None
     envl = load(UNITE / "training-envelope.json")
-    passmark = envl["eval"]["pass"]
     rows = read_log(card_path, card)
     creature = card["creature"]
+    profile_corners, passmark, _, _ = T.eval_profile(envl, creature)
     skill = card.get("skill", {}).get("name", "?")
     app = card.get("skill", {}).get("app") or sc.get("app") or "?"
     name = sc.get("policy_name") or card_path.name.replace(".training.json", "")
@@ -196,7 +199,7 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     passed = [k for k, v in corners.items() if v.get("pass")]
     posture = sc.get("posture") or (card.get("posture") or {}).get("name")
     is_posture = bool(posture and posture != "standing")
-    n_corners = len(corners) if is_posture and corners else len(CORNERS)
+    n_corners = len(corners) if is_posture and corners else len(profile_corners)
     scope = sc.get("scope") or ("posture" if is_posture else "portable")
     portable = bool(sc.get("ready"))  # v4: the brain passes the gate of its scope
     h = contract_hashes(creature)

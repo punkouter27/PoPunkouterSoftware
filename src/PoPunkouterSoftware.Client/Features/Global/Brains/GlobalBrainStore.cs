@@ -25,7 +25,7 @@ public static class GlobalBrainStore
             .ToList();
 
     /// <summary>Plain-English name of an evaluation corner ("friction_lo" → "Slippery").</summary>
-    public static string CornerLabel(string corner) => corner switch
+    public static string CornerLabel(string corner, string? modelId = null) => corner switch
     {
         "nominal" => "Calm",
         "friction_lo" => "Slippery",
@@ -33,7 +33,9 @@ public static class GlobalBrainStore
         "payload_hi" => "Heavy load",
         "motor_weak" => "Weak motors",
         "latency_max" => "Delayed",
-        "slope" => "8° slope",
+        "slope" => string.IsNullOrEmpty(modelId) || string.Equals(modelId, DefaultCreature, StringComparison.OrdinalIgnoreCase)
+            ? "8° slope"
+            : "5° slope",
         "push" => "Side push",
         "rough" => "Rough floor",
         "obs_noise" or "sensor_noise" => "Sensor noise",

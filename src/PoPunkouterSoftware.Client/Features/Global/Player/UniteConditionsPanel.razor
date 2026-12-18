@@ -12,15 +12,18 @@
 
     @if (CornerResults is { Count: > 0 } results)
     {
+        var shownCorners = Corners.Any(kv => results.ContainsKey(kv.Key))
+            ? Corners.Where(kv => results.ContainsKey(kv.Key))
+            : Corners;
         <p class="global-note"><strong>@results.Count(kv => kv.Value)/@results.Count passed</strong> — click a condition to watch it:</p>
         <div class="global-actions ucp-corners" role="group" aria-label="Certified test conditions">
-            @foreach (var (name, spec) in Corners.OrderBy(kv => results.TryGetValue(kv.Key, out var ok) && ok ? 1 : 0).ThenBy(kv => kv.Key, StringComparer.Ordinal))
+            @foreach (var (name, spec) in shownCorners.OrderBy(kv => results.TryGetValue(kv.Key, out var ok) && ok ? 1 : 0).ThenBy(kv => kv.Key, StringComparer.Ordinal))
             {
                 var conditions = UniteConditions.FromCorner(spec);
                 var hasResult = results.TryGetValue(name, out var passed);
                 <FilterChip Disabled="@Disabled" On="@(conditions == Value)" Click="() => Set(conditions)"
                             Title="@Describe(spec)">
-                    @(hasResult ? (passed ? "✓ " : "✕ ") : "")@GlobalBrainStore.CornerLabel(name)
+                    @(hasResult ? (passed ? "✓ " : "✕ ") : "")@GlobalBrainStore.CornerLabel(name, ModelId)
                 </FilterChip>
             }
         </div>
@@ -58,7 +61,7 @@
                 {
                     var conditions = UniteConditions.FromCorner(spec);
                     <FilterChip Disabled="@Disabled" On="@(conditions == Value)" Click="() => Set(conditions)"
-                                Title="@Describe(spec)">@GlobalBrainStore.CornerLabel(name)</FilterChip>
+                                Title="@Describe(spec)">@GlobalBrainStore.CornerLabel(name, ModelId)</FilterChip>
                 }
             </div>
         }
@@ -134,6 +137,7 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, Dictionary<string, JsonElement>> Corners { get; set; } = new Dictionary<string, Dictionary<string, JsonElement>>();
     [Parameter] public IReadOnlyDictionary<string, bool>? CornerResults { get; set; }
+    [Parameter] public string? ModelId { get; set; }
     [Parameter, EditorRequired] public UniteConditions Value { get; set; } = UniteConditions.Nominal;
     [Parameter] public EventCallback<UniteConditions> ValueChanged { get; set; }
     [Parameter] public bool Disabled { get; set; }

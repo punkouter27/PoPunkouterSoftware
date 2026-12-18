@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -23,6 +24,28 @@ public partial class UniteLivePlayer
 
     private static readonly HashSet<string> GantryCorners = ["nominal", "payload_hi", "motor_weak", "latency_max", "sensor_noise"];
     private static readonly HashSet<string> SupineCorners = ["nominal", "friction_lo", "friction_hi", "payload_hi", "motor_weak", "latency_max", "sensor_noise"];
+    private static readonly Dictionary<string, Dictionary<string, JsonElement>> VirtualHumanoidCorners = BuildVirtualCorners(0.8);
+    private static readonly Dictionary<string, Dictionary<string, JsonElement>> VirtualSmallCreatureCorners = BuildVirtualCorners(0.35);
+
+    private static Dictionary<string, Dictionary<string, JsonElement>> BuildVirtualCorners(double pushMps)
+    {
+        static JsonElement Num(double v)
+        {
+            using var doc = JsonDocument.Parse(v.ToString(CultureInfo.InvariantCulture));
+            return doc.RootElement.Clone();
+        }
+        return new(StringComparer.Ordinal)
+        {
+            ["nominal"] = new(StringComparer.Ordinal),
+            ["friction_lo"] = new(StringComparer.Ordinal) { ["floor_friction"] = Num(0.4) },
+            ["push"] = new(StringComparer.Ordinal) { ["push_max_mps"] = Num(pushMps) },
+            ["slope"] = new(StringComparer.Ordinal) { ["terrain_slope_max_deg"] = Num(5.0) },
+            ["rough"] = new(StringComparer.Ordinal) { ["terrain_rough_max_m"] = Num(0.02) },
+        };
+    }
+
+    private bool IsPhysicalRobot =>
+        string.Equals(_creatureId, GlobalBrainStore.DefaultCreature, StringComparison.OrdinalIgnoreCase);
 
     private GlobalUniteGalleryDto? _gallery;
     private GlobalUniteGalleryBrainDto? _brain;
@@ -58,11 +81,26 @@ public partial class UniteLivePlayer
     private IReadOnlyDictionary<string, bool>? EffectiveCornerResults =>
         CornerResults is { Count: > 0 } ? CornerResults : (_candidateCorners.Count > 0 ? _candidateCorners : null);
 
-    private IReadOnlyDictionary<string, Dictionary<string, JsonElement>> ApplicableCorners =>
-        _gallery is null ? new Dictionary<string, Dictionary<string, JsonElement>>()
-        : _posture == "gantry" ? _gallery.Corners.Where(kv => GantryCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value)
-        : _posture == "supine" ? _gallery.Corners.Where(kv => SupineCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value)
-        : _gallery.Corners;
+    private IReadOnlyDictionary<string, Dictionary<string, JsonElement>> ApplicableCorners
+    {
+        get
+        {
+            if (_gallery is null)
+                return new Dictionary<string, Dictionary<string, JsonElement>>();
+            if (_posture == "gantry")
+                return _gallery.Corners.Where(kv => GantryCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+            if (_posture == "supine")
+                return _gallery.Corners.Where(kv => SupineCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+            if (!IsPhysicalRobot && (EffectiveCornerResults is null || EffectiveCornerResults.Count <= 5))
+            {
+                var isHumanoid = string.IsNullOrEmpty(Creature?.Kind)
+                    || string.Equals(Creature.Kind, "humanoid", StringComparison.OrdinalIgnoreCase);
+                return isHumanoid ? VirtualHumanoidCorners : VirtualSmallCreatureCorners;
+            }
+
+            return _gallery.Corners;
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -81,7 +119,7 @@ public partial class UniteLivePlayer
     }
 
     private UniteConditions ConditionsFor(string? corner) =>
-        corner is { Length: > 0 } && _gallery?.Corners.TryGetValue(corner, out var spec) == true
+        corner is { Length: > 0 } && ApplicableCorners.TryGetValue(corner, out var spec)
             ? UniteConditions.FromCorner(spec)
             : UniteConditions.Nominal;
 

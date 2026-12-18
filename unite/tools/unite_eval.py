@@ -164,10 +164,17 @@ def skill_task(skill: str) -> dict:
 EVAL_RULES_VERSION = 3
 
 
-def rules_sha256(command_mode: str) -> str:
-    """The fingerprint of the rules a brain's 10 corners were graded under (card eval.rules_sha256). A card whose
+def rules_sha256(command_mode: str, creature: str | None = None, contract: dict | None = None) -> str:
+    """The fingerprint of the rules a brain's eval corners were graded under (card eval.rules_sha256). A card whose
     fingerprint differs from today's was graded under older rules: recheck_brains.py grades it again."""
-    blob = {"version": EVAL_RULES_VERSION, "task": skill_task(command_mode), "eval": T.load_envelope()["eval"]}
+    env = T.load_envelope()
+    corners, pass_rules, episodes_min, tier_name = T.eval_profile(env, creature, contract)
+    blob = {
+        "version": EVAL_RULES_VERSION,
+        "task": skill_task(command_mode),
+        "eval_tier": tier_name,
+        "eval": {"episodes_min": episodes_min, "corners": corners, "pass": pass_rules},
+    }
     return L.fingerprint(blob)
 
 
@@ -463,7 +470,7 @@ def evaluate_policy(
     fall_h = float(term["fall_height_frac"]) * home_z
     fall_gz = float(term["fall_upright_min"])
     noise_std = env_def["obs_noise_min_std"]
-    passing = env_def["eval"]["pass"]
+    corners_spec, passing, _, _ = T.eval_profile(env_def, creature, c)
     progress_min = skill_task(command_mode).get("progress_frac_min")
 
     sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
@@ -471,7 +478,7 @@ def evaluate_policy(
     rng = np.random.default_rng(seed)
 
     results = {}
-    for corner_name, spec in env_def["eval"]["corners"].items():
+    for corner_name, spec in corners_spec.items():
         cfg = _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng)
         delay_steps = int(round(cfg["latency_ms"] / (control_dt * 1000.0)))
         push_every = max(1, int(round(5.0 / control_dt)))
@@ -760,7 +767,7 @@ def main() -> int:
             print(f"FAIL: --stamp-card requested but {card_p} does not exist", file=sys.stderr)
             return 2
         card = json.loads(card_p.read_text(encoding="utf-8"))
-        card["eval"] = {"episodes": eps, "corners": res, "rules_sha256": rules_sha256(a.command_mode)}
+        card["eval"] = {"episodes": eps, "corners": res, "rules_sha256": rules_sha256(a.command_mode, a.creature)}
         card_p.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
         vp = L.UNITE / "tools" / "verify_policy.py"
         r = subprocess.run(

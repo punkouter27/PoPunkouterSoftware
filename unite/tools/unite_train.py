@@ -1693,7 +1693,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         },
         "logs": {"file": "train_log.csv"},
         "eval": {"episodes": eval_eps, "corners": eval_res,
-                 "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk")},
+                 "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk", args.creature)},
         "benchmark": {"steps_per_s": round(total_env_steps / wall_total, 1)},
     }
     if posture != P.STANDING:  # R50: the posture, its definition hash, the skill's command meaning, limits, pass rule

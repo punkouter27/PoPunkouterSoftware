@@ -239,13 +239,13 @@
                                                                             <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
                                                                                           class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
                                                                                           Click="@(() => OpenWatchModalAsync(item, cKey))"
-                                                                                          title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
-                                                                                          aria-label="@($"{GlobalBrainStore.CornerLabel(cKey)} {(pass ? "passed" : "failed")}")" />
+                                                                                          title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
+                                                                                          aria-label="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} {(pass ? "passed" : "failed")}")" />
                                                                         }
                                                                         else
                                                                         {
                                                                             <span class="@($"unite-cdot-static {(pass ? "is-pass" : "is-fail")}")"
-                                                                                  title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}")"
+                                                                                  title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)}: {(pass ? "passed" : "failed")}")"
                                                                                   aria-hidden="true"></span>
                                                                         }
                                                                     }
@@ -254,8 +254,9 @@
                                                             }
                                                             else
                                                             {
+                                                                var expectedDots = string.Equals(item.ModelId, GlobalBrainStore.DefaultCreature, StringComparison.OrdinalIgnoreCase) ? 10 : 5;
                                                                 <div class="unite-corner-dots" aria-label="Not evaluated yet">
-                                                                    @for (var dot = 0; dot < 10; dot++)
+                                                                    @for (var dot = 0; dot < expectedDots; dot++)
                                                                     {
                                                                         <span class="unite-cdot-static is-pending" title="Not evaluated yet" aria-hidden="true"></span>
                                                                     }

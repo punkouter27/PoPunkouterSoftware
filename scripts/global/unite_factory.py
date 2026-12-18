@@ -1313,8 +1313,8 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
             "upright": 3.5 if slope_fails else 3.0,
             "action_l2": 0.25,
             "action_rate": 0.25,
-            "task_torque_sat": 0.25,
-            "task_joint_stop": 0.25,
+            "joint_limit": 0.5,
+            "torque_l2": 0.5,
         }
         if slope_fails or push_fails:
             flags += ["--slope-on-prob", "0.9"]

@@ -112,7 +112,7 @@ def scan(roots=ROOTS) -> list[dict]:
                 row["state"] = "removed"
             elif _is_older_major(card, creature):
                 row["state"] = "migrate"
-            elif (card.get("eval") or {}).get("rules_sha256") == E.rules_sha256(command_mode(skill)):
+            elif (card.get("eval") or {}).get("rules_sha256") == E.rules_sha256(command_mode(skill), creature):
                 row["state"] = "current"
             else:
                 row["state"] = "stale"
@@ -157,7 +157,7 @@ def recheck(row: dict) -> dict:
                             episode_s=0.5 if smoke else 10.0, command_mode=mode, smoke=smoke)
     (folder / "eval.json").write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
     card["eval"] = {**(card.get("eval") or {}), "episodes": episodes, "corners": res,
-                    "rules_sha256": E.rules_sha256(mode), "rechecked": now()}
+                    "rules_sha256": E.rules_sha256(mode, row["creature"]), "rechecked": now()}
     card_p.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
     write_sidecar(folder, row["creature"])
     return verdict(folder)

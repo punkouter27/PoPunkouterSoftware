@@ -92,10 +92,11 @@ public static class CandidateEvaluator
         Add("U5", parity is { } d && d <= MaxParityDiff,
             parity is { } p ? $"ONNX vs trainer differ by {p:0.0e} (> {MaxParityDiff:0e0})" : "the card has no parity number");
         var envVersion = Int(sc, "envelope_version");
-        // Envelope v5 keeps the exact v4 physical training ranges and only relaxes 10-corner eval pass gates,
-        // so existing v4 sidecars stay U6-compatible alongside v5.
+        // Envelope v5 and v6 keep the exact v4 physical training ranges and only tune eval gates / add the
+        // virtual-model 5-corner tier, so existing v4 and v5 sidecars stay U6-compatible alongside v6.
         var envCompatible = envVersion == contract.EnvelopeVersion
-                            || (contract.EnvelopeVersion == 5 && envVersion == 4);
+                            || (contract.EnvelopeVersion == 5 && envVersion == 4)
+                            || (contract.EnvelopeVersion == 6 && envVersion is 4 or 5);
         Add("U6", envCompatible
                   && !notPortable.Any(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)),
             $"envelope v{envVersion}, not v{contract.EnvelopeVersion}" +
@@ -103,7 +104,8 @@ public static class CandidateEvaluator
         Add("U7", card is not null && Str(sc, "training_card") is not null, "no training card (policy.training.json)");
         var sandbox = UniteSandbox.IsEnabled;
         var failed = corners.Where(c => !c.Value).Select(c => c.Key).ToList();
-        var needCorners = posture switch { "gantry" => 5, "supine" => 7, _ => 10 };
+        var isPhysicalRobot = string.Equals(creature, UniteBehaviourCatalog.R1, StringComparison.OrdinalIgnoreCase);
+        var needCorners = posture switch { "gantry" => 5, "supine" => 7, _ => isPhysicalRobot ? 10 : 5 };
         var u8Ok = sandbox
             ? corners.Count >= needCorners && minEpisodes >= 1
             : corners.Count >= needCorners && failed.Count == 0 && minEpisodes >= MinEpisodes;

@@ -1,6 +1,6 @@
 {
-  "_comment": "UNITE training standard v5 - REAL EARTH, for the Unitree R1 (RULES.md R35-R43, docs/TRAINING-ENV.md). Identical physical envelope to v4 with relaxed 10-corner eval pass thresholds (falls/min <= 2.5, vel err <= 0.30 m/s, peak torque <= 1.0, joint-limit hits/min <= 2.0). Units are SI (m, kg, s, rad); air drag is neglected. Machine-checked by tools/check_training.py. Change only with an envelope_version bump. Comments ('_...' keys) are not part of its fingerprint.",
-  "envelope_version": 5,
+  "_comment": "UNITE training standard v6 - TWO-TIER REAL EARTH (RULES.md R35-R43, docs/TRAINING-ENV.md). Identical physical training envelope to v4/v5, split into two evaluation tiers: strict 10-corner real-robot safety for physical robots (unitree_r1_a5: falls/min <= 1.0, vel err <= 0.25 m/s, joint-limit hits/min <= 1.0) and a looser 5-corner game-world suite for virtual/game models (humanoids keep 0.8 m/s boxing push; smaller creatures use 0.35 m/s push; falls/min <= 3.5, vel err <= 0.35 m/s, joint-limit hits/min <= 5.0). Units are SI (m, kg, s, rad). Machine-checked by tools/check_training.py. Change only with an envelope_version bump. Comments ('_...' keys) are not part of its fingerprint.",
+  "envelope_version": 6,
 
   "randomisation_min": {
     "_comment": "A card's declared range must CONTAIN each range. Sources: rubber feet on wet tile (~0.3) to dry concrete/carpet (~1.5); battery and accessory payloads; motor torque sag with bus voltage; gearbox friction spread; measured DDS + Jetson latency (10 ms) plus jitter; real IMU gyro bias; door thresholds, cables and ramps.",
@@ -96,7 +96,7 @@
   },
 
   "eval": {
-    "_comment": "Every portable policy is evaluated at each corner of the envelope, on its own creature. All must pass.",
+    "_comment": "Physical robot tier (unitree_r1_a5): strict real-robot safety across all 10 real-Earth hardware corners.",
     "episodes_min": 20,
     "corners": {
       "nominal":      {},
@@ -111,10 +111,30 @@
       "sensor_noise": {"obs_noise": "min_std", "imu_gyro_bias_rad_s": 0.02}
     },
     "pass": {
-      "falls_per_min_max":       2.5,
-      "lin_vel_err_mps_max":     0.30,
+      "falls_per_min_max":       1.0,
+      "lin_vel_err_mps_max":     0.25,
       "peak_torque_frac_max":    1.0,
-      "joint_limit_hits_per_min_max": 2.0
+      "joint_limit_hits_per_min_max": 1.0
+    }
+  },
+
+  "eval_virtual": {
+    "_comment": "Virtual/game tier (all non-R1 models: Grandma, Kim, audience spiders/worms, jointed props). 5 game-world tests with looser thresholds; humanoids keep 0.8 m/s boxing push while non-humanoid creatures scale push to 0.35 m/s.",
+    "physical_creatures": ["unitree_r1_a5"],
+    "episodes_min": 20,
+    "small_creature_push_mps": 0.35,
+    "corners": {
+      "nominal":      {},
+      "friction_lo":  {"floor_friction": 0.4},
+      "push":         {"push_max_mps": 0.8},
+      "slope":        {"terrain_slope_max_deg": 5.0},
+      "rough":        {"terrain_rough_max_m": 0.02}
+    },
+    "pass": {
+      "falls_per_min_max":       3.5,
+      "lin_vel_err_mps_max":     0.35,
+      "peak_torque_frac_max":    1.0,
+      "joint_limit_hits_per_min_max": 5.0
     }
   },
 

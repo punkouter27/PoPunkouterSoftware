@@ -43,10 +43,11 @@ import unite_posture as P  # noqa: E402
 ENVELOPE_PATH = L.UNITE / "training-envelope.json"
 CARD_SUFFIX = ".training.json"
 # Earlier envelopes with the exact same physical training ranges (randomisation, noise, termination, core rewards)
-# where only the eval pass thresholds changed (v5 relaxed v4's strict pass gates); existing published v4 brains stay
-# valid and re-gradable without retraining.
+# where only the eval corners/pass thresholds changed (v4 -> v5 -> v6 two-tier physical vs virtual); existing
+# published v4/v5 brains stay valid and re-gradable without retraining.
 COMPATIBLE_ENVELOPES = {
     4: "67971e4d8bc3d4adb1743aaaa89b3772fba256a009c8e7ad4ee7268cfd988321",
+    5: "78afbffcb05fb5b6327dbcd779488dd611e691a921db5b7b7b87d315fa0902ee",
 }
 
 
@@ -55,10 +56,47 @@ def load_envelope(path=ENVELOPE_PATH):
 
 
 def envelope_compatible(card_version, card_sha256, env) -> bool:
-    """True when a card's envelope pin matches the current envelope or a physically identical predecessor (v4 -> v5)."""
+    """True when a card's envelope pin matches the current envelope or a compatible predecessor (v4/v5 -> v6)."""
     if card_version == env["envelope_version"] and card_sha256 == envelope_sha256(env):
         return True
-    return env["envelope_version"] == 5 and COMPATIBLE_ENVELOPES.get(card_version) == card_sha256
+    return env["envelope_version"] in (5, 6) and COMPATIBLE_ENVELOPES.get(card_version) == card_sha256
+
+
+def is_physical_robot(creature: str | None, env: dict | None = None) -> bool:
+    """True for physical robot hardware (strict 10-corner real-Earth gate), else virtual/game tier."""
+    if not creature:
+        return True
+    env = env or load_envelope()
+    phys = (env.get("eval_virtual") or {}).get("physical_creatures") or ["unitree_r1_a5"]
+    return str(creature) in phys
+
+
+def eval_profile(env: dict, creature: str | None = None, contract: dict | None = None) -> tuple[dict, dict, int, str]:
+    """Return `(corners, pass_rules, episodes_min, tier_name)` for `creature` under `env`.
+
+    Physical robots (`unitree_r1_a5`) use the strict 10-corner `eval` block.
+    Virtual/game models use `eval_virtual` (5 game-world corners, looser pass limits; humanoids keep strong 0.8 m/s
+    boxing push while smaller non-humanoid creatures scale push to `small_creature_push_mps`).
+    """
+    virt = env.get("eval_virtual")
+    if not virt or is_physical_robot(creature, env):
+        ev = env["eval"]
+        return dict(ev["corners"]), dict(ev["pass"]), int(ev["episodes_min"]), "physical_robot"
+
+    corners = {k: dict(v) for k, v in virt["corners"].items()}
+    kind = ""
+    if isinstance(contract, dict):
+        kind = str(contract.get("kind") or "").lower()
+    elif creature:
+        cp = L.CREATURES / str(creature) / "contract.json"
+        if cp.is_file():
+            try:
+                kind = str(json.loads(cp.read_text(encoding="utf-8")).get("kind") or "").lower()
+            except (OSError, ValueError):
+                kind = ""
+    if kind and kind != "humanoid" and "push" in corners and "small_creature_push_mps" in virt:
+        corners["push"] = {"push_max_mps": float(virt["small_creature_push_mps"])}
+    return corners, dict(virt["pass"]), int(virt.get("episodes_min", env["eval"]["episodes_min"])), "virtual"
 
 
 REWARD_SCALE_ENV = "UNITE_REWARD_SCALE"
@@ -314,7 +352,8 @@ def _validate_card(card, card_dir, env, contract, E, N):
     # lies still cannot pass on a small speed error alone. Imported here: unite_eval imports this module.
     import unite_eval as UE
     progress_min = UE.skill_task(card["skill"]["name"]).get("progress_frac_min") if locomotion else None
-    for corner in env_ev["corners"]:
+    corners_spec, pass_rules, episodes_min, _ = eval_profile(env, card.get("creature"), contract)
+    for corner in corners_spec:
         res = ev.get(corner)
         if res is None:
             N.append(f"eval corner {corner!r} not run")
@@ -322,19 +361,19 @@ def _validate_card(card, card_dir, env, contract, E, N):
         if progress_min is not None and float(res.get("progress_frac", -1e9)) < float(progress_min):
             N.append(f"eval {corner}: progress_frac {res.get('progress_frac')} < {progress_min} "
                      f"(covers too little of the commanded distance)")
-        if int(res.get("episodes", 0)) < env_ev["episodes_min"]:
-            N.append(f"eval {corner}: {res.get('episodes')} episodes < {env_ev['episodes_min']}")
-        if float(res.get("falls_per_min", 1e9)) > env_ev["pass"]["falls_per_min_max"]:
-            N.append(f"eval {corner}: falls_per_min {res.get('falls_per_min')} > {env_ev['pass']['falls_per_min_max']}")
-        if locomotion and float(res.get("lin_vel_err_mps", 1e9)) > env_ev["pass"]["lin_vel_err_mps_max"]:
+        if int(res.get("episodes", 0)) < episodes_min:
+            N.append(f"eval {corner}: {res.get('episodes')} episodes < {episodes_min}")
+        if float(res.get("falls_per_min", 1e9)) > pass_rules["falls_per_min_max"]:
+            N.append(f"eval {corner}: falls_per_min {res.get('falls_per_min')} > {pass_rules['falls_per_min_max']}")
+        if locomotion and float(res.get("lin_vel_err_mps", 1e9)) > pass_rules["lin_vel_err_mps_max"]:
             N.append(f"eval {corner}: lin_vel_err_mps {res.get('lin_vel_err_mps')} > "
-                     f"{env_ev['pass']['lin_vel_err_mps_max']}")
-        if float(res.get("peak_torque_frac", 1e9)) > env_ev["pass"]["peak_torque_frac_max"]:
+                     f"{pass_rules['lin_vel_err_mps_max']}")
+        if float(res.get("peak_torque_frac", 1e9)) > pass_rules["peak_torque_frac_max"]:
             N.append(f"eval {corner}: peak_torque_frac {res.get('peak_torque_frac')} > "
-                     f"{env_ev['pass']['peak_torque_frac_max']} of the actuator limit")
-        if float(res.get("joint_limit_hits_per_min", 1e9)) > env_ev["pass"]["joint_limit_hits_per_min_max"]:
+                     f"{pass_rules['peak_torque_frac_max']} of the actuator limit")
+        if float(res.get("joint_limit_hits_per_min", 1e9)) > pass_rules["joint_limit_hits_per_min_max"]:
             N.append(f"eval {corner}: joint_limit_hits_per_min {res.get('joint_limit_hits_per_min')} > "
-                     f"{env_ev['pass']['joint_limit_hits_per_min_max']}")
+                     f"{pass_rules['joint_limit_hits_per_min_max']}")
 
     # benchmark (R42)
     if tier in env["benchmark"]["required_for"] and not card.get("benchmark", {}).get(env["benchmark"]["field"]):
@@ -511,9 +550,44 @@ def selftest():
     c["envelope_sha256"] = COMPATIBLE_ENVELOPES[4]
     run("v4_compatible", c, False, True)
     c = example_card(env, contract)
+    c["envelope_version"] = 5
+    c["envelope_sha256"] = COMPATIBLE_ENVELOPES[5]
+    run("v5_compatible", c, False, True)
+    c = example_card(env, contract)
     c["envelope_version"] = 4
     c["envelope_sha256"] = "0" * 64
     run("v4_wrong_hash", c, True, True)
+
+    # Envelope v6 two-tier eval profile: physical robot (R1) keeps 10 strict corners; virtual models get 5 game corners.
+    r1_corners, r1_pass, _, r1_tier = eval_profile(env, "unitree_r1_a5", contract)
+    vh_corners, vh_pass, _, vh_tier = eval_profile(env, "grandma", {"kind": "humanoid"})
+    vs_corners, vs_pass, _, vs_tier = eval_profile(env, "audience_spider8", {"kind": "arachnid"})
+    tier_ok = (
+        r1_tier == "physical_robot" and len(r1_corners) == 10 and r1_pass["falls_per_min_max"] == 1.0
+        and vh_tier == "virtual" and len(vh_corners) == 5 and vh_corners["push"]["push_max_mps"] == 0.8
+        and vh_pass["falls_per_min_max"] == 3.5 and vh_pass["joint_limit_hits_per_min_max"] == 5.0
+        and vs_tier == "virtual" and len(vs_corners) == 5 and vs_corners["push"]["push_max_mps"] == 0.35
+    )
+    print(f"{'v6_two_tier_profile':22s} {'PASS' if tier_ok else 'FAIL'}")
+    ok &= tier_ok
+    c = example_card(env, contract)
+    c["eval"]["corners"]["friction_lo"]["falls_per_min"] = 1.5  # > 1.0 strict R1 physical limit
+    run("r1_strict_falls", c, False, False)
+    virt_contract = {**contract, "creature": "grandma", "kind": "humanoid"}
+    vc = example_card(env, virt_contract)
+    vc["creature"] = "grandma"
+    vc["eval"]["corners"] = {
+        k: {"episodes": 20, "falls_per_min": 2.5, "lin_vel_err_mps": 0.2,
+            "peak_torque_frac": 0.9, "joint_limit_hits_per_min": 3.0, "pass": True}
+        for k in vh_corners
+    }
+    d = tmp / "virtual_5corner_ok"
+    d.mkdir()
+    write_example_log(d, env, vc["reward"]["terms"])
+    ve, vn, _vr = validate_card(vc, d, env, virt_contract)
+    vok = (not ve) and (not vn)
+    print(f"{'virtual_5corner_ok':22s} {'PASS' if vok else 'FAIL'}  ({(ve or vn or ['-'])[0]})")
+    ok &= vok
 
     # robot tier (R43)
     run("robot_ok", example_card(env, contract, tier="robot"), False, True, expect_robot=True)
