@@ -105,7 +105,11 @@ public static class TrainingQueueText
         if (q.Status == "training")
         {
             var lane = lanes.FirstOrDefault(l => l.Creature == q.Creature && l.Skill == q.Skill && l.BusyUntil is not null);
-            return lane?.BusyUntil is { } end ? $"ends about {Clock(end, now)}" : "running";
+            if (lane?.BusyUntil is not { } end)
+                return "running";
+            if (end > now)
+                return $"ends about {Clock(end, now)}";
+            return now - end <= TimeSpan.FromMinutes(10) ? "finishing soon" : "checking status";
         }
         if (q.WaitingFor is { } parent)
             return byId.TryGetValue(parent, out var p) ? $"after {Behaviour(p)} passes" : "after the item it needs passes";

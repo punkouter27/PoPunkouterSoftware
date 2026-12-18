@@ -327,7 +327,7 @@ public static class FactoryStatusReader
         if (!Directory.Exists(runsRoot))
             return;
         var now = DateTimeOffset.UtcNow;
-        var finishedRunIds = new HashSet<string>(StringComparer.Ordinal);
+        var finishedRuns = new List<FactoryTrainingDto>();
         foreach (var t in status.Training)
         {
             if (!string.Equals(t.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
@@ -345,7 +345,7 @@ public static class FactoryStatusReader
                     continue;
                 if (string.Equals(Str(root, "status"), "finished", StringComparison.OrdinalIgnoreCase))
                 {
-                    finishedRunIds.Add(t.RunId);
+                    finishedRuns.Add(t);
                     continue;
                 }
                 if (Long(root, "iter") is { } iter)
@@ -362,8 +362,38 @@ public static class FactoryStatusReader
                 // Ignore transient writes while colab_cli_bridge.py atomically replaces colab_status.json.
             }
         }
-        if (finishedRunIds.Count > 0)
-            status.Training.RemoveAll(t => t.RunId is { } rid && finishedRunIds.Contains(rid));
+        if (finishedRuns.Count > 0)
+        {
+            var finishedIds = finishedRuns.Select(t => t.RunId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            status.Training.RemoveAll(t => t.RunId is { } rid && finishedIds.Contains(rid));
+            foreach (var done in finishedRuns)
+            {
+                foreach (var q in status.Queue)
+                {
+                    if (!string.Equals(q.Status, "training", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    var sameBeh = !string.IsNullOrWhiteSpace(done.Behaviour)
+                        && string.Equals(q.Behaviour, done.Behaviour, StringComparison.OrdinalIgnoreCase);
+                    var sameCreatureSkill = !string.IsNullOrWhiteSpace(done.Creature)
+                        && !string.IsNullOrWhiteSpace(done.Skill)
+                        && string.Equals(q.Creature, done.Creature, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(q.Skill, done.Skill, StringComparison.OrdinalIgnoreCase);
+                    if (sameBeh || sameCreatureSkill)
+                        q.Status = "queued";
+                }
+                foreach (var lane in status.Factory.Lanes)
+                {
+                    if (string.Equals(lane.Id, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(lane.Creature, done.Creature, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(lane.Skill, done.Skill, StringComparison.OrdinalIgnoreCase))
+                    {
+                        lane.BusyUntil = null;
+                        lane.Creature = null;
+                        lane.Skill = null;
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
@@ -404,13 +434,18 @@ public static class FactoryStatusReader
         }
 
         // Open named model requests join the unified Software Factory priority queue so models and behaviors can be ordered together.
-        var knownIds = status.Queue.Where(q => q.Id is not null).Select(q => q.Id!).ToHashSet(StringComparer.Ordinal);
+        var knownAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var q in status.Queue)
+        {
+            foreach (var alias in QueueAliases(q))
+                knownAliases.Add(alias);
+        }
         foreach (var r in status.Requests)
         {
             if (!r.IsOpen || r.KeepOpen || !string.Equals(r.Kind, "asset", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(r.Id))
                 continue;
             var qid = $"request:{r.Id}";
-            if (!knownIds.Add(qid))
+            if (!knownAliases.Add(qid))
                 continue;
             status.Queue.Add(new FactoryQueueDto
             {
@@ -426,16 +461,17 @@ public static class FactoryStatusReader
         }
 
         // The owner's saved order shows at once, sorted the way the factory will (their order first, then the rest).
-        // Any newly queued behaviour in priorities.json not yet in status.json appears immediately as queued.
+        // Any newly queued behaviour in priorities.json not yet in status.json appears immediately as queued,
+        // unless an alias for that same behaviour (e.g. character:grandma-stand for behaviour:grandma_stand) is already present.
         if (status.Priorities is { Order.Count: > 0 } saved)
         {
             foreach (var id in saved.Order)
             {
-                if (!knownIds.Add(id) || !id.StartsWith("behaviour:", StringComparison.Ordinal))
+                if (!id.StartsWith("behaviour:", StringComparison.Ordinal) || !knownAliases.Add(id))
                     continue;
                 var bid = id["behaviour:".Length..];
                 var title = priorityLabels.TryGetValue(id, out var lbl) ? lbl : bid.Replace('_', ' ');
-                status.Queue.Add(new FactoryQueueDto
+                var synth = new FactoryQueueDto
                 {
                     Id = id,
                     Kind = "behaviour",
@@ -443,10 +479,16 @@ public static class FactoryStatusReader
                     Title = title,
                     Status = "queued",
                     Reason = "queued for training (starts on next slot)",
-                });
+                };
+                foreach (var alias in QueueAliases(synth))
+                    knownAliases.Add(alias);
+                status.Queue.Add(synth);
             }
 
-            var rank = saved.Order.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i, StringComparer.Ordinal);
+            var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < saved.Order.Count; i++)
+                rank.TryAdd(saved.Order[i], i);
+
             foreach (var q in status.Queue)
                 q.OwnerRank = RankOf(q) is { } r ? r + 1 : null;
             status.Queue = [.. status.Queue
@@ -455,13 +497,59 @@ public static class FactoryStatusReader
                 .ThenBy(x => x.i)
                 .Select(x => x.q)];
 
-            int? RankOf(FactoryQueueDto q) => q.Id is { } id && rank.TryGetValue(id, out var r) ? r : null;
+            int? RankOf(FactoryQueueDto q)
+            {
+                int? best = null;
+                foreach (var alias in QueueAliases(q))
+                {
+                    if (rank.TryGetValue(alias, out var r) && (best is null || r < best.Value))
+                        best = r;
+                }
+                return best;
+            }
         }
         else
         {
             foreach (var q in status.Queue)
                 q.OwnerRank = null;
         }
+
+        status.Queue = DeduplicateQueue(status.Queue);
+    }
+
+    /// <summary>Every queue ID alias referring to the same item (e.g. <c>character:grandma-stand</c> and <c>behaviour:grandma_stand</c>).</summary>
+    public static IEnumerable<string> QueueAliases(FactoryQueueDto q)
+    {
+        if (!string.IsNullOrWhiteSpace(q.Id))
+            yield return q.Id;
+        if (!string.IsNullOrWhiteSpace(q.Behaviour))
+            yield return $"behaviour:{q.Behaviour}";
+        if (!string.IsNullOrWhiteSpace(q.Creature) && !string.IsNullOrWhiteSpace(q.Skill))
+        {
+            yield return $"character:{q.Creature}-{q.Skill}";
+            yield return $"behaviour:{q.Creature}_{q.Skill}";
+        }
+    }
+
+    private static List<FactoryQueueDto> DeduplicateQueue(List<FactoryQueueDto> items)
+    {
+        var result = new List<FactoryQueueDto>(items.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var q in items)
+        {
+            var keys = QueueAliases(q).ToList();
+            if (keys.Count == 0)
+            {
+                result.Add(q);
+                continue;
+            }
+            if (keys.Any(seen.Contains))
+                continue;
+            foreach (var k in keys)
+                seen.Add(k);
+            result.Add(q);
+        }
+        return result;
     }
 
     public static FactoryStatusDto ReadFile(string? repoRoot)

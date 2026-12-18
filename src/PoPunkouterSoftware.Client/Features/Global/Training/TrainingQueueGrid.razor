@@ -77,7 +77,7 @@
                 </div>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Actions" Width="136px" TextAlign="TextAlign.Right">
+        <RadzenDataGridColumn Title="Actions" Width="104px" TextAlign="TextAlign.Right">
             <Template Context="q">
                 @{
                     var live = LiveOf(q);
@@ -95,9 +95,6 @@
                 else
                 {
                     var name = TrainingQueueText.Name(q);
-                    var movable = IsMovable(q);
-                    var mi = movable ? MovableIndexOf(q) : -1;
-                    var movableCount = MovableRows.Count;
                     <span class="training-queue__actions">
                         @if (live is { IsRunning: true, BehaviourId.Length: > 0 } && OnStop.HasDelegate)
                         {
@@ -106,18 +103,9 @@
                         }
                         else if (TrainingQueueText.IsModel(q) && q.Status != "building" && OnCreateModel.HasDelegate)
                         {
-                            <RadzenButton Icon="add_box" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                            <RadzenButton Text="Create" Icon="add" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
                                           Disabled="@Busy" Click="@(() => OnCreateModel.InvokeAsync(q))"
                                           aria-label="@($"Create model: {TrainingQueueText.Behaviour(q)}")" title="Create model" />
-                        }
-                        @if (movable)
-                        {
-                            <RadzenButton Icon="vertical_align_top" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@(Busy || mi <= 0)" Click="@(() => MoveTo(q, 0))" aria-label="@($"Move {name} to the top")" title="Move to top" />
-                            <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@(Busy || mi <= 0)" Click="@(() => MoveTo(q, mi - 1))" aria-label="@($"Move {name} up")" title="Up" />
-                            <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@(Busy || mi >= movableCount - 1)" Click="@(() => MoveTo(q, mi + 1))" aria-label="@($"Move {name} down")" title="Down" />
                         }
                         @if (CanRemove(q))
                         {

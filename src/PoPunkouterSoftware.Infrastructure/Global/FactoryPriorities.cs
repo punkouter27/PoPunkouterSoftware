@@ -107,11 +107,22 @@ public static partial class FactoryPriorities
         return new FactoryPrioritiesDto { Order = [.. order], UpdatedAt = now };
     }
 
-    /// <summary>Places <paramref name="itemId"/> at the front of the factory's queue (preserving any existing custom order behind it).</summary>
-    public static FactoryPrioritiesDto? EnqueueFront(string repoRoot, string itemId, DateTimeOffset now, string? label = null)
+    /// <summary>Places <paramref name="itemId"/> at the front of the factory's queue (preserving any existing custom order behind it
+    /// and removing any alias IDs referring to the same item so duplicates never accumulate).</summary>
+    public static FactoryPrioritiesDto? EnqueueFront(string repoRoot, string itemId, DateTimeOffset now, string? label = null,
+        IEnumerable<string>? aliases = null)
     {
         if (!IsValidId(itemId))
             return Read(repoRoot);
+        var drop = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { itemId };
+        if (aliases is not null)
+        {
+            foreach (var a in aliases)
+            {
+                if (!string.IsNullOrWhiteSpace(a))
+                    drop.Add(a);
+            }
+        }
         var (current, labels) = ReadWithLabels(repoRoot);
         var existing = current?.Order ?? [];
         var next = new List<string>(Math.Min(existing.Count + 1, MaxItems)) { itemId };
@@ -119,7 +130,7 @@ public static partial class FactoryPriorities
         {
             if (next.Count >= MaxItems)
                 break;
-            if (!string.Equals(id, itemId, StringComparison.Ordinal))
+            if (!drop.Contains(id))
                 next.Add(id);
         }
         if (!string.IsNullOrWhiteSpace(label))

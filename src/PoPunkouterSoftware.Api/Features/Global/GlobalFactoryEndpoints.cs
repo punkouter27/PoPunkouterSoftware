@@ -166,7 +166,23 @@ internal static class GlobalFactoryEndpoints
 
                 var creature = UniteCreatures.OrDefault(record.Creature);
                 FactoryStatusReader.ResetBehaviourAttempts(root, creature, record.Skill);
-                FactoryPriorities.EnqueueFront(root, $"behaviour:{record.Id}", clock.GetUtcNow(), record.Title);
+                var existing = FactoryStatusReader.ReadFile(root).Queue.FirstOrDefault(q =>
+                    string.Equals(q.Behaviour, record.Id, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(q.Id, $"behaviour:{record.Id}", StringComparison.OrdinalIgnoreCase)
+                    || (string.Equals(q.Creature, creature, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(q.Skill, record.Skill, StringComparison.OrdinalIgnoreCase)));
+                var canonicalId = existing?.Id is { Length: > 0 } qid && FactoryPriorities.IsValidId(qid)
+                    ? qid
+                    : $"behaviour:{record.Id}";
+                var aliases = new List<string>
+                {
+                    $"behaviour:{record.Id}",
+                    $"character:{creature}-{record.Skill}",
+                    $"behaviour:{creature}_{record.Skill}",
+                };
+                if (existing is not null)
+                    aliases.AddRange(FactoryStatusReader.QueueAliases(existing));
+                FactoryPriorities.EnqueueFront(root, canonicalId, clock.GetUtcNow(), record.Title, aliases);
                 checks.CheckSoon();
 
                 var status = FactoryStatusReader.ReadFile(root);

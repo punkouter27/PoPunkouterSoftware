@@ -1722,21 +1722,45 @@ def scout(state: State, charter: dict) -> list:
     return models
 
 
+STALE_LOCK_MINUTES = 20.0
+
+
+def acquire_cycle_lock(lock: Path, *, max_age_minutes: float = STALE_LOCK_MINUTES) -> bool:
+    """Acquire `cycle.lock` atomically, clearing dead-PID locks immediately and terminating wedged holders >20 min."""
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            return True
+        except FileExistsError:
+            try:
+                raw_pid = lock.read_text(encoding="utf-8", errors="ignore").strip()
+                holder_pid = int(raw_pid) if raw_pid.isdigit() else None
+                age = now_utc() - dt.datetime.fromtimestamp(lock.stat().st_mtime, dt.timezone.utc)
+            except OSError:
+                continue
+            alive = holder_pid is not None and holder_pid != os.getpid() and COLAB._pid_alive(holder_pid)
+            if alive and age < dt.timedelta(minutes=max_age_minutes):
+                return False
+            if alive and holder_pid is not None:
+                mins = max(1, int(age.total_seconds() // 60))
+                print(
+                    f"[factory] terminating wedged cycle PID {holder_pid} (held lock for {mins} min)",
+                    flush=True,
+                )
+                COLAB._kill_process_tree(holder_pid)
+            lock.unlink(missing_ok=True)
+    return False
+
+
 def cycle(args) -> int:
     charter = load_charter()
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock = STATE_DIR / "cycle.lock"
-    try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        os.write(fd, str(os.getpid()).encode())
-        os.close(fd)
-    except FileExistsError:
-        age = now_utc() - dt.datetime.fromtimestamp(lock.stat().st_mtime, dt.timezone.utc)
-        if age < dt.timedelta(hours=3):
-            print("another cycle is running", flush=True)
-            return 0
-        lock.unlink()
-        return cycle(args)
+    if not acquire_cycle_lock(lock):
+        print("another cycle is running", flush=True)
+        return 0
     try:
         return _cycle(charter)
     finally:

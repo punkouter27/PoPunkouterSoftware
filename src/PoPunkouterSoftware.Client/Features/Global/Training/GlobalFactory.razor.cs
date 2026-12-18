@@ -486,7 +486,28 @@ public partial class GlobalFactory
             liveById[syntheticId] = r;
         }
 
-        return ([.. pinnedLive, .. movable], liveById);
+        var merged = new List<FactoryQueueDto>(pinnedLive.Count + movable.Count);
+        var seenBehaviours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenCreatureSkills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in pinnedLive.Concat(movable))
+        {
+            var behKey = !string.IsNullOrWhiteSpace(row.Behaviour) ? row.Behaviour : null;
+            var csKey = !string.IsNullOrWhiteSpace(row.Creature) && !string.IsNullOrWhiteSpace(row.Skill)
+                ? $"{row.Creature}__{row.Skill}"
+                : null;
+            if ((behKey is not null && seenBehaviours.Contains(behKey))
+                || (csKey is not null && seenCreatureSkills.Contains(csKey)))
+            {
+                continue;
+            }
+            if (behKey is not null)
+                seenBehaviours.Add(behKey);
+            if (csKey is not null)
+                seenCreatureSkills.Add(csKey);
+            merged.Add(row);
+        }
+
+        return (merged, liveById);
     }
 
     private Dictionary<string, int> BuildCompletionByRowId(IReadOnlyList<FactoryQueueDto> rows)

@@ -700,6 +700,26 @@ class ColabCliBridgeTests(unittest.TestCase):
             )
             self.assertTrue(conn_lost2)
 
+            # Stale cycle.lock: fresh live holder blocks; >20-min live holder is killed and lock is reclaimed.
+            import os
+
+            lock = root / "cycle.lock"
+            lock.write_text("999999", encoding="utf-8")
+            killed = []
+            orig_alive, orig_kill = F.COLAB._pid_alive, F.COLAB._kill_process_tree
+            try:
+                F.COLAB._pid_alive = lambda pid: pid == 999999
+                F.COLAB._kill_process_tree = killed.append
+                self.assertFalse(F.acquire_cycle_lock(lock, max_age_minutes=20.0))
+                self.assertEqual(killed, [])
+                old_ts = (F.now_utc() - F.dt.timedelta(minutes=25)).timestamp()
+                os.utime(lock, (old_ts, old_ts))
+                self.assertTrue(F.acquire_cycle_lock(lock, max_age_minutes=20.0))
+                self.assertEqual(killed, [999999])
+                self.assertEqual(lock.read_text(encoding="utf-8"), str(os.getpid()))
+            finally:
+                F.COLAB._pid_alive, F.COLAB._kill_process_tree = orig_alive, orig_kill
+
 
 if __name__ == "__main__":
     unittest.main()

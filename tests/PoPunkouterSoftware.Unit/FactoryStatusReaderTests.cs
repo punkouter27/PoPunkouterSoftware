@@ -107,6 +107,8 @@ public sealed class FactoryStatusReaderTests
         TrainingQueueText.StatusLabel(kneel, byId, isNext: false).Should().Be("Waiting");
         TrainingQueueText.Starts(kick, lanes, byId, now).Should().EndWith("· Google Colab").And.StartWith("about ");
         TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");
+        TrainingQueueText.Starts(stand, lanes, byId, now.AddMinutes(25)).Should().Be("finishing soon");
+        TrainingQueueText.Starts(stand, lanes, byId, now.AddMinutes(40)).Should().Be("checking status");
         TrainingQueueText.Starts(walk, lanes, byId, now).Should().Be("after Stand passes");
 
         var status = new FactoryStatusDto { HasRun = true, Factory = new FactoryInfoDto { Lanes = [.. lanes] } };
@@ -151,16 +153,22 @@ public sealed class FactoryStatusReaderTests
             var updated = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(statePath))!;
             updated["attempt_resets"]!["audience_spider8__stand"]!.GetValue<int>().Should().Be(2);
 
-            // OverlayLiveColabProgress refreshes iter/iters/last_line from colab_status.json between factory cycles.
+            // OverlayLiveColabProgress refreshes iter/iters/last_line from colab_status.json between factory cycles,
+            // and alias IDs in priorities.json (behaviour:grandma_stand vs character:grandma-stand) never create duplicates.
             var statusPath = Path.Combine(tempRoot, FactoryStatusReader.RelativePath.Replace('/', Path.DirectorySeparatorChar));
             File.WriteAllText(statusPath, """
                 {
                   "factory": { "mode": "training" },
                   "training": [
                     { "run_id": "colab_live_1", "device": "colab_gpu", "creature": "audience_spider8", "skill": "stand", "iter": 0, "iters": 2000, "last_line": "Starting..." }
+                  ],
+                  "queue": [
+                    { "id": "character:grandma-stand", "kind": "character", "creature": "grandma", "skill": "stand", "behaviour": "grandma_stand", "title": "Grandma: stand", "status": "queued" },
+                    { "id": "behaviour:grandma_stand", "kind": "behaviour", "creature": "grandma", "skill": "stand", "behaviour": "grandma_stand", "title": "grandma stand", "status": "queued" }
                   ]
                 }
                 """);
+            FactoryPriorities.Save(tempRoot, ["character:grandma-stand", "behaviour:grandma_stand"], new DateTimeOffset(2026, 12, 18, 17, 0, 0, TimeSpan.Zero));
             var colabStatusPath = Path.Combine(tempRoot, "unite", "cloud_runs", "colab_live_1", "colab_status.json");
             Directory.CreateDirectory(Path.GetDirectoryName(colabStatusPath)!);
             File.WriteAllText(colabStatusPath, """
@@ -169,6 +177,8 @@ public sealed class FactoryStatusReaderTests
             var live = FactoryStatusReader.ReadFile(tempRoot);
             var colabRow = live.Training.Should().ContainSingle().Subject;
             (colabRow.Iter, colabRow.Iters, colabRow.LastLine).Should().Be((420L, 2000L, "iter  420/2000 [full_earth] ret=5.20"));
+            live.Queue.Should().ContainSingle("duplicate behaviour/character alias rows must be deduplicated")
+                .Which.Id.Should().Be("character:grandma-stand");
         }
         finally
         {

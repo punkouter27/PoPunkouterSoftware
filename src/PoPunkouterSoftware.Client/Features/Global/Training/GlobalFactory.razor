@@ -121,7 +121,7 @@
                 }
                 else
                 {
-                    <p class="app-note factory-queue-help">Live builds and training runs appear with progress inline. Drag any queued row or use its arrows to reprioritize.</p>
+                    <p class="app-note factory-queue-help">Live builds and training runs appear with progress inline. Drag any queued row by its handle to reprioritize.</p>
                     <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById" CompletionById="@completionById"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
