@@ -483,6 +483,108 @@
         "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
         "files": 40
       }
+    },
+    {
+      "name": "unitree_r1_a5_footwork_v1",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "footwork",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "d15381f6a231163e18edd7747a329b7b69d0c47b5e43b097fa8b02018cdd1200",
+      "contract_version": 4,
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
+      "physics_sha256_16": "04910ad7bdb703e5",
+      "envelope_version": 5,
+      "blob": "stpobrains/brains/unitree_r1_a5/d15381f6a231163e18edd7747a329b7b69d0c47b5e43b097fa8b02018cdd1200/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-18",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "0c1b9d0a10e94d643e12a582b12d376d74bf3178460713a749509178dcb2231b",
+      "note": "Step around in place (shuffle, pivot) v1 (behaviour unitree_r1_a5_footwork, run factory_unitree_r1_a5_footwork_20261216_102926)",
+      "model": {
+        "sha256": "474dfff292230550865885f56a51aed96e8e907b52e075fa7b3b784e5dd394b4",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/474dfff292230550865885f56a51aed96e8e907b52e075fa7b3b784e5dd394b4/",
+        "files": 40
+      }
+    },
+    {
+      "name": "unitree_r1_a5_hold_centre_v1",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "hold_centre",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "24b6d7acc3fa77a1a0684c220fb3b6311b101ee7dce4136ccf500b8380e30975",
+      "contract_version": 4,
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
+      "physics_sha256_16": "04910ad7bdb703e5",
+      "envelope_version": 5,
+      "blob": "stpobrains/brains/unitree_r1_a5/24b6d7acc3fa77a1a0684c220fb3b6311b101ee7dce4136ccf500b8380e30975/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-18",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "80b4d3d4ae0c6ed3211670120902041ce69fab56a93343c2de5b959704677c31",
+      "note": "Stay balanced when pushed v1 (behaviour unitree_r1_a5_hold_centre, run factory_unitree_r1_a5_hold_centre_20261215_112940)",
+      "model": {
+        "sha256": "474dfff292230550865885f56a51aed96e8e907b52e075fa7b3b784e5dd394b4",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/474dfff292230550865885f56a51aed96e8e907b52e075fa7b3b784e5dd394b4/",
+        "files": 40
+      }
+    },
+    {
+      "name": "unitree_r1_a5_walk_slow_v1",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "walk_slow",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "8faa7b73e7b10d404a69fa38aed3861e2891e435b7c8e74ea4d869145eb46a46",
+      "contract_version": 4,
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
+      "physics_sha256_16": "04910ad7bdb703e5",
+      "envelope_version": 5,
+      "blob": "stpobrains/brains/unitree_r1_a5/8faa7b73e7b10d404a69fa38aed3861e2891e435b7c8e74ea4d869145eb46a46/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-18",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "93cbb735c52f0ea1da008909b0ec46845a728f767d7b6a9ff6acd240de18abaa",
+      "note": "R1: slow walk (the real robot's first walk) v1 (behaviour unitree_r1_a5_walk_slow, run factory_unitree_r1_a5_walk_slow_20261215_184436)",
+      "model": {
+        "sha256": "474dfff292230550865885f56a51aed96e8e907b52e075fa7b3b784e5dd394b4",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/474dfff292230550865885f56a51aed96e8e907b52e075fa7b3b784e5dd394b4/",
+        "files": 40
+      }
     }
   ]
 }

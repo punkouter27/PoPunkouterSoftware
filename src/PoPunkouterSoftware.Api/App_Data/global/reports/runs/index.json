@@ -1,0 +1,50 @@
+{
+  "_comment": "Written by unite/tools/run_report.py (R45).",
+  "reports": [
+    {
+      "slug": "unite-factory-unitree-r1-a5-walk-slow-20261215-184436",
+      "title": "UNITE: walk_slow on unitree_r1_a5",
+      "brain": "factory_unitree_r1_a5_walk_slow_20261215_184436",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "walk_slow",
+      "date": "2026-12-18",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-factory-unitree-r1-a5-hold-centre-20261215-112940",
+      "title": "UNITE: hold_centre on unitree_r1_a5",
+      "brain": "factory_unitree_r1_a5_hold_centre_20261215_112940",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "hold_centre",
+      "date": "2026-12-18",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-factory-unitree-r1-a5-footwork-20261216-102926",
+      "title": "UNITE: footwork on unitree_r1_a5",
+      "brain": "factory_unitree_r1_a5_footwork_20261216_102926",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "footwork",
+      "date": "2026-12-18",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    }
+  ]
+}

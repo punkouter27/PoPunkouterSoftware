@@ -51,12 +51,41 @@ public static partial class UniteHomeTree
     public static bool CanWatchIn3D(UniteInventoryItemDto item) =>
         IsCompleteBehaviour(item) || IsPublishedStoreBrain(item);
 
+    /// <summary>True when the behavior passed all evaluated corners (100%) and has a candidate ready to mark Complete.</summary>
+    public static bool IsReadyToComplete(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && !IsCompleteBehaviour(item)
+        && !UniteStages.IsTraining(item)
+        && item.Corners.Count > 0
+        && item.Corners.Values.All(pass => pass)
+        && !string.IsNullOrWhiteSpace(item.PolicySha256)
+        && !string.IsNullOrWhiteSpace(item.BehaviourId);
+
+    /// <summary>True when a behavior is incomplete, not actively running, and not already 100% ready to complete.</summary>
+    public static bool CanStartOrRestart(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && !IsCompleteBehaviour(item)
+        && !UniteStages.IsTraining(item)
+        && !IsReadyToComplete(item)
+        && !string.Equals(item.Status, "Retired", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace(item.BehaviourId);
+
+    /// <summary>Action button text for a stopped/untrained behavior: "Start" before any eval/failure, else "Restart".</summary>
+    public static string StartButtonLabel(UniteInventoryItemDto item) =>
+        string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
+        || (item.Corners.Count == 0 && !item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase))
+            ? "Start"
+            : "Restart";
+
     /// <summary>
-    /// Status chip label for UNITE Home child rows: shows "Stopped · {pct}%" when an unfinished behavior is idle
-    /// between runs (keeping "Training now" / "Training · {pct}%" exclusively for actively running jobs).
+    /// Status chip label for UNITE Home child rows: shows "Ready · 100%" when all test corners pass (no point stopping),
+    /// "Stopped · {pct}%" when an unfinished behavior is idle between runs, and keeps "Training now" for running jobs.
     /// </summary>
     public static string StatusBadgeText(UniteInventoryItemDto item)
     {
+        if (IsReadyToComplete(item))
+            return "Ready · 100%";
+
         if (string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase))
         {
             var pct = CompletionPercent(item);
@@ -65,6 +94,10 @@ public static partial class UniteHomeTree
 
         return item.Status;
     }
+
+    /// <summary>Severity tone slug for UNITE Home child rows (upgrades 100% ready rows to green).</summary>
+    public static string StatusBadgeTone(UniteInventoryItemDto item) =>
+        IsReadyToComplete(item) ? "good" : item.Tone;
 
     /// <summary>Completion percentage (0–100) for an in-progress behavior: evaluated corner pass rate, else live run progress, else 0.</summary>
     public static int CompletionPercent(UniteInventoryItemDto item)

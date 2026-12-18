@@ -146,6 +146,38 @@ internal static class GlobalFactoryEndpoints
             .WithName("CheckGlobalFactoryNow")
             .RequireAuthorization()
             .RequireSameOrigin();
+
+        // Start or restart a stopped/failed behavior through the Software Factory (resets retries, puts at #1, triggers check).
+        app.MapPost("/api/global/factory/restart", async (FactoryRestartRequest body, UniteBehaviourStore store,
+                LocalTrainingService local, BenchmarkService benchmarks, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("Training can only be started or restarted when the site runs on your PC.", StatusCodes.Status409Conflict);
+                var id = body?.BehaviourId?.Trim() ?? "";
+                if (!BehaviourIds.IsValid(id))
+                    return Problem("That behavior id is not valid.", StatusCodes.Status400BadRequest);
+                var (found, record, _) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Problem($"There is no behavior '{id}'.", StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Problem("Could not reach the behavior store.", StatusCodes.Status503ServiceUnavailable);
+                if (record.Status == BehaviourStatuses.Complete)
+                    return Problem($"'{record.Title}' is already Complete.", StatusCodes.Status409Conflict);
+
+                var creature = UniteCreatures.OrDefault(record.Creature);
+                FactoryStatusReader.ResetBehaviourAttempts(root, creature, record.Skill);
+                FactoryPriorities.EnqueueFront(root, $"behaviour:{record.Id}", clock.GetUtcNow(), record.Title);
+                checks.CheckSoon();
+
+                var status = FactoryStatusReader.ReadFile(root);
+                status.ComputeBackends = benchmarks.GetComputeBackends();
+                status.ColabUsage = benchmarks.GetColabUsage();
+                return Results.Ok(status);
+            })
+            .WithTags("Global")
+            .WithName("RestartGlobalFactoryBehaviour")
+            .RequireAuthorization()
+            .RequireSameOrigin();
         return app;
     }
 

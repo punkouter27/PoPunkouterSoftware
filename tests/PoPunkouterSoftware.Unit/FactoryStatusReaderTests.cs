@@ -128,5 +128,31 @@ public sealed class FactoryStatusReaderTests
         TrainingQueueText.IsModel(kick).Should().BeFalse();
         TrainingQueueText.TypeLabel(kick).Should().Be("Behavior");
         TrainingQueueText.WaitingLine(status, [modelItem, kick], now).Should().StartWith("Next to start: Kick (Kim)");
+
+        // ResetBehaviourAttempts writes the launched-run count into state.json's attempt_resets so gave_up items re-enter the queue.
+        var tempRoot = Path.Combine(Path.GetTempPath(), "factory-reset-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var statePath = Path.Combine(tempRoot, FactoryStatusReader.StateRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
+            File.WriteAllText(statePath, """
+                {
+                  "launched": ["r1", "r2", "r3"],
+                  "runs": {
+                    "r1": { "plan": { "creature": "audience_spider8", "skill": "stand" } },
+                    "r2": { "env": { "COMMAND": "python unite_train.py --creature audience_spider8 --skill stand --out x" } },
+                    "r3": { "plan": { "creature": "grandma", "skill": "stand" } }
+                  }
+                }
+                """);
+            FactoryStatusReader.ResetBehaviourAttempts(tempRoot, "audience_spider8", "stand");
+            var updated = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(statePath))!;
+            updated["attempt_resets"]!["audience_spider8__stand"]!.GetValue<int>().Should().Be(2);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
     }
 }

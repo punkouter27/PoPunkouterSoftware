@@ -316,5 +316,47 @@ public sealed class UniteHomeTreeTests
         UniteHomeTree.StatusTargetText(new UniteInventoryItemDto()).Should().BeEmpty();
         UniteHomeTree.ItemLine(new UniteInventoryItemDto { Details = "stand · no version yet", Where = "Google Colab" }, isNestedRun: false, includeWhere: false)
             .Should().Be("stand · no version yet");
+
+        // 100% ready behaviors show Ready · 100% (green) + Mark complete, never Stopped · 100% or Restart;
+        // stopped/failed/untrained behaviors offer Start or Restart.
+        var readyBehaviour = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "unitree_r1_a5_walk_slow",
+            BehaviourId = "unitree_r1_a5_walk_slow",
+            Status = "In progress",
+            Tone = "warn",
+            PolicySha256 = "sha_walk_slow_100",
+            Corners = new Dictionary<string, bool> { ["nominal"] = true, ["push"] = true },
+        };
+        UniteHomeTree.IsReadyToComplete(readyBehaviour).Should().BeTrue();
+        UniteHomeTree.CanStartOrRestart(readyBehaviour).Should().BeFalse();
+        UniteHomeTree.StatusBadgeText(readyBehaviour).Should().Be("Ready · 100%");
+        UniteHomeTree.StatusBadgeTone(readyBehaviour).Should().Be("good");
+
+        eightOfTen.BehaviourId = "audience_spider8_stand";
+        UniteHomeTree.IsReadyToComplete(eightOfTen).Should().BeFalse();
+        UniteHomeTree.CanStartOrRestart(eightOfTen).Should().BeTrue();
+        UniteHomeTree.StartButtonLabel(eightOfTen).Should().Be("Restart");
+        UniteHomeTree.CanStartOrRestart(failedBehaviour).Should().BeTrue();
+        UniteHomeTree.StartButtonLabel(failedBehaviour).Should().Be("Restart");
+        var freshBehaviour = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "armchair_walk",
+            BehaviourId = "armchair_walk",
+            Status = "Not trained",
+        };
+        UniteHomeTree.CanStartOrRestart(freshBehaviour).Should().BeTrue();
+        UniteHomeTree.StartButtonLabel(freshBehaviour).Should().Be("Start");
+        var runningBehaviour = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "grandma_stand",
+            BehaviourId = "grandma_stand",
+            Status = "Training now",
+        };
+        UniteHomeTree.CanStartOrRestart(runningBehaviour).Should().BeFalse();
+        UniteHomeTree.IsReadyToComplete(runningBehaviour).Should().BeFalse();
     }
 }

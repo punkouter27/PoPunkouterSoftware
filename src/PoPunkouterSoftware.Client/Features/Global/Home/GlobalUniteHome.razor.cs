@@ -93,6 +93,7 @@ public partial class GlobalUniteHome
     private string? _editBodyType;
 
     private string? _statusMessage;
+    private string? _busyBehaviourId;
     private CancellationTokenSource? _statusTimer;
     private HubConnection? _hub;
     private bool _disposed;
@@ -101,6 +102,7 @@ public partial class GlobalUniteHome
     private bool CanImport => _host is { CanImportModels: true };
     private bool CanExport => _host is { CanExportToRepos: true };
     private bool CanComplete => _host is { CanPublish: true } || _resultsData is { CanComplete: true };
+    private bool CanQueueTraining => _data?.IsLocalPc == true;
     private List<string> ExportTargetRepos => [.. _exportRepos];
 
     private string? StatusMessage
@@ -489,6 +491,70 @@ public partial class GlobalUniteHome
 
     private static bool CanWatchIn3D(UniteInventoryItemDto item) =>
         UniteHomeTree.CanWatchIn3D(item);
+
+    private bool IsBehaviourActionBusy(UniteInventoryItemDto item) =>
+        !string.IsNullOrWhiteSpace(_busyBehaviourId)
+        && string.Equals(_busyBehaviourId, item.BehaviourId, StringComparison.Ordinal);
+
+    private async Task RestartBehaviourRowAsync(UniteInventoryItemDto item)
+    {
+        if (_busyBehaviourId is not null || string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        _busyBehaviourId = item.BehaviourId;
+        _problem = null;
+        StateHasChanged();
+        try
+        {
+            var (status, problem) = await Api.RestartFactoryBehaviourAsync(item.BehaviourId);
+            if (problem is not null)
+            {
+                _problem = problem;
+                return;
+            }
+            if (status is not null)
+                _factory = status;
+            StatusMessage = $"Queued {item.Name} at #1 in Software Factory — checking training lanes now.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _problem = $"Could not queue {item.Name}: {ex.Message}";
+        }
+        finally
+        {
+            _busyBehaviourId = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CompleteBehaviourRowAsync(UniteInventoryItemDto item)
+    {
+        if (_busyBehaviourId is not null || string.IsNullOrWhiteSpace(item.BehaviourId) || string.IsNullOrWhiteSpace(item.PolicySha256))
+            return;
+        _busyBehaviourId = item.BehaviourId;
+        _problem = null;
+        StateHasChanged();
+        try
+        {
+            var res = await Api.CompleteBehaviourAsync(item.BehaviourId, item.PolicySha256);
+            if (!res.Ok)
+            {
+                _problem = string.IsNullOrWhiteSpace(res.Output) ? $"Could not mark {item.Name} Complete." : res.Output;
+                return;
+            }
+            StatusMessage = $"{item.Name} is now Complete ({res.BrainName ?? "published"}) and ready to view in 3D.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _problem = $"Could not complete {item.Name}: {ex.Message}";
+        }
+        finally
+        {
+            _busyBehaviourId = null;
+            StateHasChanged();
+        }
+    }
 
     private async Task OnBehaviorRowClickAsync(UniteInventoryItemDto? item)
     {

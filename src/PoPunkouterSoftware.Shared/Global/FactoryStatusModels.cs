@@ -213,6 +213,12 @@ public sealed class FactoryPrioritiesRequest
     public List<string> Order { get; set; } = [];
 }
 
+/// <summary><c>POST /api/global/factory/restart</c> body: resets retry attempts, puts the behavior at #1, and triggers a factory check.</summary>
+public sealed class FactoryRestartRequest
+{
+    public string BehaviourId { get; set; } = "";
+}
+
 /// <summary>A finished run. <see cref="Verdict"/> is <c>promote | retry | give_up</c>.</summary>
 public sealed class FactoryResultDto
 {

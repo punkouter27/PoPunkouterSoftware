@@ -40,6 +40,62 @@ public static class FactoryStatusReader
         RewriteJsonFiles(repoRoot, [StateRelativePath, AlternateStateRelativePath], root => FilterStateObject(root, modelId, behSet));
     }
 
+    /// <summary>
+    /// Resets the factory's attempt counter for (<paramref name="creature"/>, <paramref name="skill"/>) in <c>state.json</c>
+    /// by recording the current launched-run count in <c>attempt_resets</c>, so a <c>gave_up</c> behavior re-enters the queue.
+    /// </summary>
+    public static void ResetBehaviourAttempts(string repoRoot, string creature, string skill)
+    {
+        if (string.IsNullOrWhiteSpace(creature) || string.IsNullOrWhiteSpace(skill))
+            return;
+        var key = $"{creature}__{skill}";
+        RewriteJsonFiles(repoRoot, [StateRelativePath, AlternateStateRelativePath], root =>
+        {
+            var runs = root["runs"] as JsonObject;
+            var launched = root["launched"] as JsonArray;
+            var count = 0;
+            if (launched is not null && runs is not null)
+            {
+                foreach (var entry in launched)
+                {
+                    if (entry is not JsonValue v || !v.TryGetValue<string>(out var runId) || string.IsNullOrWhiteSpace(runId))
+                        continue;
+                    if (runs[runId] is not JsonObject rec)
+                        continue;
+                    var (rc, rs) = ExtractCreatureAndSkill(rec);
+                    if (string.Equals(rc, creature, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(rs, skill, StringComparison.OrdinalIgnoreCase))
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            var resets = root["attempt_resets"] as JsonObject;
+            if (resets is null)
+            {
+                resets = new JsonObject();
+                root["attempt_resets"] = resets;
+            }
+            if (resets[key] is JsonValue existing && existing.TryGetValue<int>(out var prev) && prev == count)
+                return false;
+            resets[key] = count;
+            return true;
+        });
+    }
+
+    private static (string? Creature, string? Skill) ExtractCreatureAndSkill(JsonObject runRec)
+    {
+        if (runRec["env"] is JsonObject env && NodeStr(env, "COMMAND") is { Length: > 0 } cmd
+            && BehaviourRunAdoption.ParseTrainerCommand(cmd) is { } parsed)
+        {
+            return (parsed.Identity.Creature, parsed.Identity.Skill);
+        }
+        if (runRec["plan"] is JsonObject plan)
+            return (NodeStr(plan, "creature"), NodeStr(plan, "skill"));
+        return (null, null);
+    }
+
     private static void RewriteJsonFiles(string repoRoot, string[] relativePaths, Func<JsonObject, bool> filter)
     {
         foreach (var rel in relativePaths)
