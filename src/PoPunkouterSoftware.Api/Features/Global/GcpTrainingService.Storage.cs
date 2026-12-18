@@ -245,22 +245,27 @@ public sealed partial class GcpTrainingService
     }
 
     /// <summary>
-    /// The folder of a finished run pulled to this PC by <c>gcp_queue.py pull</c>
-    /// (<c>scripts/gcp/runs/&lt;run&gt;/artifacts/unite/cloud_runs/&lt;run&gt;[/&lt;sub&gt;]</c>), only when it
-    /// holds the card (a copy pulled mid-run would be stale); null on Azure or when there is none.
+    /// The folder of a finished run pulled to this PC by <c>gcp_queue.py pull</c> or Colab
+    /// (<c>unite/cloud_runs/&lt;run&gt;[/&lt;sub&gt;]</c> or <c>scripts/gcp/runs/&lt;run&gt;/artifacts/unite/cloud_runs/&lt;run&gt;[/&lt;sub&gt;]</c>),
+    /// only when it holds the card (a copy pulled mid-run would be stale); null on Azure or when there is none.
     /// </summary>
     public string? PulledRunDir(string runId)
     {
         if (!_env.IsDevelopment() || !BehaviourRunAdoption.IsRunId(runId) || _repoRoot.Value is not { } repo)
             return null;
-        var root = Path.Combine(repo, PulledRunsDir, runId, "artifacts", BehaviourTrainingPlan.CloudRunsDir, runId);
-        if (!Directory.Exists(root))
-            return null;
-        if (File.Exists(Path.Combine(root, "policy.training.json")))
-            return root;
-        return Directory.GetDirectories(root)
-            .Order(StringComparer.Ordinal)
-            .FirstOrDefault(d => File.Exists(Path.Combine(d, "policy.training.json")));
+        string? FindCardDir(string root)
+        {
+            if (!Directory.Exists(root))
+                return null;
+            if (File.Exists(Path.Combine(root, "policy.training.json")))
+                return root;
+            return Directory.GetDirectories(root)
+                .Order(StringComparer.Ordinal)
+                .FirstOrDefault(d => File.Exists(Path.Combine(d, "policy.training.json")));
+        }
+
+        return FindCardDir(Path.Combine(repo, BehaviourTrainingPlan.CloudRunsDir, runId))
+            ?? FindCardDir(Path.Combine(repo, PulledRunsDir, runId, "artifacts", BehaviourTrainingPlan.CloudRunsDir, runId));
     }
 
     /// <summary>Where gcp_queue.py keeps each run (job.env, and pulled artifacts), relative to the repo.</summary>

@@ -300,7 +300,9 @@ internal static partial class GlobalBehaviourEndpoints
         // (unite_eval.py --stamp-card, a changed pass rule) shows its verdict now, not the one stored when it finished
         // (2026-12-05: a brain that never moved stayed "10/10" and Step 3 kept offering it as the best to start from).
         var pending = sessions.Where(s => s.State == SessionStates.Finished
-            && (candidates.All(c => c.RunId != s.RunId) || (s.Target == TrainingTargets.Laptop && laptop.IsAvailable))).ToList();
+            && (candidates.All(c => c.RunId != s.RunId)
+                || (s.Target == TrainingTargets.Laptop && laptop.IsAvailable)
+                || (s.Target == TrainingTargets.Cloud && cloud.PulledRunDir(s.RunId) is not null))).ToList();
         if (pending.Count == 0)
             return candidates;
 
