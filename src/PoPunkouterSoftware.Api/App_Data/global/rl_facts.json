@@ -682,8 +682,8 @@
   },
   "PoRobotTrain": {
     "benchmark": null,
-    "onnx_total_found": 33,
-    "onnx_shipped_count": 32,
+    "onnx_total_found": 32,
+    "onnx_shipped_count": 31,
     "onnx_samples": [
       {
         "rel": "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx",
@@ -1031,7 +1031,7 @@
         ]
       }
     ],
-    "mjcf_count": 11,
+    "mjcf_count": 9,
     "mjcf_samples": [
       {
         "rel": "PoRobotTrain/external/urlab_bridge/assets/robots/g1/g1_29dof_rev_1_0.xml",
@@ -1088,24 +1088,6 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoRobotTrain/mjcf/r1_twin_stand_train.xml",
-        "bodies": 28,
-        "joints_total": 28,
-        "free_joints": 1,
-        "actuated_joints": 27,
-        "actuators": 26,
-        "timestep": "0.005"
-      },
-      {
-        "rel": "PoRobotTrain/mjcf/r1_twin_train.xml",
-        "bodies": 27,
-        "joints_total": 28,
-        "free_joints": 1,
-        "actuated_joints": 27,
-        "actuators": 26,
-        "timestep": "0.005"
-      },
-      {
         "rel": "PoRobotTrain/mjcf/scene_ground.xml",
         "bodies": 27,
         "joints_total": 28,
@@ -1122,6 +1104,15 @@
         "actuated_joints": 27,
         "actuators": 26,
         "timestep": "0.005"
+      },
+      {
+        "rel": "PoRobotTrain/unite/models/unitree_r1_a5/creature.xml",
+        "bodies": 27,
+        "joints_total": 28,
+        "free_joints": 1,
+        "actuated_joints": 27,
+        "actuators": 26,
+        "timestep": null
       }
     ],
     "yaml_configs": [

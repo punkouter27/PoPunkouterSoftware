@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-17T12:01:46+00:00",
+ "generated": "2026-12-18T12:02:08+00:00",
  "brains": [
   {
    "name": "r1_air_kick_q1206c",
@@ -830,6 +830,24 @@
    "failing_corners": [],
    "in_store": true,
    "modified": "2026-12-13"
+  },
+  {
+   "path": "PoBoxUnreal/unite/brains/worm3_crawl_v1/policy.json",
+   "repo": "PoBoxUnreal",
+   "name": "worm3_crawl_v1",
+   "creature": "worm3",
+   "skill": "crawl",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-05"
   }
  ],
  "skills": [
@@ -942,7 +960,7 @@
    "backlog": true,
    "jobs": [
     {
-     "id": "unite_r1_walk_backstep_cpu",
+     "id": "unite_r1_guarded_walk_cpu",
      "catalog": "cloud"
     }
    ],
@@ -1236,66 +1254,6 @@
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
    "store_brains": 1,
    "local_runs": 0
-  },
-  {
-   "id": "unitree_r1_a5_supine_dead_bug",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_dead_bug",
-   "title": "supine_dead_bug",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "unitree_r1_a5_dead_bug_20261210_003140",
-    "policy_sha256": "73858a652541101b96913cecaab7e1e0cc76567bb234f0f27a1dcc85ed58bb19",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "scope": "posture",
-    "ready": true,
-    "in_store": false,
-    "corners_passed": 7,
-    "corners_total": 7,
-    "failing_corners": [],
-    "path": "PoPunkouterSoftware/unite/behaviour_runs/unitree_r1_a5_dead_bug_20261210_003140/policy.json",
-    "date": "2026-12-10"
-   },
-   "next_action": "Close the envelope: 7/7 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
-   "store_brains": 0,
-   "local_runs": 1
-  },
-  {
-   "id": "unitree_r1_a5_supine_glute_bridge",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_glute_bridge",
-   "title": "supine_glute_bridge",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "unitree_r1_a5_glute_bridge_20261209_235312",
-    "policy_sha256": "df69ae1f035cdd4ac30b4c2dc1f1be6e1b82a7d87fc8bbe20ff5ac299c099281",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "scope": "posture",
-    "ready": true,
-    "in_store": false,
-    "corners_passed": 7,
-    "corners_total": 7,
-    "failing_corners": [],
-    "path": "PoPunkouterSoftware/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_235312/policy.json",
-    "date": "2026-12-10"
-   },
-   "next_action": "Close the envelope: 7/7 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
-   "store_brains": 0,
-   "local_runs": 4
   },
   {
    "id": "unitree_r1_a5_waist_twist",

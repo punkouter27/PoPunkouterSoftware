@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-17T12:01:44+00:00",
+ "generated": "2026-12-18T12:02:06+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -42,23 +42,6 @@
    ]
   },
   {
-   "id": "unite_r1_walk_backstep_cpu",
-   "label": "UNITE R1 walk, backward-push fine-tune from r1_walk_push_cloud (release tier, CPU, 8 workers)",
-   "repo": "PoPunkouterSoftware",
-   "source": "PoPunkouterSoftware",
-   "extra_repos": [],
-   "device": "cpu",
-   "cwd": "unite/tools",
-   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu && mkdir -p ../seeds && gcloud storage cp --quiet gs://po-rl-training-7106-jobs/jobs/r1_walk_push_cloud/unite/cloud_runs/r1_walk_push_cloud/walk/latest.pt ../seeds/r1_walk_push_cloud_latest.pt",
-   "command": "mkdir -p ../cloud_runs/{run_id} && OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 2500 --resume-from ../seeds/r1_walk_push_cloud_latest.pt --curriculum full --push-on-prob 0.9 --push-back-frac 0.6 --out ../cloud_runs/{run_id}/walk > ../cloud_runs/{run_id}/walk.log 2>&1",
-   "hours": 8,
-   "timeout_grace_minutes": 30,
-   "self_limiting": true,
-   "artifacts": [
-    "unite/cloud_runs"
-   ]
-  },
-  {
    "id": "unite_r1_supine_hold_cpu",
    "label": "UNITE R1 lying on its back, hold still (posture skill, UNITE v3.2), release tier (reference trainer, CPU)",
    "repo": "PoPunkouterSoftware",
@@ -82,14 +65,14 @@
    "source": "PoPunkouterSoftware",
    "extra_repos": [],
    "device": "cpu",
-   "cwd": "docs/unite/tools",
+   "cwd": "unite/tools",
    "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
    "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --app UNITE --cpu --workers 8 --torch-threads 2 --num-envs 128 --steps 64 --iters 3000 --curriculum full --ckpt-every 100 --skill stand --resume-from ../guard_seeds/r1_stand_guarded_1/latest.pt --push-on-prob 0.98 --push-back-frac 0.65 --reward-scale fall=80,track_lin_vel_xy=0.5,upright=2,action_l2=0.5,action_rate=0.5,torque_l2=3,joint_limit=10 --lr 0.0002 --desired-kl 0.015 --entropy-coef 0.002 --out ../cloud_runs/{run_id}/r1_stand_guarded 2>&1 | tee ../cloud_runs/{run_id}/r1_stand_guarded.log; exit ${PIPESTATUS[0]}",
    "hours": 6,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [
-    "docs/unite/cloud_runs"
+    "unite/cloud_runs"
    ]
   },
   {
@@ -99,14 +82,14 @@
    "source": "PoPunkouterSoftware",
    "extra_repos": [],
    "device": "cpu",
-   "cwd": "docs/unite/tools",
+   "cwd": "unite/tools",
    "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
    "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --app UNITE --cpu --workers 8 --torch-threads 2 --num-envs 64 --steps 64 --iters 3000 --curriculum full --ckpt-every 100 --skill walk --resume-from ../guard_seeds/r1_walk_v12_portable/latest.pt --push-on-prob 0.95 --push-back-frac 0.75 --reward-scale fall=40,track_lin_vel_xy=2.5,upright=2,action_l2=0.5,action_rate=1,torque_l2=3,joint_limit=10 --lr 0.00015 --desired-kl 0.012 --entropy-coef 0.001 --out ../cloud_runs/{run_id}/r1_walk_guarded 2>&1 | tee ../cloud_runs/{run_id}/r1_walk_guarded.log; exit ${PIPESTATUS[0]}",
    "hours": 6,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [
-    "docs/unite/cloud_runs"
+    "unite/cloud_runs"
    ]
   },
   {
@@ -116,14 +99,14 @@
    "source": "PoPunkouterSoftware",
    "extra_repos": [],
    "device": "cpu",
-   "cwd": "docs/unite/tools",
+   "cwd": "unite/tools",
    "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
    "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --app UNITE --cpu --workers 8 --torch-threads 2 --num-envs 128 --steps 64 --iters 3000 --curriculum full --ckpt-every 100 --skill walk_slow --resume-from ../guard_seeds/r1_walk_guarded_1/latest.pt --push-on-prob 0.98 --push-back-frac 0.7 --reward-scale fall=60,track_lin_vel_xy=2.5,upright=2,action_l2=0.5,action_rate=0.5,torque_l2=3,joint_limit=10 --lr 0.00015 --desired-kl 0.012 --entropy-coef 0.001 --out ../cloud_runs/{run_id}/r1_walk_slow 2>&1 | tee ../cloud_runs/{run_id}/r1_walk_slow.log; exit ${PIPESTATUS[0]}",
    "hours": 6,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [
-    "docs/unite/cloud_runs"
+    "unite/cloud_runs"
    ]
   }
  ],

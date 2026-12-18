@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-17T07:05:43-05:00",
- "ledger": "docs/unite/speed/runs.jsonl",
+ "generated": "2026-12-18T07:05:18-05:00",
+ "ledger": "unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
   {
@@ -53,14 +53,14 @@
    "gpu": null,
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
-   "runs": 16,
-   "envSteps": 224819200,
-   "hours": 17.79,
-   "medianStepsPerS": 3582.9,
+   "runs": 18,
+   "envSteps": 257587200,
+   "hours": 19.51,
+   "medianStepsPerS": 3588.3,
    "bestStepsPerS": 6505.0,
-   "hoursPer10M": 0.78,
+   "hoursPer10M": 0.77,
    "usdPer10M": 0.062,
-   "lastUsed": "2026-12-17T04:13:33+00:00",
+   "lastUsed": "2026-12-17T19:39:58+00:00",
    "derivedRuns": 0
   },
   {
@@ -1042,6 +1042,20 @@
    "source": "gs://po-rl-training-7106-jobs/jobs/worm2_m5_cloud/docs/unite/cloud_runs/worm2_m5_cloud/worm2_crawl/speed.json"
   },
   {
+   "runId": "audience_worm3_crawl_patrol",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "audience_worm3",
+   "skill": "crawl_patrol",
+   "numEnvs": 128,
+   "envSteps": 16384000,
+   "wallS": 2592.7,
+   "stepsPerS": 6319.4,
+   "started": "2026-12-17T17:25:21+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_audience_worm3_crawl_patrol_20261217_122351/unite/cloud_runs/factory_audience_worm3_crawl_patrol_20261217_122351/audience_worm3_crawl_patrol/speed.json"
+  },
+  {
    "runId": "_benchmark",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "cpu",
@@ -1082,6 +1096,20 @@
    "started": "2026-12-08T03:34:29+00:00",
    "derived": false,
    "source": "gs://po-rl-training-7106-jobs/jobs/bhv_worm3_jump_20261208_033319/docs/unite/cloud_runs/bhv_worm3_jump_20261208_033319/speed.json"
+  },
+  {
+   "runId": "audience_spider8_stand",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "audience_spider8",
+   "skill": "stand",
+   "numEnvs": 128,
+   "envSteps": 16384000,
+   "wallS": 3583.6,
+   "stepsPerS": 4571.9,
+   "started": "2026-12-17T18:40:14+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_audience_spider8_stand_20261217_133850/unite/cloud_runs/factory_audience_spider8_stand_20261217_133850/audience_spider8_stand/speed.json"
   },
   {
    "runId": "r1_leg_swing_v1",
