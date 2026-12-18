@@ -84,6 +84,29 @@ public static class FactoryStatusReader
             resets[key] = count;
             return true;
         });
+
+        // Also revive any gave_up row in status.json immediately so Home and Software Factory both show it as queued right away.
+        RewriteJsonFiles(repoRoot, [RelativePath, AlternateRelativePath], root =>
+        {
+            if (root["queue"] is not JsonArray queue)
+                return false;
+            var changed = false;
+            foreach (var entry in queue)
+            {
+                if (entry is not JsonObject o)
+                    continue;
+                if (!string.Equals(NodeStr(o, "status"), "gave_up", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (string.Equals(NodeStr(o, "creature"), creature, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(NodeStr(o, "skill"), skill, StringComparison.OrdinalIgnoreCase))
+                {
+                    o["status"] = "queued";
+                    o["attempts"] = 0;
+                    changed = true;
+                }
+            }
+            return changed;
+        });
     }
 
     private static (string? Creature, string? Skill) ExtractCreatureAndSkill(JsonObject runRec)

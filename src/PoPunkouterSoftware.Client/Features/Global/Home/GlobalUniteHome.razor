@@ -293,33 +293,29 @@
                                                         </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>
-                                                <RadzenDataGridColumn Title="Action" Sortable="false" Width="9.5rem">
+                                                <RadzenDataGridColumn Title="Action" Sortable="false" Width="12rem">
                                                     <Template Context="item">
                                                         @{ var queuePos = UniteHomeTree.QueuePosition(item, _factory); }
-                                                        @if (CanWatchIn3D(item))
-                                                        {
-                                                            <span @onclick:stopPropagation="true">
+                                                        <div class="unite-action-buttons" @onclick:stopPropagation="true">
+                                                            @if (CanWatchIn3D(item))
+                                                            {
                                                                 <RadzenButton Text="View 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
                                                                               Click="@(() => OpenWatchModalAsync(item))"
                                                                               aria-label="@($"View 3D: {item.Name}")" />
-                                                            </span>
-                                                        }
-                                                        else if (UniteHomeTree.IsReadyToComplete(item) && CanComplete)
-                                                        {
-                                                            var busy = IsBehaviourActionBusy(item);
-                                                            <span @onclick:stopPropagation="true">
+                                                            }
+                                                            @if (UniteHomeTree.IsReadyToComplete(item) && CanComplete)
+                                                            {
+                                                                var busy = IsBehaviourActionBusy(item);
                                                                 <RadzenButton Text="@(busy ? "Completing…" : "Mark complete")" Icon="check_circle"
                                                                               ButtonStyle="ButtonStyle.Success" Size="ButtonSize.ExtraSmall"
                                                                               Disabled="@(_busyBehaviourId is not null)"
                                                                               Click="@(() => CompleteBehaviourRowAsync(item))"
                                                                               aria-label="@($"Mark complete: {item.Name}")" />
-                                                            </span>
-                                                        }
-                                                        else if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
-                                                        {
-                                                            var label = UniteHomeTree.StartButtonLabel(item);
-                                                            var busy = IsBehaviourActionBusy(item);
-                                                            <span @onclick:stopPropagation="true">
+                                                            }
+                                                            else if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
+                                                            {
+                                                                var label = UniteHomeTree.StartButtonLabel(item);
+                                                                var busy = IsBehaviourActionBusy(item);
                                                                 <RadzenButton Text="@(busy ? "Queueing…" : label)"
                                                                               Icon="@(label == "Start" ? "play_arrow" : "restart_alt")"
                                                                               ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
@@ -327,8 +323,8 @@
                                                                               Disabled="@(_busyBehaviourId is not null)"
                                                                               Click="@(() => RestartBehaviourRowAsync(item))"
                                                                               aria-label="@($"{label} {item.Name}")" />
-                                                            </span>
-                                                        }
+                                                            }
+                                                        </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>
                                             </Columns>

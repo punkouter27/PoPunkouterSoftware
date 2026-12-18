@@ -131,12 +131,14 @@
                 }
                 @if (stalled.Count > 0)
                 {
-                    <details class="factory-more">
+                    var stalledHasHighlight = HasHighlight && stalled.Any(q => TrainingQueueText.IsHighlighted(q, HighlightBehaviour, HighlightModel, HighlightSkill));
+                    <details class="factory-more" open="@stalledHasHighlight">
                         <summary>@stalled.Count blocked or given up</summary>
                         <ul class="factory-list factory-list--muted" aria-label="Blocked or given-up items">
                             @foreach (var q in stalled)
                             {
-                                <li>
+                                var isHit = TrainingQueueText.IsHighlighted(q, HighlightBehaviour, HighlightModel, HighlightSkill);
+                                <li class="@(isHit ? "is-highlighted" : null)">
                                     <span class="factory-list__main">
                                         <SeverityBadge Tone="@TrainingQueueText.TypeTone(q)" Text="@TrainingQueueText.TypeLabel(q)" />
                                         <span>@TrainingQueueText.Model(q) · @TrainingQueueText.Behaviour(q)</span>

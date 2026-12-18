@@ -168,8 +168,8 @@ public sealed class UniteHomeTreeTests
         };
         UniteHomeTree.CanWatchIn3D(completeBeh).Should().BeTrue();
         UniteHomeTree.CanWatchIn3D(extraStoreBrain).Should().BeTrue();
-        UniteHomeTree.CanWatchIn3D(inProgressWithCandidate).Should().BeFalse();
-        UniteHomeTree.CanWatchIn3D(beh).Should().BeFalse();
+        UniteHomeTree.CanWatchIn3D(inProgressWithCandidate).Should().BeTrue("trained candidates can be viewed in 3D even before passing 10/10");
+        UniteHomeTree.CanWatchIn3D(beh).Should().BeFalse("untrained behaviors with no policy cannot be viewed yet");
         UniteHomeTree.CanWatchIn3D(activeRunOnSpider).Should().BeFalse();
         UniteHomeTree.CanWatchIn3D(legacyBrain).Should().BeFalse();
         UniteHomeTree.CanWatchIn3D(untrainedOnEmpty).Should().BeFalse();
@@ -375,6 +375,15 @@ public sealed class UniteHomeTreeTests
         UniteHomeTree.CanStartOrRestart(eightOfTen, spiderPos).Should().BeFalse("already #1 in queue");
         UniteHomeTree.CanStartOrRestart(failedBehaviour, queuePosition: 2).Should().BeTrue("queued behind #1 can be bumped to #1");
         UniteHomeTree.QueuePosition(runningBehaviour, factoryStatus).Should().BeNull();
+
+        // A gave_up item in factory.Queue must NOT show as Queued even if its ID still sits in priorities.json.
+        var gaveUpFactory = new FactoryStatusDto
+        {
+            Queue = [new FactoryQueueDto { Id = "behaviour:audience_spider8_stand", Behaviour = "audience_spider8_stand", Status = "gave_up" }],
+            Priorities = new FactoryPrioritiesDto { Order = ["behaviour:audience_spider8_stand"] },
+        };
+        UniteHomeTree.QueuePosition(eightOfTen, gaveUpFactory).Should().BeNull("gave_up rows are stopped, not queued");
+        UniteHomeTree.CanStartOrRestart(eightOfTen, UniteHomeTree.QueuePosition(eightOfTen, gaveUpFactory)).Should().BeTrue("Restart must be available once gave_up");
 
         // Clicking a queued or training chip jumps straight to /global/factory highlighting that exact training row.
         eightOfTen.ModelId = "audience_spider8";

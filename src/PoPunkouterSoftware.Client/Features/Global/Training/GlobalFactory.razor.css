@@ -131,6 +131,14 @@
     opacity: 0.65;
 }
 
+.factory-list li.is-highlighted {
+    background: var(--po-accent-soft);
+    box-shadow: inset 4px 0 0 var(--po-accent), inset 0 1px 0 var(--po-accent), inset 0 -1px 0 var(--po-accent);
+    border-radius: var(--po-radius-sm);
+    padding: var(--po-space-1) var(--po-space-2);
+    opacity: 1;
+}
+
 .factory-arrows {
     display: inline-flex;
     flex-shrink: 0;

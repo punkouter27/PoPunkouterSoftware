@@ -324,6 +324,13 @@
     line-height: 1.2;
 }
 
+.unite-action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
 .unite-home-cat {
     display: inline-block;
     padding: 1px 7px;

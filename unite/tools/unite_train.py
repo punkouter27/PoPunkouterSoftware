@@ -1303,6 +1303,12 @@ def train(args) -> int:
     else:
         obs_buf = pool.reset(0.0)
 
+    # Keep policy noise bounded so PPO can never inflate action_std into a high-torque suicide trap.
+    min_log_std = math.log(0.05)
+    max_log_std = math.log(max(1.0, float(args.init_std)))
+    with torch.no_grad():
+        model.log_std.clamp_(min=min_log_std, max=max_log_std)
+
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         writer = None
         # The last finished episodes' mean (return, length): logged again in an iteration where no episode ended, so
@@ -1472,6 +1478,8 @@ def train(args) -> int:
                     torch.nn.utils.clip_grad_norm_(critic_params, 1.0)
                     if policy_on:
                         opt.step()
+                        with torch.no_grad():
+                            model.log_std.clamp_(min=min_log_std, max=max_log_std)
                     opt_v.step()
                     loss_v_acc += l_v.detach()
                     ent_acc += ent.detach().mean()

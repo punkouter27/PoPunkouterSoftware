@@ -275,7 +275,10 @@ class WorkListAndRecipes(unittest.TestCase):
         job = F.job_for(item, again, self.charter)
         self.assertEqual(F.trainer_args(job["command"].replace("{run_id}", "r"))["skill"], "walk_slow")
         spider = F.recipe({"creature": "audience_spider8", "skill": "stand"}, self.state, self.charter)
-        self.assertNotIn("--reward-scale", spider["flags"])
+        srs = spider["flags"][spider["flags"].index("--reward-scale") + 1]
+        self.assertIn("alive=3", srs)
+        self.assertIn("action_l2=0.25", srs)
+        self.assertEqual(spider["flags"][spider["flags"].index("--init-std") + 1], "0.5")
         worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
         wrs = worm["flags"][worm["flags"].index("--reward-scale") + 1]
         self.assertIn("track_lin_vel_xy=5", wrs)
@@ -662,6 +665,15 @@ class ColabCliBridgeTests(unittest.TestCase):
             F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-18T00:00:00Z"), runs_root=runs_root)
             self.assertTrue(st.data["runs"][rid2]["result"].get("infra_fail"))
             self.assertEqual(F.attempts_of(st, "audience_spider8", "stand"), 0)
+
+            # Arachnid stand recipe applies positive stay-alive balance and light per-motor penalties.
+            spider_plan = F.recipe(
+                {"creature": "audience_spider8", "skill": "stand", "title": "Spider stand"}, st, charter
+            )
+            spider_cmd = " ".join(spider_plan["flags"])
+            self.assertIn("alive=3", spider_cmd)
+            self.assertIn("action_l2=0.25", spider_cmd)
+            self.assertIn("--init-std 0.5", spider_cmd)
 
             # Colab runner script streams child stdout through sys.stdout and _stream_colab_exec flushes live iters.
             runner_src = F.COLAB.build_remote_runner_py(rid2, "audience_spider8_stand", ["--iters", "2000"])

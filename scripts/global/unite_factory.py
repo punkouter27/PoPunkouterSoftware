@@ -628,15 +628,13 @@ def watch_colab_training(
 
 
 def is_colab_alloc_failure(st: dict) -> bool:
-    """True when a Colab run failed on infra before training started (GPU refusal or startup websocket drop)."""
+    """True when a Colab run failed on infra/setup before iter 1, so it should not burn a training retry."""
     msg = (st.get("last_line") or "").lower()
     if not st.get("gpu") and any(
         tok in msg for tok in ("could not allocate a colab", "allocation refused", "precondition failed")
     ):
         return True
-    if int(st.get("iter") or 0) == 0 and any(
-        tok in msg for tok in ("websocket connection lost", "connection was lost", "session stalled with no output")
-    ):
+    if int(st.get("iter") or 0) == 0 and st.get("exit_code") not in (None, 0, "0"):
         return True
     return False
 
@@ -1219,6 +1217,15 @@ def posture_recipe(creature: str, skill: str) -> dict:
             "warp_iters": POSTURE_ITERS}  # fmt: skip
 
 
+def _creature_kind(creature: str) -> str:
+    """Read the creature's body kind from `unite/creatures/<creature>/contract.json` (e.g. 'arachnid')."""
+    try:
+        data = json.loads((CREATURES / creature / "contract.json").read_text(encoding="utf-8"))
+        return str(data.get("kind") or "").lower()
+    except (OSError, ValueError):
+        return ""
+
+
 def recipe(item: dict, state: State, charter: dict) -> dict:
     """The trainer flags for one work item: the R1's guarded recipes (excluding app-scene skills like dribble),
     plain defaults for other creatures, adjusted cumulatively across failed attempts (pushes failing -> more push
@@ -1297,6 +1304,28 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         notes.append("crawler locomotion scale (high velocity weight, low action penalty)")
         if chosen_seed is not None:
             flags += ["--lr", "0.0003"]
+    elif _creature_kind(creature) == "arachnid" and skill in ("stand", "hold_centre"):
+        # Multi-legged (24-motor) arachnids accumulate huge action_l2/action_rate sums; keep stay-alive & upright
+        # strongly positive above per-motor penalties so PPO never falls into a flip-over suicide trap.
+        iters, hours = (2500, 4.0) if n_failed else (2000, 3.5)
+        rs = {
+            "alive": 3.0,
+            "upright": 3.5 if slope_fails else 3.0,
+            "action_l2": 0.25,
+            "action_rate": 0.25,
+            "task_torque_sat": 0.25,
+            "task_joint_stop": 0.25,
+        }
+        if slope_fails or push_fails:
+            flags += ["--slope-on-prob", "0.9"]
+            rs["fall"] = 10.0
+            notes.append("stronger slope and upright training")
+        flags += [
+            "--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items()),
+            "--init-std", "0.5", "--lr", "0.00015", "--entropy-coef", "0.001",
+            "--num-envs", "128", "--iters", str(iters),
+        ]
+        notes.append("arachnid balance scale (positive stay-alive margin, light per-motor penalty)")
     else:
         iters, hours = (2000, 4.0) if is_app_scene else (2000, 3.5)
         rs: dict[str, float] = {}

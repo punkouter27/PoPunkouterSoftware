@@ -47,9 +47,13 @@ public static partial class UniteHomeTree
                 || string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase)
                 || item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>True only when the behavior/brain is complete and can be viewed in 3D (hidden while in progress).</summary>
+    /// <summary>True when the behavior/brain has a finished trained policy that can be viewed in 3D (even if it failed some or all tests).</summary>
     public static bool CanWatchIn3D(UniteInventoryItemDto item) =>
-        IsCompleteBehaviour(item) || IsPublishedStoreBrain(item);
+        IsCompleteBehaviour(item)
+        || IsPublishedStoreBrain(item)
+        || (item.Category == UniteInventoryCategories.Behaviour
+            && !UniteStages.IsTraining(item)
+            && !string.IsNullOrWhiteSpace(PlayablePolicySha256(item)));
 
     /// <summary>True when the behavior passed all evaluated corners (100%) and has a candidate ready to mark Complete.</summary>
     public static bool IsReadyToComplete(UniteInventoryItemDto item) =>
@@ -87,14 +91,22 @@ public static partial class UniteHomeTree
                 && string.Equals(q.Skill, item.Skill, StringComparison.OrdinalIgnoreCase));
 
         var rank = 0;
+        var seenInQueue = false;
         foreach (var q in factory.Queue)
         {
+            var matched = MatchesQueue(q);
+            if (matched)
+                seenInQueue = true;
             if (q.Status is not (null or "" or "queued"))
                 continue;
             rank++;
-            if (MatchesQueue(q))
+            if (matched)
                 return rank;
         }
+
+        // If the factory explicitly lists this behavior as gave_up/blocked/training, never treat stale priorities.json entries as queued.
+        if (seenInQueue)
+            return null;
 
         if (expectedId is not null && factory.Priorities?.Order is { Count: > 0 } order)
         {
