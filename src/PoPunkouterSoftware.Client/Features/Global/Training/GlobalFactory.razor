@@ -83,6 +83,7 @@
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
 
             var (consolidated, liveById) = BuildConsolidatedQueue();
+            var completionById = BuildCompletionByRowId(consolidated);
             var activeCount = InProgressRows.Count;
             var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
             var stalled = _order.Where(q => !q.CanMove && q.Status is "blocked" or "gave_up" && !suggested.ContainsKey(q.Id ?? "")).ToList();
@@ -97,11 +98,11 @@
                         }
                     </div>
                     <span class="factory-panel__tools">
-                        @if (!string.IsNullOrWhiteSpace(HighlightModel))
+                        @if (HasHighlight)
                         {
-                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Highlighted: {UniteStepper.ModelName(HighlightModel)}")" />
+                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Highlighted: {HighlightLabel(consolidated)}")" />
                             <RadzenButton Text="Clear" Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Click="ClearHighlight" aria-label="Clear highlighted model" />
+                                          Click="ClearHighlight" aria-label="Clear highlight" />
                         }
                         @if (_data?.Priorities is not null)
                         {
@@ -121,7 +122,8 @@
                 else
                 {
                     <p class="app-note factory-queue-help">Live builds and training runs appear with progress inline. Drag any queued row or use its arrows to reprioritize.</p>
-                    <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById" HighlightModel="@HighlightModel"
+                    <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById" CompletionById="@completionById"
+                                       HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync" OnStop="StopRunAsync" />
                 }

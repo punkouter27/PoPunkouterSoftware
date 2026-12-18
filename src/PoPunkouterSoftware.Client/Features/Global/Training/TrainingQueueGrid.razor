@@ -1,6 +1,8 @@
 @namespace PoPunkouterSoftware.Client
 @using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
 @using PoPunkouterSoftware.Shared
+@inject IJSRuntime JS
 
 @* Consolidated Software Factory grid: live in-progress models/behaviors (with inline progress bar, facts & Stop)
    and the drag-to-reorder priority queue in one compact table with zero horizontal scroll. *@
@@ -62,7 +64,7 @@
                         </div>
                     }
                     <span class="is-phone-only training-queue__phone">
-                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, CompletionOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
                     </span>
                 </div>
             </Template>
@@ -70,7 +72,7 @@
         <RadzenDataGridColumn Title="Status" Width="175px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">
                 <div class="training-queue__status-cell">
-                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow)" />
+                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, CompletionOf(q))" />
                     <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)</span>
                 </div>
             </Template>
@@ -140,8 +142,17 @@
     /// <summary>Live telemetry keyed by queue row id (active model builds &amp; training runs).</summary>
     [Parameter] public IReadOnlyDictionary<string, TrainingNowRow> LiveById { get; set; } = new Dictionary<string, TrainingNowRow>();
 
+    /// <summary>Behavior completion percentages (0–100 from evaluated test conditions) keyed by queue row id.</summary>
+    [Parameter] public IReadOnlyDictionary<string, int> CompletionById { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>Optional highlighted behavior id (from ?behaviour=...).</summary>
+    [Parameter] public string? HighlightBehaviour { get; set; }
+
     /// <summary>Optional highlighted model id (from ?model=...).</summary>
     [Parameter] public string? HighlightModel { get; set; }
+
+    /// <summary>Optional highlighted skill slug (from ?skill=...).</summary>
+    [Parameter] public string? HighlightSkill { get; set; }
 
     [Parameter] public IReadOnlyList<FactoryLaneDto> Lanes { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
@@ -156,6 +167,31 @@
     private FactoryQueueDto? _dragged;
     private FactoryQueueDto? _over;
     private string? _confirmRemove;
+    private string? _lastScrolledHighlight;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!OperatingSystem.IsBrowser())
+            return;
+        var hasMatch = Rows.Any(r => TrainingQueueText.IsHighlighted(r, HighlightBehaviour, HighlightModel, HighlightSkill));
+        if (!hasMatch)
+        {
+            _lastScrolledHighlight = null;
+            return;
+        }
+        var key = $"{HighlightBehaviour}|{HighlightModel}|{HighlightSkill}";
+        if (string.Equals(key, _lastScrolledHighlight, StringComparison.Ordinal))
+            return;
+        _lastScrolledHighlight = key;
+        try
+        {
+            await JS.InvokeVoidAsync("appRevealFocus", ".training-queue tr.is-highlighted");
+        }
+        catch (JSException)
+        {
+            // Non-fatal if the page is navigating away.
+        }
+    }
 
     private List<FactoryQueueDto> MovableRows => [.. Rows.Where(IsMovable)];
 
@@ -165,6 +201,9 @@
 
     private TrainingNowRow? LiveOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && LiveById.TryGetValue(id, out var live) ? live : null;
+
+    private int? CompletionOf(FactoryQueueDto q) =>
+        q.Id is { Length: > 0 } id && CompletionById.TryGetValue(id, out var pct) ? pct : null;
 
     /// <summary>The row that starts next: the first one waiting with nothing in its way.</summary>
     private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q => q.Status is null or "" or "queued" && q.WaitingFor is null);
@@ -191,7 +230,7 @@
         }
         if (LiveOf(row) is not null || row.Status is "training" or "building")
             classes.Add("is-live-row");
-        if (!string.IsNullOrWhiteSpace(HighlightModel) && string.Equals(row.Creature, HighlightModel, StringComparison.OrdinalIgnoreCase))
+        if (TrainingQueueText.IsHighlighted(row, HighlightBehaviour, HighlightModel, HighlightSkill))
             classes.Add("is-highlighted");
         if (movable && row == _over && _dragged is not null && _dragged != row)
             classes.Add("is-drop-target");

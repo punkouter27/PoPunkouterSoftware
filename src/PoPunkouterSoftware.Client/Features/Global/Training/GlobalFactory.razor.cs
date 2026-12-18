@@ -12,7 +12,33 @@ public partial class GlobalFactory
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(15);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
+    [SupplyParameterFromQuery(Name = "behaviour")] public string? HighlightBehaviour { get; set; }
     [SupplyParameterFromQuery(Name = "model")] public string? HighlightModel { get; set; }
+    [SupplyParameterFromQuery(Name = "skill")] public string? HighlightSkill { get; set; }
+
+    private bool HasHighlight =>
+        !string.IsNullOrWhiteSpace(HighlightBehaviour)
+        || !string.IsNullOrWhiteSpace(HighlightModel)
+        || !string.IsNullOrWhiteSpace(HighlightSkill);
+
+    private string HighlightLabel(IReadOnlyList<FactoryQueueDto> rows)
+    {
+        var match = rows.FirstOrDefault(r => TrainingQueueText.IsHighlighted(r, HighlightBehaviour, HighlightModel, HighlightSkill));
+        if (match is not null)
+        {
+            var model = TrainingQueueText.Model(match);
+            var item = TrainingQueueText.Behaviour(match);
+            return model != "—" ? $"{model} · {item}" : item;
+        }
+        if (!string.IsNullOrWhiteSpace(HighlightModel))
+        {
+            var modelName = UniteStepper.ModelName(HighlightModel);
+            return !string.IsNullOrWhiteSpace(HighlightSkill)
+                ? $"{modelName} · {HighlightSkill.Replace('_', ' ')}"
+                : modelName;
+        }
+        return HighlightBehaviour?.Replace('_', ' ') ?? HighlightSkill?.Replace('_', ' ') ?? "";
+    }
 
     private void ClearHighlight() => Nav.NavigateTo("/global/factory", replace: true);
 
@@ -90,10 +116,12 @@ public partial class GlobalFactory
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(HighlightModel))
+            if (HasHighlight)
             {
                 rows = rows
-                    .OrderByDescending(r => string.Equals(r.ModelId, HighlightModel, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(r =>
+                        (!string.IsNullOrWhiteSpace(HighlightBehaviour) && string.Equals(r.BehaviourId, HighlightBehaviour, StringComparison.OrdinalIgnoreCase))
+                        || (!string.IsNullOrWhiteSpace(HighlightModel) && string.Equals(r.ModelId, HighlightModel, StringComparison.OrdinalIgnoreCase)))
                     .ThenByDescending(r => r.IsModel)
                     .ThenByDescending(r => r.IsRunning)
                     .ToList();
@@ -459,6 +487,34 @@ public partial class GlobalFactory
         }
 
         return ([.. pinnedLive, .. movable], liveById);
+    }
+
+    private Dictionary<string, int> BuildCompletionByRowId(IReadOnlyList<FactoryQueueDto> rows)
+    {
+        var map = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (_inventory is null || rows.Count == 0)
+            return map;
+
+        var behaviours = _inventory.Items
+            .Where(i => i.Category == UniteInventoryCategories.Behaviour && i.Corners.Count > 0)
+            .ToList();
+        if (behaviours.Count == 0)
+            return map;
+
+        foreach (var q in rows)
+        {
+            if (TrainingQueueText.IsModel(q) || q.Id is not { Length: > 0 } qid)
+                continue;
+            var match = behaviours.FirstOrDefault(b =>
+                (!string.IsNullOrWhiteSpace(q.Behaviour) && string.Equals(b.BehaviourId, q.Behaviour, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(b.BehaviourId) && string.Equals(qid, $"behaviour:{b.BehaviourId}", StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(q.Creature) && !string.IsNullOrWhiteSpace(q.Skill)
+                    && string.Equals(b.ModelId, q.Creature, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(b.Skill, q.Skill, StringComparison.OrdinalIgnoreCase)));
+            if (match is not null && UniteHomeTree.CompletionPercent(match) is { } pct)
+                map[qid] = pct;
+        }
+        return map;
     }
 
     /// <summary>A drag or an arrow: the grid's rows in their new order, saved at once (owner, 2026-12-16: no Save button).</summary>

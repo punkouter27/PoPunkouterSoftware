@@ -375,5 +375,18 @@ public sealed class UniteHomeTreeTests
         UniteHomeTree.CanStartOrRestart(eightOfTen, spiderPos).Should().BeFalse("already #1 in queue");
         UniteHomeTree.CanStartOrRestart(failedBehaviour, queuePosition: 2).Should().BeTrue("queued behind #1 can be bumped to #1");
         UniteHomeTree.QueuePosition(runningBehaviour, factoryStatus).Should().BeNull();
+
+        // Clicking a queued or training chip jumps straight to /global/factory highlighting that exact training row.
+        eightOfTen.ModelId = "audience_spider8";
+        eightOfTen.Skill = "stand";
+        UniteHomeTree.FactoryLink(eightOfTen, spiderPos).Should().Be("/global/factory?behaviour=audience_spider8_stand&model=audience_spider8&skill=stand");
+        UniteHomeTree.FactoryLink(eightOfTen, queuePosition: null).Should().BeNull("stopped items do not link to factory");
+        UniteHomeTree.FactoryLink(runningBehaviour, queuePosition: null).Should().Be("/global/factory?behaviour=grandma_stand");
+
+        var spiderRow = new FactoryQueueDto { Id = "audience:audience_spider8", Creature = "audience_spider8", Skill = "stand", Behaviour = "audience_spider8_stand" };
+        var spiderWalkRow = new FactoryQueueDto { Id = "behaviour:audience_spider8_walk", Creature = "audience_spider8", Skill = "walk", Behaviour = "audience_spider8_walk" };
+        TrainingQueueText.IsHighlighted(spiderRow, "audience_spider8_stand", "audience_spider8", "stand").Should().BeTrue();
+        TrainingQueueText.IsHighlighted(spiderWalkRow, "audience_spider8_stand", "audience_spider8", "stand").Should().BeFalse("only the clicked training is highlighted");
+        TrainingQueueText.IsHighlighted(spiderWalkRow, null, "audience_spider8", null).Should().BeTrue("model-only links still highlight all rows for that model");
     }
 }

@@ -102,6 +102,8 @@ public sealed class FactoryStatusReaderTests
         (TrainingQueueText.Model(kick), TrainingQueueText.Behaviour(stand), TrainingQueueText.Model(kneel)).Should().Be(("Kim", "Stand", "Unitree R1"));
         TrainingQueueText.StatusLabel(walk, byId, isNext: false).Should().Be("Waits for Stand");
         TrainingQueueText.StatusLabel(kick, byId, isNext: true).Should().Be("Next");
+        TrainingQueueText.StatusLabel(kick, byId, isNext: true, completionPercent: 80).Should().Be("Next · 80%");
+        TrainingQueueText.StatusLabel(stand, byId, isNext: false, completionPercent: 80).Should().Be("Training now · 80%");
         TrainingQueueText.StatusLabel(kneel, byId, isNext: false).Should().Be("Waiting");
         TrainingQueueText.Starts(kick, lanes, byId, now).Should().EndWith("· Google Colab").And.StartWith("about ");
         TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");
@@ -148,6 +150,25 @@ public sealed class FactoryStatusReaderTests
             FactoryStatusReader.ResetBehaviourAttempts(tempRoot, "audience_spider8", "stand");
             var updated = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(statePath))!;
             updated["attempt_resets"]!["audience_spider8__stand"]!.GetValue<int>().Should().Be(2);
+
+            // OverlayLiveColabProgress refreshes iter/iters/last_line from colab_status.json between factory cycles.
+            var statusPath = Path.Combine(tempRoot, FactoryStatusReader.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            File.WriteAllText(statusPath, """
+                {
+                  "factory": { "mode": "training" },
+                  "training": [
+                    { "run_id": "colab_live_1", "device": "colab_gpu", "creature": "audience_spider8", "skill": "stand", "iter": 0, "iters": 2000, "last_line": "Starting..." }
+                  ]
+                }
+                """);
+            var colabStatusPath = Path.Combine(tempRoot, "unite", "cloud_runs", "colab_live_1", "colab_status.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(colabStatusPath)!);
+            File.WriteAllText(colabStatusPath, """
+                { "run_id": "colab_live_1", "status": "running", "iter": 420, "iters": 2000, "last_line": "iter  420/2000 [full_earth] ret=5.20" }
+                """);
+            var live = FactoryStatusReader.ReadFile(tempRoot);
+            var colabRow = live.Training.Should().ContainSingle().Subject;
+            (colabRow.Iter, colabRow.Iters, colabRow.LastLine).Should().Be((420L, 2000L, "iter  420/2000 [full_earth] ret=5.20"));
         }
         finally
         {

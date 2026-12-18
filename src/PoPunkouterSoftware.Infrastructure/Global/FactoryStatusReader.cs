@@ -317,6 +317,55 @@ public static class FactoryStatusReader
     private static string? NodeStr(JsonObject o, string name) =>
         o[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
+    /// <summary>Overlays live iteration progress from <c>unite/cloud_runs/&lt;run_id&gt;/colab_status.json</c> onto
+    /// active Colab rows so the UI reflects real-time step counts between 15-minute factory cycles.</summary>
+    private static void OverlayLiveColabProgress(FactoryStatusDto status, string repoRoot)
+    {
+        if (status.Training.Count == 0)
+            return;
+        var runsRoot = Path.Combine(repoRoot, "unite", "cloud_runs");
+        if (!Directory.Exists(runsRoot))
+            return;
+        var now = DateTimeOffset.UtcNow;
+        var finishedRunIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var t in status.Training)
+        {
+            if (!string.Equals(t.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(t.RunId))
+                continue;
+            var statusPath = Path.Combine(runsRoot, t.RunId, "colab_status.json");
+            if (!File.Exists(statusPath))
+                continue;
+            try
+            {
+                using var stream = new FileStream(statusPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var doc = JsonDocument.Parse(stream);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                    continue;
+                if (string.Equals(Str(root, "status"), "finished", StringComparison.OrdinalIgnoreCase))
+                {
+                    finishedRunIds.Add(t.RunId);
+                    continue;
+                }
+                if (Long(root, "iter") is { } iter)
+                    t.Iter = iter;
+                if (Long(root, "iters") is { } iters && iters > 0)
+                    t.Iters = iters;
+                if (Str(root, "last_line") is { Length: > 0 } lastLine)
+                    t.LastLine = lastLine;
+                if (t.StartedAt is { } started)
+                    t.ElapsedS = Math.Max(0, (now - started).TotalSeconds);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // Ignore transient writes while colab_cli_bridge.py atomically replaces colab_status.json.
+            }
+        }
+        if (finishedRunIds.Count > 0)
+            status.Training.RemoveAll(t => t.RunId is { } rid && finishedRunIds.Contains(rid));
+    }
+
     /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
     private static void ApplyControls(FactoryStatusDto status, string repoRoot, IReadOnlyDictionary<string, string> priorityLabels)
     {
@@ -333,6 +382,7 @@ public static class FactoryStatusReader
             status.Factory.Note = "Resumed: the factory will check what to train on its next cycle";
         }
         status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
+        OverlayLiveColabProgress(status, repoRoot);
         FactoryCharter.OverlayPending(status, repoRoot);
         // A model just built on Home or Software Factory answers its request at once.
         foreach (var (model, character) in FactoryCharacters.Read(repoRoot))

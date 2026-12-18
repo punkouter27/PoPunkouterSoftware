@@ -86,7 +86,10 @@ $worktrees = @()
 $pw = $null; $browser = $null
 try {
     $pw = Wait-Task ([Microsoft.Playwright.Playwright]::CreateAsync())
-    $browser = Wait-Task ($pw.Chromium.LaunchAsync([Microsoft.Playwright.BrowserTypeLaunchOptions]@{ Headless = $true }))
+    $channel = if ($env:BROWSER_CHANNEL) { $env:BROWSER_CHANNEL } elseif ($IsWindows) { 'msedge' } else { $null }
+    $launchOpts = [Microsoft.Playwright.BrowserTypeLaunchOptions]@{ Headless = $true }
+    if ($channel) { $launchOpts.Channel = $channel }
+    $browser = Wait-Task ($pw.Chromium.LaunchAsync($launchOpts))
 
     function Get-Source([string]$ref, [string]$side) {
         if (-not $ref) { return $repoRoot }

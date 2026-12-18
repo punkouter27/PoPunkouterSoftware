@@ -29,8 +29,12 @@ if (live)
     routes = ["/", "/diag", "/global/unite/gallery"];
 
 using var pw = await Playwright.CreateAsync();
+var channel = Environment.GetEnvironmentVariable("BROWSER_CHANNEL");
+if (string.IsNullOrWhiteSpace(channel) && OperatingSystem.IsWindows())
+    channel = "msedge";
 await using var browser = await pw.Chromium.LaunchAsync(new()
 {
+    Channel = string.IsNullOrWhiteSpace(channel) ? null : channel,
     Headless = !headed,
     Args = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU", "--ignore-gpu-blocklist", "--enable-gpu-rasterization", "--use-angle=d3d11"],
 });

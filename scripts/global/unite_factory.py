@@ -628,11 +628,17 @@ def watch_colab_training(
 
 
 def is_colab_alloc_failure(st: dict) -> bool:
-    """True when a Colab run never got a GPU runtime (capacity/session refusal), so it should not burn a retry."""
-    if st.get("gpu"):
-        return False
+    """True when a Colab run failed on infra before training started (GPU refusal or startup websocket drop)."""
     msg = (st.get("last_line") or "").lower()
-    return any(tok in msg for tok in ("could not allocate a colab", "allocation refused", "precondition failed"))
+    if not st.get("gpu") and any(
+        tok in msg for tok in ("could not allocate a colab", "allocation refused", "precondition failed")
+    ):
+        return True
+    if int(st.get("iter") or 0) == 0 and any(
+        tok in msg for tok in ("websocket connection lost", "connection was lost", "session stalled with no output")
+    ):
+        return True
+    return False
 
 
 def judge_finished_colab(

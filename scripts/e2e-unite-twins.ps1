@@ -41,6 +41,7 @@ param(
     [switch]$Azure,
     [switch]$Login,
     [switch]$Headed,
+    [switch]$Edge,
     [switch]$Chrome,
     [switch]$KeepArtifacts,
     [string]$ScreenshotDir
@@ -129,7 +130,9 @@ try {
     $env:E2E_AZURE_URL = $azureUrl
     $env:E2E_AZURE_STATE = $statePath
     if ($Headed) { $env:HEADED = '1' } else { Remove-Item Env:HEADED -ErrorAction SilentlyContinue }
-    if ($Chrome) { $env:BROWSER_CHANNEL = 'chrome' } else { Remove-Item Env:BROWSER_CHANNEL -ErrorAction SilentlyContinue }
+    if ($Chrome) { $env:BROWSER_CHANNEL = 'chrome' }
+    elseif ($Edge -or $IsWindows) { $env:BROWSER_CHANNEL = 'msedge' }
+    else { Remove-Item Env:BROWSER_CHANNEL -ErrorAction SilentlyContinue }
     if ($KeepArtifacts) { $env:E2E_KEEP_ARTIFACTS = '1' } else { Remove-Item Env:E2E_KEEP_ARTIFACTS -ErrorAction SilentlyContinue }
     if ($ScreenshotDir) { $env:E2E_SCREENSHOT_DIR = $ScreenshotDir } else { Remove-Item Env:E2E_SCREENSHOT_DIR -ErrorAction SilentlyContinue }
 

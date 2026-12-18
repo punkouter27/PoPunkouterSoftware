@@ -116,6 +116,24 @@ public static partial class UniteHomeTree
         && !string.Equals(item.Status, "Retired", StringComparison.OrdinalIgnoreCase)
         && !string.IsNullOrWhiteSpace(item.BehaviourId);
 
+    /// <summary>
+    /// Software Factory link for a queued or actively training behavior so clicking its status chip jumps straight to
+    /// <c>/global/factory</c> and highlights that exact training row.
+    /// </summary>
+    public static string? FactoryLink(UniteInventoryItemDto item, int? queuePosition = null)
+    {
+        if (queuePosition is null && !UniteStages.IsTraining(item))
+            return null;
+        var parts = new List<string>(3);
+        if (!string.IsNullOrWhiteSpace(item.BehaviourId))
+            parts.Add($"behaviour={Uri.EscapeDataString(item.BehaviourId)}");
+        if (!string.IsNullOrWhiteSpace(item.ModelId))
+            parts.Add($"model={Uri.EscapeDataString(item.ModelId)}");
+        if (!string.IsNullOrWhiteSpace(item.Skill))
+            parts.Add($"skill={Uri.EscapeDataString(item.Skill)}");
+        return parts.Count > 0 ? $"/global/factory?{string.Join('&', parts)}" : "/global/factory";
+    }
+
     /// <summary>Action button text for a stopped/untrained behavior: "Start" before any eval/failure, else "Restart".</summary>
     public static string StartButtonLabel(UniteInventoryItemDto item) =>
         string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)

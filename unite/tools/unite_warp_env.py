@@ -282,7 +282,9 @@ class WarpEnvPool:
         # run on them.
         quiet = int(mjw.OverflowType.ITERATIONS) | int(mjw.OverflowType.LS_ITERATIONS)
         self.mw.opt.warn_overflow = int(self.mw.opt.warn_overflow) & ~quiet
-        self.dw = mjw.put_data(m, d0, nworld=N, nconmax=int(nconmax), njmax=int(njmax))
+        eff_nconmax = max(int(nconmax), int(d0.ncon) * 2)
+        eff_njmax = max(int(njmax), int(d0.nefc) * 2, eff_nconmax * 4)
+        self.dw = mjw.put_data(m, d0, nworld=N, nconmax=eff_nconmax, njmax=eff_njmax)
         tt = wp.to_torch
         self.qpos, self.qvel, self.ctrl = tt(self.dw.qpos), tt(self.dw.qvel), tt(self.dw.ctrl)
         self.qacc_ws = tt(self.dw.qacc_warmstart)
@@ -302,7 +304,7 @@ class WarpEnvPool:
         self.base_gain, self.base_bias = self.f_gain[0].clone(), self.f_bias[0].clone()
         self.base_floss, self.base_arm = self.f_floss[0].clone(), self.f_arm[0].clone()
         self.base_ipos = self.f_ipos[0].clone()
-        self.nconmax, self.njmax = int(nconmax), int(njmax)
+        self.nconmax, self.njmax = eff_nconmax, eff_njmax
         self.xpos, self.xquat = tt(self.dw.xpos), tt(self.dw.xquat)  # (N, nbody, 3) / (N, nbody, 4)
 
         with wp.ScopedCapture(device=wdev) as cap:

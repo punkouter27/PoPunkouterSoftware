@@ -632,6 +632,74 @@ class ColabCliBridgeTests(unittest.TestCase):
             self.assertEqual(rec["verdict"], "retry")
             self.assertEqual(F.attempts_of(st, "audience_spider8", "stand"), 0)
 
+            # Startup websocket disconnect at iter 0 also counts as infra_fail (never burns a retry).
+            rid2 = "factory_colab_audience_spider8_stand_20261218_105412"
+            (runs_root / rid2).mkdir(parents=True)
+            (runs_root / rid2 / "colab_status.json").write_text(json.dumps({
+                "run_id": rid2, "slug": "audience_spider8_stand", "creature": "audience_spider8",
+                "skill": "stand", "behaviour": "audience_spider8_stand", "device": "colab_gpu",
+                "status": "finished", "exit_code": 1, "gpu": "Colab T4", "iter": 0, "iters": 2000,
+                "started_at": "2026-12-18T15:54:12Z", "ended_at": "2026-12-18T15:55:43Z",
+                "last_line": "Error: Colab websocket connection lost.",
+            }), encoding="utf-8")
+            st.data["launched"].append(rid2)
+            st.data["runs"][rid2] = {"device": "colab_gpu", "plan": {"creature": "audience_spider8", "skill": "stand"}}
+            F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-18T00:00:00Z"), runs_root=runs_root)
+            self.assertTrue(st.data["runs"][rid2]["result"].get("infra_fail"))
+            self.assertEqual(F.attempts_of(st, "audience_spider8", "stand"), 0)
+
+            # Colab runner script streams child stdout through sys.stdout and _stream_colab_exec flushes live iters.
+            runner_src = F.COLAB.build_remote_runner_py(rid2, "audience_spider8_stand", ["--iters", "2000"])
+            self.assertIn("subprocess.Popen", runner_src)
+            self.assertIn("PYTHONUNBUFFERED", runner_src)
+            self.assertIn("COLAB_PHASE:", runner_src)
+
+            import io
+
+            class _FakeProc:
+                def __init__(self, lines):
+                    self.pid = 0
+                    self.stdout = io.StringIO("".join(lines))
+                    self.returncode = 0
+
+                def poll(self):
+                    return 0
+
+                def wait(self, timeout=None):
+                    return 0
+
+            live_path = root / "live_colab_status.json"
+            live_status = {"iter": 0, "iters": 2000, "gpu": "Colab T4", "last_line": "Starting..."}
+            live_meta = {}
+            logs = []
+            rc, conn_lost, stalled = F.COLAB._stream_colab_exec(
+                _FakeProc([
+                    "COLAB_GPU: Tesla T4, 15360 MiB\n",
+                    "COLAB_PHASE: Launching MuJoCo Warp trainer...\n",
+                    "  iter   25/2000 [full_earth] steps=1228800 ret=3.40\n",
+                ]),
+                meta=live_meta,
+                status=live_status,
+                status_path=live_path,
+                log_line=logs.append,
+                flush_interval_s=0.0,
+            )
+            self.assertEqual((rc, conn_lost, stalled), (0, False, False))
+            flushed = json.loads(live_path.read_text(encoding="utf-8"))
+            self.assertEqual(flushed["iter"], 25)
+            self.assertEqual(flushed["iters"], 2000)
+            self.assertEqual(flushed["gpu"], "Tesla T4, 15360 MiB")
+
+            rc2, conn_lost2, _ = F.COLAB._stream_colab_exec(
+                _FakeProc(["RuntimeError: Connection was lost.\n"]),
+                meta={},
+                status={"iter": 0, "iters": 2000, "last_line": ""},
+                status_path=live_path,
+                log_line=logs.append,
+                flush_interval_s=0.0,
+            )
+            self.assertTrue(conn_lost2)
+
 
 if __name__ == "__main__":
     unittest.main()

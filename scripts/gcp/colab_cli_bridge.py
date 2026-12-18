@@ -18,11 +18,13 @@ import argparse
 import datetime as dt
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -62,7 +64,10 @@ _RATE_RE = re.compile(r"Usage rate:\s*([0-9]+(?:\.[0-9]+)?)\s*/\s*hr", re.IGNORE
 _ASSIGN_RE = re.compile(r"Active assignments:\s*(\d+)", re.IGNORECASE)
 _ITER_RE = re.compile(r"^\s*iter\s+(\d+)\s*/\s*(\d+)\b")
 _GPU_LINE_RE = re.compile(r"COLAB_GPU:\s*(.+)$")
+_PHASE_LINE_RE = re.compile(r"COLAB_PHASE:\s*(.+)$")
+_CONN_LOST_RE = re.compile(r"RuntimeError:\s*Connection was lost", re.IGNORECASE)
 _SPS_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*(?:k\s*)?steps/s", re.IGNORECASE)
+EXEC_SILENCE_TIMEOUT_S = 900.0  # Kill wedged colab.exe if zero output arrives for 15 minutes.
 
 
 def now_utc() -> dt.datetime:
@@ -362,7 +367,28 @@ TOOL_FILES = {json.dumps(tool_files or [])}
 
 def sh(cmd, cwd=None, check=True):
     print(f"$ {{cmd}}", flush=True)
-    return subprocess.run(cmd, shell=True, cwd=str(cwd) if cwd else None, check=check)
+    # Stream child stdout/stderr through Python's sys.stdout so Jupyter's OutStream forwards
+    # every training iteration line live to `colab exec` (raw OS fd 1 is otherwise dropped).
+    env = {{**os.environ, "PYTHONUNBUFFERED": "1"}}
+    proc = subprocess.Popen(
+        cmd,
+        shell=True,
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+    )
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        print(line, end="", flush=True)
+    rc = proc.wait()
+    if check and rc != 0:
+        raise subprocess.CalledProcessError(rc, cmd)
+    return subprocess.CompletedProcess(cmd, rc)
 
 gpu_res = subprocess.run(
     "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader",
@@ -372,11 +398,14 @@ gpu_line = (gpu_res.stdout or "").strip().splitlines()[0] if (gpu_res.stdout or 
 print(f"COLAB_GPU: {{gpu_line}}", flush=True)
 
 if not REPO_DIR.is_dir():
+    print("COLAB_PHASE: Cloning repository on Colab VM...", flush=True)
     sh("git clone --depth 1 {REPO_URL} /content/PoPunkouterSoftware")
 else:
+    print("COLAB_PHASE: Updating repository on Colab VM...", flush=True)
     sh("git pull --ff-only", cwd=REPO_DIR)
 
 if not shutil.which("uv"):
+    print("COLAB_PHASE: Installing uv on Colab VM...", flush=True)
     sh("pip install -q uv")
 
 tools = REPO_DIR / "unite" / "tools"
@@ -401,9 +430,11 @@ train_cmd = (
     "{UV_WARP_ARGS} "
     f"python -u unite_train.py {{flag_str}} --out {{shlex.quote(OUT_REL)}}"
 )
+print("COLAB_PHASE: Launching MuJoCo Warp trainer...", flush=True)
 res = sh(train_cmd, cwd=tools, check=False)
 print(f"COLAB_EXIT_CODE: {{res.returncode}}", flush=True)
 
+print("COLAB_PHASE: Packaging trained artifacts...", flush=True)
 zip_path = Path(f"/content/{{RUN_ID}}.zip")
 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
     for p in sorted(out_dir.rglob("*")):
@@ -419,6 +450,137 @@ def _write_status(status_path: Path, data: dict) -> None:
     tmp = status_path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     os.replace(tmp, status_path)
+
+
+def _kill_process_tree(pid: int | None) -> None:
+    if not pid or pid <= 0:
+        return
+    try:
+        if os.name == "nt":
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=10,
+                creationflags=NO_WINDOW,
+            )
+        else:
+            os.kill(pid, 9)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _stream_colab_exec(
+    proc: subprocess.Popen[str],
+    *,
+    meta: dict,
+    status: dict,
+    status_path: Path,
+    log_line,
+    silence_timeout_s: float = EXEC_SILENCE_TIMEOUT_S,
+    flush_interval_s: float = 2.0,
+) -> tuple[int, bool, bool]:
+    """Stream `colab exec` output into `status_path`, killing wedged sessions on websocket loss or silence.
+
+    Returns `(exit_code, connection_lost, stalled)`.
+    """
+    assert proc.stdout is not None
+    lines_q: queue.Queue[str | None] = queue.Queue()
+
+    def _reader() -> None:
+        try:
+            for raw in proc.stdout:
+                lines_q.put(raw)
+        except OSError:
+            pass
+        finally:
+            lines_q.put(None)
+
+    t = threading.Thread(target=_reader, daemon=True)
+    t.start()
+
+    last_flush = time.monotonic()
+    last_activity = last_flush
+    dirty = False
+    connection_lost = False
+    stalled = False
+
+    while True:
+        try:
+            raw_line = lines_q.get(timeout=1.0)
+        except queue.Empty:
+            now = time.monotonic()
+            if dirty and now - last_flush >= flush_interval_s:
+                _write_status(status_path, status)
+                last_flush = now
+                dirty = False
+            if proc.poll() is not None:
+                break
+            if now - last_activity >= silence_timeout_s:
+                stalled = True
+                log_line(
+                    f"[colab] No output received for {int(silence_timeout_s)}s; terminating wedged colab exec."
+                )
+                _kill_process_tree(proc.pid)
+                break
+            continue
+
+        if raw_line is None:
+            break
+
+        now = time.monotonic()
+        last_activity = now
+        line = raw_line.rstrip("\r\n")
+        log_line(line)
+
+        flush_now = False
+        m_gpu = _GPU_LINE_RE.search(line)
+        if m_gpu:
+            meta["gpu_actual"] = m_gpu.group(1).strip()
+            status["gpu"] = meta["gpu_actual"]
+            flush_now = True
+
+        m_phase = _PHASE_LINE_RE.search(line)
+        if m_phase:
+            status["last_line"] = m_phase.group(1).strip()[:200]
+            flush_now = True
+
+        m_it = _ITER_RE.match(line)
+        if m_it:
+            prev_iter = int(status.get("iter") or 0)
+            status["iter"] = int(m_it.group(1))
+            status["iters"] = int(m_it.group(2))
+            status["last_line"] = line.strip()[:200]
+            dirty = True
+            if prev_iter == 0:
+                flush_now = True
+
+        if _CONN_LOST_RE.search(line):
+            connection_lost = True
+            status["last_line"] = "Colab websocket connection lost."
+            _write_status(status_path, status)
+            # google-colab-cli can leave a non-daemon websocket thread alive after printing Connection was lost.
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                log_line("[colab] colab exec hung after Connection was lost; terminating process tree.")
+                _kill_process_tree(proc.pid)
+            break
+
+        if flush_now or (dirty and now - last_flush >= flush_interval_s):
+            _write_status(status_path, status)
+            last_flush = now
+            dirty = False
+
+    if dirty:
+        _write_status(status_path, status)
+
+    try:
+        rc = proc.wait(timeout=5.0)
+    except subprocess.TimeoutExpired:
+        _kill_process_tree(proc.pid)
+        rc = 1
+    return rc, connection_lost, stalled
 
 
 def _write_summary(
@@ -608,36 +770,38 @@ def supervise_run(meta_path: Path) -> int:
         status["last_line"] = f"Running MuJoCo Warp training on {status['gpu']}..."
         _write_status(status_path, status)
 
-        proc = subprocess.Popen(
-            [*base, "exec", "-s", session_name, "--timeout", "0", "-f", str(runner_path)],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-            creationflags=NO_WINDOW,
-        )
-        last_flush = time.monotonic()
-        assert proc.stdout is not None
-        for raw_line in proc.stdout:
-            line = raw_line.rstrip("\r\n")
-            log_line(line)
-            m_gpu = _GPU_LINE_RE.search(line)
-            if m_gpu:
-                meta["gpu_actual"] = m_gpu.group(1).strip()
-                status["gpu"] = meta["gpu_actual"]
-            m_it = _ITER_RE.match(line)
-            if m_it:
-                status["iter"] = int(m_it.group(1))
-                status["iters"] = int(m_it.group(2))
-                status["last_line"] = line[:200]
-            if time.monotonic() - last_flush >= 4.0:
+        for exec_attempt in (1, 2):
+            proc = subprocess.Popen(
+                [*base, "exec", "-s", session_name, "--timeout", "0", "-f", str(runner_path)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                creationflags=NO_WINDOW,
+            )
+            exit_code, connection_lost, stalled = _stream_colab_exec(
+                proc,
+                meta=meta,
+                status=status,
+                status_path=status_path,
+                log_line=log_line,
+            )
+            if connection_lost and int(status.get("iter") or 0) == 0 and exec_attempt == 1:
+                log_line("[colab] Retrying colab exec once after startup websocket drop...")
+                status["last_line"] = "Retrying Colab connection..."
                 _write_status(status_path, status)
-                last_flush = time.monotonic()
-        proc.wait()
-        exit_code = proc.returncode
+                time.sleep(3.0)
+                continue
+            if connection_lost:
+                raise RuntimeError("Colab websocket connection lost.")
+            if stalled:
+                raise RuntimeError(
+                    f"Colab session stalled with no output for {int(EXEC_SILENCE_TIMEOUT_S // 60)} min."
+                )
+            break
 
         # 4. Download packaged zip and unpack into unite/cloud_runs/{run_id}/.
         local_zip = run_dir / f"{run_id}.zip"

@@ -71,15 +71,19 @@ public static class TrainingQueueText
         };
     }
 
-    public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext) => q switch
+    public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext, int? completionPercent = null)
     {
-        { Status: "building" } => "Building",
-        { Status: "training" } => "Training now",
-        _ when IsModel(q) => isNext ? "Next to create" : "Needs model",
-        { WaitingFor: { } parent } => byId.TryGetValue(parent, out var p) ? $"Waits for {Behaviour(p)}" : "Waits for another item",
-        _ when isNext => "Next",
-        _ => "Waiting",
-    };
+        var label = q switch
+        {
+            { Status: "building" } => "Building",
+            { Status: "training" } => "Training now",
+            _ when IsModel(q) => isNext ? "Next to create" : "Needs model",
+            { WaitingFor: { } parent } => byId.TryGetValue(parent, out var p) ? $"Waits for {Behaviour(p)}" : "Waits for another item",
+            _ when isNext => "Next",
+            _ => "Waiting",
+        };
+        return completionPercent is { } pct && !IsModel(q) ? $"{label} · {pct}%" : label;
+    }
 
     public static StatusTone Tone(FactoryQueueDto q, bool isNext) => q switch
     {
@@ -142,5 +146,36 @@ public static class TrainingQueueText
                 ? "it starts at the next check"
                 : "it waits its turn");
         return $"{line} {char.ToUpperInvariant(reasons[0][0])}{reasons[0][1..]}{(reasons.Count > 1 ? ", and " + reasons[1] : "")}.";
+    }
+
+    /// <summary>
+    /// True when <paramref name="row"/> matches the Software Factory highlight query parameters (<c>?behaviour=...&amp;model=...&amp;skill=...</c>).
+    /// When a specific behaviour or skill is requested, highlights only that exact training row; otherwise matches all rows for <paramref name="highlightModel"/>.
+    /// </summary>
+    public static bool IsHighlighted(FactoryQueueDto row, string? highlightBehaviour, string? highlightModel, string? highlightSkill)
+    {
+        if (!string.IsNullOrWhiteSpace(highlightBehaviour) || !string.IsNullOrWhiteSpace(highlightSkill))
+        {
+            if (!string.IsNullOrWhiteSpace(highlightBehaviour))
+            {
+                if (string.Equals(row.Behaviour, highlightBehaviour, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(row.Id, $"behaviour:{highlightBehaviour}", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(highlightModel) && !string.IsNullOrWhiteSpace(highlightSkill))
+            {
+                if (string.Equals(row.Creature, highlightModel, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(row.Skill, highlightSkill, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        return !string.IsNullOrWhiteSpace(highlightModel)
+            && string.Equals(row.Creature, highlightModel, StringComparison.OrdinalIgnoreCase);
     }
 }

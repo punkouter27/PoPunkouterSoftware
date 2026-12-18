@@ -12,7 +12,12 @@
 }
 
 ::deep .is-highlighted td {
-    box-shadow: inset 3px 0 0 var(--po-accent);
+    background: var(--po-accent-soft);
+    box-shadow: inset 0 1px 0 var(--po-accent), inset 0 -1px 0 var(--po-accent);
+}
+
+::deep .is-highlighted td:first-child {
+    box-shadow: inset 4px 0 0 var(--po-accent), inset 0 1px 0 var(--po-accent), inset 0 -1px 0 var(--po-accent);
 }
 
 .training-queue__pos {

@@ -267,9 +267,25 @@
                                                 </RadzenDataGridColumn>
                                                 <RadzenDataGridColumn Property="Status" Title="Status" Width="11.5rem">
                                                     <Template Context="item">
-                                                        @{ var queuePos = UniteHomeTree.QueuePosition(item, _factory); }
+                                                        @{
+                                                            var queuePos = UniteHomeTree.QueuePosition(item, _factory);
+                                                            var statusText = UniteHomeTree.StatusBadgeText(item, queuePos);
+                                                            var statusTone = ParseTone(UniteHomeTree.StatusBadgeTone(item, queuePos));
+                                                            var factoryHref = UniteHomeTree.FactoryLink(item, queuePos);
+                                                        }
                                                         <div class="unite-status-cell">
-                                                            <SeverityBadge Tone="@ParseTone(UniteHomeTree.StatusBadgeTone(item, queuePos))" Text="@UniteHomeTree.StatusBadgeText(item, queuePos)" />
+                                                            @if (factoryHref is not null)
+                                                            {
+                                                                <a class="unite-status-link" href="@factoryHref" @onclick:stopPropagation="true"
+                                                                   title="View this training in Software Factory"
+                                                                   aria-label="@($"View {item.Name} in Software Factory ({statusText})")">
+                                                                    <SeverityBadge Tone="@statusTone" Text="@statusText" />
+                                                                </a>
+                                                            }
+                                                            else
+                                                            {
+                                                                <SeverityBadge Tone="@statusTone" Text="@statusText" />
+                                                            }
                                                             @if (UniteHomeTree.StatusTargetText(item) is { Length: > 0 } targetLabel)
                                                             {
                                                                 <span class="unite-status-target">@targetLabel</span>
