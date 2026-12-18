@@ -453,8 +453,8 @@ public sealed class TrainingServicesTests
         var contract = CandidateEvaluator.ReadContract(File.ReadAllText(RepoFile("unite", "creatures", "unitree_r1_a5", "contract.json")))!;
         contract.NObs.Should().Be(131);
         contract.NAction.Should().Be(28);
-        // U6 follows the envelope file (v3 since 2026-12-02), not a fixed number; unreadable falls back to 2.
-        CandidateEvaluator.ReadEnvelopeVersion(File.ReadAllText(RepoFile("unite", "training-envelope.json"))).Should().BeGreaterThanOrEqualTo(3);
+        // U6 follows the envelope file (v5 since 2026-12-17, compatible with v4), not a fixed number; unreadable falls back to 2.
+        CandidateEvaluator.ReadEnvelopeVersion(File.ReadAllText(RepoFile("unite", "training-envelope.json"))).Should().BeGreaterThanOrEqualTo(5);
         CandidateEvaluator.ReadEnvelopeVersion(null).Should().Be(2);
 
         var session = new UniteBehaviourSession
@@ -541,6 +541,13 @@ public sealed class TrainingServicesTests
         var notReady = CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
         (notReady.Scope, notReady.Ready).Should().Be(("portable", false));
         notReady.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("falls_per_min");
+        var v5Contract = contract with { EnvelopeVersion = 5 };
+        v4["envelope_version"] = 4;
+        State(CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), v5Contract)!, "U6")
+            .Should().Be(ContractChecks.Pass, "v4 brains share the exact physical envelope with v5");
+        v4["envelope_version"] = 3;
+        State(CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), v5Contract)!, "U6")
+            .Should().Be(ContractChecks.Fail);
         UniteBrainScope.Describe("portable", true, false).Should().Be("Portable, ready");
         UniteBrainScope.Describe("posture", true, true, "gantry").Should().Be("Gantry posture, ready for the robot");
         UniteBrainScope.Describe("app", true, false, null, "PoBasketballUnreal").Should().Be("App brain (PoBasketballUnreal), ready");

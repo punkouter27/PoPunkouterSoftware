@@ -310,7 +310,12 @@ class WorkListAndRecipes(unittest.TestCase):
 
     def test_recipes_use_staged_curriculum_unseeded_reset_optimizer_and_accumulate_fixes(self):
         # Unseeded creature starts with staged curriculum (not full_earth from iter 1)
-        worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
+        orig_seeds = F.SEEDS
+        try:
+            F.SEEDS = Path(self.d.name) / "empty_seeds"
+            worm = F.recipe({"creature": "audience_worm3", "skill": "crawl_patrol"}, self.state, self.charter)
+        finally:
+            F.SEEDS = orig_seeds
         self.assertEqual(worm["flags"][worm["flags"].index("--curriculum") + 1], "staged")
         self.assertNotIn("--reset-optimizer", worm["flags"])
 
@@ -377,6 +382,7 @@ class WorkListAndRecipes(unittest.TestCase):
         grs = g3["flags"][g3["flags"].index("--reward-scale") + 1]
         self.assertEqual(g3["flags"][g3["flags"].index("--iters") + 1], "3000")
         self.assertEqual(g3["flags"][g3["flags"].index("--push-on-prob") + 1], "0.95")
+        self.assertEqual(g3["flags"][g3["flags"].index("--slope-on-prob") + 1], "0.95")
         self.assertIn("fall=40", grs)
         self.assertIn("upright=2.5", grs)
 
@@ -500,6 +506,16 @@ class LaunchChoice(unittest.TestCase):
         why, colab, gcp = self.launch()
         self.assertIsNone(why)
         self.assertEqual((colab.call_args.kwargs["skill"], colab.call_args.kwargs["warp_iters"]), ("cheer", 1500))
+        gcp.assert_not_called()
+
+    def test_standing_retry_gets_longer_colab_gpu_run(self):
+        self.state.data["runs"]["w1"] = {
+            "plan": {"creature": "unitree_r1_a5", "skill": "walk_slow"},
+            "result": {"run_id": "w1", "skill": "walk_slow", "failing": ["push"], "verdict": "retry"},
+        }
+        why, colab, gcp = self.launch(work=self.work[1:])
+        self.assertIsNone(why)
+        self.assertEqual((colab.call_args.kwargs["skill"], colab.call_args.kwargs["warp_iters"]), ("walk_slow", 2000))
         gcp.assert_not_called()
 
     def test_a_posture_skill_waits_for_colab_without_holding_up_google_cloud(self):

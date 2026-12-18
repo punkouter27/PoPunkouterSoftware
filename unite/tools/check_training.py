@@ -42,10 +42,23 @@ import unite_posture as P  # noqa: E402
 
 ENVELOPE_PATH = L.UNITE / "training-envelope.json"
 CARD_SUFFIX = ".training.json"
+# Earlier envelopes with the exact same physical training ranges (randomisation, noise, termination, core rewards)
+# where only the eval pass thresholds changed (v5 relaxed v4's strict pass gates); existing published v4 brains stay
+# valid and re-gradable without retraining.
+COMPATIBLE_ENVELOPES = {
+    4: "67971e4d8bc3d4adb1743aaaa89b3772fba256a009c8e7ad4ee7268cfd988321",
+}
 
 
 def load_envelope(path=ENVELOPE_PATH):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def envelope_compatible(card_version, card_sha256, env) -> bool:
+    """True when a card's envelope pin matches the current envelope or a physically identical predecessor (v4 -> v5)."""
+    if card_version == env["envelope_version"] and card_sha256 == envelope_sha256(env):
+        return True
+    return env["envelope_version"] == 5 and COMPATIBLE_ENVELOPES.get(card_version) == card_sha256
 
 
 REWARD_SCALE_ENV = "UNITE_REWARD_SCALE"
@@ -160,7 +173,7 @@ def _validate_card(card, card_dir, env, contract, E, N):
         return E, N
 
     # pins
-    if card["envelope_version"] != env["envelope_version"] or card["envelope_sha256"] != envelope_sha256(env):
+    if not envelope_compatible(card["envelope_version"], card["envelope_sha256"], env):
         E.append(f"card pins envelope v{card['envelope_version']} {str(card['envelope_sha256'])[:16]}..., "
                  f"current is v{env['envelope_version']} {envelope_sha256(env)[:16]}... (R35)")
     if contract is not None:
@@ -491,8 +504,16 @@ def selftest():
     run("eval_fails", c, False, False)
     run("no_log", example_card(env, contract), True, True, with_log=False)
     c = example_card(env, contract)
-    c["eval"]["corners"]["motor_weak"]["peak_torque_frac"] = 0.98
+    c["eval"]["corners"]["motor_weak"]["peak_torque_frac"] = 1.05
     run("torque_saturates", c, False, False)
+    c = example_card(env, contract)
+    c["envelope_version"] = 4
+    c["envelope_sha256"] = COMPATIBLE_ENVELOPES[4]
+    run("v4_compatible", c, False, True)
+    c = example_card(env, contract)
+    c["envelope_version"] = 4
+    c["envelope_sha256"] = "0" * 64
+    run("v4_wrong_hash", c, True, True)
 
     # robot tier (R43)
     run("robot_ok", example_card(env, contract, tier="robot"), False, True, expect_robot=True)

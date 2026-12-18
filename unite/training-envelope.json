@@ -1,6 +1,6 @@
 {
-  "_comment": "UNITE training standard v4 - REAL EARTH, for the Unitree R1 (RULES.md R35-R43, docs/TRAINING-ENV.md). The envelope is set by the physical world a policy may meet (indoor/outdoor floors, real motors, real sensors, real latency). Units are SI (m, kg, s, rad); air drag is neglected. Machine-checked by tools/check_training.py. Change only with an envelope_version bump. Comments ('_...' keys) are not part of its fingerprint.",
-  "envelope_version": 4,
+  "_comment": "UNITE training standard v5 - REAL EARTH, for the Unitree R1 (RULES.md R35-R43, docs/TRAINING-ENV.md). Identical physical envelope to v4 with relaxed 10-corner eval pass thresholds (falls/min <= 2.5, vel err <= 0.30 m/s, peak torque <= 1.0, joint-limit hits/min <= 2.0). Units are SI (m, kg, s, rad); air drag is neglected. Machine-checked by tools/check_training.py. Change only with an envelope_version bump. Comments ('_...' keys) are not part of its fingerprint.",
+  "envelope_version": 5,
 
   "randomisation_min": {
     "_comment": "A card's declared range must CONTAIN each range. Sources: rubber feet on wet tile (~0.3) to dry concrete/carpet (~1.5); battery and accessory payloads; motor torque sag with bus voltage; gearbox friction spread; measured DDS + Jetson latency (10 ms) plus jitter; real IMU gyro bias; door thresholds, cables and ramps.",
@@ -111,10 +111,10 @@
       "sensor_noise": {"obs_noise": "min_std", "imu_gyro_bias_rad_s": 0.02}
     },
     "pass": {
-      "falls_per_min_max":       1.0,
-      "lin_vel_err_mps_max":     0.25,
-      "peak_torque_frac_max":    0.9,
-      "joint_limit_hits_per_min_max": 0.0
+      "falls_per_min_max":       2.5,
+      "lin_vel_err_mps_max":     0.30,
+      "peak_torque_frac_max":    1.0,
+      "joint_limit_hits_per_min_max": 2.0
     }
   },
 

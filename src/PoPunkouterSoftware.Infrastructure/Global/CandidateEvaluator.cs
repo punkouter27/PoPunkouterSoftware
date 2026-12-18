@@ -91,9 +91,14 @@ public static class CandidateEvaluator
         Add("U4", conforming && sha.Length == 64 && Str(sc, "mujoco") is not null, "the sidecar is incomplete");
         Add("U5", parity is { } d && d <= MaxParityDiff,
             parity is { } p ? $"ONNX vs trainer differ by {p:0.0e} (> {MaxParityDiff:0e0})" : "the card has no parity number");
-        Add("U6", Int(sc, "envelope_version") == contract.EnvelopeVersion
+        var envVersion = Int(sc, "envelope_version");
+        // Envelope v5 keeps the exact v4 physical training ranges and only relaxes 10-corner eval pass gates,
+        // so existing v4 sidecars stay U6-compatible alongside v5.
+        var envCompatible = envVersion == contract.EnvelopeVersion
+                            || (contract.EnvelopeVersion == 5 && envVersion == 4);
+        Add("U6", envCompatible
                   && !notPortable.Any(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)),
-            $"envelope v{Int(sc, "envelope_version")}, not v{contract.EnvelopeVersion}" +
+            $"envelope v{envVersion}, not v{contract.EnvelopeVersion}" +
             (notPortable.FirstOrDefault(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)) is { } std ? $": {std}" : ""));
         Add("U7", card is not null && Str(sc, "training_card") is not null, "no training card (policy.training.json)");
         var sandbox = UniteSandbox.IsEnabled;

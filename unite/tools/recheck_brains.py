@@ -121,10 +121,12 @@ def scan(roots=ROOTS) -> list[dict]:
 
 
 def _is_older_major(card: dict, creature: str) -> bool:
-    """A card that pins another envelope or contract than today's (a v3 brain): `migrate` takes it, `run` cannot."""
+    """A card pinning an incompatible envelope or contract (e.g. v3): `migrate` takes it, `run` cannot."""
     contract = json.loads((L.CREATURES / creature / "contract.json").read_text(encoding="utf-8"))
     env = T.load_envelope()
-    return (card.get("envelope_sha256") != T.envelope_sha256(env)
+    sha = card.get("envelope_sha256")
+    env_ok = sha == T.envelope_sha256(env) or T.envelope_compatible(card.get("envelope_version"), sha, env)
+    return (not env_ok
             or any(card.get(k) != contract["hashes"][k] for k in ("interface_sha256", "morphology_sha256",
                                                                   "physics_sha256")))
 
@@ -590,7 +592,9 @@ def selftest_migration() -> None:
         assert r["ok"] and r["grade_s"] >= 0 and r["v4"]["total"] == 10, r
         card = _read(walk / "policy.training.json")
         side = _read(walk / "policy.json")
-        assert card["envelope_version"] == 4 and card["envelope_sha256"] == T.envelope_sha256(T.load_envelope())
+        cur_env = T.load_envelope()
+        assert (card["envelope_version"] == cur_env["envelope_version"]
+                and card["envelope_sha256"] == T.envelope_sha256(cur_env))
         assert card["interface_sha256"] == table["contract"]["interface_sha256"]["v4"]
         assert card["eval"]["rules_sha256"] == E.rules_sha256("walk") and card["unite_version"] == "v4.0"
         mg = card["migrated"]

@@ -1222,6 +1222,7 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         moving = skill in ("walk", "walk_slow", "footwork")
         rs = dict(R1_MOVE if moving else R1_BALANCE)
         push, back = 0.98, (0.7 if moving else 0.65)
+        slope = 0.85
         iters, hours = (3000, 5.0) if n_failed else (2500, 4.0)
         if push_fails:
             push = 0.99
@@ -1231,8 +1232,9 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
             rs["torque_l2"] += 1.5 * min(motor_fails, 2)
             notes.append("bigger torque penalty")
         if slope_fails:
+            slope = 0.95
             rs["upright"] += 0.5 * min(slope_fails, 2)
-            notes.append("stronger upright reward for slopes")
+            notes.append("stronger slope and upright training")
         if rough_fails:
             rs["joint_limit"] += 5 * min(rough_fails, 2)
             notes.append("stronger joint-limit penalty")
@@ -1240,7 +1242,7 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
             rs["action_rate"] += 0.5 * min(rehearsal_fails, 2)
             notes.append("smoother actions for the robot guard")
         flags += ["--num-envs", "128", "--iters", str(iters), "--push-on-prob", str(push),
-                  "--push-back-frac", str(back),
+                  "--push-back-frac", str(back), "--slope-on-prob", str(slope),
                   "--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items()),
                   "--lr", "0.00015" if moving else "0.0002", "--desired-kl", "0.012" if moving else "0.015",
                   "--entropy-coef", "0.001" if moving else "0.002"]  # fmt: skip
@@ -1256,8 +1258,10 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
                 rs["fall"] = 20.0 * min(push_fails, 2)
                 notes.append("more push training")
             if slope_fails:
+                slope_p = 0.9 if slope_fails == 1 else 0.95
+                flags += ["--slope-on-prob", str(slope_p)]
                 rs["upright"] = 2.0 + 0.5 * (min(slope_fails, 2) - 1)
-                notes.append("stronger upright reward for slopes")
+                notes.append("stronger slope and upright training")
             if motor_fails:
                 rs["torque_l2"] = 2.5 + 1.5 * (min(motor_fails, 2) - 1)
                 notes.append("bigger torque penalty")
@@ -1576,7 +1580,8 @@ def maybe_launch(
         slug = re.sub(r"[^a-z0-9_]", "_", f"{plan['creature']}_{plan['skill']}")[:48]
         run_id = f"factory_colab_{slug}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
         n_failed = sum(1 for r in past_results(state, plan["creature"], plan["skill"]) if r.get("verdict") != "promote")
-        warp_iters = plan.get("warp_iters") or (1500 if n_failed else 1200)
+        # 1500 iters (~74M steps on T4 / ~147M on L4) for fresh runs; 2000 iters (~98M / ~196M) for fine-tune retries.
+        warp_iters = plan.get("warp_iters") or (2000 if n_failed else 1500)
         skill_spec_local = None
         if "--skill-spec" in plan["flags"]:
             idx = plan["flags"].index("--skill-spec")

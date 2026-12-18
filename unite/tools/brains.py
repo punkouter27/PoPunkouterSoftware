@@ -74,6 +74,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import unite_posture as P  # noqa: E402
 
@@ -702,7 +703,11 @@ def cmd_deploy_model(a) -> int:
     model_excludes = [str(p) for p in (app.get("model_deploy_exclude") or []) if p]
     manifest = model_manifest(src, creature, exclude=model_excludes)
     data_names = list(app.get("unite_data") or DEFAULT_UNITE_DATA)
-    envelope16 = L.fingerprint(json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8")))[:16]
+    env_json = json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8"))
+    envelope16 = L.fingerprint(env_json)[:16]
+    allowed_env16 = {envelope16}
+    if env_json.get("envelope_version") == 5:
+        allowed_env16.update(sha[:16] for sha in T.COMPATIBLE_ENVELOPES.values())
     skills = P.load()["skills"]
 
     brains_dir = repo / (app.get("brains_dir") or "unite/brains")
@@ -715,7 +720,7 @@ def cmd_deploy_model(a) -> int:
         brains.append(name)
         if not model_fits(manifest, side):
             bad.append(f"{name}: trained on another model (interface/morphology/physics hash differs)")
-        if side.get("envelope_sha256_16") and side["envelope_sha256_16"] != envelope16:
+        if side.get("envelope_sha256_16") and side["envelope_sha256_16"] not in allowed_env16:
             bad.append(f"{name}: trained under another training-envelope.json")
         if side.get("scope") == "posture" and (
             side.get("skill") not in skills or side.get("skill_sha256_16") != P.skill_sha256(side["skill"])[:16]

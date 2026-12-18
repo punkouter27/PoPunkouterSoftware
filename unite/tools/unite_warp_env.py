@@ -79,7 +79,7 @@ NJMAX_PER_WORLD = 1024   # constraint rows per world (R1 at the full envelope pe
 GAIT_PERIOD_S = 0.8      # RealEarthEnv: gait_phase advances control_dt / 0.8 per step
 FACTOR_ON_PROB = 0.6     # == unite_train.FACTOR_ON_PROB (asserted by the trainer when it builds this pool)
 FACTOR_MIN_STRENGTH = 0.3
-FACTOR_CORNER_PROB = 0.35  # == unite_train.FACTOR_CORNER_PROB: an "on" factor sits at its envelope edge this often
+FACTOR_CORNER_PROB = 0.50  # == unite_train.FACTOR_CORNER_PROB: an "on" factor sits at its envelope edge this often
 # R37 factors and reset terms this GPU env does NOT draw yet (RealEarthEnv does). The card declares them nominal, so a
 # warp-trained card fails the R37 check until they are ported: it never claims randomisation that did not happen.
 NOT_RANDOMISED: tuple[str, ...] = ()  # (2026-12-02: all of R37 is drawn here too, as in RealEarthEnv)
@@ -133,6 +133,7 @@ class WarpEnvPool:
 
     push_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.push_on_prob; the trainer sets it from --push-on-prob
     push_back_frac = None  # == RealEarthEnv.push_back_frac; the trainer sets it from --push-back-frac
+    slope_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.slope_on_prob; the trainer sets it from --slope-on-prob
 
     def __init__(self, creature: str, skill: str, seed: int, num_envs: int, task_reward=None, device: str = "cuda:0",
                  nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD, task_reward_fn=None):
@@ -414,7 +415,7 @@ class WarpEnvPool:
             min_root_mass = max(0.05 * float(self.base_mass[1]), 1e-3)
             mass[:, 1] = torch.clamp(mass[:, 1].double() + payload, min=min_root_mass).to(mass.dtype)
             frange = frange * two_sided("motor_strength_scale", 1.0)[:, None, None].to(frange.dtype)
-            slope = torch.deg2rad(float(dr["terrain_slope_max_deg"][1]) * strength())
+            slope = torch.deg2rad(float(dr["terrain_slope_max_deg"][1]) * strength(self.slope_on_prob))
             hdg = self._u(-math.pi, math.pi, k)
             g = abs(float(self.base_grav[2]))
             tilted = torch.stack([g * torch.sin(slope) * torch.cos(hdg), g * torch.sin(slope) * torch.sin(hdg),
