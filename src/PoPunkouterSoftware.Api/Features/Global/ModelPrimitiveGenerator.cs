@@ -94,6 +94,13 @@ public sealed partial class ModelPrimitiveGenerator(
                 continue;
             }
 
+            if (ValidateGeneratedMotion(request, preview) is { } motionErr)
+            {
+                lastError = motionErr;
+                logger.LogInformation("AI model generation attempt {Attempt} failed joint/actuator check: {Error}", attempt, motionErr);
+                continue;
+            }
+
             preview.SuggestedId = !string.IsNullOrWhiteSpace(request.Id)
                 ? SanitizeId(request.Id)
                 : SanitizeId(draft.Id, request.Prompt);
@@ -137,8 +144,13 @@ public sealed partial class ModelPrimitiveGenerator(
             args.AddRange(["--segments", request.Segments.ToString(CultureInfo.InvariantCulture)]);
         else if (request.Kind == ModelPrimitives.Spider)
             args.AddRange(["--legs", request.Legs.ToString(CultureInfo.InvariantCulture)]);
-        else if (request.Kind == ModelPrimitives.Chair && request.Armrests)
-            args.Add("--armrests");
+        else if (request.Kind == ModelPrimitives.Chair)
+        {
+            if (request.Armrests)
+                args.Add("--armrests");
+            if (request.Passive)
+                args.Add("--passive");
+        }
         else if (request.Kind == ModelPrimitives.Cabinet)
         {
             args.AddRange(["--doors", request.Doors.ToString(CultureInfo.InvariantCulture)]);
@@ -331,9 +343,11 @@ public sealed partial class ModelPrimitiveGenerator(
         if (request.Kind != "auto")
             sb.AppendLine(inv, $"Target UNITE archetype kind: {request.Kind}");
         if (request.Actuated is true)
-            sb.AppendLine("Motion requirement: include motorized 1-DoF hinge/slide joints and matching <actuator><position .../> entries.");
+            sb.AppendLine("Motion requirement: include motorized 1-DoF hinge/slide joints (e.g. articulated legs, hinges, slides) and matching <actuator><position .../> entries for every joint so it can move around and train behaviors.");
         else if (request.Actuated is false)
-            sb.AppendLine("Motion requirement: rigid object only — 0 internal joints and no <actuator> block (if any joints are added, pair every joint with a <position> actuator so it can move).");
+            sb.AppendLine("Motion requirement: rigid object only — 0 internal joints and no <actuator> block.");
+        else
+            sb.AppendLine("Motion requirement: give creatures and household items/furniture motorized 1-DoF hinge/slide joints (such as articulated legs with hip/knee hinges, or hinged/sliding moving parts) paired with matching <actuator><position .../> entries so they can move around and train behaviors. Only omit joints if the prompt explicitly asks for a static/rigid prop with 0 joints.");
 
         if (!string.IsNullOrWhiteSpace(request.PreviousMjcf))
         {
@@ -352,8 +366,38 @@ public sealed partial class ModelPrimitiveGenerator(
         return sb.ToString();
     }
 
+    /// <summary>Returns an error message when an AI-generated model is missing required joints or actuators, else null.</summary>
+    public static string? ValidateGeneratedMotion(ModelGenerateRequest request, ModelGeneratePreviewDto preview)
+    {
+        if (request.Actuated is false)
+            return null;
+
+        var mustBeJointed = request.Actuated is true || !IsExplicitlyRigidPrompt(request.Prompt, request.Feedback);
+        if (mustBeJointed && (preview.Joints == 0 || preview.Actuators == 0))
+        {
+            return "Model has 0 internal joints or 0 actuators, so it cannot move around or train behaviors. " +
+                   "Add motorized 1-DoF hinge/slide joints (for household items/furniture, give legs hip-pitch and knee-pitch hinges on axis=\"0 1 0\", " +
+                   "or articulate doors, drawers, arms, lids, or feet) and pair every joint with a matching <position> actuator.";
+        }
+
+        if (preview.Joints > 0 && preview.Actuators < preview.Joints)
+        {
+            return $"Model has {preview.Joints} internal joints but only {preview.Actuators} actuators. " +
+                   "Pair EVERY internal joint with a matching <position> actuator in <actuator> so all joints can move.";
+        }
+
+        return null;
+    }
+
+    /// <summary>True only when the user explicitly asked for a static/rigid 0-joint prop.</summary>
+    public static bool IsExplicitlyRigidPrompt(string? prompt, string? feedback = null) =>
+        ExplicitlyRigidPrompt().IsMatch($"{prompt} {feedback}");
+
     [GeneratedRegex(@"```(?:json)?\s*(\{[\s\S]*?\})\s*```", RegexOptions.IgnoreCase)]
     private static partial Regex MarkdownFence();
+
+    [GeneratedRegex(@"\b(?:rigid\s+(?:object|prop|furniture|only|body)|static\s+(?:object|prop|furniture)|0\s+joints?|no\s+joints?|zero\s+joints?|without\s+joints?|no\s+motors?|no\s+actuators?|unmoving|immobile|non-?articulated|unarticulated)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ExplicitlyRigidPrompt();
 
     private const string SystemPrompt = """
         You are an expert MuJoCo 4.1.0 physics model designer for the UNITE framework.
@@ -393,12 +437,16 @@ public sealed partial class ModelPrimitiveGenerator(
              on purely decorative sub-parts.
            - Every internal <joint> MUST be type="hinge" or type="slide" with explicit name, axis, range, damping (>= 0.05),
              and armature (>= 0.002). Never use ball joints.
-           - For motorized creatures or motorized mechanisms, pair each driven joint with a <position> actuator in <actuator>
-             with sane kp, kv, ctrlrange matching the joint range, and finite forcerange.
-           - For static/rigid furniture (chairs, tables, stools, crates), use 0 internal joints and no <actuator> block.
-           - For articulated solid-body objects (cabinets, doors, drawers, chests, lamps, jointed furniture), use hinge or slide joints
-             with damping >= 0.5 AND pair EVERY internal joint with a matching <position> actuator in <actuator> (with sane kp, kv,
-             ctrlrange matching the joint range, and finite forcerange) so the object can move its joints and create movement.
+           - For motorized creatures, household items, furniture, and mechanisms, pair EVERY internal joint with a matching
+             <position> actuator in <actuator> with sane kp, kv, ctrlrange matching the joint range, and finite forcerange.
+           - Household items and furniture (chairs, armchairs, tables, stools, sofas, desks, lamps, cabinets, beds, appliances,
+             props) MUST be given motorized joints by default so they can move around and train behaviors in UNITE:
+             * Legged furniture (chairs, armchairs, tables, stools, sofas, desks, beds): split each leg into upper and lower
+               child bodies with motorized hip-pitch and knee-pitch hinge joints (axis="0 1 0", damping >= 0.5) so it can walk,
+               hop, and move around while resting cleanly on z = 0.
+             * Items with doors, drawers, lids, or arms (cabinets, chests, lamps, appliances): add motorized hinge/slide joints
+               (damping >= 0.5) on those moving parts, and add articulated legs/feet when helpful so the item can also locomote.
+             * Only generate 0 internal joints and no <actuator> block when the user explicitly requests a rigid/static 0-joint prop.
         8. Walking / locomotion joint axes:
            - Because forward is +X and up is +Z, leg hip-pitch and knee-pitch hinges that swing legs forward and backward
              along +X MUST use axis="0 1 0" (pitch around +Y). Never put walking pitch joints on axis="1 0 0" (that is

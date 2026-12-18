@@ -264,33 +264,6 @@
  ],
  "creatures": [
   {
-   "id": "armchair",
-   "contractVersion": 4,
-   "kind": "free",
-   "joints": 0,
-   "rolesTotal": 0,
-   "rolesMapped": 0,
-   "heldOutside": [],
-   "obs": 19,
-   "action": 0,
-   "timestep": 0.005,
-   "controlDt": 0.02,
-   "hardware": false,
-   "source": "PoPunkouterSoftware/docs/unite/creatures/armchair/import/source.xml",
-   "generatedAt": "2026-12-13T15:53:33Z",
-   "notes": "Made by tools/unite_primitive.py (object, free): 1 bodies, 0 joints, 0 actuators, 5.50 kg, 0.44x0.46x0.93 m. No skin.glb: its MuJoCo shapes are its only visuals.",
-   "interfaceSha": "2fe348fc8ce23d9b",
-   "meshes": 0,
-   "skinned": [],
-   "files": {
-    "contract.json": 4829,
-    "creature.xml": 2739,
-    "golden_role_obs.npz": 20818,
-    "role_map.json": 187,
-    "scene.xml": 1002
-   }
-  },
-  {
    "id": "audience_spider8",
    "contractVersion": 4,
    "kind": "arachnid",

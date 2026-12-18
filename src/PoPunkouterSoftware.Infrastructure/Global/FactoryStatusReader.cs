@@ -17,20 +17,32 @@ public static class FactoryStatusReader
     /// <summary>Alternate status file path under <c>unite/.local/factory/</c> when present.</summary>
     public const string AlternateRelativePath = "unite/.local/factory/status.json";
 
+    /// <summary>The factory's persistent state file, relative to the repo root.</summary>
+    public const string StateRelativePath = "scripts/global/.local/unite_factory/state.json";
+
+    /// <summary>Alternate factory state file path under <c>unite/.local/factory/</c> when present.</summary>
+    public const string AlternateStateRelativePath = "unite/.local/factory/state.json";
+
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     public const string NotRunMessage = "The factory has not run yet. This page fills in once its first cycle finishes.";
 
     /// <summary>
-    /// Removes references to <paramref name="modelId"/> and its <paramref name="behaviourIds"/> from factory status files
-    /// so <c>/global/factory</c> reflects a model deletion immediately.
+    /// Removes references to <paramref name="modelId"/> and its <paramref name="behaviourIds"/> from factory status and
+    /// state files so <c>/global/factory</c> reflects a model deletion immediately and future factory cycles do not re-add it.
     /// </summary>
     public static void RemoveModelReferences(string repoRoot, string modelId, IReadOnlyCollection<string>? behaviourIds = null)
     {
         var behSet = behaviourIds is { Count: > 0 }
             ? new HashSet<string>(behaviourIds, StringComparer.OrdinalIgnoreCase)
             : null;
-        foreach (var rel in new[] { RelativePath, AlternateRelativePath })
+        RewriteJsonFiles(repoRoot, [RelativePath, AlternateRelativePath], root => FilterStatusObject(root, modelId, behSet));
+        RewriteJsonFiles(repoRoot, [StateRelativePath, AlternateStateRelativePath], root => FilterStateObject(root, modelId, behSet));
+    }
+
+    private static void RewriteJsonFiles(string repoRoot, string[] relativePaths, Func<JsonObject, bool> filter)
+    {
+        foreach (var rel in relativePaths)
         {
             var path = Path.Combine(repoRoot, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path))
@@ -39,7 +51,7 @@ public static class FactoryStatusReader
             {
                 if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject root)
                     continue;
-                if (!FilterStatusObject(root, modelId, behSet))
+                if (!filter(root))
                     continue;
                 var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 File.WriteAllText(temp, root.ToJsonString(Indented) + "\n");
@@ -50,6 +62,68 @@ public static class FactoryStatusReader
                 // Best-effort cleanup; never fail model deletion on transient factory file locks.
             }
         }
+    }
+
+    private static bool FilterStateObject(JsonObject root, string modelId, HashSet<string>? behaviourIds)
+    {
+        var changed = false;
+
+        foreach (var key in new[] { "characters", "best_seeds", "attempt_resets", "runs", "requests_seen" })
+        {
+            if (root[key] is not JsonObject dict)
+                continue;
+            var toRemove = new List<string>();
+            foreach (var kv in dict)
+            {
+                if (KeyMatchesModel(kv.Key, modelId, behaviourIds)
+                    || (kv.Value is JsonObject obj && StateEntryMatchesModel(obj, modelId, behaviourIds)))
+                {
+                    toRemove.Add(kv.Key);
+                }
+            }
+            foreach (var k in toRemove)
+            {
+                dict.Remove(k);
+                changed = true;
+            }
+        }
+
+        if (root["launched"] is JsonArray launched)
+        {
+            for (var i = launched.Count - 1; i >= 0; i--)
+            {
+                if (launched[i] is JsonValue v && v.TryGetValue<string>(out var runId)
+                    && KeyMatchesModel(runId, modelId, behaviourIds))
+                {
+                    launched.RemoveAt(i);
+                    changed = true;
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    private static bool StateEntryMatchesModel(JsonObject obj, string modelId, HashSet<string>? behaviourIds)
+    {
+        if (EntryMatchesModel(obj, modelId, behaviourIds))
+            return true;
+        if (obj["plan"] is JsonObject plan && EntryMatchesModel(plan, modelId, behaviourIds))
+            return true;
+        return false;
+    }
+
+    private static bool KeyMatchesModel(string? value, string modelId, HashSet<string>? behaviourIds)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        var rest = value.Contains(':') ? value[(value.IndexOf(':') + 1)..] : value;
+        if (MatchesBehaviour(rest, modelId, behaviourIds))
+            return true;
+        return rest.StartsWith(modelId + "/", StringComparison.OrdinalIgnoreCase)
+            || rest.Contains("_" + modelId + "_", StringComparison.OrdinalIgnoreCase)
+            || rest.Contains("-" + modelId + "-", StringComparison.OrdinalIgnoreCase)
+            || rest.EndsWith("_" + modelId, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool FilterStatusObject(JsonObject root, string modelId, HashSet<string>? behaviourIds)
@@ -188,14 +262,68 @@ public static class FactoryStatusReader
     /// <summary>The owner's own switches show at once, before the factory's next cycle rewrites status.json.</summary>
     private static void ApplyControls(FactoryStatusDto status, string repoRoot, IReadOnlyDictionary<string, string> priorityLabels)
     {
+        var controls = FactoryControls.Read(repoRoot);
+        status.Factory.Paused = controls.Paused;
+        if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
+        {
+            status.Factory.Mode = "paused";
+            status.Factory.Note = "Paused on the website: nothing new starts until you press Resume";
+        }
+        else if (!controls.Paused && status.Factory.Mode == "paused" && status.Factory.Enabled is not false)
+        {
+            status.Factory.Mode = "idle";
+            status.Factory.Note = "Resumed: the factory will check what to train on its next cycle";
+        }
+        status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
+        FactoryCharter.OverlayPending(status, repoRoot);
+        // A model just built on Home or Software Factory answers its request at once.
+        foreach (var (model, character) in FactoryCharacters.Read(repoRoot))
+        {
+            if (status.Requests.FirstOrDefault(r => r.Id == character.Request) is not { } made || !Directory.Exists(UnitePaths.CreatureDir(repoRoot, model)))
+                continue;
+            if (!made.Characters.Contains(model))
+                made.Characters.Add(model);
+            if (!made.KeepOpen)
+                made.Status = "done";
+        }
+        foreach (var r in status.Requests)
+        {
+            if (r.IsOpen && r.Id is { } id && controls.Answers.TryGetValue(id, out var answer))
+            {
+                r.Answer = answer;
+                r.Status = "done";
+            }
+        }
+
+        // Open named model requests join the unified Software Factory priority queue so models and behaviors can be ordered together.
+        var knownIds = status.Queue.Where(q => q.Id is not null).Select(q => q.Id!).ToHashSet(StringComparer.Ordinal);
+        foreach (var r in status.Requests)
+        {
+            if (!r.IsOpen || r.KeepOpen || !string.Equals(r.Kind, "asset", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(r.Id))
+                continue;
+            var qid = $"request:{r.Id}";
+            if (!knownIds.Add(qid))
+                continue;
+            status.Queue.Add(new FactoryQueueDto
+            {
+                Id = qid,
+                Kind = "model",
+                Title = !string.IsNullOrWhiteSpace(r.Title) ? r.Title : r.Id,
+                Creature = r.Character,
+                Status = "queued",
+                Reason = !string.IsNullOrWhiteSpace(r.Detail)
+                    ? r.Detail
+                    : r.App is { Length: > 0 } app ? $"Needed by {app}" : "Model waiting to be created",
+            });
+        }
+
         // The owner's saved order shows at once, sorted the way the factory will (their order first, then the rest).
         // Any newly queued behaviour in priorities.json not yet in status.json appears immediately as queued.
         if (status.Priorities is { Order.Count: > 0 } saved)
         {
-            var known = status.Queue.Where(q => q.Id is not null).Select(q => q.Id!).ToHashSet(StringComparer.Ordinal);
             foreach (var id in saved.Order)
             {
-                if (!known.Add(id) || !id.StartsWith("behaviour:", StringComparison.Ordinal))
+                if (!knownIds.Add(id) || !id.StartsWith("behaviour:", StringComparison.Ordinal))
                     continue;
                 var bid = id["behaviour:".Length..];
                 var title = priorityLabels.TryGetValue(id, out var lbl) ? lbl : bid.Replace('_', ' ');
@@ -206,7 +334,7 @@ public static class FactoryStatusReader
                     Behaviour = bid,
                     Title = title,
                     Status = "queued",
-                    Reason = "queued from UNITE Home (starts on next cloud slot)",
+                    Reason = "queued for training (starts on next slot)",
                 });
             }
 
@@ -225,39 +353,6 @@ public static class FactoryStatusReader
         {
             foreach (var q in status.Queue)
                 q.OwnerRank = null;
-        }
-
-        var controls = FactoryControls.Read(repoRoot);
-        status.Factory.Paused = controls.Paused;
-        if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
-        {
-            status.Factory.Mode = "paused";
-            status.Factory.Note = "Paused on the website: nothing new starts until you press Resume";
-        }
-        else if (!controls.Paused && status.Factory.Mode == "paused" && status.Factory.Enabled is not false)
-        {
-            status.Factory.Mode = "idle";
-            status.Factory.Note = "Resumed: the factory will check what to train on its next cycle";
-        }
-        status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
-        FactoryCharter.OverlayPending(status, repoRoot);
-        // A model just built on Home answers its request at once.
-        foreach (var (model, character) in FactoryCharacters.Read(repoRoot))
-        {
-            if (status.Requests.FirstOrDefault(r => r.Id == character.Request) is not { } made || !Directory.Exists(UnitePaths.CreatureDir(repoRoot, model)))
-                continue;
-            if (!made.Characters.Contains(model))
-                made.Characters.Add(model);
-            if (!made.KeepOpen)
-                made.Status = "done";
-        }
-        foreach (var r in status.Requests)
-        {
-            if (r.IsOpen && r.Id is { } id && controls.Answers.TryGetValue(id, out var answer))
-            {
-                r.Answer = answer;
-                r.Status = "done";
-            }
         }
     }
 

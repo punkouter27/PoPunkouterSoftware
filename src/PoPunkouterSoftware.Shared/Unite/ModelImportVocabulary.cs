@@ -33,6 +33,9 @@ public static class ModelPrimitives
     /// <summary>Each spider leg has coxa, femur and tibia motors.</summary>
     public static int SpiderMotors(int legs) => 3 * legs;
 
+    /// <summary>A jointed chair has hip and knee pitch motors on each of its 4 legs.</summary>
+    public const int ChairMotors = 8;
+
     /// <summary>Checks the UNITE model id rule (lowercase letters, digits or _, starting with a letter, 2–32 chars; matches the 3D live player and cloud store).</summary>
     public static bool IsValidModelId(string? id) =>
         BehaviourIds.IsValid(id) && id!.Length is >= 2 and <= 32 && !id.Contains('-');

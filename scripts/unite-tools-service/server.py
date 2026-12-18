@@ -216,8 +216,11 @@ def preset_args(body: dict) -> list[str]:
         args += ["--segments", str(int(body.get("segments", 3)))]
     elif kind == "spider":
         args += ["--legs", str(int(body.get("legs", 8)))]
-    elif kind == "chair" and body.get("armrests"):
-        args.append("--armrests")
+    elif kind == "chair":
+        if body.get("armrests"):
+            args.append("--armrests")
+        if body.get("passive"):
+            args.append("--passive")
     elif kind == "cabinet":
         args += ["--doors", str(int(body.get("doors", 2)))]
         if body.get("passive"):

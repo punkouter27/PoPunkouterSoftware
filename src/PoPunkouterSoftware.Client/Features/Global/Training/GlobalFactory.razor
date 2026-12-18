@@ -7,29 +7,40 @@
 @implements IDisposable
 @inject PortfolioApiClient Api
 @inject NotificationService Notifications
+@inject DialogService Dialogs
 @inject NavigationManager Nav
 
-@* Training: the runs going now, then the queue in the owner's order (a Radzen grid: drag to reorder, Hold, Remove,
-   when and where each starts), then the suggestions. Code-behind lives in GlobalFactory.razor.cs. *@
-<GlobalPageShell Title="Training" CssClass="factory-page">
+@* Software Factory (/global/factory): unified live "In progress" work (models being created + behaviors being trained)
+   followed by the drag-to-reorder "Priority queue" of models and behaviors, with inline Add model / Add behavior drawers
+   and collapsible Blocked and Suggestions sections below. Code-behind lives in GlobalFactory.razor.cs. *@
+<GlobalPageShell Title="Software Factory" CssClass="factory-page" OnHostLoaded="OnHostLoaded">
     <Header>
         <div>
-            <h1>Training</h1>
+            <h1>Software Factory</h1>
             <p class="app-note">@UniteSections.Training</p>
         </div>
-        @if (_data is { HasRun: true } head)
-        {
-            <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
-        }
+        <div class="factory-header-right">
+            @if (_data is { HasRun: true } head)
+            {
+                <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
+            }
+            @if (CanImport)
+            {
+                <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                              Click="OpenAddModelDrawerAsync" aria-label="Add model to Software Factory" />
+            }
+            <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                          Click="@(() => OpenAddBehaviourDrawerAsync(DefaultModelId))" aria-label="Add behavior to Software Factory" />
+        </div>
     </Header>
     <ChildContent>
         @if (_loading && _data is null && _inventory is null)
         {
-            <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading training status" />
+            <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading Software Factory status" />
         }
         else if (_error is not null && _data is null && _inventory is null)
         {
-            <ErrorRetryBanner Title="Training status could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+            <ErrorRetryBanner Title="Software Factory status could not be loaded" Message="@_error" OnRetry="LoadAsync" />
         }
         else
         {
@@ -39,7 +50,7 @@
                 var b = status.Budget;
                 <section class="factory-head" aria-label="Factory state">
                     <SeverityBadge Tone="@ModeTone(f.Mode)" Text="@ModeLabel(f.Mode)" />
-                    @if (ActiveTrainingRows.Count == 0 && f.Note is { Length: > 0 } note)
+                    @if (InProgressRows.Count == 0 && f.Note is { Length: > 0 } note)
                     {
                         <span class="factory-note">@note</span>
                     }
@@ -54,7 +65,7 @@
                                       aria-label="Run a factory check now instead of waiting for the schedule" />
                         <RadzenButton Text="@(f.Paused ? "Resume" : "Pause")" ButtonStyle="@(f.Paused ? ButtonStyle.Primary : ButtonStyle.Base)" Variant="@(f.Paused ? Variant.Filled : Variant.Outlined)"
                                       Size="ButtonSize.Small" Click="@(() => SetPausedAsync(!f.Paused))" Disabled="@_acting"
-                                      aria-label="@(f.Paused ? "Resume: let the factory start new training" : "Pause: start no new training (runs already going finish)")" />
+                                      aria-label="@(f.Paused ? "Resume: let the factory start new work" : "Pause: start no new work (runs already going finish)")" />
                     </span>
                 </section>
                 @if (f.Paused)
@@ -71,56 +82,48 @@
                                 Disabled="@_acting"
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
 
-            <section class="factory-panel factory-active" aria-labelledby="training-active-title">
-                <div class="factory-panel__head">
-                    <h2 id="training-active-title">Training now <span class="app-note">(@ActiveTrainingRows.Count)</span></h2>
-                    @if (!string.IsNullOrWhiteSpace(HighlightModel))
-                    {
-                        <span class="factory-panel__tools">
-                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Highlighted: {UniteStepper.ModelName(HighlightModel)}")" />
-                            <RadzenButton Text="Clear" Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Click="ClearHighlight" aria-label="Clear highlighted model" />
-                        </span>
-                    }
-                </div>
-                @if (ActiveTrainingRows.Count == 0)
-                {
-                    <p class="app-note">No training runs in progress right now.</p>
-                }
-                else
-                {
-                    <TrainingNowStrip Rows="@ActiveTrainingRows" HighlightModel="@HighlightModel" Busy="@_acting" OnOpen="OpenLive" OnStop="StopRunAsync" />
-                }
-            </section>
-
-            var queued = _order.Where(q => q.CanMove).ToList();
+            var (consolidated, liveById) = BuildConsolidatedQueue();
+            var activeCount = InProgressRows.Count;
             var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
             var stalled = _order.Where(q => !q.CanMove && q.Status is "blocked" or "gave_up" && !suggested.ContainsKey(q.Id ?? "")).ToList();
 
-            <section class="factory-panel factory-queue-panel" aria-labelledby="factory-queue-title">
+            <section class="factory-panel factory-queue-panel" aria-labelledby="training-active-title">
                 <div class="factory-panel__head">
-                    <h2 id="factory-queue-title">Next in line <span class="app-note">(@queued.Count)</span></h2>
+                    <div class="factory-panel__title-group">
+                        <h2 id="training-active-title">Priority queue <span class="app-note">(@consolidated.Count)</span></h2>
+                        @if (activeCount > 0)
+                        {
+                            <SeverityBadge Tone="StatusTone.Info" Text="@($"{activeCount} in progress")" />
+                        }
+                    </div>
                     <span class="factory-panel__tools">
+                        @if (!string.IsNullOrWhiteSpace(HighlightModel))
+                        {
+                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Highlighted: {UniteStepper.ModelName(HighlightModel)}")" />
+                            <RadzenButton Text="Clear" Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="ClearHighlight" aria-label="Clear highlighted model" />
+                        }
                         @if (_data?.Priorities is not null)
                         {
                             <RadzenButton Text="Use the factory's order" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Click="ResetOrderAsync" Disabled="@_saving" aria-label="Forget my order and use the factory's own" />
+                                          Click="ResetOrderAsync" Disabled="@_saving" aria-label="Use the factory's order" />
                         }
                     </span>
                 </div>
-                @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, queued, DateTimeOffset.UtcNow) is { } why)
+                @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, consolidated, DateTimeOffset.UtcNow) is { } why)
                 {
                     <p class="factory-why" role="status">@why</p>
                 }
-                @if (queued.Count == 0)
+                @if (consolidated.Count == 0)
                 {
-                    <p class="app-note">Nothing queued right now.</p>
+                    <p class="app-note">Nothing building, training, or queued right now. Use Add model or Add behavior above to start work.</p>
                 }
                 else
                 {
-                    <p class="app-note factory-queue-help">Drag a row, or use its arrows, to change the order. It saves at once; the top row starts first.</p>
-                    <TrainingQueueGrid Rows="queued" ById="@QueueById" Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
-                                       OnReorder="ReorderAsync" OnRemove="RemoveAsync" />
+                    <p class="app-note factory-queue-help">Live builds and training runs appear with progress inline. Drag any queued row or use its arrows to reprioritize.</p>
+                    <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById" HighlightModel="@HighlightModel"
+                                       Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
+                                       OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync" OnStop="StopRunAsync" />
                 }
                 @if (stalled.Count > 0)
                 {
@@ -131,6 +134,7 @@
                             {
                                 <li>
                                     <span class="factory-list__main">
+                                        <SeverityBadge Tone="@TrainingQueueText.TypeTone(q)" Text="@TrainingQueueText.TypeLabel(q)" />
                                         <span>@TrainingQueueText.Model(q) · @TrainingQueueText.Behaviour(q)</span>
                                         <SeverityBadge Tone="@QueueTone(q)" Text="@QueueLabel(q)" />
                                         @if (q.Reason is { Length: > 0 } reason)
@@ -145,19 +149,33 @@
                 }
             </section>
 
-            <SuggestionsPanel Proposals="[.. suggested.Values]" />
+            <SuggestionsPanel Proposals="[.. suggested.Values]"
+                              OnAddModel="OpenAddModelFromSuggestionAsync"
+                              OnAddBehaviour="OpenAddBehaviourFromSuggestionAsync" />
         }
 
-        <AppModal @ref="_liveModal" Title="@LiveModalTitle" Width="min(760px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnLiveModalClosed">
-            @if (_liveRow is { BehaviourId.Length: > 0 } live)
+        <AppDrawer @ref="_drawer" Title="@_drawerTitle" CloseOnOverlayClick="false" OnClosed="OnDrawerClosed">
+            @if (_drawerMode == DrawerMode.AddModel)
             {
-                <div class="app-page global-page app-modal__body">
-                    <BehaviourTrainingPanel @key="_liveKey"
-                                            BehaviourId="@live.BehaviourId"
-                                            OnOpenTest="OpenTestFromLiveModal"
-                                            OnChanged="LoadAsync" />
+                <div class="app-page global-page app-drawer__body">
+                    <ModelImportPanel @key="_drawerKey" OnImported="OnModelImportedAsync" OnClose="CloseDrawer"
+                                      OnBuildStarted="OnModelBuildStartedAsync" OnBuildFailed="@(() => _pendingBuild = null)"
+                                      OnAddBehaviour="@(id => OpenAddBehaviourDrawerAsync(id))"
+                                      StartWithUpload="_addUpload" StartText="@_addText" RequestId="@_addRequest" />
                 </div>
             }
-        </AppModal>
+            else if (_drawerMode == DrawerMode.AddBehaviour && _editForm is not null)
+            {
+                <div class="app-page global-page app-drawer__body">
+                    <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="true"
+                                       Models="@AvailableModels"
+                                       BodyType="@_editBodyType" Skills="@_behavioursList?.Skills"
+                                       CanGenerateSkills="@(_behavioursList?.CanGenerateSkills == true)"
+                                       RequirementsLocked="false"
+                                       OnCreatureSelected="OnEditCreatureSelected"
+                                       OnSaved="OnBehaviourSavedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
+                </div>
+            }
+        </AppDrawer>
     </ChildContent>
 </GlobalPageShell>

@@ -52,12 +52,19 @@ public sealed partial class GcpTrainingService
                     return $"The bucket files of {runId} could not be listed ({(int)list.StatusCode}).";
 
                 var page = JsonNode.Parse(await list.Content.ReadAsStringAsync(ct));
-                foreach (var name in page?["items"]?.AsArray().Select(i => i?["name"]?.GetValue<string>()).OfType<string>() ?? [])
+                var names = page?["items"]?.AsArray().Select(i => i?["name"]?.GetValue<string>()).OfType<string>().ToList() ?? [];
+                if (names.Count > 0)
                 {
-                    var delete = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}";
-                    using var resp = await SendGcpAsync(HttpMethod.Delete, delete, token, body: null, ct);
-                    if (!resp.IsSuccessStatusCode && resp.StatusCode != HttpStatusCode.NotFound)
-                        failed++;
+                    await Parallel.ForEachAsync(
+                        names,
+                        new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct },
+                        async (name, tokenCt) =>
+                        {
+                            var delete = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}";
+                            using var resp = await SendGcpAsync(HttpMethod.Delete, delete, token, body: null, tokenCt);
+                            if (!resp.IsSuccessStatusCode && resp.StatusCode != HttpStatusCode.NotFound)
+                                Interlocked.Increment(ref failed);
+                        });
                 }
 
                 pageToken = page?["nextPageToken"]?.GetValue<string>();

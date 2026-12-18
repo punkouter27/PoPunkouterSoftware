@@ -252,16 +252,15 @@ internal static partial class GlobalBehaviourEndpoints
     internal static async Task<List<UniteBehaviourSession>> RefreshAsync(List<UniteBehaviourSession> sessions,
         UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct)
     {
-        var result = new List<UniteBehaviourSession>(sessions.Count);
-        foreach (var session in sessions)
+        if (sessions.Count == 0)
+            return [];
+
+        var refreshed = await Task.WhenAll(sessions.Select(async session =>
         {
             // A stopped laptop run is re-read too (only files): exported by hand (unite_train.py --export-from), it finishes.
             var stoppedOnLaptop = session.Target == TrainingTargets.Laptop && session.State is SessionStates.Stopped or SessionStates.Failed;
             if (session.State != SessionStates.Running && !stoppedOnLaptop)
-            {
-                result.Add(session);
-                continue;
-            }
+                return session;
 
             var probe = session.Target == TrainingTargets.Cloud
                 ? await cloud.ProbeRunAsync(session.RunId, ct)
@@ -269,10 +268,7 @@ internal static partial class GlobalBehaviourEndpoints
             // A changed note counts too: "Train until it passes" reports each round in it while the state stays Running.
             if (probe is null || (probe.State == session.State && probe.HasCheckpoint == session.HasCheckpoint
                     && (probe.Note is null || probe.Note == session.Note)))
-            {
-                result.Add(session);
-                continue;
-            }
+                return session;
 
             var moved = session with
             {
@@ -284,10 +280,10 @@ internal static partial class GlobalBehaviourEndpoints
             await store.SaveSessionAsync(moved, ct);
             if (moved.Target == TrainingTargets.Laptop && moved.State != SessionStates.Running)
                 laptop.Archive(moved.RunId);
-            result.Add(moved);
-        }
+            return moved;
+        }));
 
-        return result;
+        return [.. refreshed];
     }
 
     /// <summary>

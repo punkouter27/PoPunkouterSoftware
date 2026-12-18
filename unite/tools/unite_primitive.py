@@ -286,54 +286,145 @@ def spider_xml(cid: str, legs: int = 8) -> str:
     ])
 
 
-def chair_xml(cid: str, armrests: bool = False) -> str:
-    """Rigid non-skinned wooden chair resting cleanly on z = 0 (0 internal joints, free root)."""
+def chair_xml(cid: str, armrests: bool = False, actuated: bool = True) -> str:
+    """Non-skinned wooden chair resting cleanly on z = 0.
+
+    When actuated=True (default), each of the 4 legs has motorized hip-pitch and knee-pitch
+    hinges (axis="0 1 0", 8 joints & 8 position actuators) so the chair/armchair can walk, hop,
+    and move around. When actuated=False (--passive), builds a single rigid body (0 joints).
+    """
     seat_z = 0.45
-    leg_h = 0.43
-    leg_z = _f(-seat_z + leg_h / 2)
-    leg_hh = _f(leg_h / 2)
     wood = "0.58 0.39 0.22 1"
     dark = "0.45 0.29 0.16 1"
     cushion = "0.26 0.34 0.44 1"
-    geoms = [
+    joint_metal = "0.30 0.32 0.36 1"
+    foot_rubber = "0.18 0.19 0.22 1"
+    nc = 'contype="0" conaffinity="0"'
+
+    seat_geoms = [
         f'      <geom name="seat" type="box" pos="0 0 0" size="0.22 0.22 0.022" rgba="{wood}"/>',
         f'      <geom name="cushion" type="box" pos="0.01 0 0.030" size="0.195 0.195 0.014" rgba="{cushion}"/>',
-        f'      <geom name="leg_fl" type="box" pos="0.185 0.185 {leg_z}" size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
-        f'      <geom name="leg_fr" type="box" pos="0.185 -0.185 {leg_z}" size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
-        f'      <geom name="leg_rl" type="box" pos="-0.185 0.185 {leg_z}" size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
-        f'      <geom name="leg_rr" type="box" pos="-0.185 -0.185 {leg_z}" size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
-        f'      <geom name="stretcher_l" type="box" pos="0 0.185 -0.26" size="0.17 0.014 0.014" rgba="{dark}"/>',
-        f'      <geom name="stretcher_r" type="box" pos="0 -0.185 -0.26" size="0.17 0.014 0.014" rgba="{dark}"/>',
         f'      <geom name="back_post_l" type="box" pos="-0.195 0.185 0.24" size="0.020 0.020 0.24" rgba="{dark}"/>',
         f'      <geom name="back_post_r" type="box" pos="-0.195 -0.185 0.24" size="0.020 0.020 0.24" rgba="{dark}"/>',
         f'      <geom name="back_slat_top" type="box" pos="-0.195 0 0.42" size="0.016 0.17 0.055" rgba="{wood}"/>',
         f'      <geom name="back_slat_mid" type="box" pos="-0.195 0 0.24" size="0.014 0.17 0.040" rgba="{wood}"/>',
     ]
     if armrests:
-        geoms.extend([
+        seat_geoms.extend([
             f'      <geom name="arm_post_l" type="box" pos="0.14 0.205 0.11" size="0.016 0.016 0.11" rgba="{dark}"/>',
             f'      <geom name="arm_post_r" type="box" pos="0.14 -0.205 0.11" size="0.016 0.016 0.11" rgba="{dark}"/>',
             f'      <geom name="arm_rest_l" type="box" pos="-0.02 0.205 0.22" size="0.19 0.024 0.014" rgba="{wood}"/>',
             f'      <geom name="arm_rest_r" type="box" pos="-0.02 -0.205 0.22" size="0.19 0.024 0.014" rgba="{wood}"/>',
         ])
-    qpos = f"0 0 {_f(seat_z)} 1 0 0 0"
+
+    if not actuated:
+        leg_h = 0.43
+        leg_z = _f(-seat_z + leg_h / 2)
+        leg_hh = _f(leg_h / 2)
+        rigid_geoms = [
+            *seat_geoms,
+            f'      <geom name="leg_fl" type="box" pos="0.185 0.185 {leg_z}" '
+            f'size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
+            f'      <geom name="leg_fr" type="box" pos="0.185 -0.185 {leg_z}" '
+            f'size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
+            f'      <geom name="leg_rl" type="box" pos="-0.185 0.185 {leg_z}" '
+            f'size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
+            f'      <geom name="leg_rr" type="box" pos="-0.185 -0.185 {leg_z}" '
+            f'size="0.022 0.022 {leg_hh}" rgba="{dark}"/>',
+            f'      <geom name="stretcher_l" type="box" pos="0 0.185 -0.26" size="0.17 0.014 0.014" rgba="{dark}"/>',
+            f'      <geom name="stretcher_r" type="box" pos="0 -0.185 -0.26" size="0.17 0.014 0.014" rgba="{dark}"/>',
+        ]
+        qpos = f"0 0 {_f(seat_z)} 1 0 0 0"
+        return "\n".join([
+            f'<mujoco model="{cid}">',
+            '  <compiler angle="radian" autolimits="true"/>',
+            '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
+            "",
+            "  <default>",
+            '    <geom friction="0.8 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
+            '    <joint damping="0.1" armature="0.005" limited="true"/>',
+            "  </default>",
+            "",
+            "  <worldbody>",
+            f'    <body name="chair_root" pos="0 0 {_f(seat_z)}">',
+            '      <freejoint name="root"/>',
+            '      <inertial pos="-0.03 0 -0.02" mass="5.5" diaginertia="0.22 0.22 0.16"/>',
+            *rigid_geoms,
+            "    </body>",
+            "  </worldbody>",
+            "",
+            "  <keyframe>",
+            f'    <key name="home" qpos="{qpos}"/>',
+            "  </keyframe>",
+            "</mujoco>",
+            "",
+        ])
+
+    # Articulated 4-legged chair: each leg has hip-pitch and knee-pitch hinges on axis="0 1 0" (+X locomotion).
+    leg_bodies: list[str] = []
+    joints: list[tuple[str, float, float, float, float, float]] = []
+    leg_specs = (
+        ("fl", 0.185, 0.185),
+        ("fr", 0.185, -0.185),
+        ("rl", -0.185, 0.185),
+        ("rr", -0.185, -0.185),
+    )
+    for tag, lx, ly in leg_specs:
+        j_hip = f"leg_{tag}_hip"
+        j_knee = f"leg_{tag}_knee"
+        joints.append((j_hip, -0.75, 0.75, 45.0, 3.5, 30.0))
+        joints.append((j_knee, -1.0, 0.9, 35.0, 2.5, 25.0))
+        leg_bodies.extend([
+            f'      <body name="leg_{tag}_upper" pos="{_f(lx)} {_f(ly)} -0.022">',
+            f'        <joint name="{j_hip}" type="hinge" axis="0 1 0" pos="0 0 0" '
+            'range="-0.75 0.75" damping="0.6" armature="0.01"/>',
+            '        <inertial pos="0 0 -0.107" mass="0.25" diaginertia="0.0012 0.0012 0.0002"/>',
+            f'        <geom name="leg_{tag}_hip_hub" type="cylinder" pos="0 0 0" euler="1.5708 0 0" '
+            f'size="0.020 0.024" {nc} rgba="{joint_metal}"/>',
+            f'        <geom name="leg_{tag}_upper_geom" type="box" pos="0 0 -0.110" '
+            f'size="0.020 0.020 0.098" rgba="{dark}"/>',
+            f'        <body name="leg_{tag}_lower" pos="0 0 -0.214">',
+            f'          <joint name="{j_knee}" type="hinge" axis="0 1 0" pos="0 0 0" '
+            'range="-1.0 0.9" damping="0.5" armature="0.01"/>',
+            '          <inertial pos="0 0 -0.107" mass="0.20" diaginertia="0.0010 0.0010 0.0002"/>',
+            f'          <geom name="leg_{tag}_knee_hub" type="cylinder" pos="0 0 0" euler="1.5708 0 0" '
+            f'size="0.018 0.022" {nc} rgba="{joint_metal}"/>',
+            f'          <geom name="leg_{tag}_lower_geom" type="box" pos="0 0 -0.105" '
+            f'size="0.018 0.018 0.095" rgba="{dark}"/>',
+            f'          <geom name="leg_{tag}_foot" type="cylinder" pos="0 0 -0.207" '
+            f'size="0.024 0.007" rgba="{foot_rubber}"/>',
+            "        </body>",
+            "      </body>",
+        ])
+
+    actuators = [
+        f'    <position name="act_{jn}" joint="{jn}" kp="{_f(kp)}" kv="{_f(kv)}" '
+        f'ctrlrange="{_f(lo)} {_f(hi)}" forcerange="{_f(-fmax)} {_f(fmax)}"/>'
+        for jn, lo, hi, kp, kv, fmax in joints
+    ]
+    qpos = " ".join(["0 0", _f(seat_z), "1 0 0 0"] + ["0"] * len(joints))
     return "\n".join([
         f'<mujoco model="{cid}">',
         '  <compiler angle="radian" autolimits="true"/>',
         '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
         "",
         "  <default>",
-        '    <geom friction="0.8 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
-        '    <joint damping="0.1" armature="0.005" limited="true"/>',
+        '    <geom friction="0.9 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
+        '    <joint damping="0.5" armature="0.01" limited="true"/>',
         "  </default>",
         "",
         "  <worldbody>",
         f'    <body name="chair_root" pos="0 0 {_f(seat_z)}">',
         '      <freejoint name="root"/>',
-        '      <inertial pos="-0.03 0 -0.02" mass="5.5" diaginertia="0.22 0.22 0.16"/>',
-        *geoms,
+        '      <inertial pos="-0.03 0 0.06" mass="3.8" diaginertia="0.16 0.16 0.12"/>',
+        *seat_geoms,
+        *leg_bodies,
         "    </body>",
         "  </worldbody>",
+        "",
+        "  <actuator>",
+        *actuators,
+        "  </actuator>",
         "",
         "  <keyframe>",
         f'    <key name="home" qpos="{qpos}"/>',
@@ -457,7 +548,9 @@ def preset_xml(kind: str, cid: str, *, segments: int = 3, legs: int = 8,
         ckind = "arachnid" if legs == 8 else "free"
         return spider_xml(cid, legs), ckind, "creature", {"kind": "spider", "legs": legs}
     if kind == "chair":
-        return chair_xml(cid, armrests=armrests), "free", "object", {"kind": "chair", "armrests": bool(armrests)}
+        return chair_xml(cid, armrests=armrests, actuated=actuated), "free", "object", {
+            "kind": "chair", "armrests": bool(armrests), "actuated": bool(actuated),
+        }
     if kind == "cabinet":
         if doors not in CABINET_DOORS:
             raise BadInput(f"a cabinet has {', '.join(str(x) for x in CABINET_DOORS)} door(s)")
@@ -1018,12 +1111,24 @@ def selftest() -> int:
             for e in errs:
                 print(f"       {e}")
 
-            r_ch = create("chair", "selftest_chair", armrests=True)
+            r_ch = create("chair", "selftest_chair", armrests=True, actuated=True)
             errs = UI.verify("selftest_chair")
-            good = not errs and r_ch["kind"] == "free" and r_ch["category"] == "object" and r_ch["joints"] == 0
+            good = (not errs and r_ch["kind"] == "free" and r_ch["category"] == "object"
+                    and r_ch["bodies"] == 9 and r_ch["joints"] == 8 and r_ch["actuators"] == 8
+                    and r_ch["roles_mapped"] == 8 and r_ch["zero_action"]["finite"])
             ok &= good
-            print(f"{'OK  ' if good else 'FAIL'} selftest_chair: kind={r_ch['kind']} "
-                  f"cat={r_ch['category']} joints={r_ch['joints']} mass={r_ch['mass_kg']} kg")
+            print(f"{'OK  ' if good else 'FAIL'} selftest_chair (jointed): kind={r_ch['kind']} "
+                  f"cat={r_ch['category']} joints={r_ch['joints']} act={r_ch['actuators']} mass={r_ch['mass_kg']} kg")
+            for e in errs:
+                print(f"       {e}")
+
+            r_ch_rigid = create("chair", "selftest_chair_rigid", armrests=False, actuated=False)
+            errs = UI.verify("selftest_chair_rigid")
+            good = (not errs and r_ch_rigid["kind"] == "free" and r_ch_rigid["category"] == "object"
+                    and r_ch_rigid["joints"] == 0 and r_ch_rigid["actuators"] == 0)
+            ok &= good
+            print(f"{'OK  ' if good else 'FAIL'} selftest_chair_rigid: kind={r_ch_rigid['kind']} "
+                  f"cat={r_ch_rigid['category']} joints={r_ch_rigid['joints']} mass={r_ch_rigid['mass_kg']} kg")
             for e in errs:
                 print(f"       {e}")
 
@@ -1109,7 +1214,8 @@ def main(argv=None) -> int:
     ap.add_argument("--legs", type=int, default=8, help="spider legs: 4, 6 or 8 (default 8)")
     ap.add_argument("--armrests", action="store_true", help="add armrests to a chair")
     ap.add_argument("--doors", type=int, default=2, help="cabinet doors: 1 or 2 (default 2)")
-    ap.add_argument("--passive", action="store_true", help="cabinet with passive (unactuated) doors and drawer")
+    ap.add_argument("--passive", action="store_true",
+                    help="rigid/passive preset without motors (rigid chair or passive cabinet doors/drawer)")
     ap.add_argument("--mjcf", type=Path, help="MJCF XML file for custom mode")
     ap.add_argument("--contract-kind", default="free", choices=CONTRACT_KINDS, help="archetype kind for custom mode")
     ap.add_argument("--category", default="auto", choices=CATEGORIES, help="creature or object")

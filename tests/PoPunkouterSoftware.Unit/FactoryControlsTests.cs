@@ -67,6 +67,11 @@ public sealed class FactoryControlsTests
             reqId.Should().Be("mesh-ninja");
             var overlaid = FactoryStatusReader.ReadFile(root);
             overlaid.Requests.Should().Contain(r => r.Id == "mesh-ninja" && r.IsOpen);
+            overlaid.Queue.Should().Contain(q => q.Id == "request:mesh-ninja" && q.Kind == "model" && q.CanMove);
+            FactoryPriorities.Save(root, ["request:mesh-ninja", "behaviour:armchair_run"], Now);
+            var reordered = FactoryStatusReader.ReadFile(root);
+            reordered.Queue.First().Id.Should().Be("request:mesh-ninja");
+            reordered.Queue.First().OwnerRank.Should().Be(1);
         }
         finally
         {

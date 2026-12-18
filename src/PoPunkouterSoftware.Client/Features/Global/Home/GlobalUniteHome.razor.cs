@@ -52,6 +52,11 @@ public partial class GlobalUniteHome
     private CancellationTokenSource? _loadCts;
     private long _loadVersion;
 
+    // Centered animated preview modal state (5x enlarged thumbnail)
+    private AppModal? _previewModal;
+    private HomeModelRow? _previewModel;
+    private string PreviewModalTitle => _previewModel is null ? "Model preview" : _previewModel.Name;
+
     // Centered Watch 3D modal state
     private AppModal? _watchModal;
     private UniteInventoryItemDto? _watchItem;
@@ -303,7 +308,10 @@ public partial class GlobalUniteHome
             _hub.On<object>("TrainingUpdated", _ => InvokeAsync(async () =>
             {
                 if (!_disposed)
+                {
+                    Api.InvalidateGlobal();
                     await LoadAsync();
+                }
             }));
             _hub.Reconnecting += _ => InvokeAsync(StateHasChanged);
             _hub.Reconnected += _ => InvokeAsync(StateHasChanged);
@@ -480,26 +488,12 @@ public partial class GlobalUniteHome
     }
 
     private static bool CanWatchIn3D(UniteInventoryItemDto item) =>
-        !string.IsNullOrWhiteSpace(UniteHomeTree.PlayablePolicySha256(item))
-        || UniteHomeTree.IsCompleteBehaviour(item)
-        || UniteHomeTree.IsPublishedStoreBrain(item);
-
-    private void OpenTrainingPage(UniteInventoryItemDto item)
-    {
-        var target = !string.IsNullOrWhiteSpace(item.ModelId)
-            ? $"/global/factory?model={Uri.EscapeDataString(item.ModelId)}"
-            : "/global/factory";
-        Nav.NavigateTo(target);
-    }
+        UniteHomeTree.CanWatchIn3D(item);
 
     private async Task OnBehaviorRowClickAsync(UniteInventoryItemDto? item)
     {
-        if (item is null)
-            return;
-        if (CanWatchIn3D(item))
+        if (item is not null && CanWatchIn3D(item))
             await OpenWatchModalAsync(item);
-        else
-            OpenTrainingPage(item);
     }
 
     private async Task OpenWatchModalAsync(UniteInventoryItemDto item, string? corner = null)
@@ -537,6 +531,21 @@ public partial class GlobalUniteHome
     {
         _exportModel = null;
         _packProgress = null;
+    }
+
+    private async Task OpenPreviewModalAsync(HomeModelRow model)
+    {
+        if (StillUrl(model.Id) is null || _brokenImages.Contains(model.Id))
+            return;
+        _previewModel = model;
+        StateHasChanged();
+        if (_previewModal is not null)
+            await _previewModal.OpenAsync(PreviewModalTitle);
+    }
+
+    private void OnPreviewModalClosed()
+    {
+        _previewModel = null;
     }
 
     private string? StillUrl(string modelId)

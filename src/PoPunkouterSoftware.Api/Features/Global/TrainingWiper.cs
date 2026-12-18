@@ -212,14 +212,10 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         var own = records.Where(r => UniteCreatures.OrDefault(r.Creature) == id).ToList();
         var ownIds = own.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
 
-        // 1. Stop any active Colab or factory-launched cloud runs for this model FIRST.
-        foreach (var colabStop in benchmarks.StopColabRunsForModel(id, ownIds))
-        {
-            if (colabStop.Ok)
-                logger.LogInformation("Stopped active Colab run {RunId} while deleting model {Id}", colabStop.RunId, id);
-            else if (!string.IsNullOrWhiteSpace(colabStop.Output))
-                result.Notes.Add(colabStop.Output);
-        }
+        // 1. Stop any active Colab or factory-launched cloud runs for this model FIRST (in parallel).
+        var alreadyStoppedRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var colabStopTask = benchmarks.StopColabRunsForModelAsync(id, ownIds, ct);
+        var factoryCloudStopTasks = new List<Task>();
 
         if (local.RepoRoot is { } factoryRoot)
         {
@@ -228,7 +224,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
                          string.Equals(t.Creature, id, StringComparison.OrdinalIgnoreCase)
                          || (!string.IsNullOrWhiteSpace(t.Behaviour) && ownIds.Contains(t.Behaviour))))
             {
-                if (string.IsNullOrWhiteSpace(tr.RunId))
+                if (string.IsNullOrWhiteSpace(tr.RunId) || !alreadyStoppedRuns.Add(tr.RunId))
                     continue;
                 if (string.Equals(tr.Device, ComputeBackendIds.LaptopCpu, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(tr.Device, ComputeBackendIds.LaptopGpu, StringComparison.OrdinalIgnoreCase))
@@ -238,13 +234,27 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
                 else if (cloud.Mode != "unconfigured"
                          && !string.Equals(tr.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase))
                 {
-                    await cloud.RequestStopAsync(tr.RunId, ct);
+                    factoryCloudStopTasks.Add(cloud.RequestStopAsync(tr.RunId, ct));
                 }
             }
         }
 
+        var colabStops = await colabStopTask;
+        if (factoryCloudStopTasks.Count > 0)
+            await Task.WhenAll(factoryCloudStopTasks);
+
+        foreach (var colabStop in colabStops)
+        {
+            if (!string.IsNullOrWhiteSpace(colabStop.RunId))
+                alreadyStoppedRuns.Add(colabStop.RunId);
+            if (colabStop.Ok)
+                logger.LogInformation("Stopped active Colab run {RunId} while deleting model {Id}", colabStop.RunId, id);
+            else if (!string.IsNullOrWhiteSpace(colabStop.Output))
+                result.Notes.Add(colabStop.Output);
+        }
+
         // 2. Stop all running behaviour sessions, delete every run's files, and remove all behaviour rows.
-        if (await DeleteBehavioursAsync(own, result, deleteRows: true, ct, stopRunning: true) is { } refused)
+        if (await DeleteBehavioursAsync(own, result, deleteRows: true, ct, stopRunning: true, alreadyStoppedRuns) is { } refused)
             return refused;
 
         // 3. Delete orphaned AI-generated skills owned solely by this model's deleted behaviours.
@@ -256,12 +266,16 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         var candidateSkills = own
             .Select(r => r.Skill)
             .Where(s => !string.IsNullOrWhiteSpace(s) && !usedByOthers.Contains(s))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-        foreach (var skillId in candidateSkills)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (candidateSkills.Count > 0)
         {
-            var (skillFound, _) = await store.GetSkillAsync(skillId, ct);
-            if (skillFound == UniteBehaviourWrite.Ok)
-                await store.DeleteSkillAsync(skillId, ct);
+            await Task.WhenAll(candidateSkills.Select(async skillId =>
+            {
+                var (skillFound, _) = await store.GetSkillAsync(skillId, ct);
+                if (skillFound == UniteBehaviourWrite.Ok)
+                    await store.DeleteSkillAsync(skillId, ct);
+            }));
         }
 
         // 4. Remove queued / priority / charter / status entries for this model and its behaviours.
@@ -414,37 +428,79 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
 
     /// <summary>
     /// When <paramref name="stopRunning"/> is false, refuses (409) when any of <paramref name="records"/> is training;
-    /// when true, stops every active session (Colab, GCP Spot VM, laptop process) before deleting each run's files and
-    /// (when <paramref name="deleteRows"/>) each behaviour's rows. Null when it went through.
+    /// when true, stops every active session (Colab, GCP Spot VM, laptop process) without probing live cloud state first,
+    /// then deletes each run's files and (when <paramref name="deleteRows"/>) each behaviour's rows in parallel.
+    /// Null when it went through.
     /// </summary>
     private async Task<Outcome?> DeleteBehavioursAsync(List<UniteBehaviourRecord> records, TrainingDeleteResultDto result,
-        bool deleteRows, CancellationToken ct, bool stopRunning = false)
+        bool deleteRows, CancellationToken ct, bool stopRunning = false, HashSet<string>? alreadyStoppedRuns = null)
     {
-        var sessions = new Dictionary<string, List<UniteBehaviourSession>>(StringComparer.Ordinal);
-        foreach (var record in records)
+        if (records.Count == 0)
+            return null;
+
+        const int maxConcurrency = 8;
+        using var gate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
+
+        // Fetch sessions for all behaviours concurrently; skip RefreshAsync when stopRunning is true
+        // because we are unconditionally stopping and removing every session rather than checking whether to refuse.
+        var sessionLoadTasks = records.Select(async record =>
         {
-            if (await store.ListSessionsAsync(record.Id, ct) is not { } stored)
-                return TableUnavailable();
-            sessions[record.Id] = await GlobalBehaviourEndpoints.RefreshAsync(stored, store, cloud, laptop, clock, ct);
-        }
+            await gate.WaitAsync(ct);
+            try
+            {
+                var stored = await store.ListSessionsAsync(record.Id, ct);
+                if (stored is null)
+                    return (Record: record, Sessions: (List<UniteBehaviourSession>?)null);
+                var resolved = stopRunning
+                    ? stored
+                    : await GlobalBehaviourEndpoints.RefreshAsync(stored, store, cloud, laptop, clock, ct);
+                return (Record: record, Sessions: (List<UniteBehaviourSession>?)resolved);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }).ToArray();
+
+        var loaded = await Task.WhenAll(sessionLoadTasks);
+        if (loaded.Any(x => x.Sessions is null))
+            return TableUnavailable();
+
+        var sessions = loaded.ToDictionary(x => x.Record.Id, x => x.Sessions!, StringComparer.Ordinal);
 
         if (stopRunning)
         {
-            foreach (var record in records)
+            var toStop = records
+                .SelectMany(r => sessions[r.Id])
+                .Where(s => s.State == SessionStates.Running
+                            && (alreadyStoppedRuns is null || alreadyStoppedRuns.Add(s.RunId)))
+                .ToList();
+
+            if (toStop.Count > 0)
             {
-                foreach (var session in sessions[record.Id].Where(s => s.State == SessionStates.Running))
+                await Task.WhenAll(toStop.Select(async session =>
                 {
-                    if (session.Target == TrainingTargets.Cloud)
+                    await gate.WaitAsync(ct);
+                    try
                     {
-                        benchmarks.TryStopColabRun(session.RunId);
-                        if (cloud.Mode != "unconfigured")
-                            await cloud.RequestStopAsync(session.RunId, ct);
+                        if (session.Target == TrainingTargets.Cloud)
+                        {
+                            var colabTask = benchmarks.TryStopColabRunAsync(session.RunId, ct);
+                            var gcpTask = cloud.Mode != "unconfigured"
+                                ? cloud.RequestStopAsync(session.RunId, ct)
+                                : Task.CompletedTask;
+                            await Task.WhenAll(colabTask, gcpTask);
+                        }
+                        else
+                        {
+                            laptop.ForceStop(session.RunId);
+                        }
                     }
-                    else
+                    finally
                     {
-                        laptop.ForceStop(session.RunId);
+                        gate.Release();
                     }
-                }
+                }));
             }
         }
         else
@@ -457,25 +513,57 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
                     $"{string.Join(", ", training.Select(r => r.Title))} are training now. Stop them on UNITE Home first, then delete. Nothing was deleted.");
         }
 
-        foreach (var record in records)
+        // Delete every run's files in parallel (keeping result.Notes in deterministic record/session order).
+        var allSessions = records.SelectMany(r => sessions[r.Id]).ToList();
+        if (allSessions.Count > 0)
         {
-            foreach (var session in sessions[record.Id])
+            var deleteFileNotes = await Task.WhenAll(allSessions.Select(async session =>
             {
-                var note = session.Target == TrainingTargets.Cloud
-                    ? await cloud.DeleteRunFilesAsync(session.RunId, ct)
-                    : laptop.DeleteRun(session.RunId);
-                result.Runs++;
+                await gate.WaitAsync(ct);
+                try
+                {
+                    return session.Target == TrainingTargets.Cloud
+                        ? await cloud.DeleteRunFilesAsync(session.RunId, ct)
+                        : laptop.DeleteRun(session.RunId);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+
+            result.Runs += allSessions.Count;
+            foreach (var note in deleteFileNotes)
+            {
                 if (note is not null)
                     result.Notes.Add(note);
             }
-
-            if (!deleteRows)
-                continue;
-            await history.ArchiveBehaviourAsync(record, ct);
-            if (await store.DeleteBehaviourAsync(record.Id, ct) == UniteBehaviourWrite.Unavailable)
-                return TableUnavailable();
-            result.Behaviours.Add(record.Title);
         }
+
+        if (!deleteRows)
+            return null;
+
+        // Archive and delete each behaviour's rows in parallel (passing preloaded sessions to avoid duplicate queries).
+        var rowDeleteOutcomes = await Task.WhenAll(records.Select(async record =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                await history.ArchiveBehaviourAsync(record, ct, sessions[record.Id]);
+                var outcome = await store.DeleteBehaviourAsync(record.Id, ct);
+                return (Record: record, Outcome: outcome);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }));
+
+        if (rowDeleteOutcomes.Any(x => x.Outcome == UniteBehaviourWrite.Unavailable))
+            return TableUnavailable();
+
+        foreach (var item in rowDeleteOutcomes)
+            result.Behaviours.Add(item.Record.Title);
 
         return null;
     }

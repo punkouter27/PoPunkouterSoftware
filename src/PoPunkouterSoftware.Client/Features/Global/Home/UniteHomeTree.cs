@@ -44,7 +44,12 @@ public static partial class UniteHomeTree
         (item.Category == UniteInventoryCategories.Training && UniteStages.IsTraining(item))
         || (item.Category == UniteInventoryCategories.Behaviour
             && (UniteStages.IsTraining(item)
-                || string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase)));
+                || string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase)
+                || item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>True only when the behavior/brain is complete and can be viewed in 3D (hidden while in progress).</summary>
+    public static bool CanWatchIn3D(UniteInventoryItemDto item) =>
+        IsCompleteBehaviour(item) || IsPublishedStoreBrain(item);
 
     /// <summary>Policy hash to play for a complete behavior or brain (prefers its published brain hash).</summary>
     public static string PlayablePolicySha256(UniteInventoryItemDto item) =>

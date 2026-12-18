@@ -124,4 +124,35 @@ public static class UniteRunStatus
             _ => (SessionStates.Label(state), "muted"),
         };
     }
+
+    /// <summary>
+    /// Badge text and severity tone for a behaviour row: distinguishes a failed run with no evaluated candidate
+    /// (such as a Spot VM reclaim) from generic "In progress".
+    /// </summary>
+    public static (string Status, string Tone) ResolveBehaviour(
+        bool retired,
+        bool hasRunning,
+        string behaviourStatus,
+        string? latestSessionState,
+        string? latestSessionNote,
+        bool hasCandidate)
+    {
+        if (retired)
+            return ("Retired", "muted");
+        if (hasRunning)
+            return ("Training now", "info");
+        if (behaviourStatus == BehaviourStatuses.Complete)
+            return ("Complete", "good");
+        if (behaviourStatus == BehaviourStatuses.InProgress)
+        {
+            if (!hasCandidate && latestSessionState == SessionStates.Failed)
+            {
+                var spot = !string.IsNullOrWhiteSpace(latestSessionNote)
+                    && latestSessionNote.Contains("Spot reclaim", StringComparison.OrdinalIgnoreCase);
+                return (spot ? "Failed · Spot reclaimed" : "Failed", "bad");
+            }
+            return ("In progress", "warn");
+        }
+        return ("Not trained", "muted");
+    }
 }

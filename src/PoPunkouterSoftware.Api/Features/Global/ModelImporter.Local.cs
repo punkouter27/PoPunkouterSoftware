@@ -142,8 +142,13 @@ public sealed partial class ModelImporter
                 args.AddRange(["--segments", request.Segments.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
             else if (request.Kind == ModelPrimitives.Spider)
                 args.AddRange(["--legs", request.Legs.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
-            else if (request.Kind == ModelPrimitives.Chair && request.Armrests)
-                args.Add("--armrests");
+            else if (request.Kind == ModelPrimitives.Chair)
+            {
+                if (request.Armrests)
+                    args.Add("--armrests");
+                if (request.Passive)
+                    args.Add("--passive");
+            }
             else if (request.Kind == ModelPrimitives.Cabinet)
             {
                 args.AddRange(["--doors", request.Doors.ToString(System.Globalization.CultureInfo.InvariantCulture)]);

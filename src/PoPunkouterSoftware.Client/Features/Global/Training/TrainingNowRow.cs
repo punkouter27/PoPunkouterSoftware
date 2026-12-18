@@ -4,8 +4,9 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Client;
 
 /// <summary>
-/// One line of the "Training now" strip (<c>TrainingNowStrip</c>), shared by UNITE Home and Training · Now. Home reads its
-/// rows from the inventory, the factory from status.json; <see cref="BehaviourId"/> is what Stop and Open live act on.
+/// One line of the unified "In progress" strip (<c>TrainingNowStrip</c>) on Software Factory and UNITE Home:
+/// covers both active model creation/import jobs (<see cref="Kind"/> = <c>"model"</c>) and live behavior training runs
+/// (<see cref="Kind"/> = <c>"behavior"</c>). <see cref="BehaviourId"/> is what Stop acts on.
 /// </summary>
 public sealed record TrainingNowRow(
     string Key,
@@ -15,8 +16,41 @@ public sealed record TrainingNowRow(
     string? BehaviourId,
     string? Tooltip = null,
     string? ModelId = null,
-    bool IsRunning = true)
+    bool IsRunning = true,
+    string Kind = "behavior")
 {
+    public bool IsModel => string.Equals(Kind, "model", StringComparison.OrdinalIgnoreCase);
+
+    public static TrainingNowRow From(ModelImportJobDto job, DateTimeOffset? now = null)
+    {
+        var total = job.Steps.Count;
+        var done = job.Steps.Count(s => s.State == ModelImportStates.Done);
+        var active = job.Steps.FirstOrDefault(s => s.State == ModelImportStates.Running);
+        double? percent = total > 0
+            ? Math.Min(99d, Math.Round(100d * (done + (active is not null ? 0.5 : 0)) / total))
+            : null;
+        var facts = new List<string>(3);
+        if (active is not null)
+            facts.Add(ModelImportSteps.Label(active.Name, job.Primitive));
+        else if (total > 0)
+            facts.Add($"{done}/{total} steps");
+        var elapsed = (now ?? DateTimeOffset.UtcNow) - job.StartedAt;
+        if (elapsed > TimeSpan.FromSeconds(1))
+            facts.Add(GlobalFormat.Elapsed(elapsed));
+        var name = !string.IsNullOrWhiteSpace(job.ModelId) ? UniteStepper.ModelName(job.ModelId) : "Model";
+        var title = !string.IsNullOrWhiteSpace(job.FileName) ? $"{name} · {job.FileName}" : name;
+        return new(
+            $"model-job:{job.Id}",
+            title,
+            percent,
+            facts,
+            BehaviourId: null,
+            Tooltip: job.Log.LastOrDefault(),
+            ModelId: job.ModelId,
+            IsRunning: true,
+            Kind: "model");
+    }
+
     public static TrainingNowRow From(UniteInventoryItemDto run)
     {
         var facts = new List<string>(4);
@@ -28,7 +62,7 @@ public sealed record TrainingNowRow(
             facts.Add(string.Create(CultureInfo.InvariantCulture, $"{sec:0.0}s up"));
         if (run.EtaMinutes is { } eta)
             facts.Add(eta < 90 ? string.Create(CultureInfo.InvariantCulture, $"ETA {eta:0}m") : string.Create(CultureInfo.InvariantCulture, $"ETA {eta / 60:0.0}h"));
-        return new(run.Id, $"{UniteStepper.ModelName(run.ModelId)} · {run.Name}", run.ProgressPercent, facts, run.BehaviourId, ModelId: run.ModelId, IsRunning: true);
+        return new(run.Id, $"{UniteStepper.ModelName(run.ModelId)} · {run.Name}", run.ProgressPercent, facts, run.BehaviourId, ModelId: run.ModelId, IsRunning: true, Kind: "behavior");
     }
 
     public static TrainingNowRow From(FactoryTrainingDto run)
@@ -47,6 +81,6 @@ public sealed record TrainingNowRow(
             var budget = run.HoursBudget is { } hours ? string.Create(CultureInfo.InvariantCulture, $" of {hours:0.#}h") : "";
             facts.Add(GlobalFormat.Elapsed(TimeSpan.FromSeconds(elapsed)) + budget);
         }
-        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true);
+        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior");
     }
 }

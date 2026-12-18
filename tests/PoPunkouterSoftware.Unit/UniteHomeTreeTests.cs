@@ -154,6 +154,25 @@ public sealed class UniteHomeTreeTests
         idleRow.HasInProgress.Should().BeFalse();
         idleRow.CompleteBehaviours.Should().BeEmpty();
         idleRow.AllBehaviours.Should().BeEmpty();
+
+        // Only complete behaviors and published store brains can be watched in 3D; in-progress items stay hidden even with a candidate sha.
+        var inProgressWithCandidate = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "grandma_stand",
+            BehaviourId = "grandma_stand",
+            Name = "Grandma: stand",
+            ModelId = "grandma",
+            Status = "In progress",
+            PolicySha256 = "sha_candidate_in_progress",
+        };
+        UniteHomeTree.CanWatchIn3D(completeBeh).Should().BeTrue();
+        UniteHomeTree.CanWatchIn3D(extraStoreBrain).Should().BeTrue();
+        UniteHomeTree.CanWatchIn3D(inProgressWithCandidate).Should().BeFalse();
+        UniteHomeTree.CanWatchIn3D(beh).Should().BeFalse();
+        UniteHomeTree.CanWatchIn3D(activeRunOnSpider).Should().BeFalse();
+        UniteHomeTree.CanWatchIn3D(legacyBrain).Should().BeFalse();
+        UniteHomeTree.CanWatchIn3D(untrainedOnEmpty).Should().BeFalse();
     }
 
     private static void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()
@@ -194,6 +213,28 @@ public sealed class UniteHomeTreeTests
         var runWithoutDate = Run("unitree_r1_a5_glute_bridge_20261209_221500", "b1", "Failed", default, where: "Laptop");
         runWithoutDate.UpdatedAt = null;
         UniteHomeTree.DisplayName(runWithoutDate, isNestedRun: true, TimeZoneInfo.Utc).Should().Be("Dec 9, 22:15 · Laptop");
+
+        // Software Factory unified In progress strip: active model build jobs map cleanly to TrainingNowRow with Kind="model".
+        var buildJob = new ModelImportJobDto
+        {
+            Id = "job1",
+            ModelId = "armchair",
+            FileName = "jointed armchair (made from code)",
+            Primitive = true,
+            State = ModelImportStates.Running,
+            StartedAt = new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero),
+            Steps =
+            [
+                new ModelImportStepDto { Name = ModelImportSteps.Physics, State = ModelImportStates.Done },
+                new ModelImportStepDto { Name = ModelImportSteps.Checks, State = ModelImportStates.Running },
+                new ModelImportStepDto { Name = ModelImportSteps.Catalogue, State = ModelImportStates.Pending },
+            ],
+        };
+        var modelRow = TrainingNowRow.From(buildJob, new DateTimeOffset(2026, 12, 17, 12, 0, 15, TimeSpan.Zero));
+        modelRow.IsModel.Should().BeTrue();
+        modelRow.Title.Should().Be("Armchair · jointed armchair (made from code)");
+        modelRow.Percent.Should().Be(50);
+        modelRow.Facts.Should().Contain("UNITE checks");
     }
 
     private static void RunStatusResolve_MarksZeroPassFinishedRunsAsWarningNoPass()
@@ -209,5 +250,27 @@ public sealed class UniteHomeTreeTests
         UniteRunStatus.Resolve(SessionStates.Running, 42.4, null).Should().Be(("Running · 42%", "info"));
         UniteRunStatus.Resolve(SessionStates.Failed, null, null).Should().Be(("Failed", "bad"));
         UniteRunStatus.Resolve(SessionStates.Stopped, null, null).Should().Be(("Stopped", "warn"));
+
+        // Behaviour status badge distinguishes failed unevaluated runs (e.g. Spot VM reclaim) from generic "In progress".
+        UniteRunStatus.ResolveBehaviour(false, false, BehaviourStatuses.InProgress, SessionStates.Failed,
+                "The VM is gone without a summary (a Spot reclaim, or deleted by hand).", hasCandidate: false)
+            .Should().Be(("Failed · Spot reclaimed", "bad"));
+        UniteRunStatus.ResolveBehaviour(false, false, BehaviourStatuses.InProgress, SessionStates.Failed, "OOM", hasCandidate: false)
+            .Should().Be(("Failed", "bad"));
+        UniteRunStatus.ResolveBehaviour(false, false, BehaviourStatuses.InProgress, SessionStates.Failed, "Spot reclaim", hasCandidate: true)
+            .Should().Be(("In progress", "warn"), "a behaviour with an evaluated candidate keeps showing its progress");
+        UniteRunStatus.ResolveBehaviour(false, true, BehaviourStatuses.InProgress, SessionStates.Failed, "Spot reclaim", hasCandidate: false)
+            .Should().Be(("Training now", "info"));
+
+        var failedBehaviour = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "audience_worm3_crawl_patrol",
+            BehaviourId = "audience_worm3_crawl_patrol",
+            ModelId = "audience_worm3",
+            Status = "Failed · Spot reclaimed",
+        };
+        UniteHomeTree.IsInProgressItem(failedBehaviour).Should().BeTrue("failed unevaluated behaviors stay visible under their model");
+        UniteHomeTree.CanWatchIn3D(failedBehaviour).Should().BeFalse();
     }
 }

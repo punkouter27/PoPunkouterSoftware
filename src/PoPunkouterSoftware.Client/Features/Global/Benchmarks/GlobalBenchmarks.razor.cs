@@ -1,6 +1,7 @@
 using System.Globalization;
 using PoPunkouterSoftware.Shared;
 using Radzen;
+using Radzen.Blazor;
 
 namespace PoPunkouterSoftware.Client;
 
@@ -9,9 +10,19 @@ public partial class GlobalBenchmarks
     private sealed record ModelOption(string Id, string Label);
     private sealed record BehaviourOption(string Key, string BehaviourId, string Title, string Skill, string Label);
     private sealed record DurationOption(int Seconds, string Label);
-    private sealed record ChartRow(BenchmarkResultDto Result, bool IsFastest, string? SpeedupText);
     private sealed record CompareGroupOption(string Key, string Label, int MethodCount);
-    private sealed record ComparisonChart(string ActiveKey, string ScopeLabel, double MaxSps, List<ChartRow> Rows, List<CompareGroupOption> Groups);
+    private sealed record BackendBenchmarkRow(
+        ComputeBackendStatusDto Backend,
+        BenchmarkResultDto? Latest,
+        bool IsFastestMeasured,
+        string? SpeedupText,
+        double BarPercent,
+        List<BenchmarkResultDto> History);
+    private sealed record ConsolidatedBoard(
+        string ActiveKey,
+        string ScopeLabel,
+        List<BackendBenchmarkRow> Rows,
+        List<CompareGroupOption> Groups);
 
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
     private static readonly DurationOption[] DurationOptions =
@@ -33,6 +44,8 @@ public partial class GlobalBenchmarks
 
     private BenchmarkSuiteDto? _suite;
     private UniteInventoryDto? _inventory;
+    private RadzenDataGrid<BackendBenchmarkRow>? _grid;
+    private ConsolidatedBoard _board = new("", "", [], []);
     private bool _loading = true;
     private bool _submitting;
     private bool _confirmClear;
@@ -85,7 +98,10 @@ public partial class GlobalBenchmarks
         {
             var fresh = await Api.GetBenchmarksAsync(refresh: false, ct);
             if (fresh is not null)
+            {
                 _suite = fresh;
+                RefreshBoard();
+            }
         }
         catch (Exception) when (!ct.IsCancellationRequested) { }
     }
@@ -115,6 +131,7 @@ public partial class GlobalBenchmarks
                 _error = err;
             }
             RebuildOptions();
+            RefreshBoard();
         }
         finally
         {
@@ -196,6 +213,7 @@ public partial class GlobalBenchmarks
         if (value is string id && !string.IsNullOrWhiteSpace(id))
             _selectedModelId = id;
         RebuildBehavioursForSelectedModel();
+        RefreshBoard();
     }
 
     private void RebuildBehavioursForSelectedModel()
@@ -272,6 +290,7 @@ public partial class GlobalBenchmarks
                 return;
             }
             _suite = suite;
+            RefreshBoard();
             Notifications.Notify(NotificationSeverity.Info, "Benchmark started",
                 $"Probing {req.Methods.Count} method(s) on {req.ModelId} · {req.BehaviourTitle} ({req.DurationSeconds}s each).", 6000);
         }
@@ -292,7 +311,10 @@ public partial class GlobalBenchmarks
         {
             var (suite, problem) = await Api.DeleteBenchmarkAsync(id, _cts?.Token ?? default);
             if (suite is not null)
+            {
                 _suite = suite;
+                RefreshBoard();
+            }
             else
                 Notifications.Notify(NotificationSeverity.Error, "Could not delete result", problem ?? "Try again.", 6000);
         }
@@ -312,6 +334,7 @@ public partial class GlobalBenchmarks
             if (suite is not null)
             {
                 _suite = suite;
+                RefreshBoard();
                 Notifications.Notify(NotificationSeverity.Success, "Benchmark history cleared", "All saved probe results were removed.", 5000);
             }
             else
@@ -325,13 +348,40 @@ public partial class GlobalBenchmarks
         }
     }
 
-    private void SelectCompareGroup(string key) => _selectedCompareKey = key;
-
-    private ComparisonChart BuildComparisonChart()
+    private void SelectCompareGroup(string key)
     {
-        var ok = (_suite?.History ?? []).Where(r => string.Equals(r.Status, "ok", StringComparison.OrdinalIgnoreCase) && r.StepsPerSecond > 0).ToList();
-        if (ok.Count == 0)
-            return new ComparisonChart("", "", 0, [], []);
+        _selectedCompareKey = key;
+        RefreshBoard();
+    }
+
+    private void RefreshBoard() => _board = _suite is { } suite
+        ? BuildConsolidatedBoard(suite)
+        : new ConsolidatedBoard("", "", [], []);
+
+    private static void OnBackendRowRender(RowRenderEventArgs<BackendBenchmarkRow> args)
+    {
+        if (args.Data is null)
+            return;
+        args.Expandable = args.Data.History.Count > 0;
+        var classes = new List<string>(2);
+        if (args.Data.IsFastestMeasured)
+            classes.Add("is-fastest-row");
+        if (!args.Data.Backend.Available)
+            classes.Add("is-unavailable-row");
+        if (classes.Count > 0)
+            args.Attributes["class"] = string.Join(' ', classes);
+    }
+
+    private async Task OnBackendRowClickAsync(DataGridRowMouseEventArgs<BackendBenchmarkRow> args)
+    {
+        if (args.Data is { History.Count: > 0 } row && _grid is not null)
+            await _grid.ExpandRow(row);
+    }
+
+    private ConsolidatedBoard BuildConsolidatedBoard(BenchmarkSuiteDto suite)
+    {
+        var allHistory = suite.History ?? [];
+        var ok = allHistory.Where(r => string.Equals(r.Status, "ok", StringComparison.OrdinalIgnoreCase) && r.StepsPerSecond > 0).ToList();
 
         var grouped = ok
             .GroupBy(r => $"{r.ModelId}|{r.Skill}", StringComparer.OrdinalIgnoreCase)
@@ -354,26 +404,41 @@ public partial class GlobalBenchmarks
         var active = grouped.FirstOrDefault(g => string.Equals(g.Key, _selectedCompareKey, StringComparison.OrdinalIgnoreCase));
         if (string.IsNullOrEmpty(active.Key) && runnerKey is not null)
             active = grouped.FirstOrDefault(g => string.Equals(g.Key, runnerKey, StringComparison.OrdinalIgnoreCase));
-        if (string.IsNullOrEmpty(active.Key))
+        if (string.IsNullOrEmpty(active.Key) && grouped.Count > 0)
             active = grouped[0];
 
-        var perMethod = active.Items
+        var latestByMethod = (active.Items ?? [])
             .GroupBy(r => r.MethodId, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.OrderByDescending(r => r.RecordedAt).First())
-            .OrderByDescending(r => r.StepsPerSecond)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.RecordedAt).First(), StringComparer.OrdinalIgnoreCase);
+
+        var maxSps = latestByMethod.Count > 0 ? latestByMethod.Values.Max(r => r.StepsPerSecond) : 0;
+        var minSps = latestByMethod.Count > 0 ? latestByMethod.Values.Min(r => r.StepsPerSecond) : 0;
+        var fastestId = latestByMethod.OrderByDescending(kv => kv.Value.StepsPerSecond).FirstOrDefault().Key;
+
+        var historyByMethod = allHistory
+            .GroupBy(r => r.MethodId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.RecordedAt).ToList(), StringComparer.OrdinalIgnoreCase);
+
+        var rows = suite.Backends
+            .Select(b =>
+            {
+                latestByMethod.TryGetValue(b.Id, out var latest);
+                historyByMethod.TryGetValue(b.Id, out var hist);
+                var isFastest = latest is not null && string.Equals(b.Id, fastestId, StringComparison.OrdinalIgnoreCase);
+                string? mult = latest is not null && latestByMethod.Count > 1 && minSps > 0 && latest.StepsPerSecond > minSps * 1.05
+                    ? $"{latest.StepsPerSecond / minSps:0.0}x faster"
+                    : null;
+                var pct = latest is not null && maxSps > 0
+                    ? Math.Max(8, Math.Round(latest.StepsPerSecond / maxSps * 100.0, 1))
+                    : 0;
+                return new BackendBenchmarkRow(b, latest, isFastest, mult, pct, hist ?? []);
+            })
+            .OrderByDescending(r => r.Latest is not null)
+            .ThenByDescending(r => r.Latest?.StepsPerSecond ?? 0)
+            .ThenByDescending(r => r.Backend.Available)
             .ToList();
 
-        var maxSps = perMethod.Max(r => r.StepsPerSecond);
-        var minSps = perMethod.Min(r => r.StepsPerSecond);
-        var rows = perMethod.Select((r, i) =>
-        {
-            string? mult = perMethod.Count > 1 && minSps > 0 && r.StepsPerSecond > minSps * 1.05
-                ? $"{r.StepsPerSecond / minSps:0.0}x faster than slowest"
-                : null;
-            return new ChartRow(r, i == 0, mult);
-        }).ToList();
-
-        return new ComparisonChart(active.Key, active.Label, maxSps, rows, groupOptions);
+        return new ConsolidatedBoard(active.Key ?? "", active.Label ?? "", rows, groupOptions);
     }
 
     private static string Usd(double value) => value.ToString("C2", Us);

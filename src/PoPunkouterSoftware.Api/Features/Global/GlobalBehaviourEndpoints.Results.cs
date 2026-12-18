@@ -255,15 +255,31 @@ internal static partial class GlobalBehaviourEndpoints
                 }
 
                 var index = exporter.ReadIndex();
-                var found = new List<(BehaviourResultDto Row, UniteBehaviourSession? Session)>();
-                foreach (var record in records.Where(r => !r.Retired))
+                var indexNames = index.Select(b => b.Name).ToList();
+                var indexShas = index.Select(b => b.PolicySha256).ToList();
+                var activeRecords = records.Where(r => !r.Retired).ToList();
+                using var resultsGate = new SemaphoreSlim(8, 8);
+                var perBehaviour = await Task.WhenAll(activeRecords.Select(async record =>
                 {
-                    var sessions = await RefreshAsync(await store.ListSessionsAsync(record.Id, ct) ?? [], store, cloud, laptop, clock, ct);
-                    var candidates = await IngestAsync(record, sessions, await store.ListCandidatesAsync(record.Id, ct) ?? [],
-                        store, cloud, laptop, clock, env, ct, cloudModels);
-                    var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
-                    found.AddRange(BehaviourResults.Rows(record, sessions, candidates, versions, index.Select(b => b.Name), index.Select(b => b.PolicySha256)));
-                }
+                    await resultsGate.WaitAsync(ct);
+                    try
+                    {
+                        var sessionsTask = store.ListSessionsAsync(record.Id, ct);
+                        var candidatesTask = store.ListCandidatesAsync(record.Id, ct);
+                        var versionsTask = store.ListVersionsAsync(record.Id, ct);
+                        await Task.WhenAll(sessionsTask, candidatesTask, versionsTask);
+
+                        var sessions = await RefreshAsync(sessionsTask.Result ?? [], store, cloud, laptop, clock, ct);
+                        var candidates = await IngestAsync(record, sessions, candidatesTask.Result ?? [],
+                            store, cloud, laptop, clock, env, ct, cloudModels);
+                        return BehaviourResults.Rows(record, sessions, candidates, versionsTask.Result ?? [], indexNames, indexShas).ToList();
+                    }
+                    finally
+                    {
+                        resultsGate.Release();
+                    }
+                }));
+                var found = perBehaviour.SelectMany(rows => rows).ToList();
 
                 var newest = found.OrderByDescending(r => r.Row.FinishedAt).Take(MaxResultRows).ToList();
                 var logs = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud

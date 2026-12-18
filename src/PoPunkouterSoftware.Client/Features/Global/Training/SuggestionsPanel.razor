@@ -2,39 +2,59 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Training: suggested models and behaviors next in line. Combines factory proposals (models & behaviors)
-   and the highest-priority unfinished behaviors from apps (/api/global/rl). Each item links to Home's Add drawer. *@
-<section class="suggestions" aria-labelledby="suggestions-title">
-    <h2 id="suggestions-title">Suggested models &amp; behaviors <span class="app-note">(@Rows.Count)</span></h2>
-    @if (Rows.Count == 0)
-    {
-        <p class="app-note">No suggested models or behaviors right now.</p>
-    }
-    else
-    {
-        <p class="app-note">Not yet in the queue. Add one on Home to put it in line.</p>
-        <ul aria-label="Suggested models and behaviors, next in line">
-            @foreach (var row in Rows)
-            {
-                <li>
-                    <div class="suggestions__text">
-                        <SeverityBadge Tone="@(row.IsModel ? StatusTone.Info : StatusTone.Muted)" Text="@(row.IsModel ? "Model" : "Behavior")" />
-                        <strong>@row.Title</strong>
-                        @if (row.App is { Length: > 0 } app)
+@* Software Factory: collapsible suggested models and behaviors backlog. Combines factory proposals
+   and top unfinished behaviors from apps (/api/global/rl). Opens inline Add drawers when callbacks are supplied. *@
+<details class="suggestions factory-collapsible">
+    <summary id="suggestions-title">
+        <span>Suggested models &amp; behaviors</span>
+        <span class="app-note">(@Rows.Count)</span>
+    </summary>
+    <div class="suggestions__body">
+        @if (Rows.Count == 0)
+        {
+            <p class="app-note">No suggested models or behaviors right now.</p>
+        }
+        else
+        {
+            <p class="app-note">Not yet in the priority queue. Add one to start building or queue it for training.</p>
+            <ul aria-label="Suggested models and behaviors">
+                @foreach (var row in Rows)
+                {
+                    <li>
+                        <div class="suggestions__text">
+                            <SeverityBadge Tone="@(row.IsModel ? StatusTone.Info : StatusTone.Muted)" Text="@(row.IsModel ? "Model" : "Behavior")" />
+                            <strong>@row.Title</strong>
+                            @if (row.App is { Length: > 0 } app)
+                            {
+                                <span class="app-note">@app</span>
+                            }
+                            @if (row.Why is { Length: > 0 } why)
+                            {
+                                <div class="app-note">@GlobalFormat.Shorten(why, 180)</div>
+                            }
+                        </div>
+                        @if (row.IsModel && OnAddModel.HasDelegate)
                         {
-                            <span class="app-note">@app</span>
+                            <RadzenButton Text="@row.Action" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                          Click="@(() => OnAddModel.InvokeAsync(row.PromptText))"
+                                          aria-label="@($"{row.Action}: {row.Title}")" />
                         }
-                        @if (row.Why is { Length: > 0 } why)
+                        else if (!row.IsModel && OnAddBehaviour.HasDelegate)
                         {
-                            <div class="app-note">@GlobalFormat.Shorten(why, 180)</div>
+                            <RadzenButton Text="@row.Action" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                          Click="@(() => OnAddBehaviour.InvokeAsync((row.Title, row.Why)))"
+                                          aria-label="@($"{row.Action}: {row.Title}")" />
                         }
-                    </div>
-                    <a class="po-link-btn small" href="@row.Href" aria-label="@($"{row.Action}: {row.Title}")">@row.Action ›</a>
-                </li>
-            }
-        </ul>
-    }
-</section>
+                        else
+                        {
+                            <a class="po-link-btn small" href="@row.Href" aria-label="@($"{row.Action}: {row.Title}")">@row.Action ›</a>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</details>
 
 @code {
     private const int FromApps = 6;
@@ -42,8 +62,10 @@
     private const string AudiencePrefix = "audience:";
 
     [Parameter] public IReadOnlyList<FactoryProposalDto> Proposals { get; set; } = [];
+    [Parameter] public EventCallback<string?> OnAddModel { get; set; }
+    [Parameter] public EventCallback<(string Title, string? Learn)> OnAddBehaviour { get; set; }
 
-    private sealed record Row(bool IsModel, string Title, string? App, string? Why, string Action, string Href);
+    private sealed record Row(bool IsModel, string Title, string? App, string? Why, string Action, string Href, string? PromptText);
 
     private GlobalRlDto? _rl;
 
@@ -54,12 +76,18 @@
     ];
 
     /// <summary>An audience member has no body yet, so it starts as a model; the rest are behaviors.</summary>
-    private static Row FromFactory(FactoryProposalDto p) => p.Skill?.StartsWith(AudiencePrefix, StringComparison.Ordinal) == true
-        ? new(true, p.Title!, null, p.Why, "Add model", UniteStepper.AddModelHref(p.Title!.Replace("Audience: ", "", StringComparison.Ordinal)))
-        : new(false, p.Title!, null, p.Why, "Add behavior", UniteStepper.AddBehaviourHref(p.Title!, p.Why));
+    private static Row FromFactory(FactoryProposalDto p)
+    {
+        if (p.Skill?.StartsWith(AudiencePrefix, StringComparison.Ordinal) == true)
+        {
+            var prompt = p.Title!.Replace("Audience: ", "", StringComparison.Ordinal);
+            return new(true, p.Title!, null, p.Why, "Add model", UniteStepper.AddModelHref(prompt), prompt);
+        }
+        return new(false, p.Title!, null, p.Why, "Add behavior", UniteStepper.AddBehaviourHref(p.Title!, p.Why), null);
+    }
 
     private static Row FromApp(GlobalBehaviourDto b) =>
-        new(false, b.Behaviour, b.Repo, b.NextAction, "Add behavior", UniteStepper.AddBehaviourHref(b.Behaviour, b.NextAction));
+        new(false, b.Behaviour, b.Repo, b.NextAction, "Add behavior", UniteStepper.AddBehaviourHref(b.Behaviour, b.NextAction), null);
 
     protected override async Task OnInitializedAsync()
     {

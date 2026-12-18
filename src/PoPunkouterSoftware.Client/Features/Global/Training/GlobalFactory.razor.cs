@@ -7,6 +7,8 @@ namespace PoPunkouterSoftware.Client;
 
 public partial class GlobalFactory
 {
+    private enum DrawerMode { None, AddModel, AddBehaviour }
+
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(15);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
@@ -14,20 +16,50 @@ public partial class GlobalFactory
 
     private void ClearHighlight() => Nav.NavigateTo("/global/factory", replace: true);
 
+    private GlobalHostCapabilitiesDto? _host;
     private FactoryStatusDto? _data;
     private UniteInventoryDto? _inventory;
+    private ModelImportStatusDto? _modelImports;
+    private UniteBehaviourListDto? _behavioursList;
+    private GlobalUniteDto? _unite;
     private bool _loading = true;
     private string? _error;
     private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
 
-    private List<TrainingNowRow> ActiveTrainingRows
+    private AppDrawer? _drawer;
+    private DrawerMode _drawerMode;
+    private string _drawerTitle = "";
+    private int _drawerKey;
+    private bool _addUpload;
+    private string? _addText;
+    private string? _addRequest;
+    private (string JobId, string ModelId)? _pendingBuild;
+    private UniteBehaviourEditRequest? _editForm;
+    private string? _editBodyType;
+
+    private bool CanImport => _host is { CanImportModels: true };
+    private string DefaultModelId => AvailableModels.FirstOrDefault()?.Id ?? GlobalBrainStore.DefaultCreature;
+
+    private void OnHostLoaded(GlobalHostCapabilitiesDto host) => _host = host;
+
+    private List<TrainingNowRow> InProgressRows
     {
         get
         {
             var rows = new List<TrainingNowRow>();
             var seenBehaviours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (_modelImports is { Jobs.Count: > 0 })
+            {
+                foreach (var job in _modelImports.Jobs.Where(j => j.State == ModelImportStates.Running))
+                {
+                    var row = TrainingNowRow.From(job);
+                    if (seenKeys.Add(row.Key))
+                        rows.Add(row);
+                }
+            }
 
             if (_data is { HasRun: true })
             {
@@ -62,6 +94,7 @@ public partial class GlobalFactory
             {
                 rows = rows
                     .OrderByDescending(r => string.Equals(r.ModelId, HighlightModel, StringComparison.OrdinalIgnoreCase))
+                    .ThenByDescending(r => r.IsModel)
                     .ThenByDescending(r => r.IsRunning)
                     .ToList();
             }
@@ -111,8 +144,10 @@ public partial class GlobalFactory
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var factoryTask = LoadFactoryAsync(cts.Token);
             var invTask = LoadInventoryQuietlyAsync(cts.Token);
+            var importsTask = LoadModelImportsQuietlyAsync(cts.Token);
             var (factory, factoryErr) = await factoryTask;
             _inventory = await invTask;
+            _modelImports = await importsTask;
             if (factory is not null)
             {
                 _data = factory;
@@ -153,6 +188,168 @@ public partial class GlobalFactory
         {
             return _inventory;
         }
+    }
+
+    private async Task<ModelImportStatusDto?> LoadModelImportsQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetModelImportsAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return _modelImports;
+        }
+    }
+
+    private async Task EnsureBehaviourDrawerDataAsync()
+    {
+        if (_behavioursList is not null && _unite is not null)
+            return;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var behTask = _behavioursList is null ? Api.GetGlobalBehavioursAsync(cts.Token) : Task.FromResult<UniteBehaviourListDto?>(_behavioursList);
+            var uniteTask = _unite is null ? Api.GetGlobalUniteAsync(cts.Token) : Task.FromResult<GlobalUniteDto?>(_unite);
+            _behavioursList = await behTask;
+            _unite = await uniteTask;
+        }
+        catch (Exception)
+        {
+            // Drawer still opens with fallback defaults.
+        }
+    }
+
+    private List<BehaviourModelOption> AvailableModels
+    {
+        get
+        {
+            var bodyTypes = (_unite?.Creatures ?? [])
+                .GroupBy(c => c.Id, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().Kind, StringComparer.Ordinal);
+            var list = new List<BehaviourModelOption>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in _inventory?.Items.Where(i => i.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject) ?? [])
+            {
+                if (seen.Add(item.Id))
+                    list.Add(new BehaviourModelOption(item.Id, item.Name, bodyTypes.GetValueOrDefault(item.Id)));
+            }
+            foreach (var c in _unite?.Creatures ?? [])
+            {
+                if (seen.Add(c.Id))
+                    list.Add(new BehaviourModelOption(c.Id, UniteStepper.ModelName(c.Id), c.Kind));
+            }
+            if (list.Count == 0)
+            {
+                var def = GlobalBrainStore.DefaultCreature;
+                list.Add(new BehaviourModelOption(def, UniteStepper.ModelName(def), bodyTypes.GetValueOrDefault(def)));
+            }
+            return list;
+        }
+    }
+
+    private Task OpenAddModelDrawerAsync() => OpenAddModelDrawerAsync(upload: false, text: null, request: null);
+
+    private async Task OpenAddModelDrawerAsync(bool upload, string? text, string? request)
+    {
+        (_addUpload, _addText, _addRequest) = (upload, text, request);
+        _drawerMode = DrawerMode.AddModel;
+        _drawerTitle = "Add a model";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private Task OpenAddModelForQueueAsync(FactoryQueueDto q)
+    {
+        var reqId = TrainingQueueText.RequestId(q);
+        var upload = reqId is not null;
+        var text = reqId is null ? TrainingQueueText.Behaviour(q) : null;
+        return OpenAddModelDrawerAsync(upload, text, reqId);
+    }
+
+    private Task OpenAddModelFromSuggestionAsync(string? promptText) =>
+        OpenAddModelDrawerAsync(upload: false, text: promptText, request: null);
+
+    private Task OpenAddBehaviourFromSuggestionAsync((string Title, string? Learn) suggestion) =>
+        OpenAddBehaviourDrawerAsync(DefaultModelId, suggestion.Title, suggestion.Learn);
+
+    private Task OpenAddBehaviourDrawerAsync(string modelId) =>
+        OpenAddBehaviourDrawerAsync(modelId, title: null, learn: null);
+
+    private async Task OpenAddBehaviourDrawerAsync(string modelId, string? title, string? learn)
+    {
+        await EnsureBehaviourDrawerDataAsync();
+        _editForm = new UniteBehaviourEditRequest
+        {
+            Creature = modelId,
+            Title = GlobalFormat.Shorten(title, UniteBehaviourEditRequestValidator.MaxTitle),
+            Requirements = GlobalFormat.Shorten(learn, UniteBehaviourEditRequestValidator.MaxRequirements),
+            Skill = "",
+            Importance = 5,
+        };
+        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
+        _drawerMode = DrawerMode.AddBehaviour;
+        _drawerTitle = $"Add behavior · {UniteStepper.ModelName(modelId)}";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private void OnEditCreatureSelected(string modelId)
+    {
+        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
+        _drawerTitle = $"Add behavior · {UniteStepper.ModelName(modelId)}";
+    }
+
+    private void CloseDrawer()
+    {
+        Dialogs.CloseSide();
+        _drawerMode = DrawerMode.None;
+    }
+
+    private void OnDrawerClosed()
+    {
+        _drawerMode = DrawerMode.None;
+        if (_pendingBuild is { } build)
+        {
+            _pendingBuild = null;
+            Notifications.Notify(NotificationSeverity.Info, "Building model",
+                $"{UniteStepper.ModelName(build.ModelId)} is building in progress.", 5000);
+            _ = LoadAsync();
+        }
+    }
+
+    private async Task OnModelBuildStartedAsync((string JobId, string ModelId) build)
+    {
+        _pendingBuild = build;
+        await LoadAsync();
+    }
+
+    private async Task OnModelImportedAsync(string modelId)
+    {
+        _pendingBuild = null;
+        Notifications.Notify(NotificationSeverity.Success, "Model ready",
+            $"{UniteStepper.ModelName(modelId)} was added and is ready for behaviors.", 6000);
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
+
+    private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)
+    {
+        CloseDrawer();
+        Notifications.Notify(NotificationSeverity.Success, "Queued",
+            string.IsNullOrWhiteSpace(saved.Note) ? $"Added {saved.Behaviour.Title} to the priority queue." : $"{saved.Behaviour.Title}: {saved.Note}", 6000);
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
+
+    private async Task OnBehaviourRemovedAsync(string message)
+    {
+        CloseDrawer();
+        Notifications.Notify(NotificationSeverity.Success, "Removed", message, 6000);
+        Api.InvalidateGlobal();
+        await LoadAsync();
     }
 
     private static string Usd(double? value) => value is { } v ? v.ToString("C2", Us) : "—";
@@ -214,6 +411,55 @@ public partial class GlobalFactory
 
     private Dictionary<string, FactoryQueueDto> QueueById =>
         _order.Where(q => q.Id is not null).DistinctBy(q => q.Id).ToDictionary(q => q.Id!, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Consolidates live in-progress models/trainings and movable priority queue items into one unified list,
+    /// matching live telemetry onto existing queue rows so active work is never duplicated.
+    /// </summary>
+    private (List<FactoryQueueDto> Rows, Dictionary<string, TrainingNowRow> LiveById) BuildConsolidatedQueue()
+    {
+        var movable = _order.Where(q => q.CanMove).ToList();
+        var liveRows = InProgressRows;
+        var liveById = new Dictionary<string, TrainingNowRow>(StringComparer.Ordinal);
+        var matchedLiveKeys = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var q in movable)
+        {
+            if (q.Id is not { Length: > 0 } qid)
+                continue;
+            var match = liveRows.FirstOrDefault(r =>
+                !r.IsModel
+                && ((!string.IsNullOrWhiteSpace(q.Behaviour) && string.Equals(r.BehaviourId, q.Behaviour, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(q.Creature) && string.Equals(r.ModelId, q.Creature, StringComparison.OrdinalIgnoreCase) && q.Status == "training")));
+            if (match is not null)
+            {
+                liveById[qid] = match;
+                matchedLiveKeys.Add(match.Key);
+            }
+        }
+
+        var pinnedLive = new List<FactoryQueueDto>();
+        foreach (var r in liveRows)
+        {
+            if (matchedLiveKeys.Contains(r.Key))
+                continue;
+            var syntheticId = $"live:{r.Key}";
+            var dto = new FactoryQueueDto
+            {
+                Id = syntheticId,
+                Kind = r.IsModel ? "model" : "behaviour",
+                Creature = r.ModelId,
+                Behaviour = r.BehaviourId,
+                Title = r.Title,
+                Status = r.IsModel ? "building" : "training",
+                Reason = r.Tooltip,
+            };
+            pinnedLive.Add(dto);
+            liveById[syntheticId] = r;
+        }
+
+        return ([.. pinnedLive, .. movable], liveById);
+    }
 
     /// <summary>A drag or an arrow: the grid's rows in their new order, saved at once (owner, 2026-12-16: no Save button).</summary>
     private async Task ReorderAsync(List<FactoryQueueDto> rows)
@@ -297,10 +543,6 @@ public partial class GlobalFactory
     };
 
     private bool _acting;
-    private AppModal? _liveModal;
-    private TrainingNowRow? _liveRow;
-    private int _liveKey;
-    private string LiveModalTitle => _liveRow is null ? "Live training" : $"Live · {_liveRow.Title}";
 
     private Task CheckNowAsync() => ActAsync(ct => Api.CheckFactoryNowAsync(ct), "Check started",
         "The factory is checking now. This page updates when it finishes (usually under a minute).");
@@ -349,31 +591,6 @@ public partial class GlobalFactory
         {
             _acting = false;
         }
-    }
-
-    /// <summary>Opens the live training panel in a centered modal over this page.</summary>
-    private async Task OpenLive(TrainingNowRow row)
-    {
-        if (string.IsNullOrWhiteSpace(row.BehaviourId))
-            return;
-        _liveRow = row;
-        _liveKey++;
-        StateHasChanged();
-        if (_liveModal is not null)
-            await _liveModal.OpenAsync(LiveModalTitle);
-    }
-
-    private void OnLiveModalClosed() => _liveRow = null;
-
-    private void OpenTestFromLiveModal(string? corner)
-    {
-        var behaviourId = _liveRow?.BehaviourId;
-        _liveModal?.Close();
-        _liveRow = null;
-        if (string.IsNullOrWhiteSpace(behaviourId))
-            return;
-        var extra = string.IsNullOrWhiteSpace(corner) ? "" : $"&corner={Uri.EscapeDataString(corner)}";
-        Nav.NavigateTo($"{UniteStepper.Href(UniteStepper.HomePath, null, behaviourId)}{extra}");
     }
 
     private async Task StopRunAsync(TrainingNowRow row)

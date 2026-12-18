@@ -233,7 +233,7 @@ public sealed partial class ModelImporter(
         {
             ModelPrimitives.Worm => $"{request.Segments}-segment worm (made from code)",
             ModelPrimitives.Spider => $"{request.Legs}-legged spider (made from code)",
-            ModelPrimitives.Chair => request.Armrests ? "armchair (made from code)" : "chair (made from code)",
+            ModelPrimitives.Chair => $"{(request.Passive ? "rigid " : "jointed ")}{(request.Armrests ? "armchair" : "chair")} (made from code)",
             ModelPrimitives.Cabinet => $"{request.Doors}-door {(request.Passive ? "passive " : "")}cabinet (made from code)",
             _ => $"{request.Kind} (made from code)",
         };

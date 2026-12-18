@@ -116,5 +116,17 @@ public sealed class FactoryStatusReaderTests
         TrainingQueueText.WaitingLine(status, [stand, walk, kneel], now).Should().Be("Nothing is waiting to start.");
         status.Factory.Paused = true;
         TrainingQueueText.WaitingLine(status, [kick], now).Should().BeNull("the paused banner says it");
+
+        // Software Factory unified queue: models and behaviors carry distinct Type badges, and WaitingLine skips model items.
+        status.Factory.Paused = false;
+        var modelItem = new FactoryQueueDto { Id = "request:mesh-zombie", Kind = "model", Title = "Zombie", Creature = "zombie", Status = "queued" };
+        TrainingQueueText.IsModel(modelItem).Should().BeTrue();
+        TrainingQueueText.TypeLabel(modelItem).Should().Be("Model");
+        TrainingQueueText.RequestId(modelItem).Should().Be("mesh-zombie");
+        TrainingQueueText.StatusLabel(modelItem, byId, isNext: true).Should().Be("Next to create");
+        TrainingQueueText.Starts(modelItem, lanes, byId, now).Should().Be("create model");
+        TrainingQueueText.IsModel(kick).Should().BeFalse();
+        TrainingQueueText.TypeLabel(kick).Should().Be("Behavior");
+        TrainingQueueText.WaitingLine(status, [modelItem, kick], now).Should().StartWith("Next to start: Kick (Kim)");
     }
 }

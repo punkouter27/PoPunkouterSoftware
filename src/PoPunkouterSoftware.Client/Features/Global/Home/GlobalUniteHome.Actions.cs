@@ -142,7 +142,7 @@ public partial class GlobalUniteHome
     {
         CloseDrawer();
         StatusMessage = string.IsNullOrWhiteSpace(saved.Note)
-            ? $"Saved {saved.Behaviour.Title}. Track progress on Training."
+            ? $"Saved {saved.Behaviour.Title}. Track progress in Software Factory."
             : $"Saved {saved.Behaviour.Title}. {saved.Note}";
         Api.InvalidateGlobal();
         await LoadAsync();
@@ -313,6 +313,7 @@ public partial class GlobalUniteHome
         _deleteProgress = null;
         StateHasChanged();
 
+        var deletedIds = new HashSet<string>(StringComparer.Ordinal);
         var deletedNames = new List<string>();
         var merged = new TrainingDeleteResultDto();
         var failures = new List<string>();
@@ -337,6 +338,7 @@ public partial class GlobalUniteHome
                     continue;
                 }
 
+                deletedIds.Add(model.Id);
                 deletedNames.Add(model.Name);
                 _selectedModelIds.Remove(model.Id);
                 if (result is not null)
@@ -349,27 +351,44 @@ public partial class GlobalUniteHome
                 }
             }
 
-            if (deletedNames.Count > 0)
+            if (deletedIds.Count > 0)
             {
+                // Optimistically remove deleted models right away so the UI updates immediately without waiting for LoadAsync().
+                _models = [.. _models.Where(m => !deletedIds.Contains(m.Id))];
+                if (_data is { Items: not null })
+                    _data.Items.RemoveAll(i => deletedIds.Contains(i.ModelId) || (i.Category == UniteInventoryCategories.Model && deletedIds.Contains(i.Id)));
+                if (_previewModel is not null && deletedIds.Contains(_previewModel.Id))
+                {
+                    _previewModel = null;
+                    _previewModal?.Close();
+                }
                 Api.InvalidateGlobal();
-                await LoadAsync();
             }
 
             if (failures.Count > 0)
             {
-                _deleteTargets = [.. _deleteTargets.Where(t => !deletedNames.Contains(t.Name, StringComparer.Ordinal))];
+                _deleteTargets = [.. _deleteTargets.Where(t => !deletedIds.Contains(t.Id))];
                 _deleteError = string.Join(" · ", failures);
                 if (deletedNames.Count > 0)
+                {
                     StatusMessage = $"Deleted {string.Join(", ", deletedNames)}; {Plural(failures.Count, "model")} failed.";
+                    _ = LoadAsync();
+                }
                 return;
             }
 
+            _deleteBusy = false;
+            _deleteProgress = null;
             _deleteTargets = [];
             _deleteModelModal?.Close();
             var headline = deletedNames.Count == 1
                 ? $"Deleted {deletedNames[0]}"
                 : $"Deleted {Plural(deletedNames.Count, "model")} ({string.Join(", ", deletedNames)})";
             StatusMessage = TrainingDeleteText.Describe(merged, headline);
+            StateHasChanged();
+
+            if (deletedIds.Count > 0)
+                _ = LoadAsync();
         }
         catch (Exception ex)
         {

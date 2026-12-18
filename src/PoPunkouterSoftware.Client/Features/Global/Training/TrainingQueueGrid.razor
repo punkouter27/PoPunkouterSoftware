@@ -2,56 +2,89 @@
 @using Microsoft.AspNetCore.Components.Web
 @using PoPunkouterSoftware.Shared
 
-@* The training queue in the owner's order (owner, 2026-12-16): one Radzen grid, every row named by its model, with when
-   and where it should start. Drag a row, or use Top / Up / Down (the keyboard way), to reorder: the order saves at once.
-   Remove deletes a behaviour added on Home, after an inline confirm. *@
-@* The wrapper carries this component's CSS scope, so its ::deep rules reach inside the grid. *@
+@* Consolidated Software Factory grid: live in-progress models/behaviors (with inline progress bar, facts & Stop)
+   and the drag-to-reorder priority queue in one compact table with zero horizontal scroll. *@
 <div class="training-queue-wrap">
 <RadzenDataGrid @ref="_grid" TItem="FactoryQueueDto" Data="@Rows" RowRender="@OnRowRender"
                 AllowSorting="false" AllowPaging="false" Density="Density.Compact"
-                class="global-datagrid training-queue" AriaLabel="Training queue, in the order it starts">
+                class="global-datagrid training-queue" AriaLabel="Software Factory priority queue and live work">
     <Columns>
-        <RadzenDataGridColumn Title="#" Width="60px" TextAlign="TextAlign.Center">
+        <RadzenDataGridColumn Title="#" Width="52px" TextAlign="TextAlign.Center">
             <Template Context="q">
-                <span class="training-queue__pos" title="Drag the row to move it">
-                    <RadzenIcon Icon="drag_indicator" class="training-queue__grip" aria-hidden="true" />
-                    @(IndexOf(q) + 1)
-                </span>
-            </Template>
-        </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Model" Width="120px" CssClass="is-secondary" HeaderCssClass="is-secondary">
-            <Template Context="q">@TrainingQueueText.Model(q)</Template>
-        </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Behavior" MinWidth="140px">
-            <Template Context="q">
-                <span title="@q.Reason">@TrainingQueueText.Behaviour(q)</span>
-                @if (q.Attempts is > 0 and var tries && q.Status != "training")
+                @if (IsMovable(q))
                 {
-                    <span class="app-note training-queue__tries">try @(tries + 1) of @(q.MaxAttempts ?? 3)</span>
+                    <span class="training-queue__pos" title="Drag the row to move it">
+                        <RadzenIcon Icon="drag_indicator" class="training-queue__grip" aria-hidden="true" />
+                        @(MovableIndexOf(q) + 1)
+                    </span>
                 }
-                @* Phones hide the Model, Status and Starts columns: the same facts sit under the behavior. *@
-                <span class="is-phone-only training-queue__phone">
-                    @TrainingQueueText.Model(q) · @TrainingQueueText.StatusLabel(q, ById, q == NextRow) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
-                </span>
+                else
+                {
+                    <span class="training-queue__live-dot" title="In progress" aria-hidden="true">●</span>
+                }
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Status" Width="150px" CssClass="is-secondary" HeaderCssClass="is-secondary">
+        <RadzenDataGridColumn Title="Item">
             <Template Context="q">
-                <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow)" />
+                @{
+                    var live = LiveOf(q);
+                    var modelName = TrainingQueueText.Model(q);
+                    var itemTitle = TrainingQueueText.Behaviour(q);
+                }
+                <div class="training-queue__item">
+                    <div class="training-queue__head">
+                        <SeverityBadge Tone="@TrainingQueueText.TypeTone(q)" Text="@TrainingQueueText.TypeLabel(q)" />
+                        @if (modelName != "—")
+                        {
+                            <strong class="training-queue__model">@modelName</strong>
+                            <span class="app-note" aria-hidden="true">·</span>
+                        }
+                        <span class="training-queue__title" title="@(live?.Tooltip ?? q.Reason)">@itemTitle</span>
+                        @if (q.Attempts is > 0 and var tries && q.Status != "training" && live is null)
+                        {
+                            <span class="app-note training-queue__tries">try @(tries + 1) of @(q.MaxAttempts ?? 3)</span>
+                        }
+                    </div>
+                    @if (live is not null)
+                    {
+                        <div class="training-queue__live">
+                            @if (live.Percent is { } pct)
+                            {
+                                <div class="training-queue__bar">
+                                    <RadzenProgressBar Value="@pct" ShowValue="false" Style="height:6px" AriaLabel="@($"{live.Title} {pct:0.#}% done")" />
+                                    <span class="global-mono">@($"{pct:0}%")</span>
+                                </div>
+                            }
+                            @if (live.Facts.Count > 0)
+                            {
+                                <span class="app-note training-queue__facts">@string.Join(" · ", live.Facts)</span>
+                            }
+                        </div>
+                    }
+                    <span class="is-phone-only training-queue__phone">
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
+                    </span>
+                </div>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Starts" Width="200px" CssClass="is-secondary" HeaderCssClass="is-secondary">
+        <RadzenDataGridColumn Title="Status" Width="175px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">
-                <span class="training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)</span>
+                <div class="training-queue__status-cell">
+                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow)" />
+                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)</span>
+                </div>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Actions" Width="160px" TextAlign="TextAlign.Right">
+        <RadzenDataGridColumn Title="Actions" Width="136px" TextAlign="TextAlign.Right">
             <Template Context="q">
+                @{
+                    var live = LiveOf(q);
+                }
                 @if (_confirmRemove == q.Id)
                 {
                     <span class="training-queue__confirm" role="status">
-                        Delete @TrainingQueueText.Name(q) and its training?
-                        <RadzenButton Text="Yes, delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall" Disabled="@Busy"
+                        Delete @TrainingQueueText.Name(q)?
+                        <RadzenButton Text="Yes" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall" Disabled="@Busy"
                                       Click="@(() => RemoveAsync(q))" aria-label="@($"Yes, delete {TrainingQueueText.Name(q)}")" />
                         <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       Click="@(() => _confirmRemove = null)" aria-label="@($"Keep {TrainingQueueText.Name(q)}")" />
@@ -60,14 +93,30 @@
                 else
                 {
                     var name = TrainingQueueText.Name(q);
-                    var i = IndexOf(q);
+                    var movable = IsMovable(q);
+                    var mi = movable ? MovableIndexOf(q) : -1;
+                    var movableCount = MovableRows.Count;
                     <span class="training-queue__actions">
-                        <RadzenButton Icon="vertical_align_top" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                      Disabled="@(Busy || i <= 0)" Click="@(() => MoveTo(q, 0))" aria-label="@($"Move {name} to the top")" title="Move to top" />
-                        <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                      Disabled="@(Busy || i <= 0)" Click="@(() => MoveTo(q, i - 1))" aria-label="@($"Move {name} up")" title="Up" />
-                        <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                      Disabled="@(Busy || i >= Rows.Count - 1)" Click="@(() => MoveTo(q, i + 1))" aria-label="@($"Move {name} down")" title="Down" />
+                        @if (live is { IsRunning: true, BehaviourId.Length: > 0 } && OnStop.HasDelegate)
+                        {
+                            <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@Busy" Click="@(() => OnStop.InvokeAsync(live))" aria-label="@($"Stop training: {live.Title}")" />
+                        }
+                        else if (TrainingQueueText.IsModel(q) && q.Status != "building" && OnCreateModel.HasDelegate)
+                        {
+                            <RadzenButton Icon="add_box" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@Busy" Click="@(() => OnCreateModel.InvokeAsync(q))"
+                                          aria-label="@($"Create model: {TrainingQueueText.Behaviour(q)}")" title="Create model" />
+                        }
+                        @if (movable)
+                        {
+                            <RadzenButton Icon="vertical_align_top" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@(Busy || mi <= 0)" Click="@(() => MoveTo(q, 0))" aria-label="@($"Move {name} to the top")" title="Move to top" />
+                            <RadzenButton Icon="arrow_upward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@(Busy || mi <= 0)" Click="@(() => MoveTo(q, mi - 1))" aria-label="@($"Move {name} up")" title="Up" />
+                            <RadzenButton Icon="arrow_downward" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@(Busy || mi >= movableCount - 1)" Click="@(() => MoveTo(q, mi + 1))" aria-label="@($"Move {name} down")" title="Down" />
+                        }
                         @if (CanRemove(q))
                         {
                             <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Disabled="@Busy"
@@ -82,63 +131,89 @@
 </div>
 
 @code {
-    /// <summary>The rows in the owner's order (the queue items the owner can order).</summary>
+    /// <summary>Consolidated rows: live active items and queued priority items.</summary>
     [Parameter, EditorRequired] public List<FactoryQueueDto> Rows { get; set; } = [];
 
     /// <summary>Every queue item by id, for "waits for" names (it may wait for an item not in the grid).</summary>
     [Parameter] public IReadOnlyDictionary<string, FactoryQueueDto> ById { get; set; } = new Dictionary<string, FactoryQueueDto>();
 
+    /// <summary>Live telemetry keyed by queue row id (active model builds &amp; training runs).</summary>
+    [Parameter] public IReadOnlyDictionary<string, TrainingNowRow> LiveById { get; set; } = new Dictionary<string, TrainingNowRow>();
+
+    /// <summary>Optional highlighted model id (from ?model=...).</summary>
+    [Parameter] public string? HighlightModel { get; set; }
+
     [Parameter] public IReadOnlyList<FactoryLaneDto> Lanes { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
 
-    /// <summary>The whole new order (every row, top first).</summary>
+    /// <summary>The movable rows in their new priority order (top first).</summary>
     [Parameter] public EventCallback<List<FactoryQueueDto>> OnReorder { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnRemove { get; set; }
+    [Parameter] public EventCallback<FactoryQueueDto> OnCreateModel { get; set; }
+    [Parameter] public EventCallback<TrainingNowRow> OnStop { get; set; }
 
     private RadzenDataGrid<FactoryQueueDto>? _grid;
     private FactoryQueueDto? _dragged;
     private FactoryQueueDto? _over;
     private string? _confirmRemove;
 
+    private List<FactoryQueueDto> MovableRows => [.. Rows.Where(IsMovable)];
+
+    private static bool IsMovable(FactoryQueueDto q) => q.CanMove && q.Status != "building" && q.Id is { Length: > 0 } id && !id.StartsWith("live:", StringComparison.Ordinal);
+
+    private int MovableIndexOf(FactoryQueueDto q) => MovableRows.IndexOf(q);
+
+    private TrainingNowRow? LiveOf(FactoryQueueDto q) =>
+        q.Id is { Length: > 0 } id && LiveById.TryGetValue(id, out var live) ? live : null;
+
     /// <summary>The row that starts next: the first one waiting with nothing in its way.</summary>
     private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q => q.Status is null or "" or "queued" && q.WaitingFor is null);
 
-    private int IndexOf(FactoryQueueDto q) => Rows.IndexOf(q);
+    /// <summary>Only a behaviour added on Home/Factory: the factory would add its own work items back.</summary>
+    private bool CanRemove(FactoryQueueDto q) => q.Kind == "behaviour" && !string.IsNullOrEmpty(q.Behaviour) && q.Status != "training" && LiveOf(q) is null;
 
-    /// <summary>Only a behaviour added on Home: the factory would add its own work items (a model's stand) back.</summary>
-    private static bool CanRemove(FactoryQueueDto q) => q.Kind == "behaviour" && !string.IsNullOrEmpty(q.Behaviour) && q.Status != "training";
-
-    // Drag and drop with Blazor's own events (the site's CSP allows no inline scripts): dragover only needs its
-    // default prevented for the row to accept a drop.
     private void OnRowRender(RowRenderEventArgs<FactoryQueueDto> args)
     {
         var row = args.Data;
         if (row is null)
             return;
-        args.Attributes["draggable"] = "true";
-        args.Attributes["class"] = row == _over && _dragged is not null && _dragged != row ? "training-queue__row is-drop-target" : "training-queue__row";
-        args.Attributes["__internal_preventDefault_ondragover"] = true;
-        args.Attributes["ondragstart"] = EventCallback.Factory.Create<DragEventArgs>(this, () => _dragged = row);
-        args.Attributes["ondragenter"] = EventCallback.Factory.Create<DragEventArgs>(this, () => _over = row);
-        args.Attributes["ondragend"] = EventCallback.Factory.Create<DragEventArgs>(this, () => (_dragged, _over) = (null, null));
-        args.Attributes["ondrop"] = EventCallback.Factory.Create<DragEventArgs>(this, () => DropOnAsync(row));
+        var classes = new List<string>(3);
+        var movable = IsMovable(row);
+        if (movable)
+        {
+            classes.Add("training-queue__row");
+            args.Attributes["draggable"] = "true";
+            args.Attributes["__internal_preventDefault_ondragover"] = true;
+            args.Attributes["ondragstart"] = EventCallback.Factory.Create<DragEventArgs>(this, () => _dragged = row);
+            args.Attributes["ondragenter"] = EventCallback.Factory.Create<DragEventArgs>(this, () => _over = row);
+            args.Attributes["ondragend"] = EventCallback.Factory.Create<DragEventArgs>(this, () => (_dragged, _over) = (null, null));
+            args.Attributes["ondrop"] = EventCallback.Factory.Create<DragEventArgs>(this, () => DropOnAsync(row));
+        }
+        if (LiveOf(row) is not null || row.Status is "training" or "building")
+            classes.Add("is-live-row");
+        if (!string.IsNullOrWhiteSpace(HighlightModel) && string.Equals(row.Creature, HighlightModel, StringComparison.OrdinalIgnoreCase))
+            classes.Add("is-highlighted");
+        if (movable && row == _over && _dragged is not null && _dragged != row)
+            classes.Add("is-drop-target");
+        if (classes.Count > 0)
+            args.Attributes["class"] = string.Join(' ', classes);
     }
 
     private async Task DropOnAsync(FactoryQueueDto target)
     {
         var dragged = _dragged;
         (_dragged, _over) = (null, null);
-        if (dragged is null || dragged == target || Busy)
+        if (dragged is null || dragged == target || Busy || !IsMovable(dragged) || !IsMovable(target))
             return;
-        await MoveTo(dragged, IndexOf(target));
+        await MoveTo(dragged, MovableIndexOf(target));
     }
 
     private async Task MoveTo(FactoryQueueDto row, int index)
     {
-        var from = IndexOf(row);
-        if (from < 0 || index < 0 || index >= Rows.Count || index == from)
+        var order = MovableRows;
+        var from = order.IndexOf(row);
+        if (from < 0 || index < 0 || index >= order.Count || index == from)
             return;
-        var order = new List<FactoryQueueDto>(Rows);
         order.RemoveAt(from);
         order.Insert(index, row);
         await OnReorder.InvokeAsync(order);

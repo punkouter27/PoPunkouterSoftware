@@ -90,6 +90,19 @@ public sealed class TrainingWiperTests
                   "recent": [{"behaviour": "demo_bot_walk", "run_id": "factory_demo_bot_walk_1"}]
                 }
                 """);
+            var statePath = Path.Combine(tempRepo, FactoryStatusReader.StateRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            File.WriteAllText(statePath, """
+                {
+                  "characters": {"demo_bot": {"file": "demo.fbx"}, "other_bot": {"file": "other.fbx"}},
+                  "best_seeds": {"demo_bot/walk": "run1", "other_bot/walk": "run2"},
+                  "attempt_resets": {"demo_bot/walk": 2, "other_bot/walk": 1},
+                  "runs": {
+                    "factory_demo_bot_walk_1": {"plan": {"creature": "demo_bot", "skill": "walk"}},
+                    "factory_other_bot_walk_1": {"plan": {"creature": "other_bot", "skill": "walk"}}
+                  },
+                  "launched": ["factory_demo_bot_walk_1", "factory_other_bot_walk_1"]
+                }
+                """);
 
             // Wire up services against the temp repo + in-memory stores
             var config = new ConfigurationBuilder()
@@ -209,6 +222,16 @@ public sealed class TrainingWiperTests
             refreshedFactory.Factory.Mode.Should().Be("idle");
             refreshedFactory.Queue.Select(q => q.Id).Should().Equal("behaviour:other_bot_walk");
             refreshedFactory.Recent.Should().BeEmpty();
+
+            using (var stateDoc = JsonDocument.Parse(File.ReadAllText(statePath)))
+            {
+                var sRoot = stateDoc.RootElement;
+                sRoot.GetProperty("characters").EnumerateObject().Select(p => p.Name).Should().Equal("other_bot");
+                sRoot.GetProperty("best_seeds").EnumerateObject().Select(p => p.Name).Should().Equal("other_bot/walk");
+                sRoot.GetProperty("attempt_resets").EnumerateObject().Select(p => p.Name).Should().Equal("other_bot/walk");
+                sRoot.GetProperty("runs").EnumerateObject().Select(p => p.Name).Should().Equal("factory_other_bot_walk_1");
+                sRoot.GetProperty("launched").EnumerateArray().Select(e => e.GetString()).Should().Equal("factory_other_bot_walk_1");
+            }
 
             // Cache invalidated immediately
             dataStore.LoadUnite().Creatures.Select(c => c.Id).Should().Equal("other_bot");

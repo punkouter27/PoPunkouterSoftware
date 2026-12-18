@@ -1,4 +1,11 @@
-/* Training (/global/factory): streamlined in-progress training + next-in-line layout. Every colour is a --po-* token. */
+/* Software Factory (/global/factory): unified in-progress models & behaviors + priority queue. Every colour is a --po-* token. */
+
+.factory-header-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+}
 
 .factory-head {
     display: flex;
@@ -67,6 +74,13 @@
 .factory-panel__head h2 {
     margin: 0;
     font-size: var(--po-text-md, 1rem);
+}
+
+.factory-panel__title-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
 }
 
 .factory-panel__tools {

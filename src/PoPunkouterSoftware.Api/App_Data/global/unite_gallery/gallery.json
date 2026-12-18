@@ -72,29 +72,6 @@
    "contractMajor": 4
   },
   {
-   "id": "kim",
-   "kind": "humanoid",
-   "morphology16": "a597ef6990983236",
-   "interface16": "7aadbff7cb87e427",
-   "mujocoVersion": "4.1.0",
-   "gif": "kim.webp",
-   "meshGif": "kim.mesh.webp",
-   "runtime": "runtime/kim.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 4
-  },
-  {
    "id": "unitree_r1_a5",
    "kind": "humanoid",
    "morphology16": "e3390c0543a0f42b",

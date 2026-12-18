@@ -1,4 +1,4 @@
-/* Training · Now: the one list of suggestions, in the same frame as Up next. */
+/* Software Factory: collapsible suggestions backlog in the same frame as the priority queue. */
 .suggestions {
     min-width: 0;
     padding: var(--po-space-3);
@@ -6,9 +6,33 @@
     border-radius: var(--po-radius-md);
 }
 
-.suggestions h2 {
-    margin: 0;
+.suggestions summary {
+    cursor: pointer;
     font-size: var(--po-text-md, 1rem);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: var(--po-space-2);
+    list-style: none;
+}
+
+.suggestions summary::-webkit-details-marker {
+    display: none;
+}
+
+.suggestions summary::before {
+    content: "▸";
+    font-size: var(--po-text-sm);
+    color: var(--po-text-muted);
+    transition: transform 0.15s ease;
+}
+
+.suggestions[open] summary::before {
+    transform: rotate(90deg);
+}
+
+.suggestions__body {
+    margin-top: var(--po-space-2);
 }
 
 .suggestions p { margin: var(--po-space-1) 0 var(--po-space-2); }

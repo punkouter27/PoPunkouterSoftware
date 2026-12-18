@@ -184,7 +184,11 @@ public sealed class BenchmarkService(
     /// immediately tears down the remote Colab VM via <c>scripts/gcp/colab_cli_bridge.py stop</c>.
     /// Returns null when no active Colab run matches.
     /// </summary>
-    public TrainActionResponse? TryStopColabRun(string behaviourOrRunId)
+    public TrainActionResponse? TryStopColabRun(string behaviourOrRunId) =>
+        TryStopColabRunAsync(behaviourOrRunId).GetAwaiter().GetResult();
+
+    /// <summary>Async variant of <see cref="TryStopColabRun"/> so callers can stop runs concurrently without blocking threads.</summary>
+    public async Task<TrainActionResponse?> TryStopColabRunAsync(string behaviourOrRunId, CancellationToken ct = default)
     {
         if (!local.IsAvailable || local.RepoRoot is not { } root || string.IsNullOrWhiteSpace(behaviourOrRunId))
             return null;
@@ -222,22 +226,28 @@ public sealed class BenchmarkService(
         if (string.IsNullOrWhiteSpace(matchedRunId))
             return null;
 
-        return StopColabRunById(root, matchedRunId, matchedSession);
+        return await StopColabRunByIdAsync(root, matchedRunId, matchedSession, ct);
     }
 
     /// <summary>
     /// Stops every active headless Google Colab GPU run belonging to <paramref name="creatureId"/> or any of its
     /// <paramref name="behaviourIds"/>. Returns one <see cref="TrainActionResponse"/> per matched active run.
     /// </summary>
-    public List<TrainActionResponse> StopColabRunsForModel(string creatureId, IEnumerable<string>? behaviourIds = null)
+    public List<TrainActionResponse> StopColabRunsForModel(string creatureId, IEnumerable<string>? behaviourIds = null) =>
+        StopColabRunsForModelAsync(creatureId, behaviourIds).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Async variant of <see cref="StopColabRunsForModel"/> that stops all matched Colab runs concurrently.
+    /// </summary>
+    public async Task<List<TrainActionResponse>> StopColabRunsForModelAsync(
+        string creatureId, IEnumerable<string>? behaviourIds = null, CancellationToken ct = default)
     {
-        var results = new List<TrainActionResponse>();
         if (!local.IsAvailable || local.RepoRoot is not { } root || string.IsNullOrWhiteSpace(creatureId))
-            return results;
+            return [];
 
         var runsRoot = Path.Combine(root, "unite", "cloud_runs");
         if (!Directory.Exists(runsRoot))
-            return results;
+            return [];
 
         var behSet = behaviourIds is null
             ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -245,6 +255,7 @@ public sealed class BenchmarkService(
         var modelPrefix = creatureId + "_";
         var innerToken = "_" + creatureId + "_";
         var seenRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var matched = new List<(string RunId, string? Session)>();
 
         foreach (var statusFile in Directory.EnumerateFiles(runsRoot, "colab_status.json", SearchOption.AllDirectories))
         {
@@ -268,7 +279,7 @@ public sealed class BenchmarkService(
                 if (!matches)
                     continue;
 
-                results.Add(StopColabRunById(root, runId, Str(r, "session")));
+                matched.Add((runId, Str(r, "session")));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -276,10 +287,15 @@ public sealed class BenchmarkService(
             }
         }
 
-        return results;
+        if (matched.Count == 0)
+            return [];
+
+        var results = await Task.WhenAll(matched.Select(m => StopColabRunByIdAsync(root, m.RunId, m.Session, ct)));
+        return [.. results];
     }
 
-    private TrainActionResponse StopColabRunById(string root, string matchedRunId, string? matchedSession)
+    private async Task<TrainActionResponse> StopColabRunByIdAsync(
+        string root, string matchedRunId, string? matchedSession, CancellationToken ct)
     {
         var bridge = Path.Combine(root, "scripts", "gcp", "colab_cli_bridge.py");
         if (!File.Exists(bridge))
@@ -307,9 +323,23 @@ public sealed class BenchmarkService(
                 return new TrainActionResponse { Ok = false, RunId = matchedRunId, Output = "Could not start Colab stop helper." };
 
             proc.StandardInput.Close();
-            var stdout = proc.StandardOutput.ReadToEnd();
-            var stderr = proc.StandardError.ReadToEnd();
-            proc.WaitForExit(35_000);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(35));
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            var stderrTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
+            var timedOut = false;
+            try
+            {
+                await proc.WaitForExitAsync(timeoutCts.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                timedOut = true;
+                try { proc.Kill(entireProcessTree: true); } catch { }
+            }
+
+            var stdout = timedOut ? "" : await stdoutTask;
+            var stderr = timedOut ? "" : await stderrTask;
 
             lock (_gate)
             {
@@ -317,10 +347,12 @@ public sealed class BenchmarkService(
                 _lastColabProbeAt = null;
             }
 
-            var ok = proc.ExitCode == 0;
+            var ok = !timedOut && proc.ExitCode == 0;
             var msg = ok
                 ? $"Stopped Colab GPU run {matchedRunId} and released session {matchedSession ?? "(ephemeral)"}."
-                : $"Could not stop Colab GPU run {matchedRunId}: {(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim()}";
+                : timedOut
+                    ? $"Timed out stopping Colab GPU run {matchedRunId}."
+                    : $"Could not stop Colab GPU run {matchedRunId}: {(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim()}";
             return new TrainActionResponse { Ok = ok, RunId = matchedRunId, Output = msg };
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)

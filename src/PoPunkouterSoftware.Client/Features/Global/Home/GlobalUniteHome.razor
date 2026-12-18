@@ -72,7 +72,7 @@
             @if (_models.Count == 0)
             {
                 <EmptyState>
-                    No models yet. Check <a href="/global/factory">Training</a> or add a model above.
+                    No models yet. Check <a href="/global/factory">Software Factory</a> or add a model above.
                 </EmptyState>
             }
             else
@@ -121,8 +121,16 @@
                                     <div class="unite-model-cell">
                                         @if (StillUrl(model.Id) is { } thumb && !_brokenImages.Contains(model.Id))
                                         {
-                                            <img class="unite-model-thumb" src="@thumb" alt="" width="56" height="42"
-                                                 loading="lazy" @onerror="@(() => _brokenImages.Add(model.Id))" />
+                                            <span @onclick:stopPropagation="true" class="unite-model-thumb-wrap">
+                                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
+                                                              class="ppk-plain unite-model-thumb-btn"
+                                                              Click="@(() => OpenPreviewModalAsync(model))"
+                                                              title="@($"Click to enlarge {model.Name}")"
+                                                              aria-label="@($"Enlarge animated preview of {model.Name}")">
+                                                    <img class="unite-model-thumb" src="@thumb" alt="" width="56" height="42"
+                                                         loading="lazy" @onerror="@(() => _brokenImages.Add(model.Id))" />
+                                                </RadzenButton>
+                                            </span>
                                         }
                                         else
                                         {
@@ -152,13 +160,6 @@
                                         else
                                         {
                                             <SeverityBadge Tone="StatusTone.Muted" Text="No complete yet" />
-                                        }
-                                        @if (model.HasInProgress)
-                                        {
-                                            <a href="@($"/global/factory?model={Uri.EscapeDataString(model.Id)}")" class="unite-training-link" @onclick:stopPropagation="true"
-                                               title="@($"View {model.Name} training on the Training page")">
-                                                <SeverityBadge Tone="StatusTone.Info" Text="@($"{model.InProgressCount} training")" />
-                                            </a>
                                         }
                                         <span @onclick:stopPropagation="true">
                                             <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
@@ -227,18 +228,38 @@
                                                             @if (item.Corners.Count > 0)
                                                             {
                                                                 var passed = item.Corners.Count(kv => kv.Value);
+                                                                var canWatch = CanWatchIn3D(item);
                                                                 <div class="unite-corner-dots" @onclick:stopPropagation="true" aria-label="@($"{passed} of {item.Corners.Count} test conditions passed")">
                                                                     @foreach (var kv in item.Corners.OrderBy(c => c.Key, StringComparer.Ordinal))
                                                                     {
                                                                         var cKey = kv.Key;
                                                                         var pass = kv.Value;
-                                                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
-                                                                                      class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
-                                                                                      Click="@(() => OpenWatchModalAsync(item, cKey))"
-                                                                                      title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
-                                                                                      aria-label="@($"{GlobalBrainStore.CornerLabel(cKey)} {(pass ? "passed" : "failed")}")" />
+                                                                        @if (canWatch)
+                                                                        {
+                                                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
+                                                                                          class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
+                                                                                          Click="@(() => OpenWatchModalAsync(item, cKey))"
+                                                                                          title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
+                                                                                          aria-label="@($"{GlobalBrainStore.CornerLabel(cKey)} {(pass ? "passed" : "failed")}")" />
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <span class="@($"unite-cdot-static {(pass ? "is-pass" : "is-fail")}")"
+                                                                                  title="@($"{GlobalBrainStore.CornerLabel(cKey)}: {(pass ? "passed" : "failed")}")"
+                                                                                  aria-hidden="true"></span>
+                                                                        }
                                                                     }
                                                                     <span class="unite-cdot-count">@passed/@item.Corners.Count</span>
+                                                                </div>
+                                                            }
+                                                            else
+                                                            {
+                                                                <div class="unite-corner-dots" aria-label="Not evaluated yet">
+                                                                    @for (var dot = 0; dot < 10; dot++)
+                                                                    {
+                                                                        <span class="unite-cdot-static is-pending" title="Not evaluated yet" aria-hidden="true"></span>
+                                                                    }
+                                                                    <span class="unite-cdot-count">Not evaluated yet</span>
                                                                 </div>
                                                             }
                                                         </div>
@@ -251,21 +272,14 @@
                                                 </RadzenDataGridColumn>
                                                 <RadzenDataGridColumn Title="Action" Sortable="false" Width="8rem">
                                                     <Template Context="item">
-                                                        <span @onclick:stopPropagation="true">
-                                                            @if (CanWatchIn3D(item))
-                                                            {
+                                                        @if (CanWatchIn3D(item))
+                                                        {
+                                                            <span @onclick:stopPropagation="true">
                                                                 <RadzenButton Text="View 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
                                                                               Click="@(() => OpenWatchModalAsync(item))"
                                                                               aria-label="@($"View {item.Name} in 3D")" />
-                                                            }
-                                                            else
-                                                            {
-                                                                <RadzenButton Text="Training" Icon="speed" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                                              class="unite-btn-subtle"
-                                                                              Click="@(() => OpenTrainingPage(item))"
-                                                                              aria-label="@($"Open training status for {item.Name}")" />
-                                                            }
-                                                        </span>
+                                                            </span>
+                                                        }
                                                     </Template>
                                                 </RadzenDataGridColumn>
                                             </Columns>
@@ -278,6 +292,24 @@
                 </div>
             }
         }
+
+        <AppModal @ref="_previewModal" Title="@PreviewModalTitle" Width="min(360px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnPreviewModalClosed">
+            @if (_previewModel is { } preview && StillUrl(preview.Id) is { } previewUrl)
+            {
+                <div class="app-page global-page app-modal__body unite-preview-modal">
+                    <img class="unite-preview-modal__img" src="@previewUrl" alt="@($"Animated preview of {preview.Name}")"
+                         width="280" height="210" />
+                    <div class="unite-preview-modal__meta">
+                        <strong>@preview.Name</strong>
+                        <span class="global-mono global-note">@preview.Id</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(preview.Model.Details))
+                    {
+                        <p class="global-note unite-preview-modal__details">@preview.Model.Details</p>
+                    }
+                </div>
+            }
+        </AppModal>
 
         <AppModal @ref="_watchModal" Title="@WatchModalTitle" Width="min(1100px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnWatchModalClosed">
             @if (_watchItem is not null)

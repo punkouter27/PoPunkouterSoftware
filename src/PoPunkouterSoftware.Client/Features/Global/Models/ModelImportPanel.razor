@@ -40,7 +40,7 @@
     @* ─── Mode 1: AI description-to-model + live 3D preview + MJCF inspector ─── *@
     @if (_status is { Available: true } && _job is null && _mode == ModeDescribe)
     {
-        <p class="app-note">Describe any non-skinned creature or object in plain words; AI builds it in MuJoCo with a live 3D preview.</p>
+        <p class="app-note">Describe any non-skinned creature or household item in plain words; AI adds joints and motors by default so it can move around in MuJoCo.</p>
         @if (!_status.AiAvailable)
         {
             <p class="global-note" role="status">
@@ -51,7 +51,7 @@
             <div class="behaviour-field">
                 <RadzenLabel Component="mg-prompt" Text="Describe the creature or object" />
                 <RadzenTextArea Name="mg-prompt" @bind-Value="_prompt" Rows="3" MaxLength="1500"
-                                Placeholder="e.g. An 8-legged dark spider with red eyes and articulated legs, or a wooden kitchen cabinet with 2 hinged doors and a sliding top drawer"
+                                Placeholder="e.g. An 8-legged dark spider with red eyes, a wooden armchair with articulated legs so it can walk, or a kitchen cabinet with 2 hinged doors and a drawer"
                                 class="model-import__textarea" aria-label="Describe the creature or object" />
                 <div class="model-import__examples" role="group" aria-label="Example prompts">
                     @foreach (var ex in ExamplePrompts)
@@ -214,11 +214,19 @@
                 else if (_primitiveKind == ModelPrimitives.Chair)
                 {
                     <div class="behaviour-field">
-                        <RadzenLabel Component="mp-armrests" Text="Options" />
+                        <RadzenLabel Component="mp-armrests" Text="Style" />
                         <span class="tp-quick">
                             <RadzenCheckBox TValue="bool" Name="mp-armrests" @bind-Value="_armrests" AriaLabel="Include armrests" />
-                            <RadzenLabel Component="mp-armrests" Text="Include armrests (rigid object, 0 motors)" />
+                            <RadzenLabel Component="mp-armrests" Text="Include armrests" />
                         </span>
+                    </div>
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mp-chair-passive" Text="Joints &amp; motors" />
+                        <span class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="mp-chair-passive" @bind-Value="_passive" AriaLabel="Rigid chair with no joints or motors" />
+                            <RadzenLabel Component="mp-chair-passive" Text="Rigid only (0 joints, no motors)" />
+                        </span>
+                        <span class="global-note">@(_passive ? "Static prop, 0 joints" : $"{ModelPrimitives.ChairMotors} leg joints and motors so it can move around")</span>
                     </div>
                 }
                 else if (_primitiveKind == ModelPrimitives.Cabinet)
@@ -416,7 +424,7 @@
                 }
                 @if (_train && CanHandOver && !job.Primitive && r.Kind != "worm")
                 {
-                    <p class="model-import__next"><strong>Next:</strong> the factory trains it to stand, then walk. Follow it on <a href="/global/factory">Training ›</a>, or give it more to learn.</p>
+                    <p class="model-import__next"><strong>Next:</strong> the factory trains it to stand, then walk. Follow it in <a href="/global/factory">Software Factory ›</a>, or give it more to learn.</p>
                 }
                 else
                 {

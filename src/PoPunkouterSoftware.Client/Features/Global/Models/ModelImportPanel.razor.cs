@@ -70,7 +70,7 @@ public partial class ModelImportPanel
     [
         new(ModelPrimitives.Worm, "Worm (capsule segments)"),
         new(ModelPrimitives.Spider, "Spider (articulated legs)"),
-        new(ModelPrimitives.Chair, "Chair (rigid object)"),
+        new(ModelPrimitives.Chair, "Chair (jointed legs, 8 motors)"),
         new(ModelPrimitives.Cabinet, "Cabinet (hinged doors + drawer)"),
     ];
 
@@ -89,9 +89,9 @@ public partial class ModelImportPanel
 
     private static readonly Choice[] MotionModes =
     [
-        new("auto", "Let AI decide (creature or object)"),
+        new("auto", "Let AI decide (jointed & motorized by default)"),
         new("motorized_creature", "Motorized creature (joints + actuators)"),
-        new("articulated_object", "Articulated object (jointed parts + motors)"),
+        new("articulated_object", "Jointed household item (joints + motors to move)"),
         new("rigid_object", "Rigid object (0 joints, static furniture/prop)"),
     ];
 
@@ -109,7 +109,7 @@ public partial class ModelImportPanel
     [
         new("8-legged spider", "A black widow spider with an ellipsoid thorax and abdomen, red stripe, 4 red eyes, and 8 articulated three-segment legs.", "motorized_creature", "arachnid"),
         new("4-segment worm", "A bright teal 4-segment segmented worm with two eyes and pitch/yaw motors between segments.", "motorized_creature", "worm"),
-        new("Dining chair", "A sturdy wooden dining chair with 4 legs, cross stretchers, padded slate-blue seat cushion, and slatted backrest.", "rigid_object", "free"),
+        new("Dining chair", "A sturdy wooden dining chair with 4 articulated legs (hip and knee hinges), padded slate-blue seat cushion, and slatted backrest so it can walk and move around.", "articulated_object", "free"),
         new("Storage cabinet", "A wooden storage cabinet with two hinged front doors, metal handles, interior shelves, and a sliding top drawer.", "articulated_object", "free"),
     ];
 
@@ -214,6 +214,7 @@ public partial class ModelImportPanel
         if (_id == SuggestedPresetId())
             _id = "";
         _primitiveKind = value?.ToString() ?? ModelPrimitives.Worm;
+        _passive = false;
         _problem = null;
     }
 

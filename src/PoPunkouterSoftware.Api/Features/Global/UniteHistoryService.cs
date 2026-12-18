@@ -60,18 +60,23 @@ public sealed class UniteHistoryService(UniteBehaviourStore store, UniteEventLog
     }
 
     /// <summary>Copies a behaviour's runs and versions into the log just before its rows are deleted.</summary>
-    public async Task ArchiveBehaviourAsync(UniteBehaviourRecord record, CancellationToken ct)
+    public async Task ArchiveBehaviourAsync(UniteBehaviourRecord record, CancellationToken ct,
+        List<UniteBehaviourSession>? preloadedSessions = null)
     {
         var now = clock.GetUtcNow();
-        var sessions = await store.ListSessionsAsync(record.Id, ct) ?? [];
-        var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
-        var candidates = await store.ListCandidatesAsync(record.Id, ct) ?? [];
+        var sessionsTask = preloadedSessions is not null
+            ? Task.FromResult<List<UniteBehaviourSession>?>(preloadedSessions)
+            : store.ListSessionsAsync(record.Id, ct);
+        var versionsTask = store.ListVersionsAsync(record.Id, ct);
+        var candidatesTask = store.ListCandidatesAsync(record.Id, ct);
+        await Task.WhenAll(sessionsTask, versionsTask, candidatesTask);
+
         var snapshot = new UniteTableSnapshot
         {
             Records = [record],
-            Sessions = sessions,
-            Versions = [.. versions.Select(v => (record.Id, v))],
-            Candidates = [.. candidates.Select(c => (record.Id, c))],
+            Sessions = sessionsTask.Result ?? [],
+            Versions = [.. (versionsTask.Result ?? []).Select(v => (record.Id, v))],
+            Candidates = [.. (candidatesTask.Result ?? []).Select(c => (record.Id, c))],
         };
         await log.RecordManyAsync(UniteHistoryBuilder.FromSnapshot(snapshot, now), ct);
     }

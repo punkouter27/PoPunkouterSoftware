@@ -129,13 +129,49 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         var runningCount = 0;
         var trainingRunCount = 0;
 
-        foreach (var b in (behaviours ?? []).OrderBy(x => x.Retired ? 1 : 0).ThenBy(x => x.Creature, StringComparer.Ordinal).ThenBy(x => x.Title, StringComparer.Ordinal))
+        var orderedBehaviours = (behaviours ?? [])
+            .OrderBy(x => x.Retired ? 1 : 0)
+            .ThenBy(x => x.Creature, StringComparer.Ordinal)
+            .ThenBy(x => x.Title, StringComparer.Ordinal)
+            .ToList();
+
+        using var behaviourGate = new SemaphoreSlim(8, 8);
+        var loadedBehaviours = await Task.WhenAll(orderedBehaviours.Select(async b =>
         {
+            await behaviourGate.WaitAsync(ct);
+            try
+            {
+                var storedTask = store.ListSessionsAsync(b.Id, ct);
+                var storedCandidatesTask = store.ListCandidatesAsync(b.Id, ct);
+                await Task.WhenAll(storedTask, storedCandidatesTask);
+
+                var sessions = await GlobalBehaviourEndpoints.RefreshAsync(storedTask.Result ?? [], store, cloud, laptop, clock, ct);
+                var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidatesTask.Result ?? [], store, cloud, laptop, clock, env, ct, cloudModels);
+
+                var runningCloudLogs = new Dictionary<string, string?>(StringComparer.Ordinal);
+                var activeCloudSessions = sessions.Where(x => x.Target == TrainingTargets.Cloud && x.State == SessionStates.Running).ToList();
+                if (activeCloudSessions.Count > 0)
+                {
+                    var fetched = await Task.WhenAll(activeCloudSessions.Select(x => cloud.ReadRunFileAsync(x.RunId, "train_log.csv", ct)));
+                    for (var i = 0; i < activeCloudSessions.Count; i++)
+                        runningCloudLogs[activeCloudSessions[i].RunId] = fetched[i];
+                }
+
+                return (Behaviour: b, Sessions: sessions, Candidates: candidates, RunningCloudLogs: runningCloudLogs);
+            }
+            finally
+            {
+                behaviourGate.Release();
+            }
+        }));
+
+        foreach (var entry in loadedBehaviours)
+        {
+            var b = entry.Behaviour;
+            var sessions = entry.Sessions;
+            var candidates = entry.Candidates;
+            var runningCloudLogs = entry.RunningCloudLogs;
             var creature = UniteCreatures.OrDefault(b.Creature);
-            var stored = await store.ListSessionsAsync(b.Id, ct) ?? [];
-            var sessions = await GlobalBehaviourEndpoints.RefreshAsync(stored, store, cloud, laptop, clock, ct);
-            var storedCandidates = await store.ListCandidatesAsync(b.Id, ct) ?? [];
-            var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidates, store, cloud, laptop, clock, env, ct, cloudModels);
             var candidateByRun = candidates
                 .Where(c => !string.IsNullOrWhiteSpace(c.RunId))
                 .GroupBy(c => c.RunId, StringComparer.Ordinal)
@@ -143,14 +179,14 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var newestCandidate = candidates.OrderByDescending(c => c.ProducedAt).FirstOrDefault();
 
             var hasRunning = sessions.Any(s => s.State == SessionStates.Running);
-            var (bStatus, bTone) = b.Retired ? ("Retired", "muted")
-                : hasRunning ? ("Training now", "info")
-                : b.Status switch
-                {
-                    BehaviourStatuses.Complete => ("Complete", "good"),
-                    BehaviourStatuses.InProgress => ("In progress", "warn"),
-                    _ => ("Not trained", "muted"),
-                };
+            var latestSession = sessions.OrderByDescending(s => s.StartedAt).FirstOrDefault();
+            var (bStatus, bTone) = UniteRunStatus.ResolveBehaviour(
+                b.Retired,
+                hasRunning,
+                b.Status,
+                latestSession?.State,
+                latestSession?.Note,
+                newestCandidate is not null);
 
             // The latest Complete version's brain: named by Mark Complete, so it exists even before the crawl lists it.
             var latestBrain = b.LatestVersion is int latest and > 0 ? BehaviourVersioning.BrainName(b.Id, latest) : "";
@@ -182,15 +218,6 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     : $"/global/start?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}",
                 ActionLabel = hasRunning ? "Status" : "Train",
             });
-
-            var runningCloudLogs = new Dictionary<string, string?>(StringComparer.Ordinal);
-            var activeCloudSessions = sessions.Where(x => x.Target == TrainingTargets.Cloud && x.State == SessionStates.Running).ToList();
-            if (activeCloudSessions.Count > 0)
-            {
-                var fetched = await Task.WhenAll(activeCloudSessions.Select(x => cloud.ReadRunFileAsync(x.RunId, "train_log.csv", ct)));
-                for (var i = 0; i < activeCloudSessions.Count; i++)
-                    runningCloudLogs[activeCloudSessions[i].RunId] = fetched[i];
-            }
 
             foreach (var s in sessions.OrderByDescending(x => x.StartedAt))
             {

@@ -11,6 +11,20 @@ public static class TrainingQueueText
 {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
+    public static bool IsModel(FactoryQueueDto q) =>
+        string.Equals(q.Kind, "model", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(q.Kind, "audience", StringComparison.OrdinalIgnoreCase)
+        || (q.Id?.StartsWith("request:", StringComparison.OrdinalIgnoreCase) == true);
+
+    public static string TypeLabel(FactoryQueueDto q) => IsModel(q) ? "Model" : "Behavior";
+
+    public static StatusTone TypeTone(FactoryQueueDto q) => IsModel(q) ? StatusTone.Info : StatusTone.Muted;
+
+    public static string? RequestId(FactoryQueueDto q) =>
+        q.Id is { Length: > 8 } id && id.StartsWith("request:", StringComparison.OrdinalIgnoreCase)
+            ? id["request:".Length..]
+            : null;
+
     public static string Model(FactoryQueueDto q) => string.IsNullOrWhiteSpace(q.Creature) ? "—" : UniteStepper.ModelName(q.Creature);
 
     /// <summary>The behaviour's own name: "Kim: stand" is "stand" in Kim's row.</summary>
@@ -23,10 +37,13 @@ public static class TrainingQueueText
             foreach (var prefix in new[] { model + ": ", model + " · ", q.Creature + ": " })
             {
                 if (title.Length > prefix.Length && title.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    return char.ToUpperInvariant(title[prefix.Length]) + title[(prefix.Length + 1)..];
+                {
+                    var rest = title[prefix.Length..].Replace('_', ' ');
+                    return char.ToUpperInvariant(rest[0]) + rest[1..];
+                }
             }
         }
-        return title;
+        return title.Replace('_', ' ');
     }
 
     /// <summary>"Kick (Kim)" for sentences.</summary>
@@ -56,7 +73,9 @@ public static class TrainingQueueText
 
     public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext) => q switch
     {
+        { Status: "building" } => "Building",
         { Status: "training" } => "Training now",
+        _ when IsModel(q) => isNext ? "Next to create" : "Needs model",
         { WaitingFor: { } parent } => byId.TryGetValue(parent, out var p) ? $"Waits for {Behaviour(p)}" : "Waits for another item",
         _ when isNext => "Next",
         _ => "Waiting",
@@ -64,7 +83,8 @@ public static class TrainingQueueText
 
     public static StatusTone Tone(FactoryQueueDto q, bool isNext) => q switch
     {
-        { Status: "training" } => StatusTone.Info,
+        { Status: "building" or "training" } => StatusTone.Info,
+        _ when IsModel(q) => isNext ? StatusTone.Good : StatusTone.Warn,
         { WaitingFor: not null } => StatusTone.Muted,
         _ when isNext => StatusTone.Good,
         _ => StatusTone.Muted,
@@ -74,6 +94,10 @@ public static class TrainingQueueText
     public static string Starts(FactoryQueueDto q, IReadOnlyList<FactoryLaneDto> lanes, IReadOnlyDictionary<string, FactoryQueueDto> byId,
         DateTimeOffset now)
     {
+        if (q.Status == "building")
+            return "building now";
+        if (IsModel(q))
+            return "create model";
         if (q.Status == "training")
         {
             var lane = lanes.FirstOrDefault(l => l.Creature == q.Creature && l.Skill == q.Skill && l.BusyUntil is not null);
@@ -93,7 +117,7 @@ public static class TrainingQueueText
             return null; // the paused banner says it
         if (status.Factory.Mode == "over_budget")
             return "Nothing new starts: the spending cap is reached.";
-        if (rows.FirstOrDefault(q => q.CanMove && q.Status is null or "" or "queued" && q.WaitingFor is null) is not { } next)
+        if (rows.FirstOrDefault(q => q.CanMove && !IsModel(q) && q.Status is null or "" or "queued" && q.WaitingFor is null) is not { } next)
             return "Nothing is waiting to start.";
         if (next.StartsAt is not { } at)
         {

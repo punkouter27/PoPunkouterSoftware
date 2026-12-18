@@ -20,6 +20,9 @@ class InputChecks(unittest.TestCase):
 
     def test_preset_args_are_built_from_known_kinds_only(self) -> None:
         self.assertEqual(server.preset_args({"kind": "spider", "legs": 6}), ["spider", "--legs", "6"])
+        self.assertEqual(server.preset_args({"kind": "chair", "armrests": True}), ["chair", "--armrests"])
+        self.assertEqual(server.preset_args({"kind": "chair", "armrests": True, "passive": True}),
+                         ["chair", "--armrests", "--passive"])
         self.assertEqual(server.preset_args({"kind": "cabinet", "doors": 1, "passive": True}),
                          ["cabinet", "--doors", "1", "--passive"])
         with self.assertRaises(ValueError):
