@@ -747,6 +747,7 @@ def judge_finished_colab(
 
 def auto_publish_promoted(state: State, behaviours: dict) -> None:
     """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the site's /complete endpoint."""
+    by_id = {str(v.get("id") or ""): v for v in behaviours.values() if isinstance(v, dict)}
     for rec in (state.data.get("runs") or {}).values():
         res = rec.get("result") or {}
         if res.get("verdict") != "promote" or res.get("auto_published"):
@@ -754,8 +755,12 @@ def auto_publish_promoted(state: State, behaviours: dict) -> None:
         beh_id = str(res.get("behaviour") or "")
         if not beh_id:
             continue
-        beh = behaviours.get(beh_id) or {}
-        if str(beh.get("status") or "").lower() == "complete" or beh.get("publishedBrain"):
+        beh = by_id.get(beh_id) or behaviours.get(beh_id) or {}
+        if (
+            str(beh.get("status") or "").lower() == "complete"
+            or beh.get("publishedBrain")
+            or beh.get("latestVersion")
+        ):
             res["auto_published"] = True
             continue
         rel_dir = res.get("brain_dir")
@@ -1976,8 +1981,15 @@ def _cycle(charter: dict) -> int:
                   "cloud": cloud is not None and not error and any(d in devices_on for d in ("gpu", "cpu"))},
         launching=bool(charter.get("launching")) and not paused and not over,
     )  # fmt: skip
-    results = sorted((r["result"] for r in state.data["runs"].values() if r.get("result")),
-                     key=lambda r: r.get("finished_at") or r["run_id"], reverse=True)[:MAX_RESULTS]  # fmt: skip
+    results = sorted(
+        (
+            r["result"]
+            for r in state.data["runs"].values()
+            if r.get("result") and (r["result"].get("finished_at") or r["result"].get("run_id"))
+        ),
+        key=lambda r: r.get("finished_at") or r.get("run_id") or "",
+        reverse=True,
+    )[:MAX_RESULTS]
     status = {
         "version": 1,
         "generated_at": iso(now_utc()),
