@@ -190,6 +190,21 @@ public sealed class UniteHomeTreeTests
             .Select(i => i.BehaviourId).Should().Equal("grandma_hold_centre");
         UniteModelPack.UnpublishedReadyBehaviours([passingUnpublished, completeBeh], "unitree_r1_a5")
             .Should().BeEmpty();
+
+        // Clear plain-language check/training lines on Home behavior rows.
+        var spiderRetry = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "audience_spider8_stand",
+            BehaviourId = "audience_spider8_stand",
+            ModelId = "audience_spider8",
+            Skill = "stand",
+            Status = "In progress",
+            Corners = new Dictionary<string, bool> { ["nominal"] = true, ["friction_lo"] = false, ["push"] = true, ["slope"] = true, ["rough"] = true },
+        };
+        UniteHomeTree.FailedChecksSummary(spiderRetry).Should().StartWith("failed: ");
+        UniteHomeTree.StatusDetailLine(spiderRetry, queuePosition: 1).Should().Be("Last run finished · retrying (4/5)");
+        UniteHomeTree.StatusDetailLine(passingUnpublished).Should().Be("Trained 100% · 5/5 checks passed");
     }
 
     private static void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()

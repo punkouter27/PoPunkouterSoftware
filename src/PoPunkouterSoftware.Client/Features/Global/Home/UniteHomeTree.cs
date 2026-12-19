@@ -132,9 +132,9 @@ public static partial class UniteHomeTree
     /// Software Factory link for a queued or actively training behavior so clicking its status chip jumps straight to
     /// <c>/global/factory</c> and highlights that exact training row.
     /// </summary>
-    public static string? FactoryLink(UniteInventoryItemDto item, int? queuePosition = null)
+    public static string? FactoryLink(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null)
     {
-        if (queuePosition is null && !UniteStages.IsTraining(item))
+        if (queuePosition is null && !UniteStages.IsTraining(item) && LiveTrainingFor(item, factory) is null)
             return null;
         var parts = new List<string>(3);
         if (!string.IsNullOrWhiteSpace(item.BehaviourId))
@@ -158,6 +158,60 @@ public static partial class UniteHomeTree
         item.Corners.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{item.Corners.Count(kv => kv.Value)}/{item.Corners.Count}")
             : null;
+
+    /// <summary>Short summary of failed checks next to corner dots (e.g. "failed: Slippery" or "3 failed").</summary>
+    public static string? FailedChecksSummary(UniteInventoryItemDto item)
+    {
+        if (item.Corners.Count == 0)
+            return null;
+        var failed = item.Corners
+            .Where(kv => !kv.Value)
+            .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+            .Select(kv => GlobalBrainStore.CornerLabel(kv.Key, item.ModelId))
+            .ToList();
+        return failed.Count switch
+        {
+            0 => null,
+            1 or 2 => $"failed: {string.Join(", ", failed)}",
+            _ => $"{failed.Count} failed",
+        };
+    }
+
+    /// <summary>
+    /// Plain-language line under the status chip clarifying whether the previous run finished training 100%,
+    /// whether a retry is running or queued, and what step the live run is on.
+    /// </summary>
+    public static string? StatusDetailLine(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null)
+    {
+        if (item.Category != UniteInventoryCategories.Behaviour)
+            return null;
+
+        var score = CornerScoreText(item);
+        if (IsCompleteBehaviour(item) || IsReadyToComplete(item))
+            return score is not null ? $"Trained 100% · {score} checks passed" : "Trained 100% · complete";
+
+        var live = LiveTrainingFor(item, factory);
+        if (live is not null)
+        {
+            var step = live is { Iter: > 0 and var iter, Iters: > 0 and var total }
+                ? string.Create(CultureInfo.InvariantCulture, $"step {iter:N0}/{total:N0}")
+                : "starting up";
+            return score is not null ? $"{step} · retrying ({score})" : step;
+        }
+
+        if (UniteStages.IsTraining(item))
+            return score is not null ? $"Retrying ({score})" : "Training now";
+
+        if (queuePosition is > 0)
+            return score is not null ? $"Last run finished · retrying ({score})" : "Waiting to start";
+
+        if (score is not null)
+            return $"Last run finished · needs retry ({score})";
+
+        return string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
+            ? "Not trained yet"
+            : null;
+    }
 
     /// <summary>Matches an active factory training run to a UNITE Home behavior row by id or (model, skill).</summary>
     public static FactoryTrainingDto? LiveTrainingFor(UniteInventoryItemDto item, FactoryStatusDto? factory)
@@ -240,8 +294,10 @@ public static partial class UniteHomeTree
     /// Where/how a behavior is being trained (e.g. <c>Google Colab</c>, <c>Google Cloud</c>, <c>Laptop</c>),
     /// shown beneath the status badge on UNITE Home when available.
     /// </summary>
-    public static string StatusTargetText(UniteInventoryItemDto item)
+    public static string StatusTargetText(UniteInventoryItemDto item, FactoryStatusDto? factory = null)
     {
+        if (LiveTrainingFor(item, factory) is { Device: { Length: > 0 } liveDevice })
+            return TrainingTargets.DeviceLabel(liveDevice);
         if (!string.IsNullOrWhiteSpace(item.Where))
             return TrainingTargets.DeviceLabel(item.Where);
         if (!string.IsNullOrWhiteSpace(item.TrainingTarget))

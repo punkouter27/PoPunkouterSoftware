@@ -249,7 +249,7 @@
                                                                                   aria-hidden="true"></span>
                                                                         }
                                                                     }
-                                                                    <span class="unite-cdot-count">@passed/@item.Corners.Count</span>
+                                                                    <span class="unite-cdot-count">@passed/@item.Corners.Count@if (UniteHomeTree.FailedChecksSummary(item) is { } failedSummary) { <text> · @failedSummary</text> }</span>
                                                                 </div>
                                                             }
                                                             else
@@ -266,13 +266,15 @@
                                                         </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>
-                                                <RadzenDataGridColumn Property="Status" Title="Status" Width="11.5rem">
+                                                <RadzenDataGridColumn Property="Status" Title="Status" Width="15.5rem">
                                                     <Template Context="item">
                                                         @{
                                                             var queuePos = UniteHomeTree.QueuePosition(item, _factory);
                                                             var statusText = UniteHomeTree.StatusBadgeText(item, queuePos, _factory);
                                                             var statusTone = ParseTone(UniteHomeTree.StatusBadgeTone(item, queuePos, _factory));
-                                                            var factoryHref = UniteHomeTree.FactoryLink(item, queuePos);
+                                                            var factoryHref = UniteHomeTree.FactoryLink(item, queuePos, _factory);
+                                                            var targetLabel = UniteHomeTree.StatusTargetText(item, _factory);
+                                                            var detailLabel = UniteHomeTree.StatusDetailLine(item, queuePos, _factory);
                                                         }
                                                         <div class="unite-status-cell">
                                                             @if (factoryHref is not null)
@@ -287,9 +289,13 @@
                                                             {
                                                                 <SeverityBadge Tone="@statusTone" Text="@statusText" />
                                                             }
-                                                            @if (UniteHomeTree.StatusTargetText(item) is { Length: > 0 } targetLabel)
+                                                            @if (targetLabel.Length > 0)
                                                             {
                                                                 <span class="unite-status-target">@targetLabel</span>
+                                                            }
+                                                            @if (detailLabel is { Length: > 0 })
+                                                            {
+                                                                <span class="unite-status-target">@detailLabel</span>
                                                             }
                                                         </div>
                                                     </Template>
