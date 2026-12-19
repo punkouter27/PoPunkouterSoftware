@@ -79,6 +79,9 @@ public sealed class FactoryInfoDto
     /// <summary>Paused on the website: the factory starts nothing new (runs already training finish).</summary>
     public bool Paused { get; set; }
 
+    /// <summary>When true, the factory may automatically create new models and add planned trainings to the queue.</summary>
+    public bool AutoCreate { get; set; } = true;
+
     /// <summary>A factory check is running right now.</summary>
     public bool CycleRunning { get; set; }
 
@@ -110,10 +113,11 @@ public sealed class FactoryLaneDto
     public bool Manual { get; set; }
 }
 
-/// <summary>Body of <c>POST /api/global/factory/pause</c>.</summary>
+/// <summary>Body of <c>POST /api/global/factory/pause</c> (updates Process queue and/or Auto create switches).</summary>
 public sealed class FactoryPauseRequest
 {
-    public bool Paused { get; set; }
+    public bool? Paused { get; set; }
+    public bool? AutoCreate { get; set; }
 }
 
 /// <summary>Body of <c>POST /api/global/factory/requests/{id}/answer</c>.</summary>

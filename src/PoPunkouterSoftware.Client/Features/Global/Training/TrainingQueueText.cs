@@ -96,7 +96,7 @@ public static class TrainingQueueText
 
     /// <summary>The Starts column: when and where, or why there is no time.</summary>
     public static string Starts(FactoryQueueDto q, IReadOnlyList<FactoryLaneDto> lanes, IReadOnlyDictionary<string, FactoryQueueDto> byId,
-        DateTimeOffset now)
+        DateTimeOffset now, bool paused = false, DateTimeOffset? nextCycleAt = null)
     {
         if (q.Status == "building")
             return "building now";
@@ -113,8 +113,12 @@ public static class TrainingQueueText
         }
         if (q.WaitingFor is { } parent)
             return byId.TryGetValue(parent, out var p) ? $"after {Behaviour(p)} passes" : "after the item it needs passes";
-        return q.StartsAt is { } at
-            ? $"about {Clock(at, now)} · {LaneLabel(q.Lane)}"
+        if (q.StartsAt is { } at)
+            return $"about {Clock(at, now)} · {LaneLabel(q.Lane)}";
+        if (paused)
+            return "paused (Process queue off)";
+        return nextCycleAt is { } check && check > now && lanes.Any(l => l.On)
+            ? "waiting for next check"
             : "no time yet";
     }
 
@@ -129,8 +133,11 @@ public static class TrainingQueueText
             return "Nothing is waiting to start.";
         if (next.StartsAt is not { } at)
         {
-            var why = status.Factory.WhyNot is { Length: > 0 } w ? w : "no machine can take it right now";
-            return $"{Name(next)} has no start time: {why}.";
+            if (status.Factory.WhyNot is { Length: > 0 } w)
+                return $"{Name(next)} has no start time: {w}.";
+            if (status.Factory.NextCycleAt is { } nextCheck && nextCheck > now && status.Factory.Lanes.Any(l => l.On))
+                return $"{Name(next)} is queued — waiting for the next check at {Clock(nextCheck, now)}.";
+            return $"{Name(next)} has no start time: no machine can take it right now.";
         }
 
         var line = $"Next to start: {Name(next)}, about {Clock(at, now)} on {LaneLabel(next.Lane)}.";

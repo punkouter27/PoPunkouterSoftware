@@ -50,7 +50,7 @@
                 var b = status.Budget;
                 <section class="factory-head" aria-label="Factory state">
                     <SeverityBadge Tone="@ModeTone(f.Mode)" Text="@ModeLabel(f.Mode)" />
-                    @if (InProgressRows.Count == 0 && f.Note is { Length: > 0 } note)
+                    @if (!f.Paused && InProgressRows.Count == 0 && f.Note is { Length: > 0 } note)
                     {
                         <span class="factory-note">@note</span>
                     }
@@ -59,18 +59,38 @@
                     {
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
-                    <span class="factory-actions">
-                        <RadzenButton Text="@(f.CycleRunning ? "Checking..." : "Check")" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
-                                      Size="ButtonSize.Small" Click="CheckNowAsync" Disabled="@(_acting || f.CycleRunning)"
-                                      aria-label="Run a factory check now instead of waiting for the schedule" />
-                        <RadzenButton Text="@(f.Paused ? "Resume" : "Pause")" ButtonStyle="@(f.Paused ? ButtonStyle.Primary : ButtonStyle.Base)" Variant="@(f.Paused ? Variant.Filled : Variant.Outlined)"
-                                      Size="ButtonSize.Small" Click="@(() => SetPausedAsync(!f.Paused))" Disabled="@_acting"
-                                      aria-label="@(f.Paused ? "Resume: let the factory start new work" : "Pause: start no new work (runs already going finish)")" />
-                    </span>
+                    <div class="factory-actions" role="group" aria-label="Software Factory controls">
+                        <div class="factory-switch" title="Automatically create new models and add new planned trainings to the queue">
+                            <span class="factory-switch__label">Auto create Model/Trainings</span>
+                            <RadzenRadioButtonList TValue="bool" Name="factory-auto-create" Value="@f.AutoCreate" Disabled="@_acting"
+                                                   Orientation="Orientation.Horizontal" Change="@(v => SetAutoCreateAsync(v))">
+                                <Items>
+                                    <RadzenRadioButtonListItem Text="On" Value="true" />
+                                    <RadzenRadioButtonListItem Text="Off" Value="false" />
+                                </Items>
+                            </RadzenRadioButtonList>
+                        </div>
+                        <div class="factory-switch" title="Turn on to run the priority queue; turn off to stop all active training immediately">
+                            <span class="factory-switch__label">Process queue</span>
+                            <RadzenRadioButtonList TValue="bool" Name="factory-process-queue" Value="@(!f.Paused)" Disabled="@_acting"
+                                                   Orientation="Orientation.Horizontal" Change="@(v => SetProcessQueueAsync(v))">
+                                <Items>
+                                    <RadzenRadioButtonListItem Text="On" Value="true" />
+                                    <RadzenRadioButtonListItem Text="Off" Value="false" />
+                                </Items>
+                            </RadzenRadioButtonList>
+                        </div>
+                    </div>
                 </section>
-                @if (f.Paused)
+                @if (f.Paused || !f.AutoCreate)
                 {
-                    <p class="app-note factory-banner" role="status">Paused: checks keep running, but nothing new starts until you press Resume.</p>
+                    <p class="app-note factory-banner" role="status">
+                        @(f.Paused && !f.AutoCreate
+                            ? "Auto create and Process queue are off: all training is stopped and nothing new will be created or run."
+                            : f.Paused
+                                ? "Process queue is off: all training is stopped until you turn Process queue back on."
+                                : "Auto create is off: the factory will process your queue without automatically creating new models or trainings.")
+                    </p>
                 }
             }
 
@@ -126,7 +146,7 @@
                     <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById"
                                        CompletionById="@completionById" BestScoreById="@bestScoreById"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
-                                       Lanes="@(_data?.Factory.Lanes ?? [])" Busy="@(_saving || _acting)"
+                                       Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync" OnStop="StopRunAsync" />
                 }
                 @if (stalled.Count > 0)

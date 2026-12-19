@@ -56,9 +56,15 @@
                         <div class="training-queue__live">
                             @if (live.Percent is { } pct)
                             {
+                                var warmingUp = live.IsRunning && pct < 1;
                                 <div class="training-queue__bar">
-                                    <RadzenProgressBar Value="@pct" ShowValue="false" Style="height:6px" AriaLabel="@($"{live.Title} {pct:0.#}% done")" />
-                                    <span class="global-mono">@($"{pct:0}%")</span>
+                                    @if (live.IsRunning)
+                                    {
+                                        <span class="training-queue__pulse" title="Actively running" aria-hidden="true"></span>
+                                    }
+                                    <RadzenProgressBar Value="@pct" Mode="@(warmingUp ? ProgressBarMode.Indeterminate : ProgressBarMode.Determinate)"
+                                                       ShowValue="false" Style="height:6px" AriaLabel="@($"{live.Title} {pct:0.#}% done")" />
+                                    <span class="global-mono">@(warmingUp ? "starting" : $"{pct:0}%")</span>
                                 </div>
                             }
                             @if (live.Facts.Count > 0)
@@ -68,7 +74,7 @@
                         </div>
                     }
                     <span class="is-phone-only training-queue__phone">
-                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt)
                     </span>
                 </div>
             </Template>
@@ -77,7 +83,7 @@
             <Template Context="q">
                 <div class="training-queue__status-cell">
                     <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q))" />
-                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow)</span>
+                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt)</span>
                 </div>
             </Template>
         </RadzenDataGridColumn>
@@ -150,6 +156,8 @@
     [Parameter] public string? HighlightSkill { get; set; }
 
     [Parameter] public IReadOnlyList<FactoryLaneDto> Lanes { get; set; } = [];
+    [Parameter] public bool Paused { get; set; }
+    [Parameter] public DateTimeOffset? NextCycleAt { get; set; }
     [Parameter] public bool Busy { get; set; }
 
     /// <summary>The movable rows in their new priority order (top first).</summary>

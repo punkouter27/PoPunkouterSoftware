@@ -18,7 +18,7 @@ public static class FactoryControls
 
     private static string Dir(string repoRoot) => Path.Combine(repoRoot, "scripts", "global", ".local", "unite_factory");
 
-    public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers, IReadOnlyList<string>? Devices = null);
+    public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers, IReadOnlyList<string>? Devices = null, bool AutoCreate = true);
 
     public static Snapshot Read(string repoRoot)
     {
@@ -33,6 +33,7 @@ public static class FactoryControls
             }
         }
         var paused = node["paused"] is JsonValue p && p.TryGetValue<bool>(out var b) && b;
+        var autoCreate = node["auto_create"] is not JsonValue ac || !ac.TryGetValue<bool>(out var acVal) || acVal;
         List<string>? devices = null;
         if (node["devices"] is JsonArray arr)
         {
@@ -43,7 +44,7 @@ public static class FactoryControls
                     devices.Add(s);
             }
         }
-        return new Snapshot(paused, answers, devices);
+        return new Snapshot(paused, answers, devices, autoCreate);
     }
 
     public static void SetDevices(string repoRoot, IReadOnlyList<string> devices, DateTimeOffset now)
@@ -62,6 +63,14 @@ public static class FactoryControls
         var node = Load(repoRoot, FileName);
         node["paused"] = paused;
         node["paused_at"] = Stamp(now);
+        Save(repoRoot, FileName, node);
+    }
+
+    public static void SetAutoCreate(string repoRoot, bool autoCreate, DateTimeOffset now)
+    {
+        var node = Load(repoRoot, FileName);
+        node["auto_create"] = autoCreate;
+        node["auto_create_at"] = Stamp(now);
         Save(repoRoot, FileName, node);
     }
 

@@ -1314,6 +1314,7 @@ def train(args) -> int:
         # The last finished episodes' mean (return, length): logged again in an iteration where no episode ended, so
         # the log never dips to a rollout-sized filler (a 15 s episode once read "stays up 1.3 s" on Step 4).
         last_ep = None
+        last_print_wall = -1e9
         for it in range(start_iter + 1, iters + 1):
             start_stage = getattr(args, "start_stage", "nominal") or "nominal"
             if getattr(args, "curriculum", "staged") == "full" or start_stage == "full_earth":
@@ -1520,7 +1521,8 @@ def train(args) -> int:
             writer.writerow(row)
             fh.flush()
 
-            if it == 1 or it == iters or it % max(1, iters // 10) == 0:
+            if it == 1 or it == iters or it % max(1, iters // 100) == 0 or (wall_s - last_print_wall) >= 15.0:
+                last_print_wall = wall_s
                 print(
                     f"  iter {it:4d}/{iters} [{stage:10s}] steps={total_env_steps} "
                     f"ret={row['mean_return']:.2f} ep={row['mean_ep_len_s']:.2f}s falls/min={row['fall_rate']:.1f} "

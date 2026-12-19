@@ -34,8 +34,27 @@
 
 .factory-actions {
     display: inline-flex;
-    gap: var(--po-space-2);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2) var(--po-space-4);
     margin-left: auto;
+}
+
+.factory-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--po-space-2);
+    padding: 0.2rem var(--po-space-2);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface-1);
+    font-size: var(--po-text-sm);
+    color: var(--po-text);
+}
+
+.factory-switch__label {
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 .factory-active {

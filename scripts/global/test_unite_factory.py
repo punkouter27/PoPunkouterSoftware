@@ -189,8 +189,11 @@ class WorkListAndRecipes(unittest.TestCase):
         self.d = tempfile.TemporaryDirectory()
         self.state = F.State(Path(self.d.name))
         self.charter = F.load_charter()
+        self._orig_controls = F.owner_controls.__defaults__
+        F.owner_controls.__defaults__ = (Path(self.d.name) / "controls.json",)
 
     def tearDown(self):
+        F.owner_controls.__defaults__ = self._orig_controls
         self.d.cleanup()
 
     def test_owner_order_wins_then_score_and_blocked_items_are_not_launched(self):
@@ -726,6 +729,55 @@ class ColabCliBridgeTests(unittest.TestCase):
                 flush_interval_s=0.0,
             )
             self.assertTrue(conn_lost2)
+
+            # Detached Colab runner + heartbeat poller survives transient websocket drops and completes cleanly.
+            self.assertIn("colab_done.json", runner_src)
+            self.assertIn("start_new_session=True", F.COLAB.build_detached_launcher_py())
+            self.assertIn("COLAB_POLL_JSON:", F.COLAB.build_poll_snippet_py(0, 1234))
+            poll_seq = iter([
+                {
+                    "offset": 64,
+                    "eof": True,
+                    "text": "COLAB_GPU: NVIDIA L4, 23034 MiB\n  iter  500/2000 [mild_dr] ret=400.0\n",
+                    "done": False,
+                    "exit_code": None,
+                    "error": None,
+                    "alive": True,
+                },
+                RuntimeError("RuntimeError: Connection was lost."),
+                {
+                    "offset": 128,
+                    "eof": True,
+                    "text": "  iter 2000/2000 [full_earth] ret=3200.0\nCOLAB_EXIT_CODE: 0\n",
+                    "done": True,
+                    "exit_code": 0,
+                    "error": None,
+                    "alive": False,
+                },
+            ])
+
+            def _fake_poll(offset, pid):
+                nxt = next(poll_seq)
+                if isinstance(nxt, BaseException):
+                    raise nxt
+                return nxt
+
+            det_status = {"iter": 0, "iters": 2000, "gpu": "Colab L4", "last_line": "Starting..."}
+            det_meta = {}
+            det_rc, det_stalled = F.COLAB._poll_detached_colab(
+                _fake_poll,
+                remote_pid=1234,
+                meta=det_meta,
+                status=det_status,
+                status_path=live_path,
+                log_line=logs.append,
+                poll_interval_s=0.0,
+                sleep_fn=lambda _s: None,
+            )
+            self.assertEqual((det_rc, det_stalled), (0, False))
+            det_flushed = json.loads(live_path.read_text(encoding="utf-8"))
+            self.assertEqual(det_flushed["iter"], 2000)
+            self.assertEqual(det_flushed["gpu"], "NVIDIA L4, 23034 MiB")
 
             # Stale cycle.lock: fresh live holder blocks; >20-min live holder is killed and lock is reclaimed.
             import os

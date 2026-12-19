@@ -67,9 +67,18 @@ public sealed record TrainingNowRow(
 
     public static TrainingNowRow From(FactoryTrainingDto run)
     {
-        var facts = new List<string>(3);
-        if (string.Equals(run.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase))
-            facts.Add("Google Colab GPU");
+        var facts = new List<string>(4);
+        var backend = run.Device?.ToLowerInvariant() switch
+        {
+            ComputeBackendIds.ColabGpu => "Google Colab GPU",
+            "gpu" or ComputeBackendIds.GcpGpu => "Google Cloud GPU",
+            "cpu" or ComputeBackendIds.GcpCpu => "Google Cloud CPU",
+            ComputeBackendIds.LaptopGpu => "Laptop GPU",
+            ComputeBackendIds.LaptopCpu => "Laptop CPU",
+            _ => null,
+        };
+        if (backend is not null)
+            facts.Add(backend);
         double? percent = null;
         if (run.Iter is { } iter && run.Iters is > 0 and var total)
         {
@@ -81,6 +90,9 @@ public sealed record TrainingNowRow(
             var budget = run.HoursBudget is { } hours ? string.Create(CultureInfo.InvariantCulture, $" of {hours:0.#}h") : "";
             facts.Add(GlobalFormat.Elapsed(TimeSpan.FromSeconds(elapsed)) + budget);
         }
+        // Show live setup phase (e.g. cloning/compiling) before iter 1 starts so 0% never looks stuck.
+        if ((run.Iter is null or 0) && !string.IsNullOrWhiteSpace(run.LastLine) && !run.LastLine.TrimStart().StartsWith("iter ", StringComparison.OrdinalIgnoreCase))
+            facts.Add(run.LastLine.Trim());
         return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior");
     }
 }

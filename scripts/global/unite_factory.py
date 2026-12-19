@@ -576,7 +576,6 @@ def watch_colab_training(
     training: list[dict] = []
     if not runs_root.is_dir():
         return training
-    max_attempts = int(charter.get("max_attempts", 3))
     for status_path in sorted(runs_root.glob("*/colab_status.json")):
         try:
             st = json.loads(status_path.read_text(encoding="utf-8"))
@@ -591,8 +590,12 @@ def watch_colab_training(
         started = parse_iso(st.get("started_at")) or run_started(run_id) or now_utc()
         elapsed_s = max(0, int((now_utc() - started).total_seconds()))
         pid = st.get("pid")
-        # If the local supervisor exited without marking finished (e.g., PC reboot), expire cleanly.
+        # If the local supervisor exited unexpectedly (e.g. PC reboot), stop the remote VM and expire cleanly.
         if not COLAB._pid_alive(pid) and elapsed_s > 60:
+            try:
+                COLAB.stop_run(run_id)
+            except Exception:  # noqa: BLE001
+                pass
             st.update({
                 "status": "finished",
                 "exit_code": 1,
@@ -605,16 +608,16 @@ def watch_colab_training(
                 pass
             rec = state.data["runs"].setdefault(run_id, {})
             if "result" not in rec:
-                tries = attempts_of(state, creature or "", skill or "")
-                verdict = verdict_of(None, None, False, False, tries, max_attempts)
                 rec["device"] = "colab_gpu"
                 rec["result"] = {
                     "run_id": run_id, "behaviour": beh_id, "skill": skill or run_id, "finished_at": iso(now_utc()),
                     "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
-                    "rehearsal": {}, "verdict": verdict, "summary": "Colab supervisor exited unexpectedly",
+                    "rehearsal": {}, "verdict": "infra_fail", "summary": "Colab supervisor exited unexpectedly",
                 }
                 state.event(
-                    "rejected", f"{skill or run_id}: Colab supervisor exited unexpectedly", beh_id, run_id, False
+                    "skipped",
+                    f"{skill or run_id}: Colab supervisor exited unexpectedly (VM stopped; retry unaffected)",
+                    beh_id, run_id, False,
                 )
             continue
         training.append({
@@ -860,11 +863,11 @@ GUARD_SEEDS = REPO / "unite" / "guard_seeds"
 
 def owner_controls(path: Path = CONTROLS) -> dict:
     """The owner's switches from the website (/global/factory):
-    {"paused": bool, "answers": {...}, "devices": [...] | None}."""
+    {"paused": bool, "auto_create": bool, "answers": {...}, "devices": [...] | None}."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {"paused": False, "answers": {}, "devices": None}
+        return {"paused": False, "auto_create": True, "answers": {}, "devices": None}
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
     raw_devices = data.get("devices")
     devices = (
@@ -872,7 +875,12 @@ def owner_controls(path: Path = CONTROLS) -> dict:
         if isinstance(raw_devices, list)
         else None
     )
-    return {"paused": data.get("paused") is True, "answers": answers, "devices": devices}
+    return {
+        "paused": data.get("paused") is True,
+        "auto_create": data.get("auto_create") is not False,
+        "answers": answers,
+        "devices": devices,
+    }
 
 
 def owner_order(path: Path = PRIORITIES) -> list[str]:
@@ -1075,21 +1083,23 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
         add(f"behaviour:{b['id']}", "behaviour", b.get("title") or b["id"], b.get("creature"), b["skill"],
             b.get("importance", 5), b["id"], reason, blocked)  # fmt: skip
     r1 = charter["creature"]
-    for pr in charter.get("proposals", []):
-        if behaviour_key(r1, pr["skill"]) in behaviours:
-            continue
-        blocked = None if pr["skill"] in known_skills else f"skill '{pr['skill']}' needs new code first"
-        add(f"proposal:{pr['skill']}", "proposal", pr["title"], r1, pr["skill"], pr.get("score", 5), None,
-            pr.get("why", ""), blocked)  # fmt: skip
-    for m in (charter.get("audience") or {}).get("members", []):
-        skill = m.get("skill")
-        if skill and behaviour_key(m["id"], skill) in behaviours:
-            continue
-        blocked = (None if skill and skill in known_skills and m.get("preset") != "custom" else
-                   "a still prop: nothing to train" if not skill and m.get("preset") == "chair" else
-                   "needs a custom shape and a new skill first")  # fmt: skip
-        add(f"audience:{m['id']}", "audience", m["title"], m["id"], skill, m.get("score", 3), None,
-            m.get("why", ""), blocked)  # fmt: skip
+    auto_create = owner_controls()["auto_create"]
+    if auto_create:
+        for pr in charter.get("proposals", []):
+            if behaviour_key(r1, pr["skill"]) in behaviours:
+                continue
+            blocked = None if pr["skill"] in known_skills else f"skill '{pr['skill']}' needs new code first"
+            add(f"proposal:{pr['skill']}", "proposal", pr["title"], r1, pr["skill"], pr.get("score", 5), None,
+                pr.get("why", ""), blocked)  # fmt: skip
+        for m in (charter.get("audience") or {}).get("members", []):
+            skill = m.get("skill")
+            if skill and behaviour_key(m["id"], skill) in behaviours:
+                continue
+            blocked = (None if skill and skill in known_skills and m.get("preset") != "custom" else
+                       "a still prop: nothing to train" if not skill and m.get("preset") == "chair" else
+                       "needs a custom shape and a new skill first")  # fmt: skip
+            add(f"audience:{m['id']}", "audience", m["title"], m["id"], skill, m.get("score", 3), None,
+                m.get("why", ""), blocked)  # fmt: skip
 
     for cid, ch in state.data.get("characters", {}).items():
         if ch.get("status") != "imported" or ch.get("train") is False:
@@ -1141,7 +1151,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             it["score"], it["importance"] = s["score"], int(round(s["score"]))
             it["reason"] = it["reason"] if it["status"] == "blocked" else f"{s['why']}; {it['reason']}".rstrip("; ")
     for skill, s in scan["skills"].items():
-        if behaviour_key(r1, skill) in have:
+        if not auto_create or behaviour_key(r1, skill) in have:
             continue
         if s["apps"] >= min_apps and not skill_has_promoted(state, behaviours, r1, skill):
             blocked = None if skill in known_skills else f"skill '{skill}' needs new code first"
@@ -1154,18 +1164,19 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
                 it["importance"] = int(round(it["score"]))
     # Every creature with a body to train: the R1, the imported characters, the audience members that move.
     bodies = {r1} | characters | {m["id"] for m in (charter.get("audience") or {}).get("members", []) if m.get("skill")}
-    for ev in (charter.get("every_creature") or {}).get("skills", []):
-        skill = ev["skill"]
-        blocked = None if skill in known_skills else ev.get("blocked") or f"skill '{skill}' needs new code first"
-        for creature in sorted(bodies):
-            it = have.get(behaviour_key(creature, skill))
-            if it is not None:
-                best = max(it["score"], float(ev["score"]))
-                it["score"], it["importance"] = best, int(round(best))
-            elif not skill_has_promoted(state, behaviours, creature, skill):
-                name = "the R1" if creature == r1 else creature.replace("_", " ")
-                add(f"every:{creature}-{skill}"[:70], "every", f"{name.capitalize()}: {ev.get('title', skill)}",
-                    creature, skill, ev["score"], None, ev.get("why", ""), blocked)  # fmt: skip
+    if auto_create:
+        for ev in (charter.get("every_creature") or {}).get("skills", []):
+            skill = ev["skill"]
+            blocked = None if skill in known_skills else ev.get("blocked") or f"skill '{skill}' needs new code first"
+            for creature in sorted(bodies):
+                it = have.get(behaviour_key(creature, skill))
+                if it is not None:
+                    best = max(it["score"], float(ev["score"]))
+                    it["score"], it["importance"] = best, int(round(best))
+                elif not skill_has_promoted(state, behaviours, creature, skill):
+                    name = "the R1" if creature == r1 else creature.replace("_", " ")
+                    add(f"every:{creature}-{skill}"[:70], "every", f"{name.capitalize()}: {ev.get('title', skill)}",
+                        creature, skill, ev["score"], None, ev.get("why", ""), blocked)  # fmt: skip
 
     every_skills = frozenset(ev["skill"] for ev in (charter.get("every_creature") or {}).get("skills", []))
     order = owner_order()
@@ -1855,11 +1866,12 @@ def _cycle(charter: dict) -> int:
             site = site_behaviours() or site
             state.data["behaviours_cache"] = site
             behaviours = site
-    if site is not None:
+    auto_create = owner_controls()["auto_create"]
+    if site is not None and auto_create:
         refresh_app_scan(state, charter)  # at most every app_scan.every_hours; ranks the work below
     budget = spend(state, charter, training)
     work = work_items(state, charter, behaviours, training)
-    if site is not None and register_work(work, state, charter):  # every planned behaviour is on the website
+    if site is not None and auto_create and register_work(work, state, charter):  # planned behaviours on the site
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
@@ -1887,7 +1899,9 @@ def _cycle(charter: dict) -> int:
             training = gcp_now + watch_colab_training(state, charter, behaviours)
             work = work_items(state, charter, behaviours, training)
     over = budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]
-    paused = owner_controls()["paused"]
+    controls_now = owner_controls()
+    paused = controls_now["paused"]
+    auto_create = controls_now["auto_create"]
     mode = ("off" if not charter.get("enabled", True) else "training" if training else
             "over_budget" if over else "paused" if paused or not charter.get("launching") else "idle")  # fmt: skip
     has_colab_now = any(t.get("device") == "colab_gpu" for t in training)
@@ -1927,6 +1941,7 @@ def _cycle(charter: dict) -> int:
             "note": note,
             "schedule": f"every {cycle_minutes(charter)} min",
             "paused": paused,
+            "auto_create": auto_create,
             "python": _console_python(),
             "last_cycle_at": iso(started_at),
             "next_cycle_at": iso(started_at + dt.timedelta(minutes=cycle_minutes(charter))),
