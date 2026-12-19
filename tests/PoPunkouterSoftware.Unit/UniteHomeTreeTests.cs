@@ -173,6 +173,23 @@ public sealed class UniteHomeTreeTests
         UniteHomeTree.CanWatchIn3D(activeRunOnSpider).Should().BeFalse();
         UniteHomeTree.CanWatchIn3D(legacyBrain).Should().BeFalse();
         UniteHomeTree.CanWatchIn3D(untrainedOnEmpty).Should().BeFalse();
+
+        // Passing unpublished behaviors (5/5 or 10/10) are eligible for Export auto-publish alongside store brains.
+        var passingUnpublished = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "grandma_hold_centre",
+            BehaviourId = "grandma_hold_centre",
+            Name = "Hold centre",
+            ModelId = "grandma",
+            Status = "In progress",
+            PolicySha256 = "sha_grandma_hold",
+            Corners = new Dictionary<string, bool> { ["a"] = true, ["b"] = true, ["c"] = true, ["d"] = true, ["e"] = true },
+        };
+        UniteModelPack.UnpublishedReadyBehaviours([passingUnpublished, completeBeh, inProgressWithCandidate], "grandma")
+            .Select(i => i.BehaviourId).Should().Equal("grandma_hold_centre");
+        UniteModelPack.UnpublishedReadyBehaviours([passingUnpublished, completeBeh], "unitree_r1_a5")
+            .Should().BeEmpty();
     }
 
     private static void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()
@@ -303,13 +320,28 @@ public sealed class UniteHomeTreeTests
                 ["slope"] = false,
             },
         };
-        UniteHomeTree.StatusBadgeText(eightOfTen).Should().Be("Stopped · 80%");
+        UniteHomeTree.StatusBadgeText(eightOfTen).Should().Be("Stopped · 8/10");
         UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "In progress", ProgressPercent = 42.6 })
             .Should().Be("Stopped · 43%");
         UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "In progress" })
-            .Should().Be("Stopped · 0%");
+            .Should().Be("Stopped");
         UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "Training now" })
             .Should().Be("Training now");
+        UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "Training now", ProgressPercent = 42.2 })
+            .Should().Be("Training · 42%");
+        var spiderLive = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            BehaviourId = "audience_spider8_stand",
+            ModelId = "audience_spider8",
+            Skill = "stand",
+            Status = "In progress",
+            Corners = eightOfTen.Corners,
+        };
+        UniteHomeTree.StatusBadgeText(spiderLive, factory: new FactoryStatusDto
+        {
+            Training = [new FactoryTrainingDto { Behaviour = "audience_spider8_stand", Creature = "audience_spider8", Skill = "stand", Iter = 840, Iters = 2000 }],
+        }).Should().Be("Training · 42%", "live training always shows % instead of the old 8/10 check score");
         UniteHomeTree.StatusBadgeText(new UniteInventoryItemDto { Status = "Complete" })
             .Should().Be("Complete");
         UniteHomeTree.StatusBadgeText(failedBehaviour).Should().Be("Failed · Spot reclaimed");
@@ -342,7 +374,7 @@ public sealed class UniteHomeTreeTests
         };
         UniteHomeTree.IsReadyToComplete(readyBehaviour).Should().BeTrue();
         UniteHomeTree.CanStartOrRestart(readyBehaviour).Should().BeFalse();
-        UniteHomeTree.StatusBadgeText(readyBehaviour).Should().Be("Ready · 100%");
+        UniteHomeTree.StatusBadgeText(readyBehaviour).Should().Be("Complete · 2/2");
         UniteHomeTree.StatusBadgeTone(readyBehaviour).Should().Be("good");
 
         eightOfTen.BehaviourId = "audience_spider8_stand";
@@ -381,7 +413,7 @@ public sealed class UniteHomeTreeTests
         };
         var spiderPos = UniteHomeTree.QueuePosition(eightOfTen, factoryStatus);
         spiderPos.Should().Be(1);
-        UniteHomeTree.StatusBadgeText(eightOfTen, spiderPos).Should().Be("Queued #1 · 80%");
+        UniteHomeTree.StatusBadgeText(eightOfTen, spiderPos).Should().Be("Queued #1 · 8/10");
         UniteHomeTree.StatusBadgeTone(eightOfTen, spiderPos).Should().Be("info");
         UniteHomeTree.CanStartOrRestart(eightOfTen, spiderPos).Should().BeFalse("already #1 in queue");
         UniteHomeTree.CanStartOrRestart(failedBehaviour, queuePosition: 2).Should().BeTrue("queued behind #1 can be bumped to #1");

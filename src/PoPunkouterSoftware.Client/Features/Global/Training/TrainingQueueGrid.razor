@@ -74,7 +74,7 @@
                         </div>
                     }
                     <span class="is-phone-only training-queue__phone">
-                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt)
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt)
                     </span>
                 </div>
             </Template>
@@ -82,7 +82,7 @@
         <RadzenDataGridColumn Title="Status" Width="175px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">
                 <div class="training-queue__status-cell">
-                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q))" />
+                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q))" />
                     <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt)</span>
                 </div>
             </Template>
@@ -211,14 +211,18 @@
     private string? BestScoreOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && BestScoreById.TryGetValue(id, out var score) ? score : null;
 
-    /// <summary>Percentage inside the Status chip: live run progress while training, else prior evaluation %.</summary>
+    /// <summary>Live training progress % (only while actively training).</summary>
     private int? StatusPercentOf(FactoryQueueDto q)
     {
         var live = LiveOf(q);
         if (q.Status == "training" || live is not null)
             return live?.Percent is { } runPct ? (int)Math.Round(runPct) : null;
-        return CompletionOf(q);
+        return null;
     }
+
+    /// <summary>Best prior evaluation score (X/Y, shown on queued/waiting rows instead of %).</summary>
+    private string? StatusScoreOf(FactoryQueueDto q) =>
+        q.Status == "training" || LiveOf(q) is not null ? null : BestScoreOf(q);
 
     /// <summary>The row that starts next: the first one waiting with nothing in its way.</summary>
     private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q => q.Status is null or "" or "queued" && q.WaitingFor is null);

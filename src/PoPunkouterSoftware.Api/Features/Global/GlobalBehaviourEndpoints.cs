@@ -351,6 +351,13 @@ internal static partial class GlobalBehaviourEndpoints
             }
             else
             {
+                // Candidate rows are keyed by PolicySha256: never let an older or failing run overwrite a passing/newer one.
+                var sameSha = result.FirstOrDefault(c => c.PolicySha256 == candidate.PolicySha256);
+                if (sameSha is not null && ((sameSha.MeetsContract && !candidate.MeetsContract)
+                    || (sameSha.MeetsContract == candidate.MeetsContract && sameSha.ProducedAt >= candidate.ProducedAt)))
+                {
+                    continue;
+                }
                 result.Add(candidate);
             }
 

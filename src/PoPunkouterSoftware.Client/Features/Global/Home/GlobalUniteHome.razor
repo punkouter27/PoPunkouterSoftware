@@ -270,8 +270,8 @@
                                                     <Template Context="item">
                                                         @{
                                                             var queuePos = UniteHomeTree.QueuePosition(item, _factory);
-                                                            var statusText = UniteHomeTree.StatusBadgeText(item, queuePos);
-                                                            var statusTone = ParseTone(UniteHomeTree.StatusBadgeTone(item, queuePos));
+                                                            var statusText = UniteHomeTree.StatusBadgeText(item, queuePos, _factory);
+                                                            var statusTone = ParseTone(UniteHomeTree.StatusBadgeTone(item, queuePos, _factory));
                                                             var factoryHref = UniteHomeTree.FactoryLink(item, queuePos);
                                                         }
                                                         <div class="unite-status-cell">
@@ -304,16 +304,7 @@
                                                                               Click="@(() => OpenWatchModalAsync(item))"
                                                                               aria-label="@($"View 3D: {item.Name}")" />
                                                             }
-                                                            @if (UniteHomeTree.IsReadyToComplete(item) && CanComplete)
-                                                            {
-                                                                var busy = IsBehaviourActionBusy(item);
-                                                                <RadzenButton Text="@(busy ? "Completing…" : "Mark complete")" Icon="check_circle"
-                                                                              ButtonStyle="ButtonStyle.Success" Size="ButtonSize.ExtraSmall"
-                                                                              Disabled="@(_busyBehaviourId is not null)"
-                                                                              Click="@(() => CompleteBehaviourRowAsync(item))"
-                                                                              aria-label="@($"Mark complete: {item.Name}")" />
-                                                            }
-                                                            else if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
+                                                            @if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
                                                             {
                                                                 var label = UniteHomeTree.StartButtonLabel(item);
                                                                 var busy = IsBehaviourActionBusy(item);
@@ -374,23 +365,30 @@
             @if (_exportModel is { } exp)
             {
                 var packBrains = PackBrains(exp.Id);
+                var readyUnpublished = UnpublishedReadyBehaviours(exp.Id);
+                var totalPackCount = packBrains.Count + readyUnpublished.Count;
                 var targetRepos = ExportTargetRepos;
                 <div class="app-page global-page app-modal__body unite-export-modal">
                     <p>
-                        Export <strong>@exp.Name</strong> and its complete behavior brains directly to the selected
-                        UNITE app GitHub repo(s): adopts the model, copies hash-checked brains (and UE5 presets for Unreal repos), commits, and pushes.
+                        Export <strong>@exp.Name</strong> and all passing behavior brains directly to the selected
+                        UNITE app GitHub repo(s): auto-publishes any passing unpublished brains, adopts the model,
+                        copies hash-checked brains (and UE5 presets for Unreal repos), commits, and pushes.
                     </p>
-                    @if (packBrains.Count == 0)
+                    @if (totalPackCount == 0)
                     {
-                        <p class="global-note">@exp.Name has no published brain in the store yet.</p>
+                        <p class="global-note">@exp.Name has no complete or passing behavior yet.</p>
                     }
                     else
                     {
-                        <p class="global-note">Included in export (@Plural(packBrains.Count, "brain")):</p>
+                        <p class="global-note">Included in export (@Plural(totalPackCount, "behavior brain")):</p>
                         <ul class="unite-pack__brains">
                             @foreach (var b in packBrains)
                             {
                                 <li><code>@b</code></li>
+                            }
+                            @foreach (var beh in readyUnpublished)
+                            {
+                                <li><code>@beh.BehaviourId</code> · @UniteHomeTree.CornerScoreText(beh) <span class="global-note">(auto-publishes on export)</span></li>
                             }
                         </ul>
                     }
@@ -398,7 +396,7 @@
                     {
                         <p class="global-note">Exporting to GitHub repos runs on your PC: open <code>localhost:8000</code> there.</p>
                     }
-                    else if (packBrains.Count > 0)
+                    else if (totalPackCount > 0)
                     {
                         <div class="unite-pack__controls" role="group" aria-label="Target UNITE app repositories">
                             <RadzenDropDown TValue="IEnumerable<string>" Name="@($"pack-repos-{exp.Id}")"

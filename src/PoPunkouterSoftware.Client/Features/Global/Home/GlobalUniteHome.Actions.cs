@@ -159,6 +159,10 @@ public partial class GlobalUniteHome
     /// <summary>The complete brains a model export copies to target Unreal repos.</summary>
     private List<string> PackBrains(string modelId) => UniteModelPack.Brains(_data?.Items ?? [], modelId);
 
+    /// <summary>Passing behaviours (5/5 or 10/10) not yet published; auto-published when exporting.</summary>
+    private List<UniteInventoryItemDto> UnpublishedReadyBehaviours(string modelId) =>
+        UniteModelPack.UnpublishedReadyBehaviours(_data?.Items ?? [], modelId);
+
     private void OnPackReposChanged(object? value)
     {
         var allowed = ExportTargetRepos.ToHashSet(StringComparer.Ordinal);
@@ -168,14 +172,16 @@ public partial class GlobalUniteHome
     }
 
     /// <summary>
-    /// Exports the model and all of its complete brains (hash checked) + UE5 presets to the selected Unreal GitHub repo(s).
+    /// Auto-publishes any passing unpublished behaviours, then exports the model and all of its complete brains
+    /// (hash checked) + UE5 presets to the selected Unreal GitHub repo(s).
     /// </summary>
     private async Task CopyPackAsync(string modelId)
     {
         var brains = PackBrains(modelId);
+        var readyToPublish = UnpublishedReadyBehaviours(modelId);
         var allowed = ExportTargetRepos.ToHashSet(StringComparer.Ordinal);
         var repos = _packSelectedRepos.Where(r => allowed.Contains(r)).ToList();
-        if (brains.Count == 0 || repos.Count == 0)
+        if ((brains.Count == 0 && readyToPublish.Count == 0) || repos.Count == 0)
             return;
         var name = UniteStepper.ModelName(modelId);
         _packBusy = true;
@@ -185,6 +191,39 @@ public partial class GlobalUniteHome
         var done = 0;
         try
         {
+            if (readyToPublish.Count > 0)
+            {
+                var publishedNames = new HashSet<string>(brains, StringComparer.Ordinal);
+                var publishDone = 0;
+                foreach (var beh in readyToPublish)
+                {
+                    publishDone++;
+                    _packProgress = $"Publishing {publishDone} of {readyToPublish.Count}: {beh.Name} before export…";
+                    StateHasChanged();
+                    var pub = await Api.CompleteBehaviourAsync(beh.BehaviourId!, beh.PolicySha256!);
+                    log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== Publish {beh.Name}: {(pub.Ok ? "OK" : "FAILED")} ===");
+                    log.AppendLine(pub.Output);
+                    log.AppendLine();
+                    if (!pub.Ok)
+                    {
+                        _packResult = (modelId, false, $"Could not auto-publish {beh.Name} before export. See Details.", log.ToString().Trim());
+                        return;
+                    }
+                    if (!string.IsNullOrWhiteSpace(pub.BrainName))
+                        publishedNames.Add(pub.BrainName);
+                }
+                Api.InvalidateGlobal();
+                await LoadAsync();
+                foreach (var b in PackBrains(modelId))
+                    publishedNames.Add(b);
+                brains = [.. publishedNames.Order(StringComparer.Ordinal)];
+                if (brains.Count == 0)
+                {
+                    _packResult = (modelId, false, $"Published {Plural(readyToPublish.Count, "behavior")} for {name}, but no brain name was returned for export.", log.ToString().Trim());
+                    return;
+                }
+            }
+
             foreach (var repo in repos)
             {
                 _packProgress = $"Exporting {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";

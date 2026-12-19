@@ -745,6 +745,46 @@ def judge_finished_colab(
         state.data["pending_adopt"] = True
 
 
+def auto_publish_promoted(state: State, behaviours: dict) -> None:
+    """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the site's /complete endpoint."""
+    for rec in (state.data.get("runs") or {}).values():
+        res = rec.get("result") or {}
+        if res.get("verdict") != "promote" or res.get("auto_published"):
+            continue
+        beh_id = str(res.get("behaviour") or "")
+        if not beh_id:
+            continue
+        beh = behaviours.get(beh_id) or {}
+        if str(beh.get("status") or "").lower() == "complete" or beh.get("publishedBrain"):
+            res["auto_published"] = True
+            continue
+        rel_dir = res.get("brain_dir")
+        sha = str(beh.get("policySha256") or "")
+        if rel_dir:
+            pol_path = REPO / rel_dir / "policy.json"
+            if pol_path.is_file():
+                try:
+                    pol = json.loads(pol_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pol = {}
+                if not pol.get("ready"):
+                    continue
+                sha = str(pol.get("policy_sha256") or sha)
+        if not sha:
+            continue
+        ans = site_runs.post(f"/api/global/behaviours/{beh_id}/complete", {"policySha256": sha}, timeout=300.0)
+        if isinstance(ans, dict) and ans.get("ok"):
+            res["auto_published"] = True
+            brain_name = ans.get("brainName") or beh_id
+            state.event(
+                "published",
+                f"{res.get('skill') or beh_id}: auto-published {brain_name}",
+                beh_id,
+                res.get("run_id"),
+                True,
+            )
+
+
 def spend(state: State, charter: dict, training: list, now: dt.datetime | None = None) -> dict:
     b = charter["budget"]
     now_local = (now or now_utc()).astimezone()
@@ -1865,6 +1905,10 @@ def _cycle(charter: dict) -> int:
     if site is not None and state.data.get("pending_adopt"):
         if site_runs.post("/api/global/training/adopt", {}, timeout=300.0) is not None:
             state.data["pending_adopt"] = False
+            site = site_behaviours() or site
+            state.data["behaviours_cache"] = site
+            behaviours = site
+            auto_publish_promoted(state, behaviours)
             site = site_behaviours() or site
             state.data["behaviours_cache"] = site
             behaviours = site

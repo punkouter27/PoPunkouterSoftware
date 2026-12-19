@@ -610,20 +610,6 @@ public partial class GlobalFactory
         }
     }
 
-    private static string QueueLabel(FactoryQueueDto q) => q.Status switch
-    {
-        "blocked" => "Blocked",
-        "gave_up" => "Gave up",
-        _ => "Waiting",
-    };
-
-    private static StatusTone QueueTone(FactoryQueueDto q) => q.Status switch
-    {
-        "blocked" => StatusTone.Warn,
-        "gave_up" => StatusTone.Bad,
-        _ => StatusTone.Muted,
-    };
-
     private bool _acting;
 
     private Task SetAutoCreateAsync(bool enabled) => ActAsync(

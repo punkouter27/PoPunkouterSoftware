@@ -80,7 +80,8 @@
     private bool ShowMarkComplete => Item is not null
         && !string.IsNullOrWhiteSpace(BehaviourId)
         && !string.IsNullOrWhiteSpace(PolicySha256)
-        && !UniteHomeTree.IsCompleteBehaviour(Item);
+        && !UniteHomeTree.IsCompleteBehaviour(Item)
+        && !UniteHomeTree.IsReadyToComplete(Item);
 
     private async Task MarkCompleteAsync()
     {

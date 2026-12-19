@@ -71,7 +71,12 @@ public static class TrainingQueueText
         };
     }
 
-    public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext, int? completionPercent = null)
+    /// <summary>
+    /// Status badge text: active training shows its progress percentage (<c>Training now · 42%</c>),
+    /// while queued/waiting rows show their best test check ratio (<c>Next · 8/10</c>).
+    /// </summary>
+    public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext,
+        int? trainingPercent = null, string? scoreText = null)
     {
         var label = q switch
         {
@@ -82,7 +87,11 @@ public static class TrainingQueueText
             _ when isNext => "Next",
             _ => "Waiting",
         };
-        return completionPercent is { } pct && !IsModel(q) ? $"{label} · {pct}%" : label;
+        if (IsModel(q))
+            return label;
+        if (q.Status == "training")
+            return trainingPercent is { } pct ? $"{label} · {pct}%" : label;
+        return !string.IsNullOrWhiteSpace(scoreText) ? $"{label} · {scoreText}" : label;
     }
 
     public static StatusTone Tone(FactoryQueueDto q, bool isNext) => q switch

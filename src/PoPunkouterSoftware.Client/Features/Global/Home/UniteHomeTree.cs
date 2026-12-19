@@ -153,34 +153,73 @@ public static partial class UniteHomeTree
             ? "Start"
             : "Restart";
 
+    /// <summary>Corner check ratio string (e.g. "8/10", "5/5"), or null when no corners have been evaluated yet.</summary>
+    public static string? CornerScoreText(UniteInventoryItemDto item) =>
+        item.Corners.Count > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{item.Corners.Count(kv => kv.Value)}/{item.Corners.Count}")
+            : null;
+
+    /// <summary>Matches an active factory training run to a UNITE Home behavior row by id or (model, skill).</summary>
+    public static FactoryTrainingDto? LiveTrainingFor(UniteInventoryItemDto item, FactoryStatusDto? factory)
+    {
+        if (factory?.Training is not { Count: > 0 } runs)
+            return null;
+        return runs.FirstOrDefault(t =>
+            (!string.IsNullOrWhiteSpace(item.BehaviourId) && string.Equals(t.Behaviour, item.BehaviourId, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(item.ModelId) && !string.IsNullOrWhiteSpace(item.Skill)
+                && string.Equals(t.Creature, item.ModelId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(t.Skill, item.Skill, StringComparison.OrdinalIgnoreCase)));
+    }
+
     /// <summary>
-    /// Status chip label for UNITE Home child rows: shows "Ready · 100%" when all test corners pass,
-    /// "Queued #N · {pct}%" when waiting in the Software Factory queue, "Stopped · {pct}%" when idle between runs,
-    /// and keeps "Training now" for actively running jobs.
+    /// Status chip label for UNITE Home child rows: training always shows a percentage (<c>Training · 42%</c>),
+    /// while behavior test checks always show <c>X/Y</c> (<c>Ready · 5/5</c>, <c>Queued #1 · 8/10</c>, <c>Stopped · 8/10</c>).
     /// </summary>
-    public static string StatusBadgeText(UniteInventoryItemDto item, int? queuePosition = null)
+    public static string StatusBadgeText(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null)
     {
         if (IsReadyToComplete(item))
-            return "Ready · 100%";
+            return CornerScoreText(item) is { } readyScore ? $"Complete · {readyScore}" : "Complete";
+
+        var live = LiveTrainingFor(item, factory);
+        if (live is { Iter: { } iter, Iters: > 0 and var total })
+        {
+            var pct = (int)Math.Clamp(Math.Round(100.0 * iter / total), 0, 100);
+            return string.Create(CultureInfo.InvariantCulture, $"Training · {pct}%");
+        }
+        if (UniteStages.IsTraining(item))
+        {
+            if (item.ProgressPercent is { } p && !double.IsNaN(p) && !double.IsInfinity(p))
+            {
+                var pct = (int)Math.Clamp(Math.Round(p), 0, 100);
+                return string.Create(CultureInfo.InvariantCulture, $"Training · {pct}%");
+            }
+            return item.Status;
+        }
 
         if (queuePosition is > 0 and var pos)
         {
-            var pct = CompletionPercent(item);
-            return string.Create(CultureInfo.InvariantCulture, $"Queued #{pos} · {pct}%");
+            return CornerScoreText(item) is { } score
+                ? string.Create(CultureInfo.InvariantCulture, $"Queued #{pos} · {score}")
+                : string.Create(CultureInfo.InvariantCulture, $"Queued #{pos}");
         }
 
         if (string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase))
         {
-            var pct = CompletionPercent(item);
-            return string.Create(CultureInfo.InvariantCulture, $"Stopped · {pct}%");
+            if (CornerScoreText(item) is { } score)
+                return $"Stopped · {score}";
+            if (item.ProgressPercent is { } p && !double.IsNaN(p) && !double.IsInfinity(p))
+                return string.Create(CultureInfo.InvariantCulture, $"Stopped · {(int)Math.Clamp(Math.Round(p), 0, 100)}%");
+            return "Stopped";
         }
 
         return item.Status;
     }
 
-    /// <summary>Severity tone slug for UNITE Home child rows (green for 100% ready, blue for queued).</summary>
-    public static string StatusBadgeTone(UniteInventoryItemDto item, int? queuePosition = null) =>
-        IsReadyToComplete(item) ? "good" : queuePosition is > 0 ? "info" : item.Tone;
+    /// <summary>Severity tone slug for UNITE Home child rows (green for ready, blue for training/queued).</summary>
+    public static string StatusBadgeTone(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null) =>
+        IsReadyToComplete(item) ? "good"
+        : LiveTrainingFor(item, factory) is not null || queuePosition is > 0 ? "info"
+        : item.Tone;
 
     /// <summary>Completion percentage (0–100) for an in-progress behavior: evaluated corner pass rate, else live run progress, else 0.</summary>
     public static int CompletionPercent(UniteInventoryItemDto item)
@@ -241,7 +280,7 @@ public static partial class UniteHomeTree
             var coveredBrainNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var coveredShas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var beh in own.Where(IsCompleteBehaviour).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (var beh in own.Where(i => IsCompleteBehaviour(i) || IsReadyToComplete(i)).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
             {
                 complete.Add(beh);
                 if (!string.IsNullOrWhiteSpace(beh.PublishedBrain))

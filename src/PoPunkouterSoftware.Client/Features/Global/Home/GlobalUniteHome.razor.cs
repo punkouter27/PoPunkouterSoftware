@@ -473,7 +473,7 @@ public partial class GlobalUniteHome
     }
 
     private bool CanOpenExport(HomeModelRow model) =>
-        model.HasComplete && PackBrains(model.Id).Count > 0;
+        model.HasComplete && (PackBrains(model.Id).Count > 0 || UnpublishedReadyBehaviours(model.Id).Count > 0);
 
     private async Task OnModelRowClickAsync(DataGridRowMouseEventArgs<HomeModelRow> args)
     {

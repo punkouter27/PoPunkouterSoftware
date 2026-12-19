@@ -28,7 +28,11 @@ internal static partial class GlobalBehaviourEndpoints
                 if (record is null)
                     return Unavailable();
 
-                var candidate = (await store.ListCandidatesAsync(id, ct))?.FirstOrDefault(c => c.PolicySha256 == request.PolicySha256);
+                var candidate = (await store.ListCandidatesAsync(id, ct))?
+                    .Where(c => c.PolicySha256 == request.PolicySha256)
+                    .OrderByDescending(c => c.MeetsContract)
+                    .ThenByDescending(c => c.ProducedAt)
+                    .FirstOrDefault();
                 if (BehaviourVersioning.CompleteProblem(record, candidate, request.AllowDraft) is { } problem)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
                 if (!publisher.IsAvailable)

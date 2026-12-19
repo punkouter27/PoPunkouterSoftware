@@ -30,6 +30,14 @@ public static class UniteModelPack
         return [.. picked.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
     }
 
+    /// <summary>Passing behaviours for a model (5/5 virtual or 10/10 physical) not yet published to the shared brain store.</summary>
+    public static List<UniteInventoryItemDto> UnpublishedReadyBehaviours(IEnumerable<UniteInventoryItemDto> items, string modelId) =>
+        [.. items
+            .Where(i => string.Equals(i.ModelId, modelId, StringComparison.Ordinal)
+                && UniteHomeTree.IsReadyToComplete(i)
+                && string.IsNullOrWhiteSpace(i.PublishedBrain))
+            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>A brain without a skill is its own group, so it is never dropped in favour of another.</summary>
     private static string SkillOf(UniteInventoryItemDto brain) =>
         string.IsNullOrWhiteSpace(brain.Skill) ? $"brain:{brain.Name}" : brain.Skill;

@@ -107,7 +107,6 @@
             var (completionById, bestScoreById) = BuildEvalProgressByRowId(consolidated);
             var activeCount = InProgressRows.Count;
             var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
-            var stalled = _order.Where(q => !q.CanMove && q.Status is "blocked" or "gave_up" && !suggested.ContainsKey(q.Id ?? "")).ToList();
 
             <section class="factory-panel factory-queue-panel" aria-labelledby="training-active-title">
                 <div class="factory-panel__head">
@@ -148,30 +147,6 @@
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync" OnStop="StopRunAsync" />
-                }
-                @if (stalled.Count > 0)
-                {
-                    var stalledHasHighlight = HasHighlight && stalled.Any(q => TrainingQueueText.IsHighlighted(q, HighlightBehaviour, HighlightModel, HighlightSkill));
-                    <details class="factory-more" open="@stalledHasHighlight">
-                        <summary>@stalled.Count blocked or given up</summary>
-                        <ul class="factory-list factory-list--muted" aria-label="Blocked or given-up items">
-                            @foreach (var q in stalled)
-                            {
-                                var isHit = TrainingQueueText.IsHighlighted(q, HighlightBehaviour, HighlightModel, HighlightSkill);
-                                <li class="@(isHit ? "is-highlighted" : null)">
-                                    <span class="factory-list__main">
-                                        <SeverityBadge Tone="@TrainingQueueText.TypeTone(q)" Text="@TrainingQueueText.TypeLabel(q)" />
-                                        <span>@TrainingQueueText.Model(q) · @TrainingQueueText.Behaviour(q)</span>
-                                        <SeverityBadge Tone="@QueueTone(q)" Text="@QueueLabel(q)" />
-                                        @if (q.Reason is { Length: > 0 } reason)
-                                        {
-                                            <span class="factory-list__sub">@reason</span>
-                                        }
-                                    </span>
-                                </li>
-                            }
-                        </ul>
-                    </details>
                 }
             </section>
 
