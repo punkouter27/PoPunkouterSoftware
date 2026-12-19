@@ -612,7 +612,8 @@ def watch_colab_training(
                 rec["result"] = {
                     "run_id": run_id, "behaviour": beh_id, "skill": skill or run_id, "finished_at": iso(now_utc()),
                     "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
-                    "rehearsal": {}, "verdict": "infra_fail", "summary": "Colab supervisor exited unexpectedly",
+                    "rehearsal": {}, "verdict": "retry", "infra_fail": True,
+                    "summary": "Colab supervisor exited unexpectedly",
                 }
                 state.event(
                     "skipped",
@@ -953,7 +954,8 @@ def attempts_of(state: State, creature: str, skill: str) -> int:
         t = trainer_args((rec.get("env") or {}).get("COMMAND", "")) or rec.get("plan", {})
         if t.get("creature") == creature and t.get("skill") == skill:
             n += 1
-    offset = int((state.data.get("attempt_resets") or {}).get(behaviour_key(creature, skill), 0))
+    resets = state.data.get("attempt_resets") or {}
+    offset = max(int(resets.get(behaviour_key(creature, skill), 0)), int(resets.get(f"{creature}__{skill}", 0)))
     return max(0, n - offset)
 
 
