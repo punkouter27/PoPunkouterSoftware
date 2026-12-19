@@ -58,9 +58,13 @@ public sealed partial class PortfolioApiClient
         return resp.IsSuccessStatusCode ? null : await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).";
     }
 
-    /// <summary>Pauses or resumes new factory training (Factory page). Returns the fresh status, or the problem text.</summary>
+    /// <summary>Pauses or resumes queue processing (Process queue switch). Returns the fresh status, or the problem text.</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryPausedAsync(bool paused, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { Paused = paused }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
+
+    /// <summary>Toggles automatic creation of new models and trainings (Auto create switch). Returns the fresh status, or the problem text.</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryAutoCreateAsync(bool autoCreate, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { AutoCreate = autoCreate }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
 
     /// <summary>Saves the enabled compute backends for the Dark Software Factory (fastest available is chosen automatically).</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryDevicesAsync(IReadOnlyList<string> devices, CancellationToken ct = default) =>

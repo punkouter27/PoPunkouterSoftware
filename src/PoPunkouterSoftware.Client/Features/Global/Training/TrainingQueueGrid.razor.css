@@ -73,8 +73,29 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    width: min(12rem, 100%);
+    width: min(13rem, 100%);
     flex-shrink: 0;
+}
+
+.training-queue__pulse {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--po-accent);
+    flex-shrink: 0;
+    animation: training-queue-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes training-queue-pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.35;
+        transform: scale(0.8);
+    }
 }
 
 .training-queue__bar ::deep .rz-progressbar {

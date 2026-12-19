@@ -55,12 +55,18 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Owner 2026-12-15: everything from the website, no command line. Pause/resume, answers, compute pool, and "check now".
-        app.MapPost("/api/global/factory/pause", (FactoryPauseRequest body, LocalTrainingService local, BenchmarkService benchmarks, TimeProvider clock) =>
+        // Owner 2026-12-15: everything from the website, no command line. Pause/resume, auto-create, answers, compute pool, and "check now".
+        app.MapPost("/api/global/factory/pause", (FactoryPauseRequest body, LocalTrainingService local, FactoryCheckRunner checks, BenchmarkService benchmarks, TimeProvider clock) =>
             {
                 if (local.RepoRoot is not { } root)
-                    return Problem("The factory can only be paused when the site runs on your PC.", StatusCodes.Status409Conflict);
-                FactoryControls.SetPaused(root, body?.Paused ?? false, clock.GetUtcNow());
+                    return Problem("Factory switches can only be changed when the site runs on your PC.", StatusCodes.Status409Conflict);
+                var now = clock.GetUtcNow();
+                if (body?.Paused is { } paused)
+                    FactoryControls.SetPaused(root, paused, now);
+                if (body?.AutoCreate is { } autoCreate)
+                    FactoryControls.SetAutoCreate(root, autoCreate, now);
+                if (body?.Paused == false)
+                    _ = checks.Start();
                 var status = FactoryStatusReader.ReadFile(root);
                 status.ComputeBackends = benchmarks.GetComputeBackends();
                 status.ColabUsage = benchmarks.GetColabUsage();

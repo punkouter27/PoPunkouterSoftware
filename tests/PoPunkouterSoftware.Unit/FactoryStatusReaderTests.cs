@@ -102,10 +102,13 @@ public sealed class FactoryStatusReaderTests
         (TrainingQueueText.Model(kick), TrainingQueueText.Behaviour(stand), TrainingQueueText.Model(kneel)).Should().Be(("Kim", "Stand", "Unitree R1"));
         TrainingQueueText.StatusLabel(walk, byId, isNext: false).Should().Be("Waits for Stand");
         TrainingQueueText.StatusLabel(kick, byId, isNext: true).Should().Be("Next");
-        TrainingQueueText.StatusLabel(kick, byId, isNext: true, completionPercent: 80).Should().Be("Next · 80%");
-        TrainingQueueText.StatusLabel(stand, byId, isNext: false, completionPercent: 80).Should().Be("Training now · 80%");
+        TrainingQueueText.StatusLabel(kick, byId, isNext: true, scoreText: "8/10").Should().Be("Next · 8/10");
+        TrainingQueueText.StatusLabel(stand, byId, isNext: false, trainingPercent: 42).Should().Be("Training now · 42%");
         TrainingQueueText.StatusLabel(kneel, byId, isNext: false).Should().Be("Waiting");
         TrainingQueueText.Starts(kick, lanes, byId, now).Should().EndWith("· Google Colab").And.StartWith("about ");
+        TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, lanes, byId, now, paused: true).Should().Be("paused (Process queue off)");
+        var onLanes = new[] { new FactoryLaneDto { Id = "colab_gpu", On = true } };
+        TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, onLanes, byId, now, nextCycleAt: now.AddMinutes(5)).Should().Be("waiting for next check");
         TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");
         TrainingQueueText.Starts(stand, lanes, byId, now.AddMinutes(25)).Should().Be("finishing soon");
         TrainingQueueText.Starts(stand, lanes, byId, now.AddMinutes(40)).Should().Be("checking status");

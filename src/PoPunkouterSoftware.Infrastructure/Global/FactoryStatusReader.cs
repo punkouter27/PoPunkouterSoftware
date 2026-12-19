@@ -424,6 +424,7 @@ public static class FactoryStatusReader
     {
         var controls = FactoryControls.Read(repoRoot);
         status.Factory.Paused = controls.Paused;
+        status.Factory.AutoCreate = controls.AutoCreate;
         if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
         {
             status.Factory.Mode = "paused";

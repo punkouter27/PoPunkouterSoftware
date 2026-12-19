@@ -14,13 +14,19 @@ public sealed class FactoryControlsTests
         try
         {
             FactoryControls.Read(root).Paused.Should().BeFalse("no file means running");
+            FactoryControls.Read(root).AutoCreate.Should().BeTrue("auto-create defaults to on");
             FactoryControls.SetPaused(root, true, Now);
+            FactoryControls.SetAutoCreate(root, false, Now);
             FactoryControls.SetAnswer(root, "decision-x", "PoBoxUnreal first", Now);
             var read = FactoryControls.Read(root);
             read.Paused.Should().BeTrue();
+            read.AutoCreate.Should().BeFalse();
             read.Answers.Should().ContainKey("decision-x").WhoseValue.Should().Be("PoBoxUnreal first");
 
             FactoryControls.SetPaused(root, false, Now);
+            FactoryControls.Read(root).AutoCreate.Should().BeFalse("toggling queue processing keeps AutoCreate");
+            FactoryControls.SetAutoCreate(root, true, Now);
+            FactoryControls.Read(root).AutoCreate.Should().BeTrue();
             FactoryControls.Read(root).Answers.Should().ContainKey("decision-x", "pausing never drops an answer");
             FactoryControls.IsCycleRunning(root, Now).Should().BeFalse();
 

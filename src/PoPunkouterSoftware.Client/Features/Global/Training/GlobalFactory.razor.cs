@@ -9,7 +9,7 @@ public partial class GlobalFactory
 {
     private enum DrawerMode { None, AddModel, AddBehaviour }
 
-    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(10);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     [SupplyParameterFromQuery(Name = "behaviour")] public string? HighlightBehaviour { get; set; }
@@ -610,27 +610,89 @@ public partial class GlobalFactory
         }
     }
 
-    private static string QueueLabel(FactoryQueueDto q) => q.Status switch
-    {
-        "blocked" => "Blocked",
-        "gave_up" => "Gave up",
-        _ => "Waiting",
-    };
-
-    private static StatusTone QueueTone(FactoryQueueDto q) => q.Status switch
-    {
-        "blocked" => StatusTone.Warn,
-        "gave_up" => StatusTone.Bad,
-        _ => StatusTone.Muted,
-    };
-
     private bool _acting;
 
-    private Task CheckNowAsync() => ActAsync(ct => Api.CheckFactoryNowAsync(ct), "Check started",
-        "The factory is checking now. This page updates when it finishes (usually under a minute).");
+    private Task SetAutoCreateAsync(bool enabled) => ActAsync(
+        ct => Api.SetFactoryAutoCreateAsync(enabled, ct),
+        enabled ? "Auto create on" : "Auto create off",
+        enabled
+            ? "The factory may automatically create new models and add planned trainings."
+            : "The factory will not automatically create new models or add new trainings.");
 
-    private Task SetPausedAsync(bool paused) => ActAsync(ct => Api.SetFactoryPausedAsync(paused, ct), paused ? "Paused" : "Resumed",
-        paused ? "The factory starts no new training until you press Resume." : "The factory may start training again from its next check.");
+    private async Task SetProcessQueueAsync(bool enabled)
+    {
+        if (enabled)
+        {
+            await ActAsync(
+                ct => Api.SetFactoryPausedAsync(false, ct),
+                "Process queue on",
+                "The factory is processing your priority queue and checking for work now.");
+            return;
+        }
+
+        // Turning Process queue off pauses the queue AND immediately stops every active training run.
+        var targets = InProgressRows
+            .Select(StoppableTarget)
+            .Where(t => t is { Length: > 0 })
+            .Cast<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        _acting = true;
+        try
+        {
+            var ct = _cts?.Token ?? default;
+            var (status, problem) = await Api.SetFactoryPausedAsync(true, ct);
+            if (status is null)
+            {
+                Notifications.Notify(NotificationSeverity.Error, "Could not turn off Process queue", problem ?? "Try again.", 8000);
+                return;
+            }
+            _data = status;
+
+            var stopped = 0;
+            var failures = new List<string>();
+            foreach (var target in targets)
+            {
+                var resp = await Api.StopBehaviourAsync(target, ct);
+                if (resp.Ok)
+                    stopped++;
+                else
+                    failures.Add($"{target}: {resp.Output}");
+            }
+
+            if (failures.Count > 0)
+            {
+                Notifications.Notify(NotificationSeverity.Warning, "Process queue off (partial stop)",
+                    $"Stopped {stopped}/{targets.Count} active run(s). {string.Join("; ", failures)}", 9000);
+            }
+            else if (stopped > 0)
+            {
+                Notifications.Notify(NotificationSeverity.Success, "Process queue off",
+                    $"Stopped all {stopped} active training job{(stopped == 1 ? "" : "s")}; nothing will run until Process queue is turned back on.", 6000);
+            }
+            else
+            {
+                Notifications.Notify(NotificationSeverity.Success, "Process queue off",
+                    "All training is stopped; nothing will run until Process queue is turned back on.", 6000);
+            }
+
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "Could not stop training", ex.Message, 8000);
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
+
+    private static string? StoppableTarget(TrainingNowRow row) =>
+        !string.IsNullOrWhiteSpace(row.BehaviourId) ? row.BehaviourId
+        : row.Key.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase) ? row.Key
+        : null;
 
     private Task ToggleBackendAsync(string backendId, bool enabled)
     {
@@ -677,9 +739,7 @@ public partial class GlobalFactory
 
     private async Task StopRunAsync(TrainingNowRow row)
     {
-        var target = !string.IsNullOrWhiteSpace(row.BehaviourId) ? row.BehaviourId
-            : row.Key.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase) ? row.Key
-            : null;
+        var target = StoppableTarget(row);
         if (target is null)
             return;
         _acting = true;

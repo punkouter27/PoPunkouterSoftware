@@ -45,6 +45,36 @@
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
+    },
+    {
+      "slug": "unite-factory-grandma-stand-20261218-173859",
+      "title": "UNITE: stand on grandma",
+      "brain": "factory_grandma_stand_20261218_173859",
+      "app": "UNITE",
+      "creature": "grandma",
+      "skill": "stand",
+      "date": "2026-12-18",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-factory-audience-worm3-crawl-patrol-20261218-143849",
+      "title": "UNITE: crawl_patrol on audience_worm3",
+      "brain": "factory_audience_worm3_crawl_patrol_20261218_143849",
+      "app": "UNITE",
+      "creature": "audience_worm3",
+      "skill": "crawl_patrol",
+      "date": "2026-12-18",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
     }
   ]
 }

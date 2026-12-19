@@ -67,7 +67,13 @@ _GPU_LINE_RE = re.compile(r"COLAB_GPU:\s*(.+)$")
 _PHASE_LINE_RE = re.compile(r"COLAB_PHASE:\s*(.+)$")
 _CONN_LOST_RE = re.compile(r"RuntimeError:\s*Connection was lost", re.IGNORECASE)
 _SPS_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*(?:k\s*)?steps/s", re.IGNORECASE)
-EXEC_SILENCE_TIMEOUT_S = 900.0  # Kill wedged colab.exe if zero output arrives for 15 minutes.
+_LAUNCHED_PID_RE = re.compile(r"COLAB_LAUNCHED_PID:\s*(\d+)")
+_POLL_JSON_RE = re.compile(r"COLAB_POLL_JSON:\s*(\{.*\})\s*$")
+EXEC_SILENCE_TIMEOUT_S = 900.0  # Abort if zero log output arrives for 15 minutes.
+POLL_INTERVAL_S = 10.0  # Heartbeat interval for detached Colab runs (avoids 20-min websocket drops).
+POLL_CMD_TIMEOUT_S = 45.0
+MAX_CONSECUTIVE_POLL_FAILURES = 6
+MAX_DETACHED_WALL_S = 4 * 3600.0
 
 
 def now_utc() -> dt.datetime:
@@ -355,7 +361,7 @@ def build_remote_runner_py(
     files uploaded to /content/tool_<name>, which replace the cloned ones (a missing one stops the run)."""
     out_rel = f"../cloud_runs/{run_id}/{slug}"
     flags_json = json.dumps(warp_flags)
-    return f'''import json, os, shlex, shutil, subprocess, sys, zipfile
+    return f'''import json, os, shlex, shutil, subprocess, sys, traceback, zipfile
 from pathlib import Path
 
 RUN_ID = {json.dumps(run_id)}
@@ -364,11 +370,17 @@ OUT_REL = {json.dumps(out_rel)}
 REPO_DIR = Path("/content/PoPunkouterSoftware")
 WARP_FLAGS = {flags_json}
 TOOL_FILES = {json.dumps(tool_files or [])}
+DONE_PATH = Path("/content/colab_done.json")
+
+def _write_done(rc, err=None):
+    tmp = DONE_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({{"done": True, "exit_code": int(rc), "error": err}}), encoding="utf-8")
+    os.replace(tmp, DONE_PATH)
 
 def sh(cmd, cwd=None, check=True):
     print(f"$ {{cmd}}", flush=True)
-    # Stream child stdout/stderr through Python's sys.stdout so Jupyter's OutStream forwards
-    # every training iteration line live to `colab exec` (raw OS fd 1 is otherwise dropped).
+    # Stream child stdout/stderr through Python's sys.stdout so both direct `colab exec` and
+    # detached `/content/colab_run.log` capture every training iteration line live.
     env = {{**os.environ, "PYTHONUNBUFFERED": "1"}}
     proc = subprocess.Popen(
         cmd,
@@ -390,59 +402,161 @@ def sh(cmd, cwd=None, check=True):
         raise subprocess.CalledProcessError(rc, cmd)
     return subprocess.CompletedProcess(cmd, rc)
 
-gpu_res = subprocess.run(
-    "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader",
-    shell=True, capture_output=True, text=True,
-)
-gpu_line = (gpu_res.stdout or "").strip().splitlines()[0] if (gpu_res.stdout or "").strip() else "NVIDIA GPU"
-print(f"COLAB_GPU: {{gpu_line}}", flush=True)
+def main():
+    gpu_res = subprocess.run(
+        "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader",
+        shell=True, capture_output=True, text=True,
+    )
+    gpu_line = (gpu_res.stdout or "").strip().splitlines()[0] if (gpu_res.stdout or "").strip() else "NVIDIA GPU"
+    print(f"COLAB_GPU: {{gpu_line}}", flush=True)
 
-if not REPO_DIR.is_dir():
-    print("COLAB_PHASE: Cloning repository on Colab VM...", flush=True)
-    sh("git clone --depth 1 {REPO_URL} /content/PoPunkouterSoftware")
-else:
-    print("COLAB_PHASE: Updating repository on Colab VM...", flush=True)
-    sh("git pull --ff-only", cwd=REPO_DIR)
+    if not REPO_DIR.is_dir():
+        print("COLAB_PHASE: Cloning repository on Colab VM...", flush=True)
+        sh("git clone --depth 1 {REPO_URL} /content/PoPunkouterSoftware")
+    else:
+        print("COLAB_PHASE: Updating repository on Colab VM...", flush=True)
+        sh("git pull --ff-only", cwd=REPO_DIR)
 
-if not shutil.which("uv"):
-    print("COLAB_PHASE: Installing uv on Colab VM...", flush=True)
-    sh("pip install -q uv")
+    if not shutil.which("uv"):
+        print("COLAB_PHASE: Installing uv on Colab VM...", flush=True)
+        sh("pip install -q uv")
 
-tools = REPO_DIR / "unite" / "tools"
-out_dir = (tools / OUT_REL).resolve()
-out_dir.mkdir(parents=True, exist_ok=True)
+    tools = REPO_DIR / "unite" / "tools"
+    out_dir = (tools / OUT_REL).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
 
-# Copy uploaded generated skill files if present in /content/generated_skill/
-gen_in = Path("/content/generated_skill")
-if gen_in.is_dir():
-    gen_dst = REPO_DIR / "unite" / "skills" / "generated"
-    gen_dst.mkdir(parents=True, exist_ok=True)
-    for f in gen_in.iterdir():
-        if f.is_file():
-            shutil.copy2(f, gen_dst / f.name)
+    # Copy uploaded generated skill files if present in /content/generated_skill/
+    gen_in = Path("/content/generated_skill")
+    if gen_in.is_dir():
+        gen_dst = REPO_DIR / "unite" / "skills" / "generated"
+        gen_dst.mkdir(parents=True, exist_ok=True)
+        for f in gen_in.iterdir():
+            if f.is_file():
+                shutil.copy2(f, gen_dst / f.name)
 
-for name in TOOL_FILES:
-    shutil.copy2(f"/content/tool_{{name}}", tools / name)
-    print(f"COLAB_TOOL_FILE: {{name}} replaced with the uploaded copy", flush=True)
+    for name in TOOL_FILES:
+        shutil.copy2(f"/content/tool_{{name}}", tools / name)
+        print(f"COLAB_TOOL_FILE: {{name}} replaced with the uploaded copy", flush=True)
 
-flag_str = " ".join(shlex.quote(x) for x in WARP_FLAGS)
-train_cmd = (
-    "{UV_WARP_ARGS} "
-    f"python -u unite_train.py {{flag_str}} --out {{shlex.quote(OUT_REL)}}"
-)
-print("COLAB_PHASE: Launching MuJoCo Warp trainer...", flush=True)
-res = sh(train_cmd, cwd=tools, check=False)
-print(f"COLAB_EXIT_CODE: {{res.returncode}}", flush=True)
+    flag_str = " ".join(shlex.quote(x) for x in WARP_FLAGS)
+    train_cmd = (
+        "{UV_WARP_ARGS} "
+        f"python -u unite_train.py {{flag_str}} --out {{shlex.quote(OUT_REL)}}"
+    )
+    print("COLAB_PHASE: Launching MuJoCo Warp trainer...", flush=True)
+    res = sh(train_cmd, cwd=tools, check=False)
+    print(f"COLAB_EXIT_CODE: {{res.returncode}}", flush=True)
 
-print("COLAB_PHASE: Packaging trained artifacts...", flush=True)
-zip_path = Path(f"/content/{{RUN_ID}}.zip")
-with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-    for p in sorted(out_dir.rglob("*")):
-        if p.is_file():
-            zf.write(p, p.relative_to(out_dir.parent))
-print(f"COLAB_PACKAGED: {{zip_path}} ({{zip_path.stat().st_size}} bytes)", flush=True)
-sys.exit(res.returncode)
+    print("COLAB_PHASE: Packaging trained artifacts...", flush=True)
+    zip_path = Path(f"/content/{{RUN_ID}}.zip")
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted(out_dir.rglob("*")):
+            if p.is_file():
+                zf.write(p, p.relative_to(out_dir.parent))
+    print(f"COLAB_PACKAGED: {{zip_path}} ({{zip_path.stat().st_size}} bytes)", flush=True)
+    return int(res.returncode)
+
+if __name__ == "__main__":
+    rc = 1
+    err = None
+    try:
+        rc = main()
+    except BaseException as exc:
+        err = f"{{type(exc).__name__}}: {{exc}}"
+        traceback.print_exc()
+        sys.stdout.flush()
+    finally:
+        _write_done(rc, err)
+    sys.exit(rc)
 '''
+
+
+def build_detached_launcher_py() -> str:
+    """Short snippet executed via `colab exec` to spawn `/content/colab_runner.py` detached from Jupyter's websocket."""
+    return """import os, subprocess, sys
+from pathlib import Path
+
+for p in ("/content/colab_done.json", "/content/colab_done.json.tmp", "/content/colab_pid"):
+    try:
+        Path(p).unlink()
+    except FileNotFoundError:
+        pass
+
+log_f = open("/content/colab_run.log", "wb")
+proc = subprocess.Popen(
+    [sys.executable, "-u", "/content/colab_runner.py"],
+    stdin=subprocess.DEVNULL,
+    stdout=log_f,
+    stderr=subprocess.STDOUT,
+    start_new_session=True,
+    close_fds=True,
+)
+log_f.close()
+Path("/content/colab_pid").write_text(str(proc.pid), encoding="utf-8")
+print(f"COLAB_LAUNCHED_PID: {proc.pid}", flush=True)
+"""
+
+
+def build_poll_snippet_py(offset: int, pid: int, max_bytes: int = 65536) -> str:
+    """Short heartbeat snippet that returns incremental log bytes + runner liveness/completion JSON."""
+    return f"""import json, os
+from pathlib import Path
+
+offset = {int(offset)}
+pid = {int(pid)}
+max_bytes = {int(max_bytes)}
+log_p = Path("/content/colab_run.log")
+done_p = Path("/content/colab_done.json")
+
+size = log_p.stat().st_size if log_p.is_file() else 0
+text = ""
+new_offset = min(offset, size)
+if log_p.is_file() and new_offset < size:
+    with log_p.open("rb") as f:
+        f.seek(new_offset)
+        raw = f.read(max_bytes)
+    new_offset += len(raw)
+    text = raw.decode("utf-8", errors="replace")
+
+done = False
+exit_code = None
+error = None
+if done_p.is_file():
+    try:
+        d = json.loads(done_p.read_text(encoding="utf-8"))
+        done = bool(d.get("done"))
+        exit_code = d.get("exit_code")
+        error = d.get("error")
+    except (OSError, ValueError):
+        pass
+
+alive = False
+if pid > 0:
+    stat_p = Path(f"/proc/{{pid}}/stat")
+    if stat_p.is_file():
+        try:
+            st = stat_p.read_text(encoding="utf-8", errors="replace")
+            state = st.rsplit(")", 1)[-1].strip().split()[0]
+            alive = state != "Z"
+        except (OSError, IndexError):
+            alive = False
+    else:
+        try:
+            os.kill(pid, 0)
+            alive = True
+        except OSError:
+            alive = False
+
+print("COLAB_POLL_JSON: " + json.dumps({{
+    "offset": new_offset,
+    "eof": new_offset >= size,
+    "text": text,
+    "done": done,
+    "exit_code": exit_code,
+    "error": error,
+    "alive": alive,
+}}), flush=True)
+"""
 
 
 def _write_status(status_path: Path, data: dict) -> None:
@@ -468,6 +582,177 @@ def _kill_process_tree(pid: int | None) -> None:
             os.kill(pid, 9)
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+def _ingest_colab_line(line: str, meta: dict, status: dict) -> tuple[bool, bool]:
+    """Update `meta` and `status` from one runner output line. Returns `(flush_now, dirty)`."""
+    flush_now = False
+    dirty = False
+    m_gpu = _GPU_LINE_RE.search(line)
+    if m_gpu:
+        meta["gpu_actual"] = m_gpu.group(1).strip()
+        status["gpu"] = meta["gpu_actual"]
+        flush_now = True
+
+    m_phase = _PHASE_LINE_RE.search(line)
+    if m_phase:
+        status["last_line"] = m_phase.group(1).strip()[:200]
+        flush_now = True
+
+    m_it = _ITER_RE.match(line)
+    if m_it:
+        prev_iter = int(status.get("iter") or 0)
+        status["iter"] = int(m_it.group(1))
+        status["iters"] = int(m_it.group(2))
+        status["last_line"] = line.strip()[:200]
+        dirty = True
+        if prev_iter == 0:
+            flush_now = True
+    return flush_now, dirty
+
+
+def _run_short_colab_exec(
+    base: list[str],
+    session_name: str,
+    script_path: Path,
+    *,
+    timeout_s: float = POLL_CMD_TIMEOUT_S,
+) -> tuple[int, str]:
+    """Run one short-lived `colab exec` call and kill its process tree if it hangs or drops the websocket."""
+    proc = subprocess.Popen(
+        [*base, "exec", "-s", session_name, "--timeout", str(int(timeout_s)), "-f", str(script_path)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=NO_WINDOW,
+    )
+    try:
+        out, _ = proc.communicate(timeout=timeout_s + 10.0)
+        return proc.returncode or 0, out or ""
+    except subprocess.TimeoutExpired:
+        _kill_process_tree(proc.pid)
+        try:
+            out, _ = proc.communicate(timeout=3.0)
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        return 124, (out or "") + "\n[colab] short exec timed out"
+
+
+def _poll_detached_colab(
+    poll_fn,
+    *,
+    remote_pid: int,
+    meta: dict,
+    status: dict,
+    status_path: Path,
+    log_line,
+    poll_interval_s: float = POLL_INTERVAL_S,
+    silence_timeout_s: float = EXEC_SILENCE_TIMEOUT_S,
+    max_consecutive_failures: int = MAX_CONSECUTIVE_POLL_FAILURES,
+    max_wall_s: float = MAX_DETACHED_WALL_S,
+    sleep_fn=time.sleep,
+) -> tuple[int, bool]:
+    """Poll a detached `/content/colab_runner.py` until completion, surviving transient websocket drops.
+
+    `poll_fn(offset, remote_pid)` returns a dict `{offset, eof, text, done, exit_code, error, alive}`
+    or raises / returns `None` on transient connection errors.
+    Returns `(exit_code, stalled)`.
+    """
+    offset = 0
+    pending_buf = ""
+    start_t = time.monotonic()
+    last_activity = start_t
+    consecutive_failures = 0
+    dead_grace_polls = 0
+
+    def _consume_text(chunk: str) -> None:
+        nonlocal pending_buf
+        if not chunk:
+            return
+        combined = pending_buf + chunk
+        lines = combined.splitlines(keepends=True)
+        if lines and not lines[-1].endswith(("\n", "\r")):
+            pending_buf = lines.pop()
+        else:
+            pending_buf = ""
+        changed = False
+        for raw in lines:
+            line = raw.rstrip("\r\n")
+            log_line(line)
+            flush_now, dirty = _ingest_colab_line(line, meta, status)
+            changed = changed or flush_now or dirty
+        if changed:
+            _write_status(status_path, status)
+
+    while True:
+        now = time.monotonic()
+        if now - start_t >= max_wall_s:
+            log_line(f"[colab] Detached run exceeded {int(max_wall_s // 60)} min safety wall limit.")
+            return 1, True
+        if now - last_activity >= silence_timeout_s:
+            log_line(f"[colab] No log output for {int(silence_timeout_s)}s; aborting stalled Colab run.")
+            return 1, True
+
+        try:
+            snap = poll_fn(offset, remote_pid)
+        except Exception as exc:  # noqa: BLE001
+            snap = None
+            poll_err = str(exc)
+        else:
+            poll_err = "empty poll response"
+
+        if not isinstance(snap, dict):
+            consecutive_failures += 1
+            log_line(
+                f"[colab] Transient heartbeat poll error ({consecutive_failures}/{max_consecutive_failures}): "
+                f"{poll_err[:160]}"
+            )
+            if consecutive_failures >= max_consecutive_failures:
+                raise RuntimeError(
+                    f"Colab heartbeat unreachable after {max_consecutive_failures} consecutive polls: {poll_err[:120]}"
+                )
+            sleep_fn(poll_interval_s)
+            continue
+
+        consecutive_failures = 0
+        new_offset = int(snap.get("offset") or offset)
+        text = str(snap.get("text") or "")
+        if new_offset > offset or text:
+            offset = max(offset, new_offset)
+            last_activity = time.monotonic()
+            _consume_text(text)
+
+        eof = bool(snap.get("eof", True))
+        done = bool(snap.get("done"))
+        alive = bool(snap.get("alive"))
+
+        if not eof:
+            # Drain large bursts immediately without waiting a full poll interval.
+            continue
+
+        if done:
+            if pending_buf:
+                _consume_text("\n")
+            rc = snap.get("exit_code")
+            if snap.get("error"):
+                log_line(f"[colab] Remote runner error: {snap['error']}")
+            return (int(rc) if rc is not None else 1), False
+
+        if not alive:
+            dead_grace_polls += 1
+            if dead_grace_polls >= 2:
+                if pending_buf:
+                    _consume_text("\n")
+                log_line(f"[colab] Detached runner PID {remote_pid} exited without writing colab_done.json.")
+                return 1, False
+            sleep_fn(min(3.0, poll_interval_s))
+            continue
+
+        dead_grace_polls = 0
+        sleep_fn(poll_interval_s)
 
 
 def _stream_colab_exec(
@@ -750,7 +1035,7 @@ def supervise_run(meta_path: Path) -> int:
             if up.returncode != 0:
                 raise RuntimeError(f"Could not upload {f.name}: {(up.stderr or up.stdout)[-160:]}")
 
-        # 3. Write remote runner script and execute with live progress streaming.
+        # 3. Upload runner script, launch detached from Jupyter's websocket, and poll with short heartbeats.
         req_envs = int(meta.get("num_envs") or 4096)
         if allocated_gpu == "T4" and req_envs > 2048:
             req_envs = 2048  # Stay comfortably inside T4's 15 GB VRAM.
@@ -767,41 +1052,61 @@ def supervise_run(meta_path: Path) -> int:
         runner_src = build_remote_runner_py(run_id, slug, warp_flags, [f.name for f in tool_files])
         runner_path.write_text(runner_src, encoding="utf-8")
 
+        up_runner = subprocess.run(
+            [*base, "upload", "-s", session_name, str(runner_path), "/content/colab_runner.py"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            creationflags=NO_WINDOW,
+        )
+        if up_runner.returncode != 0:
+            raise RuntimeError(f"Could not upload colab_runner.py: {(up_runner.stderr or up_runner.stdout)[-160:]}")
+
+        launcher_path = run_dir / "colab_launcher.py"
+        launcher_path.write_text(build_detached_launcher_py(), encoding="utf-8")
+        poller_path = run_dir / "colab_poller.py"
+
+        status["last_line"] = f"Launching detached MuJoCo Warp training on {status['gpu']}..."
+        _write_status(status_path, status)
+
+        remote_pid = 0
+        for launch_attempt in (1, 2, 3):
+            lrc, lout = _run_short_colab_exec(base, session_name, launcher_path, timeout_s=60.0)
+            m_pid = _LAUNCHED_PID_RE.search(lout)
+            if lrc == 0 and m_pid:
+                remote_pid = int(m_pid.group(1))
+                log_line(f"[colab] Launched detached runner PID {remote_pid} on {status['gpu']}.")
+                break
+            log_line(f"[colab] Detached launch attempt {launch_attempt}/3 failed (rc={lrc}): {lout[-200:]}")
+            time.sleep(3.0)
+        if remote_pid <= 0:
+            raise RuntimeError("Could not launch detached Colab runner after 3 attempts.")
+
         status["last_line"] = f"Running MuJoCo Warp training on {status['gpu']}..."
         _write_status(status_path, status)
 
-        for exec_attempt in (1, 2):
-            proc = subprocess.Popen(
-                [*base, "exec", "-s", session_name, "--timeout", "0", "-f", str(runner_path)],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
-                creationflags=NO_WINDOW,
+        def _poll_once(offset: int, pid: int) -> dict | None:
+            poller_path.write_text(build_poll_snippet_py(offset, pid), encoding="utf-8")
+            prc, pout = _run_short_colab_exec(base, session_name, poller_path, timeout_s=POLL_CMD_TIMEOUT_S)
+            m_json = _POLL_JSON_RE.search(pout)
+            if not m_json:
+                snippet = (pout.strip().splitlines() or [f"rc={prc}"])[-1]
+                raise RuntimeError(snippet)
+            return json.loads(m_json.group(1))
+
+        exit_code, stalled = _poll_detached_colab(
+            _poll_once,
+            remote_pid=remote_pid,
+            meta=meta,
+            status=status,
+            status_path=status_path,
+            log_line=log_line,
+        )
+        if stalled:
+            raise RuntimeError(
+                f"Colab session stalled with no output for {int(EXEC_SILENCE_TIMEOUT_S // 60)} min."
             )
-            exit_code, connection_lost, stalled = _stream_colab_exec(
-                proc,
-                meta=meta,
-                status=status,
-                status_path=status_path,
-                log_line=log_line,
-            )
-            if connection_lost and int(status.get("iter") or 0) == 0 and exec_attempt == 1:
-                log_line("[colab] Retrying colab exec once after startup websocket drop...")
-                status["last_line"] = "Retrying Colab connection..."
-                _write_status(status_path, status)
-                time.sleep(3.0)
-                continue
-            if connection_lost:
-                raise RuntimeError("Colab websocket connection lost.")
-            if stalled:
-                raise RuntimeError(
-                    f"Colab session stalled with no output for {int(EXEC_SILENCE_TIMEOUT_S // 60)} min."
-                )
-            break
 
         # 4. Download packaged zip and unpack into unite/cloud_runs/{run_id}/.
         local_zip = run_dir / f"{run_id}.zip"
@@ -900,23 +1205,39 @@ def launch_detached_run(
 
     # Pre-create initial running status so an immediate UI poll sees it right away.
     status_path = run_dir / "colab_status.json"
-    popen_kwargs: dict = {
-        "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
-        "cwd": str(REPO),
-    }
+    # Break the Windows ParentProcessId chain via a short-lived trampoline so `taskkill /T`
+    # (e.g. `run-dev.ps1 -Stop`) cannot kill a live Colab GPU supervisor along with the dev server.
+    supervise_cmd = [sys.executable, str(Path(__file__).resolve()), "supervise", "--meta", str(meta_path)]
     if os.name == "nt":
-        popen_kwargs["creationflags"] = (
-            subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW
+        trampoline = (
+            "import json, subprocess, sys; "
+            "argv = json.loads(sys.argv[1]); cwd = sys.argv[2]; "
+            "flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW; "
+            "p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, "
+            "stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True); "
+            "print(p.pid)"
         )
+        res = subprocess.run(
+            [sys.executable, "-c", trampoline, json.dumps(supervise_cmd), str(REPO)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=NO_WINDOW,
+        )
+        if res.returncode != 0 or not (res.stdout or "").strip().splitlines():
+            raise RuntimeError(f"Could not spawn detached Colab supervisor: {(res.stderr or res.stdout)[-200:]}")
+        sup_pid = int(res.stdout.strip().splitlines()[-1])
     else:
-        popen_kwargs["start_new_session"] = True
-
-    proc = subprocess.Popen(
-        [sys.executable, str(Path(__file__).resolve()), "supervise", "--meta", str(meta_path)],
-        **popen_kwargs,
-    )
+        proc = subprocess.Popen(
+            supervise_cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            cwd=str(REPO),
+            start_new_session=True,
+        )
+        sup_pid = proc.pid
     _write_status(
         status_path,
         {
@@ -929,7 +1250,7 @@ def launch_detached_run(
             "title": title,
             "device": "colab_gpu",
             "status": "running",
-            "pid": proc.pid,
+            "pid": sup_pid,
             "started_at": iso(now_utc()),
             "ended_at": None,
             "exit_code": None,
@@ -940,7 +1261,7 @@ def launch_detached_run(
             "out": f"../cloud_runs/{run_id}/{slug}",
         },
     )
-    return {"run_id": run_id, "pid": proc.pid, "meta_path": str(meta_path)}
+    return {"run_id": run_id, "pid": sup_pid, "meta_path": str(meta_path)}
 
 
 def stop_run(run_id: str) -> dict:
