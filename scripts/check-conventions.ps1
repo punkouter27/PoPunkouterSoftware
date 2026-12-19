@@ -65,8 +65,8 @@ foreach ($tier in $caps.Keys) {
 }
 
 $cssHex = 0
-Get-ChildItem (Join-Path $repoRoot 'src/PoPunkouterSoftware.Client/wwwroot/css') -Filter '*.css' |
-    Where-Object { $_.Name -ne 'po-tokens.css' } |
+Get-ChildItem (Join-Path $repoRoot 'src/PoPunkouterSoftware.Client') -Recurse -Filter '*.css' |
+    Where-Object { $_.Name -ne 'po-tokens.css' -and $_.FullName -notmatch '[\\/](lib|bin|obj)[\\/]' } |
     ForEach-Object { $cssHex += ([regex]::Matches((Get-Content -Raw $_.FullName), '#[0-9a-fA-F]{3,8}\b')).Count }
 Write-Host ("{0,-11} {1,4} hex literals outside po-tokens.css (max 0)" -f 'CSS', $cssHex)
 if ($cssHex -gt 0) { $failures += "CSS has $cssHex raw hex literal(s) outside po-tokens.css" }

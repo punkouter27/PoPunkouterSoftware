@@ -89,16 +89,26 @@ class FactoryHelpers(unittest.TestCase):
         )
         self.assertEqual(
             F.pick_fastest_device(
-                ch, bud, 2.0,
-                laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False,
+                ch,
+                bud,
+                2.0,
+                laptop_gpu_ready=False,
+                colab_ready=False,
+                gcp_gpu_ready=False,
+                gcp_cpu_ready=False,
                 laptop_cpu_ready=True,
             )[0],
             "laptop_cpu",
         )
         self.assertIsNone(
             F.pick_fastest_device(
-                ch, bud, 2.0,
-                laptop_gpu_ready=False, colab_ready=False, gcp_gpu_ready=False, gcp_cpu_ready=False,
+                ch,
+                bud,
+                2.0,
+                laptop_gpu_ready=False,
+                colab_ready=False,
+                gcp_gpu_ready=False,
+                gcp_cpu_ready=False,
                 laptop_cpu_ready=False,
             )[0]
         )
@@ -233,11 +243,24 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(next(w for w in busy if w["skill"] == "walk_slow")["status"], "training")
         # Owner 2026-12-15: the app scan ranks the work; skills two apps need join it; every creature gets get_up.
         scan = Path(self.d.name) / "app_scan.json"
-        scan.write_text(json.dumps({"scannedAt": "2026-12-15T00:00:00Z", "apps": [{"repo": "A", "creatures": [
-            {"title": "worm"}]}, {"repo": "B"}, {"repo": "C", "error": "GitHub 500"}], "needs": [
-            {"skill": "hold_centre", "apps": ["A", "B"], "score": 20, "known": True, "title": "Hold"},
-            {"skill": "jump_shot", "apps": ["A", "B"], "score": 16, "known": False, "title": "Jump shot"},
-            {"skill": "waist_twist", "apps": ["A"], "score": 9, "known": True, "title": "Twist"}]}), encoding="utf-8")
+        scan.write_text(
+            json.dumps(
+                {
+                    "scannedAt": "2026-12-15T00:00:00Z",
+                    "apps": [
+                        {"repo": "A", "creatures": [{"title": "worm"}]},
+                        {"repo": "B"},
+                        {"repo": "C", "error": "GitHub 500"},
+                    ],
+                    "needs": [
+                        {"skill": "hold_centre", "apps": ["A", "B"], "score": 20, "known": True, "title": "Hold"},
+                        {"skill": "jump_shot", "apps": ["A", "B"], "score": 16, "known": False, "title": "Jump shot"},
+                        {"skill": "waist_twist", "apps": ["A"], "score": 9, "known": True, "title": "Twist"},
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
         orig_scan = F.APP_SCAN
         try:
             F.app_scan_ranking.__defaults__ = (scan,)
@@ -353,15 +376,23 @@ class WorkListAndRecipes(unittest.TestCase):
                 self.state.data["runs"]["h1"] = {
                     "plan": {"creature": "unitree_r1_a5", "skill": "hold_centre"},
                     "result": {
-                        "run_id": "h1", "skill": "hold_centre", "failing": ["motor_weak", "push"],
-                        "rehearsal": {}, "verdict": "retry", "finished_at": "2026-12-15T10:00:00Z",
+                        "run_id": "h1",
+                        "skill": "hold_centre",
+                        "failing": ["motor_weak", "push"],
+                        "rehearsal": {},
+                        "verdict": "retry",
+                        "finished_at": "2026-12-15T10:00:00Z",
                     },
                 }
                 self.state.data["runs"]["h2"] = {
                     "plan": {"creature": "unitree_r1_a5", "skill": "hold_centre"},
                     "result": {
-                        "run_id": "h2", "skill": "hold_centre", "failing": ["push"],
-                        "rehearsal": {}, "verdict": "retry", "finished_at": "2026-12-15T12:00:00Z",
+                        "run_id": "h2",
+                        "skill": "hold_centre",
+                        "failing": ["push"],
+                        "rehearsal": {},
+                        "verdict": "retry",
+                        "finished_at": "2026-12-15T12:00:00Z",
                     },
                 }
                 h3 = F.recipe({"creature": "unitree_r1_a5", "skill": "hold_centre"}, self.state, self.charter)
@@ -381,13 +412,23 @@ class WorkListAndRecipes(unittest.TestCase):
         # Non-R1 (grandma) escalates push + slope fixes across retries
         self.state.data["runs"]["g1"] = {
             "plan": {"creature": "grandma", "skill": "stand"},
-            "result": {"run_id": "g1", "skill": "stand", "failing": ["push", "slope"],
-                       "verdict": "retry", "finished_at": "t1"},
+            "result": {
+                "run_id": "g1",
+                "skill": "stand",
+                "failing": ["push", "slope"],
+                "verdict": "retry",
+                "finished_at": "t1",
+            },
         }
         self.state.data["runs"]["g2"] = {
             "plan": {"creature": "grandma", "skill": "stand"},
-            "result": {"run_id": "g2", "skill": "stand", "failing": ["push", "slope"],
-                       "verdict": "retry", "finished_at": "t2"},
+            "result": {
+                "run_id": "g2",
+                "skill": "stand",
+                "failing": ["push", "slope"],
+                "verdict": "retry",
+                "finished_at": "t2",
+            },
         }
         g3 = F.recipe({"creature": "grandma", "skill": "stand"}, self.state, self.charter)
         grs = g3["flags"][g3["flags"].index("--reward-scale") + 1]
@@ -396,7 +437,6 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(g3["flags"][g3["flags"].index("--slope-on-prob") + 1], "0.95")
         self.assertIn("fall=40", grs)
         self.assertIn("upright=2.5", grs)
-
 
     def test_posture_skills_train_like_the_posture_pipelines_and_retries_continue(self):
         self.assertTrue({"arm_reach", "cheer", "supine_glute_bridge"} <= F.posture_skills())
@@ -576,9 +616,28 @@ class ColabCliBridgeTests(unittest.TestCase):
         self.assertIsNone(F.COLAB.parse_usage_output("not signed in"))
 
         cpu_flags = [
-            "--creature", "kim", "--skill", "stand", "--app", "UNITE", "--cpu", "--workers", "8",
-            "--torch-threads", "2", "--steps", "64", "--num-envs", "128", "--iters", "2000",
-            "--curriculum", "full", "--resume-from", "../factory_seeds/kim__stand/latest.pt", "--reset-optimizer",
+            "--creature",
+            "kim",
+            "--skill",
+            "stand",
+            "--app",
+            "UNITE",
+            "--cpu",
+            "--workers",
+            "8",
+            "--torch-threads",
+            "2",
+            "--steps",
+            "64",
+            "--num-envs",
+            "128",
+            "--iters",
+            "2000",
+            "--curriculum",
+            "full",
+            "--resume-from",
+            "../factory_seeds/kim__stand/latest.pt",
+            "--reset-optimizer",
         ]
         wf = F.COLAB.warp_flags_from_plan(cpu_flags, warp_iters=1200, remote_seed="/content/seed_latest.pt")
         self.assertNotIn("--cpu", wf)
@@ -610,11 +669,19 @@ class ColabCliBridgeTests(unittest.TestCase):
             summary_txt = "exit code : 0\nseconds : 600\nended : 2026-12-16T15:10:00Z\n"
             (run_dir / "SUMMARY.txt").write_text(summary_txt, encoding="utf-8")
             (run_dir / "colab_status.json").write_text(
-                json.dumps({
-                    "run_id": rid, "slug": "kim_stand", "creature": "kim", "skill": "stand",
-                    "behaviour": "kim_stand", "status": "finished", "exit_code": 0,
-                    "started_at": "2026-12-16T15:00:00Z", "ended_at": "2026-12-16T15:10:00Z",
-                }),
+                json.dumps(
+                    {
+                        "run_id": rid,
+                        "slug": "kim_stand",
+                        "creature": "kim",
+                        "skill": "stand",
+                        "behaviour": "kim_stand",
+                        "status": "finished",
+                        "exit_code": 0,
+                        "started_at": "2026-12-16T15:00:00Z",
+                        "ended_at": "2026-12-16T15:10:00Z",
+                    }
+                ),
                 encoding="utf-8",
             )
             orig_seeds = F.SEEDS
@@ -638,13 +705,25 @@ class ColabCliBridgeTests(unittest.TestCase):
             runs_root = root / "cloud_runs"
             rid = "factory_colab_audience_spider8_stand_20261218_104008"
             (runs_root / rid).mkdir(parents=True)
-            (runs_root / rid / "colab_status.json").write_text(json.dumps({
-                "run_id": rid, "slug": "audience_spider8_stand", "creature": "audience_spider8",
-                "skill": "stand", "behaviour": "audience_spider8_stand", "device": "colab_gpu",
-                "status": "finished", "exit_code": 1, "gpu": None,
-                "started_at": "2026-12-18T15:40:08Z", "ended_at": "2026-12-18T15:40:20Z",
-                "last_line": "Error: Could not allocate a Colab L4, A100, or T4 GPU runtime.",
-            }), encoding="utf-8")
+            (runs_root / rid / "colab_status.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": rid,
+                        "slug": "audience_spider8_stand",
+                        "creature": "audience_spider8",
+                        "skill": "stand",
+                        "behaviour": "audience_spider8_stand",
+                        "device": "colab_gpu",
+                        "status": "finished",
+                        "exit_code": 1,
+                        "gpu": None,
+                        "started_at": "2026-12-18T15:40:08Z",
+                        "ended_at": "2026-12-18T15:40:20Z",
+                        "last_line": "Error: Could not allocate a Colab L4, A100, or T4 GPU runtime.",
+                    }
+                ),
+                encoding="utf-8",
+            )
             st.data["launched"].append(rid)
             st.data["runs"][rid] = {"device": "colab_gpu", "plan": {"creature": "audience_spider8", "skill": "stand"}}
             F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-18T00:00:00Z"), runs_root=runs_root)
@@ -656,13 +735,27 @@ class ColabCliBridgeTests(unittest.TestCase):
             # Startup websocket disconnect at iter 0 also counts as infra_fail (never burns a retry).
             rid2 = "factory_colab_audience_spider8_stand_20261218_105412"
             (runs_root / rid2).mkdir(parents=True)
-            (runs_root / rid2 / "colab_status.json").write_text(json.dumps({
-                "run_id": rid2, "slug": "audience_spider8_stand", "creature": "audience_spider8",
-                "skill": "stand", "behaviour": "audience_spider8_stand", "device": "colab_gpu",
-                "status": "finished", "exit_code": 1, "gpu": "Colab T4", "iter": 0, "iters": 2000,
-                "started_at": "2026-12-18T15:54:12Z", "ended_at": "2026-12-18T15:55:43Z",
-                "last_line": "Error: Colab websocket connection lost.",
-            }), encoding="utf-8")
+            (runs_root / rid2 / "colab_status.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": rid2,
+                        "slug": "audience_spider8_stand",
+                        "creature": "audience_spider8",
+                        "skill": "stand",
+                        "behaviour": "audience_spider8_stand",
+                        "device": "colab_gpu",
+                        "status": "finished",
+                        "exit_code": 1,
+                        "gpu": "Colab T4",
+                        "iter": 0,
+                        "iters": 2000,
+                        "started_at": "2026-12-18T15:54:12Z",
+                        "ended_at": "2026-12-18T15:55:43Z",
+                        "last_line": "Error: Colab websocket connection lost.",
+                    }
+                ),
+                encoding="utf-8",
+            )
             st.data["launched"].append(rid2)
             st.data["runs"][rid2] = {"device": "colab_gpu", "plan": {"creature": "audience_spider8", "skill": "stand"}}
             F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-18T00:00:00Z"), runs_root=runs_root)
@@ -703,11 +796,13 @@ class ColabCliBridgeTests(unittest.TestCase):
             live_meta = {}
             logs = []
             rc, conn_lost, stalled = F.COLAB._stream_colab_exec(
-                _FakeProc([
-                    "COLAB_GPU: Tesla T4, 15360 MiB\n",
-                    "COLAB_PHASE: Launching MuJoCo Warp trainer...\n",
-                    "  iter   25/2000 [full_earth] steps=1228800 ret=3.40\n",
-                ]),
+                _FakeProc(
+                    [
+                        "COLAB_GPU: Tesla T4, 15360 MiB\n",
+                        "COLAB_PHASE: Launching MuJoCo Warp trainer...\n",
+                        "  iter   25/2000 [full_earth] steps=1228800 ret=3.40\n",
+                    ]
+                ),
                 meta=live_meta,
                 status=live_status,
                 status_path=live_path,
@@ -734,27 +829,29 @@ class ColabCliBridgeTests(unittest.TestCase):
             self.assertIn("colab_done.json", runner_src)
             self.assertIn("start_new_session=True", F.COLAB.build_detached_launcher_py())
             self.assertIn("COLAB_POLL_JSON:", F.COLAB.build_poll_snippet_py(0, 1234))
-            poll_seq = iter([
-                {
-                    "offset": 64,
-                    "eof": True,
-                    "text": "COLAB_GPU: NVIDIA L4, 23034 MiB\n  iter  500/2000 [mild_dr] ret=400.0\n",
-                    "done": False,
-                    "exit_code": None,
-                    "error": None,
-                    "alive": True,
-                },
-                RuntimeError("RuntimeError: Connection was lost."),
-                {
-                    "offset": 128,
-                    "eof": True,
-                    "text": "  iter 2000/2000 [full_earth] ret=3200.0\nCOLAB_EXIT_CODE: 0\n",
-                    "done": True,
-                    "exit_code": 0,
-                    "error": None,
-                    "alive": False,
-                },
-            ])
+            poll_seq = iter(
+                [
+                    {
+                        "offset": 64,
+                        "eof": True,
+                        "text": "COLAB_GPU: NVIDIA L4, 23034 MiB\n  iter  500/2000 [mild_dr] ret=400.0\n",
+                        "done": False,
+                        "exit_code": None,
+                        "error": None,
+                        "alive": True,
+                    },
+                    RuntimeError("RuntimeError: Connection was lost."),
+                    {
+                        "offset": 128,
+                        "eof": True,
+                        "text": "  iter 2000/2000 [full_earth] ret=3200.0\nCOLAB_EXIT_CODE: 0\n",
+                        "done": True,
+                        "exit_code": 0,
+                        "error": None,
+                        "alive": False,
+                    },
+                ]
+            )
 
             def _fake_poll(offset, pid):
                 nxt = next(poll_seq)

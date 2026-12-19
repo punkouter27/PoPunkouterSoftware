@@ -140,7 +140,7 @@ def sync_one(cid: str) -> bool:
     if cdir.is_dir():
         shutil.rmtree(cdir)
     for name in names:
-        rel = name[len(prefix):]
+        rel = name[len(prefix) :]
         if not rel or ".." in rel.split("/"):
             continue
         target = cdir / rel
@@ -168,12 +168,18 @@ def upload(name: str, data: bytes, content_type: str) -> None:
 
 def content_type(path: str) -> str:
     return {
-        ".json": "application/json", ".xml": "application/xml", ".gif": "image/gif", ".js": "text/javascript",
-        ".glb": "model/gltf-binary", ".stl": "model/stl", ".png": "image/png",
+        ".json": "application/json",
+        ".xml": "application/xml",
+        ".gif": "image/gif",
+        ".js": "text/javascript",
+        ".glb": "model/gltf-binary",
+        ".stl": "model/stl",
+        ".png": "image/png",
     }.get(Path(path).suffix.lower(), "application/octet-stream")
 
 
 # ─── running the repo tools ─────────────────────────────────────────────────
+
 
 def tool_env() -> dict:
     env = dict(os.environ)
@@ -196,8 +202,14 @@ def last_json(text: str) -> dict | None:
 
 def run_preview(args: list[str]) -> tuple[int, dict]:
     try:
-        r = subprocess.run([sys.executable, "unite_primitive.py", *args, "--json"], cwd=TOOLS, env=tool_env(),
-                           capture_output=True, text=True, timeout=PREVIEW_TIMEOUT_S)
+        r = subprocess.run(
+            [sys.executable, "unite_primitive.py", *args, "--json"],
+            cwd=TOOLS,
+            env=tool_env(),
+            capture_output=True,
+            text=True,
+            timeout=PREVIEW_TIMEOUT_S,
+        )
     except subprocess.TimeoutExpired:
         return 200, {"ok": False, "error": f"MuJoCo preview timed out after {PREVIEW_TIMEOUT_S} s."}
     dto = last_json(r.stdout)
@@ -259,16 +271,28 @@ def fetch_upload(url: str, target: Path) -> None:
                 raise RuntimeError(f"The upload is larger than {MAX_UPLOAD >> 20} MB.")
             out.write(chunk)
     head = target.read_bytes()[:24]
-    ok = head[:4] == b"glTF" if target.suffix == ".glb" else (
-        head.startswith(b"Kaydara FBX Binary") or head.lstrip().startswith(b";"))
+    ok = (
+        head[:4] == b"glTF"
+        if target.suffix == ".glb"
+        else (head.startswith(b"Kaydara FBX Binary") or head.lstrip().startswith(b";"))
+    )
     if not ok:
         raise RuntimeError(f"The uploaded file does not have a valid {target.suffix} header.")
 
 
 def import_args(body: dict, cid: str, path: Path) -> list[str]:
     """unite_import.py's arguments, as ModelImporter passes them on the PC."""
-    args = ["unite_import.py", str(path), "--id", cid, "--convention", body.get("convention", "auto"),
-            "--forward", body.get("forward", "auto"), "--keep-textures"]
+    args = [
+        "unite_import.py",
+        str(path),
+        "--id",
+        cid,
+        "--convention",
+        body.get("convention", "auto"),
+        "--forward",
+        body.get("forward", "auto"),
+        "--keep-textures",
+    ]
     if body.get("heightM") is not None:
         args += ["--height-m", repr(float(body["heightM"]))]
     if body.get("massKg") is not None:
@@ -276,6 +300,7 @@ def import_args(body: dict, cid: str, path: Path) -> list[str]:
     if body.get("neutralPose"):
         args.append("--neutral-pose")
     return args
+
 
 def safe_kind(value) -> str:
     return value if value in CONTRACT_KINDS else "free"
@@ -286,6 +311,7 @@ def safe_category(value) -> str:
 
 
 # ─── build jobs ──────────────────────────────────────────────────────────────
+
 
 class Job:
     def __init__(self, model_id: str, steps: tuple[str, ...] = ("physics", "checks", "catalogue")):
@@ -330,16 +356,28 @@ class Job:
     def snapshot(self) -> dict:
         with self.lock:
             return {
-                "id": self.id, "modelId": self.model_id, "state": self.state,
+                "id": self.id,
+                "modelId": self.model_id,
+                "state": self.state,
                 "steps": [{"name": k, "state": v} for k, v in self.steps.items()],
-                "log": list(self.log), "result": self.result, "error": self.error,
+                "log": list(self.log),
+                "result": self.result,
+                "error": self.error,
             }
 
 
 def run_step(job: Job, args: list[str], cwd: Path, env: dict | None = None) -> tuple[int, dict | None]:
     """One tool run; every output line goes to the job log, STEP: lines move the job on."""
-    proc = subprocess.Popen([sys.executable, *args], cwd=cwd, env={**tool_env(), **(env or {})}, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(
+        [sys.executable, *args],
+        cwd=cwd,
+        env={**tool_env(), **(env or {})},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     found = None
     deadline = time.time() + STEP_TIMEOUT_S
     assert proc.stdout is not None
@@ -387,9 +425,18 @@ def build(job: Job, body: dict) -> None:
                 tmp = Path(tempfile.mkdtemp(prefix="unite-custom-"))
                 xml = tmp / f"{cid}.xml"
                 xml.write_text(str(body.get("mjcf") or ""), encoding="utf-8")
-                args = ["unite_primitive.py", "custom", "--id", cid, "--mjcf", str(xml),
-                        "--contract-kind", safe_kind(body.get("kind")),
-                        "--category", safe_category(body.get("category"))]
+                args = [
+                    "unite_primitive.py",
+                    "custom",
+                    "--id",
+                    cid,
+                    "--mjcf",
+                    str(xml),
+                    "--contract-kind",
+                    safe_kind(body.get("kind")),
+                    "--category",
+                    safe_category(body.get("category")),
+                ]
                 if body.get("description"):
                     args += ["--description", str(body["description"])[:2000]]
                 if body.get("aiModel"):
@@ -435,7 +482,8 @@ def build(job: Job, body: dict) -> None:
 
 
 def catalogue_entry(cid: str) -> dict:
-    sys.path.insert(0, str(GLOBAL_SCRIPTS))
+    if str(GLOBAL_SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(GLOBAL_SCRIPTS))
     import build_global_data  # noqa: E402
 
     entry = build_global_data._creature(CREATURES / cid)
@@ -505,6 +553,7 @@ GCS = "https://storage.googleapis.com/"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 BRAIN_RE = re.compile(r"^[a-z][a-z0-9_-]{0,79}_v[0-9]{1,4}$")
 MAX_RUN_FILE = 512 * 1024 * 1024
+
 
 def brains_container():
     """The shared brain store's container (stpobrains/brains), with the same sign-in as the model store."""
@@ -602,14 +651,24 @@ def publish_brain(job: Job, body: dict) -> None:
             index = tmp / "brains.json"
             current = read_blob(brains_container(), CLOUD_INDEX)
             index.write_bytes(current or b'{"brains": []}')
-            args = ["brains.py", "publish", str(run / "policy.onnx"), "--app", "UNITE", "--name", body["name"],
-                    "--note", str(body.get("note") or "")[:300]]
+            args = [
+                "brains.py",
+                "publish",
+                str(run / "policy.onnx"),
+                "--app",
+                "UNITE",
+                "--name",
+                body["name"],
+                "--note",
+                str(body.get("note") or "")[:300],
+            ]
             if (run / "latest.pt").is_file():
                 args += ["--checkpoint", str(run / "latest.pt")]
             if body.get("parent"):
                 args += ["--parent", body["parent"]]
-            code, _ = run_step(job, args, TOOLS, {"UNITE_BRAINS_INDEX": str(index),
-                                                  "UNITE_BRAINS_CACHE": str(tmp / "cache")})
+            code, _ = run_step(
+                job, args, TOOLS, {"UNITE_BRAINS_INDEX": str(index), "UNITE_BRAINS_CACHE": str(tmp / "cache")}
+            )
             if code != 0:
                 raise RuntimeError("Not Complete: the shared brain store refused the brain. See the log.")
             job.finish("publish")
@@ -629,8 +688,9 @@ def publish_brain(job: Job, body: dict) -> None:
             if code != 0 or len(pages) != 1:
                 raise RuntimeError("Not Complete: the brain is in the store, but the run report failed. See the log.")
             upload_to(brains_container(), f"{REPORTS}/{pages[0].name}", pages[0].read_bytes(), "text/html")
-            upload_to(brains_container(), f"{REPORTS}/index.json", (SITE_RUNS / "index.json").read_bytes(),
-                      "application/json")
+            upload_to(
+                brains_container(), f"{REPORTS}/index.json", (SITE_RUNS / "index.json").read_bytes(), "application/json"
+            )
             job.finish("report")
             job.result = {"name": body["name"], "sha": body["sha"], "report": pages[0].stem}
             with job.lock:
@@ -653,8 +713,11 @@ def remove_brains(body: dict) -> tuple[int, dict]:
     try:
         current = read_blob(brains_container(), CLOUD_INDEX)
         brains = json.loads(current).get("brains", []) if current else []
-        shas = [b["policy_sha256"] for b in brains
-                if b.get("creature") == creature and SHA_RE.match(str(b.get("policy_sha256") or ""))]
+        shas = [
+            b["policy_sha256"]
+            for b in brains
+            if b.get("creature") == creature and SHA_RE.match(str(b.get("policy_sha256") or ""))
+        ]
         if not shas:
             return 200, {"creature": creature, "removed": []}
         names = [b.get("name") for b in brains if b.get("policy_sha256") in shas]
@@ -662,8 +725,14 @@ def remove_brains(body: dict) -> tuple[int, dict]:
             index = Path(tmp) / "brains.json"
             index.write_bytes(current or b"{}")
             env = {**tool_env(), "UNITE_BRAINS_INDEX": str(index), "UNITE_BRAINS_CACHE": str(Path(tmp) / "cache")}
-            r = subprocess.run([sys.executable, "brains.py", "remove", *shas], cwd=TOOLS, env=env,
-                               capture_output=True, text=True, timeout=300)
+            r = subprocess.run(
+                [sys.executable, "brains.py", "remove", *shas],
+                cwd=TOOLS,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
         if r.returncode != 0:
             return 502, {"error": f"brains.py remove exited {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"}
         return 200, {"creature": creature, "removed": names}
@@ -678,6 +747,7 @@ def upload_to(c, name: str, data: bytes, content_type_: str) -> None:
 
 
 # ─── reward plug-in smoke test ───────────────────────────────────────────────
+
 
 def smoke_skill(body: dict) -> tuple[int, dict]:
     """The PC's check of an AI-written reward plug-in (AST rules + 20 MuJoCo steps) on any model, built-in or cloud."""
@@ -698,9 +768,25 @@ def smoke_skill(body: dict) -> tuple[int, dict]:
             (Path(tmp) / f"{skill}.py").write_text(code, encoding="utf-8")
             spec_path = Path(tmp) / f"{skill}.json"
             spec_path.write_text(spec, encoding="utf-8")
-            r = subprocess.run([sys.executable, "validate_skill_plugin.py", "--smoke", "--creature", creature,
-                                "--skill", skill, "--spec", str(spec_path), "--json"],
-                               cwd=TOOLS, env=tool_env(), capture_output=True, text=True, timeout=SMOKE_TIMEOUT_S)
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    "validate_skill_plugin.py",
+                    "--smoke",
+                    "--creature",
+                    creature,
+                    "--skill",
+                    skill,
+                    "--spec",
+                    str(spec_path),
+                    "--json",
+                ],
+                cwd=TOOLS,
+                env=tool_env(),
+                capture_output=True,
+                text=True,
+                timeout=SMOKE_TIMEOUT_S,
+            )
     except subprocess.TimeoutExpired:
         return 200, {"ran": True, "ok": False, "error": f"MuJoCo smoke check timed out after {SMOKE_TIMEOUT_S} s."}
     finally:
@@ -713,6 +799,7 @@ def smoke_skill(body: dict) -> tuple[int, dict]:
 
 
 # ─── HTTP ────────────────────────────────────────────────────────────────────
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "unite-tools/1"
@@ -775,9 +862,18 @@ class Handler(BaseHTTPRequestHandler):
                 with tempfile.TemporaryDirectory(prefix="unite-preview-") as tmp:
                     xml = Path(tmp) / "draft.xml"
                     xml.write_text(mjcf, encoding="utf-8")
-                    return self.reply(*run_preview(["--preview-mjcf", str(xml), "--contract-kind",
-                                                    safe_kind(body.get("kind")), "--category",
-                                                    safe_category(body.get("category"))]))
+                    return self.reply(
+                        *run_preview(
+                            [
+                                "--preview-mjcf",
+                                str(xml),
+                                "--contract-kind",
+                                safe_kind(body.get("kind")),
+                                "--category",
+                                safe_category(body.get("category")),
+                            ]
+                        )
+                    )
             if path == "/skills/smoke":
                 return self.reply(*smoke_skill(body))
             if path == "/brains/publish":

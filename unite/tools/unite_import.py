@@ -64,54 +64,105 @@ import pocontract_lib as L  # noqa: E402
 import unite_rig_io as RIO  # noqa: E402
 
 TOOL_VERSION = "1.0.0"
-DENSITY = 1000.0          # kg/m^3, a human body is 985-1010
-BMI = 22.0                # default humanoid mass = BMI x height^2
-SAG_RAD = 0.15            # a servo deflects this far under its reference load (sets kp; action_scale = 0.75 x this)
-FLOOR_FRAC = 0.04         # a body whose skin comes this close to the floor (x height) is a foot
-GL_TO_MJ = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)   # glTF Y-up -> MuJoCo Z-up
+DENSITY = 1000.0  # kg/m^3, a human body is 985-1010
+BMI = 22.0  # default humanoid mass = BMI x height^2
+SAG_RAD = 0.15  # a servo deflects this far under its reference load (sets kp; action_scale = 0.75 x this)
+FLOOR_FRAC = 0.04  # a body whose skin comes this close to the floor (x height) is a foot
+GL_TO_MJ = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)  # glTF Y-up -> MuJoCo Z-up
 OPTION = '<option timestep="0.005" integrator="implicitfast" iterations="10" ls_iterations="20"/>'
 
 # Bones that never become a body: merged into their kept parent (or the root) by name.
-DECOR = re.compile(r"twist|share|_end$|end$|^ik_|_ik_|ik$|roll$|thumb|index|middle|mid\d|ring|pinky|finger|"
-                   r"eye|jaw|teeth|tongue|facial|brow|lip|cheek|breast|ribs|hair|cloth|skirt|weapon|prop", re.I)
+DECOR = re.compile(
+    r"twist|share|_end$|end$|^ik_|_ik_|ik$|roll$|thumb|index|middle|mid\d|ring|pinky|finger|"
+    r"eye|jaw|teeth|tongue|facial|brow|lip|cheek|breast|ribs|hair|cloth|skirt|weapon|prop",
+    re.I,
+)
 
 # ---------------------------------------------------------------- conventions
 
 SIDES = (("l", "Left", "_l"), ("r", "Right", "_r"))
 TEMPLATES = {
-    "mixamo": {"pelvis": ["Hips"], "torso": ["Spine"], "head": ["Neck", "Head"],
-               **{f"{p}_{s}": [f"{S}{b}"] for s, S, _ in SIDES for p, b in (
-                   ("thigh", "UpLeg"), ("shin", "Leg"), ("foot", "Foot"), ("toe", "ToeBase"),
-                   ("upperarm", "Arm"), ("forearm", "ForeArm"), ("hand", "Hand"))}},
-    "ue5": {"pelvis": ["pelvis"], "torso": ["spine_01"], "head": ["neck_01", "head"],
-            **{f"{p}_{s}": [f"{b}{x}"] for s, _, x in SIDES for p, b in (
-                ("thigh", "thigh"), ("shin", "calf"), ("foot", "foot"), ("toe", "ball"),
-                ("upperarm", "upperarm"), ("forearm", "lowerarm"), ("hand", "hand"))}},
+    "mixamo": {
+        "pelvis": ["Hips"],
+        "torso": ["Spine"],
+        "head": ["Neck", "Head"],
+        **{
+            f"{p}_{s}": [f"{S}{b}"]
+            for s, S, _ in SIDES
+            for p, b in (
+                ("thigh", "UpLeg"),
+                ("shin", "Leg"),
+                ("foot", "Foot"),
+                ("toe", "ToeBase"),
+                ("upperarm", "Arm"),
+                ("forearm", "ForeArm"),
+                ("hand", "Hand"),
+            )
+        },
+    },
+    "ue5": {
+        "pelvis": ["pelvis"],
+        "torso": ["spine_01"],
+        "head": ["neck_01", "head"],
+        **{
+            f"{p}_{s}": [f"{b}{x}"]
+            for s, _, x in SIDES
+            for p, b in (
+                ("thigh", "thigh"),
+                ("shin", "calf"),
+                ("foot", "foot"),
+                ("toe", "ball"),
+                ("upperarm", "upperarm"),
+                ("forearm", "lowerarm"),
+                ("hand", "hand"),
+            )
+        },
+    },
 }
-DETECT = {"mixamo": {"hips", "spine", "leftupleg", "leftleg", "leftarm", "leftforearm"},
-          "ue5": {"pelvis", "spine_01", "thigh_l", "calf_l", "upperarm_l", "lowerarm_l"}}
+DETECT = {
+    "mixamo": {"hips", "spine", "leftupleg", "leftleg", "leftarm", "leftforearm"},
+    "ue5": {"pelvis", "spine_01", "thigh_l", "calf_l", "upperarm_l", "lowerarm_l"},
+}
 
 # Range of motion (rad) around the arms-down, legs-straight neutral; *_l side, the right side is mirrored where the
 # sign of the motion flips (roll, yaw). Axes: pitch = lateral (+Y-ish), roll = forward (+X-ish), yaw = along the bone.
 ROM = {
-    "hip_pitch": (-2.0, 0.5), "hip_roll": (-0.3, 0.8), "hip_yaw": (-0.6, 0.6), "knee": (0.0, 2.4),
-    "ankle_pitch": (-0.7, 0.7), "ankle_roll": (-0.35, 0.35), "toe": (-0.5, 0.8),
-    "waist_yaw": (-0.6, 0.6), "waist_roll": (-0.3, 0.3), "waist_pitch": (-0.3, 0.7),
-    "shoulder_pitch": (-2.6, 0.8), "shoulder_roll": (-0.4, 2.2), "shoulder_yaw": (-1.2, 1.2), "elbow": (-2.4, 0.0),
-    "wrist": (-0.8, 0.8), "head_yaw": (-1.0, 1.0), "head_pitch": (-0.6, 0.8),
+    "hip_pitch": (-2.0, 0.5),
+    "hip_roll": (-0.3, 0.8),
+    "hip_yaw": (-0.6, 0.6),
+    "knee": (0.0, 2.4),
+    "ankle_pitch": (-0.7, 0.7),
+    "ankle_roll": (-0.35, 0.35),
+    "toe": (-0.5, 0.8),
+    "waist_yaw": (-0.6, 0.6),
+    "waist_roll": (-0.3, 0.3),
+    "waist_pitch": (-0.3, 0.7),
+    "shoulder_pitch": (-2.6, 0.8),
+    "shoulder_roll": (-0.4, 2.2),
+    "shoulder_yaw": (-1.2, 1.2),
+    "elbow": (-2.4, 0.0),
+    "wrist": (-0.8, 0.8),
+    "head_yaw": (-1.0, 1.0),
+    "head_pitch": (-0.6, 0.8),
 }
 MIRROR = {"hip_roll", "hip_yaw", "shoulder_roll", "shoulder_yaw"}
 # part -> [(role stem or None, axis kind, joint-name stem)]
 PART_JOINTS = {
-    "torso": [("waist_yaw", "yaw_z", "waist_yaw"), ("waist_roll", "roll_x", "waist_roll"),
-              (None, "pitch_y", "waist_pitch")],
+    "torso": [
+        ("waist_yaw", "yaw_z", "waist_yaw"),
+        ("waist_roll", "roll_x", "waist_roll"),
+        (None, "pitch_y", "waist_pitch"),
+    ],
     "head": [("head_yaw", "yaw_z", "head_yaw"), ("head_pitch", "pitch_y", "head_pitch")],
     "thigh": [("hip_pitch", "pitch", "hip_pitch"), ("hip_roll", "roll", "hip_roll"), ("hip_yaw", "yaw", "hip_yaw")],
     "shin": [("knee", "pitch", "knee")],
     "foot": [("ankle_pitch", "pitch_y", "ankle_pitch"), ("ankle_roll", "roll_x", "ankle_roll")],
     "toe": [("toe", "pitch_y", "toe")],
-    "upperarm": [("shoulder_pitch", "pitch", "shoulder_pitch"), ("shoulder_roll", "roll", "shoulder_roll"),
-                 ("shoulder_yaw", "yaw", "shoulder_yaw")],
+    "upperarm": [
+        ("shoulder_pitch", "pitch", "shoulder_pitch"),
+        ("shoulder_roll", "roll", "shoulder_roll"),
+        ("shoulder_yaw", "yaw", "shoulder_yaw"),
+    ],
     "forearm": [("elbow", "pitch", "elbow")],
     "hand": [("wrist", "roll", "wrist")],
 }
@@ -139,6 +190,7 @@ def detect_convention(names: list[str]) -> str:
 
 
 # ---------------------------------------------------------------- the bone tree
+
 
 class Tree:
     """The rig's bones with the vertex statistics the importer needs."""
@@ -199,6 +251,7 @@ def _own_counts(tree: Tree, owner: np.ndarray) -> np.ndarray:
 
 # ---------------------------------------------------------------- part assignment
 
+
 def assign_template(tree: Tree, convention: str):
     """Mixamo / UE5: parts by name. Returns (part_of_bone {bone: part}, root bone)."""
     by = {_strip(n).lower(): i for i, n in enumerate(tree.rig.bone_names)}
@@ -209,8 +262,10 @@ def assign_template(tree: Tree, convention: str):
                 parts[by[c.lower()]] = part
                 break
     if "pelvis" not in parts.values():
-        raise RIO.BadInput(f"{convention} rig without its pelvis bone ({TEMPLATES[convention]['pelvis']}): "
-                          "pick the skeleton the file was rigged with, or Custom rig for a non-humanoid")
+        raise RIO.BadInput(
+            f"{convention} rig without its pelvis bone ({TEMPLATES[convention]['pelvis']}): "
+            "pick the skeleton the file was rigged with, or Custom rig for a non-humanoid"
+        )
     root = next(b for b, p in parts.items() if p == "pelvis")
     # a bone whose skin is negligible would become a massless body: merge it (e.g. an unweighted toe)
     owner = _resolve(tree, set(parts), root)
@@ -269,7 +324,7 @@ def find_legs(tree: Tree, kept: set[int], root: int):
     z = tree.rig.verts[:, 2]
     zmin = np.full(tree.n, np.inf)
     vb = owner[tree.dominant]
-    for b in kept:   # a body is on the floor when a real part of it is (10 %), not a hem or a few stray vertices
+    for b in kept:  # a body is on the floor when a real part of it is (10 %), not a hem or a few stray vertices
         sel = vb == b
         if sel.sum():
             zmin[b] = np.percentile(z[sel], 10)
@@ -355,8 +410,8 @@ def assign_generic(tree: Tree):
         if len(spine) > 1 and "torso" not in parts.values() and "head" not in parts.values():
             parts[spine[1]] = "head"
         for chain in legs:
-            names = LEG_PARTS[:len(chain)] if len(chain) <= 4 else ("thigh", "shin", "foot", "toe")
-            if len(chain) > 4:   # merge the shortest links until four remain
+            names = LEG_PARTS[: len(chain)] if len(chain) <= 4 else ("thigh", "shin", "foot", "toe")
+            if len(chain) > 4:  # merge the shortest links until four remain
                 chain = list(chain)
                 while len(chain) > 4:
                     seg = [np.linalg.norm(tree.head[chain[i + 1]] - tree.head[chain[i]]) for i in range(len(chain) - 1)]
@@ -372,7 +427,7 @@ def assign_generic(tree: Tree):
             while len(kids[chain[-1]]) == 1:
                 chain.append(kids[chain[-1]][0])
             chain = chain[-3:]
-            for b, p in zip(chain, ARM_PARTS[3 - len(chain):], strict=False):
+            for b, p in zip(chain, ARM_PARTS[3 - len(chain) :], strict=False):
                 parts[b] = p
         kind = "humanoid"
         fwd = facing_from_feet(tree, feet, owner, kept)
@@ -398,8 +453,11 @@ def assign_generic(tree: Tree):
         fwd = long_ax if front >= back else -long_ax
         # neck = first trunk body beyond the front hips, tail = first beyond the rear
         for sign, part in ((1, "neck"), (-1, "tail")):
-            cands = [b for b in trunk if b != root and b not in carries_leg
-                     and sign * ((tree.head[b] - centre) @ fwd) > 0.5 * span]
+            cands = [
+                b
+                for b in trunk
+                if b != root and b not in carries_leg and sign * ((tree.head[b] - centre) @ fwd) > 0.5 * span
+            ]
             if cands:
                 parts[min(cands, key=lambda b: len(tree.ancestors(b)))] = part
         return parts, root, "quadruped", fwd, legs, kept
@@ -415,6 +473,7 @@ def assign_generic(tree: Tree):
 
 
 # ---------------------------------------------------------------- geometry fits
+
 
 def fit_capsule(P: np.ndarray):
     c = P.mean(axis=0)
@@ -479,6 +538,7 @@ def geom_volume(g) -> float:
 
 # ---------------------------------------------------------------- the importer
 
+
 def _unit(v):
     n = np.linalg.norm(v)
     return v / n if n > 1e-9 else v
@@ -523,15 +583,19 @@ def align_skeleton(rig: RIO.Rig):
     best = max((R for R in rots if err(R) <= 1.25 * e_min + 0.005 * H), key=lambda R: float(np.trace(R)))
     if base < 0.15 * H or err(best) > 0.5 * base:
         if base > 0.25 * H:
-            raise RIO.BadInput(f"the skeleton does not sit inside the mesh (median bone-to-skin distance "
-                               f"{base:.2f} of a {H:.2f} model) and no axis rotation fixes it; re-export the rig")
+            raise RIO.BadInput(
+                f"the skeleton does not sit inside the mesh (median bone-to-skin distance "
+                f"{base:.2f} of a {H:.2f} model) and no axis rotation fixes it; re-export the rig"
+            )
         return rig, None
     bw = rig.bone_world.copy()
     bw[:, :3, :3] = best @ bw[:, :3, :3]
     bw[:, :3, 3] = bw[:, :3, 3] @ best.T
     rig.bone_world = bw
-    return rig, (f"skeleton was in another frame than the mesh (median bone-to-skin {base:.2f} m); rotated onto it "
-                 f"(residual {err(best):.3f} m)")
+    return rig, (
+        f"skeleton was in another frame than the mesh (median bone-to-skin {base:.2f} m); rotated onto it "
+        f"(residual {err(best):.3f} m)"
+    )
 
 
 def normalise(rig: RIO.Rig, height_m: float | None):
@@ -588,7 +652,7 @@ def plan(rig: RIO.Rig, convention: str, forward: str):
         fwd = _unit((GL_TO_MJ @ (sgn * np.array(gl, dtype=np.float64))) * np.array([1, 1, 0]))
         notes.append(f"facing from --forward {forward} (glTF axes)")
     elif fwd is None:
-        fwd = GL_TO_MJ @ np.array([0, 0, 1.0])   # glTF's convention: the model looks down +Z
+        fwd = GL_TO_MJ @ np.array([0, 0, 1.0])  # glTF's convention: the model looks down +Z
         notes.append("facing could not be inferred from the geometry: glTF +Z assumed (--forward to override)")
     R = _yaw_to_x(fwd)
     rig = rig.transformed(R, np.zeros(3), 1.0)
@@ -610,8 +674,9 @@ def plan(rig: RIO.Rig, convention: str, forward: str):
         for b, p in list(fixed.items()):
             base = p.rsplit("_", 1)[0]
             if base in ("shin", "foot", "toe", "forearm", "hand"):
-                a = next((x for x in tree.ancestors(b) if fixed.get(x, "").rsplit("_", 1)[0] in ("thigh", "upperarm")),
-                         None)
+                a = next(
+                    (x for x in tree.ancestors(b) if fixed.get(x, "").rsplit("_", 1)[0] in ("thigh", "upperarm")), None
+                )
                 if a is not None:
                     fixed[b] = f"{base}_{fixed[a].rsplit('_', 1)[1]}"
         # left and right must match: a toe (or any limb part) kept on one side only is merged on both
@@ -678,12 +743,16 @@ def _joint_specs(part, side, d, body):
             out.append((f"{leg}_foot_joint", None, np.array([0, 1.0, 0]), (-0.8, 0.8)))
         return out
     if part == "neck":
-        return [("neck_pitch_joint", "head_pitch", np.array([0, 1.0, 0]), (-0.6, 0.6)),
-                ("neck_yaw_joint", "head_yaw", np.array([0, 0, 1.0]), (-0.8, 0.8))]
+        return [
+            ("neck_pitch_joint", "head_pitch", np.array([0, 1.0, 0]), (-0.6, 0.6)),
+            ("neck_yaw_joint", "head_yaw", np.array([0, 0, 1.0]), (-0.8, 0.8)),
+        ]
     # tail and free bodies
     stem = part if part == "tail" else body
-    return [(f"{stem}_pitch_joint", None, np.array([0, 1.0, 0]), (-0.6, 0.6)),
-            (f"{stem}_yaw_joint", None, np.array([0, 0, 1.0]), (-0.6, 0.6))]
+    return [
+        (f"{stem}_pitch_joint", None, np.array([0, 1.0, 0]), (-0.6, 0.6)),
+        (f"{stem}_yaw_joint", None, np.array([0, 0, 1.0]), (-0.6, 0.6)),
+    ]
 
 
 QUAD_ROLE = {"hip": "hip", "thigh": "thigh", "calf": "calf"}
@@ -696,8 +765,9 @@ def _quad_role(jname):
     return L.QUAD_NATIVE.get((m.group(1).lower(), m.group(2)))  # the native quadruped socket: fl/fr/rl/rr legs
 
 
-def build_model(rig: RIO.Rig, tree: Tree, parts: dict, root: int, kind: str, legs, mass_kg: float | None,
-                height_m: float):
+def build_model(
+    rig: RIO.Rig, tree: Tree, parts: dict, root: int, kind: str, legs, mass_kg: float | None, height_m: float
+):
     """Bodies, geoms, joints, actuators. Returns a dict the writers use."""
     kept = set(parts)
     owner = _resolve(tree, kept, root)
@@ -715,6 +785,7 @@ def build_model(rig: RIO.Rig, tree: Tree, parts: dict, root: int, kind: str, leg
         order.append(b)
         for k in sorted(kids[b], key=lambda x: (tree.head[x][2] * -1, x)):
             walk(k)
+
     walk(root)
 
     def distal_point(b):
@@ -731,21 +802,28 @@ def build_model(rig: RIO.Rig, tree: Tree, parts: dict, root: int, kind: str, leg
         part = parts[b]
         base, side = (part.rsplit("_", 1) + [None])[:2] if part.rsplit("_", 1)[-1] in ("l", "r") else (part, None)
         P = rig.verts[vbody == b]
-        foot_like = base in ("foot", "toe") or (part.startswith("qleg") and any(b == c[min(len(c), 3) - 1]
-                                                                                 for c in legs))
+        foot_like = base in ("foot", "toe") or (
+            part.startswith("qleg") and any(b == c[min(len(c), 3) - 1] for c in legs)
+        )
         if len(P) >= 4:
             geoms = _fit_body(P, tree.dominant[vbody == b], foot_like)
         else:
             geoms = [("sphere", tree.head[b].copy(), None, 0.02)]
         d = _unit(distal_point(b) - tree.head[b])
         joints = [] if b == root else _joint_specs(base, side, d, names[b])
-        bodies[b] = {"name": names[b], "part": part, "head": tree.head[b].copy(), "geoms": geoms, "joints": joints,
-                     "parent": None if b == root else _kept_ancestor(tree, tree.parent[b], kept, root),
-                     "nverts": int(len(P))}
+        bodies[b] = {
+            "name": names[b],
+            "part": part,
+            "head": tree.head[b].copy(),
+            "geoms": geoms,
+            "joints": joints,
+            "parent": None if b == root else _kept_ancestor(tree, tree.parent[b], kept, root),
+            "nverts": int(len(P)),
+        }
     vols = {b: [geom_volume(g) for g in v["geoms"]] for b, v in bodies.items()}
     total_vol = sum(sum(x) for x in vols.values())
     if mass_kg is None:
-        mass_kg = BMI * height_m ** 2 if kind == "humanoid" else DENSITY * total_vol
+        mass_kg = BMI * height_m**2 if kind == "humanoid" else DENSITY * total_vol
     scale = mass_kg / (DENSITY * total_vol)
     for b, v in bodies.items():
         v["gmass"] = [max(0.05 / len(vols[b]), DENSITY * x * scale) for x in vols[b]]
@@ -763,8 +841,10 @@ def build_model(rig: RIO.Rig, tree: Tree, parts: dict, root: int, kind: str, leg
 
     def com(bs):
         m = sum(bodies[x]["mass"] for x in bs)
-        c = sum(gm * _geom_centre(g) for x in bs
-                for g, gm in zip(bodies[x]["geoms"], bodies[x]["gmass"], strict=True)) / m
+        c = (
+            sum(gm * _geom_centre(g) for x in bs for g, gm in zip(bodies[x]["geoms"], bodies[x]["gmass"], strict=True))
+            / m
+        )
         return m, c
 
     leg_of = {}
@@ -801,14 +881,12 @@ def _geom_centre(g):
 def _geom_xml(g, head, name, mass):
     if g[0] == "capsule":
         a, b = g[1] - head, g[2] - head
-        return (f'<geom name="{name}" type="capsule" fromto="{_f(a)} {_f(b)}" size="{g[3]:.5g}" '
-                f'mass="{mass:.6g}"/>')
+        return f'<geom name="{name}" type="capsule" fromto="{_f(a)} {_f(b)}" size="{g[3]:.5g}" mass="{mass:.6g}"/>'
     if g[0] == "sphere":
         return f'<geom name="{name}" type="sphere" pos="{_f(g[1] - head)}" size="{g[3]:.5g}" mass="{mass:.6g}"/>'
     c, yaw, half = g[1], g[2], g[3]
     q = (math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
-    return (f'<geom name="{name}" type="box" pos="{_f(c - head)}" quat="{_f(q)}" size="{_f(half)}" '
-            f'mass="{mass:.6g}"/>')
+    return f'<geom name="{name}" type="box" pos="{_f(c - head)}" quat="{_f(q)}" size="{_f(half)}" mass="{mass:.6g}"/>'
 
 
 def _neutral_joint_angles(model: dict) -> dict[str, float]:
@@ -856,8 +934,10 @@ def source_xml(cid, model, excludes, root_z_shift=0.0, home_joints: dict[str, fl
             lines.append(f'{pad}  <site name="imu" size="0.01"/>')
         for jn, _role, axis, rng in v["joints"]:
             s = v["servo"]
-            lines.append(f'{pad}  <joint name="{jn}" axis="{_f(axis)}" range="{rng[0]:.4f} {rng[1]:.4f}" '
-                         f'damping="{s["damping"]:.4g}" armature="{s["armature"]:.4g}"/>')
+            lines.append(
+                f'{pad}  <joint name="{jn}" axis="{_f(axis)}" range="{rng[0]:.4f} {rng[1]:.4f}" '
+                f'damping="{s["damping"]:.4g}" armature="{s["armature"]:.4g}"/>'
+            )
         for k, (g, gm) in enumerate(zip(v["geoms"], v["gmass"], strict=False)):
             gname = v["name"] + ("_geom" if k == 0 else f"_geom{k}")
             lines.append(pad + "  " + _geom_xml(g, v["head"], gname, gm))
@@ -874,9 +954,11 @@ def source_xml(cid, model, excludes, root_z_shift=0.0, home_joints: dict[str, fl
         for jn, _role, _axis, rng in v["joints"]:
             s = v["servo"]
             joint_q0.append(f"{home_joints.get(jn, 0.0):.5g}")
-            acts.append(f'    <general name="{jn}" joint="{jn}" ctrlrange="{rng[0]:.4f} {rng[1]:.4f}" '
-                        f'forcerange="{-s["effort"]:.4g} {s["effort"]:.4g}" forcelimited="true" biastype="affine" '
-                        f'gainprm="{s["kp"]:.5g}" biasprm="0 {-s["kp"]:.5g} {-s["kd"]:.5g}"/>')
+            acts.append(
+                f'    <general name="{jn}" joint="{jn}" ctrlrange="{rng[0]:.4f} {rng[1]:.4f}" '
+                f'forcerange="{-s["effort"]:.4g} {s["effort"]:.4g}" forcelimited="true" biastype="affine" '
+                f'gainprm="{s["kp"]:.5g}" biasprm="0 {-s["kp"]:.5g} {-s["kd"]:.5g}"/>'
+            )
     exc = "\n".join(f'    <exclude body1="{a}" body2="{b}"/>' for a, b in excludes)
     root_pos = bodies[root]["head"] + np.array([0, 0, root_z_shift])
     home = " ".join([_f(root_pos), "1 0 0 0"] + joint_q0)
@@ -966,8 +1048,9 @@ def _cap_texture(data: bytes, mime: str) -> tuple[bytes, str]:
     return out.getvalue(), "image/jpeg"
 
 
-def write_skin(cid: str, rig: RIO.Rig, model: dict, keep_textures: bool, input_name: str,
-               repose_to_home: bool = False) -> Path:
+def write_skin(
+    cid: str, rig: RIO.Rig, model: dict, keep_textures: bool, input_name: str, repose_to_home: bool = False
+) -> Path:
     """The input mesh, re-bound: one bone per MuJoCo body (same name, same tree), bind pose = home keyframe."""
     import build_skin as SK
 
@@ -989,7 +1072,7 @@ def write_skin(cid: str, rig: RIO.Rig, model: dict, keep_textures: bool, input_n
     tw /= np.maximum(tw.sum(axis=1, keepdims=True), 1e-12)
     J = top.astype(np.uint16)
     Wt = tw.astype(np.float32)
-    Wt[:, 0] += 1.0 - Wt.sum(axis=1)          # exact sums after float32 rounding
+    Wt[:, 0] += 1.0 - Wt.sum(axis=1)  # exact sums after float32 rounding
 
     verts_zup = rig.verts
     if repose_to_home:
@@ -1042,38 +1125,49 @@ def write_skin(cid: str, rig: RIO.Rig, model: dict, keep_textures: bool, input_n
                 data, mime = _cap_texture(rig.images[ti]["data"], rig.images[ti]["mime"])
                 raw = np.frombuffer(data, dtype=np.uint8).reshape(-1, 1)
                 bv = bin_.add(raw, 5121, "SCALAR")
-                view = bin_.accessors.pop(bv)["bufferView"]          # images reference views, not accessors
+                view = bin_.accessors.pop(bv)["bufferView"]  # images reference views, not accessors
                 images.append({"bufferView": view, "mimeType": mime})
                 textures.append({"source": len(images) - 1})
                 img_map[ti] = len(textures) - 1
             pbr["baseColorTexture"] = {"index": img_map[ti]}
         materials.append({"name": mat["name"], "pbrMetallicRoughness": pbr})
-        idx = rig.faces[f0:f0 + fn].astype(np.uint32).reshape(-1, 1)
+        idx = rig.faces[f0 : f0 + fn].astype(np.uint32).reshape(-1, 1)
         a_idx = bin_.add(idx, 5125, "SCALAR", 34963)
         prims.append({"attributes": attrs, "indices": a_idx, "material": len(materials) - 1})
     a_ibm = bin_.add(ibm, 5126, "MAT4")
     mesh_node = len(nodes)
     nodes.append({"name": f"{cid}_skin", "mesh": 0, "skin": 0})
     gltf = {
-        "asset": {"version": "2.0", "generator": "PoPunkouterSoftware unite/tools/unite_import.py",
-                  "extras": {"unite": {
-                      "creature": cid,
-                      "contract_version": int(contract.get("contract_version", L.CONTRACT_MAJOR)),
-                      "morphology_sha256": contract["hashes"]["morphology_sha256"],
-                      "bind_pose": "home keyframe (contract.action.default)",
-                      "rig": "one bone per MuJoCo body, named and parented like the body tree",
-                      "skinning": "smooth: the imported mesh's own weights; merged bones (fingers, twists, toes, "
-                                  "face, ...) folded onto the body they were merged into; 4 weights per vertex",
-                      "source_mesh": input_name,
-                      "imported": True,
-                      "up": "Y (unite_root rotates MuJoCo Z-up by -90 deg about X)",
-                      "mujoco": __import__("mujoco").__version__,
-                  }}},
+        "asset": {
+            "version": "2.0",
+            "generator": "PoPunkouterSoftware unite/tools/unite_import.py",
+            "extras": {
+                "unite": {
+                    "creature": cid,
+                    "contract_version": int(contract.get("contract_version", L.CONTRACT_MAJOR)),
+                    "morphology_sha256": contract["hashes"]["morphology_sha256"],
+                    "bind_pose": "home keyframe (contract.action.default)",
+                    "rig": "one bone per MuJoCo body, named and parented like the body tree",
+                    "skinning": "smooth: the imported mesh's own weights; merged bones (fingers, twists, toes, "
+                    "face, ...) folded onto the body they were merged into; 4 weights per vertex",
+                    "source_mesh": input_name,
+                    "imported": True,
+                    "up": "Y (unite_root rotates MuJoCo Z-up by -90 deg about X)",
+                    "mujoco": __import__("mujoco").__version__,
+                }
+            },
+        },
         "scene": 0,
         "scenes": [{"nodes": [0, mesh_node]}],
         "nodes": nodes,
-        "skins": [{"name": f"{cid}_rig", "skeleton": 0, "joints": [1 + index[b] for b in bodies],
-                   "inverseBindMatrices": a_ibm}],
+        "skins": [
+            {
+                "name": f"{cid}_rig",
+                "skeleton": 0,
+                "joints": [1 + index[b] for b in bodies],
+                "inverseBindMatrices": a_ibm,
+            }
+        ],
         "materials": materials,
         "meshes": [{"name": f"{cid}_mesh", "primitives": prims}],
         "buffers": [{"byteLength": len(bin_.data)}],
@@ -1089,6 +1183,7 @@ def write_skin(cid: str, rig: RIO.Rig, model: dict, keep_textures: bool, input_n
 
 # ---------------------------------------------------------------- emit + check
 
+
 def _free_morphology_id(cid: str, requested: int | None, kind: str, notes: list) -> int:
     """Deterministic metadata slot (UNITE v3 observations use continuous 8-float morphology_desc, not one-hot)."""
     used = {}
@@ -1097,15 +1192,22 @@ def _free_morphology_id(cid: str, requested: int | None, kind: str, notes: list)
             continue
         c = json.loads(p.read_text(encoding="utf-8"))
         used.setdefault(int(c["roles"].get("morphology_id", 0)), []).append(
-            (p.parent.name, c.get("kind"), (p.parent / "import" / "import.json").exists()))
+            (p.parent.name, c.get("kind"), (p.parent / "import" / "import.json").exists())
+        )
     if requested is not None:
         return requested
     for i in range(8):
         if i not in used:
             return i
-    rank = sorted(used, key=lambda i: (not any(imp and k == kind for _, k, imp in used[i]),
-                                       not any(imp for _, _, imp in used[i]),
-                                       not any(k == kind for _, k, _ in used[i]), -i))
+    rank = sorted(
+        used,
+        key=lambda i: (
+            not any(imp and k == kind for _, k, imp in used[i]),
+            not any(imp for _, _, imp in used[i]),
+            not any(k == kind for _, k, _ in used[i]),
+            -i,
+        ),
+    )
     return rank[0]
 
 
@@ -1134,14 +1236,31 @@ def zero_action_rollout(cid: str, seconds: float = 3.0) -> dict:
         R = d.xmat[1].reshape(3, 3)
         if fell_at is None and (d.qpos[2] < 0.55 * z0 or R[2, 2] < 0.3):
             fell_at = (k + 1) * m.opt.timestep
-    return {"home_z": round(z0, 4), "final_z": round(float(d.qpos[2]), 4) if finite else None,
-            "fell_at_s": None if fell_at is None else round(fell_at, 3), "max_qvel": round(max_v, 2),
-            "finite": finite, "seconds": seconds}
+    return {
+        "home_z": round(z0, 4),
+        "final_z": round(float(d.qpos[2]), 4) if finite else None,
+        "fell_at_s": None if fell_at is None else round(fell_at, 3),
+        "max_qvel": round(max_v, 2),
+        "finite": finite,
+        "seconds": seconds,
+    }
 
 
-def import_rig(path: Path, cid: str, mass_kg=None, height_m=None, convention="auto", forward="auto",
-               keep_textures=False, morphology_id=None, blender=None, force=False, label=None, quiet=False,
-               neutral_pose=False) -> dict:
+def import_rig(
+    path: Path,
+    cid: str,
+    mass_kg=None,
+    height_m=None,
+    convention="auto",
+    forward="auto",
+    keep_textures=False,
+    morphology_id=None,
+    blender=None,
+    force=False,
+    label=None,
+    quiet=False,
+    neutral_pose=False,
+) -> dict:
     import build_creatures as BC
     import mujoco
 
@@ -1203,7 +1322,7 @@ def import_rig(path: Path, cid: str, mass_kg=None, height_m=None, convention="au
     pairs2, _ = _home_contacts(xml)
     if pairs2:
         xml = source_xml(cid, model, sorted(pairs | pairs2), shift, home_joints=home_joints)
-    mujoco.MjModel.from_xml_string(xml)   # compiles or raises
+    mujoco.MjModel.from_xml_string(xml)  # compiles or raises
 
     roles = {}
     allowed = set(L.ARCHETYPE_ROLES.get(kind, ()))
@@ -1217,31 +1336,59 @@ def import_rig(path: Path, cid: str, mass_kg=None, height_m=None, convention="au
     mid = _free_morphology_id(cid, morphology_id, kind, notes)
     meta = {
         "_comment": "unite_import.py provenance for this creature; build_creatures.py registers every "
-                    "creatures/*/import/import.json and rebuilds it from source.xml next to it.",
-        "tool": "unite_import.py", "tool_version": TOOL_VERSION,
-        "input": {"name": path.name, "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
-                  "converted_with": converted, "label": label or path.name},
-        "convention": conv, "kind": kind, "root_body": bodies[root]["name"], "morphology_id": mid,
-        "height_m": round(H, 4), "mass_kg": round(model["mass"], 4),
-        "assumptions": notes + [
+        "creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+        "tool": "unite_import.py",
+        "tool_version": TOOL_VERSION,
+        "input": {
+            "name": path.name,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "bytes": len(raw),
+            "converted_with": converted,
+            "label": label or path.name,
+        },
+        "convention": conv,
+        "kind": kind,
+        "root_body": bodies[root]["name"],
+        "morphology_id": mid,
+        "height_m": round(H, 4),
+        "mass_kg": round(model["mass"], 4),
+        "assumptions": notes
+        + [
             "frame: MuJoCo Z-up, metres, faces +X with its left on +Y, soles on z = 0 (R19, INDEX.md)",
             f"mass: geom volume x {DENSITY:g} kg/m^3 scaled to the total"
-            + ("" if mass_kg else (f" = {BMI:g} kg/m^2 x height^2 (humanoid default)" if kind == "humanoid"
-                                   else " (volume x density, no --mass-kg)")),
+            + (
+                ""
+                if mass_kg
+                else (
+                    f" = {BMI:g} kg/m^2 x height^2 (humanoid default)"
+                    if kind == "humanoid"
+                    else " (volume x density, no --mass-kg)"
+                )
+            ),
             "home keyframe = the rig's bind pose (every joint 0)",
             f"servo: kp = load torque / {SAG_RAD} rad, force limit = 3 x load torque, kd = 0.6 sqrt(kp I); load = body "
             "weight share x 0.35 x joint height for leg joints, distal mass x lever otherwise",
         ],
-        "bones": {tree.rig.bone_names[b]: bodies[_kept_ancestor(tree, b, set(bodies), root)]["name"]
-                  for b in range(tree.n)},
-        "bodies": {v["name"]: {"part": v["part"], "verts": v["nverts"], "mass": round(v["mass"], 4),
-                               "joints": [j[0] for j in v["joints"]]} for v in bodies.values()},
+        "bones": {
+            tree.rig.bone_names[b]: bodies[_kept_ancestor(tree, b, set(bodies), root)]["name"] for b in range(tree.n)
+        },
+        "bodies": {
+            v["name"]: {
+                "part": v["part"],
+                "verts": v["nverts"],
+                "mass": round(v["mass"], 4),
+                "joints": [j[0] for j in v["joints"]],
+            }
+            for v in bodies.values()
+        },
         "excluded_contacts_at_home": [list(p) for p in sorted(pairs)],
-        "notes": (f"Imported by tools/unite_import.py from the rigged mesh {label or path.name} ({conv} convention, "
-                  f"{kind}). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses "
-                  f"from volume scaled to {model['mass']:.1f} kg, joint ranges from a human range-of-motion table, "
-                  "servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input "
-                  "mesh re-bound to one bone per body (R47)."),
+        "notes": (
+            f"Imported by tools/unite_import.py from the rigged mesh {label or path.name} ({conv} convention, "
+            f"{kind}). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses "
+            f"from volume scaled to {model['mass']:.1f} kg, joint ranges from a human range-of-motion table, "
+            "servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input "
+            "mesh re-bound to one bone per body (R47)."
+        ),
     }
     if cdir.exists():
         for f in ("creature.xml", "scene.xml", "contract.json", "role_map.json", "skin.glb", "golden_role_obs.npz"):
@@ -1250,30 +1397,47 @@ def import_rig(path: Path, cid: str, mass_kg=None, height_m=None, convention="au
     (cdir / "import").mkdir(parents=True, exist_ok=True)
     (cdir / "import" / "source.xml").write_text(xml, encoding="utf-8", newline="\n")
     L.write_json(cdir / "import" / "import.json", meta)
-    L.write_json(cdir / "role_map.json", {
-        "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). DRAFT from "
-                    "unite_import.py: edit it, then rerun tools/build_creatures.py " + cid
-                    + " and tools/build_skin.py " + cid + ".",
-        "kind": kind, "roles": roles})
+    L.write_json(
+        cdir / "role_map.json",
+        {
+            "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). DRAFT from "
+            "unite_import.py: edit it, then rerun tools/build_creatures.py "
+            + cid
+            + " and tools/build_skin.py "
+            + cid
+            + ".",
+            "kind": kind,
+            "roles": roles,
+        },
+    )
 
     _step("emit")
     spec = BC.import_spec(cid)
     contract = BC.build_one(cid, spec, L.CREATURES)
     import role_obs as RO
+
     RO.write_golden(cid)
     _step("skin")
     skin = write_skin(cid, rig, model, keep_textures, path.name, repose_to_home=bool(home_joints))
     roles_total = len(contract["roles"]["canonical_order"])
     report = {
-        "id": cid, "convention": conv, "kind": kind, "bodies": len(bodies),
-        "joints": len(contract["morphology"]["joints"]), "roles_mapped": int(sum(contract["roles"]["mask"])),
+        "id": cid,
+        "convention": conv,
+        "kind": kind,
+        "bodies": len(bodies),
+        "joints": len(contract["morphology"]["joints"]),
+        "roles_mapped": int(sum(contract["roles"]["mask"])),
         "roles_total": roles_total,
-        "mass_kg": round(model["mass"], 2), "height_m": round(H, 3), "morphology_id": mid,
-        "skin_mb": round(skin.stat().st_size / 1e6, 2), "excluded_pairs": len(pairs),
-        "zero_action": zero_action_rollout(cid), "notes": notes,
-        "unmapped_roles": [rr for rr, k in zip(contract["roles"]["canonical_order"], contract["roles"]["mask"],
-                                               strict=True)
-                           if not k],
+        "mass_kg": round(model["mass"], 2),
+        "height_m": round(H, 3),
+        "morphology_id": mid,
+        "skin_mb": round(skin.stat().st_size / 1e6, 2),
+        "excluded_pairs": len(pairs),
+        "zero_action": zero_action_rollout(cid),
+        "notes": notes,
+        "unmapped_roles": [
+            rr for rr, k in zip(contract["roles"]["canonical_order"], contract["roles"]["mask"], strict=True) if not k
+        ],
     }
     if not quiet:
         _print_report(report, contract)
@@ -1285,14 +1449,19 @@ def _step(name):
 
 
 def _print_report(r, contract):
-    print(f"  {r['id']}: {r['convention']} {r['kind']}, {r['bodies']} bodies, {r['joints']} joints, roles "
-          f"{r['roles_mapped']}/{r.get('roles_total', L.N_ROLES)}, {r['mass_kg']} kg, {r['height_m']} m, "
-          f"morphology_id {r['morphology_id']}, skin {r['skin_mb']} MB")
+    print(
+        f"  {r['id']}: {r['convention']} {r['kind']}, {r['bodies']} bodies, {r['joints']} joints, roles "
+        f"{r['roles_mapped']}/{r.get('roles_total', L.N_ROLES)}, {r['mass_kg']} kg, {r['height_m']} m, "
+        f"morphology_id {r['morphology_id']}, skin {r['skin_mb']} MB"
+    )
     for n in r["notes"]:
         print(f"    - {n}")
     za = r["zero_action"]
-    state = ("NOT FINITE" if not za["finite"] else
-             (f"falls at {za['fell_at_s']} s" if za["fell_at_s"] is not None else f"stands {za['seconds']} s"))
+    state = (
+        "NOT FINITE"
+        if not za["finite"]
+        else (f"falls at {za['fell_at_s']} s" if za["fell_at_s"] is not None else f"stands {za['seconds']} s")
+    )
     print(f"  zero action: {state} (home z {za['home_z']}, final z {za['final_z']}, max |qvel| {za['max_qvel']})")
     unm = [rr for rr, k in zip(contract["roles"]["canonical_order"], contract["roles"]["mask"], strict=False) if not k]
     print(f"  unmapped roles: {', '.join(unm) or 'none'}")
@@ -1322,6 +1491,7 @@ def refresh_index():
 
 # ---------------------------------------------------------------- selftest
 
+
 def selftest() -> int:
     ok = True
     real = L.CREATURES
@@ -1331,19 +1501,28 @@ def selftest() -> int:
         fake.mkdir()
         L.CREATURES = fake
         try:
-            cases = [("mixamo", "selftest_mixamo", lambda p: RIO.synthetic_humanoid(p, "mixamo"), "humanoid", 26),
-                     ("ue5", "selftest_ue5", lambda p: RIO.synthetic_humanoid(p, "ue5"), "humanoid", 26),
-                     ("generic", "selftest_quad", RIO.synthetic_quadruped, "quadruped", 12)]
+            cases = [
+                ("mixamo", "selftest_mixamo", lambda p: RIO.synthetic_humanoid(p, "mixamo"), "humanoid", 26),
+                ("ue5", "selftest_ue5", lambda p: RIO.synthetic_humanoid(p, "ue5"), "humanoid", 26),
+                ("generic", "selftest_quad", RIO.synthetic_quadruped, "quadruped", 12),
+            ]
             for conv, cid, make, want_kind, min_roles in cases:
                 glb = make(tmp / f"{cid}.glb")
                 r = import_rig(glb, cid, convention="auto", quiet=True)
                 errs = verify(cid)
-                good = (not errs and r["convention"] == conv and r["kind"] == want_kind
-                        and r["roles_mapped"] >= min_roles and r["zero_action"]["finite"])
+                good = (
+                    not errs
+                    and r["convention"] == conv
+                    and r["kind"] == want_kind
+                    and r["roles_mapped"] >= min_roles
+                    and r["zero_action"]["finite"]
+                )
                 ok &= good
-                print(f"{'OK  ' if good else 'FAIL'} {cid}: {r['convention']} {r['kind']} bodies={r['bodies']} "
-                      f"joints={r['joints']} roles={r['roles_mapped']}/28 mass={r['mass_kg']} kg "
-                      f"zero-action fell_at={r['zero_action']['fell_at_s']}")
+                print(
+                    f"{'OK  ' if good else 'FAIL'} {cid}: {r['convention']} {r['kind']} bodies={r['bodies']} "
+                    f"joints={r['joints']} roles={r['roles_mapped']}/28 mass={r['mass_kg']} kg "
+                    f"zero-action fell_at={r['zero_action']['fell_at_s']}"
+                )
                 for e in errs:
                     print(f"       {e}")
             # the generic path must read a Mixamo-shaped rig with no names the same way
@@ -1375,28 +1554,51 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("input", nargs="?", help="rigged mesh: .glb (glTF 2.0) or .fbx (converted with Blender)")
     ap.add_argument("--id", help="creature id (lower-case); becomes creatures/<id>/")
-    ap.add_argument("--mass-kg", type=float, help="total mass (default: 22 x height^2 for a humanoid, else volume x "
-                                                  "1000 kg/m^3)")
+    ap.add_argument(
+        "--mass-kg", type=float, help="total mass (default: 22 x height^2 for a humanoid, else volume x 1000 kg/m^3)"
+    )
     ap.add_argument("--height-m", type=float, help="rescale to this height (default: the file's own size)")
     ap.add_argument("--convention", default="auto", choices=["auto", "mixamo", "ue5", "generic"])
-    ap.add_argument("--forward", default="auto", choices=["auto", "+x", "-x", "+y", "-y", "+z", "-z"],
-                    help="the model's front in glTF axes, when the geometry cannot tell")
+    ap.add_argument(
+        "--forward",
+        default="auto",
+        choices=["auto", "+x", "-x", "+y", "-y", "+z", "-z"],
+        help="the model's front in glTF axes, when the geometry cannot tell",
+    )
     ap.add_argument("--keep-textures", action="store_true", help="embed the input's base-colour textures in skin.glb")
     ap.add_argument("--morphology-id", type=int, help="morphology one-hot slot (default: the first free of 8)")
     ap.add_argument("--blender", help="blender executable for .fbx input")
     ap.add_argument("--label", help="provenance label for the input (default: its file name)")
     ap.add_argument("--force", action="store_true", help="re-import over an earlier import of the same id")
-    ap.add_argument("--neutral-pose", action="store_true",
-                    help="relax a T-pose humanoid into a neutral A-pose home keyframe (re-skinned to match)")
-    ap.add_argument("--json", action="store_true",
-                    help='print one final JSON line {"ok", "id", "convention", ..., "warnings", "error"} for callers')
+    ap.add_argument(
+        "--neutral-pose",
+        action="store_true",
+        help="relax a T-pose humanoid into a neutral A-pose home keyframe (re-skinned to match)",
+    )
+    ap.add_argument(
+        "--json",
+        action="store_true",
+        help='print one final JSON line {"ok", "id", "convention", ..., "warnings", "error"} for callers',
+    )
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    result = {"ok": False, "id": a.id, "convention": None, "kind": None, "bodies": 0, "joints": 0, "roles_mapped": 0,
-              "roles_total": L.N_ROLES, "mass_kg": 0.0, "height_m": 0.0, "out_dir": f"unite/creatures/{a.id}",
-              "warnings": [], "error": None}
+    result = {
+        "ok": False,
+        "id": a.id,
+        "convention": None,
+        "kind": None,
+        "bodies": 0,
+        "joints": 0,
+        "roles_mapped": 0,
+        "roles_total": L.N_ROLES,
+        "mass_kg": 0.0,
+        "height_m": 0.0,
+        "out_dir": f"unite/creatures/{a.id}",
+        "warnings": [],
+        "error": None,
+    }
 
     def finish(code):
         if a.json:
@@ -1409,8 +1611,20 @@ def main(argv=None) -> int:
             return finish(2)
         ap.error("pass <file.glb|fbx> --id <id>, or --selftest")
     try:
-        r = import_rig(Path(a.input), a.id, a.mass_kg, a.height_m, a.convention, a.forward, a.keep_textures,
-                       a.morphology_id, a.blender, a.force, a.label, neutral_pose=a.neutral_pose)
+        r = import_rig(
+            Path(a.input),
+            a.id,
+            a.mass_kg,
+            a.height_m,
+            a.convention,
+            a.forward,
+            a.keep_textures,
+            a.morphology_id,
+            a.blender,
+            a.force,
+            a.label,
+            neutral_pose=a.neutral_pose,
+        )
     except RIO.BadInput as e:
         result["error"] = str(e.msg)
         print(f"  BAD INPUT {e.msg}", file=sys.stderr)

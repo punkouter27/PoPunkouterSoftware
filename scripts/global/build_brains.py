@@ -158,8 +158,10 @@ def next_action(status: str, best: dict | None, jobs: list[dict]) -> str:
     if status == "release":
         if best.get("corners_total"):
             failing = ", ".join(best.get("failing_corners") or []) or "none recorded"
-            return (f"Close the envelope: {best['corners_passed']}/{best['corners_total']} corners pass "
-                    f"(failing: {failing}). Retrain{with_job} until all pass; then it is portable." + unpublished)
+            return (
+                f"Close the envelope: {best['corners_passed']}/{best['corners_total']} corners pass "
+                f"(failing: {failing}). Retrain{with_job} until all pass; then it is portable." + unpublished
+            )
         return f"Run the 10-corner envelope eval and retrain{with_job} until all corners pass." + unpublished
     if status == "portable":
         if not best["in_store"]:
@@ -168,8 +170,9 @@ def next_action(status: str, best: dict | None, jobs: list[dict]) -> str:
     return "Robot-ready: fetch it into the robot repo and run it on the physical R1."
 
 
-def build_skills(skills: list[dict], brains: list[dict], runs: list[dict], local_ids: set[str],
-                 cloud_ids: set[str]) -> list[dict]:
+def build_skills(
+    skills: list[dict], brains: list[dict], runs: list[dict], local_ids: set[str], cloud_ids: set[str]
+) -> list[dict]:
     """The backlog's skills, then (backlog: false) every other creature + skill a brain or a run was found for.
 
     The second part exists because the backlog is hand-edited and lists only some R1 skills: a skill
@@ -189,51 +192,90 @@ def build_skills(skills: list[dict], brains: list[dict], runs: list[dict], local
     return out
 
 
-def _skill_row(item: dict, backlog: bool, brains: list[dict], runs: list[dict], local_ids: set[str],
-               cloud_ids: set[str]) -> dict:
+def _skill_row(
+    item: dict, backlog: bool, brains: list[dict], runs: list[dict], local_ids: set[str], cloud_ids: set[str]
+) -> dict:
     """One skill's status from the best evidence for its creature + skill."""
     creature, skill = item.get("creature"), item.get("skill")
     raw_jobs = item.get("jobs")
-    jobs = [{"id": str(j), "catalog": _job_catalog(str(j), local_ids, cloud_ids)}
-            for j in (raw_jobs if isinstance(raw_jobs, list) else [])]
+    jobs = [
+        {"id": str(j), "catalog": _job_catalog(str(j), local_ids, cloud_ids)}
+        for j in (raw_jobs if isinstance(raw_jobs, list) else [])
+    ]
     evidence = []
     for b in brains:
         if b.get("creature") == creature and b.get("skill") == skill:
-            evidence.append({"name": b.get("name"), "policy_sha256": b.get("policy_sha256"), "source": "store",
-                             "tier": b.get("status"), "portable": bool(b.get("portable")),
-                             "scope": b.get("scope") or "portable", "ready": bool(b.get("ready", b.get("portable"))),
-                             "robot_ready": bool(b.get("robot_ready")), "in_store": True,
-                             "corners_passed": b.get("corners_passed"), "corners_total": b.get("corners_total"),
-                             "failing_corners": b.get("failing_corners") or [], "path": b.get("run_path"),
-                             "date": b.get("published")})
+            evidence.append(
+                {
+                    "name": b.get("name"),
+                    "policy_sha256": b.get("policy_sha256"),
+                    "source": "store",
+                    "tier": b.get("status"),
+                    "portable": bool(b.get("portable")),
+                    "scope": b.get("scope") or "portable",
+                    "ready": bool(b.get("ready", b.get("portable"))),
+                    "robot_ready": bool(b.get("robot_ready")),
+                    "in_store": True,
+                    "corners_passed": b.get("corners_passed"),
+                    "corners_total": b.get("corners_total"),
+                    "failing_corners": b.get("failing_corners") or [],
+                    "path": b.get("run_path"),
+                    "date": b.get("published"),
+                }
+            )
     for r in runs:
         if r.get("creature") == creature and r.get("skill") == skill and not r.get("in_store"):
-            evidence.append({"name": r["name"], "policy_sha256": r["policy_sha256"], "source": "run",
-                             "tier": r["tier"], "portable": r["portable"], "robot_ready": r["robot_ready"],
-                             "scope": r["scope"], "ready": r["ready"],
-                             "in_store": False, "corners_passed": r["corners_passed"],
-                             "corners_total": r["corners_total"], "failing_corners": r["failing_corners"],
-                             "path": r["path"], "date": r["modified"]})
+            evidence.append(
+                {
+                    "name": r["name"],
+                    "policy_sha256": r["policy_sha256"],
+                    "source": "run",
+                    "tier": r["tier"],
+                    "portable": r["portable"],
+                    "robot_ready": r["robot_ready"],
+                    "scope": r["scope"],
+                    "ready": r["ready"],
+                    "in_store": False,
+                    "corners_passed": r["corners_passed"],
+                    "corners_total": r["corners_total"],
+                    "failing_corners": r["failing_corners"],
+                    "path": r["path"],
+                    "date": r["modified"],
+                }
+            )
     for e in evidence:
         e["_level"] = level(e["tier"], e["portable"], e["robot_ready"])
     usable = [e for e in evidence if e["_level"] > 0]
-    best = max(usable, key=lambda e: (e["_level"], e["corners_passed"] or 0, e["in_store"], e["date"] or ""),
-               default=None)
+    best = max(
+        usable, key=lambda e: (e["_level"], e["corners_passed"] or 0, e["in_store"], e["date"] or ""), default=None
+    )
     status = LEVELS[best["_level"]] if best else "none"
     for e in evidence:
         e.pop("_level")
     return {
-        "id": item["id"], "creature": creature, "skill": skill, "title": item.get("title") or skill,
-        "description": item.get("description") or "", "importance": int(item.get("importance") or 0),
+        "id": item["id"],
+        "creature": creature,
+        "skill": skill,
+        "title": item.get("title") or skill,
+        "description": item.get("description") or "",
+        "importance": int(item.get("importance") or 0),
         "backlog": backlog,
-        "jobs": jobs, "status": status, "best": best, "next_action": next_action(status, best, jobs),
+        "jobs": jobs,
+        "status": status,
+        "best": best,
+        "next_action": next_action(status, best, jobs),
         "store_brains": sum(1 for e in evidence if e["source"] == "store"),
         "local_runs": sum(1 for e in evidence if e["source"] == "run"),
     }
 
 
-def build(workspace: Path = sc.WORKSPACE, index_path: Path = INDEX, skills_path: Path = SKILLS,
-          train_jobs_path: Path = TRAIN_JOBS, cloud_jobs_path: Path = CLOUD_JOBS) -> dict:
+def build(
+    workspace: Path = sc.WORKSPACE,
+    index_path: Path = INDEX,
+    skills_path: Path = SKILLS,
+    train_jobs_path: Path = TRAIN_JOBS,
+    cloud_jobs_path: Path = CLOUD_JOBS,
+) -> dict:
     index = sc.load_json(index_path, {})
     brains = [dict(b) for b in (index.get("brains") or []) if isinstance(b, dict) and b.get("policy_sha256")]
     config = sc.load_json(skills_path, {})

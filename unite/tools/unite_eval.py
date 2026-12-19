@@ -60,13 +60,28 @@ SKILL_TASKS = {
     # The real robot's first walk (owner 2026-12-14, "best practices for a real robot"): slow commands only, and
     # stopping is part of the task, so the brain learns to come to rest when told. Trained under the deploy guard.
     "walk_slow": {"kind": "locomotion", "vx": [-0.1, 0.3], "vy": [-0.1, 0.1], "wz": [-0.3, 0.3], "still_prob": 0.15},
-    "crawl": {"kind": "locomotion", "vx": [0.08, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
-              "track_sigma_mps": 0.06, "progress_frac_min": 0.3},
+    "crawl": {
+        "kind": "locomotion",
+        "vx": [0.08, 0.15],
+        "vy": [0.0, 0.0],
+        "wz": [0.0, 0.0],
+        "still_prob": 0.0,
+        "track_sigma_mps": 0.06,
+        "progress_frac_min": 0.3,
+    },
     # Audience worms (owner 2026-12-14): crawl both ways along a line, e.g. up and down a PoBasketballUnreal sideline.
     # min_speed_mps avoids near-zero vx commands where sitting still collects free velocity-tracking reward.
     # progress_frac_min=0.3 fits realistic friction-worm speeds on slopes/bumps (~34%) while blocking standing still.
-    "crawl_patrol": {"kind": "locomotion", "vx": [-0.15, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
-                     "min_speed_mps": 0.08, "track_sigma_mps": 0.06, "progress_frac_min": 0.3},
+    "crawl_patrol": {
+        "kind": "locomotion",
+        "vx": [-0.15, 0.15],
+        "vy": [0.0, 0.0],
+        "wz": [0.0, 0.0],
+        "still_prob": 0.0,
+        "min_speed_mps": 0.08,
+        "track_sigma_mps": 0.06,
+        "progress_frac_min": 0.3,
+    },
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
 }
 
@@ -80,8 +95,14 @@ def _posture_skill_tasks() -> dict:
     out = {}
     for sid, sd in json.loads(p.read_text(encoding="utf-8"))["skills"].items():
         cmd = sd["command"]
-        out[sid] = {"kind": "posture", "posture": sd["posture"], "vx": list(cmd["vx"]), "vy": list(cmd["vy"]),
-                    "wz": list(cmd["wz"]), "still_prob": float(cmd["still_prob"])}
+        out[sid] = {
+            "kind": "posture",
+            "posture": sd["posture"],
+            "vx": list(cmd["vx"]),
+            "vy": list(cmd["vy"]),
+            "wz": list(cmd["wz"]),
+            "still_prob": float(cmd["still_prob"]),
+        }
     return out
 
 
@@ -227,8 +248,13 @@ def app_scene_of(skill: str | None) -> str | None:
     return None
 
 
-def _build_eval_model(creature: str, terrain: bool = True, posture: str | None = None, app: str | None = None,
-                      terrain_cell_m: float | None = None):
+def _build_eval_model(
+    creature: str,
+    terrain: bool = True,
+    posture: str | None = None,
+    app: str | None = None,
+    terrain_cell_m: float | None = None,
+):
     """scene.xml + the contract's physics options (R15), plus the rocky terrain (unite_terrain.py), parked under the
     floor until an episode's roughness raises it. terrain=False is the bare scene (the terrain selftest's reference).
     posture (R49): 'gantry' adds the gantry anchor + weld (unite_posture.add_to_spec); None, 'standing'
@@ -242,8 +268,11 @@ def _build_eval_model(creature: str, terrain: bool = True, posture: str | None =
     if terrain or app:
         spec = mujoco.MjSpec.from_file(str(scene_xml))
         if terrain:
-            TR.add_to_spec(spec, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]),
-                           cell_m=TR.CELL_M if terrain_cell_m is None else float(terrain_cell_m))
+            TR.add_to_spec(
+                spec,
+                float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]),
+                cell_m=TR.CELL_M if terrain_cell_m is None else float(terrain_cell_m),
+            )
         if posture not in (None, "standing", "supine"):
             import unite_posture as P  # noqa: PLC0415 - unite_posture imports this module
 
@@ -422,8 +451,9 @@ def evaluate_policy(
     if skill_task(command_mode).get("kind") == "posture":  # (R50) the posture's corners and pass rule
         import unite_posture as P  # noqa: PLC0415
 
-        return P.evaluate_posture_policy(policy, creature, command_mode, episodes=episodes, episode_s=episode_s,
-                                         seed=seed, smoke=smoke)
+        return P.evaluate_posture_policy(
+            policy, creature, command_mode, episodes=episodes, episode_s=episode_s, seed=seed, smoke=smoke
+        )
     env_def = T.load_envelope()
     if not smoke and episodes < int(env_def["eval"]["episodes_min"]):
         raise SystemExit(
@@ -674,8 +704,12 @@ def evaluate_policy(
             f"  {corner_name:13s} {'PASS' if ok else 'FAIL'}  "
             f"falls/min={falls_pm:.2f}  vel_err={vel_err:.3f}  "
             f"torque={peak_t:.2f}  limit_hits/min={hits_pm:.2f}"
-            + ("" if capp is None else "  bounces/min={bounces_per_min:.1f} clean/min={clean_bounces_per_min:.1f} "
-               "lost/min={ball_lost_per_min:.2f}".format(**results[corner_name]["app"])),
+            + (
+                ""
+                if capp is None
+                else "  bounces/min={bounces_per_min:.1f} clean/min={clean_bounces_per_min:.1f} "
+                "lost/min={ball_lost_per_min:.2f}".format(**results[corner_name]["app"])
+            ),
             flush=True,
         )
 

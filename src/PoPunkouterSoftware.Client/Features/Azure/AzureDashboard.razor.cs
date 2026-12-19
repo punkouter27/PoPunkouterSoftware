@@ -294,7 +294,10 @@ public partial class AzureDashboard
             // Client-side timeout: stop the server scan too, or it holds the refresh lock for minutes.
             try
             { (await Api.CancelRefreshAsync()).Dispose(); }
-            catch { }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+            {
+                Console.Error.WriteLine($"Failed to cancel Azure refresh after client timeout: {ex.Message}");
+            }
             Notifications.Notify(NotificationSeverity.Warning, "Timeout",
                 "Refresh took too long (120s limit); the server scan was cancelled.");
         }
@@ -319,10 +322,13 @@ public partial class AzureDashboard
             _refreshCts.Cancel();
             Notifications.Notify(NotificationSeverity.Warning, "Cancelled", "Refresh operation cancelled.");
         }
-        // Signal the server to stop the in-progress scan (best-effort — swallow errors).
+        // Signal the server to stop the in-progress scan (best-effort — log failures).
         try
         { (await Api.CancelRefreshAsync()).Dispose(); }
-        catch { }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            Console.Error.WriteLine($"Failed to send cancel-refresh request: {ex.Message}");
+        }
         _refreshing = false;
         StateHasChanged();
     }
@@ -347,9 +353,9 @@ public partial class AzureDashboard
                     break;
                 }
             }
-            catch
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
-                // Non-fatal transient HTTP error during polling
+                Console.Error.WriteLine($"Transient error polling Azure refresh status: {ex.Message}");
             }
         }
         ct.ThrowIfCancellationRequested();
@@ -389,7 +395,10 @@ public partial class AzureDashboard
                 if (done)
                     _refreshing = false;
             }
-            catch { }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+            {
+                Console.Error.WriteLine($"Malformed RefreshProgress payload from SignalR hub: {ex.Message}");
+            }
 
             // Ticks update the progress strip alone; the page renders only when the scan ends
             // (the strip leaves the tree) or before the strip has rendered once.

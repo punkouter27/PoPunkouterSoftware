@@ -62,24 +62,27 @@ MJCF = ROOT / "PoRobotTrain" / "mjcf"
 # id -> source, kind, meshdir override, root body, hardware flag
 REGISTRY = {
     "unitree_r1_a5": dict(
-        source=MJCF / "r1_twin.xml", kind="humanoid", root_body="pelvis", hardware=True,
+        source=MJCF / "r1_twin.xml",
+        kind="humanoid",
+        root_body="pelvis",
+        hardware=True,
         hardware_yaml=ROOT / "PoRobotTrain" / "RobotControl" / "configs" / "r1_joint_map.yaml",
         label="PoRobotTrain/mjcf/r1_twin.xml",
         mass_target_kg=29.0,
         mass_source="Unitree R1 / R1 EDU official spec (26 DoF, 2-DoF head): 'Weight (With Battery) About 29kg', "
         "https://www.unitree.com/R1, read 2026-11-28; the owner chose the manufacturer figure (robot not weighed)",
         notes="Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. "
-              "Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. "
-              "Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. "
-              "Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. "
-              "KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and "
-              "configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's "
-              "published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, "
-              "scaled uniformly; the robot itself is still unweighed); "
-              "contacts condim 6 / friction 1.0 vs training condim 3 / "
-              "0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, "
-              "so the actuator chain has never been identified against the robot; the twin applies no domain "
-              "randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
+        "Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. "
+        "Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. "
+        "Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. "
+        "KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and "
+        "configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's "
+        "published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, "
+        "scaled uniformly; the robot itself is still unweighed); "
+        "contacts condim 6 / friction 1.0 vs training condim 3 / "
+        "0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, "
+        "so the actuator chain has never been identified against the robot; the twin applies no domain "
+        "randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
     ),
 }
 
@@ -94,15 +97,20 @@ def import_spec(cid):
     rm = cdir / "role_map.json"
     overrides = json.loads(rm.read_text(encoding="utf-8"))["roles"] if rm.exists() else {}
     return dict(
-        source=cdir / "import" / "source.xml", kind=meta["kind"], root_body=meta["root_body"],
+        source=cdir / "import" / "source.xml",
+        kind=meta["kind"],
+        root_body=meta["root_body"],
         label=f"PoPunkouterSoftware/unite/creatures/{cid}/import/source.xml",
-        notes=meta.get("notes", ""), role_overrides=overrides, imported=True,
+        notes=meta.get("notes", ""),
+        role_overrides=overrides,
+        imported=True,
     )
 
 
 def imported_ids():
-    return sorted(p.parent.parent.name for p in L.CREATURES.glob("*/import/import.json")
-                  if p.parent.parent.name not in BUILTIN)
+    return sorted(
+        p.parent.parent.name for p in L.CREATURES.glob("*/import/import.json") if p.parent.parent.name not in BUILTIN
+    )
 
 
 for _cid in imported_ids():
@@ -238,11 +246,16 @@ def build_one(cid, spec, out_root):
     if measured:
         measured_applied = _apply_measured_joints(cid, keep, measured)
         if measured["total_kg"] is not None:
-            spec = {**spec, "mass_target_kg": measured["total_kg"],
-                    "mass_source": f"measured.json ({measured['provenance']['date']}, "
-                                   f"{measured['provenance']['source_tool']})"}
-        print(f"{cid}: measured.json applied ({len(measured_applied)} joints, mass {measured['total_kg']}); "
-              f"source {measured['provenance']['source_tool']} {measured['provenance']['date']}")
+            spec = {
+                **spec,
+                "mass_target_kg": measured["total_kg"],
+                "mass_source": f"measured.json ({measured['provenance']['date']}, "
+                f"{measured['provenance']['source_tool']})",
+            }
+        print(
+            f"{cid}: measured.json applied ({len(measured_applied)} joints, mass {measured['total_kg']}); "
+            f"source {measured['provenance']['source_tool']} {measured['provenance']['date']}"
+        )
 
     # ---- a declared total-mass correction (spec mass_target_kg + mass_source): every body's mass and inertia scale by
     #      the same factor, so the centre of mass and the inertia ratios stay the source model's; only the total moves
@@ -257,8 +270,10 @@ def build_one(cid, spec, out_root):
             for attr in ("diaginertia", "fullinertia"):
                 if el.get(attr):
                     el.set(attr, " ".join(f"{float(v) * factor:.9g}" for v in el.get(attr).split()))
-        print(f"{cid}: total mass {total:.4f} kg -> {float(spec['mass_target_kg']):.4f} kg (x{factor:.6f}); "
-              f"source: {spec.get('mass_source', 'UNSTATED')}")
+        print(
+            f"{cid}: total mass {total:.4f} kg -> {float(spec['mass_target_kg']):.4f} kg (x{factor:.6f}); "
+            f"source: {spec.get('mass_source', 'UNSTATED')}"
+        )
 
     # ---- creature.xml
     cdir.mkdir(parents=True, exist_ok=True)
@@ -285,12 +300,15 @@ def build_one(cid, spec, out_root):
         if jn in role_map:
             role_map[jn] = role
     role_map = L.dedupe_roles(role_map)
-    L.write_json(cdir / "role_map.json", {
-        "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default)."
-                    " Edit this file, then rerun tools/build_creatures.py.",
-        "kind": spec["kind"],
-        "roles": role_map,
-    })
+    L.write_json(
+        cdir / "role_map.json",
+        {
+            "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default)."
+            " Edit this file, then rerun tools/build_creatures.py.",
+            "kind": spec["kind"],
+            "roles": role_map,
+        },
+    )
 
     # ---- contract
     hardware = None
@@ -309,9 +327,13 @@ def build_one(cid, spec, out_root):
     # the vendored source, pinned by hash. Outside every hash in contract.hashes (generated is not hashed).
     contract["generated"]["source_sha256"] = _file_sha(src)
     if measured:  # R51 provenance: which measurements this creature carries (generated is outside every hash)
-        contract["generated"]["measured"] = {"file": MEASURED_NAME, "sha256": measured["sha256"],
-                                             "provenance": measured["provenance"], "applied": measured_applied,
-                                             "total_kg": measured["total_kg"]}
+        contract["generated"]["measured"] = {
+            "file": MEASURED_NAME,
+            "sha256": measured["sha256"],
+            "provenance": measured["provenance"],
+            "applied": measured_applied,
+            "total_kg": measured["total_kg"],
+        }
     L.write_json(cdir / "contract.json", contract)
     return contract
 
@@ -347,8 +369,13 @@ def load_measured(cid, spec):
                 raise SystemExit(f"{p}: joint {jn}.{k} = {v!r} must be a number (>= 0 except zero_offset_rad)")
     if total_kg is not None and not 0.0 < float(total_kg) < 1000.0:
         raise SystemExit(f"{p}: mass.total_kg = {total_kg!r} is not a body mass")
-    return {"path": p, "sha256": hashlib.sha256(raw).hexdigest(), "provenance": prov, "joints": joints,
-            "total_kg": None if total_kg is None else float(total_kg)}
+    return {
+        "path": p,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "provenance": prov,
+        "joints": joints,
+        "total_kg": None if total_kg is None else float(total_kg),
+    }
 
 
 def _apply_measured_joints(cid, root_body_el, measured):
@@ -379,9 +406,17 @@ def measured_from_calibration(cid, yaml_path, robot_log, include_groups=False):
     names = [j["name"] for j in contract["morphology"]["joints"]]
 
     def group_of(jn):
-        for key, grp in (("head_pitch", "head_pitch"), ("head_yaw", "head_yaw"), ("wrist", "wrist"),
-                         ("shoulder", "arm"), ("elbow", "arm"), ("waist", "waist"), ("hip", "leg"), ("knee", "leg"),
-                         ("ankle", "leg")):
+        for key, grp in (
+            ("head_pitch", "head_pitch"),
+            ("head_yaw", "head_yaw"),
+            ("wrist", "wrist"),
+            ("shoulder", "arm"),
+            ("elbow", "arm"),
+            ("waist", "waist"),
+            ("hip", "leg"),
+            ("knee", "leg"),
+            ("ankle", "leg"),
+        ):
             if key in jn:
                 return grp
         return None
@@ -400,7 +435,7 @@ def measured_from_calibration(cid, yaml_path, robot_log, include_groups=False):
     when = cal.get("last_calibrated_at")
     return {
         "_comment": "Measured on the physical robot (UNITE v3.2, RULES.md R51). Applied by tools/build_creatures.py on "
-                    "the next build of this creature: changes physics_sha256, so every brain of it retrains.",
+        "the next build of this creature: changes physics_sha256, so every brain of it retrains.",
         "measured_version": 1,
         "creature": cid,
         "provenance": {
@@ -482,8 +517,7 @@ def _vendored_errors(cid, spec, cdir, contract):
     if {k: v for k, v in rm["roles"].items()} != roles:
         errs.append("role_map.json roles disagree with contract.json morphology.joints[].role")
     if L.strip_generated(fresh) != L.strip_generated(contract):
-        diff = sorted(k for k in set(fresh) | set(contract)
-                      if k != "generated" and fresh.get(k) != contract.get(k))
+        diff = sorted(k for k in set(fresh) | set(contract) if k != "generated" and fresh.get(k) != contract.get(k))
         errs.append(f"contract.json disagrees with the vendored creature.xml/scene.xml/role_map.json in {diff}")
     return errs
 
@@ -508,7 +542,7 @@ def _r1_hardware(yaml_path):
         }
     return {
         "_comment": "Physical bus contract for the Unitree R1 A5. Generated from "
-                    "PoRobotTrain/RobotControl/configs/r1_joint_map.yaml, which stays the source of truth.",
+        "PoRobotTrain/RobotControl/configs/r1_joint_map.yaml, which stays the source of truth.",
         "robot": spec.get("robot"),
         "kind": "hardware",
         "owner_app": "PoRobotTrain",
@@ -525,8 +559,11 @@ def _r1_hardware(yaml_path):
             "required": True,
             "app": "PoRobotTrain",
             "sidecar": "RobotControl/models/<skill>/deploy.json",
-            "checks": ["policy_sha256 matches the ONNX", "validation.passed is true",
-                       "joint_map_sha256 matches this creature's role map"],
+            "checks": [
+                "policy_sha256 matches the ONNX",
+                "validation.passed is true",
+                "joint_map_sha256 matches this creature's role map",
+            ],
         },
         "policy_rate_hz": round(1.0 / 0.02, 3),
         "motor_slot": slots,
@@ -572,8 +609,8 @@ def _prepend_note(path, cid, what):
         f"<!-- {what} for {cid}. GENERATED by tools/build_creatures.py from the source recorded in\n"
         f"     contract.json -> generated.source. Do not edit: rerun the builder.\n"
         f"     Portable: no meshdir, no floor, no light, no option, compiler angle=radian.\n"
-        f"     Mount from a host scene with:  <compiler angle=\"radian\" autolimits=\"true\"/>  then\n"
-        f"     <include file=\".../creatures/{cid}/creature.xml\"/> and provide <geom name=\"floor\"/>. -->\n"
+        f'     Mount from a host scene with:  <compiler angle="radian" autolimits="true"/>  then\n'
+        f'     <include file=".../creatures/{cid}/creature.xml"/> and provide <geom name="floor"/>. -->\n'
     )
     if text.startswith("<?xml"):
         head, _, rest = text.partition("\n")
@@ -607,19 +644,25 @@ def _home_keyframe(scene_src, creature_xml):
         n = {int(mujoco.mjtJoint.mjJNT_FREE): 7, int(mujoco.mjtJoint.mjJNT_BALL): 4}.get(int(mc.jnt_type[j]), 1)
         if int(mc.jnt_type[j]) == int(mujoco.mjtJoint.mjJNT_FREE):
             body = mujoco.mj_id2name(mc, T.mjOBJ_BODY, int(mc.jnt_bodyid[j]))
-            js = next((k for k in range(ms.njnt)
-                       if int(ms.jnt_type[k]) == int(mujoco.mjtJoint.mjJNT_FREE)
-                       and mujoco.mj_id2name(ms, T.mjOBJ_BODY, int(ms.jnt_bodyid[k])) == body), None)
+            js = next(
+                (
+                    k
+                    for k in range(ms.njnt)
+                    if int(ms.jnt_type[k]) == int(mujoco.mjtJoint.mjJNT_FREE)
+                    and mujoco.mj_id2name(ms, T.mjOBJ_BODY, int(ms.jnt_bodyid[k])) == body
+                ),
+                None,
+            )
             if js is None:
                 return None
-            out[qadr:qadr + 7] = src_key[int(ms.jnt_qposadr[js]):int(ms.jnt_qposadr[js]) + 7]
+            out[qadr : qadr + 7] = src_key[int(ms.jnt_qposadr[js]) : int(ms.jnt_qposadr[js]) + 7]
             continue
         if not name:
             continue
         js = mujoco.mj_name2id(ms, T.mjOBJ_JOINT, name)
         if js < 0:
             return None
-        out[qadr:qadr + n] = src_key[int(ms.jnt_qposadr[js]):int(ms.jnt_qposadr[js]) + n]
+        out[qadr : qadr + n] = src_key[int(ms.jnt_qposadr[js]) : int(ms.jnt_qposadr[js]) + n]
     return out
 
 
@@ -693,7 +736,7 @@ def index_text(contracts):
         "assumption;",
         "their `skin.glb` is that mesh, re-bound to one bone per body), or made from code by "
         "`tools/unite_primitive.py`",
-        "(a simple creature of MuJoCo shapes such as a worm: `\"primitive\": true` in `import/import.json`, no "
+        '(a simple creature of MuJoCo shapes such as a worm: `"primitive": true` in `import/import.json`, no '
         "`skin.glb`).",
         "To add one:",
         "",
@@ -717,9 +760,9 @@ def index_text(contracts):
         "",
         "Rules that make a creature portable (all verified by `tools/check_creatures.py`):",
         "",
-        "- The host sets `compiler angle=\"radian\" autolimits=\"true\"`. An included file's `<compiler>` is",
+        '- The host sets `compiler angle="radian" autolimits="true"`. An included file\'s `<compiler>` is',
         "  **ignored**, so a creature authored in degrees would silently corrupt inside a radian host.",
-        "- The host provides `<geom name=\"floor\">`; creatures strip their own floor, lights and textures.",
+        '- The host provides `<geom name="floor">`; creatures strip their own floor, lights and textures.',
         "- MuJoCo's `<include>` resolves mesh paths against the *including* file's directory and drops",
         "  `meshdir`, which is why every mesh is referenced as `meshes/<basename>` with no meshdir.",
         "- URLab drops the included `<option>` block; reapply `contract.json` -> `physics.option` at bind time.",
@@ -743,8 +786,9 @@ def index_text(contracts):
 
 
 def _disk_contracts():
-    return {p.parent.name: json.loads(p.read_text(encoding="utf-8"))
-            for p in sorted(L.CREATURES.glob("*/contract.json"))}
+    return {
+        p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in sorted(L.CREATURES.glob("*/contract.json"))
+    }
 
 
 def _same_text(path, text):
@@ -757,9 +801,11 @@ def _generated_files(spec):
 
 
 def _summary(c):
-    return (f"joints={len(c['morphology']['joints']):2d} "
-            f"roles={sum(c['roles']['mask']):2d}/{len(c['roles']['canonical_order'])} "
-            f"n_obs={c['observation']['n_obs']} n_action={c['action']['n_action']}")
+    return (
+        f"joints={len(c['morphology']['joints']):2d} "
+        f"roles={sum(c['roles']['mask']):2d}/{len(c['roles']['canonical_order'])} "
+        f"n_obs={c['observation']['n_obs']} n_action={c['action']['n_action']}"
+    )
 
 
 def check(ids):
@@ -778,15 +824,21 @@ def check(ids):
                 for e in errs:
                     print(f"       {e}")
                 verdict = "DISAGREE with" if errs else "match"
-                print(f"{'FAIL ' if errs else 'OK   '} {cid:20s} vendored creature.xml/role_map.json {verdict} "
-                      f"contract.json")
+                print(
+                    f"{'FAIL ' if errs else 'OK   '} {cid:20s} vendored creature.xml/role_map.json {verdict} "
+                    f"contract.json"
+                )
                 failed |= bool(errs)
                 continue
             c = build_one(cid, spec, Path(tmp))
-            bad = [f for f in _generated_files(spec)
-                   if not (cdir / f).exists()
-                   or not _same(f, (cdir / f).read_text(encoding="utf-8"),
-                                (Path(tmp) / cid / f).read_text(encoding="utf-8"))]
+            bad = [
+                f
+                for f in _generated_files(spec)
+                if not (cdir / f).exists()
+                or not _same(
+                    f, (cdir / f).read_text(encoding="utf-8"), (Path(tmp) / cid / f).read_text(encoding="utf-8")
+                )
+            ]
             if "source_sha256" not in disk.get("generated", {}):
                 unpinned.append(cid)
             if bad:
@@ -824,44 +876,74 @@ def selftest_measured():
         base_spec = {**REGISTRY[cid], "measured_path": tmp / "absent.json"}
         a = build_one(cid, base_spec, tmp / "none")
         say("absent measured.json: no generated.measured", "measured" not in a["generated"])
-        (tmp / "empty.json").write_text(json.dumps({"measured_version": 1, "creature": cid, "joints": {},
-                                                    "mass": {"total_kg": None}}), encoding="utf-8")
+        (tmp / "empty.json").write_text(
+            json.dumps({"measured_version": 1, "creature": cid, "joints": {}, "mass": {"total_kg": None}}),
+            encoding="utf-8",
+        )
         e = build_one(cid, {**base_spec, "measured_path": tmp / "empty.json"}, tmp / "empty")
-        same = (e["hashes"] == a["hashes"] and (tmp / "empty" / cid / "creature.xml").read_bytes()
-                == (tmp / "none" / cid / "creature.xml").read_bytes())
+        same = (
+            e["hashes"] == a["hashes"]
+            and (tmp / "empty" / cid / "creature.xml").read_bytes()
+            == (tmp / "none" / cid / "creature.xml").read_bytes()
+        )
         say("empty measured.json: nothing changes (hashes, creature.xml)", same and "measured" not in e["generated"])
-        meas = {"measured_version": 1, "creature": cid,
-                "provenance": {"date": "2026-12-03T12:26:36",
-                               "source_tool": "PoRobotTrain/RobotControl/calibrate_sim.py",
-                               "source_file": "RobotControl/configs/sim_calibration.yaml",
-                               "robot_log": "logs/selftest.jsonl"},
-                "joints": {"head_yaw_joint": {"armature": 0.0008, "damping": 0.015, "frictionloss": 0.04657,
-                                              "zero_offset_rad": 0.0000873},
-                           "left_knee_joint": {"damping": 0.25}},
-                "mass": {"total_kg": 29.5}}
+        meas = {
+            "measured_version": 1,
+            "creature": cid,
+            "provenance": {
+                "date": "2026-12-03T12:26:36",
+                "source_tool": "PoRobotTrain/RobotControl/calibrate_sim.py",
+                "source_file": "RobotControl/configs/sim_calibration.yaml",
+                "robot_log": "logs/selftest.jsonl",
+            },
+            "joints": {
+                "head_yaw_joint": {
+                    "armature": 0.0008,
+                    "damping": 0.015,
+                    "frictionloss": 0.04657,
+                    "zero_offset_rad": 0.0000873,
+                },
+                "left_knee_joint": {"damping": 0.25},
+            },
+            "mass": {"total_kg": 29.5},
+        }
         (tmp / "m.json").write_text(json.dumps(meas), encoding="utf-8")
         b = build_one(cid, {**base_spec, "measured_path": tmp / "m.json"}, tmp / "meas")
         xml = (tmp / "meas" / cid / "creature.xml").read_text(encoding="utf-8")
         hw = json.loads((tmp / "meas" / cid / "hardware.json").read_text(encoding="utf-8"))
         g = b["generated"].get("measured") or {}
-        say("joints written onto creature.xml", 'name="head_yaw_joint"' in xml and 'damping="0.015"' in xml
-            and 'frictionloss="0.04657"' in xml)
-        say("zero offset in hardware.json, not physics",
-            hw["joints"]["head_yaw_joint"].get("zero_offset_rad") == 0.0000873 and "zero_offset" not in xml)
-        say("provenance + sha256 in contract generated.measured",
-            g.get("provenance", {}).get("robot_log") == "logs/selftest.jsonl" and len(g.get("sha256", "")) == 64
-            and g.get("total_kg") == 29.5)
-        say("physics hash changes (measured_sha256 in physics), interface hash does not",
+        say(
+            "joints written onto creature.xml",
+            'name="head_yaw_joint"' in xml and 'damping="0.015"' in xml and 'frictionloss="0.04657"' in xml,
+        )
+        say(
+            "zero offset in hardware.json, not physics",
+            hw["joints"]["head_yaw_joint"].get("zero_offset_rad") == 0.0000873 and "zero_offset" not in xml,
+        )
+        say(
+            "provenance + sha256 in contract generated.measured",
+            g.get("provenance", {}).get("robot_log") == "logs/selftest.jsonl"
+            and len(g.get("sha256", "")) == 64
+            and g.get("total_kg") == 29.5,
+        )
+        say(
+            "physics hash changes (measured_sha256 in physics), interface hash does not",
             b["hashes"]["physics_sha256"] != a["hashes"]["physics_sha256"]
             and b["physics"].get("measured_sha256") == g.get("sha256")
-            and b["hashes"]["interface_sha256"] == a["hashes"]["interface_sha256"])
+            and b["hashes"]["interface_sha256"] == a["hashes"]["interface_sha256"],
+        )
         mj = __import__("mujoco")
         m = mj.MjModel.from_xml_path(str(tmp / "meas" / cid / "scene.xml"))
-        say("measured mass applied (29.5 kg)", abs(float(m.body_mass[1:].sum()) - 29.5) < 1e-6,
-            f"({float(m.body_mass[1:].sum()):.4f} kg)")
-        for label, broken in (("unknown joint refused", {**meas, "joints": {"no_such_joint": {"damping": 1.0}}}),
-                              ("missing provenance refused", {**meas, "provenance": {"date": "x"}}),
-                              ("negative damping refused", {**meas, "joints": {"head_yaw_joint": {"damping": -1}}})):
+        say(
+            "measured mass applied (29.5 kg)",
+            abs(float(m.body_mass[1:].sum()) - 29.5) < 1e-6,
+            f"({float(m.body_mass[1:].sum()):.4f} kg)",
+        )
+        for label, broken in (
+            ("unknown joint refused", {**meas, "joints": {"no_such_joint": {"damping": 1.0}}}),
+            ("missing provenance refused", {**meas, "provenance": {"date": "x"}}),
+            ("negative damping refused", {**meas, "joints": {"head_yaw_joint": {"damping": -1}}}),
+        ):
             (tmp / "bad.json").write_text(json.dumps(broken), encoding="utf-8")
             try:
                 build_one(cid, {**base_spec, "measured_path": tmp / "bad.json"}, tmp / "bad")
@@ -871,15 +953,21 @@ def selftest_measured():
         yml = ROOT / "PoRobotTrain" / "RobotControl" / "configs" / "sim_calibration.yaml"
         if yml.is_file():
             conv = measured_from_calibration(cid, yml, "logs/selftest.jsonl")
-            say("converter: sim_calibration.yaml -> measured.json (per-joint entries)",
-                conv["joints"] and conv["provenance"]["robot_log"] == "logs/selftest.jsonl"
-                and conv["provenance"]["date"], f"({sorted(conv['joints'])})")
+            say(
+                "converter: sim_calibration.yaml -> measured.json (per-joint entries)",
+                conv["joints"]
+                and conv["provenance"]["robot_log"] == "logs/selftest.jsonl"
+                and conv["provenance"]["date"],
+                f"({sorted(conv['joints'])})",
+            )
             (tmp / "conv.json").write_text(json.dumps(conv), encoding="utf-8")
             say("converter output loads", load_measured(cid, {"measured_path": tmp / "conv.json"}) is not None)
         else:
             print(f"  (no {yml}: converter test skipped)")
-    say("the real creature folder has no measured.json (nothing applied)", not (L.CREATURES / cid / MEASURED_NAME)
-        .exists() or load_measured(cid, REGISTRY[cid]) is None)
+    say(
+        "the real creature folder has no measured.json (nothing applied)",
+        not (L.CREATURES / cid / MEASURED_NAME).exists() or load_measured(cid, REGISTRY[cid]) is None,
+    )
     print("MEASURED SELFTEST", "OK" if ok else "FAILED")
     return 0 if ok else 1
 
@@ -887,18 +975,30 @@ def selftest_measured():
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("only", nargs="*", help="creature ids (default: all)")
-    ap.add_argument("--check", action="store_true",
-                    help="read-only: build into a temp dir and diff; 0 OK, 1 STALE/FAIL, 2 source drift only")
-    ap.add_argument("--vendored", action="store_true",
-                    help="re-emit contract.json from the files already in the creature folder (no source MJCF "
-                         "needed): for a UNITE version change, where the body is the same and only the contract's "
-                         "format and hashes change")
-    ap.add_argument("--measured-from", type=Path,
-                    help="write creatures/<id>/measured.json from PoRobotTrain's sim_calibration.yaml (R51), then "
-                         "stop; review it, then rebuild the creature to apply it")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="read-only: build into a temp dir and diff; 0 OK, 1 STALE/FAIL, 2 source drift only",
+    )
+    ap.add_argument(
+        "--vendored",
+        action="store_true",
+        help="re-emit contract.json from the files already in the creature folder (no source MJCF "
+        "needed): for a UNITE version change, where the body is the same and only the contract's "
+        "format and hashes change",
+    )
+    ap.add_argument(
+        "--measured-from",
+        type=Path,
+        help="write creatures/<id>/measured.json from PoRobotTrain's sim_calibration.yaml (R51), then "
+        "stop; review it, then rebuild the creature to apply it",
+    )
     ap.add_argument("--robot-log", help="with --measured-from: the robot log the calibration was fitted on")
-    ap.add_argument("--include-groups", action="store_true",
-                    help="with --measured-from: also take the yaml's group values for joints without their own entry")
+    ap.add_argument(
+        "--include-groups",
+        action="store_true",
+        help="with --measured-from: also take the yaml's group values for joints without their own entry",
+    )
     ap.add_argument("--selftest-measured", action="store_true", help="test the measured.json mechanism (temp dirs)")
     a = ap.parse_args(argv)
 
@@ -937,8 +1037,9 @@ def main(argv=None):
     drift = False
     for cid in ids:
         spec, cdir = REGISTRY[cid], L.CREATURES / cid
-        before = {f: (cdir / f).read_text(encoding="utf-8") if (cdir / f).exists() else None
-                  for f in _generated_files(spec)}
+        before = {
+            f: (cdir / f).read_text(encoding="utf-8") if (cdir / f).exists() else None for f in _generated_files(spec)
+        }
         d = _source_drift(spec, json.loads(before["contract.json"]) if before["contract.json"] else {})
         if d and d[0] == "missing":
             drift = True

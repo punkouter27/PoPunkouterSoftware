@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using PoPunkouterSoftware.Infrastructure;
@@ -304,42 +303,15 @@ public sealed class BenchmarkService(
         try
         {
             var python = FactoryControls.PythonPath(root) ?? "python";
-            var psi = new ProcessStartInfo(python)
-            {
-                WorkingDirectory = root,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            psi.ArgumentList.Add(bridge);
-            psi.ArgumentList.Add("stop");
-            psi.ArgumentList.Add("--run-id");
-            psi.ArgumentList.Add(matchedRunId);
-
-            using var proc = Process.Start(psi);
-            if (proc is null)
+            var result = await ProcessRunner.RunAsync(
+                python,
+                [bridge, "stop", "--run-id", matchedRunId],
+                workingDirectory: root,
+                timeout: TimeSpan.FromSeconds(35),
+                closeStdin: true,
+                ct: ct);
+            if (!result.Started)
                 return new TrainActionResponse { Ok = false, RunId = matchedRunId, Output = "Could not start Colab stop helper." };
-
-            proc.StandardInput.Close();
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(35));
-            var stdoutTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
-            var stderrTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
-            var timedOut = false;
-            try
-            {
-                await proc.WaitForExitAsync(timeoutCts.Token);
-            }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                timedOut = true;
-                try { proc.Kill(entireProcessTree: true); } catch { }
-            }
-
-            var stdout = timedOut ? "" : await stdoutTask;
-            var stderr = timedOut ? "" : await stderrTask;
 
             lock (_gate)
             {
@@ -347,12 +319,12 @@ public sealed class BenchmarkService(
                 _lastColabProbeAt = null;
             }
 
-            var ok = !timedOut && proc.ExitCode == 0;
+            var ok = result.Succeeded;
             var msg = ok
                 ? $"Stopped Colab GPU run {matchedRunId} and released session {matchedSession ?? "(ephemeral)"}."
-                : timedOut
+                : result.TimedOut
                     ? $"Timed out stopping Colab GPU run {matchedRunId}."
-                    : $"Could not stop Colab GPU run {matchedRunId}: {(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim()}";
+                    : $"Could not stop Colab GPU run {matchedRunId}: {(string.IsNullOrWhiteSpace(result.Stderr) ? result.Stdout : result.Stderr).Trim()}";
             return new TrainActionResponse { Ok = ok, RunId = matchedRunId, Output = msg };
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
@@ -421,50 +393,29 @@ public sealed class BenchmarkService(
 
         try
         {
-            var psi = new ProcessStartInfo(python)
-            {
-                WorkingDirectory = root,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            psi.ArgumentList.Add(scriptPath);
-            psi.ArgumentList.Add("--run");
-            psi.ArgumentList.Add("--model");
-            psi.ArgumentList.Add(modelId);
-            psi.ArgumentList.Add("--skill");
-            psi.ArgumentList.Add(skill);
-            psi.ArgumentList.Add("--method");
-            psi.ArgumentList.Add(method);
-            psi.ArgumentList.Add("--seconds");
-            psi.ArgumentList.Add(seconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
-
-            using var proc = Process.Start(psi);
-            if (proc is null)
+            var result = await ProcessRunner.RunAsync(
+                python,
+                [
+                    scriptPath, "--run", "--model", modelId, "--skill", skill,
+                    "--method", method, "--seconds", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ],
+                workingDirectory: root,
+                timeout: TimeSpan.FromSeconds(seconds + 180));
+            if (!result.Started)
             {
                 baseResult.Status = "failed";
                 baseResult.Note = "Could not start Python benchmark process.";
                 return baseResult;
             }
-
-            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-            var stderrTask = proc.StandardError.ReadToEndAsync();
-            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds + 180));
-            try
+            if (result.TimedOut)
             {
-                await proc.WaitForExitAsync(timeoutCts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
                 baseResult.Status = "failed";
                 baseResult.Note = $"Benchmark timed out after {seconds + 180}s.";
                 return baseResult;
             }
 
-            var stdout = await stdoutTask;
-            var stderr = await stderrTask;
+            var stdout = result.Stdout;
+            var stderr = result.Stderr;
             var jsonLine = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)
                 .Select(l => l.Trim())
                 .LastOrDefault(l => l.StartsWith(JsonPrefix, StringComparison.Ordinal));
@@ -473,7 +424,7 @@ public sealed class BenchmarkService(
             {
                 baseResult.Status = "failed";
                 baseResult.Note = string.IsNullOrWhiteSpace(stderr)
-                    ? $"Runner exited {proc.ExitCode} without JSON output."
+                    ? $"Runner exited {result.ExitCode} without JSON output."
                     : stderr.Trim()[^Math.Min(260, stderr.Trim().Length)..];
                 return baseResult;
             }
@@ -689,32 +640,18 @@ public sealed class BenchmarkService(
         try
         {
             var python = FactoryControls.PythonPath(root) ?? "python";
-            var psi = new ProcessStartInfo(python)
-            {
-                WorkingDirectory = root,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            psi.ArgumentList.Add(bridge);
-            psi.ArgumentList.Add("usage");
-            psi.ArgumentList.Add("--json");
-
-            using var proc = Process.Start(psi);
-            if (proc is null)
+            var result = ProcessRunner.RunAsync(
+                python,
+                [bridge, "usage", "--json"],
+                workingDirectory: root,
+                timeout: TimeSpan.FromSeconds(15),
+                closeStdin: true).GetAwaiter().GetResult();
+            if (!result.Started)
                 return new ColabUsageDto { Installed = false, Authenticated = false, Error = "Could not start Colab CLI probe." };
-
-            proc.StandardInput.Close();
-            var stdout = proc.StandardOutput.ReadToEnd();
-            if (!proc.WaitForExit(15_000))
-            {
-                try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+            if (result.TimedOut)
                 return new ColabUsageDto { Installed = true, Authenticated = false, Error = "Timed out querying Colab usage." };
-            }
 
-            var line = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).LastOrDefault(l => l.StartsWith('{'));
+            var line = result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).LastOrDefault(l => l.StartsWith('{'));
             if (line is null)
                 return new ColabUsageDto { Installed = true, Authenticated = false, Error = "Colab usage probe returned no JSON." };
 

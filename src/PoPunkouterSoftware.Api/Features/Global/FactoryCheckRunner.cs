@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -59,53 +58,37 @@ public sealed class FactoryCheckRunner
             if (!File.Exists(script))
                 return (null, "The factory script is missing from this PC's repo.", StatusCodes.Status409Conflict);
 
-            var start = new ProcessStartInfo(FactoryControls.PythonPath(root) ?? "python")
-            {
-                WorkingDirectory = root,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            start.ArgumentList.Add(script);
-            start.ArgumentList.Add("cycle");
-            Process? proc;
-            try
-            {
-                proc = Process.Start(start);
-            }
-            catch (Win32Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not start a factory check");
-                return (null, "Python could not be started for the check: " + ex.Message, StatusCodes.Status500InternalServerError);
-            }
-            if (proc is null)
-                return (null, "Python could not be started for the check.", StatusCodes.Status500InternalServerError);
-
+            var python = FactoryControls.PythonPath(root) ?? "python";
             var logPath = Path.Combine(root, "scripts", "global", ".local", "unite_factory", "last_check.log");
-            _running = Task.Run(() => CaptureAsync(proc, logPath));
+            _running = Task.Run(() => CaptureAsync(python, script, root, logPath));
             return (_running, null, StatusCodes.Status200OK);
         }
     }
 
-    /// <summary>Waits for the check and keeps its output in last_check.log. Never throws.</summary>
-    private async Task CaptureAsync(Process proc, string logPath)
+    /// <summary>Runs the check and keeps its output in last_check.log. Never throws.</summary>
+    private async Task CaptureAsync(string python, string script, string root, string logPath)
     {
         try
         {
-            using (proc)
+            var result = await ProcessRunner.RunAsync(
+                python,
+                [script, "cycle"],
+                workingDirectory: root,
+                timeout: TimeSpan.FromMinutes(15));
+            if (!result.Started)
             {
-                var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-                var stderrTask = proc.StandardError.ReadToEndAsync();
-                await proc.WaitForExitAsync();
-                var combined = (await stdoutTask) + (await stderrTask);
-                Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
-                await File.WriteAllTextAsync(logPath, combined);
-                if (proc.ExitCode != 0)
-                    _logger.LogWarning("Factory check exited {ExitCode}: {Output}", proc.ExitCode, combined.Length > 400 ? combined[^400..] : combined);
+                _logger.LogWarning("Python could not be started for the factory check.");
+                return;
             }
+            var combined = result.TimedOut
+                ? "Factory check timed out after 15 minutes."
+                : result.Stdout + result.Stderr;
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+            await File.WriteAllTextAsync(logPath, combined);
+            if (!result.Succeeded)
+                _logger.LogWarning("Factory check exited {ExitCode}: {Output}", result.ExitCode, combined.Length > 400 ? combined[^400..] : combined);
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or Win32Exception)
         {
             _logger.LogWarning(ex, "Could not capture factory check output");
         }

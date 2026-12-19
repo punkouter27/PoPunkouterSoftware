@@ -71,8 +71,8 @@ GEOM_TYPE_NAMES = {
 }
 
 # One worm segment: capsule half-length and radius, mass and inertia. The head is a little bigger, the tail smaller.
-SEG_PITCH = 0.13      # distance between segment centres (m)
-JOINT_RANGE = 1.1     # rad, each way
+SEG_PITCH = 0.13  # distance between segment centres (m)
+JOINT_RANGE = 1.1  # rad, each way
 HEAD = dict(lo=-0.04, hi=0.05, radius=0.040, mass=0.14, inertia=(0.00015, 0.00035, 0.00035))
 BODY = dict(lo=-0.04, hi=0.04, radius=0.036, mass=0.12, inertia=(0.00012, 0.00030, 0.00030))
 TAIL = dict(lo=-0.035, hi=0.035, radius=0.032, mass=0.10, inertia=(0.00010, 0.00025, 0.00025))
@@ -105,6 +105,7 @@ def _colour(i: int) -> str:
 
 def worm_xml(cid: str, segments: int) -> str:
     """The MJCF of a worm with `segments` capsules (segments - 1 joint pairs)."""
+
     def seg(i):
         return HEAD if i == 0 else (TAIL if i == segments - 1 else BODY)
 
@@ -122,10 +123,7 @@ def worm_xml(cid: str, segments: int) -> str:
                     f'pos="{_f(SEG_PITCH / 2)} 0 0" range="{_f(-JOINT_RANGE)} {_f(JOINT_RANGE)}"/>'
                 )
         ix, iy, iz = s["inertia"]
-        lines.append(
-            f'{p}  <inertial pos="0 0 0" mass="{_f(s["mass"])}" '
-            f'diaginertia="{_f(ix)} {_f(iy)} {_f(iz)}"/>'
-        )
+        lines.append(f'{p}  <inertial pos="0 0 0" mass="{_f(s["mass"])}" diaginertia="{_f(ix)} {_f(iy)} {_f(iz)}"/>')
         lines.append(
             f'{p}  <geom name="seg{i}_geom" type="capsule" '
             f'fromto="{_f(s["lo"])} 0 0 {_f(s["hi"])} 0 0" '
@@ -150,30 +148,32 @@ def worm_xml(cid: str, segments: int) -> str:
         for j in joints
     ]
     qpos = " ".join(["0 0", _f(ROOT_Z), "1 0 0 0"] + ["0"] * len(joints))
-    return "\n".join([
-        f'<mujoco model="{cid}">',
-        '  <compiler angle="radian" autolimits="true"/>',
-        '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
-        "",
-        "  <default>",
-        '    <geom friction="0.9 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
-        '    <joint damping="0.05" armature="0.002" limited="true"/>',
-        "  </default>",
-        "",
-        "  <worldbody>",
-        *body(0, 4),
-        "  </worldbody>",
-        "",
-        "  <actuator>",
-        *actuators,
-        "  </actuator>",
-        "",
-        "  <keyframe>",
-        f'    <key name="home" qpos="{qpos}"/>',
-        "  </keyframe>",
-        "</mujoco>",
-        "",
-    ])
+    return "\n".join(
+        [
+            f'<mujoco model="{cid}">',
+            '  <compiler angle="radian" autolimits="true"/>',
+            '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
+            "",
+            "  <default>",
+            '    <geom friction="0.9 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
+            '    <joint damping="0.05" armature="0.002" limited="true"/>',
+            "  </default>",
+            "",
+            "  <worldbody>",
+            *body(0, 4),
+            "  </worldbody>",
+            "",
+            "  <actuator>",
+            *actuators,
+            "  </actuator>",
+            "",
+            "  <keyframe>",
+            f'    <key name="home" qpos="{qpos}"/>',
+            "  </keyframe>",
+            "</mujoco>",
+            "",
+        ]
+    )
 
 
 def spider_xml(cid: str, legs: int = 8) -> str:
@@ -229,29 +229,31 @@ def spider_xml(cid: str, legs: int = 8) -> str:
             j_tibia = f"{prefix}_tibia"
             joints.extend([(j_coxa, -0.55, 0.55), (j_femur, -0.85, 0.85), (j_tibia, -1.1, 0.8)])
 
-            body_lines.extend([
-                f'      <body name="{prefix}_coxa_body" pos="{_f(x0)} {_f(y0)} -0.01">',
-                f'        <joint name="{j_coxa}" type="hinge" axis="0 0 1" range="-0.55 0.55"/>',
-                f'        <inertial pos="{_f(cx * 0.5)} {_f(cy * 0.5)} 0" mass="0.06" '
-                'diaginertia="0.00008 0.00008 0.00008"/>',
-                f'        <geom name="{prefix}_coxa_geom" type="capsule" '
-                f'fromto="0 0 0 {_f(cx)} {_f(cy)} 0" size="0.016" rgba="0.22 0.21 0.25 1"/>',
-                f'        <body name="{prefix}_femur_body" pos="{_f(cx)} {_f(cy)} 0">',
-                f'          <joint name="{j_femur}" type="hinge" axis="{_f(px)} {_f(py)} 0" range="-0.85 0.85"/>',
-                f'          <inertial pos="{_f(fx * 0.5)} {_f(fy * 0.5)} {_f(femur_dz * 0.5)}" mass="0.08" '
-                'diaginertia="0.00012 0.00012 0.00012"/>',
-                f'          <geom name="{prefix}_femur_geom" type="capsule" '
-                f'fromto="0 0 0 {_f(fx)} {_f(fy)} {_f(femur_dz)}" size="0.015" rgba="0.28 0.25 0.30 1"/>',
-                f'          <body name="{prefix}_tibia_body" pos="{_f(fx)} {_f(fy)} {_f(femur_dz)}">',
-                f'            <joint name="{j_tibia}" type="hinge" axis="{_f(px)} {_f(py)} 0" range="-1.1 0.8"/>',
-                f'            <inertial pos="{_f(tx * 0.5)} {_f(ty * 0.5)} {_f(tibia_dz * 0.5)}" mass="0.06" '
-                'diaginertia="0.00010 0.00010 0.00010"/>',
-                f'            <geom name="{prefix}_tibia_geom" type="capsule" '
-                f'fromto="0 0 0 {_f(tx)} {_f(ty)} {_f(tibia_dz)}" size="0.012" rgba="0.18 0.17 0.20 1"/>',
-                "          </body>",
-                "        </body>",
-                "      </body>",
-            ])
+            body_lines.extend(
+                [
+                    f'      <body name="{prefix}_coxa_body" pos="{_f(x0)} {_f(y0)} -0.01">',
+                    f'        <joint name="{j_coxa}" type="hinge" axis="0 0 1" range="-0.55 0.55"/>',
+                    f'        <inertial pos="{_f(cx * 0.5)} {_f(cy * 0.5)} 0" mass="0.06" '
+                    'diaginertia="0.00008 0.00008 0.00008"/>',
+                    f'        <geom name="{prefix}_coxa_geom" type="capsule" '
+                    f'fromto="0 0 0 {_f(cx)} {_f(cy)} 0" size="0.016" rgba="0.22 0.21 0.25 1"/>',
+                    f'        <body name="{prefix}_femur_body" pos="{_f(cx)} {_f(cy)} 0">',
+                    f'          <joint name="{j_femur}" type="hinge" axis="{_f(px)} {_f(py)} 0" range="-0.85 0.85"/>',
+                    f'          <inertial pos="{_f(fx * 0.5)} {_f(fy * 0.5)} {_f(femur_dz * 0.5)}" mass="0.08" '
+                    'diaginertia="0.00012 0.00012 0.00012"/>',
+                    f'          <geom name="{prefix}_femur_geom" type="capsule" '
+                    f'fromto="0 0 0 {_f(fx)} {_f(fy)} {_f(femur_dz)}" size="0.015" rgba="0.28 0.25 0.30 1"/>',
+                    f'          <body name="{prefix}_tibia_body" pos="{_f(fx)} {_f(fy)} {_f(femur_dz)}">',
+                    f'            <joint name="{j_tibia}" type="hinge" axis="{_f(px)} {_f(py)} 0" range="-1.1 0.8"/>',
+                    f'            <inertial pos="{_f(tx * 0.5)} {_f(ty * 0.5)} {_f(tibia_dz * 0.5)}" mass="0.06" '
+                    'diaginertia="0.00010 0.00010 0.00010"/>',
+                    f'            <geom name="{prefix}_tibia_geom" type="capsule" '
+                    f'fromto="0 0 0 {_f(tx)} {_f(ty)} {_f(tibia_dz)}" size="0.012" rgba="0.18 0.17 0.20 1"/>',
+                    "          </body>",
+                    "        </body>",
+                    "      </body>",
+                ]
+            )
 
     body_lines.append("    </body>")
     actuators = [
@@ -260,30 +262,32 @@ def spider_xml(cid: str, legs: int = 8) -> str:
         for jn, lo, hi in joints
     ]
     qpos = " ".join(["0 0", _f(root_z), "1 0 0 0"] + ["0"] * len(joints))
-    return "\n".join([
-        f'<mujoco model="{cid}">',
-        '  <compiler angle="radian" autolimits="true"/>',
-        '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
-        "",
-        "  <default>",
-        '    <geom friction="1.0 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
-        '    <joint damping="0.15" armature="0.005" limited="true"/>',
-        "  </default>",
-        "",
-        "  <worldbody>",
-        *body_lines,
-        "  </worldbody>",
-        "",
-        "  <actuator>",
-        *actuators,
-        "  </actuator>",
-        "",
-        "  <keyframe>",
-        f'    <key name="home" qpos="{qpos}"/>',
-        "  </keyframe>",
-        "</mujoco>",
-        "",
-    ])
+    return "\n".join(
+        [
+            f'<mujoco model="{cid}">',
+            '  <compiler angle="radian" autolimits="true"/>',
+            '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
+            "",
+            "  <default>",
+            '    <geom friction="1.0 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
+            '    <joint damping="0.15" armature="0.005" limited="true"/>',
+            "  </default>",
+            "",
+            "  <worldbody>",
+            *body_lines,
+            "  </worldbody>",
+            "",
+            "  <actuator>",
+            *actuators,
+            "  </actuator>",
+            "",
+            "  <keyframe>",
+            f'    <key name="home" qpos="{qpos}"/>',
+            "  </keyframe>",
+            "</mujoco>",
+            "",
+        ]
+    )
 
 
 def chair_xml(cid: str, armrests: bool = False, actuated: bool = True) -> str:
@@ -310,12 +314,18 @@ def chair_xml(cid: str, armrests: bool = False, actuated: bool = True) -> str:
         f'      <geom name="back_slat_mid" type="box" pos="-0.195 0 0.24" size="0.014 0.17 0.040" rgba="{wood}"/>',
     ]
     if armrests:
-        seat_geoms.extend([
-            f'      <geom name="arm_post_l" type="box" pos="0.14 0.205 0.11" size="0.016 0.016 0.11" rgba="{dark}"/>',
-            f'      <geom name="arm_post_r" type="box" pos="0.14 -0.205 0.11" size="0.016 0.016 0.11" rgba="{dark}"/>',
-            f'      <geom name="arm_rest_l" type="box" pos="-0.02 0.205 0.22" size="0.19 0.024 0.014" rgba="{wood}"/>',
-            f'      <geom name="arm_rest_r" type="box" pos="-0.02 -0.205 0.22" size="0.19 0.024 0.014" rgba="{wood}"/>',
-        ])
+        seat_geoms.extend(
+            [
+                f'      <geom name="arm_post_l" type="box" pos="0.14 0.205 0.11" '
+                f'size="0.016 0.016 0.11" rgba="{dark}"/>',
+                f'      <geom name="arm_post_r" type="box" pos="0.14 -0.205 0.11" '
+                f'size="0.016 0.016 0.11" rgba="{dark}"/>',
+                f'      <geom name="arm_rest_l" type="box" pos="-0.02 0.205 0.22" '
+                f'size="0.19 0.024 0.014" rgba="{wood}"/>',
+                f'      <geom name="arm_rest_r" type="box" pos="-0.02 -0.205 0.22" '
+                f'size="0.19 0.024 0.014" rgba="{wood}"/>',
+            ]
+        )
 
     if not actuated:
         leg_h = 0.43
@@ -335,30 +345,32 @@ def chair_xml(cid: str, armrests: bool = False, actuated: bool = True) -> str:
             f'      <geom name="stretcher_r" type="box" pos="0 -0.185 -0.26" size="0.17 0.014 0.014" rgba="{dark}"/>',
         ]
         qpos = f"0 0 {_f(seat_z)} 1 0 0 0"
-        return "\n".join([
-            f'<mujoco model="{cid}">',
-            '  <compiler angle="radian" autolimits="true"/>',
-            '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
-            "",
-            "  <default>",
-            '    <geom friction="0.8 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
-            '    <joint damping="0.1" armature="0.005" limited="true"/>',
-            "  </default>",
-            "",
-            "  <worldbody>",
-            f'    <body name="chair_root" pos="0 0 {_f(seat_z)}">',
-            '      <freejoint name="root"/>',
-            '      <inertial pos="-0.03 0 -0.02" mass="5.5" diaginertia="0.22 0.22 0.16"/>',
-            *rigid_geoms,
-            "    </body>",
-            "  </worldbody>",
-            "",
-            "  <keyframe>",
-            f'    <key name="home" qpos="{qpos}"/>',
-            "  </keyframe>",
-            "</mujoco>",
-            "",
-        ])
+        return "\n".join(
+            [
+                f'<mujoco model="{cid}">',
+                '  <compiler angle="radian" autolimits="true"/>',
+                '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
+                "",
+                "  <default>",
+                '    <geom friction="0.8 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
+                '    <joint damping="0.1" armature="0.005" limited="true"/>',
+                "  </default>",
+                "",
+                "  <worldbody>",
+                f'    <body name="chair_root" pos="0 0 {_f(seat_z)}">',
+                '      <freejoint name="root"/>',
+                '      <inertial pos="-0.03 0 -0.02" mass="5.5" diaginertia="0.22 0.22 0.16"/>',
+                *rigid_geoms,
+                "    </body>",
+                "  </worldbody>",
+                "",
+                "  <keyframe>",
+                f'    <key name="home" qpos="{qpos}"/>',
+                "  </keyframe>",
+                "</mujoco>",
+                "",
+            ]
+        )
 
     # Articulated 4-legged chair: each leg has hip-pitch and knee-pitch hinges on axis="0 1 0" (+X locomotion).
     leg_bodies: list[str] = []
@@ -374,28 +386,30 @@ def chair_xml(cid: str, armrests: bool = False, actuated: bool = True) -> str:
         j_knee = f"leg_{tag}_knee"
         joints.append((j_hip, -0.75, 0.75, 45.0, 3.5, 30.0))
         joints.append((j_knee, -1.0, 0.9, 35.0, 2.5, 25.0))
-        leg_bodies.extend([
-            f'      <body name="leg_{tag}_upper" pos="{_f(lx)} {_f(ly)} -0.022">',
-            f'        <joint name="{j_hip}" type="hinge" axis="0 1 0" pos="0 0 0" '
-            'range="-0.75 0.75" damping="0.6" armature="0.01"/>',
-            '        <inertial pos="0 0 -0.107" mass="0.25" diaginertia="0.0012 0.0012 0.0002"/>',
-            f'        <geom name="leg_{tag}_hip_hub" type="cylinder" pos="0 0 0" euler="1.5708 0 0" '
-            f'size="0.020 0.024" {nc} rgba="{joint_metal}"/>',
-            f'        <geom name="leg_{tag}_upper_geom" type="box" pos="0 0 -0.110" '
-            f'size="0.020 0.020 0.098" rgba="{dark}"/>',
-            f'        <body name="leg_{tag}_lower" pos="0 0 -0.214">',
-            f'          <joint name="{j_knee}" type="hinge" axis="0 1 0" pos="0 0 0" '
-            'range="-1.0 0.9" damping="0.5" armature="0.01"/>',
-            '          <inertial pos="0 0 -0.107" mass="0.20" diaginertia="0.0010 0.0010 0.0002"/>',
-            f'          <geom name="leg_{tag}_knee_hub" type="cylinder" pos="0 0 0" euler="1.5708 0 0" '
-            f'size="0.018 0.022" {nc} rgba="{joint_metal}"/>',
-            f'          <geom name="leg_{tag}_lower_geom" type="box" pos="0 0 -0.105" '
-            f'size="0.018 0.018 0.095" rgba="{dark}"/>',
-            f'          <geom name="leg_{tag}_foot" type="cylinder" pos="0 0 -0.207" '
-            f'size="0.024 0.007" rgba="{foot_rubber}"/>',
-            "        </body>",
-            "      </body>",
-        ])
+        leg_bodies.extend(
+            [
+                f'      <body name="leg_{tag}_upper" pos="{_f(lx)} {_f(ly)} -0.022">',
+                f'        <joint name="{j_hip}" type="hinge" axis="0 1 0" pos="0 0 0" '
+                'range="-0.75 0.75" damping="0.6" armature="0.01"/>',
+                '        <inertial pos="0 0 -0.107" mass="0.25" diaginertia="0.0012 0.0012 0.0002"/>',
+                f'        <geom name="leg_{tag}_hip_hub" type="cylinder" pos="0 0 0" euler="1.5708 0 0" '
+                f'size="0.020 0.024" {nc} rgba="{joint_metal}"/>',
+                f'        <geom name="leg_{tag}_upper_geom" type="box" pos="0 0 -0.110" '
+                f'size="0.020 0.020 0.098" rgba="{dark}"/>',
+                f'        <body name="leg_{tag}_lower" pos="0 0 -0.214">',
+                f'          <joint name="{j_knee}" type="hinge" axis="0 1 0" pos="0 0 0" '
+                'range="-1.0 0.9" damping="0.5" armature="0.01"/>',
+                '          <inertial pos="0 0 -0.107" mass="0.20" diaginertia="0.0010 0.0010 0.0002"/>',
+                f'          <geom name="leg_{tag}_knee_hub" type="cylinder" pos="0 0 0" euler="1.5708 0 0" '
+                f'size="0.018 0.022" {nc} rgba="{joint_metal}"/>',
+                f'          <geom name="leg_{tag}_lower_geom" type="box" pos="0 0 -0.105" '
+                f'size="0.018 0.018 0.095" rgba="{dark}"/>',
+                f'          <geom name="leg_{tag}_foot" type="cylinder" pos="0 0 -0.207" '
+                f'size="0.024 0.007" rgba="{foot_rubber}"/>',
+                "        </body>",
+                "      </body>",
+            ]
+        )
 
     actuators = [
         f'    <position name="act_{jn}" joint="{jn}" kp="{_f(kp)}" kv="{_f(kv)}" '
@@ -403,35 +417,37 @@ def chair_xml(cid: str, armrests: bool = False, actuated: bool = True) -> str:
         for jn, lo, hi, kp, kv, fmax in joints
     ]
     qpos = " ".join(["0 0", _f(seat_z), "1 0 0 0"] + ["0"] * len(joints))
-    return "\n".join([
-        f'<mujoco model="{cid}">',
-        '  <compiler angle="radian" autolimits="true"/>',
-        '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
-        "",
-        "  <default>",
-        '    <geom friction="0.9 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
-        '    <joint damping="0.5" armature="0.01" limited="true"/>',
-        "  </default>",
-        "",
-        "  <worldbody>",
-        f'    <body name="chair_root" pos="0 0 {_f(seat_z)}">',
-        '      <freejoint name="root"/>',
-        '      <inertial pos="-0.03 0 0.06" mass="3.8" diaginertia="0.16 0.16 0.12"/>',
-        *seat_geoms,
-        *leg_bodies,
-        "    </body>",
-        "  </worldbody>",
-        "",
-        "  <actuator>",
-        *actuators,
-        "  </actuator>",
-        "",
-        "  <keyframe>",
-        f'    <key name="home" qpos="{qpos}"/>',
-        "  </keyframe>",
-        "</mujoco>",
-        "",
-    ])
+    return "\n".join(
+        [
+            f'<mujoco model="{cid}">',
+            '  <compiler angle="radian" autolimits="true"/>',
+            '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
+            "",
+            "  <default>",
+            '    <geom friction="0.9 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
+            '    <joint damping="0.5" armature="0.01" limited="true"/>',
+            "  </default>",
+            "",
+            "  <worldbody>",
+            f'    <body name="chair_root" pos="0 0 {_f(seat_z)}">',
+            '      <freejoint name="root"/>',
+            '      <inertial pos="-0.03 0 0.06" mass="3.8" diaginertia="0.16 0.16 0.12"/>',
+            *seat_geoms,
+            *leg_bodies,
+            "    </body>",
+            "  </worldbody>",
+            "",
+            "  <actuator>",
+            *actuators,
+            "  </actuator>",
+            "",
+            "  <keyframe>",
+            f'    <key name="home" qpos="{qpos}"/>',
+            "  </keyframe>",
+            "</mujoco>",
+            "",
+        ]
+    )
 
 
 def cabinet_xml(cid: str, doors: int = 2, actuated: bool = True) -> str:
@@ -466,36 +482,40 @@ def cabinet_xml(cid: str, doors: int = 2, actuated: bool = True) -> str:
 
     joints: list[tuple[str, float, float, float]] = [("drawer_slide", 0.0, 0.28, 30.0)]
     if doors == 1:
-        lines.extend([
-            '      <body name="door_left" pos="0.245 0.35 -0.11">',
-            '        <joint name="door_left_hinge" type="hinge" axis="0 0 1" range="0 1.8" damping="0.8"/>',
-            '        <inertial pos="0 -0.35 0" mass="2.6" diaginertia="0.08 0.06 0.12"/>',
-            f'        <geom name="door_left_panel" type="box" pos="0 -0.35 0" '
-            f'size="0.012 0.345 0.31" rgba="{door_c}"/>',
-            f'        <geom name="door_left_handle" type="capsule" '
-            f'fromto="0.022 -0.63 -0.06 0.022 -0.63 0.06" size="0.010" rgba="{metal}"/>',
-            "      </body>",
-        ])
+        lines.extend(
+            [
+                '      <body name="door_left" pos="0.245 0.35 -0.11">',
+                '        <joint name="door_left_hinge" type="hinge" axis="0 0 1" range="0 1.8" damping="0.8"/>',
+                '        <inertial pos="0 -0.35 0" mass="2.6" diaginertia="0.08 0.06 0.12"/>',
+                f'        <geom name="door_left_panel" type="box" pos="0 -0.35 0" '
+                f'size="0.012 0.345 0.31" rgba="{door_c}"/>',
+                f'        <geom name="door_left_handle" type="capsule" '
+                f'fromto="0.022 -0.63 -0.06 0.022 -0.63 0.06" size="0.010" rgba="{metal}"/>',
+                "      </body>",
+            ]
+        )
         joints.append(("door_left_hinge", 0.0, 1.8, 12.0))
     else:
-        lines.extend([
-            '      <body name="door_left" pos="0.245 0.35 -0.11">',
-            '        <joint name="door_left_hinge" type="hinge" axis="0 0 1" range="0 1.8" damping="0.8"/>',
-            '        <inertial pos="0 -0.172 0" mass="1.5" diaginertia="0.04 0.03 0.06"/>',
-            f'        <geom name="door_left_panel" type="box" pos="0 -0.172 0" '
-            f'size="0.012 0.168 0.31" rgba="{door_c}"/>',
-            f'        <geom name="door_left_handle" type="capsule" '
-            f'fromto="0.022 -0.30 -0.06 0.022 -0.30 0.06" size="0.010" rgba="{metal}"/>',
-            "      </body>",
-            '      <body name="door_right" pos="0.245 -0.35 -0.11">',
-            '        <joint name="door_right_hinge" type="hinge" axis="0 0 1" range="-1.8 0" damping="0.8"/>',
-            '        <inertial pos="0 0.172 0" mass="1.5" diaginertia="0.04 0.03 0.06"/>',
-            f'        <geom name="door_right_panel" type="box" pos="0 0.172 0" '
-            f'size="0.012 0.168 0.31" rgba="{door_c}"/>',
-            f'        <geom name="door_right_handle" type="capsule" '
-            f'fromto="0.022 0.30 -0.06 0.022 0.30 0.06" size="0.010" rgba="{metal}"/>',
-            "      </body>",
-        ])
+        lines.extend(
+            [
+                '      <body name="door_left" pos="0.245 0.35 -0.11">',
+                '        <joint name="door_left_hinge" type="hinge" axis="0 0 1" range="0 1.8" damping="0.8"/>',
+                '        <inertial pos="0 -0.172 0" mass="1.5" diaginertia="0.04 0.03 0.06"/>',
+                f'        <geom name="door_left_panel" type="box" pos="0 -0.172 0" '
+                f'size="0.012 0.168 0.31" rgba="{door_c}"/>',
+                f'        <geom name="door_left_handle" type="capsule" '
+                f'fromto="0.022 -0.30 -0.06 0.022 -0.30 0.06" size="0.010" rgba="{metal}"/>',
+                "      </body>",
+                '      <body name="door_right" pos="0.245 -0.35 -0.11">',
+                '        <joint name="door_right_hinge" type="hinge" axis="0 0 1" range="-1.8 0" damping="0.8"/>',
+                '        <inertial pos="0 0.172 0" mass="1.5" diaginertia="0.04 0.03 0.06"/>',
+                f'        <geom name="door_right_panel" type="box" pos="0 0.172 0" '
+                f'size="0.012 0.168 0.31" rgba="{door_c}"/>',
+                f'        <geom name="door_right_handle" type="capsule" '
+                f'fromto="0.022 0.30 -0.06 0.022 0.30 0.06" size="0.010" rgba="{metal}"/>',
+                "      </body>",
+            ]
+        )
         joints.extend([("door_left_hinge", 0.0, 1.8, 12.0), ("door_right_hinge", -1.8, 0.0, 12.0)])
 
     lines.append("    </body>")
@@ -512,31 +532,41 @@ def cabinet_xml(cid: str, doors: int = 2, actuated: bool = True) -> str:
             "  </actuator>",
         ]
     qpos = " ".join(["0 0", _f(root_z), "1 0 0 0"] + ["0"] * len(joints))
-    return "\n".join([
-        f'<mujoco model="{cid}">',
-        '  <compiler angle="radian" autolimits="true"/>',
-        '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
-        "",
-        "  <default>",
-        '    <geom friction="0.8 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
-        '    <joint damping="0.5" armature="0.01" limited="true"/>',
-        "  </default>",
-        "",
-        "  <worldbody>",
-        *lines,
-        "  </worldbody>",
-        *act_block,
-        "",
-        "  <keyframe>",
-        f'    <key name="home" qpos="{qpos}"/>',
-        "  </keyframe>",
-        "</mujoco>",
-        "",
-    ])
+    return "\n".join(
+        [
+            f'<mujoco model="{cid}">',
+            '  <compiler angle="radian" autolimits="true"/>',
+            '  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>',
+            "",
+            "  <default>",
+            '    <geom friction="0.8 0.005 0.0001" condim="3" contype="1" conaffinity="1"/>',
+            '    <joint damping="0.5" armature="0.01" limited="true"/>',
+            "  </default>",
+            "",
+            "  <worldbody>",
+            *lines,
+            "  </worldbody>",
+            *act_block,
+            "",
+            "  <keyframe>",
+            f'    <key name="home" qpos="{qpos}"/>',
+            "  </keyframe>",
+            "</mujoco>",
+            "",
+        ]
+    )
 
 
-def preset_xml(kind: str, cid: str, *, segments: int = 3, legs: int = 8,
-               armrests: bool = False, doors: int = 2, actuated: bool = True) -> tuple[str, str, str, dict]:
+def preset_xml(
+    kind: str,
+    cid: str,
+    *,
+    segments: int = 3,
+    legs: int = 8,
+    armrests: bool = False,
+    doors: int = 2,
+    actuated: bool = True,
+) -> tuple[str, str, str, dict]:
     """Return (xml, contract_kind, category, params) for a built-in primitive preset."""
     if kind == "worm":
         if not MIN_SEGMENTS <= segments <= MAX_SEGMENTS:
@@ -548,15 +578,29 @@ def preset_xml(kind: str, cid: str, *, segments: int = 3, legs: int = 8,
         ckind = "arachnid" if legs == 8 else "free"
         return spider_xml(cid, legs), ckind, "creature", {"kind": "spider", "legs": legs}
     if kind == "chair":
-        return chair_xml(cid, armrests=armrests, actuated=actuated), "free", "object", {
-            "kind": "chair", "armrests": bool(armrests), "actuated": bool(actuated),
-        }
+        return (
+            chair_xml(cid, armrests=armrests, actuated=actuated),
+            "free",
+            "object",
+            {
+                "kind": "chair",
+                "armrests": bool(armrests),
+                "actuated": bool(actuated),
+            },
+        )
     if kind == "cabinet":
         if doors not in CABINET_DOORS:
             raise BadInput(f"a cabinet has {', '.join(str(x) for x in CABINET_DOORS)} door(s)")
-        return cabinet_xml(cid, doors=doors, actuated=actuated), "free", "object", {
-            "kind": "cabinet", "doors": doors, "actuated": bool(actuated),
-        }
+        return (
+            cabinet_xml(cid, doors=doors, actuated=actuated),
+            "free",
+            "object",
+            {
+                "kind": "cabinet",
+                "doors": doors,
+                "actuated": bool(actuated),
+            },
+        )
     raise BadInput(f"preset kind must be one of: {', '.join(PRESET_KINDS)}")
 
 
@@ -615,10 +659,16 @@ def _stability_rollout(xml: str, seconds: float = 1.5) -> tuple[bool, float, str
     tree = ET.fromstring(xml)
     wb = tree.find("worldbody")
     if wb is not None:
-        floor = ET.Element("geom", {
-            "name": "__preview_floor", "type": "plane", "size": "0 0 0.05",
-            "friction": "0.8 0.005 0.0001", "condim": "3",
-        })
+        floor = ET.Element(
+            "geom",
+            {
+                "name": "__preview_floor",
+                "type": "plane",
+                "size": "0 0 0.05",
+                "friction": "0.8 0.005 0.0001",
+                "condim": "3",
+            },
+        )
         wb.insert(0, floor)
     test_xml = ET.tostring(tree, encoding="unicode")
     m = mujoco.MjModel.from_xml_string(test_xml)
@@ -631,8 +681,10 @@ def _stability_rollout(xml: str, seconds: float = 1.5) -> tuple[bool, float, str
     for _ in range(steps):
         mujoco.mj_step(m, d)
         if not np.isfinite(d.qpos).all() or not np.isfinite(d.qvel).all():
-            return False, float("inf"), (
-                "physics rollout became non-finite (NaN/Inf — check inertias and overlapping geoms)"
+            return (
+                False,
+                float("inf"),
+                ("physics rollout became non-finite (NaN/Inf — check inertias and overlapping geoms)"),
             )
         if d.qvel.size:
             max_v = max(max_v, float(np.abs(d.qvel).max()))
@@ -739,8 +791,7 @@ def _normalize_mjcf_tree(xml_text: str, cid: str) -> tuple[ET.Element, str, list
     root_body_el.set("name", root_name)
 
     has_free = any(
-        _local(c.tag) == "freejoint" or (_local(c.tag) == "joint" and c.get("type") == "free")
-        for c in root_body_el
+        _local(c.tag) == "freejoint" or (_local(c.tag) == "joint" and c.get("type") == "free") for c in root_body_el
     )
     if not has_free:
         root_body_el.insert(0, ET.Element("freejoint", {"name": "root"}))
@@ -817,8 +868,9 @@ def _normalize_mjcf_tree(xml_text: str, cid: str) -> tuple[ET.Element, str, list
     return root, root_name, warnings
 
 
-def preview_mjcf(xml_text: str, *, cid: str = "preview", kind: str = "free",
-                 category: str = "auto", run_rollout: bool = True) -> dict:
+def preview_mjcf(
+    xml_text: str, *, cid: str = "preview", kind: str = "free", category: str = "auto", run_rollout: bool = True
+) -> dict:
     """Validate, ground, compile, smoke-test, and extract a 3D Three.js preview payload from MJCF XML."""
     import mujoco
 
@@ -884,15 +936,17 @@ def preview_mjcf(xml_text: str, *, cid: str = "preview", kind: str = "free",
         rgba = [round(float(x), 4) for x in m.geom_rgba[g]]
         if rgba[3] <= 0.01:
             continue
-        geoms.append({
-            "name": mujoco.mj_id2name(m, T.mjOBJ_GEOM, g) or f"geom_{g}",
-            "body": mujoco.mj_id2name(m, T.mjOBJ_BODY, bid) or f"body_{bid}",
-            "type": gtype,
-            "pos": [round(float(x), 5) for x in d.geom_xpos[g]],
-            "mat": [round(float(x), 5) for x in d.geom_xmat[g]],
-            "size": [round(float(x), 5) for x in m.geom_size[g]],
-            "rgba": rgba,
-        })
+        geoms.append(
+            {
+                "name": mujoco.mj_id2name(m, T.mjOBJ_GEOM, g) or f"geom_{g}",
+                "body": mujoco.mj_id2name(m, T.mjOBJ_BODY, bid) or f"body_{bid}",
+                "type": gtype,
+                "pos": [round(float(x), 5) for x in d.geom_xpos[g]],
+                "mat": [round(float(x), 5) for x in d.geom_xmat[g]],
+                "size": [round(float(x), 5) for x in m.geom_size[g]],
+                "rgba": rgba,
+            }
+        )
 
     non_free_joints = [
         mujoco.mj_id2name(m, T.mjOBJ_JOINT, j)
@@ -912,8 +966,10 @@ def preview_mjcf(xml_text: str, *, cid: str = "preview", kind: str = "free",
     elif eff_kind in L.ARCHETYPE_ROLES and not non_free_joints:
         eff_kind = "free"
 
-    eff_category = category if category in ("creature", "object") else (
-        "creature" if (eff_kind in ("worm", "arachnid", "quadruped", "humanoid") or m.nu > 0) else "object"
+    eff_category = (
+        category
+        if category in ("creature", "object")
+        else ("creature" if (eff_kind in ("worm", "arachnid", "quadruped", "humanoid") or m.nu > 0) else "object")
     )
 
     return {
@@ -944,10 +1000,19 @@ def _step(name: str) -> None:
     print(f"STEP: {name}", flush=True)
 
 
-def _write_and_build(cid: str, xml: str, contract_kind: str, category: str, params: dict, *,
-                     force: bool = False, morphology_id: int | None = None,
-                     description: str | None = None, ai_model: str | None = None,
-                     extra_notes: list[str] | None = None) -> dict:
+def _write_and_build(
+    cid: str,
+    xml: str,
+    contract_kind: str,
+    category: str,
+    params: dict,
+    *,
+    force: bool = False,
+    morphology_id: int | None = None,
+    description: str | None = None,
+    ai_model: str | None = None,
+    extra_notes: list[str] | None = None,
+) -> dict:
     import build_creatures as BC
     import role_obs as RO
     import unite_import as UI
@@ -990,7 +1055,7 @@ def _write_and_build(cid: str, xml: str, contract_kind: str, category: str, para
 
     meta = {
         "_comment": "unite_primitive.py provenance for this non-skinned model; build_creatures.py registers every "
-                    "creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+        "creatures/*/import/import.json and rebuilds it from source.xml next to it.",
         "tool": "unite_primitive.py",
         "tool_version": TOOL_VERSION,
         "primitive": True,
@@ -1004,7 +1069,8 @@ def _write_and_build(cid: str, xml: str, contract_kind: str, category: str, para
         "length_m": prev["length_m"],
         "width_m": prev["width_m"],
         "mass_kg": prev["mass_kg"],
-        "assumptions": notes + [
+        "assumptions": notes
+        + [
             "frame: MuJoCo Z-up, metres, resting on z = 0 under real-Earth gravity",
             "no rig and no skinned mesh: the MuJoCo shapes are its only visuals (owner, 2026-12-05)",
         ],
@@ -1022,12 +1088,15 @@ def _write_and_build(cid: str, xml: str, contract_kind: str, category: str, para
     (cdir / "import").mkdir(parents=True, exist_ok=True)
     (cdir / "import" / "source.xml").write_text(final_xml, encoding="utf-8", newline="\n")
     L.write_json(meta_path, meta)
-    L.write_json(cdir / "role_map.json", {
-        "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). Written by "
-                    "unite_primitive.py; rerun it with --force to change the model.",
-        "kind": eff_kind,
-        "roles": role_map,
-    })
+    L.write_json(
+        cdir / "role_map.json",
+        {
+            "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). Written by "
+            "unite_primitive.py; rerun it with --force to change the model.",
+            "kind": eff_kind,
+            "roles": role_map,
+        },
+    )
 
     _step("emit")
     contract = BC.build_one(cid, BC.import_spec(cid), L.CREATURES)
@@ -1051,29 +1120,58 @@ def _write_and_build(cid: str, xml: str, contract_kind: str, category: str, para
     }
 
 
-def create(kind: str, cid: str, segments: int = 3, force: bool = False,
-           morphology_id: int | None = None, *, legs: int = 8, armrests: bool = False,
-           doors: int = 2, actuated: bool = True, mjcf_text: str | None = None,
-           contract_kind: str = "free", category: str = "auto",
-           description: str | None = None, ai_model: str | None = None) -> dict:
+def create(
+    kind: str,
+    cid: str,
+    segments: int = 3,
+    force: bool = False,
+    morphology_id: int | None = None,
+    *,
+    legs: int = 8,
+    armrests: bool = False,
+    doors: int = 2,
+    actuated: bool = True,
+    mjcf_text: str | None = None,
+    contract_kind: str = "free",
+    category: str = "auto",
+    description: str | None = None,
+    ai_model: str | None = None,
+) -> dict:
     """Create a non-skinned creature or object in creatures/<cid>/ from a preset or custom MJCF."""
     if kind == "custom":
         if not mjcf_text:
             raise BadInput("custom mode requires --mjcf <file.xml>")
         return _write_and_build(
-            cid, mjcf_text, contract_kind, category,
+            cid,
+            mjcf_text,
+            contract_kind,
+            category,
             {"kind": "custom", "source": "ai" if ai_model else "mjcf"},
-            force=force, morphology_id=morphology_id,
-            description=description, ai_model=ai_model,
+            force=force,
+            morphology_id=morphology_id,
+            description=description,
+            ai_model=ai_model,
         )
     if kind not in PRESET_KINDS:
         raise BadInput(f"kind must be one of: {', '.join(KINDS)}")
     xml, ckind, cat, params = preset_xml(
-        kind, cid, segments=segments, legs=legs, armrests=armrests, doors=doors, actuated=actuated,
+        kind,
+        cid,
+        segments=segments,
+        legs=legs,
+        armrests=armrests,
+        doors=doors,
+        actuated=actuated,
     )
     return _write_and_build(
-        cid, xml, ckind, cat, params,
-        force=force, morphology_id=morphology_id, description=description,
+        cid,
+        xml,
+        ckind,
+        cat,
+        params,
+        force=force,
+        morphology_id=morphology_id,
+        description=description,
     )
 
 
@@ -1093,12 +1191,20 @@ def selftest() -> int:
                 cid = f"selftest_worm{n}"
                 r = create("worm", cid, segments=n)
                 errs = UI.verify(cid)
-                good = (not errs and r["kind"] == "worm" and r["bodies"] == n and r["joints"] == 2 * (n - 1)
-                        and r["roles_mapped"] == 2 * (n - 1) and r["zero_action"]["finite"]
-                        and not (L.CREATURES / cid / "skin.glb").exists())
+                good = (
+                    not errs
+                    and r["kind"] == "worm"
+                    and r["bodies"] == n
+                    and r["joints"] == 2 * (n - 1)
+                    and r["roles_mapped"] == 2 * (n - 1)
+                    and r["zero_action"]["finite"]
+                    and not (L.CREATURES / cid / "skin.glb").exists()
+                )
                 ok &= good
-                print(f"{'OK  ' if good else 'FAIL'} {cid}: bodies={r['bodies']} joints={r['joints']} "
-                      f"roles={r['roles_mapped']}/{r['roles_total']} mass={r['mass_kg']} kg")
+                print(
+                    f"{'OK  ' if good else 'FAIL'} {cid}: bodies={r['bodies']} joints={r['joints']} "
+                    f"roles={r['roles_mapped']}/{r['roles_total']} mass={r['mass_kg']} kg"
+                )
                 for e in errs:
                     print(f"       {e}")
 
@@ -1106,29 +1212,47 @@ def selftest() -> int:
             errs = UI.verify("selftest_spider8")
             good = not errs and r_sp8["kind"] == "arachnid" and r_sp8["joints"] == 24 and r_sp8["roles_mapped"] == 24
             ok &= good
-            print(f"{'OK  ' if good else 'FAIL'} selftest_spider8: kind={r_sp8['kind']} "
-                  f"joints={r_sp8['joints']} roles={r_sp8['roles_mapped']}/{r_sp8['roles_total']}")
+            print(
+                f"{'OK  ' if good else 'FAIL'} selftest_spider8: kind={r_sp8['kind']} "
+                f"joints={r_sp8['joints']} roles={r_sp8['roles_mapped']}/{r_sp8['roles_total']}"
+            )
             for e in errs:
                 print(f"       {e}")
 
             r_ch = create("chair", "selftest_chair", armrests=True, actuated=True)
             errs = UI.verify("selftest_chair")
-            good = (not errs and r_ch["kind"] == "free" and r_ch["category"] == "object"
-                    and r_ch["bodies"] == 9 and r_ch["joints"] == 8 and r_ch["actuators"] == 8
-                    and r_ch["roles_mapped"] == 8 and r_ch["zero_action"]["finite"])
+            good = (
+                not errs
+                and r_ch["kind"] == "free"
+                and r_ch["category"] == "object"
+                and r_ch["bodies"] == 9
+                and r_ch["joints"] == 8
+                and r_ch["actuators"] == 8
+                and r_ch["roles_mapped"] == 8
+                and r_ch["zero_action"]["finite"]
+            )
             ok &= good
-            print(f"{'OK  ' if good else 'FAIL'} selftest_chair (jointed): kind={r_ch['kind']} "
-                  f"cat={r_ch['category']} joints={r_ch['joints']} act={r_ch['actuators']} mass={r_ch['mass_kg']} kg")
+            print(
+                f"{'OK  ' if good else 'FAIL'} selftest_chair (jointed): kind={r_ch['kind']} "
+                f"cat={r_ch['category']} joints={r_ch['joints']} act={r_ch['actuators']} mass={r_ch['mass_kg']} kg"
+            )
             for e in errs:
                 print(f"       {e}")
 
             r_ch_rigid = create("chair", "selftest_chair_rigid", armrests=False, actuated=False)
             errs = UI.verify("selftest_chair_rigid")
-            good = (not errs and r_ch_rigid["kind"] == "free" and r_ch_rigid["category"] == "object"
-                    and r_ch_rigid["joints"] == 0 and r_ch_rigid["actuators"] == 0)
+            good = (
+                not errs
+                and r_ch_rigid["kind"] == "free"
+                and r_ch_rigid["category"] == "object"
+                and r_ch_rigid["joints"] == 0
+                and r_ch_rigid["actuators"] == 0
+            )
             ok &= good
-            print(f"{'OK  ' if good else 'FAIL'} selftest_chair_rigid: kind={r_ch_rigid['kind']} "
-                  f"cat={r_ch_rigid['category']} joints={r_ch_rigid['joints']} mass={r_ch_rigid['mass_kg']} kg")
+            print(
+                f"{'OK  ' if good else 'FAIL'} selftest_chair_rigid: kind={r_ch_rigid['kind']} "
+                f"cat={r_ch_rigid['category']} joints={r_ch_rigid['joints']} mass={r_ch_rigid['mass_kg']} kg"
+            )
             for e in errs:
                 print(f"       {e}")
 
@@ -1136,8 +1260,10 @@ def selftest() -> int:
             errs = UI.verify("selftest_cabinet")
             good = not errs and r_cab["kind"] == "free" and r_cab["joints"] == 3 and r_cab["actuators"] == 3
             ok &= good
-            print(f"{'OK  ' if good else 'FAIL'} selftest_cabinet: kind={r_cab['kind']} "
-                  f"joints={r_cab['joints']} act={r_cab['actuators']}")
+            print(
+                f"{'OK  ' if good else 'FAIL'} selftest_cabinet: kind={r_cab['kind']} "
+                f"joints={r_cab['joints']} act={r_cab['actuators']}"
+            )
             for e in errs:
                 print(f"       {e}")
 
@@ -1157,28 +1283,43 @@ def selftest() -> int:
             pv = preview_mjcf(custom_xml, cid="selftest_table", kind="free", category="object")
             good_pv = pv["ok"] and len(pv["geoms"]) == 5 and pv["bounds"]["min"][2] >= -0.005
             ok &= good_pv
-            print(f"{'OK  ' if good_pv else 'FAIL'} preview_mjcf: "
-                  f"geoms={len(pv['geoms'])} min_z={pv['bounds']['min'][2]}")
+            print(
+                f"{'OK  ' if good_pv else 'FAIL'} preview_mjcf: geoms={len(pv['geoms'])} min_z={pv['bounds']['min'][2]}"
+            )
 
-            r_tbl = create("custom", "selftest_table", mjcf_text=custom_xml, contract_kind="free", category="object",
-                           description="Simple wooden table")
+            r_tbl = create(
+                "custom",
+                "selftest_table",
+                mjcf_text=custom_xml,
+                contract_kind="free",
+                category="object",
+                description="Simple wooden table",
+            )
             errs = UI.verify("selftest_table")
             good = not errs and r_tbl["bodies"] == 1 and r_tbl["joints"] == 0
             ok &= good
-            print(f"{'OK  ' if good else 'FAIL'} selftest_table (custom): "
-                  f"bodies={r_tbl['bodies']} joints={r_tbl['joints']}")
+            print(
+                f"{'OK  ' if good else 'FAIL'} selftest_table (custom): "
+                f"bodies={r_tbl['bodies']} joints={r_tbl['joints']}"
+            )
             for e in errs:
                 print(f"       {e}")
 
             bad_cases = (
-                ('<mujoco><include file="/etc/passwd"/><worldbody><body name="a"/></worldbody></mujoco>',
-                 "include tag"),
-                ('<mujoco><asset><mesh file="x.stl"/></asset>'
-                 '<worldbody><body name="a"><geom type="mesh"/></body></worldbody></mujoco>',
-                 "mesh file"),
-                ('<mujoco><worldbody><body name="a"><geom type="box" size="0.1 0.1 0.1"/></body>'
-                 '<body name="b"><geom type="box" size="0.1 0.1 0.1"/></body></worldbody></mujoco>',
-                 "multiple root bodies"),
+                (
+                    '<mujoco><include file="/etc/passwd"/><worldbody><body name="a"/></worldbody></mujoco>',
+                    "include tag",
+                ),
+                (
+                    '<mujoco><asset><mesh file="x.stl"/></asset>'
+                    '<worldbody><body name="a"><geom type="mesh"/></body></worldbody></mujoco>',
+                    "mesh file",
+                ),
+                (
+                    '<mujoco><worldbody><body name="a"><geom type="box" size="0.1 0.1 0.1"/></body>'
+                    '<body name="b"><geom type="box" size="0.1 0.1 0.1"/></body></worldbody></mujoco>',
+                    "multiple root bodies",
+                ),
             )
             for bad_xml, why in bad_cases:
                 try:
@@ -1214,8 +1355,11 @@ def main(argv=None) -> int:
     ap.add_argument("--legs", type=int, default=8, help="spider legs: 4, 6 or 8 (default 8)")
     ap.add_argument("--armrests", action="store_true", help="add armrests to a chair")
     ap.add_argument("--doors", type=int, default=2, help="cabinet doors: 1 or 2 (default 2)")
-    ap.add_argument("--passive", action="store_true",
-                    help="rigid/passive preset without motors (rigid chair or passive cabinet doors/drawer)")
+    ap.add_argument(
+        "--passive",
+        action="store_true",
+        help="rigid/passive preset without motors (rigid chair or passive cabinet doors/drawer)",
+    )
     ap.add_argument("--mjcf", type=Path, help="MJCF XML file for custom mode")
     ap.add_argument("--contract-kind", default="free", choices=CONTRACT_KINDS, help="archetype kind for custom mode")
     ap.add_argument("--category", default="auto", choices=CATEGORIES, help="creature or object")
@@ -1223,12 +1367,17 @@ def main(argv=None) -> int:
     ap.add_argument("--ai-model", help="AI deployment name recorded in import.json")
     ap.add_argument("--morphology-id", type=int, help="morphology slot (default: the first free of 8)")
     ap.add_argument("--force", action="store_true", help="rebuild over an earlier model of the same id")
-    ap.add_argument("--preview-mjcf", type=Path,
-                    help="validate/compile an MJCF file and print 3D preview JSON (no save)")
-    ap.add_argument("--preview-preset", choices=PRESET_KINDS,
-                    help="compile a built-in preset and print 3D preview JSON (no save)")
-    ap.add_argument("--json", action="store_true",
-                    help='print one final JSON line {"ok", "id", "kind", ..., "warnings", "error"} for callers')
+    ap.add_argument(
+        "--preview-mjcf", type=Path, help="validate/compile an MJCF file and print 3D preview JSON (no save)"
+    )
+    ap.add_argument(
+        "--preview-preset", choices=PRESET_KINDS, help="compile a built-in preset and print 3D preview JSON (no save)"
+    )
+    ap.add_argument(
+        "--json",
+        action="store_true",
+        help='print one final JSON line {"ok", "id", "kind", ..., "warnings", "error"} for callers',
+    )
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
 
@@ -1239,9 +1388,13 @@ def main(argv=None) -> int:
         try:
             if a.preview_preset:
                 xml, ckind, cat, _ = preset_xml(
-                    a.preview_preset, a.id or f"preview_{a.preview_preset}",
-                    segments=a.segments, legs=a.legs, armrests=a.armrests,
-                    doors=a.doors, actuated=not a.passive,
+                    a.preview_preset,
+                    a.id or f"preview_{a.preview_preset}",
+                    segments=a.segments,
+                    legs=a.legs,
+                    armrests=a.armrests,
+                    doors=a.doors,
+                    actuated=not a.passive,
                 )
                 out = preview_mjcf(xml, cid=a.id or f"preview_{a.preview_preset}", kind=ckind, category=cat)
             else:
@@ -1264,14 +1417,26 @@ def main(argv=None) -> int:
         if a.json:
             print(json.dumps(out), flush=True)
         else:
-            print(f"OK preview: {out['category']}/{out['kind']}, {out['bodies']} bodies, {out['joints']} joints, "
-                  f"{out['actuators']} actuators, {len(out['geoms'])} geoms, {out['mass_kg']} kg")
+            print(
+                f"OK preview: {out['category']}/{out['kind']}, {out['bodies']} bodies, {out['joints']} joints, "
+                f"{out['actuators']} actuators, {len(out['geoms'])} geoms, {out['mass_kg']} kg"
+            )
         return 0
 
     result = {
-        "ok": False, "id": a.id, "convention": "primitive", "kind": a.kind, "bodies": 0, "joints": 0,
-        "roles_mapped": 0, "roles_total": 0, "mass_kg": 0.0, "height_m": 0.0,
-        "out_dir": f"unite/creatures/{a.id}", "warnings": [], "error": None,
+        "ok": False,
+        "id": a.id,
+        "convention": "primitive",
+        "kind": a.kind,
+        "bodies": 0,
+        "joints": 0,
+        "roles_mapped": 0,
+        "roles_total": 0,
+        "mass_kg": 0.0,
+        "height_m": 0.0,
+        "out_dir": f"unite/creatures/{a.id}",
+        "warnings": [],
+        "error": None,
     }
 
     def finish(code: int) -> int:
@@ -1287,10 +1452,20 @@ def main(argv=None) -> int:
     try:
         mjcf_text = a.mjcf.read_text(encoding="utf-8") if a.mjcf else None
         r = create(
-            a.kind, a.id, segments=a.segments, force=a.force, morphology_id=a.morphology_id,
-            legs=a.legs, armrests=a.armrests, doors=a.doors, actuated=not a.passive,
-            mjcf_text=mjcf_text, contract_kind=a.contract_kind, category=a.category,
-            description=a.description, ai_model=a.ai_model,
+            a.kind,
+            a.id,
+            segments=a.segments,
+            force=a.force,
+            morphology_id=a.morphology_id,
+            legs=a.legs,
+            armrests=a.armrests,
+            doors=a.doors,
+            actuated=not a.passive,
+            mjcf_text=mjcf_text,
+            contract_kind=a.contract_kind,
+            category=a.category,
+            description=a.description,
+            ai_model=a.ai_model,
         )
     except BadInput as e:
         result["error"] = str(e.msg)
@@ -1303,8 +1478,10 @@ def main(argv=None) -> int:
 
     result.update({k: r[k] for k in ("kind", "bodies", "joints", "roles_mapped", "roles_total", "mass_kg", "height_m")})
     result["warnings"] = list(r["notes"])
-    print(f"  {r['id']}: {r['category']}/{r['kind']}, {r['bodies']} bodies, {r['joints']} joints, roles "
-          f"{r['roles_mapped']}/{r['roles_total']}, {r['mass_kg']} kg, no skin (primitive)")
+    print(
+        f"  {r['id']}: {r['category']}/{r['kind']}, {r['bodies']} bodies, {r['joints']} joints, roles "
+        f"{r['roles_mapped']}/{r['roles_total']}, {r['mass_kg']} kg, no skin (primitive)"
+    )
     _step("checks")
     UI.refresh_index()
     errs = UI.verify(a.id)

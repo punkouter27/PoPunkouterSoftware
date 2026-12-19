@@ -7,7 +7,7 @@
   "generated": {
     "tool": "pocontract",
     "tool_version": "4.0.0",
-    "source": "PoPunkouterSoftware/docs/unite/creatures/audience_spider8/import/source.xml",
+    "source": "PoPunkouterSoftware/unite/creatures/audience_spider8/import/source.xml",
     "written_at": "2026-12-15T03:30:22Z",
     "source_sha256": "eec9c6e9686aa1e9e67f85fc81253e6cbde15c0f21a259e81bbc2bee3254e991"
   },

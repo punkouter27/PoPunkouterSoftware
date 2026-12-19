@@ -42,14 +42,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
 
 SKIN = "skin.glb"
-POS_TOL_M = 1e-3       # bind pose vs MuJoCo home: 1 mm (R34's proxy tolerance)
-ROT_TOL_DEG = 0.5      # and 0.5 deg
+POS_TOL_M = 1e-3  # bind pose vs MuJoCo home: 1 mm (R34's proxy tolerance)
+ROT_TOL_DEG = 0.5  # and 0.5 deg
 # Z-up (MuJoCo) -> Y-up (glTF): rotate -90 deg about X. As a matrix and as a glTF quaternion (x, y, z, w).
 ZUP_TO_YUP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], dtype=np.float64)
 ROOT_QUAT_XYZW = [-math.sqrt(0.5), 0.0, 0.0, math.sqrt(0.5)]
 
 
 # ---------------------------------------------------------------- MuJoCo side
+
 
 def _load(cid: str):
     import mujoco
@@ -89,6 +90,7 @@ def _yup(T: np.ndarray) -> np.ndarray:
 
 # ---------------------------------------------------------------- geometry
 
+
 def _uv_sphere(r: float, stretch_z: float = 0.0, rings: int = 10, segs: int = 16):
     """Sphere of radius r; with stretch_z > 0 the two hemispheres are pushed apart by +-stretch_z (a capsule)."""
     verts, faces = [], []
@@ -123,8 +125,20 @@ def _cylinder(r: float, h: float, segs: int = 16):
 
 def _box(hx: float, hy: float, hz: float):
     v = np.array([[sx * hx, sy * hy, sz * hz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)], dtype=np.float64)
-    f = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1),
-         (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
+    f = [
+        (0, 1, 3),
+        (0, 3, 2),
+        (4, 6, 7),
+        (4, 7, 5),
+        (0, 4, 5),
+        (0, 5, 1),
+        (2, 3, 7),
+        (2, 7, 6),
+        (0, 2, 6),
+        (0, 6, 4),
+        (1, 5, 7),
+        (1, 7, 3),
+    ]
     return v, np.array(f)
 
 
@@ -138,7 +152,7 @@ def _geom_local(m, g: int):
         mid = int(m.geom_dataid[g])
         va, vn = int(m.mesh_vertadr[mid]), int(m.mesh_vertnum[mid])
         fa, fn = int(m.mesh_faceadr[mid]), int(m.mesh_facenum[mid])
-        return m.mesh_vert[va:va + vn].astype(np.float64), m.mesh_face[fa:fa + fn].astype(np.int64)
+        return m.mesh_vert[va : va + vn].astype(np.float64), m.mesh_face[fa : fa + fn].astype(np.int64)
     if t == G.mjGEOM_SPHERE:
         return _uv_sphere(float(s[0]))
     if t == G.mjGEOM_CAPSULE:
@@ -199,13 +213,21 @@ def _normals(v: np.ndarray, f: np.ndarray) -> np.ndarray:
 
 # ---------------------------------------------------------------- glTF writing
 
+
 class _Bin:
     def __init__(self):
         self.data = bytearray()
         self.views, self.accessors = [], []
 
-    def add(self, arr: np.ndarray, comp: int, typ: str, target: int | None = None, minmax: bool = False,
-            normalized: bool = False) -> int:
+    def add(
+        self,
+        arr: np.ndarray,
+        comp: int,
+        typ: str,
+        target: int | None = None,
+        minmax: bool = False,
+        normalized: bool = False,
+    ) -> int:
         while len(self.data) % 4:
             self.data.append(0)
         raw = arr.tobytes()
@@ -252,8 +274,10 @@ def restamp(cid: str) -> Path:
     u["morphology_sha256"] = contract["hashes"]["morphology_sha256"]
     u["contract_version"] = int(contract.get("contract_version", L.CONTRACT_MAJOR))
     _write_glb(path, gltf, binary)
-    print(f"  kept {path.relative_to(L.UNITE)} (imported mesh; hash restamped, re-import with unite_import.py to "
-          "change it)")
+    print(
+        f"  kept {path.relative_to(L.UNITE)} (imported mesh; hash restamped, re-import with unite_import.py to "
+        "change it)"
+    )
     return path
 
 
@@ -318,36 +342,66 @@ def build(cid: str, cell: float = 0.004) -> Path | None:
     nodes.append({"name": f"{cid}_skin", "mesh": 0, "skin": 0})
 
     gltf = {
-        "asset": {"version": "2.0", "generator": "PoPunkouterSoftware unite/tools/build_skin.py",
-                  "extras": {"unite": {
-                      "creature": cid,
-                      "contract_version": int(contract.get("contract_version", L.CONTRACT_MAJOR)),
-                      "morphology_sha256": contract["hashes"]["morphology_sha256"],
-                      "bind_pose": "home keyframe (contract.action.default)",
-                      "rig": "one bone per MuJoCo body, named and parented like the body tree",
-                      "skinning": "rigid: each vertex 100 % on its own body's bone",
-                      "up": "Y (unite_root rotates MuJoCo Z-up by -90 deg about X)",
-                      "mujoco": __import__("mujoco").__version__,
-                  }}},
+        "asset": {
+            "version": "2.0",
+            "generator": "PoPunkouterSoftware unite/tools/build_skin.py",
+            "extras": {
+                "unite": {
+                    "creature": cid,
+                    "contract_version": int(contract.get("contract_version", L.CONTRACT_MAJOR)),
+                    "morphology_sha256": contract["hashes"]["morphology_sha256"],
+                    "bind_pose": "home keyframe (contract.action.default)",
+                    "rig": "one bone per MuJoCo body, named and parented like the body tree",
+                    "skinning": "rigid: each vertex 100 % on its own body's bone",
+                    "up": "Y (unite_root rotates MuJoCo Z-up by -90 deg about X)",
+                    "mujoco": __import__("mujoco").__version__,
+                }
+            },
+        },
         "scene": 0,
         "scenes": [{"nodes": [0, mesh_node]}],
         "nodes": nodes,
-        "skins": [{"name": f"{cid}_rig", "skeleton": 0, "joints": [1 + index[b] for b in bodies],
-                   "inverseBindMatrices": a_ibm}],
-        "materials": [{"name": "unite_grey", "pbrMetallicRoughness": {
-            "baseColorFactor": [0.72, 0.74, 0.78, 1.0], "metallicFactor": 0.1, "roughnessFactor": 0.6}}],
-        "meshes": [{"name": f"{cid}_mesh", "primitives": [{
-            "attributes": {"POSITION": a_pos, "NORMAL": a_nrm, "JOINTS_0": a_jnt, "WEIGHTS_0": a_wgt},
-            "indices": a_idx, "material": 0}]}],
+        "skins": [
+            {
+                "name": f"{cid}_rig",
+                "skeleton": 0,
+                "joints": [1 + index[b] for b in bodies],
+                "inverseBindMatrices": a_ibm,
+            }
+        ],
+        "materials": [
+            {
+                "name": "unite_grey",
+                "pbrMetallicRoughness": {
+                    "baseColorFactor": [0.72, 0.74, 0.78, 1.0],
+                    "metallicFactor": 0.1,
+                    "roughnessFactor": 0.6,
+                },
+            }
+        ],
+        "meshes": [
+            {
+                "name": f"{cid}_mesh",
+                "primitives": [
+                    {
+                        "attributes": {"POSITION": a_pos, "NORMAL": a_nrm, "JOINTS_0": a_jnt, "WEIGHTS_0": a_wgt},
+                        "indices": a_idx,
+                        "material": 0,
+                    }
+                ],
+            }
+        ],
         "buffers": [{"byteLength": len(bin_.data)}],
         "bufferViews": bin_.views,
         "accessors": bin_.accessors,
     }
     out = L.CREATURES / cid / SKIN
     _write_glb(out, gltf, bytes(bin_.data))
-    print(f"  wrote {out.relative_to(L.UNITE)}: {len(bodies)} bones, {len(P):,} vertices, "
-          f"{len(tri_idx) // 3:,} triangles, "
-          f"{out.stat().st_size / 1e6:.1f} MB")
+    print(
+        f"  wrote {out.relative_to(L.UNITE)}: {len(bodies)} bones, {len(P):,} vertices, "
+        f"{len(tri_idx) // 3:,} triangles, "
+        f"{out.stat().st_size / 1e6:.1f} MB"
+    )
     return out
 
 
@@ -364,15 +418,16 @@ def _write_glb(path: Path, gltf: dict, binary: bytes) -> None:
 
 # ---------------------------------------------------------------- checking
 
+
 def _read_glb(path: Path):
     raw = path.read_bytes()
     magic, version, _ = struct.unpack_from("<4sII", raw, 0)
     if magic != b"glTF" or version != 2:
         raise ValueError("not a glTF 2.0 binary")
     jl, _ = struct.unpack_from("<I4s", raw, 12)
-    gltf = json.loads(raw[20:20 + jl])
+    gltf = json.loads(raw[20 : 20 + jl])
     bl, _ = struct.unpack_from("<I4s", raw, 20 + jl)
-    return gltf, raw[28 + jl:28 + jl + bl]
+    return gltf, raw[28 + jl : 28 + jl + bl]
 
 
 def _accessor(gltf, binary, i) -> np.ndarray:
@@ -393,8 +448,11 @@ def check(cid: str) -> list[str]:
     path = L.CREATURES / cid / SKIN
     if L.is_primitive(cid):
         # made from code, shapes only: no skin is right, a leftover one would never be drawn
-        return [f"{SKIN} present on a primitive creature (delete it: its MuJoCo shapes are its visuals)"] \
-            if path.exists() else []
+        return (
+            [f"{SKIN} present on a primitive creature (delete it: its MuJoCo shapes are its visuals)"]
+            if path.exists()
+            else []
+        )
     if not path.exists():
         return [f"{SKIN} missing (run tools/build_skin.py {cid})"]
     errs = []
@@ -408,8 +466,9 @@ def check(cid: str) -> list[str]:
     if extras.get("morphology_sha256") != contract["hashes"]["morphology_sha256"]:
         errs.append("asset.extras.unite.morphology_sha256 does not match contract.json (rebuild the skin)")
     if extras.get("contract_version") != contract.get("contract_version"):
-        errs.append(f"skin is for contract v{extras.get('contract_version')}, "
-                    f"contract is v{contract.get('contract_version')}")
+        errs.append(
+            f"skin is for contract v{extras.get('contract_version')}, contract is v{contract.get('contract_version')}"
+        )
     if not gltf.get("skins"):
         return errs + ["no skin in the file"]
     skin = gltf["skins"][0]
@@ -462,8 +521,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("creatures", nargs="*")
     ap.add_argument("--check", action="store_true", help="read-only: verify every skin.glb against its physics")
-    ap.add_argument("--cell", type=float, default=0.004,
-                    help="simplification grid in metres for dense part meshes (0 = off)")
+    ap.add_argument(
+        "--cell", type=float, default=0.004, help="simplification grid in metres for dense part meshes (0 = off)"
+    )
     a = ap.parse_args()
     ids = a.creatures or sorted(p.name for p in L.CREATURES.iterdir() if (p / "contract.json").exists())
     failed = False

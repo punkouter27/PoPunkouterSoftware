@@ -26,30 +26,53 @@ CREATURES = UNITE / "creatures"
 # Per-archetype canonical role orders. Reordering an archetype's list is a major version bump.
 ARCHETYPE_ROLES = {
     "humanoid": [
-        "hip_pitch_l", "hip_roll_l", "hip_yaw_l", "knee_l", "ankle_pitch_l", "ankle_roll_l", "toe_l",
-        "hip_pitch_r", "hip_roll_r", "hip_yaw_r", "knee_r", "ankle_pitch_r", "ankle_roll_r", "toe_r",
-        "waist_roll", "waist_yaw",
-        "shoulder_pitch_l", "shoulder_roll_l", "shoulder_yaw_l", "elbow_l", "wrist_l",
-        "shoulder_pitch_r", "shoulder_roll_r", "shoulder_yaw_r", "elbow_r", "wrist_r",
-        "head_pitch", "head_yaw",
+        "hip_pitch_l",
+        "hip_roll_l",
+        "hip_yaw_l",
+        "knee_l",
+        "ankle_pitch_l",
+        "ankle_roll_l",
+        "toe_l",
+        "hip_pitch_r",
+        "hip_roll_r",
+        "hip_yaw_r",
+        "knee_r",
+        "ankle_pitch_r",
+        "ankle_roll_r",
+        "toe_r",
+        "waist_roll",
+        "waist_yaw",
+        "shoulder_pitch_l",
+        "shoulder_roll_l",
+        "shoulder_yaw_l",
+        "elbow_l",
+        "wrist_l",
+        "shoulder_pitch_r",
+        "shoulder_roll_r",
+        "shoulder_yaw_r",
+        "elbow_r",
+        "wrist_r",
+        "head_pitch",
+        "head_yaw",
     ],
     "quadruped": [
-        "fl_hip", "fl_thigh", "fl_calf",
-        "fr_hip", "fr_thigh", "fr_calf",
-        "rl_hip", "rl_thigh", "rl_calf",
-        "rr_hip", "rr_thigh", "rr_calf",
+        "fl_hip",
+        "fl_thigh",
+        "fl_calf",
+        "fr_hip",
+        "fr_thigh",
+        "fr_calf",
+        "rl_hip",
+        "rl_thigh",
+        "rl_calf",
+        "rr_hip",
+        "rr_thigh",
+        "rr_calf",
     ],
     "arachnid": [
-        f"{side}{leg}_{part}"
-        for side in ("l", "r")
-        for leg in (1, 2, 3, 4)
-        for part in ("coxa", "femur", "tibia")
+        f"{side}{leg}_{part}" for side in ("l", "r") for leg in (1, 2, 3, 4) for part in ("coxa", "femur", "tibia")
     ],
-    "worm": [
-        f"seg{i}_{axis}"
-        for i in range(1, 7)
-        for axis in ("pitch", "yaw")
-    ],
+    "worm": [f"seg{i}_{axis}" for i in range(1, 7) for axis in ("pitch", "yaw")],
 }
 
 ARCHETYPE = "humanoid"
@@ -119,10 +142,27 @@ def resolve_locomotion(contract: dict | None, env_def: dict) -> dict:
 
 
 OPT_SCALARS = [
-    "timestep", "impratio", "tolerance", "ls_tolerance", "noslip_tolerance", "ccd_tolerance",
-    "density", "viscosity", "o_margin", "integrator", "cone", "jacobian", "solver",
-    "iterations", "ls_iterations", "noslip_iterations", "ccd_iterations",
-    "disableflags", "enableflags", "sdf_initpoints", "sdf_iterations",
+    "timestep",
+    "impratio",
+    "tolerance",
+    "ls_tolerance",
+    "noslip_tolerance",
+    "ccd_tolerance",
+    "density",
+    "viscosity",
+    "o_margin",
+    "integrator",
+    "cone",
+    "jacobian",
+    "solver",
+    "iterations",
+    "ls_iterations",
+    "noslip_iterations",
+    "ccd_iterations",
+    "disableflags",
+    "enableflags",
+    "sdf_initpoints",
+    "sdf_iterations",
 ]
 OPT_VECTORS = ["gravity", "wind", "magnetic", "o_solref", "o_solimp", "o_friction"]
 
@@ -155,13 +195,27 @@ ROLE_PATTERNS = [
 
 # Quadruped native socket: (leg_prefix, joint_keyword) -> quadruped role
 QUAD_NATIVE = {
-    ("fl", "hip"): "fl_hip", ("fl", "thigh"): "fl_thigh", ("fl", "calf"): "fl_calf",
-    ("fr", "hip"): "fr_hip", ("fr", "thigh"): "fr_thigh", ("fr", "calf"): "fr_calf",
-    ("rl", "hip"): "rl_hip", ("rl", "thigh"): "rl_thigh", ("rl", "calf"): "rl_calf",
-    ("rr", "hip"): "rr_hip", ("rr", "thigh"): "rr_thigh", ("rr", "calf"): "rr_calf",
-    ("l", "hip"): "fl_hip", ("l", "thigh"): "fl_thigh", ("l", "calf"): "fl_calf",
-    ("r", "hip"): "fr_hip", ("r", "thigh"): "fr_thigh", ("r", "calf"): "fr_calf",
-    ("lr", "hip"): "rl_hip", ("lr", "thigh"): "rl_thigh", ("lr", "calf"): "rl_calf",
+    ("fl", "hip"): "fl_hip",
+    ("fl", "thigh"): "fl_thigh",
+    ("fl", "calf"): "fl_calf",
+    ("fr", "hip"): "fr_hip",
+    ("fr", "thigh"): "fr_thigh",
+    ("fr", "calf"): "fr_calf",
+    ("rl", "hip"): "rl_hip",
+    ("rl", "thigh"): "rl_thigh",
+    ("rl", "calf"): "rl_calf",
+    ("rr", "hip"): "rr_hip",
+    ("rr", "thigh"): "rr_thigh",
+    ("rr", "calf"): "rr_calf",
+    ("l", "hip"): "fl_hip",
+    ("l", "thigh"): "fl_thigh",
+    ("l", "calf"): "fl_calf",
+    ("r", "hip"): "fr_hip",
+    ("r", "thigh"): "fr_thigh",
+    ("r", "calf"): "fr_calf",
+    ("lr", "hip"): "rl_hip",
+    ("lr", "thigh"): "rl_thigh",
+    ("lr", "calf"): "rl_calf",
 }
 
 
@@ -232,6 +286,7 @@ def dedupe_roles(role_map):
 
 # ---------------------------------------------------------------- mujoco introspection
 
+
 def qpos_names(m):
     import mujoco
 
@@ -240,9 +295,7 @@ def qpos_names(m):
         name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) or "@" + mujoco.mj_id2name(
             m, mujoco.mjtObj.mjOBJ_BODY, int(m.jnt_bodyid[j])
         )
-        n = {mujoco.mjtJoint.mjJNT_FREE: 7, mujoco.mjtJoint.mjJNT_BALL: 4}.get(
-            mujoco.mjtJoint(int(m.jnt_type[j])), 1
-        )
+        n = {mujoco.mjtJoint.mjJNT_FREE: 7, mujoco.mjtJoint.mjJNT_BALL: 4}.get(mujoco.mjtJoint(int(m.jnt_type[j])), 1)
         out += [name] if n == 1 else [f"{name}[{k}]" for k in range(n)]
     return out
 
@@ -365,8 +418,20 @@ def fingerprint(obj) -> str:
 
 # ---------------------------------------------------------------- the contract
 
-def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=None,
-                   decimation=None, hardware=None, notes="", source_label=None):
+
+def build_contract(
+    *,
+    cid,
+    xml_path,
+    role_map,
+    kind,
+    mujoco_version,
+    root_body=None,
+    decimation=None,
+    hardware=None,
+    notes="",
+    source_label=None,
+):
     """Compile xml_path with MuJoCo and emit a contract dict (contract_version CONTRACT_MAJOR).
 
     hardware: the robot's bus map (hardware.json), copied into the contract unhashed: wiring is not part of what a
@@ -397,10 +462,7 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         home = np.array(m.key_qpos[0], dtype=np.float64)
 
     archetype = archetype_for(kind)
-    non_free_names = [
-        jname for jname, jd in mj_joints.items()
-        if jd["type"] != int(mujoco.mjtJoint.mjJNT_FREE)
-    ]
+    non_free_names = [jname for jname, jd in mj_joints.items() if jd["type"] != int(mujoco.mjtJoint.mjJNT_FREE)]
     canonical_order = canonical_roles_for(kind, non_free_names)
     n_roles = len(canonical_order)
 
@@ -421,22 +483,24 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         if act:
             kd = float(-act["biasprm"][2]) if abs(act["biasprm"][2]) > 0 else None
         gear = float(act["gear"][0]) if act else None
-        joints.append({
-            "name": jname,
-            "role": role,
-            "parent": jd["parent"],
-            "axis": jd["axis"],
-            "range": jd["range"],
-            "default": float(home[jd["qposadr"]]),
-            "kp": kp,
-            "kd": kd,
-            "effort": float(act["forcerange"][1]) if act and act.get("forcerange") else None,
-            "action_scale": (
-                (0.25 * float(act["forcerange"][1]) / kp) if (act and kp and act.get("forcerange")) else None
-            ),
-            "actuator": act_name,
-            "gear": gear,
-        })
+        joints.append(
+            {
+                "name": jname,
+                "role": role,
+                "parent": jd["parent"],
+                "axis": jd["axis"],
+                "range": jd["range"],
+                "default": float(home[jd["qposadr"]]),
+                "kp": kp,
+                "kd": kd,
+                "effort": float(act["forcerange"][1]) if act and act.get("forcerange") else None,
+                "action_scale": (
+                    (0.25 * float(act["forcerange"][1]) / kp) if (act and kp and act.get("forcerange")) else None
+                ),
+                "actuator": act_name,
+                "gear": gear,
+            }
+        )
 
     present = {j["role"] for j in joints if j["role"]}
     unknown = present - set(canonical_order)
@@ -500,8 +564,9 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
     observation = {"n_obs": n_obs, "order": "roles", "slots": slots, "normalizer": {"kind": "none", "path": None}}
     action = {
         "n_action": n_roles,
-        "rule": ("ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); "
-                 "masked roles are PD-held at default"),
+        "rule": (
+            "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default"
+        ),
         "clip": [-5.0, 5.0],
         "soft_limit_factor": 0.9,
     }
@@ -514,9 +579,7 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         "bodies": bodies,
         "actuators": mj_actuators,
         "sites": {
-            mujoco.mj_id2name(m, T.mjOBJ_SITE, s): {}
-            for s in range(m.nsite)
-            if mujoco.mj_id2name(m, T.mjOBJ_SITE, s)
+            mujoco.mj_id2name(m, T.mjOBJ_SITE, s): {} for s in range(m.nsite) if mujoco.mj_id2name(m, T.mjOBJ_SITE, s)
         },
         "frame": {"sim": "metres, right-handed, Z-up, creature faces +X at qpos=0"},
     }
@@ -559,10 +622,18 @@ def recompute_hashes(contract: dict) -> dict:
 
     Not hashed: notes, generated, locomotion (body size for the trainer), hardware (the robot's wiring)."""
     roles = contract["roles"]
-    iface = fingerprint({"archetype": roles["archetype"], "observation": contract["observation"],
-                         "action": contract["action"],
-                         "roles": {"canonical_order": roles["canonical_order"], "mask": roles["mask"],
-                                   "morphology_desc": roles["morphology_desc"]}})
+    iface = fingerprint(
+        {
+            "archetype": roles["archetype"],
+            "observation": contract["observation"],
+            "action": contract["action"],
+            "roles": {
+                "canonical_order": roles["canonical_order"],
+                "mask": roles["mask"],
+                "morphology_desc": roles["morphology_desc"],
+            },
+        }
+    )
     return {
         "morphology_sha256": fingerprint(contract["morphology"]),
         "interface_sha256": iface,

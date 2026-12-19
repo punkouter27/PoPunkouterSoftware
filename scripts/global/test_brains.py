@@ -19,8 +19,18 @@ import build_global_data as bgd  # noqa: E402
 SHA_A = "a" * 64
 SHA_B = "b" * 64
 SHA_LEGACY = "c" * 64
-CORNERS = ("nominal", "friction_lo", "friction_hi", "payload_hi", "motor_weak", "latency_max", "push", "slope",
-           "rough", "sensor_noise")
+CORNERS = (
+    "nominal",
+    "friction_lo",
+    "friction_hi",
+    "payload_hi",
+    "motor_weak",
+    "latency_max",
+    "push",
+    "slope",
+    "rough",
+    "sensor_noise",
+)
 
 
 def _write(path: Path, obj) -> Path:
@@ -30,9 +40,19 @@ def _write(path: Path, obj) -> Path:
 
 
 def _brain(name: str, sha: str, status: str = "dev", skill: str | None = "stand", portable: bool = False) -> dict:
-    return {"name": name, "app": "PoBoxUnreal", "creature": "unitree_r1_a5", "skill": skill, "status": status,
-            "portable": portable, "robot_ready": False, "policy_sha256": sha, "blob": f"stpobrains/brains/x/{sha}/",
-            "files": [f"{name}.onnx", f"{name}.json"], "published": "2026-11-29"}
+    return {
+        "name": name,
+        "app": "PoBoxUnreal",
+        "creature": "unitree_r1_a5",
+        "skill": skill,
+        "status": status,
+        "portable": portable,
+        "robot_ready": False,
+        "policy_sha256": sha,
+        "blob": f"stpobrains/brains/x/{sha}/",
+        "files": [f"{name}.onnx", f"{name}.json"],
+        "published": "2026-11-29",
+    }
 
 
 class Workspace(unittest.TestCase):
@@ -43,34 +63,78 @@ class Workspace(unittest.TestCase):
         for repo in ("PoBoxUnreal", "PoRobotTrain", "PoTarget"):
             (self.ws / repo / ".git").mkdir(parents=True)
         (self.ws / "NotAPoRepo" / ".git").mkdir(parents=True)
-        self.index = _write(self.root / "brains.json", {"brains": [
-            _brain("stand_dev", SHA_A),
-            _brain("walk_rel", SHA_B, status="release", skill="walk"),
-            _brain("old_stand", SHA_LEGACY, status="legacy"),
-        ]})
-        self.skills = _write(self.root / "unite_skills.json", {
-            "run_globs": ["PoRobotTrain/logs/unite/*/policy.json", "../escape/*.json"],
-            "skills": [
-                {"id": "r1_stand", "creature": "unitree_r1_a5", "skill": "stand", "importance": 10,
-                 "jobs": ["stand_job", "ghost_job"]},
-                {"id": "r1_walk", "creature": "unitree_r1_a5", "skill": "walk", "importance": 9, "jobs": None},
-                {"id": "r1_head", "creature": "unitree_r1_a5", "skill": "hold_centre", "importance": 6, "jobs": None},
-                {"id": "r1_footwork", "creature": "unitree_r1_a5", "skill": "footwork", "importance": 7,
-                 "jobs": ["cloud_job"]},
-            ]})
+        self.index = _write(
+            self.root / "brains.json",
+            {
+                "brains": [
+                    _brain("stand_dev", SHA_A),
+                    _brain("walk_rel", SHA_B, status="release", skill="walk"),
+                    _brain("old_stand", SHA_LEGACY, status="legacy"),
+                ]
+            },
+        )
+        self.skills = _write(
+            self.root / "unite_skills.json",
+            {
+                "run_globs": ["PoRobotTrain/logs/unite/*/policy.json", "../escape/*.json"],
+                "skills": [
+                    {
+                        "id": "r1_stand",
+                        "creature": "unitree_r1_a5",
+                        "skill": "stand",
+                        "importance": 10,
+                        "jobs": ["stand_job", "ghost_job"],
+                    },
+                    {"id": "r1_walk", "creature": "unitree_r1_a5", "skill": "walk", "importance": 9, "jobs": None},
+                    {
+                        "id": "r1_head",
+                        "creature": "unitree_r1_a5",
+                        "skill": "hold_centre",
+                        "importance": 6,
+                        "jobs": None,
+                    },
+                    {
+                        "id": "r1_footwork",
+                        "creature": "unitree_r1_a5",
+                        "skill": "footwork",
+                        "importance": 7,
+                        "jobs": ["cloud_job"],
+                    },
+                ],
+            },
+        )
         self.train = _write(self.root / "train_jobs.json", {"jobs": [{"id": "stand_job"}]})
         self.cloud = _write(self.root / "cloud_jobs.json", {"jobs": [{"id": "cloud_job"}]})
 
     def tearDown(self):
         self._tmp.cleanup()
 
-    def run_sidecar(self, folder: str, sha: str, skill: str, tier: str, *, passing: int | None = None,
-                    portable: bool = False, robot_ready: bool = False) -> Path:
+    def run_sidecar(
+        self,
+        folder: str,
+        sha: str,
+        skill: str,
+        tier: str,
+        *,
+        passing: int | None = None,
+        portable: bool = False,
+        robot_ready: bool = False,
+    ) -> Path:
         run = self.ws / "PoRobotTrain" / "logs" / "unite" / folder
-        side = _write(run / "policy.json", {"policy_name": "policy", "creature": "unitree_r1_a5", "skill": skill,
-                                            "tier": tier, "portable": portable, "robot_ready": robot_ready,
-                                            "policy_sha256": sha, "training_card": "policy.training.json",
-                                            "not_ready_reasons": ["eval push: falls_per_min 4 > 1.0"]})
+        side = _write(
+            run / "policy.json",
+            {
+                "policy_name": "policy",
+                "creature": "unitree_r1_a5",
+                "skill": skill,
+                "tier": tier,
+                "portable": portable,
+                "robot_ready": robot_ready,
+                "policy_sha256": sha,
+                "training_card": "policy.training.json",
+                "not_ready_reasons": ["eval push: falls_per_min 4 > 1.0"],
+            },
+        )
         _write(run / "policy.training.json", {"eval": {"corners": {c: {"falls_per_min": 0.0} for c in CORNERS}}})
         if passing is not None:
             _write(run / "eval.json", {c: {"pass": i < passing} for i, c in enumerate(CORNERS)})
@@ -109,8 +173,9 @@ class CrawlerTests(Workspace):
     def test_skills_are_ordered_by_importance_and_jobs_are_checked(self):
         skills = self.build()["skills"]
         self.assertEqual([s["id"] for s in skills if s["backlog"]], ["r1_stand", "r1_walk", "r1_footwork", "r1_head"])
-        self.assertEqual(skills[0]["jobs"], [{"id": "stand_job", "catalog": "local"},
-                                             {"id": "ghost_job", "catalog": "missing"}])
+        self.assertEqual(
+            skills[0]["jobs"], [{"id": "stand_job", "catalog": "local"}, {"id": "ghost_job", "catalog": "missing"}]
+        )
         self.assertEqual(skills[2]["jobs"], [{"id": "cloud_job", "catalog": "cloud"}])
         self.assertEqual(skills[1]["jobs"], [])
 
@@ -125,11 +190,14 @@ class CrawlerTests(Workspace):
 
     def test_scope_and_ready_read_v4_and_fall_back_to_v3_flags(self):
         self.assertEqual((bb.scope_of({"scope": "app"}), bb.ready_of({"scope": "app", "ready": True})), ("app", True))
-        self.assertEqual((bb.scope_of({"posture": "gantry"}),
-                          bb.ready_of({"posture": "gantry", "posture_portable": True})),
-                         ("posture", True))
-        self.assertEqual((bb.scope_of({"app_scene": {"app": "X"}}),
-                          bb.ready_of({"app_scene": {"app": "X"}, "app_ready": False})), ("app", False))
+        self.assertEqual(
+            (bb.scope_of({"posture": "gantry"}), bb.ready_of({"posture": "gantry", "posture_portable": True})),
+            ("posture", True),
+        )
+        self.assertEqual(
+            (bb.scope_of({"app_scene": {"app": "X"}}), bb.ready_of({"app_scene": {"app": "X"}, "app_ready": False})),
+            ("app", False),
+        )
         self.assertEqual((bb.scope_of({"portable": True}), bb.ready_of({"portable": True})), ("portable", True))
 
     def test_run_rows_link_to_the_store_and_drop_the_blob_path(self):
@@ -163,8 +231,10 @@ class CrawlerTests(Workspace):
 class ContractMajorTest(unittest.TestCase):
     """R46: which UNITE major a brain was built for, so the pages can say "re-certify to play" for an older one."""
 
-    CONTRACT = {"contract_version": 2, "hashes": {"physics_sha256": "ab" * 32, "interface_sha256": "cd" * 32,
-                                                  "morphology_sha256": "ef" * 32}}
+    CONTRACT = {
+        "contract_version": 2,
+        "hashes": {"physics_sha256": "ab" * 32, "interface_sha256": "cd" * 32, "morphology_sha256": "ef" * 32},
+    }
 
     def test_sidecar_wins_then_its_mujoco_pin(self):
         self.assertEqual(bgd.brain_contract_major({"contract_version": 2, "mujoco": "4.0.0"}), 2)

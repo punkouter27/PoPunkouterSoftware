@@ -47,8 +47,7 @@ def validate_cloud_endpoint(endpoint: str) -> str:
         )
     if not low.startswith("https://") or ".table.core.windows.net" not in low:
         raise ValueError(
-            f"Invalid Azure Table Storage cloud endpoint '{ep}' "
-            "(expected https://<account>.table.core.windows.net)."
+            f"Invalid Azure Table Storage cloud endpoint '{ep}' (expected https://<account>.table.core.windows.net)."
         )
     return ep
 

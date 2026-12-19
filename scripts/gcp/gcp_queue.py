@@ -33,6 +33,7 @@ The runbook is docs/gcp-training.md.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import pathlib
@@ -44,8 +45,21 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]  # the folder holding the sibling Po repos
-sys.path.insert(0, str(HERE.parent / "global"))
-import site_runs  # noqa: E402  (scripts/global/site_runs.py: tells the local site about a UNITE run)
+
+
+def _load_site_runs():
+    existing = sys.modules.get("site_runs")
+    if existing is not None:
+        return existing
+    spec = importlib.util.spec_from_file_location("site_runs", HERE.parent / "global" / "site_runs.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["site_runs"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+site_runs = _load_site_runs()  # scripts/global/site_runs.py without mutating sys.path
 
 JOBS_FILE = HERE / "cloud_jobs.json"
 VM_DIR = HERE / "vm"
@@ -715,9 +729,17 @@ def tell_site(job, hours, run_id) -> bool:
     subfolder = site_runs.cloud_subfolder(run_id, out)
     if subfolder is None:
         return False
-    return site_runs.register_run(run_id, "cloud", creature, skill, "running", subfolder=subfolder,
-                                  started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), source="gcp_queue.py",
-                                  iters=site_runs.trainer_iters(command))
+    return site_runs.register_run(
+        run_id,
+        "cloud",
+        creature,
+        skill,
+        "running",
+        subfolder=subfolder,
+        started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        source="gcp_queue.py",
+        iters=site_runs.trainer_iters(command),
+    )
 
 
 def cmd_run(s, args):

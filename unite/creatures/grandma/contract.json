@@ -7,7 +7,7 @@
   "generated": {
     "tool": "pocontract",
     "tool_version": "4.0.0",
-    "source": "PoPunkouterSoftware/docs/unite/creatures/grandma/import/source.xml",
+    "source": "PoPunkouterSoftware/unite/creatures/grandma/import/source.xml",
     "written_at": "2026-12-15T02:52:20Z",
     "source_sha256": "f72e60459f2e97d48fcd98241c8d24d63bcd699944dbdae83cb482c2c0a3c4a4"
   },

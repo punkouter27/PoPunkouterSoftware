@@ -52,6 +52,7 @@ def _skill_from_name(run_id: str) -> str | None:
 
 # ---------------------------------------------------------------- reading runs
 
+
 def _log_totals(text: str) -> tuple[int, float, float] | None:
     """(env_steps, wall_s, steps_per_s) from a train_log.csv with env_steps and wall_s columns, else None.
     Speed is the slope between the first and last rows: a run continued from a checkpoint starts env_steps where it
@@ -84,18 +85,38 @@ def _card(folder: Path) -> dict:
 
 
 def _in_git(path: Path) -> bool:
-    r = subprocess.run(["git", "-C", str(REPO), "ls-files", "--error-unmatch", str(path)],
-                       capture_output=True, text=True, check=False)
+    r = subprocess.run(
+        ["git", "-C", str(REPO), "ls-files", "--error-unmatch", str(path)], capture_output=True, text=True, check=False
+    )
     return r.returncode == 0
 
 
-def _row(run_id: str, source: str, tot: tuple[int, float, float], machine: dict, *, creature=None, skill=None,
-         backend=None, num_envs=None, started=None, derived=True) -> dict:
+def _row(
+    run_id: str,
+    source: str,
+    tot: tuple[int, float, float],
+    machine: dict,
+    *,
+    creature=None,
+    skill=None,
+    backend=None,
+    num_envs=None,
+    started=None,
+    derived=True,
+) -> dict:
     steps, wall, sps = tot
     return {
-        "run_id": run_id, "source": source, "derived": derived, "started": started,
-        "creature": creature, "skill": skill, "backend": backend or {"name": "cpu"}, "num_envs": num_envs,
-        "env_steps": steps, "wall_s": round(wall, 1), "steps_per_s": round(sps, 1),
+        "run_id": run_id,
+        "source": source,
+        "derived": derived,
+        "started": started,
+        "creature": creature,
+        "skill": skill,
+        "backend": backend or {"name": "cpu"},
+        "num_envs": num_envs,
+        "env_steps": steps,
+        "wall_s": round(wall, 1),
+        "steps_per_s": round(sps, 1),
         "machine": machine,
     }
 
@@ -132,14 +153,22 @@ def local_runs(this_machine: dict) -> list[dict]:
             machine = this_machine if made_here and not cloud else _cloud_machine(None, None) if cloud else UNRECORDED
             skill = card.get("skill")
             import datetime as _dt
+
             mtime = _dt.datetime.fromtimestamp(log.stat().st_mtime, _dt.timezone.utc)
             started = (mtime - _dt.timedelta(seconds=tot[1])).isoformat(timespec="seconds")  # last write - duration
-            out.append(_row(folder.name, f"{folder.relative_to(REPO).as_posix()}/train_log.csv", tot, machine,
-                            started=started,
-                            creature=card.get("creature") or TASK_CREATURE.get(root.parent.name),
-                            skill=(skill.get("name") if isinstance(skill, dict)
-                                   else skill or _skill_from_name(folder.name)),
-                            backend=backend, num_envs=tr.get("num_envs") or run.get("num_envs")))
+            out.append(
+                _row(
+                    folder.name,
+                    f"{folder.relative_to(REPO).as_posix()}/train_log.csv",
+                    tot,
+                    machine,
+                    started=started,
+                    creature=card.get("creature") or TASK_CREATURE.get(root.parent.name),
+                    skill=(skill.get("name") if isinstance(skill, dict) else skill or _skill_from_name(folder.name)),
+                    backend=backend,
+                    num_envs=tr.get("num_envs") or run.get("num_envs"),
+                )
+            )
     return out
 
 
@@ -152,9 +181,17 @@ def _cloud_machine(summary: str | None, progress: str | None) -> dict:
         vcpu, ram = int(m.group(1)), int(m.group(2))
     return {
         "name": f"Google Cloud {vcpu or 8}-vCPU Spot VM",
-        "kind": "cloud", "cpu": None, "logical_cores": vcpu or 8, "ram_gb": ram, "gpu": None,
-        "cloud": {"provider": "gcp", "machine_type": None, "zone": zone,
-                  "note": "type not recorded before 2026-12-01; first choice is c2d-highcpu-8"},
+        "kind": "cloud",
+        "cpu": None,
+        "logical_cores": vcpu or 8,
+        "ram_gb": ram,
+        "gpu": None,
+        "cloud": {
+            "provider": "gcp",
+            "machine_type": None,
+            "zone": zone,
+            "note": "type not recorded before 2026-12-01; first choice is c2d-highcpu-8",
+        },
     }
 
 
@@ -184,7 +221,7 @@ def cloud_runs() -> list[dict]:
     files = [line.strip() for line in listing.splitlines() if line.strip() and not line.strip().endswith(":")]
     jobs: dict[str, list[str]] = {}
     for f in files:
-        rel = f[len(BUCKET) + 1:]
+        rel = f[len(BUCKET) + 1 :]
         jobs.setdefault(rel.split("/", 1)[0], []).append(f)
     out = []
     for job, paths in sorted(jobs.items()):
@@ -212,13 +249,24 @@ def cloud_runs() -> list[dict]:
         skill = card.get("skill")
         r1_job = job.startswith(("bhv_r1_", "pbu-", "boxunreal_", "unite_r1_"))
         creature = card.get("creature") or ("unitree_r1_a5" if r1_job else None)
-        out.append(_row(job, logs[0], tot, _cloud_machine(summary, progress), creature=creature,
-                        skill=skill.get("name") if isinstance(skill, dict) else skill or _skill_from_name(job),
-                        backend=tr.get("backend"), num_envs=tr.get("num_envs"), started=started))
+        out.append(
+            _row(
+                job,
+                logs[0],
+                tot,
+                _cloud_machine(summary, progress),
+                creature=creature,
+                skill=skill.get("name") if isinstance(skill, dict) else skill or _skill_from_name(job),
+                backend=tr.get("backend"),
+                num_envs=tr.get("num_envs"),
+                started=started,
+            )
+        )
     return out
 
 
 # ---------------------------------------------------------------- the ledger
+
 
 def load() -> list[dict]:
     if not LEDGER.exists():
@@ -263,8 +311,10 @@ def show() -> int:
     rows = sorted(load(), key=lambda r: -r["steps_per_s"])
     for r in rows:
         be = r.get("backend") or {}
-        print(f"{r['steps_per_s']:>10,.0f}/s  {r['machine']['name'][:44]:44s} {be.get('name', '?'):5s} "
-              f"{r.get('creature') or '?':14s} {r['env_steps']:>11,} steps  {r['run_id']}")
+        print(
+            f"{r['steps_per_s']:>10,.0f}/s  {r['machine']['name'][:44]:44s} {be.get('name', '?'):5s} "
+            f"{r.get('creature') or '?':14s} {r['env_steps']:>11,} steps  {r['run_id']}"
+        )
     return 0
 
 

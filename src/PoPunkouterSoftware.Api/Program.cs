@@ -373,36 +373,7 @@ try
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 
-    // Legacy top-level UNITE aliases -> canonical routes.
-    app.MapGet("/global", (HttpContext ctx) =>
-            Results.Redirect($"/global/home{ctx.Request.QueryString}", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/brains", () =>
-        Results.Redirect("/global/home", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/contract", () =>
-        Results.Redirect("/global/home", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/unite/gallery", () =>
-        Results.Redirect("/global/home", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/rl", (string? view) =>
-        Results.Redirect(view is "history" or "progress" ? "/global/factory" : "/global/home", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    app.MapGet("/global/history", () =>
-        Results.Redirect("/global/factory", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    // Fleet health is a section of the home page (owner, 2026-12-16); ?filter= carries over as ?fleet=.
-    app.MapGet("/global/fleet", (string? filter) =>
-        Results.Redirect(PoPunkouterSoftware.Client.FleetHealthSection.FilterHref(string.IsNullOrWhiteSpace(filter) ? "all" : filter), permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
+    app.MapLegacyRedirects();
 
     // Unmatched API route. Every /api/* path is a JSON contract — the WASM client reads
     // these bodies and UnknownApiRoute_Returns404_WithJsonStatusAndPath pins the shape — so

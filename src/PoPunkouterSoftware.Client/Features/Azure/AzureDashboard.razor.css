@@ -473,7 +473,7 @@
    Page-local tone tokens: a red/green uptime grid is the one place the green is needed.
    Graded against the 3:1 non-text floor on both themes. */
 .azure-ops-page {
-    --tone-good: #4ea87b;
+    --tone-good: var(--po-tone-good);
     --tone-warn: var(--app-accent-warm);
     --tone-bad: var(--app-danger-soft);
     --tone-accent: var(--app-accent);
@@ -482,7 +482,6 @@
 
 @media (prefers-color-scheme: light) {
     .azure-ops-page {
-        --tone-good: #217a52;
         --tone-bad: var(--app-danger-strong);
     }
 }

@@ -167,8 +167,8 @@ def _save_usage_cache(payload: dict) -> None:
         tmp = USAGE_CACHE.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         os.replace(tmp, USAGE_CACHE)
-    except OSError:
-        pass
+    except OSError as exc:
+        print(f"[colab] Warning: failed to write usage cache: {exc}", file=sys.stderr)
 
 
 def get_usage(timeout: float = 20.0, *, write_cache: bool = True) -> dict:
@@ -271,8 +271,14 @@ def warp_flags_from_plan(
     out: list[str] = []
     skip_next = False
     drop_with_arg = {
-        "--workers", "--torch-threads", "--steps", "--num-envs",
-        "--iters", "--backend", "--resume-from", "--skill-spec",
+        "--workers",
+        "--torch-threads",
+        "--steps",
+        "--num-envs",
+        "--iters",
+        "--backend",
+        "--resume-from",
+        "--skill-spec",
     }
     drop_bare = {"--cpu"}
     for tok in flags:
@@ -580,8 +586,8 @@ def _kill_process_tree(pid: int | None) -> None:
             )
         else:
             os.kill(pid, 9)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[colab] Warning: failed to kill process tree for PID {pid}: {exc}", file=sys.stderr)
 
 
 def _ingest_colab_line(line: str, meta: dict, status: dict) -> tuple[bool, bool]:
@@ -776,8 +782,8 @@ def _stream_colab_exec(
         try:
             for raw in proc.stdout:
                 lines_q.put(raw)
-        except OSError:
-            pass
+        except OSError as exc:
+            print(f"[colab] Warning: reader stream closed with error: {exc}", file=sys.stderr)
         finally:
             lines_q.put(None)
 
@@ -803,9 +809,7 @@ def _stream_colab_exec(
                 break
             if now - last_activity >= silence_timeout_s:
                 stalled = True
-                log_line(
-                    f"[colab] No output received for {int(silence_timeout_s)}s; terminating wedged colab exec."
-                )
+                log_line(f"[colab] No output received for {int(silence_timeout_s)}s; terminating wedged colab exec.")
                 _kill_process_tree(proc.pid)
                 break
             continue
@@ -932,12 +936,14 @@ def supervise_run(meta_path: Path) -> int:
 
     if not cmd or not auth_mode:
         ended = now_utc()
-        status.update({
-            "status": "finished",
-            "exit_code": 2,
-            "ended_at": iso(ended),
-            "last_line": "Colab CLI not authenticated",
-        })
+        status.update(
+            {
+                "status": "finished",
+                "exit_code": 2,
+                "ended_at": iso(ended),
+                "last_line": "Colab CLI not authenticated",
+            }
+        )
         _write_status(status_path, status)
         _write_summary(run_dir, meta, 2, started, ended, ["Colab CLI not authenticated"])
         return 2
@@ -1104,9 +1110,7 @@ def supervise_run(meta_path: Path) -> int:
             log_line=log_line,
         )
         if stalled:
-            raise RuntimeError(
-                f"Colab session stalled with no output for {int(EXEC_SILENCE_TIMEOUT_S // 60)} min."
-            )
+            raise RuntimeError(f"Colab session stalled with no output for {int(EXEC_SILENCE_TIMEOUT_S // 60)} min.")
 
         # 4. Download packaged zip and unpack into unite/cloud_runs/{run_id}/.
         local_zip = run_dir / f"{run_id}.zip"
@@ -1285,8 +1289,8 @@ def stop_run(run_id: str) -> dict:
                 timeout=30,
                 creationflags=NO_WINDOW,
             )
-        except (OSError, subprocess.SubprocessError):
-            pass
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"[colab] Warning: failed to stop Colab session '{session}': {exc}", file=sys.stderr)
     if pid and _pid_alive(pid):
         try:
             if os.name == "nt":
@@ -1299,8 +1303,8 @@ def stop_run(run_id: str) -> dict:
                 )
             else:
                 os.kill(pid, 15)
-        except (OSError, subprocess.SubprocessError):
-            pass
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"[colab] Warning: failed to terminate supervisor PID {pid}: {exc}", file=sys.stderr)
     status.update({"status": "finished", "exit_code": 130, "ended_at": iso(now_utc()), "last_line": "Stopped by owner"})
     _write_status(status_path, status)
     return {"ok": True, "run_id": run_id, "session": session}
@@ -1368,10 +1372,14 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
 '''
     try:
         prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
-        for gpu in (gpu_order or ["L4", "A100", "T4"]):
+        for gpu in gpu_order or ["L4", "A100", "T4"]:
             r = subprocess.run(
                 [*base, "new", "-s", session_name, "--gpu", gpu],
-                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=50, env=prov_env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=50,
+                env=prov_env,
                 creationflags=NO_WINDOW,
             )
             if r.returncode == 0:
@@ -1384,9 +1392,8 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
                 "note": "Could not allocate a Colab L4, A100, or T4 runtime.",
             }
         if allocated == "T4":
-            probe_script = (
-                probe_script.replace("--num-envs 4096", "--num-envs 2048")
-                .replace("iters * 4096 * 24", "iters * 2048 * 24")
+            probe_script = probe_script.replace("--num-envs 4096", "--num-envs 2048").replace(
+                "iters * 4096 * 24", "iters * 2048 * 24"
             )
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
             tf.write(probe_script)
@@ -1430,10 +1437,13 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
             try:
                 subprocess.run(
                     [*base, "stop", "-s", session_name],
-                    stdin=subprocess.DEVNULL, capture_output=True, timeout=60, creationflags=NO_WINDOW,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=60,
+                    creationflags=NO_WINDOW,
                 )
-            except (OSError, subprocess.SubprocessError):
-                pass
+            except (OSError, subprocess.SubprocessError) as exc:
+                print(f"[colab] Warning: benchmark probe stop failed for '{session_name}': {exc}", file=sys.stderr)
         get_usage(timeout=15.0)
 
 

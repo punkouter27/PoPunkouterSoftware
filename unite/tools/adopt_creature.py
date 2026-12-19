@@ -62,14 +62,17 @@ def adopt(repo: Path, creatures: list[str], langs: list[str], out_dir: Path, che
     have, existing_entries, legacy = _existing_lock(lock_path)
     for cid in creatures:
         if not _known(cid):
-            print(f"adopt_creature: '{cid}' has no contract in {L.CREATURES} (R28): "
-                  "stop and report it; do not invent one.")
+            print(
+                f"adopt_creature: '{cid}' has no contract in {L.CREATURES} (R28): "
+                "stop and report it; do not invent one."
+            )
             return 2
     retired = [cid for cid in have if not _known(cid)]
     preserved = {cid: existing_entries[cid] for cid in retired}
     if retired:
-        print(f"adopt_creature: preserving already-locked retired creature(s) not in {L.CREATURES}: "
-              f"{', '.join(retired)}")
+        print(
+            f"adopt_creature: preserving already-locked retired creature(s) not in {L.CREATURES}: {', '.join(retired)}"
+        )
 
     ids = list(dict.fromkeys([*have, *creatures]))
     if not ids:
@@ -98,16 +101,19 @@ def adopt(repo: Path, creatures: list[str], langs: list[str], out_dir: Path, che
         print("  physics:  read by path (R26), never copied (R27):")
         for cid in creatures:
             print(f"            <workspace>/PoPunkouterSoftware/unite/creatures/{cid}/scene.xml")
-        print(f"  CI guard: python <workspace>/PoPunkouterSoftware/unite/tools/adopt_creature.py --check"
-              f" --out-dir {rel(out_dir)}")
+        print(
+            f"  CI guard: python <workspace>/PoPunkouterSoftware/unite/tools/adopt_creature.py --check"
+            f" --out-dir {rel(out_dir)}"
+        )
     return 0 if ok else 1
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("creatures", nargs="*", help="creature id(s) from unite/creatures")
-    ap.add_argument("--lang", nargs="+", choices=sorted(RENDER), default=["py"],
-                    help="runtime language(s) to generate (default py)")
+    ap.add_argument(
+        "--lang", nargs="+", choices=sorted(RENDER), default=["py"], help="runtime language(s) to generate (default py)"
+    )
     ap.add_argument("--repo", type=Path, default=Path.cwd(), help="the app repo (default: current directory)")
     ap.add_argument("--out-dir", type=Path, help="where the generated runtimes go (default <repo>/unite)")
     ap.add_argument("--check", action="store_true", help="exit 1 when the lock or a generated runtime is stale")

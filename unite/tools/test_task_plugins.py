@@ -99,13 +99,15 @@ class PluginLoadTests(unittest.TestCase):
             py.write_text("def reward(env):\n    return {'hop': 0.5}\n", encoding="utf-8")
             spec = Path(tmp) / "dyn_hop.json"
             spec.write_text(
-                json.dumps({
-                    "id": "dyn_hop_test",
-                    "label": "hop on the spot",
-                    "base": "stand",
-                    "command": {"vx": [0.0, 0.2], "still_prob": 0.5},
-                    "reward": "dyn_hop.py:reward",
-                }),
+                json.dumps(
+                    {
+                        "id": "dyn_hop_test",
+                        "label": "hop on the spot",
+                        "base": "stand",
+                        "command": {"vx": [0.0, 0.2], "still_prob": 0.5},
+                        "reward": "dyn_hop.py:reward",
+                    }
+                ),
                 encoding="utf-8",
             )
             try:

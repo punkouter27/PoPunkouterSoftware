@@ -466,7 +466,7 @@ internal static partial class GlobalBehaviourEndpoints
     /// Refuses launching a Google Cloud VM when a newly imported/edited creature has uncommitted local changes in
     /// <c>unite/creatures/&lt;id&gt;/</c> (cloud VMs clone git and would fail without those files).
     /// </summary>
-    private static string? UncommittedCreatureProblem(string repoRoot, string creature)
+    private static async Task<string?> UncommittedCreatureProblemAsync(string repoRoot, string creature, CancellationToken ct)
     {
         if (!BehaviourIds.IsValid(creature))
             return null;
@@ -475,30 +475,19 @@ internal static partial class GlobalBehaviourEndpoints
             return null;
         try
         {
-            var psi = new System.Diagnostics.ProcessStartInfo("git")
-            {
-                WorkingDirectory = repoRoot,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            psi.ArgumentList.Add("status");
-            psi.ArgumentList.Add("--porcelain");
-            psi.ArgumentList.Add("--");
-            psi.ArgumentList.Add(relPath);
-            using var proc = System.Diagnostics.Process.Start(psi);
-            if (proc is null)
-                return null;
-            var output = proc.StandardOutput.ReadToEnd();
-            proc.WaitForExit(5000);
-            if (proc.ExitCode == 0 && !string.IsNullOrWhiteSpace(output))
+            var result = await ProcessRunner.RunAsync(
+                "git",
+                ["status", "--porcelain", "--", relPath],
+                workingDirectory: repoRoot,
+                timeout: TimeSpan.FromSeconds(5),
+                ct: ct);
+            if (result.Succeeded && !string.IsNullOrWhiteSpace(result.Stdout))
             {
                 return $"Model '{creature}' has uncommitted local changes in {relPath}/. " +
                        "Commit and push it first before training on Google Cloud (cloud VMs clone the git repo), or train on This laptop instead.";
             }
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
         {
             // Best-effort preflight: never block cloud training if git is absent.
         }

@@ -62,8 +62,11 @@ def _creature(cdir: Path) -> dict:
     files = {p.name: p.stat().st_size for p in cdir.iterdir() if p.is_file()}
     # A rig + skinned mesh in the creature package (owner, 2026-12-01: a UNITE model should be the rig + skinned
     # mesh). Listed, not judged: Discover shows which models have one. Rigid per-body meshes/ do not count.
-    skinned = sorted(p.relative_to(cdir).as_posix() for p in cdir.rglob("*")
-                     if p.is_file() and p.suffix.lower() in (".fbx", ".glb", ".gltf") and "meshes" not in p.parts)
+    skinned = sorted(
+        p.relative_to(cdir).as_posix()
+        for p in cdir.rglob("*")
+        if p.is_file() and p.suffix.lower() in (".fbx", ".glb", ".gltf") and "meshes" not in p.parts
+    )
     return {
         "id": cdir.name,
         "contractVersion": contract.get("contract_version"),  # the R46 major this model is built for
@@ -121,28 +124,39 @@ def build_unite() -> Path:
     # The brain store index (R44, tools/brains.py publish): which brains are published, and which
     # of them are portable. The UNITE page lists the ones that count; the vault tags each brain.
     brains = [
-        {key: b.get(key)
-         for key in ("name", "app", "creature", "skill", "status", "portable", "scope", "ready", "published")}
-        | {"file": next((f for f in b.get("files") or [] if f.endswith(".onnx")), None),
-           "contractMajor": _store_brain_major(b)}
+        {
+            key: b.get(key)
+            for key in ("name", "app", "creature", "skill", "status", "portable", "scope", "ready", "published")
+        }
+        | {
+            "file": next((f for f in b.get("files") or [] if f.endswith(".onnx")), None),
+            "contractMajor": _store_brain_major(b),
+        }
         for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
     ]
 
     payload = {
         "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "contract": _contract_version(),
-        "rules": {"path": "unite/RULES.md", "sha256": _sha16(rules_path) if rules_path.exists() else "",
-                  "markdown": rules},
-        "changelog": {"path": "unite/CHANGELOG.md",
-                      "sha256": _sha16(changelog_path) if changelog_path.exists() else "",
-                      "markdown": changelog},
+        "rules": {
+            "path": "unite/RULES.md",
+            "sha256": _sha16(rules_path) if rules_path.exists() else "",
+            "markdown": rules,
+        },
+        "changelog": {
+            "path": "unite/CHANGELOG.md",
+            "sha256": _sha16(changelog_path) if changelog_path.exists() else "",
+            "markdown": changelog,
+        },
         "documents": documents,
         "creatures": creatures,
         "brains": brains,
     }
     out = sc.write_json(sc.OUT / "unite.json", payload)
-    print(f"  wrote {out.relative_to(sc.REPO)} ({out.stat().st_size // 1024} KB, {len(creatures)} creatures, "
-          f"{len(brains)} published brains)")
+    print(
+        f"  wrote {out.relative_to(sc.REPO)} ({out.stat().st_size // 1024} KB, {len(creatures)} creatures, "
+        f"{len(brains)} published brains)"
+    )
     return out
 
 
@@ -163,8 +177,10 @@ def brain_contract_major(sidecar: dict | None, entry: dict | None = None, contra
     if isinstance(entry.get("contract_version"), int):
         return entry["contract_version"]
     hashes = (contract or {}).get("hashes") or {}
-    pins = [(entry.get(f"{k}_sha256_16"), str(hashes.get(f"{k}_sha256") or "")[:16])
-            for k in ("interface", "morphology", "physics")]
+    pins = [
+        (entry.get(f"{k}_sha256_16"), str(hashes.get(f"{k}_sha256") or "")[:16])
+        for k in ("interface", "morphology", "physics")
+    ]
     if all(have and want and have == want for have, want in pins):
         return int((contract or {}).get("contract_version") or 1)
     if isinstance(sidecar, dict):
@@ -202,8 +218,11 @@ def _store_brain_major(entry: dict) -> int:
 def annotate_contract_majors() -> None:
     """Write each brain's contract major (and each creature's current one) into gallery.json and brains.json, so the
     pages can mark a brain built for an older major as "re-certify to play" instead of offering it to the 3D viewer."""
-    index = {b.get("policy_sha256"): b for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
-             if isinstance(b, dict)}
+    index = {
+        b.get("policy_sha256"): b
+        for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
+        if isinstance(b, dict)
+    }
     gallery_path = sc.OUT / "unite_gallery" / "gallery.json"
     gallery = sc.load_json(gallery_path, None)
     if isinstance(gallery, dict):
@@ -225,8 +244,7 @@ def annotate_contract_majors() -> None:
             brain["contract_major"] = brain_contract_major(_local_sidecar(entry), entry, contract)
             brain["current_contract_major"] = int(contract.get("contract_version") or 1)
         brains_path.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8", newline="\n")
-    old = [b for b in (payload or {}).get("brains") or []
-           if b.get("contract_major") != b.get("current_contract_major")]
+    old = [b for b in (payload or {}).get("brains") or [] if b.get("contract_major") != b.get("current_contract_major")]
     print(f"  contract majors: {len(old)} brain(s) built for an older UNITE major (re-certify to play)")
 
 
@@ -255,14 +273,38 @@ def _past_runs(limit: int = 10) -> list[dict]:
         except OSError:
             log = []
         if summary:
-            jobs = [{"id": j.get("id"), "repo": j.get("repo"), "outcome": j.get("outcome"),
-                     "minutes": int(j.get("minutes") or 0), "hours": float(j.get("hours") or 0),
-                     "new_onnx": list(j.get("new_onnx") or [])} for j in summary.get("jobs", [])]
+            jobs = [
+                {
+                    "id": j.get("id"),
+                    "repo": j.get("repo"),
+                    "outcome": j.get("outcome"),
+                    "minutes": int(j.get("minutes") or 0),
+                    "hours": float(j.get("hours") or 0),
+                    "new_onnx": list(j.get("new_onnx") or []),
+                }
+                for j in summary.get("jobs", [])
+            ]
         else:
-            jobs = [{"id": j.get("id"), "repo": j.get("repo"), "outcome": "no summary", "minutes": 0,
-                     "hours": float(j.get("hours") or 0), "new_onnx": []} for j in planned.get("jobs", [])]
-        out.append({"stamp": run.name, "queue": (summary or {}).get("queue") or planned.get("name"),
-                    "has_summary": bool(summary), "jobs": jobs, "log": log})
+            jobs = [
+                {
+                    "id": j.get("id"),
+                    "repo": j.get("repo"),
+                    "outcome": "no summary",
+                    "minutes": 0,
+                    "hours": float(j.get("hours") or 0),
+                    "new_onnx": [],
+                }
+                for j in planned.get("jobs", [])
+            ]
+        out.append(
+            {
+                "stamp": run.name,
+                "queue": (summary or {}).get("queue") or planned.get("name"),
+                "has_summary": bool(summary),
+                "jobs": jobs,
+                "log": log,
+            }
+        )
     return json.loads(json.dumps(out))
 
 
@@ -277,8 +319,20 @@ def build_queue() -> Path:
     cloud_cfg = sc.load_json(sc.REPO / "scripts" / "gcp" / "cloud_jobs.json", {})
     cloud = cloud_cfg.get("jobs", [])
     cloud_keys = (
-        "id", "label", "repo", "source", "extra_repos", "device", "cwd", "setup", "command", "hours",
-        "timeout_grace_minutes", "self_limiting", "stop_file", "artifacts",
+        "id",
+        "label",
+        "repo",
+        "source",
+        "extra_repos",
+        "device",
+        "cwd",
+        "setup",
+        "command",
+        "hours",
+        "timeout_grace_minutes",
+        "self_limiting",
+        "stop_file",
+        "artifacts",
     )
     cloud_jobs = [{key: job.get(key) for key in cloud_keys if job.get(key) is not None} for job in cloud]
     cloud_settings = {k: v for k, v in cloud_cfg.get("defaults", {}).items() if not k.startswith("_")}
@@ -287,10 +341,15 @@ def build_queue() -> Path:
         item["urgency"] = round((item.get("importance") or 0) * (100 - (item.get("quality") or 0)) / 10)
     behaviors.sort(key=lambda item: -item["urgency"])
     out = sc.OUT / "queue.json"
-    payload = {"generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "jobs": jobs,
-               "cloud_jobs": cloud_jobs, "cloud_settings": cloud_settings,
-               "discovered": discover_trainers(sc.WORKSPACE, jobs, cloud_jobs),
-               "behaviors": behaviors, "past_runs": _past_runs()}
+    payload = {
+        "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "jobs": jobs,
+        "cloud_jobs": cloud_jobs,
+        "cloud_settings": cloud_settings,
+        "discovered": discover_trainers(sc.WORKSPACE, jobs, cloud_jobs),
+        "behaviors": behaviors,
+        "past_runs": _past_runs(),
+    }
     out.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
     blocked = sum(1 for job in jobs if job["missing"])
     new = sum(1 for item in payload["discovered"] if not item["in_catalog"])
@@ -300,11 +359,51 @@ def build_queue() -> Path:
 
 # Folders a trainer never lives in (engines, envs, outputs); pruned while walking a repo.
 _DISCOVER_SKIP = {
-    ".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", "site-packages",
-    "Library", "Temp", "Obj", "obj", "bin", "Build", "Builds", "Binaries", "Intermediate", "Saved",
-    "DerivedDataCache", "Content", "Plugins", "Packages", "ProjectSettings", "UserSettings", "Assets",
-    "runs", "checkpoints", "logs", "models", "Models", "results", "wandb", "SCREENSHOTS", "web", "wwwroot",
-    "tests", "test", "docs", "BLENDER", ".local", "dist", "archive", "external", "third_party", "vendor",
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    "site-packages",
+    "Library",
+    "Temp",
+    "Obj",
+    "obj",
+    "bin",
+    "Build",
+    "Builds",
+    "Binaries",
+    "Intermediate",
+    "Saved",
+    "DerivedDataCache",
+    "Content",
+    "Plugins",
+    "Packages",
+    "ProjectSettings",
+    "UserSettings",
+    "Assets",
+    "runs",
+    "checkpoints",
+    "logs",
+    "models",
+    "Models",
+    "results",
+    "wandb",
+    "SCREENSHOTS",
+    "web",
+    "wwwroot",
+    "tests",
+    "test",
+    "docs",
+    "BLENDER",
+    ".local",
+    "dist",
+    "archive",
+    "external",
+    "third_party",
+    "vendor",
 }
 _DISCOVER_KINDS = (
     ("cloud launcher", ("cloud-train.ps1",)),
@@ -341,8 +440,14 @@ def _repo_files(repo_dir: Path) -> list[str]:
     import os
 
     try:
-        out = subprocess.run(["git", "-C", str(repo_dir), "ls-files"], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=60)
+        out = subprocess.run(
+            ["git", "-C", str(repo_dir), "ls-files"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
         if out.returncode == 0:
             return [line for line in out.stdout.splitlines() if line]
     except (OSError, subprocess.SubprocessError):
@@ -350,8 +455,11 @@ def _repo_files(repo_dir: Path) -> list[str]:
     files = []
     for root, dirs, names in os.walk(repo_dir):
         rel_root = Path(root).relative_to(repo_dir)
-        dirs[:] = [] if len(rel_root.parts) >= _DISCOVER_DEPTH else [
-            d for d in dirs if d not in _DISCOVER_SKIP and not d.startswith(".")]
+        dirs[:] = (
+            []
+            if len(rel_root.parts) >= _DISCOVER_DEPTH
+            else [d for d in dirs if d not in _DISCOVER_SKIP and not d.startswith(".")]
+        )
         files += [(rel_root / name).as_posix() for name in names]
     return files
 
@@ -383,12 +491,16 @@ def discover_trainers(workspace: Path, jobs: list[dict], cloud_jobs: list[dict])
                 continue
             # Windows folders are case-insensitive (PoBox `training` vs git `Training`): match without case.
             low, low_name = rel.lower(), name.lower()
-            ids = [jid for jid, text in by_repo.get(repo_dir.name, [])
-                   if low in text or f"/{low_name}" in text or f" {low_name}" in text or text.startswith(low_name)]
+            ids = [
+                jid
+                for jid, text in by_repo.get(repo_dir.name, [])
+                if low in text or f"/{low_name}" in text or f" {low_name}" in text or text.startswith(low_name)
+            ]
             if kind == "cloud launcher":  # the repo's own cloud launcher is covered by any cloud job for that repo
                 ids += [str(c.get("id")) for c in cloud_jobs if c.get("repo") == repo_dir.name]
-            found.append({"repo": repo_dir.name, "path": rel, "kind": kind,
-                          "in_catalog": bool(ids), "job_ids": sorted(set(ids))})
+            found.append(
+                {"repo": repo_dir.name, "path": rel, "kind": kind, "in_catalog": bool(ids), "job_ids": sorted(set(ids))}
+            )
     return found
 
 
@@ -413,9 +525,14 @@ def build_benchmark() -> Path | None:
         if not isinstance(item, dict):
             continue
         detail = item.get("Detail")
-        results.append({"repo": str(item.get("Repo") or "Unknown"), "result": str(item.get("Result") or "unknown"),
-                        "seconds": int(item.get("Seconds") or 0),
-                        "detail": detail if isinstance(detail, str) else ""})
+        results.append(
+            {
+                "repo": str(item.get("Repo") or "Unknown"),
+                "result": str(item.get("Result") or "unknown"),
+                "seconds": int(item.get("Seconds") or 0),
+                "detail": detail if isinstance(detail, str) else "",
+            }
+        )
     stamp = run.name
     try:
         stamp = dt.datetime.strptime(run.name, "%Y-%m-%d_%H%M").strftime("%Y-%m-%d %H:%M")
@@ -436,8 +553,11 @@ def build_speed() -> Path:
 
     _run(str(UNITE / "tools" / "speed_ledger.py"), "collect")
     ledger = UNITE / "speed" / "runs.jsonl"
-    runs = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()] \
-        if ledger.exists() else []
+    runs = (
+        [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if ledger.exists()
+        else []
+    )
     jobs = sc.load_json(sc.REPO / "scripts" / "gcp" / "cloud_jobs.json", {})
     usd_per_hour = ((jobs.get("defaults") or {}).get("profiles") or {}).get("cpu", {}).get("approx_usd_per_hour")
 
@@ -452,39 +572,67 @@ def build_speed() -> Path:
         m = max(rs, key=lambda r: len(json.dumps(r["machine"])))["machine"]  # the most complete description
         cloud = m.get("kind") == "cloud"
         hours_10m = 1e7 / med / 3600 if med else None
-        summary.append({
-            "name": name, "backend": backend, "kind": m.get("kind"), "cpu": m.get("cpu"),
-            "logicalCores": m.get("logical_cores"), "ramGb": m.get("ram_gb"), "gpu": m.get("gpu"),
-            "cloudMachineType": (m.get("cloud") or {}).get("machine_type"), "zone": (m.get("cloud") or {}).get("zone"),
-            "runs": len(rs), "envSteps": sum(r["env_steps"] for r in rs),
-            "hours": round(sum(r["wall_s"] for r in rs) / 3600, 2),
-            "medianStepsPerS": round(med, 1), "bestStepsPerS": round(max(sps), 1) if sps else 0.0,
-            "hoursPer10M": round(hours_10m, 2) if hours_10m else None,
-            "usdPer10M": (round(hours_10m * usd_per_hour, 3) if cloud and hours_10m and usd_per_hour
-                          else (0.0 if not cloud else None)),
-            "lastUsed": max((r.get("finished") or r.get("started") or "") for r in rs) or None,
-            "derivedRuns": sum(1 for r in rs if r.get("derived")),
-        })
+        summary.append(
+            {
+                "name": name,
+                "backend": backend,
+                "kind": m.get("kind"),
+                "cpu": m.get("cpu"),
+                "logicalCores": m.get("logical_cores"),
+                "ramGb": m.get("ram_gb"),
+                "gpu": m.get("gpu"),
+                "cloudMachineType": (m.get("cloud") or {}).get("machine_type"),
+                "zone": (m.get("cloud") or {}).get("zone"),
+                "runs": len(rs),
+                "envSteps": sum(r["env_steps"] for r in rs),
+                "hours": round(sum(r["wall_s"] for r in rs) / 3600, 2),
+                "medianStepsPerS": round(med, 1),
+                "bestStepsPerS": round(max(sps), 1) if sps else 0.0,
+                "hoursPer10M": round(hours_10m, 2) if hours_10m else None,
+                "usdPer10M": (
+                    round(hours_10m * usd_per_hour, 3)
+                    if cloud and hours_10m and usd_per_hour
+                    else (0.0 if not cloud else None)
+                ),
+                "lastUsed": max((r.get("finished") or r.get("started") or "") for r in rs) or None,
+                "derivedRuns": sum(1 for r in rs if r.get("derived")),
+            }
+        )
     summary.sort(key=lambda p: -p["medianStepsPerS"])
-    rows = [{
-        "runId": r["run_id"], "place": r["machine"]["name"], "backend": (r.get("backend") or {}).get("name") or "cpu",
-        "creature": r.get("creature"), "skill": r.get("skill"), "numEnvs": r.get("num_envs"),
-        "envSteps": r["env_steps"], "wallS": r["wall_s"], "stepsPerS": r["steps_per_s"],
-        "started": r.get("started") or r.get("finished"), "derived": bool(r.get("derived")), "source": r.get("source"),
-    } for r in sorted(runs, key=lambda r: -r["steps_per_s"])]
-    out = sc.write_json(sc.OUT / "speed.json", {
-        "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "ledger": "unite/speed/runs.jsonl", "cloudUsdPerHour": usd_per_hour,
-        "places": summary, "runs": rows,
-    })
+    rows = [
+        {
+            "runId": r["run_id"],
+            "place": r["machine"]["name"],
+            "backend": (r.get("backend") or {}).get("name") or "cpu",
+            "creature": r.get("creature"),
+            "skill": r.get("skill"),
+            "numEnvs": r.get("num_envs"),
+            "envSteps": r["env_steps"],
+            "wallS": r["wall_s"],
+            "stepsPerS": r["steps_per_s"],
+            "started": r.get("started") or r.get("finished"),
+            "derived": bool(r.get("derived")),
+            "source": r.get("source"),
+        }
+        for r in sorted(runs, key=lambda r: -r["steps_per_s"])
+    ]
+    out = sc.write_json(
+        sc.OUT / "speed.json",
+        {
+            "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+            "ledger": "unite/speed/runs.jsonl",
+            "cloudUsdPerHour": usd_per_hour,
+            "places": summary,
+            "runs": rows,
+        },
+    )
     print(f"  wrote {out.relative_to(sc.REPO)} ({len(summary)} places, {len(rows)} runs)")
     return out
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
-    steps = ["fleet", "rl", "unite", "gallery", "queue", "brains", "benchmark",
-             "speed", "contracts"]
+    steps = ["fleet", "rl", "unite", "gallery", "queue", "brains", "benchmark", "speed", "contracts"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -501,8 +649,13 @@ def main() -> int:
         build_unite()
     if only in (None, "unite", "gallery"):
         import shutil
-        has_deps = subprocess.run([sys.executable, "-c", "import mujoco, onnxruntime, PIL, numpy"],
-                                  capture_output=True).returncode == 0
+
+        has_deps = (
+            subprocess.run(
+                [sys.executable, "-c", "import mujoco, onnxruntime, PIL, numpy"], capture_output=True
+            ).returncode
+            == 0
+        )
         if has_deps:
             _run("unite_gallery.py")
         elif shutil.which("uv"):
@@ -510,16 +663,30 @@ def main() -> int:
             # `--project` run there left an empty unite/tools/.venv and skipped the gallery, so a new model
             # never reached gallery.json). On Windows ARM the x64 Python, as the trainer and the app's tools use.
             import platform
-            python = ("cpython-3.12-windows-x86_64-none"
-                      if sys.platform == "win32" and platform.machine().upper() == "ARM64" else "3.12")
-            packages = ["mujoco==4.1.0", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow", "pyyaml==6.0.4",
-                        "onnx==1.23.2"]
+
+            python = (
+                "cpython-3.12-windows-x86_64-none"
+                if sys.platform == "win32" and platform.machine().upper() == "ARM64"
+                else "3.12"
+            )
+            pins = json.loads((sc.REPO / "unite" / "python-pins.json").read_text(encoding="utf-8"))["packages"]
+            packages = [
+                f"{name}=={pins[name]}" for name in ("mujoco", "numpy", "onnxruntime", "pillow", "pyyaml", "onnx")
+            ]
             print("\n== uv run unite_gallery.py", flush=True)
             subprocess.run(
-                ["uv", "run", "--no-project", "--python", python,
-                 *[arg for p in packages for arg in ("--with", p)], "python",
-                 str(sc.REPO / "scripts" / "global" / "unite_gallery.py")],
-                cwd=sc.REPO, check=False,
+                [
+                    "uv",
+                    "run",
+                    "--no-project",
+                    "--python",
+                    python,
+                    *[arg for p in packages for arg in ("--with", p)],
+                    "python",
+                    str(sc.REPO / "scripts" / "global" / "unite_gallery.py"),
+                ],
+                cwd=sc.REPO,
+                check=False,
             )
         else:
             _run("unite_gallery.py")

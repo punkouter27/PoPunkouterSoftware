@@ -155,7 +155,14 @@ public partial class GlobalBenchmarks
                 await InvokeAsync(StateHasChanged);
             }
         }
-        catch (Exception) { }
+        catch (OperationCanceledException)
+        {
+            // Background inventory refresh timed out; page remains usable with existing inventory.
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Background inventory load failed: {ex.Message}");
+        }
     }
 
     private async Task<(BenchmarkSuiteDto? Suite, string? Error)> LoadBenchmarksQuietlyAsync(bool forceProbe, CancellationToken ct)

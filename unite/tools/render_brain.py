@@ -86,8 +86,7 @@ def show_bare_bodies(m) -> int:
     so those geoms move to group 2 and become opaque. Groups and colours are render-only: the physics is
     unchanged. The live player applies the same rule. Returns how many geoms it changed.
     """
-    visible_bodies = {int(m.geom_bodyid[g]) for g in range(m.ngeom)
-                      if m.geom_group[g] <= 2 and m.geom_rgba[g, 3] > 0}
+    visible_bodies = {int(m.geom_bodyid[g]) for g in range(m.ngeom) if m.geom_group[g] <= 2 and m.geom_rgba[g, 3] > 0}
     changed = 0
     for g in range(m.ngeom):
         b = int(m.geom_bodyid[g])
@@ -107,14 +106,22 @@ def _save_gif(frames: list[np.ndarray], path: Path, fps: int) -> None:
         # The site's gallery clips. Pillow's WebP defaults make a clip twice the size for no visible gain; these
         # settings match the committed clips (about 240 KB for 6 s at 240x180).
         rgb = [im.convert("RGB") for im in imgs]
-        rgb[0].save(path, save_all=True, append_images=rgb[1:], duration=int(round(1000 / fps)), loop=0,
-                    quality=WEBP_QUALITY, method=6)
+        rgb[0].save(
+            path,
+            save_all=True,
+            append_images=rgb[1:],
+            duration=int(round(1000 / fps)),
+            loop=0,
+            quality=WEBP_QUALITY,
+            method=6,
+        )
         return
     # One shared palette keeps the file small and stops the floor checker from flickering.
     pal = imgs[len(imgs) // 2].quantize(colors=128, method=Image.Quantize.MEDIANCUT)
     q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in imgs]
-    q[0].save(path, save_all=True, append_images=q[1:], duration=int(round(1000 / fps)), loop=0,
-              optimize=True, disposal=1)
+    q[0].save(
+        path, save_all=True, append_images=q[1:], duration=int(round(1000 / fps)), loop=0, optimize=True, disposal=1
+    )
 
 
 def _deterministic_reset(env) -> np.ndarray:
@@ -135,9 +142,18 @@ def _deterministic_reset(env) -> np.ndarray:
     return env._obs()
 
 
-def rollout(creature: str, onnx: Path | None, seconds: float, cmd: tuple[float, float, float],
-            width: int, height: int, fps: int, distance: float, render: bool = True,
-            skill: str | None = None):
+def rollout(
+    creature: str,
+    onnx: Path | None,
+    seconds: float,
+    cmd: tuple[float, float, float],
+    width: int,
+    height: int,
+    fps: int,
+    distance: float,
+    render: bool = True,
+    skill: str | None = None,
+):
     """Roll the brain out; return (frames, ref dict)."""
     import mujoco
 
@@ -278,10 +294,10 @@ def read_skin(path: Path) -> tuple[np.ndarray, np.ndarray, list[float], np.ndarr
 
     raw = path.read_bytes()
     jlen = struct.unpack_from("<I", raw, 12)[0]
-    g = json.loads(raw[20:20 + jlen])
+    g = json.loads(raw[20 : 20 + jlen])
     off = 20 + jlen
     blen = struct.unpack_from("<I", raw, off)[0]
-    binchunk = raw[off + 8:off + 8 + blen]
+    binchunk = raw[off + 8 : off + 8 + blen]
     dtypes = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
     sizes = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
@@ -292,8 +308,11 @@ def read_skin(path: Path) -> tuple[np.ndarray, np.ndarray, list[float], np.ndarr
         k = sizes[a["type"]]
         start = v.get("byteOffset", 0) + a.get("byteOffset", 0)
         stride = v.get("byteStride", 0) or dt.itemsize * k
-        rows = [np.frombuffer(binchunk, dt, k, start + r * stride) for r in range(a["count"])] \
-            if stride != dt.itemsize * k else [np.frombuffer(binchunk, dt, a["count"] * k, start)]
+        rows = (
+            [np.frombuffer(binchunk, dt, k, start + r * stride) for r in range(a["count"])]
+            if stride != dt.itemsize * k
+            else [np.frombuffer(binchunk, dt, a["count"] * k, start)]
+        )
         return np.concatenate(rows).reshape(a["count"], k)
 
     verts, faces, uvs, rgba = [], [], [], [0.72, 0.74, 0.78, 1.0]
@@ -307,8 +326,9 @@ def read_skin(path: Path) -> tuple[np.ndarray, np.ndarray, list[float], np.ndarr
             f = accessor(p["indices"]).reshape(-1, 3) if "indices" in p else np.arange(len(v)).reshape(-1, 3)
             verts.append(v)
             faces.append(f.astype(np.int64) + base)
-            uvs.append(accessor(p["attributes"]["TEXCOORD_0"]).astype(np.float64)
-                       if "TEXCOORD_0" in p["attributes"] else None)
+            uvs.append(
+                accessor(p["attributes"]["TEXCOORD_0"]).astype(np.float64) if "TEXCOORD_0" in p["attributes"] else None
+            )
             base += len(v)
             if "material" in p:
                 pbr = g["materials"][p["material"]].get("pbrMetallicRoughness", {})
@@ -322,7 +342,7 @@ def read_skin(path: Path) -> tuple[np.ndarray, np.ndarray, list[float], np.ndarr
         src = g["images"][g["textures"][textures.pop()]["source"]]
         if "bufferView" in src:
             view = g["bufferViews"][src["bufferView"]]
-            image = bytes(binchunk[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]])
+            image = bytes(binchunk[view.get("byteOffset", 0) : view.get("byteOffset", 0) + view["byteLength"]])
             uv = np.concatenate(uvs)
     return zup, np.concatenate(faces), list(rgba), uv, image
 
@@ -428,8 +448,18 @@ def main() -> int:
         print(f"WROTE {a.gif} (turntable, {len(frames)} frames)")
         return 0
 
-    frames, ref = rollout(a.creature, a.onnx, a.seconds, tuple(a.cmd), a.width, a.height, a.fps, dist,
-                          render=a.gif is not None, skill=a.skill)
+    frames, ref = rollout(
+        a.creature,
+        a.onnx,
+        a.seconds,
+        tuple(a.cmd),
+        a.width,
+        a.height,
+        a.fps,
+        dist,
+        render=a.gif is not None,
+        skill=a.skill,
+    )
     if a.gif:
         _save_gif(frames, a.gif, a.fps)
         print(f"WROTE {a.gif} ({len(frames)} frames)")

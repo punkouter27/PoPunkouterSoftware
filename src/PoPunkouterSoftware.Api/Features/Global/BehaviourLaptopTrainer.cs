@@ -48,13 +48,11 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("nvidia-smi", "-L") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
-            if (p is null) return false;
-            var output = p.StandardOutput.ReadToEnd();
-            p.WaitForExit(5000);
-            return p.ExitCode == 0 && output.Contains("GPU", StringComparison.Ordinal);
+            var result = ProcessRunner.RunAsync("nvidia-smi", ["-L"], timeout: TimeSpan.FromSeconds(5))
+                .GetAwaiter().GetResult();
+            return result.Succeeded && result.Stdout.Contains("GPU", StringComparison.Ordinal);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
         {
             return false;
         }

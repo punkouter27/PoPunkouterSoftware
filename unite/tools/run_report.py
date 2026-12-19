@@ -223,12 +223,16 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
         ),
         ("It is in the shared brain store", published(sc.get("policy_sha256")), "where other apps fetch it by hash"),
         (
-            f"Its runner can load it ({posture} posture)" if is_posture
-            else "Its app can load it as it is" if scope == "app" else "Other apps can load it as it is",
+            f"Its runner can load it ({posture} posture)"
+            if is_posture
+            else "Its app can load it as it is"
+            if scope == "app"
+            else "Other apps can load it as it is",
             portable,
             f"they check scope 'posture' and posture '{posture}' and refuse anything else"
             if is_posture
-            else "they check scope 'app' and its own app, and refuse anything else" if scope == "app"
+            else "they check scope 'app' and its own app, and refuse anything else"
+            if scope == "app"
             else "they check scope 'portable' and refuse anything else",
         ),
     ]
@@ -282,8 +286,11 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     story.append(
         "Then the finished brain was tested, without any practice randomness, "
         f"on each of the {n_corners} conditions below. "
-        + ("The goal for every posture condition: zero terminations, within speed, torque and tracking caps."
-           if is_posture else "The goal for every condition: at most one fall a minute.")
+        + (
+            "The goal for every posture condition: zero terminations, within speed, torque and tracking caps."
+            if is_posture
+            else "The goal for every condition: at most one fall a minute."
+        )
     )
 
     rows_html = []

@@ -19,14 +19,17 @@ import unite_gallery as ug  # noqa: E402
 REPO = Path(__file__).resolve().parents[2]
 SKILLS = json.loads((REPO / "unite" / "postures.json").read_text(encoding="utf-8"))["skills"]
 SIM_JS = (REPO / "src" / "PoPunkouterSoftware.Client" / "wwwroot" / "js" / "unite" / "unite-sim.js").read_text(
-    encoding="utf-8")
+    encoding="utf-8"
+)
 
 
 def _js_defaults() -> dict[str, list[float]]:
-    block = SIM_JS[SIM_JS.index("export const POSTURE_COMMANDS"):]
-    block = block[:block.index("\n});")]
-    return {m.group(1): [float(x) for x in m.group(2).split(",")]
-            for m in re.finditer(r"^  (\w+): \{\s*default: \[([^\]]+)\]", block, re.M)}
+    block = SIM_JS[SIM_JS.index("export const POSTURE_COMMANDS") :]
+    block = block[: block.index("\n});")]
+    return {
+        m.group(1): [float(x) for x in m.group(2).split(",")]
+        for m in re.finditer(r"^  (\w+): \{\s*default: \[([^\]]+)\]", block, re.M)
+    }
 
 
 class PostureDefaultsTest(unittest.TestCase):
@@ -51,6 +54,7 @@ class ReferenceStalenessTest(unittest.TestCase):
 
     def test_a_reference_recorded_for_another_contract_is_recorded_again(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             ref = Path(tmp) / "x.ref.json"
             ref.write_text(json.dumps({"interface_sha256": "i" * 64, "physics_sha256": "p" * 64}), encoding="utf-8")

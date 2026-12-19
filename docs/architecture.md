@@ -61,7 +61,7 @@ Client/Features/Global/*  (/global/home, /global/factory, /global/benchmarks, /p
 | --- | --- | --- |
 | Behaviours, sessions, candidates, versions, AI skills | Table `UniteBehaviours` (`stpopunkoutersoftware2`) | ETag-checked, shared by PC and Azure; never Azurite |
 | Activity events | Table `UniteEvents` | Recorded by `UniteHistoryService` |
-| Published brains & model snapshots | Blob `stpobrains/brains/<creature>/<sha>/`, `_index/brains.json` | Content-addressed, never committed to git (UNITE R44); `unite/brains.json` is the committed snapshot |
+| Published brains & model snapshots | Blob `stpobrains/brains/<creature>/<sha>/`, `_index/brains.json` | Content-addressed, never committed to git (UNITE R44). `unite/brains.json` is the committed brain-store index snapshot; `App_Data/global/brains.json` is the enriched crawler projection read by `/api/global/*` |
 | Repo creatures | Git `unite/creatures/<id>/` | Contract hashes pin every brain; visual STLs excluded from publish when `skin.glb` exists |
 | Cloud creatures | Blob `stpobrains/creatures/<id>/` | Built by `ca-unite-tools`, overlaid by `UniteCloudCreatures` |
 | Playground bundle | Blob `playground` (`stpopunkoutersoftware2`) | Auto-updated on Mark Complete; disk fallback in tests |
@@ -81,7 +81,7 @@ All scripts are external files (CSP forbids inline `<script>`):
 - `command-palette.js` — `Ctrl+K` / `Cmd+K` navigation, developer window, app launcher, and Rescan trigger.
 - `po-devwindow.js`, `po-dev.js` — developer diagnostics window (`/po-dev.html`).
 - `visit.js` — daily anonymous visit ping (`POST /api/visit`).
-- `unite/mesh-upload.js`, `unite/unite-sim.js`, `unite/unite-worker.js`, `unite/unite-live.js` — direct mesh upload and browser MuJoCo 3D player.
+- `unite/mesh-upload.js`, `unite/unite-sim.js`, `unite/unite-worker.js`, `unite/unite-live.js`, `unite/unite-preview.js`, `unite/unite-gantry-stand.js`, `unite/unite-playground.js`, `unite/unite-playground-terrain.js`, `unite/unite-playground-worker.js` — direct mesh upload, model preview, gantry stand view, browser MuJoCo 3D player, and the interactive Playground sandbox.
 
 ## UI & Radzen conventions
 

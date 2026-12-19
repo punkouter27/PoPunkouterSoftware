@@ -93,13 +93,13 @@ GAMMA, LAM, CLIP, VALUE_COEF = 0.99, 0.95, 0.2, 1.0
 # actuator's force limit (0.72 of nominal at the 0.8x motor_weak corner), or a joint within 0.01 rad of its hard stop.
 TASK_WEIGHTS = {"task_torque_sat": -4.0, "task_joint_stop": -4.0}
 TORQUE_SOFT_FRAC = 0.70  # |force| / limit above this is penalised (quadratic; leaves headroom for motor_weak 0.8x)
-STOP_MARGIN_RAD = 0.04   # closer than this to a hard joint stop is penalised (quadratic)
+STOP_MARGIN_RAD = 0.04  # closer than this to a hard joint stop is penalised (quadratic)
 N_PRIV = 11  # critic-only extras appended to each observation by the env pool (see RealEarthEnv.privileged)
 
 CURRICULUM_STAGES = (  # (stage, R37 envelope fraction reached at the stage's end, end as fraction of iters)
-    ("nominal", 0.0, 0.25),      # 0..25% iters: clean nominal Earth
-    ("mild_dr", 0.5, 0.45),      # 25..45% iters: ramp to 50% of the R37 real-Earth envelope
-    ("full_earth", 1.0, 0.60),   # 45..60% iters: ramp to 100%, then 100% of the envelope to the end
+    ("nominal", 0.0, 0.25),  # 0..25% iters: clean nominal Earth
+    ("mild_dr", 0.5, 0.45),  # 25..45% iters: ramp to 50% of the R37 real-Earth envelope
+    ("full_earth", 1.0, 0.60),  # 45..60% iters: ramp to 100%, then 100% of the envelope to the end
 )
 
 
@@ -134,9 +134,14 @@ def declared_reset(warp: bool) -> dict:
     """The card's env.reset: what the env really does (keyframe stance, N(0, RESET_JOINT_STD) joints, random yaw on
     the CPU env, no base position or roll/pitch noise)."""
     import unite_warp_env as W  # noqa: PLC0415 - only for its NOT_RANDOMISED / RESET_YAW declarations
+
     yaw = (not warp) or W.RESET_YAW
-    return {"yaw_rad": [-3.141593, 3.141593] if yaw else [0.0, 0.0], "roll_pitch_max_rad": 0.0,
-            "joint_std_rad": RESET_JOINT_STD, "base_pos_std_m": 0.0}
+    return {
+        "yaw_rad": [-3.141593, 3.141593] if yaw else [0.0, 0.0],
+        "roll_pitch_max_rad": 0.0,
+        "joint_std_rad": RESET_JOINT_STD,
+        "base_pos_std_m": 0.0,
+    }
 
 
 def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING) -> dict:
@@ -145,8 +150,14 @@ def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING)
     (R49) declares the factors that do not apply to it (postures.json not_applicable: push, slope, roughness) at their
     nominal 0: the env draws them and then zeroes them."""
     import unite_warp_env as W  # noqa: PLC0415
-    nominal = {"com_offset_m": 0.0, "joint_offset_rad": 0.0, "terrain_rough_max_m": 0.0, "push_max_mps": 0.0,
-               "terrain_slope_max_deg": 0.0}
+
+    nominal = {
+        "com_offset_m": 0.0,
+        "joint_offset_rad": 0.0,
+        "terrain_rough_max_m": 0.0,
+        "push_max_mps": 0.0,
+        "terrain_slope_max_deg": 0.0,
+    }
     skip = set(P.not_applicable(posture)) if posture != P.STANDING else set()
     out = {}
     for k, v in env_def["randomisation_min"].items():
@@ -158,6 +169,7 @@ def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING)
         else:
             out[k] = list(v)
     return out
+
 
 gravity_in_body = E.gravity_in_body  # real-IMU gravity on the tilted-gravity slope (shared with the eval)
 
@@ -251,8 +263,9 @@ class RealEarthEnv:
         self.task_reward_fn = task_reward_fn
         # the robot's safety guard on every target (unite_deploy_guard; None for a creature without one)
         skill_lim = (P.skill_def(skill) or {}).get("limits") if self.posture_on else None
-        self.guard = DG.DeployGuard.for_creature(creature, self.c, jm, self._act_ri,
-                                                 float(self.c["physics"]["control_dt"]), skill_lim)
+        self.guard = DG.DeployGuard.for_creature(
+            creature, self.c, jm, self._act_ri, float(self.c["physics"]["control_dt"]), skill_lim
+        )
         self._act_qadr = np.array([jm["qpos"][ri] for ri in self._act_ri], dtype=np.int64)
         self.guard_last = None
 
@@ -338,6 +351,7 @@ class RealEarthEnv:
         rough_m = 0.0
 
         if self.dr_scale > 0.0:
+
             def strength(on_prob: float = FACTOR_ON_PROB) -> float:
                 """0 (factor off this episode), or a stage-scaled strength: the envelope edge itself (the eval corner)
                 with FACTOR_CORNER_PROB, else uniform in [FACTOR_MIN_STRENGTH, 1]."""
@@ -370,7 +384,10 @@ class RealEarthEnv:
                 hdg = float(self.rng.uniform(-math.pi, math.pi))
                 g = abs(float(self.base_gravity[2]))
                 self.m.opt.gravity[:] = [
-                    g * math.sin(rad) * math.cos(hdg), g * math.sin(rad) * math.sin(hdg), -g * math.cos(rad)]
+                    g * math.sin(rad) * math.cos(hdg),
+                    g * math.sin(rad) * math.sin(hdg),
+                    -g * math.cos(rad),
+                ]
             lat_ms = dr["action_latency_ms"][1] * strength()
             delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))
             self.push_mps = dr["push_max_mps"][1] * strength(self.push_on_prob)
@@ -410,8 +427,12 @@ class RealEarthEnv:
             qz = np.array([math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)])
             w1, x1, y1, z1 = qz
             w2, x2, y2, z2 = self.d.qpos[3:7]
-            self.d.qpos[3:7] = [w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-                                w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2]
+            self.d.qpos[3:7] = [
+                w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
+                w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+                w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+            ]
         self.spawn_xy = (float(self.d.qpos[0]), float(self.d.qpos[1])) if self.m.nq >= 2 else (0.0, 0.0)
         # R37 roughness: the rocky terrain risen rough_m through the floor at a random shift, parked when 0, and the
         # creature lifted clear of it (unite_terrain.py; the same placement as the eval's rough corner and the GPU env)
@@ -445,14 +466,23 @@ class RealEarthEnv:
         v_body = rot_t @ np.asarray(self.d.qvel[0:3], dtype=np.float64) if self.m.nv >= 3 else np.zeros(3)
         strength = float(self.m.actuator_forcerange[0, 1] / self.base_forcerange[0, 1]) if self.m.nu else 1.0
         payload = float(self.m.body_mass[1] - self.base_mass[1]) if self.m.nbody > 1 else 0.0
-        extra = [*g_body, *v_body, float(self.d.qpos[2]) - self.home_z, float(self.m.geom_friction[0, 0]),
-                 float(len(self.act_queue) - 1), strength - 1.0, 0.25 * payload]
+        extra = [
+            *g_body,
+            *v_body,
+            float(self.d.qpos[2]) - self.home_z,
+            float(self.m.geom_friction[0, 0]),
+            float(len(self.act_queue) - 1),
+            strength - 1.0,
+            0.25 * payload,
+        ]
         return np.asarray(extra, dtype=np.float32)
 
     def _obs(self) -> np.ndarray:
         ns = self.env_def["obs_noise_min_std"]
-        jp = {jn: float(self.d.qpos[self.jm["qpos"][ri]]) + float(self.joint_offset[i])  # encoder offset (R37)
-              for i, (ri, jn) in enumerate(self.jm["jnt"].items())}
+        jp = {
+            jn: float(self.d.qpos[self.jm["qpos"][ri]]) + float(self.joint_offset[i])  # encoder offset (R37)
+            for i, (ri, jn) in enumerate(self.jm["jnt"].items())
+        }
         jv = {jn: float(self.d.qvel[self.jm["qvel"][ri]]) for ri, jn in self.jm["jnt"].items()}
         quat = self.d.qpos[3:7].copy() if self.m.nq >= 7 else np.array([1.0, 0.0, 0.0, 0.0])
         angvel = self.d.qvel[3:6].copy() if self.m.nv >= 6 else np.zeros(3)
@@ -465,14 +495,19 @@ class RealEarthEnv:
             angvel = angvel + self.gyro_bias + self.rng.normal(0.0, ns["base_ang_vel"] * self.dr_scale, size=3)
 
         obs = self.ro.build(
-            joint_pos=jp, joint_vel=jv, pelvis_quat=quat, pelvis_angvel=angvel,
-            prev_action=self.prev_act, command=self.cmd, gait_phase=self.gait_phase,
+            joint_pos=jp,
+            joint_vel=jv,
+            pelvis_quat=quat,
+            pelvis_angvel=angvel,
+            prev_action=self.prev_act,
+            command=self.cmd,
+            gait_phase=self.gait_phase,
         )
         gs = self.ro.slots["projected_gravity"][0]
-        obs[gs:gs + 3] = gravity_in_body(quat, self.m.opt.gravity).astype(np.float32)  # real IMU on a slope
+        obs[gs : gs + 3] = gravity_in_body(quat, self.m.opt.gravity).astype(np.float32)  # real IMU on a slope
         if self.dr_scale > 0.0:
             gs = self.ro.slots["projected_gravity"][0]
-            obs[gs:gs + 3] += self.rng.normal(0.0, ns["projected_gravity"] * self.dr_scale, size=3).astype(np.float32)
+            obs[gs : gs + 3] += self.rng.normal(0.0, ns["projected_gravity"] * self.dr_scale, size=3).astype(np.float32)
         if self.app is not None:  # R53: the app's extra inputs follow the contract's observation
             obs = np.concatenate([obs, self.app.observe(self.d)])
         return obs
@@ -532,8 +567,11 @@ class RealEarthEnv:
         if self.posture_on:  # R49: no fall rule; gantry anchor drift / supine roll-over
             g_body = gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[None, :]
             up = P.up_score(g_body, self.up_body[None, :], np)
-            drift = (np.array([float(np.linalg.norm(self.d.qpos[0:3] - self.d.mocap_pos[self.anchor]))])
-                     if self.anchor >= 0 else np.zeros(1))
+            drift = (
+                np.array([float(np.linalg.norm(self.d.qpos[0:3] - self.d.mocap_pos[self.anchor]))])
+                if self.anchor >= 0
+                else np.zeros(1)
+            )
             terminated = terminated or bool(P.terminated(self.posture, up, drift, np)[0])
             gz = -float(np.clip(up[0], -1.0, 1.0))  # the upright reward reads the posture's own up axis
         truncated = (not terminated) and (self.step_count >= self.max_steps)
@@ -554,7 +592,7 @@ class RealEarthEnv:
         ang_err2 = (self.cmd[2] - wz) ** 2
         if self.posture_on:  # a posture command is the skill's, never a velocity: the base target is 0
             lin_err2, ang_err2 = vx * vx + vy * vy, wz * wz
-        tau_sq = float(np.sum(self.d.actuator_force ** 2)) if self.m.nu > 0 else 0.0
+        tau_sq = float(np.sum(self.d.actuator_force**2)) if self.m.nu > 0 else 0.0
         q = self.d.qpos[self._q_adr]
         over_lim = float(np.sum((q < self.jm["soft_lo"][self._q_ri]) | (q > self.jm["soft_hi"][self._q_ri])))
 
@@ -581,12 +619,21 @@ class RealEarthEnv:
             terms["task_hold_centre"] = HOLD_CENTRE_WEIGHT * min(off, 1.0) ** 2
         if self.posture_on:  # R49 posture task terms: follow the reference, inside the skill's speed/torque caps
             jm, t_ri = self.jm, self._t_ri
-            q_ref = np.clip(jm["default"][t_ri] + self.motion.delta(np.array([self.gait_phase]), self.cmd[None, :],
-                                                                    np)[0, t_ri], jm["soft_lo"][t_ri],
-                            jm["soft_hi"][t_ri])
+            q_ref = np.clip(
+                jm["default"][t_ri] + self.motion.delta(np.array([self.gait_phase]), self.cmd[None, :], np)[0, t_ri],
+                jm["soft_lo"][t_ri],
+                jm["soft_hi"][t_ri],
+            )
             moved = P.command_move_mask(self.motion, t_ri, self.cmd[None, :], self._t_move, np)
-            pt = P.task_terms(self.d.qpos[self._t_adr][None, :], self.d.qvel[self._t_vadr][None, :], q_ref[None, :],
-                              frac[None, :], self.limits, moved, np)
+            pt = P.task_terms(
+                self.d.qpos[self._t_adr][None, :],
+                self.d.qvel[self._t_vadr][None, :],
+                q_ref[None, :],
+                frac[None, :],
+                self.limits,
+                moved,
+                np,
+            )
             for k, v in pt.items():
                 terms[k] = float(v[0])
         if self.task_reward_fn is not None:
@@ -631,8 +678,16 @@ def _step_envs(envs, ep_ret, ep_len, acts, dr_scale):
         rews.append(r)
         dones.append(1.0 if term else 0.0)
         truncs.append(1.0 if (trunc and not term) else 0.0)
-    return (np.stack(obs), np.asarray(rews, dtype=np.float32), np.asarray(dones, dtype=np.float32), falls,
-            term_sums, done_rets, done_lens, np.asarray(truncs, dtype=np.float32))
+    return (
+        np.stack(obs),
+        np.asarray(rews, dtype=np.float32),
+        np.asarray(dones, dtype=np.float32),
+        falls,
+        term_sums,
+        done_rets,
+        done_lens,
+        np.asarray(truncs, dtype=np.float32),
+    )
 
 
 def _push_on_prob(args) -> float:
@@ -665,9 +720,16 @@ def _push_back_frac(args) -> float | None:
     return float(p)
 
 
-def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: str | None,
-                push_on_prob: float = FACTOR_ON_PROB, push_back_frac: float | None = None,
-                slope_on_prob: float = FACTOR_ON_PROB) -> None:
+def _env_worker(
+    conn,
+    creature: str,
+    skill: str,
+    seeds: list[int],
+    task_reward: str | None,
+    push_on_prob: float = FACTOR_ON_PROB,
+    push_back_frac: float | None = None,
+    slope_on_prob: float = FACTOR_ON_PROB,
+) -> None:
     """One worker process: owns the envs for `seeds` and steps them on request (see _EnvPool)."""
     # Ctrl+C reaches every process of the console; only the trainer decides when to stop (after an iteration,
     # with a checkpoint), so a worker must not die under it mid-step.
@@ -699,8 +761,18 @@ class _EnvPool:
     logged reward-term sums can differ. Workers use the 'spawn' start method on every OS.
     """
 
-    def __init__(self, creature, skill, seed, num_envs, task_reward, workers, push_on_prob=FACTOR_ON_PROB,
-                 push_back_frac=None, slope_on_prob=FACTOR_ON_PROB):
+    def __init__(
+        self,
+        creature,
+        skill,
+        seed,
+        num_envs,
+        task_reward,
+        workers,
+        push_on_prob=FACTOR_ON_PROB,
+        push_back_frac=None,
+        slope_on_prob=FACTOR_ON_PROB,
+    ):
         self.workers = max(1, min(int(workers), int(num_envs)))
         seeds = [seed + i for i in range(num_envs)]
         if self.workers == 1:
@@ -718,10 +790,11 @@ class _EnvPool:
         for chunk in np.array_split(np.arange(num_envs), self.workers):
             lo, hi = int(chunk[0]), int(chunk[-1]) + 1
             parent, child = ctx.Pipe()
-            proc = ctx.Process(target=_env_worker,
-                               args=(child, creature, skill, seeds[lo:hi], task_reward, push_on_prob, push_back_frac,
-                                     slope_on_prob),
-                               daemon=True)
+            proc = ctx.Process(
+                target=_env_worker,
+                args=(child, creature, skill, seeds[lo:hi], task_reward, push_on_prob, push_back_frac, slope_on_prob),
+                daemon=True,
+            )
             proc.start()
             child.close()
             self.bounds.append((lo, hi))
@@ -745,10 +818,16 @@ class _EnvPool:
         for part in parts:
             for k, v in part[4].items():
                 term_sums[k] = term_sums.get(k, 0.0) + v
-        return (np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]),
-                np.concatenate([p[2] for p in parts]), sum(p[3] for p in parts), term_sums,
-                [x for p in parts for x in p[5]], [x for p in parts for x in p[6]],
-                np.concatenate([p[7] for p in parts]))
+        return (
+            np.concatenate([p[0] for p in parts]),
+            np.concatenate([p[1] for p in parts]),
+            np.concatenate([p[2] for p in parts]),
+            sum(p[3] for p in parts),
+            term_sums,
+            [x for p in parts for x in p[5]],
+            [x for p in parts for x in p[6]],
+            np.concatenate([p[7] for p in parts]),
+        )
 
     def close(self) -> None:
         if self.workers == 1:
@@ -763,8 +842,15 @@ class _EnvPool:
             proc.join(timeout=10)
 
 
-def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128), init_std: float = 0.45,
-              n_priv: int = N_PRIV, residual_base_dim: int | None = None, residual_scale: float = 1.0):
+def _make_mlp(
+    n_obs: int,
+    n_act: int,
+    hidden: tuple[int, ...] = (256, 256, 128),
+    init_std: float = 0.45,
+    n_priv: int = N_PRIV,
+    residual_base_dim: int | None = None,
+    residual_scale: float = 1.0,
+):
     """Actor: plain MLP over the contract's n_obs floats (or CURRY frozen-base + zero-init residual MLP when
     residual_base_dim is set; this is all that is exported). Critic: MLP over the same floats plus n_priv privileged
     extras; it exists only during training. Both take the full row (obs + extras)."""
@@ -852,8 +938,11 @@ def _export_onnx(model, n_obs: int, path: Path) -> float:
     actor = model.actor.cpu().eval()
     dummy = torch.zeros(1, n_obs, dtype=torch.float32)
     torch.onnx.export(
-        actor, dummy, str(path),
-        input_names=["obs"], output_names=["actions"],
+        actor,
+        dummy,
+        str(path),
+        input_names=["obs"],
+        output_names=["actions"],
         opset_version=17,
         dynamic_axes={"obs": {0: "batch"}, "actions": {0: "batch"}},
         dynamo=False,
@@ -916,7 +1005,7 @@ def _reference_warmup(model, pool, n_iters: int, steps_per_env: int, n_obs: int,
         for _ in range(4):
             perm = torch.randperm(n_b, device=device)
             for j in range(4):
-                idx = perm[j * mb:(j + 1) * mb]
+                idx = perm[j * mb : (j + 1) * mb]
                 loss = ((model.actor(f_obs[idx]) - f_tgt[idx]) ** 2).mean()
                 opt_bc.zero_grad(set_to_none=True)
                 loss.backward()
@@ -924,8 +1013,11 @@ def _reference_warmup(model, pool, n_iters: int, steps_per_env: int, n_obs: int,
                 opt_bc.step()
                 loss_last = float(loss.item())
         if k == 0 or k == n_iters - 1 or (k + 1) % max(1, n_iters // 5) == 0:
-            print(f"  reference warm-up {k + 1:3d}/{n_iters}: action mse {loss_last:.5f} "
-                  f"(own actions in {own_share:.0%} of the worlds)", flush=True)
+            print(
+                f"  reference warm-up {k + 1:3d}/{n_iters}: action mse {loss_last:.5f} "
+                f"(own actions in {own_share:.0%} of the worlds)",
+                flush=True,
+            )
     return steps
 
 
@@ -970,8 +1062,11 @@ def train(args) -> int:
     if app_id:  # R53 app brain: the contract's inputs + the app scene's extra block; never portable
         n_obs += A.N_EXTRA
         args.app = A.load(app_id)["app"]
-        print(f"[UNITE R53] app scene {app_id} for {args.app}: {n_obs - A.N_EXTRA} + {A.N_EXTRA} inputs "
-              f"(an app brain, never portable)", flush=True)
+        print(
+            f"[UNITE R53] app scene {app_id} for {args.app}: {n_obs - A.N_EXTRA} + {A.N_EXTRA} inputs "
+            f"(an app brain, never portable)",
+            flush=True,
+        )
 
     # R24 mandatory conformance line
     print(
@@ -1060,7 +1155,7 @@ def train(args) -> int:
     parent_sha = None
     if base_ckpt is not None and residual_meta is not None:
         bsd = base_ckpt["model"]
-        base_actor_sd = {k[len("actor."):]: v for k, v in bsd.items() if k.startswith("actor.")}
+        base_actor_sd = {k[len("actor.") :]: v for k, v in bsd.items() if k.startswith("actor.")}
         model.actor.base.load_state_dict(base_actor_sd)
         for p in model.actor.base.parameters():
             p.requires_grad_(False)
@@ -1072,13 +1167,16 @@ def train(args) -> int:
         # Warm-start critic from base checkpoint (widening with zero columns if app scene adds extra obs).
         base_obs_dim = int(residual_meta["base_obs_dim"])
         extra_obs = n_obs - base_obs_dim
-        csd = {k[len("critic."):]: v for k, v in bsd.items() if k.startswith("critic.")}
+        csd = {k[len("critic.") :]: v for k, v in bsd.items() if k.startswith("critic.")}
         if csd and "0.weight" in csd:
             cw = csd["0.weight"]
             if extra_obs > 0 and cw.shape[1] == base_obs_dim + N_PRIV:
                 csd["0.weight"] = torch.cat(
-                    [cw[:, :base_obs_dim], torch.zeros(cw.shape[0], extra_obs, dtype=cw.dtype, device=cw.device),
-                     cw[:, base_obs_dim:]],
+                    [
+                        cw[:, :base_obs_dim],
+                        torch.zeros(cw.shape[0], extra_obs, dtype=cw.dtype, device=cw.device),
+                        cw[:, base_obs_dim:],
+                    ],
                     dim=1,
                 )
             if tuple(csd["0.weight"].shape) == tuple(model.critic[0].weight.shape):
@@ -1091,8 +1189,10 @@ def train(args) -> int:
         )
 
     if args.resume_from:
-        ckpt = resume_ckpt if resume_ckpt is not None else torch.load(
-            str(args.resume_from), map_location=device, weights_only=False
+        ckpt = (
+            resume_ckpt
+            if resume_ckpt is not None
+            else torch.load(str(args.resume_from), map_location=device, weights_only=False)
         )
         sd = ckpt["model"]
         widened = False
@@ -1101,8 +1201,11 @@ def train(args) -> int:
         actor_first_shape = (
             tuple(model.actor.residual[0].weight.shape) if is_res_ckpt else tuple(model.actor[0].weight.shape)
         )
-        if (not is_res_ckpt and app_id
-                and tuple(sd["actor.0.weight"].shape) == (model.actor[0].weight.shape[0], n_obs - A.N_EXTRA)):
+        if (
+            not is_res_ckpt
+            and app_id
+            and tuple(sd["actor.0.weight"].shape) == (model.actor[0].weight.shape[0], n_obs - A.N_EXTRA)
+        ):
             # R53 warm start of an app brain from a brain of the same creature without the app inputs (e.g. the R1
             # stand brain): the app's input columns start at zero in the actor's and the critic's first layer, so the
             # policy starts out exactly as that brain and learns to use the object; the optimisers start fresh.
@@ -1110,22 +1213,28 @@ def train(args) -> int:
             sd = dict(sd)
             for k in ("actor.0.weight", "critic.0.weight"):
                 w = sd[k]
-                sd[k] = torch.cat([w[:, :base], torch.zeros(w.shape[0], A.N_EXTRA, dtype=w.dtype, device=w.device),
-                                   w[:, base:]], 1)
+                sd[k] = torch.cat(
+                    [w[:, :base], torch.zeros(w.shape[0], A.N_EXTRA, dtype=w.dtype, device=w.device), w[:, base:]], 1
+                )
             widened = True
-            print(f"[UNITE R53] warm start from a {base}-input brain: +{A.N_EXTRA} app input columns at zero",
-                  flush=True)
-        if (actor_first_key not in sd
-                or tuple(sd[actor_first_key].shape) != actor_first_shape
-                or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)):
+            print(
+                f"[UNITE R53] warm start from a {base}-input brain: +{A.N_EXTRA} app input columns at zero", flush=True
+            )
+        if (
+            actor_first_key not in sd
+            or tuple(sd[actor_first_key].shape) != actor_first_shape
+            or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)
+        ):
             raise SystemExit(
                 f"--resume-from checkpoint ({ckpt.get('creature', '?')}) has incompatible actor shape "
                 f"{tuple(sd.get(actor_first_key, torch.empty(0)).shape)}/{tuple(sd['log_std'].shape)} for "
                 f"{args.creature} ({actor_first_shape}/{tuple(model.log_std.shape)})"
             )
         if ckpt.get("creature") and ckpt.get("creature") != args.creature:
-            raise SystemExit(f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: UNITE has "
-                             "one creature, the Unitree R1")
+            raise SystemExit(
+                f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: UNITE has "
+                "one creature, the Unitree R1"
+            )
         if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
             # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic
             sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
@@ -1136,8 +1245,7 @@ def train(args) -> int:
                 p.requires_grad_(False)
             model.actor.base.eval()
         # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
-        if (not widened and "optimizer_v" in ckpt and not args.reset_optimizer
-                and len(sd) == len(ckpt["model"])):
+        if not widened and "optimizer_v" in ckpt and not args.reset_optimizer and len(sd) == len(ckpt["model"]):
             opt.load_state_dict(ckpt["optimizer"])
             opt_v.load_state_dict(ckpt["optimizer_v"])
             lr = float(opt.param_groups[0]["lr"])
@@ -1150,8 +1258,10 @@ def train(args) -> int:
     if cont_ckpt is not None:
         ckpt = cont_ckpt
         if ckpt.get("creature") != args.creature or ckpt.get("skill") != args.skill:
-            raise SystemExit(f"--continue-from is a {ckpt.get('creature')}/{ckpt.get('skill')} checkpoint, "
-                             f"not {args.creature}/{args.skill}")
+            raise SystemExit(
+                f"--continue-from is a {ckpt.get('creature')}/{ckpt.get('skill')} checkpoint, "
+                f"not {args.creature}/{args.skill}"
+            )
         model.load_state_dict(ckpt["model"])
         if residual_meta is not None:
             for p in model.actor.base.parameters():
@@ -1169,45 +1279,87 @@ def train(args) -> int:
         args.seed = int(ckpt.get("seed", args.seed))
         parent_sha = ckpt.get("parent_sha256")
         verb = "exporting" if export_only else "continuing"
-        print(f"[UNITE] {verb} {args.continue_from}: iter {start_iter}/{schedule_iters}, "
-              f"{carried_steps} env steps so far", flush=True)
+        print(
+            f"[UNITE] {verb} {args.continue_from}: iter {start_iter}/{schedule_iters}, "
+            f"{carried_steps} env steps so far",
+            flush=True,
+        )
 
     args.residual_meta = residual_meta
 
     if export_only:
         last_stage = ckpt.get("curriculum_stage") or "nominal"
         args.backend_info = ckpt.get("backend") or {"name": "cpu"}
-        return _finish(args, c, env_def, model, opt, opt_v, n_obs, out, device, parent_sha, last_stage,
-                       carried_steps, start_iter, int(args.steps), time.time())
+        return _finish(
+            args,
+            c,
+            env_def,
+            model,
+            opt,
+            opt_v,
+            n_obs,
+            out,
+            device,
+            parent_sha,
+            last_stage,
+            carried_steps,
+            start_iter,
+            int(args.steps),
+            time.time(),
+        )
 
     if backend == "warp":
         import unite_warp_env as W
 
         # the GPU env is RealEarthEnv batched: it must use this trainer's constants, not a copy that drifted
-        assert (W.N_PRIV, W.FACTOR_ON_PROB, W.FACTOR_MIN_STRENGTH, W.FACTOR_CORNER_PROB, W.EPISODE_S,
-                W.TASK_WEIGHTS) == (N_PRIV, FACTOR_ON_PROB, FACTOR_MIN_STRENGTH, FACTOR_CORNER_PROB,
-                                    RealEarthEnv.episode_s, TASK_WEIGHTS)
+        assert (
+            W.N_PRIV,
+            W.FACTOR_ON_PROB,
+            W.FACTOR_MIN_STRENGTH,
+            W.FACTOR_CORNER_PROB,
+            W.EPISODE_S,
+            W.TASK_WEIGHTS,
+        ) == (N_PRIV, FACTOR_ON_PROB, FACTOR_MIN_STRENGTH, FACTOR_CORNER_PROB, RealEarthEnv.episode_s, TASK_WEIGHTS)
         if args.skill == "hold_centre":
             raise SystemExit("hold_centre's centre-hold term is CPU only for now: use --backend cpu")
         # postures (R49): the same unite_posture code on both backends; the per-episode draws must agree too
         assert W.P is P
         assert (W.TORQUE_SOFT_FRAC, W.STOP_MARGIN_RAD) == (TORQUE_SOFT_FRAC, STOP_MARGIN_RAD)
         task_reward_torch = _load_task_reward_torch(args.task_reward) if args.task_reward else None
-        pool = W.WarpEnvPool(args.creature, args.skill, args.seed, args.num_envs, task_reward=args.task_reward,
-                             nconmax=args.warp_nconmax, njmax=args.warp_njmax, task_reward_fn=task_reward_torch)
+        pool = W.WarpEnvPool(
+            args.creature,
+            args.skill,
+            args.seed,
+            args.num_envs,
+            task_reward=args.task_reward,
+            nconmax=args.warp_nconmax,
+            njmax=args.warp_njmax,
+            task_reward_fn=task_reward_torch,
+        )
         pool.push_on_prob = _push_on_prob(args)
         pool.push_back_frac = _push_back_frac(args)
         pool.slope_on_prob = _slope_on_prob(args)
         pool.start_in_cycle = START_IN_CYCLE if pool.posture == "gantry" else 0.0
         args.start_in_cycle = pool.start_in_cycle
         args.backend_info = pool.info()
-        print(f"[UNITE] backend warp: {args.num_envs} worlds on {args.backend_info['gpu']} "
-              f"(MuJoCo Warp {args.backend_info['mujoco_warp']})", flush=True)
+        print(
+            f"[UNITE] backend warp: {args.num_envs} worlds on {args.backend_info['gpu']} "
+            f"(MuJoCo Warp {args.backend_info['mujoco_warp']})",
+            flush=True,
+        )
     else:
         workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
-        pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers,
-                        push_on_prob=_push_on_prob(args), push_back_frac=_push_back_frac(args),
-                        slope_on_prob=_slope_on_prob(args))
+        pool = _EnvPool(
+            args.creature,
+            args.skill,
+            args.seed,
+            args.num_envs,
+            args.task_reward,
+            workers,
+            push_on_prob=_push_on_prob(args),
+            push_back_frac=_push_back_frac(args),
+            slope_on_prob=_slope_on_prob(args),
+        )
         args.backend_info = {"name": "cpu", "mujoco": c["physics"]["mujoco"], "workers": pool.workers}
         if pool.workers > 1:
             print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
@@ -1243,13 +1395,25 @@ def train(args) -> int:
         path = out / "checkpoint.pt"
         tmp_path = out / "checkpoint.pt.tmp"
         payload = {
-            "model": model.state_dict(), "optimizer": opt.state_dict(), "optimizer_v": opt_v.state_dict(),
-            "creature": args.creature, "skill": args.skill, "app": args.app, "seed": args.seed,
-            "iter": it_done, "iters": iters, "env_steps": total_env_steps, "lr": lr_box["lr"],
-            "parent_sha256": parent_sha, "curriculum_stage": last_stage,
-            "num_envs": args.num_envs, "steps_per_env": steps_per_env,
-            "backend": {**args.backend_info, "steps_per_s": round((total_env_steps - carried_steps)
-                                                                  / max(1e-6, time.time() - t0), 1)},
+            "model": model.state_dict(),
+            "optimizer": opt.state_dict(),
+            "optimizer_v": opt_v.state_dict(),
+            "creature": args.creature,
+            "skill": args.skill,
+            "app": args.app,
+            "seed": args.seed,
+            "iter": it_done,
+            "iters": iters,
+            "env_steps": total_env_steps,
+            "lr": lr_box["lr"],
+            "parent_sha256": parent_sha,
+            "curriculum_stage": last_stage,
+            "num_envs": args.num_envs,
+            "steps_per_env": steps_per_env,
+            "backend": {
+                **args.backend_info,
+                "steps_per_s": round((total_env_steps - carried_steps) / max(1e-6, time.time() - t0), 1),
+            },
         }
         if residual_meta is not None:
             payload["residual_base"] = residual_meta
@@ -1454,12 +1618,12 @@ def train(args) -> int:
             for _ in range(args.epochs):
                 perm = torch.randperm(n_b, device=device)
                 for k in range(max(1, args.minibatches)):
-                    idx = perm[k * mb:(k + 1) * mb]
+                    idx = perm[k * mb : (k + 1) * mb]
                     nlp, ent, val, mean, std = model.evaluate(f_obs[idx], f_act[idx])
                     if args.desired_kl > 0:
                         with torch.no_grad():
                             s0 = f_sig[idx]
-                            kl_t = torch.log(std / s0) + (s0 ** 2 + (f_mu[idx] - mean) ** 2) / (2 * std ** 2) - 0.5
+                            kl_t = torch.log(std / s0) + (s0**2 + (f_mu[idx] - mean) ** 2) / (2 * std**2) - 0.5
                             kl = float(kl_t.sum(-1).mean().item())
                         if kl > 2.0 * args.desired_kl:
                             policy_on = False
@@ -1558,21 +1722,60 @@ def train(args) -> int:
 
     if stopped_at is not None:
         stopped = {
-            "stopped": True, "why": stop["why"], "iter": stopped_at, "iters": iters, "env_steps": total_env_steps,
-            "creature": args.creature, "skill": args.skill, "checkpoint": "checkpoint.pt",
+            "stopped": True,
+            "why": stop["why"],
+            "iter": stopped_at,
+            "iters": iters,
+            "env_steps": total_env_steps,
+            "creature": args.creature,
+            "skill": args.skill,
+            "checkpoint": "checkpoint.pt",
             "continue": f"--continue-from {out / 'checkpoint.pt'}",
         }
         (out / "stopped.json").write_text(json.dumps(stopped, indent=2) + "\n", encoding="utf-8")
-        print(f"STOPPED ({stop['why']}) at iter {stopped_at}/{iters}, {total_env_steps} env steps: "
-              f"{out / 'checkpoint.pt'} (continue with --continue-from)", flush=True)
+        print(
+            f"STOPPED ({stop['why']}) at iter {stopped_at}/{iters}, {total_env_steps} env steps: "
+            f"{out / 'checkpoint.pt'} (continue with --continue-from)",
+            flush=True,
+        )
         return 0
 
-    return _finish(args, c, env_def, model, opt, opt_v, n_obs, out, device, parent_sha, last_stage,
-                   total_env_steps, iters, steps_per_env, t0)
+    return _finish(
+        args,
+        c,
+        env_def,
+        model,
+        opt,
+        opt_v,
+        n_obs,
+        out,
+        device,
+        parent_sha,
+        last_stage,
+        total_env_steps,
+        iters,
+        steps_per_env,
+        t0,
+    )
 
 
-def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, parent_sha, last_stage: str,
-            total_env_steps: int, iters: int, steps_per_env: int, t0: float) -> int:
+def _finish(
+    args,
+    c,
+    env_def,
+    model,
+    opt,
+    opt_v,
+    n_obs: int,
+    out: Path,
+    device,
+    parent_sha,
+    last_stage: str,
+    total_env_steps: int,
+    iters: int,
+    steps_per_env: int,
+    t0: float,
+) -> int:
     """Export ONNX, latest.pt, the 10-corner eval, the training card and the sidecar: the end of every run, and all
     that --export-from does with a stopped run's checkpoint."""
     import torch
@@ -1615,8 +1818,10 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     eval_eps = 1 if args.smoke else max(20, args.eval_episodes)
     eval_ep_s = 0.5 if args.smoke else 10.0
     eval_res = E.evaluate_policy(
-        onnx_path, args.creature,
-        episodes=eval_eps, episode_s=eval_ep_s,
+        onnx_path,
+        args.creature,
+        episodes=eval_eps,
+        episode_s=eval_ep_s,
         command_mode=args.skill if args.skill in E.SKILL_TASKS else "walk",
         smoke=args.smoke,
     )
@@ -1673,11 +1878,22 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
             "env_steps": total_env_steps,
             "num_envs": args.num_envs,
             "hyperparameters": {
-                "lr": args.lr, "critic_lr": args.critic_lr, "steps_per_env": steps_per_env, "iters": iters,
-                "epochs": args.epochs, "minibatches": args.minibatches, "desired_kl": args.desired_kl,
-                "init_std": args.init_std, "entropy_coef": args.entropy_coef, "gamma": GAMMA, "lam": LAM, "clip": CLIP,
-                "curriculum": getattr(args, "curriculum", "staged"), "push_on_prob": _push_on_prob(args),
-                "push_back_frac": _push_back_frac(args), "slope_on_prob": _slope_on_prob(args),
+                "lr": args.lr,
+                "critic_lr": args.critic_lr,
+                "steps_per_env": steps_per_env,
+                "iters": iters,
+                "epochs": args.epochs,
+                "minibatches": args.minibatches,
+                "desired_kl": args.desired_kl,
+                "init_std": args.init_std,
+                "entropy_coef": args.entropy_coef,
+                "gamma": GAMMA,
+                "lam": LAM,
+                "clip": CLIP,
+                "curriculum": getattr(args, "curriculum", "staged"),
+                "push_on_prob": _push_on_prob(args),
+                "push_back_frac": _push_back_frac(args),
+                "slope_on_prob": _slope_on_prob(args),
                 "reference_warmup_iters": int(getattr(args, "reference_warmup_done", 0) or 0),
                 "start_in_cycle": float(getattr(args, "start_in_cycle", 0.0)),
                 "reward_scale": T.reward_scale() or None,
@@ -1694,8 +1910,11 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
             "ort_vs_torch_max_abs_diff": max_diff,
         },
         "logs": {"file": "train_log.csv"},
-        "eval": {"episodes": eval_eps, "corners": eval_res,
-                 "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk", args.creature)},
+        "eval": {
+            "episodes": eval_eps,
+            "corners": eval_res,
+            "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk", args.creature),
+        },
         "benchmark": {"steps_per_s": round(total_env_steps / wall_total, 1)},
     }
     if posture != P.STANDING:  # R50: the posture, its definition hash, the skill's command meaning, limits, pass rule
@@ -1709,7 +1928,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     vp = L.UNITE / "tools" / "verify_policy.py"
     r = subprocess.run(
         [sys.executable, str(vp), str(onnx_path), "--creature", args.creature, "--check", "--write", "--require-card"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     print(r.stdout.strip())
     if r.returncode != 0:
@@ -1722,7 +1942,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         if ct_tool.is_file():
             sr = subprocess.run(
                 ["uv", "run", str(ct_tool), "sync", str(out)],
-                capture_output=True, text=True,
+                capture_output=True,
+                text=True,
             )
             if sr.stdout.strip():
                 print(sr.stdout.strip())
@@ -1736,11 +1957,30 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         ns = argparse.Namespace(
-            creature="unitree_r1_a5", skill="stand", app="UNITE", out=tmp,
-            iters=2, num_envs=2, steps=16, lr=1e-3, seed=0, workers=1, epochs=5, minibatches=4,
-            desired_kl=0.01, init_std=0.8, entropy_coef=0.005, critic_lr=1e-3, torch_threads=4,
-            resume_from=None, parent_sha=None, reset_optimizer=False,
-            task_reward=None, eval_episodes=1, smoke=True, cpu=True,
+            creature="unitree_r1_a5",
+            skill="stand",
+            app="UNITE",
+            out=tmp,
+            iters=2,
+            num_envs=2,
+            steps=16,
+            lr=1e-3,
+            seed=0,
+            workers=1,
+            epochs=5,
+            minibatches=4,
+            desired_kl=0.01,
+            init_std=0.8,
+            entropy_coef=0.005,
+            critic_lr=1e-3,
+            torch_threads=4,
+            resume_from=None,
+            parent_sha=None,
+            reset_optimizer=False,
+            task_reward=None,
+            eval_episodes=1,
+            smoke=True,
+            cpu=True,
         )
         rc = train(ns)
         if rc != 0:
@@ -1757,7 +1997,8 @@ def selftest() -> int:
 
         # Test warm-start fine-tuning from latest.pt
         ns2 = argparse.Namespace(
-            **{**vars(ns), "out": str(out / "ft"), "resume_from": str(out / "latest.pt"), "iters": 1})
+            **{**vars(ns), "out": str(out / "ft"), "resume_from": str(out / "latest.pt"), "iters": 1}
+        )
         rc2 = train(ns2)
         if rc2 != 0:
             return rc2
@@ -1776,8 +2017,11 @@ def selftest() -> int:
         assert stopped["iter"] == 1 and stopped["iters"] == 3, stopped
         assert (part / "checkpoint.pt").is_file() and not (part / "policy.onnx").exists()
         # A different --num-envs on the continue command must not change the run's schedule.
-        rc4 = train(argparse.Namespace(**{**vars(ns), "out": str(out / "part2"), "num_envs": 3,
-                                          "continue_from": str(part / "checkpoint.pt")}))
+        rc4 = train(
+            argparse.Namespace(
+                **{**vars(ns), "out": str(out / "part2"), "num_envs": 3, "continue_from": str(part / "checkpoint.pt")}
+            )
+        )
         if rc4 != 0:
             return rc4
         card2 = json.loads((out / "part2" / "policy.training.json").read_text(encoding="utf-8"))
@@ -1799,8 +2043,9 @@ def selftest() -> int:
         # posture, declares push/slope/roughness nominal, carries the posture task terms and the posture's corners
         env_def = T.load_envelope()
         for sk in ("air_step", "supine_leg_cycle"):
-            rc = train(argparse.Namespace(**{**vars(ns), "creature": "unitree_r1_a5", "skill": sk,
-                                             "out": str(out / sk)}))
+            rc = train(
+                argparse.Namespace(**{**vars(ns), "creature": "unitree_r1_a5", "skill": sk, "out": str(out / sk)})
+            )
             if rc != 0:
                 return rc
             pc = json.loads((out / sk / "policy.training.json").read_text(encoding="utf-8"))
@@ -1813,12 +2058,18 @@ def selftest() -> int:
             cols = (out / sk / "train_log.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
             assert all(f"r_{k}" in cols for k in P.task_weights()), cols
             side = json.loads((out / sk / "policy.json").read_text(encoding="utf-8"))
-            assert (side["scope"] == "posture" and side["posture"] == posture and side["portable"] is False
-                    and side["skill_sha256_16"] == pc["posture"]["skill_sha256"][:16]), side
+            assert (
+                side["scope"] == "posture"
+                and side["posture"] == posture
+                and side["portable"] is False
+                and side["skill_sha256_16"] == pc["posture"]["skill_sha256"][:16]
+            ), side
             _, errs, _n, _r = T.check_card_file(out / sk / "policy.training.json")
             assert not errs, errs
-    print("UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> stop -> continue -> export stopped -> onnx "
-          "-> 10-corner eval -> card -> sidecar; gantry + supine posture runs)")
+    print(
+        "UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> stop -> continue -> export stopped -> onnx "
+        "-> 10-corner eval -> card -> sidecar; gantry + supine posture runs)"
+    )
     return 0
 
 
@@ -1844,19 +2095,47 @@ def selftest_warp() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         ns = argparse.Namespace(
-            creature="unitree_r1_a5", skill="stand", app="UNITE", out=tmp,
-            iters=2, num_envs=256, steps=16, lr=1e-3, seed=0, workers=1, epochs=5, minibatches=4,
-            desired_kl=0.01, init_std=0.8, entropy_coef=0.005, critic_lr=1e-3, torch_threads=4,
-            resume_from=None, parent_sha=None, reset_optimizer=False,
-            task_reward=None, eval_episodes=1, smoke=True, cpu=False,
-            backend="warp", warp_nconmax=64, warp_njmax=512,
+            creature="unitree_r1_a5",
+            skill="stand",
+            app="UNITE",
+            out=tmp,
+            iters=2,
+            num_envs=256,
+            steps=16,
+            lr=1e-3,
+            seed=0,
+            workers=1,
+            epochs=5,
+            minibatches=4,
+            desired_kl=0.01,
+            init_std=0.8,
+            entropy_coef=0.005,
+            critic_lr=1e-3,
+            torch_threads=4,
+            resume_from=None,
+            parent_sha=None,
+            reset_optimizer=False,
+            task_reward=None,
+            eval_episodes=1,
+            smoke=True,
+            cpu=False,
+            backend="warp",
+            warp_nconmax=64,
+            warp_njmax=512,
         )
         rc = train(ns)
         if rc != 0:
             return rc
         out = Path(tmp)
-        for f in ("policy.onnx", "policy.json", "policy.training.json", "latest.pt", "checkpoint.pt", "train_log.csv",
-                  "eval.json"):
+        for f in (
+            "policy.onnx",
+            "policy.json",
+            "policy.training.json",
+            "latest.pt",
+            "checkpoint.pt",
+            "train_log.csv",
+            "eval.json",
+        ):
             assert (out / f).is_file(), f
         card = json.loads((out / "policy.training.json").read_text(encoding="utf-8"))
         be = card["trainer"]["backend"]
@@ -1864,9 +2143,21 @@ def selftest_warp() -> int:
         assert be["steps_per_s"] > 0 and card["trainer"]["env_steps"] == 3 * 256 * 32, card["trainer"]
         assert len(card["eval"]["corners"]) == 10
         cols = (out / "train_log.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
-        want = ["iter", "env_steps", "wall_s", "mean_return", "mean_ep_len_s", "fall_rate",
-                *[f"r_{k}" for k in T.load_envelope()["reward"]["core_terms"]], "r_task_torque_sat",
-                "r_task_joint_stop", "lr", "kl", "loss_v", "action_std"]
+        want = [
+            "iter",
+            "env_steps",
+            "wall_s",
+            "mean_return",
+            "mean_ep_len_s",
+            "fall_rate",
+            *[f"r_{k}" for k in T.load_envelope()["reward"]["core_terms"]],
+            "r_task_torque_sat",
+            "r_task_joint_stop",
+            "lr",
+            "kl",
+            "loss_v",
+            "action_std",
+        ]
         assert cols == want, cols
 
         part = out / "part1"
@@ -1878,8 +2169,9 @@ def selftest_warp() -> int:
         stopped = json.loads((part / "stopped.json").read_text(encoding="utf-8"))
         assert stopped["iter"] == 1 and stopped["iters"] == 3, stopped
         assert (part / "checkpoint.pt").is_file() and not (part / "policy.onnx").exists()
-        rc = train(argparse.Namespace(**{**vars(ns), "out": str(out / "part2"),
-                                         "continue_from": str(part / "checkpoint.pt")}))
+        rc = train(
+            argparse.Namespace(**{**vars(ns), "out": str(out / "part2"), "continue_from": str(part / "checkpoint.pt")})
+        )
         if rc != 0:
             return rc
         card2 = json.loads((out / "part2" / "policy.training.json").read_text(encoding="utf-8"))
@@ -1889,8 +2181,10 @@ def selftest_warp() -> int:
             return rc
         card3 = json.loads((part / "policy.training.json").read_text(encoding="utf-8"))
         assert card3["trainer"]["env_steps"] == 1 * 256 * 32 and card3["trainer"]["backend"]["name"] == "warp"
-    print("UNITE_TRAIN WARP SELFTEST OK (obs parity -> physics step -> GPU train -> ckpt -> stop -> continue -> "
-          "export stopped -> onnx -> 10-corner eval -> card -> sidecar)")
+    print(
+        "UNITE_TRAIN WARP SELFTEST OK (obs parity -> physics step -> GPU train -> ckpt -> stop -> continue -> "
+        "export stopped -> onnx -> 10-corner eval -> card -> sidecar)"
+    )
     return 0
 
 
@@ -1912,56 +2206,111 @@ def main() -> int:
     ap.add_argument("--desired-kl", type=float, default=0.01, help="KL target of the adaptive lr (0 = fixed lr)")
     ap.add_argument("--init-std", type=float, default=0.8, help="initial action std (policy units)")
     ap.add_argument("--entropy-coef", type=float, default=0.005)
-    ap.add_argument("--reference-warmup", type=int, default=0,
-                    help="posture skills on --backend warp: fit the new actor to the skill's reference motion for "
-                         "this many iterations before PPO (skipped when the run starts from a checkpoint)")
+    ap.add_argument(
+        "--reference-warmup",
+        type=int,
+        default=0,
+        help="posture skills on --backend warp: fit the new actor to the skill's reference motion for "
+        "this many iterations before PPO (skipped when the run starts from a checkpoint)",
+    )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume-from", type=Path, help="warm-start from a saved .pt checkpoint")
-    ap.add_argument("--base-policy", type=Path,
-                    help="CURRY frozen-base residual mode: freeze the base actor from this .pt checkpoint and train "
-                         "only a zero-initialised residual MLP on top (e.g. stand -> pobasketballunreal_dribble)")
-    ap.add_argument("--residual-scale", type=float, default=1.0,
-                    help="CURRY residual action multiplier applied to delta_pi (default 1.0)")
-    ap.add_argument("--start-stage", choices=["nominal", "mild_dr", "full_earth"], default="nominal",
-                    help="curriculum starting stage (use full_earth when polishing an already-trained checkpoint)")
+    ap.add_argument(
+        "--base-policy",
+        type=Path,
+        help="CURRY frozen-base residual mode: freeze the base actor from this .pt checkpoint and train "
+        "only a zero-initialised residual MLP on top (e.g. stand -> pobasketballunreal_dribble)",
+    )
+    ap.add_argument(
+        "--residual-scale",
+        type=float,
+        default=1.0,
+        help="CURRY residual action multiplier applied to delta_pi (default 1.0)",
+    )
+    ap.add_argument(
+        "--start-stage",
+        choices=["nominal", "mild_dr", "full_earth"],
+        default="nominal",
+        help="curriculum starting stage (use full_earth when polishing an already-trained checkpoint)",
+    )
     ap.add_argument("--parent-sha", help="override parent policy_sha256 if checkpoint has none")
     ap.add_argument("--reset-optimizer", action="store_true")
-    ap.add_argument("--continue-from", type=Path,
-                    help="resume a stopped run's checkpoint.pt: same schedule and lineage, env steps carried over")
-    ap.add_argument("--export-from", type=Path,
-                    help="export a stopped run's checkpoint.pt as it is (ONNX, eval, card, sidecar) to --out")
-    ap.add_argument("--curriculum", choices=["staged", "full"], default="staged",
-                    help="staged: nominal -> mild -> full envelope over the run (a fresh run); full: the whole "
-                         "envelope from the first iteration (fine-tunes and resumed chunks, which would otherwise "
-                         "restart at nominal every chunk)")
-    ap.add_argument("--push-on-prob", type=float, default=None,
-                    help=f"share of episodes with pushes (default {FACTOR_ON_PROB}, like every R37 factor); same push "
-                         "strengths, so the envelope is unchanged (recorded in the card)")
-    ap.add_argument("--slope-on-prob", type=float, default=None,
-                    help=f"share of episodes with tilted-gravity slopes (default {FACTOR_ON_PROB}, like every R37 "
-                         "factor); same slope range, so the envelope is unchanged (recorded in the card)")
-    ap.add_argument("--push-back-frac", type=float, default=None,
-                    help="share of pushes aimed into the robot's rear half (default: uniform directions); a robot "
-                         "that never steps backward falls to backward pushes (recorded in the card)")
-    ap.add_argument("--reward-scale", default=None,
-                    help="scale core reward weights for this run, e.g. torque_l2=3,joint_limit=5 (factors > 0: weights "
-                         "free, signs fixed; the envelope is unchanged; recorded in the card)")
+    ap.add_argument(
+        "--continue-from",
+        type=Path,
+        help="resume a stopped run's checkpoint.pt: same schedule and lineage, env steps carried over",
+    )
+    ap.add_argument(
+        "--export-from",
+        type=Path,
+        help="export a stopped run's checkpoint.pt as it is (ONNX, eval, card, sidecar) to --out",
+    )
+    ap.add_argument(
+        "--curriculum",
+        choices=["staged", "full"],
+        default="staged",
+        help="staged: nominal -> mild -> full envelope over the run (a fresh run); full: the whole "
+        "envelope from the first iteration (fine-tunes and resumed chunks, which would otherwise "
+        "restart at nominal every chunk)",
+    )
+    ap.add_argument(
+        "--push-on-prob",
+        type=float,
+        default=None,
+        help=f"share of episodes with pushes (default {FACTOR_ON_PROB}, like every R37 factor); same push "
+        "strengths, so the envelope is unchanged (recorded in the card)",
+    )
+    ap.add_argument(
+        "--slope-on-prob",
+        type=float,
+        default=None,
+        help=f"share of episodes with tilted-gravity slopes (default {FACTOR_ON_PROB}, like every R37 "
+        "factor); same slope range, so the envelope is unchanged (recorded in the card)",
+    )
+    ap.add_argument(
+        "--push-back-frac",
+        type=float,
+        default=None,
+        help="share of pushes aimed into the robot's rear half (default: uniform directions); a robot "
+        "that never steps backward falls to backward pushes (recorded in the card)",
+    )
+    ap.add_argument(
+        "--reward-scale",
+        default=None,
+        help="scale core reward weights for this run, e.g. torque_l2=3,joint_limit=5 (factors > 0: weights "
+        "free, signs fixed; the envelope is unchanged; recorded in the card)",
+    )
     ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
     ap.add_argument("--skill-spec", type=Path, help="optional dynamic skill spec JSON (AI-generated plug-in)")
     ap.add_argument("--eval-episodes", type=int, default=20)
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--cpu", action="store_true")
-    ap.add_argument("--workers", type=int, default=1,
-                    help="env worker processes (0 = one per CPU); the rollouts are identical for any count")
-    ap.add_argument("--backend", choices=["cpu", "warp"], default="cpu",
-                    help="cpu: MuJoCo 4.1.0 envs in --workers processes; warp: MuJoCo Warp 4.1.0 on one NVIDIA GPU "
-                         "(unite_warp_env.py, same env semantics; needs mujoco-warp and the CUDA build of torch)")
+    ap.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="env worker processes (0 = one per CPU); the rollouts are identical for any count",
+    )
+    ap.add_argument(
+        "--backend",
+        choices=["cpu", "warp"],
+        default="cpu",
+        help="cpu: MuJoCo 4.1.0 envs in --workers processes; warp: MuJoCo Warp 4.1.0 on one NVIDIA GPU "
+        "(unite_warp_env.py, same env semantics; needs mujoco-warp and the CUDA build of torch)",
+    )
     ap.add_argument("--warp-nconmax", type=int, default=64, help="warp: contacts per world")
-    ap.add_argument("--warp-njmax", type=int, default=1024,
-                    help="warp: constraint rows per world (== unite_warp_env.NJMAX_PER_WORLD; rocks peak ~712)")
-    ap.add_argument("--early-stop", action="store_true",
-                    help="stop cleanly with checkpoint on non-finite collapse or stable post-R41 (10M-step) plateau")
+    ap.add_argument(
+        "--warp-njmax",
+        type=int,
+        default=1024,
+        help="warp: constraint rows per world (== unite_warp_env.NJMAX_PER_WORLD; rocks peak ~712)",
+    )
+    ap.add_argument(
+        "--early-stop",
+        action="store_true",
+        help="stop cleanly with checkpoint on non-finite collapse or stable post-R41 (10M-step) plateau",
+    )
     a = ap.parse_args()
     if a.reward_scale:  # in the environment, so spawned env workers and the GPU pool use the same weights
         os.environ[T.REWARD_SCALE_ENV] = a.reward_scale

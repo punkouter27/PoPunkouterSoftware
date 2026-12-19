@@ -71,10 +71,16 @@ def check_lock(repo: Path, sidecar: dict, *, allow_dev: bool = False) -> dict:
         return _check("lock", False, f"the brain was trained on another '{creature}': {', '.join(wrong)} differ")
     portable = sidecar.get("scope") == "portable" and sidecar.get("ready") is True and sidecar.get("portable") is True
     if not portable and not allow_dev:
-        why = (f"its scope is {sidecar.get('scope')!r}, not 'portable'" if sidecar.get("scope") != "portable"
-               else "it is not ready")
-        return _check("lock", False, f"the brain is not portable (R41, v4 scope/ready: {why}), so an app other than "
-                                     "its trainer refuses it")
+        why = (
+            f"its scope is {sidecar.get('scope')!r}, not 'portable'"
+            if sidecar.get("scope") != "portable"
+            else "it is not ready"
+        )
+        return _check(
+            "lock",
+            False,
+            f"the brain is not portable (R41, v4 scope/ready: {why}), so an app other than its trainer refuses it",
+        )
     note = "portable" if portable else "dev/sandbox (--allow-dev)"
     return _check("lock", True, f"{repo.name} lists '{creature}' with this brain's three hashes; {note}")
 
@@ -97,7 +103,7 @@ def check_runtime(runtime_dir: Path | None, creature: str) -> tuple[dict, Path |
     if stale:
         return _check("runtime", False, f"{', '.join(stale)} differ from the contract: re-run adopt_creature.py"), None
     py = runtime_dir / AC._runtime_name(creature, "py")
-    verb = 'matches' if len(found) == 1 else 'match'
+    verb = "matches" if len(found) == 1 else "match"
     return _check("runtime", True, f"{', '.join(found)} {verb} the contract"), py if py.is_file() else None
 
 
@@ -112,9 +118,19 @@ def _load_runtime(creature: str, py: Path | None, tmp: Path):
     return mod
 
 
-def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, out: Path,
-          width: int = 480, height: int = 300, fps: float = 12.5, *,
-          allow_dev: bool = False) -> tuple[list[dict], dict]:
+def drive(
+    brain_dir: Path,
+    sidecar: dict,
+    card: dict,
+    runtime,
+    seconds: float,
+    out: Path,
+    width: int = 480,
+    height: int = 300,
+    fps: float = 12.5,
+    *,
+    allow_dev: bool = False,
+) -> tuple[list[dict], dict]:
     """Roll the brain out with the runtime's observation; (checks, numbers)."""
     import mujoco
     import onnxruntime as ort
@@ -158,12 +174,18 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
     prev_act = None
     for t in range(steps):
         d = env.d
-        app_obs = np.asarray(runtime.build_obs(
-            joint_pos={jn: float(d.qpos[jm["qpos"][ri]]) for ri, jn in names.items()},
-            joint_vel={jn: float(d.qvel[jm["qvel"][ri]]) for ri, jn in names.items()},
-            pelvis_quat=d.qpos[3:7] if env.m.nq >= 7 else (1.0, 0.0, 0.0, 0.0),
-            pelvis_angvel=d.qvel[3:6] if env.m.nv >= 6 else (0.0, 0.0, 0.0),
-            prev_action=prev_act, command=env.cmd, gait_phase=env.gait_phase), dtype=np.float32)
+        app_obs = np.asarray(
+            runtime.build_obs(
+                joint_pos={jn: float(d.qpos[jm["qpos"][ri]]) for ri, jn in names.items()},
+                joint_vel={jn: float(d.qvel[jm["qvel"][ri]]) for ri, jn in names.items()},
+                pelvis_quat=d.qpos[3:7] if env.m.nq >= 7 else (1.0, 0.0, 0.0, 0.0),
+                pelvis_angvel=d.qvel[3:6] if env.m.nv >= 6 else (0.0, 0.0, 0.0),
+                prev_action=prev_act,
+                command=env.cmd,
+                gait_phase=env.gait_phase,
+            ),
+            dtype=np.float32,
+        )
         worst_obs = max(worst_obs, float(np.max(np.abs(app_obs - obs))))
         act = sess.run(None, {in_name: app_obs.reshape(1, -1)})[0].reshape(-1).astype(np.float32)
         targets = runtime.map_action(act.tolist())
@@ -183,16 +205,31 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
 
     moved = float(np.linalg.norm(env.d.qpos[0:2] - start))
     checks = [
-        _check("observation", worst_obs <= OBS_TOLERANCE,
-               f"the app's runtime builds the observation the brain trained on (largest difference {worst_obs:.1e})"),
-        _check("actions", worst_ctrl <= OBS_TOLERANCE,
-               f"the app's runtime turns the brain's outputs into the trainer's joint targets ({worst_ctrl:.1e})"),
-        _check("stays up", fell_at is None,
-               "no fall in " + f"{seconds:g} s" if fell_at is None else f"fell after {fell_at} s"),
+        _check(
+            "observation",
+            worst_obs <= OBS_TOLERANCE,
+            f"the app's runtime builds the observation the brain trained on (largest difference {worst_obs:.1e})",
+        ),
+        _check(
+            "actions",
+            worst_ctrl <= OBS_TOLERANCE,
+            f"the app's runtime turns the brain's outputs into the trainer's joint targets ({worst_ctrl:.1e})",
+        ),
+        _check(
+            "stays up",
+            fell_at is None,
+            "no fall in " + f"{seconds:g} s" if fell_at is None else f"fell after {fell_at} s",
+        ),
     ]
-    numbers = {"skill": skill, "command": [round(float(v), 3) for v in cmd], "seconds": seconds,
-               "moved_m": round(moved, 3), "fell_at_s": fell_at,
-               "obs_max_diff": worst_obs, "ctrl_max_diff": worst_ctrl}
+    numbers = {
+        "skill": skill,
+        "command": [round(float(v), 3) for v in cmd],
+        "seconds": seconds,
+        "moved_m": round(moved, 3),
+        "fell_at_s": fell_at,
+        "obs_max_diff": worst_obs,
+        "ctrl_max_diff": worst_ctrl,
+    }
     return checks, numbers
 
 
@@ -217,9 +254,17 @@ def accept(
             more, numbers = drive(brain_dir, sidecar, card, runtime, seconds, out, allow_dev=allow_dev)
         checks += more
     accepted = refused is None and all(c["ok"] for c in checks)
-    verdict = {"app": repo.name, "mode": "runtime", "brain": brain_dir.name, "creature": creature,
-               "accepted": accepted, "refused": refused, "checks": checks, **numbers,
-               "clip": "clip.gif" if (out / "clip.gif").is_file() else None}
+    verdict = {
+        "app": repo.name,
+        "mode": "runtime",
+        "brain": brain_dir.name,
+        "creature": creature,
+        "accepted": accepted,
+        "refused": refused,
+        "checks": checks,
+        **numbers,
+        "clip": "clip.gif" if (out / "clip.gif").is_file() else None,
+    }
     (out / "verdict.json").write_text(json.dumps(verdict, indent=2) + "\n", encoding="utf-8")
     return verdict
 
@@ -235,8 +280,13 @@ def selftest() -> int:
         brain.mkdir(parents=True)
         E._zero_policy(creature, brain / "policy.onnx")
         c = EC.load_contract(creature)
-        sidecar = {"creature": creature, "scope": "portable", "ready": True, "portable": True,
-                   **{k: c["hashes"][k] for k in ("interface_sha256", "morphology_sha256", "physics_sha256")}}
+        sidecar = {
+            "creature": creature,
+            "scope": "portable",
+            "ready": True,
+            "portable": True,
+            **{k: c["hashes"][k] for k in ("interface_sha256", "morphology_sha256", "physics_sha256")},
+        }
         (brain / "policy.json").write_text(json.dumps(sidecar), encoding="utf-8")
         (brain / "policy.training.json").write_text(json.dumps({"skill": {"name": "stand"}}), encoding="utf-8")
 
@@ -273,8 +323,16 @@ def main() -> int:
     if not (a.repo and a.brain_dir and a.out):
         ap.error("--repo, --brain-dir and --out are required")
     if not (a.brain_dir / "policy.json").is_file() or not (a.brain_dir / "policy.onnx").is_file():
-        print(json.dumps({"app": a.repo.name, "mode": "runtime", "accepted": False,
-                          "refused": f"no policy.onnx + policy.json in {a.brain_dir}"}))
+        print(
+            json.dumps(
+                {
+                    "app": a.repo.name,
+                    "mode": "runtime",
+                    "accepted": False,
+                    "refused": f"no policy.onnx + policy.json in {a.brain_dir}",
+                }
+            )
+        )
         return 2
     v = accept(
         a.repo.resolve(),

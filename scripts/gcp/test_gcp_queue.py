@@ -21,8 +21,9 @@ import gcp_queue  # noqa: E402  (path set above so the module is importable from
 
 # On the owner's PC the sibling Po repos sit next to this one; in CI the checkout stands alone. The checks that
 # look for those folders only mean something with them present, so they run on the PC and are skipped in CI.
-WORKSPACE = any(p.is_dir() and (p / ".git").exists() and p.name != gcp_queue.HERE.parents[1].name
-                for p in gcp_queue.ROOT.iterdir())
+WORKSPACE = any(
+    p.is_dir() and (p / ".git").exists() and p.name != gcp_queue.HERE.parents[1].name for p in gcp_queue.ROOT.iterdir()
+)
 
 
 class CatalogTest(unittest.TestCase):
@@ -45,8 +46,12 @@ class CatalogTest(unittest.TestCase):
         artifacts must use git's casing (gcp_queue.py maps them to the disk's casing when it packs, see on_disk)."""
 
         def tracked(source):
-            out = subprocess.run(["git", "-C", str(gcp_queue.ROOT / source), "ls-files"],
-                                 capture_output=True, text=True, encoding="utf-8")
+            out = subprocess.run(
+                ["git", "-C", str(gcp_queue.ROOT / source), "ls-files"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
             if out.returncode != 0:
                 self.skipTest(f"{source} is not a git repo here")
             return out.stdout.splitlines()
@@ -59,7 +64,7 @@ class CatalogTest(unittest.TestCase):
                 return
             wrong = [f for f in files if f.lower().startswith(prefix.lower())]
             if wrong:
-                raise AssertionError(f"{path}: git has {wrong[0][:len(prefix)]!r}")
+                raise AssertionError(f"{path}: git has {wrong[0][: len(prefix)]!r}")
             # not tracked (ignored output folder): the job makes it on the VM
 
         for job in self.cfg["jobs"]:

@@ -73,11 +73,11 @@ import unite_eval as E  # noqa: E402
 import unite_posture as P  # noqa: E402
 import unite_terrain as TR  # noqa: E402
 
-NCONMAX_PER_WORLD = 64   # contacts per world (MuJoCo Warp 4.1: per world, not for the batch)
-NJMAX_PER_WORLD = 1024   # constraint rows per world (R1 at the full envelope peaked at 322 on the flat floor; on the
-                         # rocky terrain a robot tumbling over rocks reached 692, 2026-12-02: 512 overflowed)
-GAIT_PERIOD_S = 0.8      # RealEarthEnv: gait_phase advances control_dt / 0.8 per step
-FACTOR_ON_PROB = 0.6     # == unite_train.FACTOR_ON_PROB (asserted by the trainer when it builds this pool)
+NCONMAX_PER_WORLD = 64  # contacts per world (MuJoCo Warp 4.1: per world, not for the batch)
+NJMAX_PER_WORLD = 1024  # constraint rows per world (R1 at the full envelope peaked at 322 on the flat floor; on the
+# rocky terrain a robot tumbling over rocks reached 692, 2026-12-02: 512 overflowed)
+GAIT_PERIOD_S = 0.8  # RealEarthEnv: gait_phase advances control_dt / 0.8 per step
+FACTOR_ON_PROB = 0.6  # == unite_train.FACTOR_ON_PROB (asserted by the trainer when it builds this pool)
 FACTOR_MIN_STRENGTH = 0.3
 FACTOR_CORNER_PROB = 0.50  # == unite_train.FACTOR_CORNER_PROB: an "on" factor sits at its envelope edge this often
 # R37 factors and reset terms this GPU env does NOT draw yet (RealEarthEnv does). The card declares them nominal, so a
@@ -135,8 +135,18 @@ class WarpEnvPool:
     push_back_frac = None  # == RealEarthEnv.push_back_frac; the trainer sets it from --push-back-frac
     slope_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.slope_on_prob; the trainer sets it from --slope-on-prob
 
-    def __init__(self, creature: str, skill: str, seed: int, num_envs: int, task_reward=None, device: str = "cuda:0",
-                 nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD, task_reward_fn=None):
+    def __init__(
+        self,
+        creature: str,
+        skill: str,
+        seed: int,
+        num_envs: int,
+        task_reward=None,
+        device: str = "cuda:0",
+        nconmax: int = NCONMAX_PER_WORLD,
+        njmax: int = NJMAX_PER_WORLD,
+        task_reward_fn=None,
+    ):
         import mujoco
         import mujoco_warp as mjw
         import torch
@@ -190,8 +200,9 @@ class WarpEnvPool:
         self.jm = jm
         self.n_roles = len(jm["roles"])
         self.n_obs = int(c["observation"]["n_obs"])
-        self.slots = {s["name"]: (int(s["start"]), int(s["size"]), float(s["scale"]))
-                      for s in c["observation"]["slots"]}
+        self.slots = {
+            s["name"]: (int(s["start"]), int(s["size"]), float(s["scale"])) for s in c["observation"]["slots"]
+        }
 
         d0 = mujoco.MjData(m)
         mujoco.mj_resetData(m, d0)
@@ -244,8 +255,9 @@ class WarpEnvPool:
         self.obs_on = f64(has * (jm["mask"] != 0))  # role_obs: masked roles and roles without a joint stay 0
         default_of_role = np.zeros(self.n_roles)
         for ri, jn in role_joint.items():
-            default_of_role[ri] = float(next(j for j in c["morphology"]["joints"] if j["name"] == jn).get("default")
-                                        or 0.0)
+            default_of_role[ri] = float(
+                next(j for j in c["morphology"]["joints"] if j["name"] == jn).get("default") or 0.0
+            )
         self.obs_default = f64(default_of_role)
         self.role_mask_f32 = torch.as_tensor(np.asarray(c["roles"]["mask"], dtype=np.float32), device=dev)
         morph = np.asarray(c["roles"]["morphology_desc"], dtype=np.float32)
@@ -272,11 +284,20 @@ class WarpEnvPool:
             self.up_body = f64(P.key_state(creature, self.posture)["up_body"])
 
         # ---- MuJoCo Warp model (per-world R37 fields) and data
-        batched = ("geom_friction", "body_mass", "actuator_forcerange", "actuator_gainprm", "actuator_biasprm",
-                   "dof_frictionloss", "dof_armature", "body_ipos")
+        batched = (
+            "geom_friction",
+            "body_mass",
+            "actuator_forcerange",
+            "actuator_gainprm",
+            "actuator_biasprm",
+            "dof_frictionloss",
+            "dof_armature",
+            "body_ipos",
+        )
         self.mw = mjw.put_model(m, batch_sizes={k: N for k in batched})
-        self.mw.opt.gravity = wp.array(np.tile(np.asarray(m.opt.gravity, dtype=np.float32), (N, 1)), dtype=wp.vec3,
-                                       device=wdev)  # per-world gravity: the slope (MuJoCo Warp indexes it per world)
+        self.mw.opt.gravity = wp.array(
+            np.tile(np.asarray(m.opt.gravity, dtype=np.float32), (N, 1)), dtype=wp.vec3, device=wdev
+        )  # per-world gravity: the slope (MuJoCo Warp indexes it per world)
         # The contract's solver and line-search iteration caps (R1: 10 / 20) are reached on hard contacts, as on CPU
         # MuJoCo, which stops there silently: no warning for those. Buffer overflows still warn, and check() stops the
         # run on them.
@@ -313,8 +334,9 @@ class WarpEnvPool:
 
         # ---- per-world episode state (RealEarthEnv attributes, batched)
         z = lambda *s, dt=torch.float64: torch.zeros(*s, dtype=dt, device=dev)  # noqa: E731
-        self.max_delay = int(round(float(self.env_def["randomisation_min"]["action_latency_ms"][1])
-                                   / (self.control_dt * 1000.0)))
+        self.max_delay = int(
+            round(float(self.env_def["randomisation_min"]["action_latency_ms"][1]) / (self.control_dt * 1000.0))
+        )
         self.hist = z(self.max_delay + 1, N, self.n_roles, dt=torch.float32)  # hist[k] = raw action k steps ago
         self.delay = z(N, dt=torch.long)
         self.dr = z(N)  # each episode's dr_scale (obs noise uses it, as RealEarthEnv does)
@@ -334,9 +356,21 @@ class WarpEnvPool:
         self.ep_ret = z(N)
         self.ep_len = z(N, dt=torch.long)
         if self.app is not None:  # R53 per-world app state (unite_app.AppScene.reset's keys)
-            self.app_st = {k: z(N, 2) if k in ("spot", "spawn") else z(N)
-                           for k in ("spot", "spawn", "apex", "touched", "free", "on_floor", "since_touch",
-                                     "bounces", "clean", "touches")}
+            self.app_st = {
+                k: z(N, 2) if k in ("spot", "spawn") else z(N)
+                for k in (
+                    "spot",
+                    "spawn",
+                    "apex",
+                    "touched",
+                    "free",
+                    "on_floor",
+                    "since_touch",
+                    "bounces",
+                    "clean",
+                    "touches",
+                )
+            }
         rw = T.reward_weights(self.env_def)  # the envelope's weights x the run's --reward-scale
         self.core_terms = list(self.env_def["reward"]["core_terms"].keys())
         self.w = {k: float(rw[k]) for k in self.core_terms}
@@ -352,18 +386,30 @@ class WarpEnvPool:
         """The backend block of the training card."""
         torch = self.torch
         v = backend_versions()
-        return {"name": "warp", "mujoco": v["mujoco"], "mujoco_warp": v["mujoco-warp"], "warp": v["warp-lang"],
-                "torch": v["torch"], "gpu": torch.cuda.get_device_name(self.dev), "worlds": self.N,
-                "nconmax_per_world": self.nconmax, "njmax_per_world": self.njmax,
-                "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU",
-                "terrain": f"rocky heightfield ({self.terrain_cell_m:.2f} m cell) on a mocap body, per-world mocap_pos"}
+        return {
+            "name": "warp",
+            "mujoco": v["mujoco"],
+            "mujoco_warp": v["mujoco-warp"],
+            "warp": v["warp-lang"],
+            "torch": v["torch"],
+            "gpu": torch.cuda.get_device_name(self.dev),
+            "worlds": self.N,
+            "nconmax_per_world": self.nconmax,
+            "njmax_per_world": self.njmax,
+            "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU",
+            "terrain": f"rocky heightfield ({self.terrain_cell_m:.2f} m cell) on a mocap body, per-world mocap_pos",
+        }
 
     def overflow(self) -> dict:
         """Contact/constraint use vs the buffers (MuJoCo Warp drops what does not fit)."""
         nacon = int(self.dw.nacon.numpy()[0])
         nefc = self.wp.to_torch(self.dw.nefc)
-        return {"contacts_total": nacon, "contacts_cap": int(self.dw.naconmax),
-                "max_constraints_per_world": int(nefc.max()), "njmax": self.njmax}
+        return {
+            "contacts_total": nacon,
+            "contacts_cap": int(self.dw.naconmax),
+            "max_constraints_per_world": int(nefc.max()),
+            "njmax": self.njmax,
+        }
 
     def check(self) -> dict:
         """Raise if the contact or constraint buffers overflowed (MuJoCo Warp would silently drop rows, i.e. wrong
@@ -420,8 +466,10 @@ class WarpEnvPool:
             slope = torch.deg2rad(float(dr["terrain_slope_max_deg"][1]) * strength(self.slope_on_prob))
             hdg = self._u(-math.pi, math.pi, k)
             g = abs(float(self.base_grav[2]))
-            tilted = torch.stack([g * torch.sin(slope) * torch.cos(hdg), g * torch.sin(slope) * torch.sin(hdg),
-                                  -g * torch.cos(slope)], -1).to(grav.dtype)
+            tilted = torch.stack(
+                [g * torch.sin(slope) * torch.cos(hdg), g * torch.sin(slope) * torch.sin(hdg), -g * torch.cos(slope)],
+                -1,
+            ).to(grav.dtype)
             grav = torch.where((slope > 0.0)[:, None], tilted, grav)
             lat_ms = float(dr["action_latency_ms"][1]) * strength()
             delay = torch.round(lat_ms / (self.control_dt * 1000.0)).long().clamp(0, self.max_delay)
@@ -470,15 +518,22 @@ class WarpEnvPool:
             half = 0.5 * self._u(-math.pi, math.pi, k)
             w1, z1 = torch.cos(half), torch.sin(half)
             w2, x2, y2, z2 = (qp[:, 3 + i].double() for i in range(4))
-            qp[:, 3:7] = torch.stack([w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2],
-                                     -1).to(qp.dtype)
+            qp[:, 3:7] = torch.stack(
+                [w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2], -1
+            ).to(qp.dtype)
         # R37 roughness: the rocky terrain (unite_terrain.placement, batched) risen `rough` through the floor at a
         # random shift, parked when 0; the creature lifted clear of it
         on = rough > 0.0
         s = torch.clamp(rough / self.terrain_top, max=1.0)
         shift = (2.0 * torch_rand(self, k, 2) - 1.0) * TR.SHIFT_MAX_M
-        tpos = torch.stack([torch.where(on, shift[:, 0], 0.0), torch.where(on, shift[:, 1], 0.0),
-                            torch.where(on, -(1.0 - s) * self.terrain_top, TR.OFF_Z_M)], -1)
+        tpos = torch.stack(
+            [
+                torch.where(on, shift[:, 0], 0.0),
+                torch.where(on, shift[:, 1], 0.0),
+                torch.where(on, -(1.0 - s) * self.terrain_top, TR.OFF_Z_M),
+            ],
+            -1,
+        )
         self.mocap[ids, self.terrain_mid] = tpos.to(self.mocap.dtype)
         if qp.shape[1] >= 3:
             qp[:, 2] = qp[:, 2] + rough.to(qp.dtype)
@@ -486,15 +541,16 @@ class WarpEnvPool:
             self.mocap[ids, self.anchor] = qp[:, 0:3].to(self.mocap.dtype)
             self.mocap_quat[ids, self.anchor] = qp[:, 3:7].to(self.mocap_quat.dtype)
         if self.app is not None:  # R53: the ball on its spot for the new episode (unite_app.AppScene.reset)
-            bq, bv, st = self.app.reset(torch, qp[:, 0:3].double(), qp[:, 3:7].double(), torch_rand(self, k, 4),
-                                        self.app.assist_prob)  # training: the task's assist spawns (eval: none)
-            qp[:, self.app.bq:self.app.bq + 7] = bq.to(qp.dtype)
+            bq, bv, st = self.app.reset(
+                torch, qp[:, 0:3].double(), qp[:, 3:7].double(), torch_rand(self, k, 4), self.app.assist_prob
+            )  # training: the task's assist spawns (eval: none)
+            qp[:, self.app.bq : self.app.bq + 7] = bq.to(qp.dtype)
             A.AppScene.write_state(self.app_st, ids, st)
         self.qpos[ids] = qp.to(self.qpos.dtype)
         self.guard_last[ids] = qp[:, self.act_qadr].double()
         self.qvel[ids] = self.key_qvel.to(self.qvel.dtype)
         if self.app is not None:
-            self.qvel[ids, self.app.bv:self.app.bv + 6] = bv.to(self.qvel.dtype)
+            self.qvel[ids, self.app.bv : self.app.bv + 6] = bv.to(self.qvel.dtype)
         self.qacc_ws[ids] = 0.0
         self.ctrl[ids] = self.key_ctrl.to(self.ctrl.dtype)
 
@@ -562,8 +618,9 @@ class WarpEnvPool:
         self.cmd_timer[ids] = torch.round(self._u(float(lo), float(hi), k) / self.control_dt).long()
 
     # ------------------------------------------------------------------------------------------------ observation
-    def build_obs(self, qpos, qvel, gravity, prev_act, cmd, gait_phase, gyro_bias=None, noise_std=None,
-                  joint_offset=None):
+    def build_obs(
+        self, qpos, qvel, gravity, prev_act, cmd, gait_phase, gyro_bias=None, noise_std=None, joint_offset=None
+    ):
         """The 131 floats per world (role_obs.RoleObs.build + true-gravity projected_gravity), float32. noise_std: per
         world dr_scale for the observation noise (None = clean)."""
         torch = self.torch
@@ -605,7 +662,7 @@ class WarpEnvPool:
         out = torch.zeros(B, self.n_obs, dtype=torch.float32, device=self.dev)
         for name, v in blocks.items():
             st, sz, _ = self.slots[name]
-            out[:, st:st + sz] = v.to(torch.float32)
+            out[:, st : st + sz] = v.to(torch.float32)
         return out
 
     def privileged(self, qpos=None, qvel=None):
@@ -619,18 +676,38 @@ class WarpEnvPool:
         v_body = (quat_to_mat(quat).transpose(-1, -2) @ qvel[:, 0:3].unsqueeze(-1)).squeeze(-1)
         strength = self.f_frange[:, 0, 1].double() / float(self.base_frange[0, 1])
         payload = self.f_mass[:, 1].double() - float(self.base_mass[1])
-        extra = torch.cat([g_body, v_body, (qpos[:, 2] - self.home_z)[:, None], self.f_fric[:, 0, 0:1].double(),
-                           self.delay.double()[:, None], (strength - 1.0)[:, None], 0.25 * payload[:, None]], -1)
+        extra = torch.cat(
+            [
+                g_body,
+                v_body,
+                (qpos[:, 2] - self.home_z)[:, None],
+                self.f_fric[:, 0, 0:1].double(),
+                self.delay.double()[:, None],
+                (strength - 1.0)[:, None],
+                0.25 * payload[:, None],
+            ],
+            -1,
+        )
         return extra.float()
 
     def _full_obs(self):
         # The noise std is each episode's dr_scale times the envelope's: exactly 0 (and the gyro bias 0) at dr_scale 0,
         # as in RealEarthEnv._obs.
-        obs = self.build_obs(self.qpos, self.qvel, self.f_grav, self.prev_act, self.cmd, self.gait_phase,
-                             gyro_bias=self.gyro_bias, noise_std=self.dr, joint_offset=self.joint_offset)
+        obs = self.build_obs(
+            self.qpos,
+            self.qvel,
+            self.f_grav,
+            self.prev_act,
+            self.cmd,
+            self.gait_phase,
+            gyro_bias=self.gyro_bias,
+            noise_std=self.dr,
+            joint_offset=self.joint_offset,
+        )
         if self.app is not None:  # R53: contract obs, then the app's extra inputs, then the critic's extras
-            extra = self.app.observe(self.torch, self.qpos.double(), self.qvel.double(), self.xpos.double(),
-                                     self.xquat.double(), self.app_st)
+            extra = self.app.observe(
+                self.torch, self.qpos.double(), self.qvel.double(), self.xpos.double(), self.xquat.double(), self.app_st
+            )
             return self.torch.cat([obs, extra.float(), self.privileged()], -1)
         return self.torch.cat([obs, self.privileged()], -1)
 
@@ -760,17 +837,30 @@ class WarpEnvPool:
         terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * (stop * stop).sum(-1)
         if self.posture_on:  # R49 posture task terms (unite_posture.task_terms, as RealEarthEnv)
             t_ri = self.t_ri
-            q_ref = torch.clamp(self.default[t_ri] + self.motion.delta(self.gait_phase, self.cmd, torch)[:, t_ri],
-                                self.soft_lo[t_ri], self.soft_hi[t_ri])
+            q_ref = torch.clamp(
+                self.default[t_ri] + self.motion.delta(self.gait_phase, self.cmd, torch)[:, t_ri],
+                self.soft_lo[t_ri],
+                self.soft_hi[t_ri],
+            )
             moved = P.command_move_mask(self.motion, self.t_roles, self.cmd.double(), self.t_move, torch)
-            terms.update(P.task_terms(qpos[:, self.t_adr], qvel[:, self.t_vadr], q_ref, frac, self.limits, moved,
-                                      torch))
+            terms.update(
+                P.task_terms(qpos[:, self.t_adr], qvel[:, self.t_vadr], q_ref, frac, self.limits, moved, torch)
+            )
         if self.task_reward_fn is not None:
             state = {
-                "qpos": qpos, "qvel": qvel, "cmd": self.cmd.double(), "gait_phase": self.gait_phase.double(),
-                "step_count": self.step_count, "home_z": self.home_z, "control_dt": self.control_dt,
-                "act": actd, "prev_act": prevd, "jm": self.jm, "default": self.default,
-                "torch": torch, "device": self.dev,
+                "qpos": qpos,
+                "qvel": qvel,
+                "cmd": self.cmd.double(),
+                "gait_phase": self.gait_phase.double(),
+                "step_count": self.step_count,
+                "home_z": self.home_z,
+                "control_dt": self.control_dt,
+                "act": actd,
+                "prev_act": prevd,
+                "jm": self.jm,
+                "default": self.default,
+                "torch": torch,
+                "device": self.dev,
             }
             for tk, tv in (self.task_reward_fn(state) or {}).items():
                 key = tk if tk.startswith("task_") else f"task_{tk}"
@@ -779,8 +869,9 @@ class WarpEnvPool:
                     tval = tval.expand(self.N)
                 terms[key] = torch.nan_to_num(tval, nan=0.0, posinf=0.0, neginf=0.0)
         if self.app is not None:  # R53: the app task's terms; losing the object ends the episode (not a fall)
-            app_terms, lost = self.app.update(torch, qpos, qvel, self.xpos.double(), self.xquat.double(), self.app_st,
-                                              self.control_dt)
+            app_terms, lost = self.app.update(
+                torch, qpos, qvel, self.xpos.double(), self.xquat.double(), self.app_st, self.control_dt
+            )
             terms.update(app_terms)
             terminated = terminated | (lost & finite)
             truncated = truncated & ~terminated
@@ -828,8 +919,17 @@ class WarpEnvPool:
         sums_t = stacked.sum(0)
         self.wall_physics += time.perf_counter() - t0
         self.env_steps += self.N
-        return (obs, rew.float(), terminated.float(), truncated.float(),
-                terminated.sum(), names, sums_t, done_rets_t, done_lens_t)
+        return (
+            obs,
+            rew.float(),
+            terminated.float(),
+            truncated.float(),
+            terminated.sum(),
+            names,
+            sums_t,
+            done_rets_t,
+            done_lens_t,
+        )
 
     def step(self, acts, dr_scale: float):
         """unite_train._step_envs for the whole batch: (next_obs, rewards, falls_flags, n_falls, term_sums,
@@ -886,8 +986,11 @@ def obs_parity(creature: str = "unitree_r1_a5", n: int = 64, seed: int = 0) -> d
             d.qpos[m.jnt_qposadr[j]] = rng.uniform(lo, hi) if hi > lo else rng.normal(0, 0.5)
         d.qvel[:] = rng.normal(0, 1.0, m.nv)
         rad, hdg = math.radians(rng.uniform(0, 8)), rng.uniform(-math.pi, math.pi)
-        m.opt.gravity[:] = [9.81 * math.sin(rad) * math.cos(hdg), 9.81 * math.sin(rad) * math.sin(hdg),
-                            -9.81 * math.cos(rad)]
+        m.opt.gravity[:] = [
+            9.81 * math.sin(rad) * math.cos(hdg),
+            9.81 * math.sin(rad) * math.sin(hdg),
+            -9.81 * math.cos(rad),
+        ]
         m.geom_friction[:, 0] = rng.uniform(0.3, 1.5)
         m.body_mass[1] = env.base_mass[1] + rng.uniform(-1, 3)
         m.actuator_forcerange[:] = env.base_forcerange * rng.uniform(0.8, 1.0)
@@ -899,10 +1002,20 @@ def obs_parity(creature: str = "unitree_r1_a5", n: int = 64, seed: int = 0) -> d
         mujoco.mj_forward(m, d)
         want.append(env._obs())
         want_p.append(env.privileged())
-        rows.append(dict(qpos=d.qpos.copy(), qvel=d.qvel.copy(), grav=m.opt.gravity.copy(),
-                         fric=m.geom_friction.copy(), mass=m.body_mass.copy(), frange=m.actuator_forcerange.copy(),
-                         delay=delay, prev=env.prev_act.copy(), cmd=np.asarray(env.cmd, dtype=np.float64),
-                         phase=env.gait_phase))
+        rows.append(
+            dict(
+                qpos=d.qpos.copy(),
+                qvel=d.qvel.copy(),
+                grav=m.opt.gravity.copy(),
+                fric=m.geom_friction.copy(),
+                mass=m.body_mass.copy(),
+                frange=m.actuator_forcerange.copy(),
+                delay=delay,
+                prev=env.prev_act.copy(),
+                cmd=np.asarray(env.cmd, dtype=np.float64),
+                phase=env.gait_phase,
+            )
+        )
     T_ = lambda k, dt=torch.float64: torch.as_tensor(np.stack([r[k] for r in rows]), dtype=dt, device=pool.dev)  # noqa
     qpos, qvel, grav = T_("qpos"), T_("qvel"), T_("grav")
     pool.f_fric[:] = T_("fric", pool.f_fric.dtype)
@@ -910,8 +1023,14 @@ def obs_parity(creature: str = "unitree_r1_a5", n: int = 64, seed: int = 0) -> d
     pool.f_frange[:] = T_("frange", pool.f_frange.dtype)
     pool.f_grav[:] = grav.to(pool.f_grav.dtype)
     pool.delay[:] = torch.as_tensor([r["delay"] for r in rows], device=pool.dev)
-    got = pool.build_obs(qpos, qvel, grav, T_("prev", torch.float32), T_("cmd"),
-                         torch.as_tensor([r["phase"] for r in rows], dtype=torch.float64, device=pool.dev))
+    got = pool.build_obs(
+        qpos,
+        qvel,
+        grav,
+        T_("prev", torch.float32),
+        T_("cmd"),
+        torch.as_tensor([r["phase"] for r in rows], dtype=torch.float64, device=pool.dev),
+    )
     got_p = pool.privileged(qpos, qvel)
     obs_diff = float(np.abs(got.cpu().numpy() - np.stack(want)).max())
     # the critic extras: float32 model fields on the GPU, so compare at float32 resolution
@@ -932,16 +1051,29 @@ def obs_parity(creature: str = "unitree_r1_a5", n: int = 64, seed: int = 0) -> d
         gq[i, 3:7] = z["pelvis_quat"][i]
         gv[i, 3:6] = z["pelvis_angvel"][i]
     f = lambda a, dt=torch.float64: torch.as_tensor(np.asarray(a), dtype=dt, device=pool.dev)  # noqa: E731
-    gold = pool.build_obs(f(gq), f(gv), f(np.tile([0.0, 0.0, -9.81], (G, 1))), f(z["prev_action"], torch.float32),
-                          f(z["command"]), f(z["gait_phase"]))
+    gold = pool.build_obs(
+        f(gq),
+        f(gv),
+        f(np.tile([0.0, 0.0, -9.81], (G, 1))),
+        f(z["prev_action"], torch.float32),
+        f(z["command"]),
+        f(z["gait_phase"]),
+    )
     golden_diff = float(np.abs(gold.cpu().numpy() - z["obs"]).max())
     _ = c
-    return {"creature": creature, "states": n, "obs_max_abs_diff": obs_diff, "priv_max_abs_diff": priv_diff,
-            "golden_states": G, "golden_max_abs_diff": golden_diff}
+    return {
+        "creature": creature,
+        "states": n,
+        "obs_max_abs_diff": obs_diff,
+        "priv_max_abs_diff": priv_diff,
+        "golden_states": G,
+        "golden_max_abs_diff": golden_diff,
+    }
 
 
-def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25, seed: int = 1,
-                   skill: str = "stand") -> dict:
+def physics_parity(
+    creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25, seed: int = 1, skill: str = "stand"
+) -> dict:
     """The same reset states, the same per-world R37 draws and the same actions on CPU MuJoCo (RealEarthEnv.step) and
     on the GPU pool: per control step, the largest |qpos| difference and the reward difference. World 0 is nominal
     Earth; the others get a tilted gravity (slope up to 8 deg), friction, body mass scale, payload and motor strength
@@ -963,8 +1095,11 @@ def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25,
         if i > 0:
             rad, hdg = math.radians(rng.uniform(2.0, dr["terrain_slope_max_deg"][1])), rng.uniform(-math.pi, math.pi)
             if not posture:
-                e.m.opt.gravity[:] = [9.81 * math.sin(rad) * math.cos(hdg), 9.81 * math.sin(rad) * math.sin(hdg),
-                                      -9.81 * math.cos(rad)]
+                e.m.opt.gravity[:] = [
+                    9.81 * math.sin(rad) * math.cos(hdg),
+                    9.81 * math.sin(rad) * math.sin(hdg),
+                    -9.81 * math.cos(rad),
+                ]
             e.m.geom_friction[:, 0] = rng.uniform(*dr["floor_friction"])
             e.m.body_mass[:] = e.base_mass * rng.uniform(*dr["body_mass_scale"])
             if "base_payload_mass_frac" in dr:
@@ -980,7 +1115,7 @@ def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25,
         pool.f_frange[i] = f(e.m.actuator_forcerange, pool.f_frange)
         e.d.qpos[:] = pool.qpos[i].double().cpu().numpy()
         e.d.qvel[:] = 0.0
-        e.push_timer = 10 ** 9
+        e.push_timer = 10**9
         if pool.anchor >= 0:
             e.d.mocap_pos[pool.anchor] = pool.mocap[i, pool.anchor].double().cpu().numpy()
             e.d.mocap_quat[pool.anchor] = pool.mocap_quat[i, pool.anchor].double().cpu().numpy()
@@ -988,12 +1123,12 @@ def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25,
             sd = P.skill_def(skill)["command"]
             e.cmd = np.array([sd["vx"][1], sd["vy"][1], sd["wz"][1]], dtype=np.float64)
             pool.cmd[i] = torch.as_tensor(e.cmd, dtype=pool.cmd.dtype, device=pool.dev)
-            e.gait_phase, e.cmd_timer, e.pending_cmd = 0.0, 10 ** 9, None
+            e.gait_phase, e.cmd_timer, e.pending_cmd = 0.0, 10**9, None
         e.d.qacc_warmstart[:] = 0.0
-    pool.push_timer[:] = 10 ** 9
+    pool.push_timer[:] = 10**9
     if posture:
         pool.gait_phase[:] = 0.0
-        pool.cmd_timer[:] = 10 ** 9
+        pool.cmd_timer[:] = 10**9
         pool.has_pending[:] = False
     worst_q, worst_r = [], []
     for _ in range(steps):
@@ -1005,13 +1140,27 @@ def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25,
         worst_q.append(float(np.abs(q_cpu - q_gpu).max()))
         worst_r.append(float(np.abs(r_cpu - r_gpu).max()))
     _ = torch
-    return {"creature": creature, "skill": skill, "worlds": n, "control_steps": steps,
-            "qpos_max_abs_diff_step1": worst_q[0], "qpos_max_abs_diff_last": worst_q[-1],
-            "reward_max_abs_diff_step1": worst_r[0], "reward_max_abs_diff_last": worst_r[-1]}
+    return {
+        "creature": creature,
+        "skill": skill,
+        "worlds": n,
+        "control_steps": steps,
+        "qpos_max_abs_diff_step1": worst_q[0],
+        "qpos_max_abs_diff_last": worst_q[-1],
+        "reward_max_abs_diff_step1": worst_r[0],
+        "reward_max_abs_diff_last": worst_r[-1],
+    }
 
 
-def benchmark(creature: str = "unitree_r1_a5", skill: str = "stand", worlds: int = 4096, steps: int = 200,
-              dr_scale: float = 1.0, nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD) -> dict:
+def benchmark(
+    creature: str = "unitree_r1_a5",
+    skill: str = "stand",
+    worlds: int = 4096,
+    steps: int = 200,
+    dr_scale: float = 1.0,
+    nconmax: int = NCONMAX_PER_WORLD,
+    njmax: int = NJMAX_PER_WORLD,
+) -> dict:
     """Env steps/s of the pool alone (random small actions, resets included), plus the buffer use."""
     pool = WarpEnvPool(creature, skill, 0, worlds, nconmax=nconmax, njmax=njmax)
     pool.reset(dr_scale)
@@ -1025,8 +1174,14 @@ def benchmark(creature: str = "unitree_r1_a5", skill: str = "stand", worlds: int
         pool.step(a, dr_scale)
     pool.torch.cuda.synchronize()
     dt = time.perf_counter() - t0
-    return {"creature": creature, "worlds": worlds, "env_steps_per_s": round(worlds * steps / dt, 1),
-            "physics_steps_per_s": round(worlds * steps * pool.decimation / dt, 1), **pool.overflow(), **pool.info()}
+    return {
+        "creature": creature,
+        "worlds": worlds,
+        "env_steps_per_s": round(worlds * steps / dt, 1),
+        "physics_steps_per_s": round(worlds * steps * pool.decimation / dt, 1),
+        **pool.overflow(),
+        **pool.info(),
+    }
 
 
 if __name__ == "__main__":
