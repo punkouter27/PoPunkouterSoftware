@@ -30,6 +30,7 @@ Exit codes: 0 = valid (card: and portable, or posture-portable), 1 = errors, 3 =
 
 import argparse
 import csv
+import fnmatch
 import json
 import os
 import sys
@@ -205,6 +206,23 @@ def _validate_robot(card, card_dir, env, contract, E):
     return R
 
 
+def _log_excluded_by_app(card_dir: Path, filename: str) -> bool:
+    """Return True when an ancestor unite.app.json excludes filename via brain_deploy_exclude."""
+    cur = Path(card_dir).resolve()
+    for directory in (cur, *cur.parents):
+        cfg = directory / "unite.app.json"
+        if cfg.is_file():
+            try:
+                data = json.loads(cfg.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return False
+            if not isinstance(data, dict):
+                return False
+            patterns = data.get("brain_deploy_exclude") or []
+            return any(fnmatch.fnmatch(filename, str(pat)) for pat in patterns if pat)
+    return False
+
+
 def _validate_card(card, card_dir, env, contract, E, N):
 
     for k in (
@@ -351,7 +369,8 @@ def _validate_card(card, card_dir, env, contract, E, N):
     lg = env["logs"]
     log_file = Path(card_dir) / card["logs"].get("file", lg["file"])
     if not log_file.exists():
-        E.append(f"training log {log_file.name} not found beside the card")
+        if not _log_excluded_by_app(Path(card_dir), log_file.name):
+            E.append(f"training log {log_file.name} not found beside the card")
     else:
         with open(log_file, newline="", encoding="utf-8") as f:
             header = next(csv.reader(f), [])

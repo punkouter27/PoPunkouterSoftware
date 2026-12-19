@@ -168,6 +168,48 @@ class BrainsDeployExcludeTest(unittest.TestCase):
             B.INDEX, B.LOCAL_CACHE = old_index, old_cache
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_check_card_file_respects_brain_deploy_exclude_for_train_log(self):
+        import json
+        import shutil
+        import tempfile
+
+        import check_training as T
+        import verify_policy as VP
+
+        tmp = Path(tempfile.mkdtemp(prefix="po-card-excl-"))
+        try:
+            env = T.load_envelope()
+            contract = VP.load_contract("unitree_r1_a5")
+            card = T.example_card(env, contract)
+
+            # 1. Without unite.app.json excluding train_log.csv, missing log is an error
+            plain_dir = tmp / "plain" / "unite" / "brains" / "demo"
+            plain_dir.mkdir(parents=True)
+            card_plain = plain_dir / "policy.training.json"
+            card_plain.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
+            _, errs, _, _ = T.check_card_file(card_plain, env=env, contract=contract)
+            self.assertIn("training log train_log.csv not found beside the card", errs)
+
+            # 2. With ancestor unite.app.json excluding train_log.csv, missing log is allowed
+            app_root = tmp / "app"
+            app_brain = app_root / "unite" / "brains" / "demo"
+            app_brain.mkdir(parents=True)
+            (app_root / "unite.app.json").write_text(
+                json.dumps({"brain_deploy_exclude": ["train_log.csv"]}), encoding="utf-8"
+            )
+            card_app = app_brain / "policy.training.json"
+            card_app.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
+            _, errs2, notp2, _ = T.check_card_file(card_app, env=env, contract=contract)
+            self.assertEqual(errs2, [])
+            self.assertEqual(notp2, [])
+
+            # 3. If train_log.csv IS present alongside the card, columns are still validated
+            (app_brain / "train_log.csv").write_text("bad_col\n", encoding="utf-8")
+            _, errs3, _, _ = T.check_card_file(card_app, env=env, contract=contract)
+            self.assertTrue(any("is missing columns" in e for e in errs3), errs3)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()
