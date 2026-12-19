@@ -7,6 +7,17 @@ removed since; the v3.4 entry lists what was.
 
 ---
 
+## v4.0 — 2026-12-19 *(Owner-approved virtual creature expansion; compatible major)*
+
+- **PoRace scope:** Added `matt` (humanoid), `go2` (quadruped), and `stroller` (free/wheeled) v4 contracts.
+  `unitree_r1_a5` remains the sole hardware-backed creature, and `grandma` remains an existing virtual humanoid.
+- **Interface policy:** Legacy PoRace 103/29, 48/12, 42/12, and 20/3 policies are evidence only, not warm-start
+  compatible with redesigned v4 role interfaces.
+- **PoRace migration:** The app adopts five v4 contracts; copied v3 R1 packages are retained as retired artifacts and
+  must be replaced by v4 packages from the Dark Factory before UNITE release use.
+
+---
+
 ## v4.0 — 2026-12-11 *(MAJOR — stored v3 brains are refused until re-certified; no retraining)*
 
 One purpose, stated by the owner: a brain trained on the site runs unchanged in the Unreal apps, in the site

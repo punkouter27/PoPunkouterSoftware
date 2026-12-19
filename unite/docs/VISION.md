@@ -7,7 +7,8 @@ The one-page statement of what this folder is for. Everything else here is mecha
 Train the Unitree R1's brains in MuJoCo; let any brain that was trained against the shared interface run in
 every UNITE app; and let those brains reach the physical robot.
 
-Since v3.4 the R1 is UNITE's only creature. The role interface below is still what makes a second body possible
+`unitree_r1_a5` remains the only hardware-backed creature. Approved virtual creatures use their own archetype role
+interfaces and are validated under the virtual/game evaluation tier.
 later without changing any brain's inputs.
 
 When the owner says **"use the UNITE framework"**, this is what they mean: train a model and its brain once, so
@@ -33,7 +34,8 @@ free; swapping brains is a migration.
 
 - The creature loads standalone **and** when included from a different directory, with identical
   joint tables (`tools/check_creatures.py`).
-- One interface: 131 observations, 28 actions, one ONNX input/output spec. Its hash is in
+- One schema with per-archetype role interfaces: generated observation/action dimensions and one ONNX input/output
+  spec per creature. Its hash is in
   [`../creatures/INDEX.md`](../creatures/INDEX.md).
 - Portable standing and walking brains, and posture brains for the stand and the floor, are in the brain store
   ([`../brains.json`](../brains.json)).

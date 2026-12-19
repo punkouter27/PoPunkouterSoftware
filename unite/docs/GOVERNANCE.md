@@ -101,8 +101,9 @@ An app runs only what was deployed into it (R26, R27, R52):
 3. Read the diff of `contract.json`. If a hash moved, that is a new major or, for `measured.json`, a retrain of every
    brain (R17, R51). Say so in [`../CHANGELOG.md`](../CHANGELOG.md) before anything is trained.
 
-Adding a second creature is an owner decision (R28). The role socket is built for it: a new body maps its joints
-onto the canonical roles and never invents one (R5).
+Adding a creature is an owner decision (R28). The role socket is built for it: a new body maps its joints onto an
+approved archetype and never invents a layout (R5). The 2026-12-19 owner decision approves PoRace `matt`, `go2`, and
+`stroller`; `unitree_r1_a5` remains the only hardware-backed creature.
 
 ---
 

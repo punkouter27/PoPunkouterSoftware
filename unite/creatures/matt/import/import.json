@@ -1,0 +1,15 @@
+{
+  "_comment": "Approved PoRace v4 migration source. The UNITE contract owns future training; legacy PoRace I/O is reference-only.",
+  "tool": "porace_v4_migration",
+  "tool_version": "1.0.0",
+  "input": {
+    "name": "matt_porace.xml",
+    "sha256": "a1f4c4dad050b5cd219b2652d9ee0c57cd11f4c329aabffe4309cba82109f9c",
+    "bytes": 17747,
+    "label": "PoRaceUnreal/data/assets/matt/matt_porace.xml"
+  },
+  "convention": "porace",
+  "kind": "humanoid",
+  "root_body": "pelvis",
+  "notes": "PoRace Matt body adopted for v4 training. Legacy 103/29 policy layout is not portable and must not be resumed into the redesigned role interface."
+}

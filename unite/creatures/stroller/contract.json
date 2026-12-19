@@ -1,0 +1,535 @@
+{
+  "contract_version": 4,
+  "name": "stroller",
+  "creature": "stroller",
+  "kind": "free",
+  "notes": "PoRace Stroller body adopted as a v4 wheeled/free-role creature. The legacy 20/3 policy interface is reference-only and is not warm-start compatible.",
+  "generated": {
+    "tool": "pocontract",
+    "tool_version": "4.0.0",
+    "source": "PoPunkouterSoftware/unite/creatures/stroller/import/source.xml",
+    "written_at": "2026-12-19T17:05:08Z",
+    "source_sha256": "baff301531524f2f23f462519e5618f461d31d71869bb352ed4f280726d2e5b7"
+  },
+  "physics": {
+    "mujoco": "4.1.0",
+    "timestep": 0.004,
+    "decimation": 5,
+    "control_dt": 0.02,
+    "option": {
+      "timestep": 0.004,
+      "integrator": 3,
+      "cone": 0,
+      "solver": 2,
+      "jacobian": 2,
+      "iterations": 10,
+      "ls_iterations": 20,
+      "impratio": 1.0,
+      "tolerance": 1e-08,
+      "gravity": [
+        0.0,
+        0.0,
+        -9.81
+      ],
+      "o_solref": [
+        0.02,
+        1.0
+      ],
+      "o_solimp": [
+        0.9,
+        0.95,
+        0.001,
+        0.5,
+        2.0
+      ],
+      "o_friction": [
+        1.0,
+        1.0,
+        0.005,
+        0.0001,
+        0.0001
+      ]
+    }
+  },
+  "morphology": {
+    "root_body": "chassis",
+    "qpos_names": [
+      "root[0]",
+      "root[1]",
+      "root[2]",
+      "root[3]",
+      "root[4]",
+      "root[5]",
+      "root[6]",
+      "steer",
+      "wheel_front",
+      "wheel_rear_l",
+      "wheel_rear_r"
+    ],
+    "joints": [
+      {
+        "name": "steer",
+        "role": "joint_0",
+        "parent": "steer",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.785,
+          0.785
+        ],
+        "default": 0.0,
+        "kp": 8.0,
+        "kd": 0.3,
+        "effort": 0.0,
+        "action_scale": 0.157,
+        "actuator": "steer",
+        "gear": 1.0
+      },
+      {
+        "name": "wheel_front",
+        "role": "joint_1",
+        "parent": "wheel_front",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.0,
+          0.0
+        ],
+        "default": 0.0,
+        "kp": null,
+        "kd": null,
+        "effort": null,
+        "action_scale": 0.0,
+        "actuator": null,
+        "gear": null,
+        "action_mode": "passive",
+        "control_limits": null
+      },
+      {
+        "name": "wheel_rear_l",
+        "role": "joint_2",
+        "parent": "wheel_rear_l",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.0,
+          0.0
+        ],
+        "default": 0.0,
+        "kp": null,
+        "kd": null,
+        "effort": 0.0,
+        "action_scale": 0.4,
+        "actuator": "wheel_rear_l",
+        "gear": 1.0,
+        "action_mode": "direct",
+        "control_limits": [
+          -2.0,
+          2.0
+        ]
+      },
+      {
+        "name": "wheel_rear_r",
+        "role": "joint_3",
+        "parent": "wheel_rear_r",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.0,
+          0.0
+        ],
+        "default": 0.0,
+        "kp": null,
+        "kd": null,
+        "effort": 0.0,
+        "action_scale": 0.4,
+        "actuator": "wheel_rear_r",
+        "gear": 1.0,
+        "action_mode": "direct",
+        "control_limits": [
+          -2.0,
+          2.0
+        ]
+      }
+    ],
+    "bodies": {
+      "chassis": {
+        "mass": 12.0,
+        "inertia": [
+          1.0,
+          1.64,
+          1.36
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.002
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "world"
+      },
+      "steer": {
+        "mass": 0.2,
+        "inertia": [
+          0.001,
+          0.001,
+          0.001
+        ],
+        "pos": [
+          0.437,
+          -0.0175,
+          0.128
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "chassis"
+      },
+      "wheel_front": {
+        "mass": 0.4,
+        "inertia": [
+          0.0017059,
+          0.0017059,
+          0.0032768000000000003
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "steer"
+      },
+      "wheel_rear_l": {
+        "mass": 0.7,
+        "inertia": [
+          0.0051492000000000005,
+          0.0051492000000000005,
+          0.0098784
+        ],
+        "pos": [
+          -0.232,
+          0.2935,
+          0.168
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "chassis"
+      },
+      "wheel_rear_r": {
+        "mass": 0.7,
+        "inertia": [
+          0.0051492000000000005,
+          0.0051492000000000005,
+          0.0098784
+        ],
+        "pos": [
+          -0.232,
+          -0.2935,
+          0.168
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "chassis"
+      }
+    },
+    "actuators": {
+      "steer": {
+        "joint": "steer",
+        "gainprm": [
+          8.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -8.0,
+          -0.3,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.785,
+          0.785
+        ],
+        "forcerange": [
+          0.0,
+          0.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "wheel_rear_l": {
+        "joint": "wheel_rear_l",
+        "gainprm": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -2.0,
+          2.0
+        ],
+        "forcerange": [
+          0.0,
+          0.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "wheel_rear_r": {
+        "joint": "wheel_rear_r",
+        "gainprm": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -2.0,
+          2.0
+        ],
+        "forcerange": [
+          0.0,
+          0.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "sites": {
+      "imu": {}
+    },
+    "frame": {
+      "sim": "metres, right-handed, Z-up, creature faces +X at qpos=0"
+    }
+  },
+  "roles": {
+    "archetype": "free",
+    "canonical_order": [
+      "joint_0",
+      "joint_1",
+      "joint_2",
+      "joint_3"
+    ],
+    "mask": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "morphology_desc": [
+      0.28,
+      0.002,
+      0.0,
+      0.2935,
+      0.48917,
+      1.0,
+      0.5,
+      0.0
+    ],
+    "held_outside_brain": []
+  },
+  "observation": {
+    "n_obs": 35,
+    "order": "roles",
+    "slots": [
+      {
+        "name": "joint_pos_rel",
+        "start": 0,
+        "size": 4,
+        "scale": 1.0,
+        "frame": "pelvis",
+        "rule": "q - default, role order, 0 for masked roles"
+      },
+      {
+        "name": "joint_vel",
+        "start": 4,
+        "size": 4,
+        "scale": 0.1,
+        "frame": "pelvis",
+        "rule": "qd, role order, 0 for masked roles"
+      },
+      {
+        "name": "prev_action",
+        "start": 8,
+        "size": 4,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "raw policy output, role order, 0 after reset"
+      },
+      {
+        "name": "base_ang_vel",
+        "start": 12,
+        "size": 3,
+        "scale": 0.25,
+        "frame": "pelvis",
+        "rule": "free-joint angular velocity, used directly (already body frame)"
+      },
+      {
+        "name": "projected_gravity",
+        "start": 15,
+        "size": 3,
+        "scale": 1.0,
+        "frame": "pelvis",
+        "rule": "(0,0,-1) rotated into the pelvis frame"
+      },
+      {
+        "name": "velocity_commands",
+        "start": 18,
+        "size": 3,
+        "scale": 1.0,
+        "frame": "heading",
+        "rule": "vx, vy m/s and wz rad/s; ranges live in the policy sidecar"
+      },
+      {
+        "name": "gait_phase",
+        "start": 21,
+        "size": 2,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "[sin 2*pi*p, cos 2*pi*p]; both 0 while |command| < 0.1"
+      },
+      {
+        "name": "role_mask",
+        "start": 23,
+        "size": 4,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "1 where this creature has the role, 0 where padded"
+      },
+      {
+        "name": "morphology_desc",
+        "start": 27,
+        "size": 8,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "8 continuous normalized physical descriptors (replaces fixed one-hot)"
+      }
+    ],
+    "normalizer": {
+      "kind": "none",
+      "path": null
+    }
+  },
+  "action": {
+    "n_action": 4,
+    "rule": "Position roles use joint-position ctrl; direct roles use actuator ctrl. Both are ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked/passive roles are held at default or left unactuated.",
+    "clip": [
+      -5.0,
+      5.0
+    ],
+    "soft_limit_factor": 0.9
+  },
+  "locomotion": {
+    "default_skill": "stand",
+    "body_mass_kg": 14.0,
+    "body_scale_m": 0.05
+  },
+  "hashes": {
+    "morphology_sha256": "abfd502eb6db3d9d7c61879a51cfaabb4479120cc0010531816e76f520918c64",
+    "interface_sha256": "5e9a3d41b88438c589acf37aa358224e45f09ac1d472b1e8d46b03f68b33b76b",
+    "physics_sha256": "c0d4e85a94b3322806b0f0ff08d58a69286f591b151ba6bc751a59c6e7dff7d4",
+    "interface_sha256_16": "5e9a3d41b88438c5"
+  }
+}

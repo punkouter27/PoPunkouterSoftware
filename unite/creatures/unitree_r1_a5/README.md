@@ -1,6 +1,6 @@
 # unitree_r1_a5 — the creature
 
-UNITE's one creature (since v3.4), and a **physical robot**: a brain trained on it is meant to reach the Unitree R1
+UNITE's only **physical-robot creature**, a brain trained on it is meant to reach the Unitree R1
 A5 in the room.
 
 ## What it carries

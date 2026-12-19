@@ -197,11 +197,26 @@
                 "description": "Nm"
               },
               "action_scale": {
+                "type": "number",
+                "description": "joint-position or actuator-control units per unit action"
+              },
+              "action_mode": {
+                "enum": [
+                  "position",
+                  "direct",
+                  "passive"
+                ]
+              },
+              "control_limits": {
                 "type": [
-                  "number",
+                  "array",
                   "null"
                 ],
-                "description": "rad per unit action"
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
               },
               "gear": {
                 "type": [

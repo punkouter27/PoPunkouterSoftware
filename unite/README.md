@@ -1,6 +1,6 @@
-# UNITE — one contract for the Unitree R1's brains, in every app and on the real robot
+# UNITE — pinned creature contracts and brains, in every approved app
 
-**Current contract: UNITE v4.0** (`contract_version: 4`, MuJoCo 4.1.0, envelope v4). Releases are in
+**Current contract: UNITE v4.0** (`contract_version: 4`, MuJoCo 4.1.0, training envelope v6). Releases are in
 [`CHANGELOG.md`](CHANGELOG.md); the rules are in [`RULES.md`](RULES.md).
 
 UNITE is how a trained policy (a **brain**) is described, trained, checked and shared, so that one brain runs
@@ -8,8 +8,8 @@ unchanged in MuJoCo, in the Unreal apps, in the browser player and on the physic
 
 **Scope (owner rule):** UNITE comes from this repo and all UNITE training is done here, started from the site
 ([`../docs/training-rule.md`](../docs/training-rule.md)). Only the Unreal apps and PoRobotTrain use UNITE; Unity apps and the
-other Po apps do not. Since v3.4 UNITE has **one creature, the Unitree R1** (`unitree_r1_a5`): model import, creatures
-made from code and the non-humanoid body types were removed.
+other Po apps do not. `unitree_r1_a5` remains the only hardware-backed creature. Approved virtual/game creatures may
+also use UNITE contracts; as of 2026-12-19 the PoRace roster adds `grandma`, `matt`, `go2`, and `stroller`.
 
 ---
 
@@ -20,9 +20,9 @@ made from code and the non-humanoid body types were removed.
 | # | Requirement | Rules | How it is checked |
 |---|---|---|---|
 | 1 | **The model comes from UNITE.** The creature is `creatures/unitree_r1_a5/`, pinned by hash in the app's `contracts.lock.json`; the app runs its own deployed copy. | R1–R5, R26–R28 | `tools/adopt_creature.py --check` |
-| 2 | **The brain uses the shared interface.** 131 role-ordered observations in, 28 actions out, a plain MLP with no normalisation in the graph. | R6–R9 | the export guard: `tools/verify_policy.py --check` |
+| 2 | **The brain uses its creature's shared archetype interface.** It is role-ordered, has generated I/O dimensions, and is a plain MLP with no normalisation in the graph. | R6–R9 | the export guard: `tools/verify_policy.py --check` |
 | 3 | **The brain carries its proof.** A sidecar with the interface, morphology and physics hashes, and a training card. | R10–R14, R39 | `tools/verify_policy.py --write --require-card` |
-| 4 | **The brain is trained for every app's world.** Across the real-Earth envelope, passing all 10 eval corners: tier `release`, sidecar `scope: "portable"`, `ready: true`. | R35–R42 | `tools/check_training.py card` |
+| 4 | **The brain is trained for every app's world.** It passes the applicable physical-robot or virtual/game envelope: tier `release`, sidecar `scope: "portable"`, `ready: true`. | R35–R42 | `tools/check_training.py card` |
 | 5 | **The brain is shared.** Published to the brain store, where apps fetch it by hash. | R44 | `tools/brains.py publish`, `tools/brains.py check --remote` |
 | 6 | **Every other app loads it unchanged.** | R13, R41 | `tools/verify_policy.py --verify-sidecar --require-portable` |
 
@@ -82,7 +82,7 @@ head     head_pitch head_yaw
 The contract maps each role to the creature's joint and, in its `hardware` block, each joint to its motor slot. A role the creature lacks
 is zero-filled, flagged in `role_mask` and PD-held at nominal: the R1 maps 26 of 28 (no `toe_l`, `toe_r`).
 
-The observation is 131 floats: `joint_pos_rel` 28, `joint_vel` 28, `prev_action` 28, `base_ang_vel` 3,
+The humanoid observation is 131 floats: `joint_pos_rel` 28, `joint_vel` 28, `prev_action` 28, `base_ang_vel` 3,
 `projected_gravity` 3, `velocity_commands` 3, `gait_phase` 2, `role_mask` 28, `morphology_desc` 8. The action is 28
 wide: `clip(default + a * action_scale, soft_limit_lo, soft_limit_hi)`.
 

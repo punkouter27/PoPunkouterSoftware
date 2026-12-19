@@ -39,17 +39,19 @@ Read it for structure and versions. **Write this repo's own code.** Repos share 
 and no submodules. Vendor third-party plugins the way PoRaceUnreal does.
 
 ### FIXED FACTS — do not redesign
-- **Creature:** `unitree_r1_a5`, UNITE's one creature.
-  - The app runs its own deployed copy in `unite/models/unitree_r1_a5/` (R26), never files read from
+- **Creature:** Use the owner-approved creature IDs in the confirmed app needs file.
+  - `unitree_r1_a5` is the only hardware-backed creature; virtual models require their own approved contract.
+  - The app runs its own deployed copy from `unite/models/<id>/` (R26), never files read from
     PoPunkouterSoftware.
   - Mount it with exactly `<compiler angle="radian" autolimits="true"/>` + `<include …/creature.xml>` + a
     host `floor` geom.
-  - If the app's character is another body, stop and report it (R28). Never hand-write a creature.
-- **Interface (R6–R9):** role-ordered, **131 obs → 28 actions**; the interface hash is in
+-  - If the required body has no owner-approved contract, stop and report it (R28). Never hand-write a creature.
+- **Interface (R6–R9):** role-ordered and generated from the creature contract; the interface hash is in
   `creatures/INDEX.md`.
   - The numbers come only from the generated contract loader. The app's observation builder reproduces
     `golden_role_obs.npz` to 1e-5.
-  - Actions use `clip(default + a*action_scale, soft_lo, hi)`. Masked roles are PD-held.
+  - Actions use `clip(default + a*action_scale, soft_lo, hi)`; generated metadata distinguishes position,
+    direct-control, and passive roles.
 - **Earth and timing:** gravity `[0,0,-9.81]`, SI units, MuJoCo 4.1.0 (UNITE v4), `0.005 s × 4 = 0.02 s`
   (50 Hz), all from `contract.physics`.
 - **Brains (R52):** each is one package in `unite/brains/<brain>/` (`policy.onnx`, `policy.json`,
