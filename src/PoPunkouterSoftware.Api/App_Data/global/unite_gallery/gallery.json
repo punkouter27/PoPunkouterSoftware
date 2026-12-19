@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-18T07:02:06-05:00",
+ "generated": "2026-12-18T17:55:37-05:00",
  "creatures": [
   {
    "id": "audience_spider8",
@@ -1064,6 +1064,29 @@
      "contractMajor": 4
     }
    ],
+   "contractMajor": 4
+  },
+  {
+   "id": "zombie",
+   "kind": "free",
+   "morphology16": "d3d21a421bf69325",
+   "interface16": "ac72d73572d0d900",
+   "mujocoVersion": "4.1.0",
+   "gif": "zombie.webp",
+   "meshGif": null,
+   "runtime": "runtime/zombie.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
    "contractMajor": 4
   }
  ],

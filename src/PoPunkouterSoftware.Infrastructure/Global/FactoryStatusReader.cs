@@ -449,6 +449,13 @@ public static class FactoryStatusReader
         }
         foreach (var r in status.Requests)
         {
+            if (r.IsOpen && !r.KeepOpen && r.Character is { Length: > 0 } cid
+                && File.Exists(Path.Combine(UnitePaths.CreatureDir(repoRoot, cid), "contract.json")))
+            {
+                if (!r.Characters.Contains(cid))
+                    r.Characters.Add(cid);
+                r.Status = "done";
+            }
             if (r.IsOpen && r.Id is { } id && controls.Answers.TryGetValue(id, out var answer))
             {
                 r.Answer = answer;

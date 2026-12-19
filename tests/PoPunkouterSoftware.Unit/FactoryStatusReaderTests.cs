@@ -166,11 +166,17 @@ public sealed class FactoryStatusReaderTests
                     { "id": "behaviour:audience_spider8_stand", "kind": "behaviour", "creature": "audience_spider8", "skill": "stand", "behaviour": "audience_spider8_stand", "title": "Spider stand", "status": "gave_up", "attempts": 3 },
                     { "id": "character:grandma-stand", "kind": "character", "creature": "grandma", "skill": "stand", "behaviour": "grandma_stand", "title": "Grandma: stand", "status": "queued" },
                     { "id": "behaviour:grandma_stand", "kind": "behaviour", "creature": "grandma", "skill": "stand", "behaviour": "grandma_stand", "title": "grandma stand", "status": "queued" }
+                  ],
+                  "requests": [
+                    { "id": "mesh-olympic-zombie", "character": "zombie", "kind": "asset", "title": "Human skinned mesh: Zombie", "status": "open" }
                   ]
                 }
                 """);
             FactoryStatusReader.ResetBehaviourAttempts(tempRoot, "audience_spider8", "stand");
             FactoryPriorities.Save(tempRoot, ["character:grandma-stand", "behaviour:grandma_stand"], new DateTimeOffset(2026, 12, 18, 17, 0, 0, TimeSpan.Zero));
+            var zombieContract = Path.Combine(tempRoot, "unite", "creatures", "zombie", "contract.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(zombieContract)!);
+            File.WriteAllText(zombieContract, "{}");
             var colabStatusPath = Path.Combine(tempRoot, "unite", "cloud_runs", "colab_live_1", "colab_status.json");
             Directory.CreateDirectory(Path.GetDirectoryName(colabStatusPath)!);
             File.WriteAllText(colabStatusPath, """
@@ -179,6 +185,7 @@ public sealed class FactoryStatusReaderTests
             var live = FactoryStatusReader.ReadFile(tempRoot);
             var colabRow = live.Training.Should().ContainSingle().Subject;
             (colabRow.Iter, colabRow.Iters, colabRow.LastLine).Should().Be((420L, 2000L, "iter  420/2000 [full_earth] ret=5.20"));
+            live.Requests.Single(r => r.Id == "mesh-olympic-zombie").Status.Should().Be("done", "an existing creature folder satisfies its model request immediately");
             live.Queue.Select(q => (q.Id, q.Status)).Should().Equal(
                 ("character:grandma-stand", "queued"),
                 ("behaviour:audience_spider8_stand", "queued"));

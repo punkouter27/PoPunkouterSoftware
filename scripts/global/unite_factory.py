@@ -802,15 +802,19 @@ def adopt_characters(state: State, charter: dict, added: dict, creatures: Path |
         state.event("info", f"character '{cid}' was added on Home; {then}", None, None, True)
 
 
-def requests(state: State, charter: dict) -> list:
+def requests(state: State, charter: dict, creatures: Path | None = None) -> list:
     """The owner's requests: one for a mesh is met by a model made for it on UNITE Home, a question by an answer."""
     out = []
     chars = state.data.setdefault("characters", {})
     answers = owner_controls()["answers"]
     answers_seen = state.data.setdefault("answers_seen", {})
+    creatures_dir = creatures or CREATURES
     for r in charter.get("requests", []):
         status = r.get("status", "open")
         imported = [c for c, v in chars.items() if v.get("request") == r["id"] and v.get("status") == "imported"]
+        cid = r.get("character")
+        if cid and cid not in imported and (creatures_dir / cid / "contract.json").is_file():
+            imported.append(cid)
         if imported and not r.get("keep_open"):  # keep_open: the shared library takes any number of characters
             status = "done"
         answer = (answers.get(r["id"]) or {}).get("text") if isinstance(answers.get(r["id"]), dict) else None

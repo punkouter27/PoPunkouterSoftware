@@ -89,14 +89,17 @@
                 }
                 else
                 {
-                    @* With a preview on screen the main button is Save (under the preview); this one starts again. *@
-                    <RadzenButton ButtonType="ButtonType.Submit" Text="Start over from the description" Icon="refresh"
+                    <RadzenButton Text="Save to UNITE" Icon="save" Click="SaveCustomModelAsync"
+                                  Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
+                    <RadzenButton ButtonType="ButtonType.Submit" Text="Start over" Icon="refresh"
                                   ButtonStyle="ButtonStyle.Light" class="unite-btn-subtle"
                                   Disabled="@(_busy || _previewBusy || !_status.AiAvailable)" IsBusy="@_previewBusy" />
+                    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
+                                  Disabled="@(_busy || _previewBusy)" />
                 }
             </div>
         </form>
-        @if (_problem is not null && _preview is null)
+        @if (_problem is not null)
         {
             <p class="behaviour-problem" role="alert">@_problem</p>
         }
@@ -133,16 +136,6 @@
                 }
 
                 <form class="behaviour-form model-preview__save" @onsubmit="SaveCustomModelAsync" @onsubmit:preventDefault novalidate>
-                    <div class="behaviour-actions">
-                        <RadzenButton ButtonType="ButtonType.Submit" Text="Save to UNITE" Icon="save"
-                                      Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
-                        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
-                                      Disabled="@(_busy || _previewBusy)" />
-                    </div>
-                    @if (_problem is not null)
-                    {
-                        <p class="behaviour-problem" role="alert">@_problem</p>
-                    }
                     <details class="model-import__advanced" open="@_advancedOpen">
                         <summary>Advanced: model id <code>@(string.IsNullOrWhiteSpace(_id) ? "not set" : _id)</code></summary>
                         <div class="behaviour-row">

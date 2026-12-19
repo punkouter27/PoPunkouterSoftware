@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T07:02:03-05:00",
+ "generated": "2026-12-18T17:55:38-05:00",
  "contract": {
   "major": 4,
   "minor": 0,
@@ -17,6 +17,11 @@
  },
  "documents": [
   {
+   "path": "unite/.local/brains_cache/_models/unitree_r1_a5/474dfff292230550865885f56a51aed96e8e907b52e075fa7b3b784e5dd394b4/README.md",
+   "name": "README.md",
+   "bytes": 8130
+  },
+  {
    "path": "unite/apps/README.md",
    "name": "README.md",
    "bytes": 3063
@@ -29,7 +34,7 @@
   {
    "path": "unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 3375
+   "bytes": 3390
   },
   {
    "path": "unite/creatures/unitree_r1_a5/README.md",
@@ -340,38 +345,6 @@
    }
   },
   {
-   "id": "kim",
-   "contractVersion": 4,
-   "kind": "humanoid",
-   "joints": 29,
-   "rolesTotal": 28,
-   "rolesMapped": 28,
-   "heldOutside": [
-    "waist_pitch_joint"
-   ],
-   "obs": 131,
-   "action": 28,
-   "timestep": 0.005,
-   "controlDt": 0.02,
-   "hardware": false,
-   "source": "PoPunkouterSoftware/docs/unite/creatures/kim/import/source.xml",
-   "generatedAt": "2026-12-15T22:32:21Z",
-   "notes": "Imported by tools/unite_import.py from the rigged mesh kim.fbx (ue5 convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 63.6 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47).",
-   "interfaceSha": "7aadbff7cb87e427",
-   "meshes": 0,
-   "skinned": [
-    "skin.glb"
-   ],
-   "files": {
-    "contract.json": 47361,
-    "creature.xml": 16771,
-    "golden_role_obs.npz": 147774,
-    "role_map.json": 1386,
-    "scene.xml": 1069,
-    "skin.glb": 2522692
-   }
-  },
-  {
    "id": "unitree_r1_a5",
    "contractVersion": 4,
    "kind": "humanoid",
@@ -401,6 +374,33 @@
     "role_map.json": 1302,
     "scene.xml": 1365,
     "skin.glb": 4459820
+   }
+  },
+  {
+   "id": "zombie",
+   "contractVersion": 4,
+   "kind": "free",
+   "joints": 9,
+   "rolesTotal": 9,
+   "rolesMapped": 9,
+   "heldOutside": [],
+   "obs": 55,
+   "action": 9,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/unite/creatures/zombie/import/source.xml",
+   "generatedAt": "2026-12-18T22:55:15Z",
+   "notes": "zombie — Made by tools/unite_primitive.py (creature, free): 10 bodies, 9 joints, 9 actuators, 43.90 kg, 0.30x0.35x1.51 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+   "interfaceSha": "ac72d73572d0d900",
+   "meshes": 0,
+   "skinned": [],
+   "files": {
+    "contract.json": 18126,
+    "creature.xml": 7066,
+    "golden_role_obs.npz": 58689,
+    "role_map.json": 454,
+    "scene.xml": 1017
    }
   }
  ],
@@ -597,6 +597,45 @@
    "scope": "posture",
    "ready": true,
    "published": "2026-12-07",
+   "file": "policy.onnx",
+   "contractMajor": 4
+  },
+  {
+   "name": "unitree_r1_a5_footwork_v1",
+   "app": "UNITE",
+   "creature": "unitree_r1_a5",
+   "skill": "footwork",
+   "status": "release",
+   "portable": true,
+   "scope": "portable",
+   "ready": true,
+   "published": "2026-12-18",
+   "file": "policy.onnx",
+   "contractMajor": 4
+  },
+  {
+   "name": "unitree_r1_a5_hold_centre_v1",
+   "app": "UNITE",
+   "creature": "unitree_r1_a5",
+   "skill": "hold_centre",
+   "status": "release",
+   "portable": true,
+   "scope": "portable",
+   "ready": true,
+   "published": "2026-12-18",
+   "file": "policy.onnx",
+   "contractMajor": 4
+  },
+  {
+   "name": "unitree_r1_a5_walk_slow_v1",
+   "app": "UNITE",
+   "creature": "unitree_r1_a5",
+   "skill": "walk_slow",
+   "status": "release",
+   "portable": true,
+   "scope": "portable",
+   "ready": true,
+   "published": "2026-12-18",
    "file": "policy.onnx",
    "contractMajor": 4
   }
