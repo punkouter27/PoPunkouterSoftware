@@ -61,11 +61,12 @@ SKILL_TASKS = {
     # stopping is part of the task, so the brain learns to come to rest when told. Trained under the deploy guard.
     "walk_slow": {"kind": "locomotion", "vx": [-0.1, 0.3], "vy": [-0.1, 0.1], "wz": [-0.3, 0.3], "still_prob": 0.15},
     "crawl": {"kind": "locomotion", "vx": [0.08, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
-              "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
+              "track_sigma_mps": 0.06, "progress_frac_min": 0.3},
     # Audience worms (owner 2026-12-14): crawl both ways along a line, e.g. up and down a PoBasketballUnreal sideline.
     # min_speed_mps avoids near-zero vx commands where sitting still collects free velocity-tracking reward.
+    # progress_frac_min=0.3 fits realistic friction-worm speeds on slopes/bumps (~34%) while blocking standing still.
     "crawl_patrol": {"kind": "locomotion", "vx": [-0.15, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
-                     "min_speed_mps": 0.08, "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
+                     "min_speed_mps": 0.08, "track_sigma_mps": 0.06, "progress_frac_min": 0.3},
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
 }
 
