@@ -85,7 +85,7 @@ internal static partial class GlobalBehaviourEndpoints
                     LaptopTrainingNote = laptop.PlatformNote,
                     CloudMode = cloud.Mode,
                     CloudProblem = local.RepoRoot is { } repoRoot
-                        ? UncommittedCreatureProblem(repoRoot, UniteCreatures.OrDefault(record.Creature))
+                        ? await UncommittedCreatureProblemAsync(repoRoot, UniteCreatures.OrDefault(record.Creature), ct)
                         : null,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest(), BodyType(record.Creature, data, env), dynamicSkills),
                     ContinueRunId = resume?.RunId,
@@ -120,7 +120,7 @@ internal static partial class GlobalBehaviourEndpoints
                 if (request.Target == TrainingTargets.Cloud && !request.Dry && local.RepoRoot is { } repoRoot)
                 {
                     var creatureId = UniteCreatures.OrDefault(record.Creature);
-                    if (UncommittedCreatureProblem(repoRoot, creatureId) is { } dirty)
+                    if (await UncommittedCreatureProblemAsync(repoRoot, creatureId, ct) is { } dirty)
                         return Results.Problem(dirty, statusCode: StatusCodes.Status409Conflict);
                 }
 

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -284,20 +283,8 @@ public sealed partial class ModelImporter
     private static async Task<(int Code, string? LastJson)> RunProcessAsync(Job job, string exe, IReadOnlyList<string> args, string cwd,
         Action<string>? onStep = null)
     {
-        var psi = new ProcessStartInfo(exe)
-        {
-            WorkingDirectory = cwd,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var a in args)
-            psi.ArgumentList.Add(a);
-        psi.Environment["PYTHONUTF8"] = "1";
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException($"{exe} did not start.");
         string? lastJson = null;
-        void Line(string? line, bool stdout)
+        void Line(string line, bool stdout)
         {
             if (string.IsNullOrWhiteSpace(line))
                 return;
@@ -309,21 +296,21 @@ public sealed partial class ModelImporter
                 onStep(t[5..].Trim());
             job.AddLog(t);
         }
-        process.OutputDataReceived += (_, e) => Line(e.Data, stdout: true);
-        process.ErrorDataReceived += (_, e) => Line(e.Data, stdout: false);
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(20));
-        try
+        var env = new Dictionary<string, string> { ["PYTHONUTF8"] = "1" };
+        var result = await ProcessRunner.RunStreamingAsync(
+            exe,
+            args,
+            Line,
+            workingDirectory: cwd,
+            timeout: TimeSpan.FromMinutes(20),
+            environment: env);
+        if (!result.Started)
+            throw new InvalidOperationException($"{exe} did not start.");
+        if (result.TimedOut)
         {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
             job.AddLog("Stopped: took longer than 20 minutes.");
             return (124, lastJson);
         }
-        return (process.ExitCode, lastJson);
+        return (result.ExitCode, lastJson);
     }
 }

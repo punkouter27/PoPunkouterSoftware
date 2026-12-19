@@ -8,7 +8,24 @@
 **/__pycache__
 **/.venv
 **/.local
+**/.pytest_cache
+**/.ruff_cache
 **/*.md
+**/*.ps1
+# Unused scripts/global files (server.py + build_global_data._creature + unite_gallery only)
+scripts/global/collect_fleet.py
+scripts/global/collect_rl_facts.py
+scripts/global/record_rl_history.py
+scripts/global/remove_model.py
+scripts/global/site_runs.py
+scripts/global/test_*.py
+scripts/global/unite_benchmark.py
+scripts/global/unite_factory.py
+scripts/global/unite_factory_helpers.py
+scripts/global/unite_factory.json
+scripts/global/unite_pipeline.py
+scripts/global/unite_pipelines.json
+# Unused UNITE dirs & tests (keep unite/creatures/unitree_r1_a5/meshes and unite/apps: required by MuJoCo smoke/eval)
 unite/behaviour_runs
 unite/accept_runs
 unite/reports
@@ -17,6 +34,20 @@ unite/factory_seeds
 unite/guard_seeds
 unite/intake
 unite/runs
+unite/speed
+unite/benchmarks
 unite/tools/_smoke
+unite/tools/test_*.py
+unite/tools/accept_app.py
+unite/tools/adopt_creature.py
+unite/tools/emit_contract.py
+unite/tools/recheck_brains.py
+unite/tools/render_brain.py
+unite/tools/speed_ledger.py
+unite/tools/ue_import_skin.py
+unite/tools/unite_cloud_table.py
+unite/tools/unite_pcg.py
+unite/tools/unite_ue_export.py
+unite/tools/verify_policy.py
 unite/prompts
 unite/docs

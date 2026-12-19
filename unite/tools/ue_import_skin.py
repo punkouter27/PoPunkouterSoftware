@@ -100,15 +100,19 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.check_only:
         skin, contract = resolve_creature(a.creature)
-        print(json.dumps({
-            "ok": True,
-            "creature": a.creature,
-            "skin_glb": str(skin),
-            "dest": f"{a.dest.rstrip('/')}/{a.creature}/SK_{a.creature}_Proxy",
-            "morphology_sha256": contract["hashes"]["morphology_sha256"],
-            "rendering_preset": build_ue5_rendering_preset(a.creature, contract),
-            "metasounds_preset": build_ue5_metasounds_preset(a.creature, contract),
-        }))
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "creature": a.creature,
+                    "skin_glb": str(skin),
+                    "dest": f"{a.dest.rstrip('/')}/{a.creature}/SK_{a.creature}_Proxy",
+                    "morphology_sha256": contract["hashes"]["morphology_sha256"],
+                    "rendering_preset": build_ue5_rendering_preset(a.creature, contract),
+                    "metasounds_preset": build_ue5_metasounds_preset(a.creature, contract),
+                }
+            )
+        )
         return 0
     result = import_creature(a.creature, a.dest)
     print(json.dumps(result))

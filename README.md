@@ -20,7 +20,7 @@ Azure estate behind them.
 - `tests/PoPunkouterSoftware.Integration/`: `WebApplicationFactory` in-process host & contract tests.
 - `tests/PoPunkouterSoftware.E2EAPI/`: pure-HTTP contract tests against a live instance.
 - `tests/PoPunkouterSoftware.E2EUI/`: C# Playwright browser tests (run on demand against a live instance).
-- `scripts/`: setup and helper scripts (`run-dev.ps1`, `ensure-azure-access.ps1`, the icon-font subset builder) and the GLOBAL crawlers under `scripts/global/` (`build_global_data.py` refreshes the fleet snapshot the `/global` pages read).
+- `scripts/`: setup and helper scripts (`run-dev.ps1`, `verify.ps1`, `check-conventions.ps1`, `audit-ui.ps1`, `screenshots.ps1`, `sync.ps1`, `ensure-azure-access.ps1`, `setup-gcp-training.ps1`, `setup-microsoft-signin.ps1`, `build_icon_font_subset.py`, `make_scan_fixture.py`), plus `scripts/audit/` (`prune_audit.py`), `scripts/gcp/` (`gcp_queue.py`, `colab_cli_bridge.py`), `scripts/unite-live/`, `scripts/unite-tools-service/`, and `scripts/global/` (`build_global_data.py` refreshes the fleet snapshot the `/global` pages read; `unite_factory.py` runs the Dark Software Factory cycle; `unite_factory_helpers.py` holds its pure helpers; `unite_gallery.py`, `unite_benchmark.py`, `unite_pipeline.py`, `remove_model.py`).
 - `infra/`: Bicep (`main.bicep`, `main.bicepparam`, `modules/`), applied by hand.
 - `docs/`: architecture and testing notes, the Google Cloud training runbook ([docs/gcp-training.md](docs/gcp-training.md)), the GitHub Pages site (privacy pages linked from app stores), and the UNITE prefabs and rules in `unite/`.
 
@@ -32,7 +32,7 @@ Prerequisites:
 - `az login` as the owner (Storage Table Data Contributor on `stpopunkoutersoftware2`; local and Azure both use Azure Table Storage, never Azurite)
 - PowerShell 7 (`scripts/run-dev.ps1`)
 
-Common commands (the full, tested list is "3. Verification" in [AGENTS.md](AGENTS.md)):
+Common commands (see "Fast Loop vs Pre-Push Gate" in [AGENTS.md](AGENTS.md)):
 
 ```powershell
 pwsh ./scripts/run-dev.ps1 -NoWatch        # http://localhost:8000 (cloud Table Storage, shared by every laptop)
@@ -80,7 +80,7 @@ their dependency versions are not necessarily compatible with this one.
   The GLOBAL/RL pages moved into this app on 2026-11-27 and sit behind the same boundary
   (`/global` and `/api/global/*`).
 - `/global/home` (UNITE Home) is the whole UNITE workflow on one page and the only place to add a model, mesh or behaviour (supporting the Unitree R1, skinned meshes like `grandma`/`kim`, and programmatic agents like worms and spiders), watch brains in 3D, mark versions Complete, and export packages; `/global/factory` shows the training queue, active runs, Colab/GCP compute backends, and factory verdicts; `/global/benchmarks` compares speed and hardware benchmarks across backends; `/playground` is the interactive 3D sandbox. The 3D player runs a picked brain on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v4 pin, + onnxruntime-web in a worker, three.js on the page) and checks it against the trainer's own trajectory before it plays. Brains stream from the private store through `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`); they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain. A "Test conditions" panel puts the body in any of the 10 envelope eval corners (or a custom mix of friction, payload, motor strength, latency, slope, pushes, rough ground, sensor noise), applied as `unite_eval.py` does.
-- Sign-in is optional and owner-only: only the account in `MicrosoftAuth:OwnerEmail` can complete it,
+- Sign-in is owner-only: only the account in `MicrosoftAuth:OwnerEmail` can complete it,
   and only then does the header show Azure, Users and Fleet. Set it up once with
   `pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail <owner address>`.
 - Microsoft OIDC uses a server-owned HttpOnly session cookie; access tokens are not sent to the
@@ -92,7 +92,7 @@ their dependency versions are not necessarily compatible with this one.
 - Each scan also reads Azure Resource Health (for down apps), Azure Advisor, 24h exception types per app from the shared Application Insights component (`SignIns:ResourceId`), and open Dependabot alerts per matched repo (needs Dependabot enabled on the repo and a PAT with "Dependabot alerts: read").
 - Four keyless public APIs feed the scan through the `public-api` HttpClient: each matched repo's `Directory.Packages.props` (read with the GitHub PAT) is checked against nuget.org for newer versions and OSV.dev for known advisories; the Azure Retail Prices API prices B1/S1/P0v3 in each app's region; RDAP reads the registration expiry of any custom domain. Each catalog entry in `apps.json` may set `expect`, text the live page must contain; a page that answers 2xx without it is flagged. Each entry may also carry a `stack` block of short labels (`frontend`, `backend`, `realtime`, `data`, `extras` = the app's unique tech, `ai`, `signIn`, `delivery`) plus a `details` map of the same keys holding the full wording, and an `aiServices` list (`cloud`, `name`, `use`, `optional`) for the AI column. An entry may also set `androidPackage`; each scan checks anonymously whether its Google Play page and its `githubRepo` are public, and the home page links each only once it is — the home page's matrix of how each app is built.
 - Push alerts go through ntfy (`Alerts:NtfyTopic`): app down/up, failed scan, spend spike, an SSL certificate crossing 14 days, the month-end forecast crossing the budget, a page losing its `expect` text, a custom domain crossing 30 days to expiry.
-- `deploy.yml` is the only workflow (no infra job, no rollback, no pull-request runs). E2E tiers run locally; `deploy.yml` confirms `/health/live` reports the pushed commit in `X-Commit`.
+- `deploy.yml` is the only workflow (runs parallel verify jobs on `push` and `pull_request` to `master`, deploys only on `push` to `master` / `workflow_dispatch`). E2E tiers run locally; `deploy.yml` confirms `/health/live` reports the pushed commit in `X-Commit`.
 - **Dropped on 2026-11-20 (owner's choice, instead of upgrading the F1 plan):** the scheduled workflows `ci-watch.yml`, `conventions.yml`, `uptime-scan.yml`, `weekly-digest.yml` and `screenshots.yml`. There is no nightly scan (a scan runs when a visitor loads a report older than 12h, so a day nobody visits has no uptime data), no Monday digest, no estate CI watcher, and no card screenshots: the home page dropped its thumbnails and the screenshot endpoint on 2026-12-12. The PageSpeed score chips went with the capture.
 - Shell: this repo's own `po-tokens.css` look (indigo accent, light/dark from the device, Inter and Space Grotesk), a header with the app name upper-left and Microsoft session controls upper-right (the settings gear stays removed), one `vYYMMDD` stamp lower-right (UTC date of HEAD), and `/diag` status cards.
 - Azure behavior prefers Key Vault and managed identity when available, with local fallback configuration for development.
@@ -123,7 +123,7 @@ Vault `kv-poshared2` under the prefix `PoPunkouterSoftware--` and are never comm
 | `Pinger:*` | Background sweep that warms cold starts and records daily reachability for the uptime grid. Off means the grid uses scan observations alone. |
 | `MicrosoftAuth:ClientId` | This app's Microsoft Entra application ID. Use an app registration supporting the Microsoft account types you want to admit. |
 | `MicrosoftAuth:ClientSecret` | Server-only credential from `PoPunkouterSoftware--MicrosoftAuth--ClientSecret` in Key Vault (never put it in client assets or source control). |
-| `MicrosoftAuth:TenantId` | Defaults to `common` for work/school and personal Microsoft accounts. A tenant GUID restricts sign-in to that tenant. All admitted authenticated users can access Azure and Users; there is no separate administrator role. |
+| `MicrosoftAuth:TenantId` | Defaults to `common` for work/school and personal Microsoft accounts. A tenant GUID restricts sign-in to that tenant. Access to `/azure`, `/users`, and `/global` is restricted to the single account matching `MicrosoftAuth:OwnerEmail` (`Host/OwnerAccess.cs`). |
 
 ### Microsoft sign-in setup
 
@@ -145,5 +145,5 @@ Local tests may explicitly send `X-Fake-User`; those headers never authenticate 
 ## Developer Guidance
 
 - Read [AGENTS.md](AGENTS.md) before changing anything; [docs/architecture.md](docs/architecture.md) is the context map.
-- Keep `/api/diag/*` available but do not link them from the UI — diagnostics surface only in the `/azure` Advanced diagnostics drawer.
+- Keep `/api/diag/*` server endpoints behind owner auth; anonymous visitors use only the allow-listed `GET /api/diag` via `/diag`. The `/azure` Advanced diagnostics drawer loads the full `AzureReport` lazily via `/api/diag/report`.
 - Preserve Po-prefixed naming and strict build quality defaults from `Directory.Build.props`.

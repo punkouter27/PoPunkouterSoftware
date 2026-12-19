@@ -6,6 +6,7 @@ static HTML. They now live in this repo and write ONE thing: the JSON snapshot u
 
 The crawlers still read the sibling Po repos; nothing here writes to them.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -15,15 +16,15 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent            # <repo>/scripts/global
-REPO = HERE.parents[1]                            # PoPunkouterSoftware
+HERE = Path(__file__).resolve().parent  # <repo>/scripts/global
+REPO = HERE.parents[1]  # PoPunkouterSoftware
 # The workspace that holds every Po repo. Override with CODEMATT_ROOT when the repos live
 # somewhere other than the parent of this clone.
 WORKSPACE = Path(os.environ.get("CODEMATT_ROOT", REPO.parent)).resolve()
 
 OUT = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global"
-DATA = OUT                                        # crawler output, served by /api/global/*
-CONFIG = OUT / "config"                           # hand-edited inputs
+DATA = OUT  # crawler output, served by /api/global/*
+CONFIG = OUT / "config"  # hand-edited inputs
 HIST = OUT / "history"
 RL_OUT = OUT / "rl"
 
@@ -76,9 +77,25 @@ RL_TRACKED_REPOS = [
 ]
 
 SKIP_DIRS = {
-    ".git", ".venv", "venv", "Library", "Temp", "Obj", "obj", "bin",
-    "Logs", "Intermediate", "DerivedDataCache", "Saved", "Binaries",
-    "node_modules", "__pycache__", "ThirdParty", "External", "Packages", "Builds",
+    ".git",
+    ".venv",
+    "venv",
+    "Library",
+    "Temp",
+    "Obj",
+    "obj",
+    "bin",
+    "Logs",
+    "Intermediate",
+    "DerivedDataCache",
+    "Saved",
+    "Binaries",
+    "node_modules",
+    "__pycache__",
+    "ThirdParty",
+    "External",
+    "Packages",
+    "Builds",
 }
 
 
@@ -107,15 +124,17 @@ def scan_onnx_timeline(repos=RL_TRACKED_REPOS, root: Path = WORKSPACE) -> tuple[
                 mtime = dt.datetime.fromtimestamp(st.st_mtime)
                 date_str = mtime.strftime("%Y-%m-%d")
                 per_repo_dates[repo].append(date_str)
-                records.append({
-                    "repo": repo,
-                    "stack": stack,
-                    "name": fn,
-                    "rel": p.relative_to(root).as_posix(),
-                    "kb": round(st.st_size / 1024.0, 1),
-                    "mtime_iso": mtime.strftime("%Y-%m-%d %H:%M"),
-                    "date": date_str,
-                    "ts": st.st_mtime,
-                })
+                records.append(
+                    {
+                        "repo": repo,
+                        "stack": stack,
+                        "name": fn,
+                        "rel": p.relative_to(root).as_posix(),
+                        "kb": round(st.st_size / 1024.0, 1),
+                        "mtime_iso": mtime.strftime("%Y-%m-%d %H:%M"),
+                        "date": date_str,
+                        "ts": st.st_mtime,
+                    }
+                )
     records.sort(key=lambda r: -r["ts"])
     return records, per_repo_dates

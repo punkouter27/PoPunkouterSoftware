@@ -35,6 +35,7 @@
   --po-on-accent: #ffffff;
   --po-accent-soft: #e8e7fd;
   --po-success: #157f3d;
+  --po-tone-good: #217a52;
   --po-warning: #9a5b00;
   --po-danger: #c0262d;
   --po-info: #1d5fbf;
@@ -127,6 +128,7 @@
     --po-on-accent: #0f1117;
     --po-accent-soft: #24224a;
     --po-success: #5fd08c;
+    --po-tone-good: #4ea87b;
     --po-warning: #f0b84f;
     --po-danger: #ff7b7b;
     --po-info: #79a8ff;

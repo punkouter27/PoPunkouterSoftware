@@ -69,12 +69,14 @@ class PruneAndAllowlistTest(unittest.TestCase):
         try:
             cloud = tmp / "unite" / "cloud_runs"
             old = time.time() - 30 * 86400
-            for i, (name, pol) in enumerate([
-                ("failed_empty_run", None),
-                ("factory_kim_stand_old", {"creature": "kim", "skill": "stand"}),
-                ("factory_kim_stand_new", {"creature": "kim", "skill": "stand"}),
-                ("factory_kim_kick_only", {"creature": "kim", "skill": "kick"}),
-            ]):
+            for i, (name, pol) in enumerate(
+                [
+                    ("failed_empty_run", None),
+                    ("factory_kim_stand_old", {"creature": "kim", "skill": "stand"}),
+                    ("factory_kim_stand_new", {"creature": "kim", "skill": "stand"}),
+                    ("factory_kim_kick_only", {"creature": "kim", "skill": "kick"}),
+                ]
+            ):
                 sub = cloud / name / "inner"
                 sub.mkdir(parents=True)
                 if pol is not None:

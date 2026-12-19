@@ -37,7 +37,9 @@ def find_nvidia_gpu() -> str | None:
     try:
         res = subprocess.run(
             [exe, "--query-gpu=name", "--format=csv,noheader"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if res.returncode == 0 and res.stdout.strip():
@@ -54,14 +56,25 @@ def find_trainer_cmd(use_gpu: bool) -> tuple[list[str], str]:
     uv = shutil.which("uv")
     if uv:
         if use_gpu:
+            pins = json.loads((REPO / "unite" / "python-pins.json").read_text(encoding="utf-8"))["packages"]
+            with_pkgs = [
+                *[f"{n}=={pins[n]}" for n in ("mujoco", "mujoco-warp", "warp-lang", "numpy", "onnx", "onnxruntime")],
+                f"torch=={pins['torch']}+{pins['torch-cuda-tag']}",
+            ]
             return [
-                uv, "run", "--no-project", "--python", "3.12",
-                "--with", "mujoco==4.1.0", "--with", "mujoco-warp==4.1.0", "--with", "warp-lang==1.19.0",
-                "--with", "numpy==2.5.5", "--with", "onnx==1.23.2", "--with", "onnxruntime==1.32.0",
-                "--with", "torch==2.14.1+cu130",
-                "--extra-index-url", "https://download.pytorch.org/whl/cu130",
-                "--index-strategy", "unsafe-best-match",
-                "python", "-u", str(TRAINER),
+                uv,
+                "run",
+                "--no-project",
+                "--python",
+                "3.12",
+                *[arg for p in with_pkgs for arg in ("--with", p)],
+                "--extra-index-url",
+                f"https://download.pytorch.org/whl/{pins['torch-cuda-tag']}",
+                "--index-strategy",
+                "unsafe-best-match",
+                "python",
+                "-u",
+                str(TRAINER),
             ], "uv warp"
         return [uv, "run", "--script", str(TRAINER)], "uv script"
     return [sys.executable, "-u", str(TRAINER)], "system python"
@@ -157,13 +170,20 @@ def run_local(model: str, skill: str, seconds: int, use_gpu: bool) -> dict:
         out_dir = Path(tmp) / "run"
         out_dir.mkdir(parents=True, exist_ok=True)
         cmd = base_cmd + [
-            "--creature", model,
-            "--skill", skill,
-            "--iters", "99999",
-            "--num-envs", str(num_envs),
-            "--steps", str(rollout_steps),
-            "--out", str(out_dir),
-            "--ckpt-every", "99999",
+            "--creature",
+            model,
+            "--skill",
+            skill,
+            "--iters",
+            "99999",
+            "--num-envs",
+            str(num_envs),
+            "--steps",
+            str(rollout_steps),
+            "--out",
+            str(out_dir),
+            "--ckpt-every",
+            "99999",
         ]
         if use_gpu:
             cmd += ["--backend", "warp"]
@@ -317,7 +337,11 @@ def run_gcp_cpu(model: str, skill: str, seconds: int) -> dict:
     if not gcloud:
         local_gc = (
             Path(os.environ.get("LOCALAPPDATA", ""))
-            / "Google" / "Cloud SDK" / "google-cloud-sdk" / "bin" / "gcloud.cmd"
+            / "Google"
+            / "Cloud SDK"
+            / "google-cloud-sdk"
+            / "bin"
+            / "gcloud.cmd"
         )
         if local_gc.is_file():
             gcloud = str(local_gc)
@@ -343,10 +367,20 @@ def run_gcp_cpu(model: str, skill: str, seconds: int) -> dict:
     try:
         st = subprocess.run(
             [
-                gcloud, "compute", "instances", "describe", vm,
-                "--project", project, "--zone", zone, "--format=value(status)",
+                gcloud,
+                "compute",
+                "instances",
+                "describe",
+                vm,
+                "--project",
+                project,
+                "--zone",
+                zone,
+                "--format=value(status)",
             ],
-            capture_output=True, text=True, timeout=20,
+            capture_output=True,
+            text=True,
+            timeout=20,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         vm_status = (st.stdout or "").strip().upper()

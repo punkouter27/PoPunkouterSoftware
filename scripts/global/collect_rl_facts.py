@@ -41,6 +41,7 @@ def inspect_onnx(path: Path) -> dict:
     }
     try:
         import onnxruntime as ort
+
         sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
         info["inputs"] = [(i.name, list(i.shape)) for i in sess.get_inputs()]
         info["outputs"] = [(o.name, list(o.shape)) for o in sess.get_outputs()]
@@ -81,18 +82,21 @@ def sum_by_machine(runs: list[dict]) -> list[dict]:
     for r in runs:
         m = r.get("machine") or {}
         host = (m.get("hostname") or "unknown").strip() or "unknown"
-        e = machines.setdefault(host, {
-            "hostname": host,
-            "gpu": m.get("gpu"),
-            "cpu": m.get("cpu"),
-            "runs": 0,
-            "failed_runs": 0,
-            "best_env_steps_per_s": 0,
-            "best_num_envs": None,
-            "best_when": None,
-            "last_env_steps_per_s": None,
-            "last_when": None,
-        })
+        e = machines.setdefault(
+            host,
+            {
+                "hostname": host,
+                "gpu": m.get("gpu"),
+                "cpu": m.get("cpu"),
+                "runs": 0,
+                "failed_runs": 0,
+                "best_env_steps_per_s": 0,
+                "best_num_envs": None,
+                "best_when": None,
+                "last_env_steps_per_s": None,
+                "last_when": None,
+            },
+        )
         e["gpu"] = e["gpu"] or m.get("gpu")
         e["cpu"] = e["cpu"] or m.get("cpu")
         sps = (r.get("result") or {}).get("env_steps_per_s")
@@ -154,12 +158,14 @@ def find_visuals(repo: Path) -> list[dict]:
             sz = p.stat().st_size
             if sz < 15_000:
                 continue
-            imgs.append({
-                "rel": str(p.relative_to(ROOT)).replace("\\", "/"),
-                "ext": p.suffix.lower(),
-                "kb": round(sz / 1024, 1),
-                "mtime": int(p.stat().st_mtime),
-            })
+            imgs.append(
+                {
+                    "rel": str(p.relative_to(ROOT)).replace("\\", "/"),
+                    "ext": p.suffix.lower(),
+                    "kb": round(sz / 1024, 1),
+                    "mtime": int(p.stat().st_mtime),
+                }
+            )
     imgs.sort(key=lambda x: (0 if x["ext"] == ".gif" else 1, -x["mtime"]))
     return imgs[:12]
 
@@ -173,10 +179,10 @@ def main() -> None:
         # Shipped ONNX models (prefer Assets/Content/shared/models/RobotControl, skip runs/checkpoints)
         all_onnx = find_files(repo, (".onnx",), max_depth=6)
         shipped_onnx = [
-            p for p in all_onnx
+            p
+            for p in all_onnx
             if not any(
-                part.lower() in ("runs", "checkpoints", "archive", "results", "dist", "_benchmark")
-                for part in p.parts
+                part.lower() in ("runs", "checkpoints", "archive", "results", "dist", "_benchmark") for part in p.parts
             )
         ]
         onnx_infos = [inspect_onnx(p) for p in shipped_onnx[:35]]
@@ -219,8 +225,8 @@ def main() -> None:
         b = results[name]["benchmark"] or {}
         print(
             f"{name:14s} | onnx={len(shipped_onnx):2d} ({len(all_onnx):2d} tot) | mjcf={len(mjcf_infos):2d} | "
-            f"envs={str(b.get('num_envs','-')):>5s} | sps={str(b.get('env_steps_per_s','-')):>7s} | "
-            f"step_ms={str(b.get('step_time_ms','-')):>7s} | visuals={len(results[name]['visuals']):2d}"
+            f"envs={str(b.get('num_envs', '-')):>5s} | sps={str(b.get('env_steps_per_s', '-')):>7s} | "
+            f"step_ms={str(b.get('step_time_ms', '-')):>7s} | visuals={len(results[name]['visuals']):2d}"
         )
 
     out_json = OUT_DIR / "rl_facts.json"
@@ -230,4 +236,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -83,15 +83,23 @@ def verdict(folder: Path) -> dict:
     ev = _read(folder / "eval.json") or card.get("eval", {}).get("corners", {})
     corners = [c for c in (ev or {}).values() if isinstance(c, dict)]
     side = _read(folder / "policy.json") or {}
-    return {"passed": sum(1 for c in corners if c.get("pass")), "total": len(corners),
-            "portable": side.get("portable") is True}
+    return {
+        "passed": sum(1 for c in corners if c.get("pass")),
+        "total": len(corners),
+        "portable": side.get("portable") is True,
+    }
 
 
 def full_verdict(folder: Path) -> dict:
     """verdict() plus what the v4 sidecar says: scope, ready, robot_ready (v3 sidecars have none of them)."""
     side = _read(folder / "policy.json") or {}
-    return {**verdict(folder), "scope": side.get("scope"), "ready": side.get("ready"),
-            "robot_ready": side.get("robot_ready") is True, "contract_version": side.get("contract_version")}
+    return {
+        **verdict(folder),
+        "scope": side.get("scope"),
+        "ready": side.get("ready"),
+        "robot_ready": side.get("robot_ready") is True,
+        "contract_version": side.get("contract_version"),
+    }
 
 
 def scan(roots=ROOTS) -> list[dict]:
@@ -106,8 +114,14 @@ def scan(roots=ROOTS) -> list[dict]:
                 continue
             creature = str(card.get("creature") or "")
             skill = str((card.get("skill") or {}).get("name") or "")
-            row = {"run": folder.name, "folder": str(folder), "creature": creature, "skill": skill,
-                   "tier": card.get("tier"), "before": verdict(folder)}
+            row = {
+                "run": folder.name,
+                "folder": str(folder),
+                "creature": creature,
+                "skill": skill,
+                "tier": card.get("tier"),
+                "before": verdict(folder),
+            }
             if not (L.CREATURES / creature / "contract.json").is_file():
                 row["state"] = "removed"
             elif _is_older_major(card, creature):
@@ -126,9 +140,9 @@ def _is_older_major(card: dict, creature: str) -> bool:
     env = T.load_envelope()
     sha = card.get("envelope_sha256")
     env_ok = sha == T.envelope_sha256(env) or T.envelope_compatible(card.get("envelope_version"), sha, env)
-    return (not env_ok
-            or any(card.get(k) != contract["hashes"][k] for k in ("interface_sha256", "morphology_sha256",
-                                                                  "physics_sha256")))
+    return not env_ok or any(
+        card.get(k) != contract["hashes"][k] for k in ("interface_sha256", "morphology_sha256", "physics_sha256")
+    )
 
 
 def mark_removed(row: dict) -> bool:
@@ -138,8 +152,14 @@ def mark_removed(row: dict) -> bool:
     if side is None or side.get("portable") is not True:
         return False
     reason = REMOVED_REASON.format(creature=row["creature"])
-    side.update({"portable": False, "ready": False, "robot_ready": False,
-                 "not_ready_reasons": [*side.get("not_ready_reasons", side.get("not_portable_reasons", [])), reason]})
+    side.update(
+        {
+            "portable": False,
+            "ready": False,
+            "robot_ready": False,
+            "not_ready_reasons": [*side.get("not_ready_reasons", side.get("not_portable_reasons", [])), reason],
+        }
+    )
     side.pop("not_portable_reasons", None)
     side_p.write_text(json.dumps(side, indent=2) + "\n", encoding="utf-8")
     return True
@@ -153,11 +173,22 @@ def recheck(row: dict) -> dict:
     smoke = card.get("tier") == "smoke"
     mode = command_mode(row["skill"])
     episodes = int((card.get("eval") or {}).get("episodes") or (1 if smoke else 20))
-    res = E.evaluate_policy(folder / "policy.onnx", row["creature"], episodes=episodes,
-                            episode_s=0.5 if smoke else 10.0, command_mode=mode, smoke=smoke)
+    res = E.evaluate_policy(
+        folder / "policy.onnx",
+        row["creature"],
+        episodes=episodes,
+        episode_s=0.5 if smoke else 10.0,
+        command_mode=mode,
+        smoke=smoke,
+    )
     (folder / "eval.json").write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
-    card["eval"] = {**(card.get("eval") or {}), "episodes": episodes, "corners": res,
-                    "rules_sha256": E.rules_sha256(mode, row["creature"]), "rechecked": now()}
+    card["eval"] = {
+        **(card.get("eval") or {}),
+        "episodes": episodes,
+        "corners": res,
+        "rules_sha256": E.rules_sha256(mode, row["creature"]),
+        "rechecked": now(),
+    }
     card_p.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
     write_sidecar(folder, row["creature"])
     return verdict(folder)
@@ -178,8 +209,16 @@ def write_sidecar(folder: Path, creature: str) -> list[str]:
 def run(rows: list[dict], status_path: Path | None, max_minutes: float | None, only: set[str] | None) -> dict:
     todo = [r for r in rows if r["state"] in ("stale", "removed") and (not only or r["run"] in only)]
     counts = {s: sum(1 for r in rows if r["state"] == s) for s in ("current", "stale", "removed", "migrate")}
-    status = {"state": "running", "started": now(), "finished": None, "total": len(todo), "done": 0, "current": None,
-              "counts": counts, "results": []}
+    status = {
+        "state": "running",
+        "started": now(),
+        "finished": None,
+        "total": len(todo),
+        "done": 0,
+        "current": None,
+        "counts": counts,
+        "results": [],
+    }
 
     def save():
         status["updated"] = now()
@@ -211,14 +250,18 @@ def run(rows: list[dict], status_path: Path | None, max_minutes: float | None, o
         status["results"].append({**_public(row), "after": after, "changed": changed})
         status["done"] += 1
         b = row["before"]
-        print(f"  before {b['passed']}/{b['total']} portable={b['portable']}  after {after['passed']}/{after['total']} "
-              f"portable={after['portable']}{'  CHANGED' if changed else ''}", flush=True)
+        print(
+            f"  before {b['passed']}/{b['total']} portable={b['portable']}  after {after['passed']}/{after['total']} "
+            f"portable={after['portable']}{'  CHANGED' if changed else ''}",
+            flush=True,
+        )
     if status["state"] == "running":
         status["state"] = "done"
     status["current"] = None
     status["finished"] = now()
-    status["counts"] = {s: sum(1 for r in scan() if r["state"] == s)
-                        for s in ("current", "stale", "removed", "migrate")}
+    status["counts"] = {
+        s: sum(1 for r in scan() if r["state"] == s) for s in ("current", "stale", "removed", "migrate")
+    }
     save()
     return status
 
@@ -244,31 +287,54 @@ def migration_table(v3: dict, creature: str = "unitree_r1_a5") -> dict:
             "(L.fingerprint), a slimmer contract, the sidecar's scope/ready. What a brain computes (observation and "
             "action layout, physics, the pass logic) is the same, so `recheck_brains.py migrate` re-certifies a v3 "
             "brain whose every pin is a v3 value here and refuses any other (it was trained under an older state and "
-            "needs a retrain)."),
+            "needs a retrain)."
+        ),
         "creature": creature,
-        "from": {"unite_version": v3.get("unite", "3.4"), "contract_version": 3,
-                 "envelope_version": v3["envelope_version"]},
-        "to": {"unite_version": L.CONTRACT_VERSION_LABEL, "contract_version": int(contract["contract_version"]),
-               "envelope_version": env["envelope_version"], "eval_rules_version": E.EVAL_RULES_VERSION},
-        "contract": {k: {"v3": v3["contract"][k], "v4": contract["hashes"][k]}
-                     for k in ("morphology_sha256", "interface_sha256", "physics_sha256")},
-        "envelope": {"version": {"v3": v3["envelope_version"], "v4": env["envelope_version"]},
-                     "sha256": {"v3": v3["envelope_sha256"], "v4": T.envelope_sha256(env)}},
-        "posture_skills": {sk: {"v3": fp, "v4": P.skill_sha256(sk)} for sk, fp in sorted(v3["skill_sha256"].items())
-                           if sk in P.load()["skills"]},
-        "postures_files_v3": {sha: {"posture_version": rec.get("posture_version"), "skills": dict(rec["skills"])}
-                              for sha, rec in sorted({**(v3.get("postures_files") or {}),
-                                                      v3["postures_sha256"]: {
-                                                          "posture_version": v3.get("posture_version"),
-                                                          "skills": v3["skill_sha256"]}}.items())},
-        "eval_rules": {mode: {"v3": fp, "v4": E.rules_sha256(mode)} for mode, fp in sorted(v3["rules_sha256"].items())
-                       if mode in E.SKILL_TASKS},
+        "from": {
+            "unite_version": v3.get("unite", "3.4"),
+            "contract_version": 3,
+            "envelope_version": v3["envelope_version"],
+        },
+        "to": {
+            "unite_version": L.CONTRACT_VERSION_LABEL,
+            "contract_version": int(contract["contract_version"]),
+            "envelope_version": env["envelope_version"],
+            "eval_rules_version": E.EVAL_RULES_VERSION,
+        },
+        "contract": {
+            k: {"v3": v3["contract"][k], "v4": contract["hashes"][k]}
+            for k in ("morphology_sha256", "interface_sha256", "physics_sha256")
+        },
+        "envelope": {
+            "version": {"v3": v3["envelope_version"], "v4": env["envelope_version"]},
+            "sha256": {"v3": v3["envelope_sha256"], "v4": T.envelope_sha256(env)},
+        },
+        "posture_skills": {
+            sk: {"v3": fp, "v4": P.skill_sha256(sk)}
+            for sk, fp in sorted(v3["skill_sha256"].items())
+            if sk in P.load()["skills"]
+        },
+        "postures_files_v3": {
+            sha: {"posture_version": rec.get("posture_version"), "skills": dict(rec["skills"])}
+            for sha, rec in sorted(
+                {
+                    **(v3.get("postures_files") or {}),
+                    v3["postures_sha256"]: {"posture_version": v3.get("posture_version"), "skills": v3["skill_sha256"]},
+                }.items()
+            )
+        },
+        "eval_rules": {
+            mode: {"v3": fp, "v4": E.rules_sha256(mode)}
+            for mode, fp in sorted(v3["rules_sha256"].items())
+            if mode in E.SKILL_TASKS
+        },
     }
     if v3.get("scene_sha256"):
         import unite_app as A  # noqa: PLC0415 - numpy only when a scene is listed
 
-        table["app_scenes"] = {sid: {"v3": fp, "v4": A.load(sid)["_sha256"]}
-                               for sid, fp in sorted(v3["scene_sha256"].items())}
+        table["app_scenes"] = {
+            sid: {"v3": fp, "v4": A.load(sid)["_sha256"]} for sid, fp in sorted(v3["scene_sha256"].items())
+        }
     return table
 
 
@@ -290,8 +356,10 @@ def plan_migration(card: dict, side: dict, folder: Path, table: dict) -> dict:
     def pin(label, have, pair, card_path=None):
         st = _state(have, pair)
         if st == "other":
-            problems.append(f"{label} is {str(have)[:16]}..., neither the v3 value {str(pair['v3'])[:16]}... "
-                            f"nor the v4 value {str(pair['v4'])[:16]}...: trained under an older state, retrain")
+            problems.append(
+                f"{label} is {str(have)[:16]}..., neither the v3 value {str(pair['v3'])[:16]}... "
+                f"nor the v4 value {str(pair['v4'])[:16]}...: trained under an older state, retrain"
+            )
             return
         states[label] = st
         if st == "v3":
@@ -300,8 +368,10 @@ def plan_migration(card: dict, side: dict, folder: Path, table: dict) -> dict:
                 new[card_path] = pair["v4"]
 
     if table.get("creature") != card.get("creature") or table.get("creature") != side.get("creature"):
-        problems.append(f"the table is for {table.get('creature')}, the brain for card {card.get('creature')} / "
-                        f"sidecar {side.get('creature')}")
+        problems.append(
+            f"the table is for {table.get('creature')}, the brain for card {card.get('creature')} / "
+            f"sidecar {side.get('creature')}"
+        )
     for k, pair in table["contract"].items():
         pin(f"card {k}", card.get(k), pair, k)
         pin(f"sidecar {k}", side.get(k), pair)
@@ -336,11 +406,15 @@ def plan_migration(card: dict, side: dict, folder: Path, table: dict) -> dict:
             whole = pb.get("postures_sha256")
             rec = (table.get("postures_files_v3") or {}).get(whole)
             if rec is None:
-                problems.append(f"card pins postures.json {str(whole)[:16]}..., which is not a known v3 file "
-                                "(older than the table): retrain")
+                problems.append(
+                    f"card pins postures.json {str(whole)[:16]}..., which is not a known v3 file "
+                    "(older than the table): retrain"
+                )
             elif rec["skills"].get(psk) != pair["v3"]:
-                problems.append(f"the skill {psk!r} was defined differently in postures.json {str(whole)[:16]}... "
-                                "than in the last v3 file: retrain")
+                problems.append(
+                    f"the skill {psk!r} was defined differently in postures.json {str(whole)[:16]}... "
+                    "than in the last v3 file: retrain"
+                )
             else:
                 old["card posture.postures_sha256"] = whole
                 new["posture.skill_sha256"] = pair["v4"]
@@ -359,16 +433,18 @@ def plan_migration(card: dict, side: dict, folder: Path, table: dict) -> dict:
     # the pair of files must be what the sidecar was written for
     onnx, card_p = folder / "policy.onnx", folder / "policy.training.json"
     if side.get("policy_sha256") != V.sha256_file(onnx):
-        problems.append("policy_sha256 in the sidecar is not the onnx's: "
-                        "the onnx changed after the sidecar was written")
+        problems.append(
+            "policy_sha256 in the sidecar is not the onnx's: the onnx changed after the sidecar was written"
+        )
     if side.get("training_card_sha256") and side["training_card_sha256"] != V.sha256_file(card_p):
         problems.append("the card changed after the sidecar was written")
     kinds = set(states.values())
     if not problems and kinds <= {"v4", "same"}:
         state = "v4"
     elif not problems and "v4" in kinds and kinds & {"v3"}:
-        problems.append("pins are a mix of v3 and v4 values: "
-                        + ", ".join(sorted(k for k, v in states.items() if v == "v4")))
+        problems.append(
+            "pins are a mix of v3 and v4 values: " + ", ".join(sorted(k for k, v in states.items() if v == "v4"))
+        )
         state = "mixed"
     else:
         state = "v3"
@@ -386,8 +462,9 @@ def migrate_one(folder: Path, table: dict, dry_run: bool = False) -> dict:
     """Re-certify one brain folder as v4. Returns a row: brain, ok, reason, v3 verdict, v4 verdict, seconds graded."""
     folder = Path(folder)
     row = {"brain": folder.name, "folder": str(folder), "ok": False, "dry_run": dry_run}
-    missing = [f for f in ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv")
-               if not (folder / f).is_file()]
+    missing = [
+        f for f in ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv") if not (folder / f).is_file()
+    ]
     if missing:
         return {**row, "reason": f"missing {', '.join(missing)} (fetch the brain with `brains.py fetch --no-verify`)"}
     card, side = _read(folder / "policy.training.json"), _read(folder / "policy.json")
@@ -417,17 +494,19 @@ def migrate_one(folder: Path, table: dict, dry_run: bool = False) -> dict:
         new["unite_version"] = L.CONTRACT_VERSION_LABEL
         new["migrated"] = {
             "from": side.get("unite_version") or f"v{side.get('contract_version', 3)}",
-            "to": L.CONTRACT_VERSION_LABEL, "date": now(), "tool": "recheck_brains.py migrate",
+            "to": L.CONTRACT_VERSION_LABEL,
+            "date": now(),
+            "tool": "recheck_brains.py migrate",
             "note": "v4 changed recipes and metadata only; the onnx is unchanged and was graded again on its corners",
-            "policy_sha256": onnx_sha, "old_pins": plan["old_pins"],
+            "policy_sha256": onnx_sha,
+            "old_pins": plan["old_pins"],
             **({"notes": plan["notes"]} if plan["notes"] else {}),
             "v3_verdict": {k: row["v3"][k] for k in ("passed", "total", "portable")},
         }
         (stage / "policy.training.json").write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
         t0 = time.monotonic()
         try:
-            recheck({"folder": str(stage), "creature": creature,
-                     "skill": (card.get("skill") or {}).get("name") or ""})
+            recheck({"folder": str(stage), "creature": creature, "skill": (card.get("skill") or {}).get("name") or ""})
         except Exception as ex:  # noqa: BLE001 - one brain that cannot be graded is reported, not fatal
             return {**row, "reason": f"could not grade: {ex}"[:400]}
         row["grade_s"] = round(time.monotonic() - t0, 1)
@@ -444,8 +523,13 @@ def migrate_one(folder: Path, table: dict, dry_run: bool = False) -> dict:
         if not dry_run:
             for f in ("policy.training.json", "policy.json", "eval.json"):
                 shutil.copy2(stage / f, folder / f)
-    row.update({"ok": True, "reason": "migrated" if not dry_run else "would migrate (dry run, nothing written)",
-                "changed": {k: row["v3"][k] != row["v4"][k] for k in ("passed", "portable")}})
+    row.update(
+        {
+            "ok": True,
+            "reason": "migrated" if not dry_run else "would migrate (dry run, nothing written)",
+            "changed": {k: row["v3"][k] != row["v4"][k] for k in ("passed", "portable")},
+        }
+    )
     return row
 
 
@@ -461,9 +545,11 @@ def cmd_migrate(folders, table_path: Path, dry_run: bool, as_json: bool) -> int:
         v3, v4 = r.get("v3"), r.get("v4")
         print(f"{'OK     ' if r['ok'] else 'REFUSED'} {r['brain']}: {r['reason']}")
         if v3 and v4:
-            print(f"  v3 {v3['passed']}/{v3['total']} portable={v3['portable']}   ->   v4 {v4['passed']}/{v4['total']} "
-                  f"scope={v4['scope']} ready={v4['ready']} portable={v4['portable']} robot_ready={v4['robot_ready']}"
-                  f"   (graded in {r.get('grade_s')} s)")
+            print(
+                f"  v3 {v3['passed']}/{v3['total']} portable={v3['portable']}   ->   v4 {v4['passed']}/{v4['total']} "
+                f"scope={v4['scope']} ready={v4['ready']} portable={v4['portable']} robot_ready={v4['robot_ready']}"
+                f"   (graded in {r.get('grade_s')} s)"
+            )
     return 0 if all(r["ok"] for r in rows) else 1
 
 
@@ -480,10 +566,14 @@ def selftest() -> int:
         a.mkdir()
         E._zero_policy(creature, a / "policy.onnx")
         hashes = V.load_contract(creature)["hashes"]
-        card = {"creature": creature, "skill": {"name": "walk"}, "tier": "smoke",
-                "envelope_sha256": T.envelope_sha256(T.load_envelope()),
-                **{k: hashes[k] for k in ("interface_sha256", "morphology_sha256", "physics_sha256")},
-                "eval": {"episodes": 1, "corners": {"nominal": {"pass": True}}}}
+        card = {
+            "creature": creature,
+            "skill": {"name": "walk"},
+            "tier": "smoke",
+            "envelope_sha256": T.envelope_sha256(T.load_envelope()),
+            **{k: hashes[k] for k in ("interface_sha256", "morphology_sha256", "physics_sha256")},
+            "eval": {"episodes": 1, "corners": {"nominal": {"pass": True}}},
+        }
         (a / "policy.training.json").write_text(json.dumps(card), encoding="utf-8")
         (a / "policy.json").write_text(json.dumps({"creature": creature, "portable": True}), encoding="utf-8")
         gone = root / "b_gone"
@@ -527,8 +617,9 @@ def _fake_v3(table: dict) -> dict:
         pair["v3"] = fake(sk)
     for mode, pair in t["eval_rules"].items():
         pair["v3"] = fake("rules" + mode)
-    t["postures_files_v3"] = {"d" * 64: {"posture_version": 1,
-                                         "skills": {sk: p["v3"] for sk, p in t["posture_skills"].items()}}}
+    t["postures_files_v3"] = {
+        "d" * 64: {"posture_version": 1, "skills": {sk: p["v3"] for sk, p in t["posture_skills"].items()}}
+    }
     return t
 
 
@@ -540,8 +631,11 @@ def _v3_brain(root: Path, name: str, table: dict, skill: str, mutate=None) -> Pa
     d = root / name
     d.mkdir()
     E._zero_policy(creature, d / "policy.onnx")
-    card = T.example_posture_card(env, contract, skill, tier="smoke") if P.is_posture_skill(skill) else \
-        T.example_card(env, contract, tier="smoke")
+    card = (
+        T.example_posture_card(env, contract, skill, tier="smoke")
+        if P.is_posture_skill(skill)
+        else T.example_card(env, contract, tier="smoke")
+    )
     card["eval"] = {"episodes": 1, "corners": {}, "rules_sha256": table["eval_rules"][command_mode(skill)]["v3"]}
     card["envelope_version"], card["envelope_sha256"] = 3, table["envelope"]["sha256"]["v3"]
     for k in ("interface_sha256", "morphology_sha256", "physics_sha256"):
@@ -553,11 +647,21 @@ def _v3_brain(root: Path, name: str, table: dict, skill: str, mutate=None) -> Pa
         mutate(card)
     (d / "policy.training.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
     T.write_example_log(d, env, card["reward"]["terms"])
-    side = {"policy_name": name, "creature": creature, "n_obs": 131, "n_action": 28, "contract_version": 3,
-            "unite_version": "v3.4", "policy_sha256": V.sha256_file(d / "policy.onnx"),
-            "training_card": "policy.training.json", "training_card_sha256": V.sha256_file(d / "policy.training.json"),
-            "envelope_version": 3, "envelope_sha256_16": table["envelope"]["sha256"]["v3"][:16],
-            "portable": False, "robot_ready": False}
+    side = {
+        "policy_name": name,
+        "creature": creature,
+        "n_obs": 131,
+        "n_action": 28,
+        "contract_version": 3,
+        "unite_version": "v3.4",
+        "policy_sha256": V.sha256_file(d / "policy.onnx"),
+        "training_card": "policy.training.json",
+        "training_card_sha256": V.sha256_file(d / "policy.training.json"),
+        "envelope_version": 3,
+        "envelope_sha256_16": table["envelope"]["sha256"]["v3"][:16],
+        "portable": False,
+        "robot_ready": False,
+    }
     if P.is_posture_skill(skill):
         side["postures_sha256_16"] = "d" * 16
     for k in ("interface_sha256", "morphology_sha256", "physics_sha256"):
@@ -569,11 +673,16 @@ def _v3_brain(root: Path, name: str, table: dict, skill: str, mutate=None) -> Pa
 def selftest_migration() -> None:
     """migrate: a synthetic v3 standing brain and a v3 posture brain (whole-file pin) are re-certified; a brain that
     was trained under another state is refused; --dry-run writes nothing; the onnx is never touched."""
-    real = migration_table({"envelope_version": 3, "envelope_sha256": "0" * 64, "postures_sha256": "1" * 64,
-                            "contract": {k: "2" * 64
-                                         for k in ("morphology_sha256", "interface_sha256", "physics_sha256")},
-                            "skill_sha256": {"air_step": "3" * 64},
-                            "rules_sha256": {"walk": "4" * 64, "air_step": "5" * 64}})
+    real = migration_table(
+        {
+            "envelope_version": 3,
+            "envelope_sha256": "0" * 64,
+            "postures_sha256": "1" * 64,
+            "contract": {k: "2" * 64 for k in ("morphology_sha256", "interface_sha256", "physics_sha256")},
+            "skill_sha256": {"air_step": "3" * 64},
+            "rules_sha256": {"walk": "4" * 64, "air_step": "5" * 64},
+        }
+    )
     assert set(real["contract"]) == {"morphology_sha256", "interface_sha256", "physics_sha256"} and real["eval_rules"]
     table = _fake_v3(real)
     with tempfile.TemporaryDirectory() as tmp:
@@ -593,8 +702,9 @@ def selftest_migration() -> None:
         card = _read(walk / "policy.training.json")
         side = _read(walk / "policy.json")
         cur_env = T.load_envelope()
-        assert (card["envelope_version"] == cur_env["envelope_version"]
-                and card["envelope_sha256"] == T.envelope_sha256(cur_env))
+        assert card["envelope_version"] == cur_env["envelope_version"] and card["envelope_sha256"] == T.envelope_sha256(
+            cur_env
+        )
         assert card["interface_sha256"] == table["contract"]["interface_sha256"]["v4"]
         assert card["eval"]["rules_sha256"] == E.rules_sha256("walk") and card["unite_version"] == "v4.0"
         mg = card["migrated"]
@@ -612,8 +722,9 @@ def selftest_migration() -> None:
         r = migrate_one(posture, table)
         assert r["ok"], r
         pcard, pside = _read(posture / "policy.training.json"), _read(posture / "policy.json")
-        assert (pcard["posture"]["skill_sha256"] == P.skill_sha256("air_step")
-                and "postures_sha256" not in pcard["posture"])
+        assert (
+            pcard["posture"]["skill_sha256"] == P.skill_sha256("air_step") and "postures_sha256" not in pcard["posture"]
+        )
         assert pcard["migrated"]["old_pins"]["card posture.postures_sha256"] == "d" * 64
         assert pside["scope"] == "posture" and pside["posture"] == "gantry" and pside["portable"] is False
         assert pside["skill_sha256_16"] == P.skill_sha256("air_step")[:16] and "postures_sha256_16" not in pside
@@ -666,14 +777,19 @@ def main() -> int:
         else:
             for r in rows:
                 b = r["before"]
-                print(f"{r['state']:8} {r['run']:45} {r['creature']:15} {r['skill']:16} {b['passed']}/{b['total']}"
-                      f"{' portable' if b['portable'] else ''}")
+                print(
+                    f"{r['state']:8} {r['run']:45} {r['creature']:15} {r['skill']:16} {b['passed']}/{b['total']}"
+                    f"{' portable' if b['portable'] else ''}"
+                )
             print({s: sum(1 for r in rows if r["state"] == s) for s in ("current", "stale", "removed", "migrate")})
         return 0
     status = run(rows, a.status, a.max_minutes, set(a.runs) if a.runs else None)
     changed = [r["run"] for r in status["results"] if r.get("changed")]
-    print(f"[recheck] {status['state']}: {status['done']}/{status['total']} re-checked, {len(changed)} changed"
-          + (f" ({', '.join(changed)})" if changed else ""), flush=True)
+    print(
+        f"[recheck] {status['state']}: {status['done']}/{status['total']} re-checked, {len(changed)} changed"
+        + (f" ({', '.join(changed)})" if changed else ""),
+        flush=True,
+    )
     return 0
 
 

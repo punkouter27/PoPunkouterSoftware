@@ -7,7 +7,7 @@
   "generated": {
     "tool": "pocontract",
     "tool_version": "4.0.0",
-    "source": "PoPunkouterSoftware/docs/unite/creatures/audience_worm3/import/source.xml",
+    "source": "PoPunkouterSoftware/unite/creatures/audience_worm3/import/source.xml",
     "written_at": "2026-12-15T02:26:48Z",
     "source_sha256": "1b93b4598a167a19b0a924bd761bda2d65b63793a1b770f929e7f2924792eee0"
   },

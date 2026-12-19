@@ -40,6 +40,7 @@ TOLERANCE = 1e-5
 
 # ---------------------------------------------------------------- quaternion helpers
 
+
 def quat_to_mat(q):
     """(w, x, y, z) -> 3x3 rotation matrix, MuJoCo convention."""
     w, x, y, z = q
@@ -47,11 +48,13 @@ def quat_to_mat(q):
     if n < 1e-12:
         return np.eye(3)
     s = 2.0 / n
-    return np.array([
-        [1 - s * (y * y + z * z), s * (x * y - z * w), s * (x * z + y * w)],
-        [s * (x * y + z * w), 1 - s * (x * x + z * z), s * (y * z - x * w)],
-        [s * (x * z - y * w), s * (y * z + x * w), 1 - s * (x * x + y * y)],
-    ])
+    return np.array(
+        [
+            [1 - s * (y * y + z * z), s * (x * y - z * w), s * (x * z + y * w)],
+            [s * (x * y + z * w), 1 - s * (x * x + z * z), s * (y * z - x * w)],
+            [s * (x * z - y * w), s * (y * z + x * w), 1 - s * (x * x + y * y)],
+        ]
+    )
 
 
 def projected_gravity(quat):
@@ -60,6 +63,7 @@ def projected_gravity(quat):
 
 
 # ---------------------------------------------------------------- the builder
+
 
 class RoleObs:
     """Builds the universal observation for one creature, from its contract."""
@@ -70,8 +74,9 @@ class RoleObs:
         self.roles = list(roles)
         self.n_roles = len(roles)
         self.mask = np.asarray(contract["roles"]["mask"], dtype=np.float32)
-        self.slots = {s["name"]: (int(s["start"]), int(s["size"]), float(s["scale"]))
-                      for s in contract["observation"]["slots"]}
+        self.slots = {
+            s["name"]: (int(s["start"]), int(s["size"]), float(s["scale"])) for s in contract["observation"]["slots"]
+        }
         self.n_obs = int(contract["observation"]["n_obs"])
         self.morphology_desc = np.asarray(contract["roles"]["morphology_desc"], dtype=np.float32)
 
@@ -89,8 +94,9 @@ class RoleObs:
 
     # -- the vector -----------------------------------------------------------------------------
 
-    def build(self, *, joint_pos, joint_vel, pelvis_quat, pelvis_angvel, prev_action,
-              command=(0.0, 0.0, 0.0), gait_phase=0.0):
+    def build(
+        self, *, joint_pos, joint_vel, pelvis_quat, pelvis_angvel, prev_action, command=(0.0, 0.0, 0.0), gait_phase=0.0
+    ):
         """joint_pos / joint_vel: {joint_name: value}. prev_action: 28 floats, role order."""
         obs = np.zeros(self.n_obs, dtype=np.float32)
 
@@ -128,17 +134,18 @@ class RoleObs:
             start, size, _scale = self.slots[name]
             if len(values) != size:
                 raise SystemExit(f"slot {name}: built {len(values)} values, contract says {size}")
-            obs[start:start + size] = values
+            obs[start : start + size] = values
         return obs
 
     # -- the inverse, for runtimes that only have a flat observation -------------------------------
 
     def slice(self, obs, name):
         start, size, _ = self.slots[name]
-        return np.asarray(obs)[start:start + size]
+        return np.asarray(obs)[start : start + size]
 
 
 # ---------------------------------------------------------------- goldens
+
 
 def _samples(creature, n=N_SAMPLES, seed=0):
     """Random states pushed through MuJoCo so the truth (quat, angular velocity) comes from the engine."""
@@ -166,9 +173,9 @@ def _samples(creature, n=N_SAMPLES, seed=0):
     for _ in range(n):
         mujoco.mj_resetData(m, d)
         # random free-joint pose near home, random joint angles inside their range
-        d.qpos[free_q:free_q + 3] = rng.normal(0, 0.1, 3) + d.qpos[free_q:free_q + 3]
+        d.qpos[free_q : free_q + 3] = rng.normal(0, 0.1, 3) + d.qpos[free_q : free_q + 3]
         q = rng.normal(size=4)
-        d.qpos[free_q + 3:free_q + 7] = q / np.linalg.norm(q)
+        d.qpos[free_q + 3 : free_q + 7] = q / np.linalg.norm(q)
         for name, (qa, _va) in hinge.items():
             lo, hi = m.jnt_range[mujoco.mj_name2id(m, T.mjOBJ_JOINT, name)]
             d.qpos[qa] = rng.uniform(lo, hi) if hi > lo else 0.0
@@ -177,23 +184,35 @@ def _samples(creature, n=N_SAMPLES, seed=0):
 
         joint_pos = {name: float(d.qpos[qa]) for name, (qa, _va) in hinge.items()}
         joint_vel = {name: float(d.qvel[va]) for name, (_qa, va) in hinge.items()}
-        quat = tuple(float(x) for x in d.qpos[free_q + 3:free_q + 7])
-        angvel = tuple(float(x) for x in d.qvel[free_v + 3:free_v + 6])
+        quat = tuple(float(x) for x in d.qpos[free_q + 3 : free_q + 7])
+        angvel = tuple(float(x) for x in d.qvel[free_v + 3 : free_v + 6])
         prev_action = rng.uniform(-1, 1, 28)
         command = tuple(float(x) for x in rng.uniform(-1, 1, 3))
         phase = float(rng.random())
 
         builder = RoleObs(contract)
-        obs = builder.build(joint_pos=joint_pos, joint_vel=joint_vel, pelvis_quat=quat,
-                            pelvis_angvel=angvel, prev_action=prev_action,
-                            command=command, gait_phase=phase)
-        rows.append({
-            "creature": creature,
-            "joint_pos": joint_pos, "joint_vel": joint_vel,
-            "pelvis_quat": quat, "pelvis_angvel": angvel,
-            "prev_action": prev_action.tolist(), "command": list(command), "gait_phase": phase,
-            "obs": obs,
-        })
+        obs = builder.build(
+            joint_pos=joint_pos,
+            joint_vel=joint_vel,
+            pelvis_quat=quat,
+            pelvis_angvel=angvel,
+            prev_action=prev_action,
+            command=command,
+            gait_phase=phase,
+        )
+        rows.append(
+            {
+                "creature": creature,
+                "joint_pos": joint_pos,
+                "joint_vel": joint_vel,
+                "pelvis_quat": quat,
+                "pelvis_angvel": angvel,
+                "prev_action": prev_action.tolist(),
+                "command": list(command),
+                "gait_phase": phase,
+                "obs": obs,
+            }
+        )
     return contract, rows
 
 
@@ -225,24 +244,28 @@ def verify_golden(creature):
     z = np.load(path)
     problems = []
     if str(z["interface_sha256_16"][0]) != contract["hashes"]["interface_sha256_16"]:
-        problems.append(f"{creature}: golden was written against interface {z['interface_sha256_16'][0]}, "
-                        f"contract is {contract['hashes']['interface_sha256_16']}; regenerate")
+        problems.append(
+            f"{creature}: golden was written against interface {z['interface_sha256_16'][0]}, "
+            f"contract is {contract['hashes']['interface_sha256_16']}; regenerate"
+        )
         return problems
 
     builder = RoleObs(contract)
     want = z["obs"]
-    got = np.stack([
-        builder.build(
-            joint_pos=json.loads(z["joint_pos_json"][i]),
-            joint_vel=json.loads(z["joint_vel_json"][i]),
-            pelvis_quat=z["pelvis_quat"][i],
-            pelvis_angvel=z["pelvis_angvel"][i],
-            prev_action=z["prev_action"][i],
-            command=z["command"][i],
-            gait_phase=float(z["gait_phase"][i]),
-        )
-        for i in range(len(want))
-    ])
+    got = np.stack(
+        [
+            builder.build(
+                joint_pos=json.loads(z["joint_pos_json"][i]),
+                joint_vel=json.loads(z["joint_vel_json"][i]),
+                pelvis_quat=z["pelvis_quat"][i],
+                pelvis_angvel=z["pelvis_angvel"][i],
+                prev_action=z["prev_action"][i],
+                command=z["command"][i],
+                gait_phase=float(z["gait_phase"][i]),
+            )
+            for i in range(len(want))
+        ]
+    )
     d = float(np.max(np.abs(want - got)))
     if d > TOLERANCE:
         problems.append(f"{creature}: max deviation {d:.3g} > {TOLERANCE}")
@@ -250,6 +273,7 @@ def verify_golden(creature):
 
 
 # ---------------------------------------------------------------- selftest
+
 
 def selftest():
     contract = json.loads((L.CREATURES / "unitree_r1_a5" / "contract.json").read_text(encoding="utf-8"))
@@ -264,36 +288,59 @@ def selftest():
     n = contract["observation"]["n_obs"]
     check("n_obs is 131", n == 131, f"({n})")
 
-    upright = b.build(joint_pos={}, joint_vel={}, pelvis_quat=(1, 0, 0, 0),
-                      pelvis_angvel=(0, 0, 0), prev_action=np.zeros(28))
+    upright = b.build(
+        joint_pos={}, joint_vel={}, pelvis_quat=(1, 0, 0, 0), pelvis_angvel=(0, 0, 0), prev_action=np.zeros(28)
+    )
     check("shape is (131,) float32", upright.shape == (131,) and upright.dtype == np.float32)
     check("upright gravity is (0,0,-1)", np.allclose(b.slice(upright, "projected_gravity"), [0, 0, -1], atol=1e-6))
 
     s, c = np.sin(np.pi / 4), np.cos(np.pi / 4)
-    rolled = b.build(joint_pos={}, joint_vel={}, pelvis_quat=(c, s, 0, 0),
-                     pelvis_angvel=(0, 0, 0), prev_action=np.zeros(28))
-    check("90 deg roll rotates gravity to (0,-1,0)",
-          np.allclose(b.slice(rolled, "projected_gravity"), [0, -1, 0], atol=1e-6),
-          str(np.round(b.slice(rolled, "projected_gravity"), 6)))
+    rolled = b.build(
+        joint_pos={}, joint_vel={}, pelvis_quat=(c, s, 0, 0), pelvis_angvel=(0, 0, 0), prev_action=np.zeros(28)
+    )
+    check(
+        "90 deg roll rotates gravity to (0,-1,0)",
+        np.allclose(b.slice(rolled, "projected_gravity"), [0, -1, 0], atol=1e-6),
+        str(np.round(b.slice(rolled, "projected_gravity"), 6)),
+    )
 
-    stationary = b.build(joint_pos={}, joint_vel={}, pelvis_quat=(1, 0, 0, 0), pelvis_angvel=(0, 0, 0),
-                         prev_action=np.zeros(28), command=(0, 0, 0), gait_phase=0.37)
+    stationary = b.build(
+        joint_pos={},
+        joint_vel={},
+        pelvis_quat=(1, 0, 0, 0),
+        pelvis_angvel=(0, 0, 0),
+        prev_action=np.zeros(28),
+        command=(0, 0, 0),
+        gait_phase=0.37,
+    )
     check("gait phase is [0,0] with no command", np.array_equal(b.slice(stationary, "gait_phase"), [0, 0]))
 
-    moving = b.build(joint_pos={}, joint_vel={}, pelvis_quat=(1, 0, 0, 0), pelvis_angvel=(0, 0, 0),
-                     prev_action=np.zeros(28), command=(0.5, 0, 0), gait_phase=0.0)
+    moving = b.build(
+        joint_pos={},
+        joint_vel={},
+        pelvis_quat=(1, 0, 0, 0),
+        pelvis_angvel=(0, 0, 0),
+        prev_action=np.zeros(28),
+        command=(0.5, 0, 0),
+        gait_phase=0.0,
+    )
     gp = b.slice(moving, "gait_phase")
     check("gait phase is [sin,cos] when commanded", np.allclose(gp, [0.0, 1.0], atol=1e-6), str(gp))
 
     mask = b.slice(upright, "role_mask")
     check("role_mask has 26 ones", int(mask.sum()) == 26, f"({int(mask.sum())})")
     morph_key = "morphology_desc"
-    check(f"{morph_key} is 8 finite floats", len(b.slice(upright, morph_key)) == 8 and np.isfinite(b.slice(upright, morph_key)).all())  # noqa: E501
+    check(
+        f"{morph_key} is 8 finite floats",
+        len(b.slice(upright, morph_key)) == 8 and np.isfinite(b.slice(upright, morph_key)).all(),
+    )  # noqa: E501
 
     # a masked role (toe_l, index 6) must be exactly zero in all three per-role blocks
     toe = b.roles.index("toe_l")
-    check("masked role toe_l is 0 in joint_pos/vel/prev_action",
-          all(b.slice(upright, s)[toe] == 0 for s in ("joint_pos_rel", "joint_vel", "prev_action")))
+    check(
+        "masked role toe_l is 0 in joint_pos/vel/prev_action",
+        all(b.slice(upright, s)[toe] == 0 for s in ("joint_pos_rel", "joint_vel", "prev_action")),
+    )
 
     # offsets are contiguous and match the contract
     at = 0
@@ -309,6 +356,7 @@ def selftest():
 
 # ---------------------------------------------------------------- cli
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("creature", nargs="*")
@@ -320,13 +368,14 @@ def main():
     if a.selftest:
         return selftest()
 
-    ids = a.creature or sorted(d.name for d in L.CREATURES.iterdir()
-                               if d.is_dir() and (d / "contract.json").exists())
+    ids = a.creature or sorted(d.name for d in L.CREATURES.iterdir() if d.is_dir() and (d / "contract.json").exists())
     if a.golden:
         for cid in ids:
             out, obs, contract = write_golden(cid)
-            print(f"wrote {out.relative_to(L.UNITE)}  {obs.shape[0]} samples, "
-                  f"{obs.shape[1]} floats, interface {contract['hashes']['interface_sha256_16']}")
+            print(
+                f"wrote {out.relative_to(L.UNITE)}  {obs.shape[0]} samples, "
+                f"{obs.shape[1]} floats, interface {contract['hashes']['interface_sha256_16']}"
+            )
         return 0
     if a.verify:
         bad = 0

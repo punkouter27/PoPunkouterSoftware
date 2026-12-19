@@ -39,10 +39,10 @@ import pocontract_lib as L  # noqa: E402
 
 POSTURES_PATH = L.UNITE / "postures.json"
 STANDING = "standing"
-GANTRY_BODY = "unite_gantry"   # the mocap anchor the gantry weld holds the root body to
-PLATEAU_RAMP = 0.25            # postures.json profiles.plateau
+GANTRY_BODY = "unite_gantry"  # the mocap anchor the gantry weld holds the root body to
+PLATEAU_RAMP = 0.25  # postures.json profiles.plateau
 PROFILES = ("bump", "sine", "wave2", "plateau")
-ACTIVE_CMD_NORM = 0.1          # role_obs: the gait clock reads 0 below this command norm ("still")
+ACTIVE_CMD_NORM = 0.1  # role_obs: the gait clock reads 0 below this command norm ("still")
 _CACHE: dict = {}
 
 
@@ -61,8 +61,15 @@ def skill_sha256(skill: str, defs: dict | None = None) -> str:
     count."""
     defs = defs or load()
     sd = defs["skills"][skill]
-    return L.fingerprint({"skill": sd, "posture": defs["postures"][sd["posture"]], "pass": defs["pass"],
-                          "task_weights": defs["task_weights"], "profiles": defs["profiles"]})
+    return L.fingerprint(
+        {
+            "skill": sd,
+            "posture": defs["postures"][sd["posture"]],
+            "pass": defs["pass"],
+            "task_weights": defs["task_weights"],
+            "profiles": defs["profiles"],
+        }
+    )
 
 
 def card_pin_error(pb: dict, skill: str) -> str | None:
@@ -75,8 +82,10 @@ def card_pin_error(pb: dict, skill: str) -> str | None:
     if pin is None:
         return f"card has no posture.skill_sha256 for {skill!r} (a v3 card: run recheck_brains.py migrate)"
     if pin != now:
-        return (f"card pins {skill} definition {str(pin)[:16]}... (postures v{pb.get('posture_version')}), "
-                f"current is {now[:16]}...: the skill, its posture or the pass rule changed since")
+        return (
+            f"card pins {skill} definition {str(pin)[:16]}... (postures v{pb.get('posture_version')}), "
+            f"current is {now[:16]}...: the skill, its posture or the pass rule changed since"
+        )
     return None
 
 
@@ -129,18 +138,25 @@ def pass_rules(skill: str) -> dict:
     """The posture pass rule of a skill: the shared posture limits plus the skill's own caps."""
     sd = skill_def(skill)
     base = {k: v for k, v in load()["pass"].items() if not k.startswith("_")}
-    return {**base, "peak_torque_frac_max": float(sd["limits"]["max_torque_frac"]),
-            "peak_joint_speed_rad_s_max": float(sd["limits"]["max_joint_speed_rad_s"]),
-            "track_rms_rad_max": float(sd["pass"]["track_rms_rad_max"])}
+    return {
+        **base,
+        "peak_torque_frac_max": float(sd["limits"]["max_torque_frac"]),
+        "peak_joint_speed_rad_s_max": float(sd["limits"]["max_joint_speed_rad_s"]),
+        "track_rms_rad_max": float(sd["pass"]["track_rms_rad_max"]),
+    }
 
 
 def corner_passes(res: dict, rules: dict) -> list[str]:
     """Why an eval corner result fails the posture rule ([] = pass). Missing numbers fail."""
     why = []
-    for key, lim in (("falls_per_min", "falls_per_min_max"), ("lin_vel_err_mps", "lin_vel_err_mps_max"),
-                     ("peak_torque_frac", "peak_torque_frac_max"),
-                     ("joint_limit_hits_per_min", "joint_limit_hits_per_min_max"),
-                     ("peak_joint_speed_rad_s", "peak_joint_speed_rad_s_max"), ("track_rms_rad", "track_rms_rad_max")):
+    for key, lim in (
+        ("falls_per_min", "falls_per_min_max"),
+        ("lin_vel_err_mps", "lin_vel_err_mps_max"),
+        ("peak_torque_frac", "peak_torque_frac_max"),
+        ("joint_limit_hits_per_min", "joint_limit_hits_per_min_max"),
+        ("peak_joint_speed_rad_s", "peak_joint_speed_rad_s_max"),
+        ("track_rms_rad", "track_rms_rad_max"),
+    ):
         v = res.get(key)
         if v is None or float(v) > float(rules[lim]):
             why.append(f"{key} {v} > {rules[lim]}")
@@ -154,11 +170,18 @@ def card_block(skill: str) -> dict:
     name = posture_of(skill)
     block = {"name": name, "posture_version": load()["posture_version"]}
     if sd:
-        block.update({"skill": skill, "skill_sha256": skill_sha256(skill),
-                      "command_meaning": dict(sd["command"]["meaning"]),
-                      "limits": dict(sd["limits"]), "pass": pass_rules(skill),
-                      "termination": termination(name), "corners": list(posture_def(name)["corners"]),
-                      "not_applicable": sorted(not_applicable(name))})
+        block.update(
+            {
+                "skill": skill,
+                "skill_sha256": skill_sha256(skill),
+                "command_meaning": dict(sd["command"]["meaning"]),
+                "limits": dict(sd["limits"]),
+                "pass": pass_rules(skill),
+                "termination": termination(name),
+                "corners": list(posture_def(name)["corners"]),
+                "not_applicable": sorted(not_applicable(name)),
+            }
+        )
     return block
 
 
@@ -197,8 +220,12 @@ def anchor_mocap_id(m) -> int:
 def quat_mul(a, b):
     w1, x1, y1, z1 = (float(v) for v in a)
     w2, x2, y2, z2 = (float(v) for v in b)
-    return [w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-            w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2]
+    return [
+        w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
+        w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+        w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+        w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+    ]
 
 
 def _lowest_collision_z(m, d) -> float:
@@ -390,10 +417,12 @@ def task_terms(q, qd, q_ref, force_frac, limits: dict, mmask, xp) -> dict:
     over_t = xp.clip((force_frac - soft_cap) / (1.0 - soft_cap), 0.0, None)
     fine = xp.exp(-err_move / float(tw["track_sigma2"]))
     coarse = xp.exp(-err_move / 0.5)
-    return {"task_track": float(tw["task_track"]) * (0.90 * fine + 0.10 * coarse),
-            "task_hold": float(tw["task_hold"]) * xp.exp(-err_hold / float(tw["hold_sigma2"])),
-            "task_joint_speed": float(tw["task_joint_speed"]) * (over_v * over_v).sum(-1),
-            "task_torque_cap": 10.0 * float(tw["task_torque_cap"]) * (over_t * over_t).sum(-1)}
+    return {
+        "task_track": float(tw["task_track"]) * (0.90 * fine + 0.10 * coarse),
+        "task_hold": float(tw["task_hold"]) * xp.exp(-err_hold / float(tw["hold_sigma2"])),
+        "task_joint_speed": float(tw["task_joint_speed"]) * (over_v * over_v).sum(-1),
+        "task_torque_cap": 10.0 * float(tw["task_torque_cap"]) * (over_t * over_t).sum(-1),
+    }
 
 
 def up_score(g_body, up_body, xp):
@@ -437,8 +466,16 @@ def peak_reference_speed(skill: str, roles: list[str], dt: float = 0.002) -> flo
 
 
 # ---------------------------------------------------------------------------------------------------- eval
-def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes: int = 20, episode_s: float = 10.0,
-                            seed: int = 100, smoke: bool = False) -> dict:
+def evaluate_posture_policy(
+    policy: Path,
+    creature: str,
+    skill: str,
+    *,
+    episodes: int = 20,
+    episode_s: float = 10.0,
+    seed: int = 100,
+    smoke: bool = False,
+) -> dict:
     """The posture certification (R50): the posture's corners (the envelope's own specs, only those that apply), the
     posture reset, the skill's command clock, and per corner terminations/min (reported as falls_per_min), base
     velocity error against 0, peak torque fraction, joint-limit hits, peak joint speed and tracking RMS. A corner
@@ -525,12 +562,19 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
                     for jn in jv:
                         jv[jn] += float(rng.normal(0.0, noise_std["joint_vel"]))
                     angvel = angvel + cfg["gyro_bias"] + rng.normal(0.0, noise_std["base_ang_vel"], size=3)
-                obs = ro.build(joint_pos=jp, joint_vel=jv, pelvis_quat=quat, pelvis_angvel=angvel,
-                               prev_action=prev_act, command=cmd[0], gait_phase=float(phase[0]))
+                obs = ro.build(
+                    joint_pos=jp,
+                    joint_vel=jv,
+                    pelvis_quat=quat,
+                    pelvis_angvel=angvel,
+                    prev_action=prev_act,
+                    command=cmd[0],
+                    gait_phase=float(phase[0]),
+                )
                 gs = ro.slots["projected_gravity"][0]
-                obs[gs:gs + 3] = E.gravity_in_body(quat, m.opt.gravity).astype(np.float32)
+                obs[gs : gs + 3] = E.gravity_in_body(quat, m.opt.gravity).astype(np.float32)
                 if cfg["noise_on"]:
-                    obs[gs:gs + 3] += rng.normal(0.0, noise_std["projected_gravity"], size=3).astype(np.float32)
+                    obs[gs : gs + 3] += rng.normal(0.0, noise_std["projected_gravity"], size=3).astype(np.float32)
                 raw = sess.run(None, {inp_name: obs.reshape(1, -1).astype(np.float32)})[0].reshape(-1)
                 act_queue.append(raw.copy())
                 applied = act_queue[0]
@@ -558,14 +602,18 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
 
                 g_body = E.gravity_in_body(d.qpos[3:7], m.opt.gravity)[None, :]
                 up = up_score(g_body, ks["up_body"][None, :], np)
-                drift = np.array([float(np.linalg.norm(d.qpos[0:3] - d.mocap_pos[anchor]))]) if anchor >= 0 \
-                    else np.zeros(1)
+                drift = (
+                    np.array([float(np.linalg.norm(d.qpos[0:3] - d.mocap_pos[anchor]))]) if anchor >= 0 else np.zeros(1)
+                )
                 ended = bool(terminated(posture, up, drift, np)[0]) or not np.isfinite(d.qpos).all()
                 if not ended and since_reset >= E.SETTLE_S:
                     err_sum += math.hypot(float(d.qvel[0]), float(d.qvel[1]))  # the base target is 0
                     err_n += 1
-                    q_ref = np.clip(jm["default"][s_ri] + motion.delta(phase, cmd, np)[0, s_ri],
-                                    jm["soft_lo"][s_ri], jm["soft_hi"][s_ri])
+                    q_ref = np.clip(
+                        jm["default"][s_ri] + motion.delta(phase, cmd, np)[0, s_ri],
+                        jm["soft_lo"][s_ri],
+                        jm["soft_hi"][s_ri],
+                    )
                     trk_sum += float(np.mean((d.qpos[s_adr] - q_ref) ** 2))
                     trk_n += 1
                     peak_speed = max(peak_speed, float(np.max(np.abs(d.qvel[v_adr]))))
@@ -590,10 +638,13 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
         }
         res["pass"] = not corner_passes(res, rules)
         results[corner_name] = res
-        print(f"  {corner_name:13s} {'PASS' if res['pass'] else 'FAIL'}  ends/min={res['falls_per_min']:.2f}  "
-              f"base_vel={res['lin_vel_err_mps']:.3f}  torque={res['peak_torque_frac']:.2f}  "
-              f"speed={res['peak_joint_speed_rad_s']:.2f}  track={res['track_rms_rad']:.3f}  "
-              f"limit_hits/min={res['joint_limit_hits_per_min']:.2f}", flush=True)
+        print(
+            f"  {corner_name:13s} {'PASS' if res['pass'] else 'FAIL'}  ends/min={res['falls_per_min']:.2f}  "
+            f"base_vel={res['lin_vel_err_mps']:.3f}  torque={res['peak_torque_frac']:.2f}  "
+            f"speed={res['peak_joint_speed_rad_s']:.2f}  track={res['track_rms_rad']:.3f}  "
+            f"limit_hits/min={res['joint_limit_hits_per_min']:.2f}",
+            flush=True,
+        )
     _ = sd
     return results
 
@@ -615,8 +666,10 @@ def selftest() -> int:
     c = json.loads((L.CREATURES / "unitree_r1_a5" / "contract.json").read_text(encoding="utf-8"))
     roles = list(c["roles"]["canonical_order"])
     defs = load()
-    check("posture_version 3, three postures", defs["posture_version"] == 3
-          and set(defs["postures"]) == {STANDING, "gantry", "supine"})
+    check(
+        "posture_version 3, three postures",
+        defs["posture_version"] == 3 and set(defs["postures"]) == {STANDING, "gantry", "supine"},
+    )
     # every skill: known posture, reference starts and ends at rest, its own speed under the declared cap
     for sid, sd in defs["skills"].items():
         mo = Motion(sid, roles)
@@ -625,8 +678,10 @@ def selftest() -> int:
         d1 = np.abs(mo.delta(np.ones(1), cmd, np)).max()
         pk = peak_reference_speed(sid, roles)
         cap = float(sd["limits"]["max_joint_speed_rad_s"])
-        check(f"{sid}: rest at phase 0/1, ref speed {pk:.2f} <= 0.9 x cap {cap}",
-              d0 < 1e-9 and d1 < 1e-9 and pk <= 0.9 * cap + 1e-9 and sd["posture"] in defs["postures"])
+        check(
+            f"{sid}: rest at phase 0/1, ref speed {pk:.2f} <= 0.9 x cap {cap}",
+            d0 < 1e-9 and d1 < 1e-9 and pk <= 0.9 * cap + 1e-9 and sd["posture"] in defs["postures"],
+        )
         # the reference stays inside the soft joint limits (the action map would clip it otherwise)
         jm_lo = {j["role"]: j for j in c["morphology"]["joints"] if j.get("role")}
         worst = 0.0
@@ -662,7 +717,7 @@ def selftest() -> int:
             b = mo.delta(torch.as_tensor(ph), torch.as_tensor(cmd), torch).numpy()
             p1, w1 = advance_phase(ph, cmd, 0.02, np)
             p2, w2 = advance_phase(torch.as_tensor(ph), torch.as_tensor(cmd), 0.02, torch)
-            q, qd, qr = rng.normal(0, .3, (B, 24)), rng.normal(0, 3, (B, 24)), rng.normal(0, .3, (B, 24))
+            q, qd, qr = rng.normal(0, 0.3, (B, 24)), rng.normal(0, 3, (B, 24)), rng.normal(0, 0.3, (B, 24))
             ff = rng.uniform(0, 1, (B, 26))
             lim = defs["skills"][sid]["limits"]
             mm = np.asarray(move_mask(mo, range(1, 25)))
@@ -673,22 +728,30 @@ def selftest() -> int:
             cm2 = command_move_mask(mo, range(1, 25), torch.as_tensor(cmd), tmm, torch)
             t3 = task_terms(q, qd, qr, ff, lim, cm1, np)
             t4 = task_terms(tq, tqd, tqr, tff, lim, cm2, torch)
-            cm_diff = max(float(np.abs(cm1 - cm2.numpy()).max()),
-                          max(float(np.abs(t3[k] - t4[k].numpy()).max()) for k in t3))
-            check(f"{sid}: per-command move mask, numpy == torch, never wider than the skill's own",
-                  cm_diff < 1e-9 and bool((cm1 <= mm[None, :] + 1e-12).all()) and bool((cm1.sum(-1) > 0).all()),
-                  f"(max diff {cm_diff:.1e}, {cm1.sum(-1).min():.0f}-{cm1.sum(-1).max():.0f} of {mm.sum():.0f} joints)")
-            diff = max(float(np.abs(a - b).max()), float(np.abs(p1 - p2.numpy()).max()),
-                       float(np.abs(w1 ^ w2.numpy()).max()),
-                       max(float(np.abs(t1[k] - t2[k].numpy()).max()) for k in t1))
+            cm_diff = max(
+                float(np.abs(cm1 - cm2.numpy()).max()), max(float(np.abs(t3[k] - t4[k].numpy()).max()) for k in t3)
+            )
+            check(
+                f"{sid}: per-command move mask, numpy == torch, never wider than the skill's own",
+                cm_diff < 1e-9 and bool((cm1 <= mm[None, :] + 1e-12).all()) and bool((cm1.sum(-1) > 0).all()),
+                f"(max diff {cm_diff:.1e}, {cm1.sum(-1).min():.0f}-{cm1.sum(-1).max():.0f} of {mm.sum():.0f} joints)",
+            )
+            diff = max(
+                float(np.abs(a - b).max()),
+                float(np.abs(p1 - p2.numpy()).max()),
+                float(np.abs(w1 ^ w2.numpy()).max()),
+                max(float(np.abs(t1[k] - t2[k].numpy()).max()) for k in t1),
+            )
             check(f"{sid}: numpy == torch (reference, clock, task terms)", diff < 1e-9, f"(max diff {diff:.1e})")
     else:
         print("  (torch not installed: numpy vs torch skipped)")
 
     # the clock: still -> phase 0; active -> wraps; a still command never wraps
     p, w = advance_phase(np.array([0.99, 0.5, 0.3]), np.array([[1.0, 0, 0], [0.5, 0, 0], [0.0, 0, 0]]), 0.02, np)
-    check("clock wraps at 1, holds 0 while still", abs(p[0] - 0.01) < 1e-12 and w[0] and not w[1] and p[2] == 0.0
-          and not w[2])
+    check(
+        "clock wraps at 1, holds 0 while still",
+        abs(p[0] - 0.01) < 1e-12 and w[0] and not w[1] and p[2] == 0.0 and not w[2],
+    )
 
     # poses: gantry feet clear of the floor and held; supine on its back, low, settled
     import mujoco
@@ -703,21 +766,30 @@ def selftest() -> int:
         low = _lowest_collision_z(m, d)
         g_body = E.gravity_in_body(d.qpos[3:7], m.opt.gravity)
         if posture == "gantry":
-            check("gantry: anchor present, feet >= 0.12 m clear", anchor_mocap_id(m) >= 0 and low >= 0.12,
-                  f"(lowest {low:.3f} m)")
+            check(
+                "gantry: anchor present, feet >= 0.12 m clear",
+                anchor_mocap_id(m) >= 0 and low >= 0.12,
+                f"(lowest {low:.3f} m)",
+            )
             jm = E._joint_maps(m, c)
             for ri, ai in jm["act"].items():
                 d.ctrl[ai] = jm["default"][ri]
             for _ in range(400):  # 2 s held at the defaults: the weld holds, no contact
                 mujoco.mj_step(m, d)
             drift = float(np.linalg.norm(d.qpos[0:3] - d.mocap_pos[anchor_mocap_id(m)]))
-            check("gantry: 2 s on the weld, drift < 1 cm, no floor contact", drift < 0.01 and d.ncon == 0,
-                  f"(drift {drift * 1000:.1f} mm, contacts {d.ncon})")
+            check(
+                "gantry: 2 s on the weld, drift < 1 cm, no floor contact",
+                drift < 0.01 and d.ncon == 0,
+                f"(drift {drift * 1000:.1f} mm, contacts {d.ncon})",
+            )
         else:
             up = float(up_score(g_body[None, :], ks["up_body"][None, :], np)[0])
             chest_up = -float(g_body[0])
-            check("supine: lying on the back (chest up), pelvis low, up = 1", chest_up > 0.8 and d.qpos[2] < 0.3
-                  and abs(up - 1.0) < 1e-6, f"(chest-up {chest_up:.2f}, pelvis z {d.qpos[2]:.3f} m)")
+            check(
+                "supine: lying on the back (chest up), pelvis low, up = 1",
+                chest_up > 0.8 and d.qpos[2] < 0.3 and abs(up - 1.0) < 1e-6,
+                f"(chest-up {chest_up:.2f}, pelvis z {d.qpos[2]:.3f} m)",
+            )
     std = E._build_eval_model("unitree_r1_a5")[0]
     check("standing model unchanged by postures (no gantry anchor)", anchor_mocap_id(std) == -1)
 
@@ -747,8 +819,12 @@ def main() -> int:
     if a.show:
         c = json.loads((L.CREATURES / a.creature / "contract.json").read_text(encoding="utf-8"))
         roles = list(c["roles"]["canonical_order"])
-        print(json.dumps({**card_block(a.show), "reference_peak_speed_rad_s":
-                          round(peak_reference_speed(a.show, roles), 3)}, indent=2))
+        print(
+            json.dumps(
+                {**card_block(a.show), "reference_peak_speed_rad_s": round(peak_reference_speed(a.show, roles), 3)},
+                indent=2,
+            )
+        )
         return 0
     ap.print_help()
     return 0

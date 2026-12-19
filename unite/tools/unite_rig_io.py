@@ -40,13 +40,15 @@ class BadInput(SystemExit):
 
 
 # Only rigged meshes are imported (owner, 2026-12-02): auto-rigging a bare mesh is not part of UNITE.
-NOT_RIGGED = ("this mesh has no skeleton and skin weights, and only rigged meshes can be added. Rig it first "
-              "(Mixamo, AccuRig, Mesh2Motion or Blender), then upload the rigged .fbx or .glb.")
+NOT_RIGGED = (
+    "this mesh has no skeleton and skin weights, and only rigged meshes can be added. Rig it first "
+    "(Mixamo, AccuRig, Mesh2Motion or Blender), then upload the rigged .fbx or .glb."
+)
 
 
 BLENDER_DEFAULT = r"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
 
-_FBX_TO_GLB = r'''
+_FBX_TO_GLB = r"""
 import sys, bpy
 argv = sys.argv[sys.argv.index("--") + 1:]
 src, dst, textures = argv[0], argv[1], argv[2] == "1"
@@ -72,17 +74,17 @@ bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", export_skins=True, 
     export_apply=False, export_yup=True, export_morph=False,
     export_image_format="AUTO" if textures else "NONE", export_materials="EXPORT")
 print("UNITE_WROTE", dst)
-'''
+"""
 
 
 @dataclass
 class Rig:
     bone_names: list[str]
     bone_parent: list[int]
-    bone_world: np.ndarray                 # (B, 4, 4)
-    verts: np.ndarray                      # (N, 3)
-    faces: np.ndarray                      # (M, 3) int64
-    weights: np.ndarray                    # (N, B) float32, rows sum to 1
+    bone_world: np.ndarray  # (B, 4, 4)
+    verts: np.ndarray  # (N, 3)
+    faces: np.ndarray  # (M, 3) int64
+    weights: np.ndarray  # (N, B) float32, rows sum to 1
     prims: list[tuple[int, int, int]] = field(default_factory=list)
     materials: list[dict] = field(default_factory=list)
     uv: np.ndarray | None = None
@@ -95,11 +97,23 @@ class Rig:
         bw[:, :3, :3] = R @ bw[:, :3, :3]
         bw[:, :3, 3] = (s * (R @ self.bone_world[:, :3, 3].T)).T + t
         v = (s * (R @ self.verts.T)).T + t
-        return Rig(self.bone_names, self.bone_parent, bw, v, self.faces, self.weights, self.prims, self.materials,
-                   self.uv, self.images, self.source)
+        return Rig(
+            self.bone_names,
+            self.bone_parent,
+            bw,
+            v,
+            self.faces,
+            self.weights,
+            self.prims,
+            self.materials,
+            self.uv,
+            self.images,
+            self.source,
+        )
 
 
 # ---------------------------------------------------------------- GLB reading
+
 
 def _read_chunks(path: Path):
     raw = Path(path).read_bytes()
@@ -109,7 +123,7 @@ def _read_chunks(path: Path):
     off, gltf, binary = 12, None, b""
     while off < len(raw):
         ln, typ = struct.unpack_from("<I4s", raw, off)
-        chunk = raw[off + 8:off + 8 + ln]
+        chunk = raw[off + 8 : off + 8 + ln]
         if typ == b"JSON":
             gltf = json.loads(chunk)
         elif typ == b"BIN\0":
@@ -153,11 +167,13 @@ def _node_local(n) -> np.ndarray:
         return np.array(n["matrix"], dtype=np.float64).reshape(4, 4).T
     T = np.eye(4)
     x, y, z, w = n.get("rotation", [0, 0, 0, 1])
-    R = np.array([
-        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
-    ])
+    R = np.array(
+        [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ]
+    )
     T[:3, :3] = R * np.array(n.get("scale", [1, 1, 1]))[None, :]
     T[:3, 3] = n.get("translation", [0, 0, 0])
     return T
@@ -215,14 +231,19 @@ def read_glb(path) -> Rig:
         img = None
         if tex is not None and tex < len(gltf.get("textures", [])):
             img = gltf["textures"][tex].get("source")
-        materials.append({"name": m.get("name", "material"),
-                          "color": list(pbr.get("baseColorFactor", [0.8, 0.8, 0.8, 1.0])), "texture": img})
+        materials.append(
+            {
+                "name": m.get("name", "material"),
+                "color": list(pbr.get("baseColorFactor", [0.8, 0.8, 0.8, 1.0])),
+                "texture": img,
+            }
+        )
     images = []
     for im in gltf.get("images", []):
         if "bufferView" in im:
             v = gltf["bufferViews"][im["bufferView"]]
             o = v.get("byteOffset", 0)
-            images.append({"mime": im.get("mimeType", "image/png"), "data": binary[o:o + v["byteLength"]]})
+            images.append({"mime": im.get("mimeType", "image/png"), "data": binary[o : o + v["byteLength"]]})
         else:
             images.append(None)
 
@@ -241,11 +262,15 @@ def read_glb(path) -> Rig:
             continue
         if skin is not None:
             if "inverseBindMatrices" in skin:
-                ibm = (_accessor(gltf, binary, skin["inverseBindMatrices"]).astype(np.float64)
-                       .reshape(-1, 4, 4).transpose(0, 2, 1))
+                ibm = (
+                    _accessor(gltf, binary, skin["inverseBindMatrices"])
+                    .astype(np.float64)
+                    .reshape(-1, 4, 4)
+                    .transpose(0, 2, 1)
+                )
             else:
                 ibm = np.tile(np.eye(4), (len(skin["joints"]), 1, 1))
-            jm = np.stack([G(j) @ ibm[k] for k, j in enumerate(skin["joints"])])   # skinning matrices
+            jm = np.stack([G(j) @ ibm[k] for k, j in enumerate(skin["joints"])])  # skinning matrices
             jmap = np.array([bidx[j] for j in skin["joints"]])
         for p in mesh["primitives"]:
             if p.get("mode", 4) != 4:
@@ -275,7 +300,7 @@ def read_glb(path) -> Rig:
                 if k == 0:
                     raise BadInput(f"mesh {mesh.get('name')!r} has a skin but no JOINTS_0/WEIGHTS_0")
                 bad = total < 1e-6
-                if bad.any():   # unweighted vertices: leave them where the mesh node puts them, on the root bone
+                if bad.any():  # unweighted vertices: leave them where the mesh node puts them, on the root bone
                     out[bad] = (G(ni) @ ph[bad].T).T[:, :3]
                     w[bad, 0] = 1.0
                     total[bad] = 1.0
@@ -313,13 +338,22 @@ def read_glb(path) -> Rig:
             Rk = -Rk
         bw[k, :3, :3] = Rk
     return Rig(
-        bone_names=names, bone_parent=[bone_parent(n) for n in bone_nodes], bone_world=bw,
-        verts=np.concatenate(V), faces=np.concatenate(F), weights=np.concatenate(W), prims=prims,
-        materials=materials, uv=np.concatenate(UV) if (has_uv and UV) else None, images=images, source=str(path),
+        bone_names=names,
+        bone_parent=[bone_parent(n) for n in bone_nodes],
+        bone_world=bw,
+        verts=np.concatenate(V),
+        faces=np.concatenate(F),
+        weights=np.concatenate(W),
+        prims=prims,
+        materials=materials,
+        uv=np.concatenate(UV) if (has_uv and UV) else None,
+        images=images,
+        source=str(path),
     )
 
 
 # ---------------------------------------------------------------- FBX -> GLB through Blender
+
 
 def _blender_install_candidates() -> list[Path]:
     """Installed Blender executables under Program Files, newest version first."""
@@ -332,15 +366,17 @@ def _blender_install_candidates() -> list[Path]:
 
 def find_blender(explicit: str | None = None) -> str:
     cands = [
-        explicit, os.environ.get("BLENDER"), shutil.which("blender"),
-        *_blender_install_candidates(), BLENDER_DEFAULT,
+        explicit,
+        os.environ.get("BLENDER"),
+        shutil.which("blender"),
+        *_blender_install_candidates(),
+        BLENDER_DEFAULT,
     ]
     for cand in cands:
         if cand and Path(cand).exists():
             return str(cand)
     raise BadInput(
-        "an .fbx needs Blender to convert it to .glb: "
-        "install Blender, pass --blender <blender.exe>, or set BLENDER"
+        "an .fbx needs Blender to convert it to .glb: install Blender, pass --blender <blender.exe>, or set BLENDER"
     )
 
 
@@ -349,9 +385,22 @@ def fbx_to_glb(fbx: Path, out_glb: Path, blender: str | None = None, textures: b
     with tempfile.TemporaryDirectory() as tmp:
         script = Path(tmp) / "fbx_to_glb.py"
         script.write_text(_FBX_TO_GLB, encoding="utf-8")
-        r = subprocess.run([exe, "-b", "--factory-startup", "--python", str(script), "--",
-                            str(fbx), str(out_glb), "1" if textures else "0"],
-                           capture_output=True, text=True, timeout=900)
+        r = subprocess.run(
+            [
+                exe,
+                "-b",
+                "--factory-startup",
+                "--python",
+                str(script),
+                "--",
+                str(fbx),
+                str(out_glb),
+                "1" if textures else "0",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=900,
+        )
     if r.returncode != 0 or not Path(out_glb).exists():
         tail = "\n".join((r.stdout + r.stderr).splitlines()[-20:])
         raise BadInput(f"Blender could not convert {fbx}:\n{tail}")
@@ -362,6 +411,7 @@ def fbx_to_glb(fbx: Path, out_glb: Path, blender: str | None = None, textures: b
 
 
 # ---------------------------------------------------------------- GLB writing (synthetic fixtures)
+
 
 def write_glb(path: Path, gltf: dict, binary: bytes) -> None:
     js = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
@@ -402,8 +452,12 @@ def _tube(a: np.ndarray, b: np.ndarray, r: float, segs: int = 10, rings: int = 6
     return np.array(verts), np.array(faces)
 
 
-def synthetic_glb(path: Path, bones: list[tuple[str, str | None, tuple, float]], prefix: str = "",
-                  extra_bones: list[tuple[str, str]] = ()) -> Path:
+def synthetic_glb(
+    path: Path,
+    bones: list[tuple[str, str | None, tuple, float]],
+    prefix: str = "",
+    extra_bones: list[tuple[str, str]] = (),
+) -> Path:
     """A tiny skinned glTF: bones = [(name, parent, head_xyz (glTF Y-up metres), radius)]. Every bone with a radius
     > 0 gets a tube from its head to the mean head of its children (or a short stub); vertices near the two ends are
     blended 70/30 with the neighbouring bone so the weights are genuinely smooth. extra_bones = [(name, parent)]
@@ -460,8 +514,12 @@ def synthetic_glb(path: Path, bones: list[tuple[str, str | None, tuple, float]],
         raw = np.ascontiguousarray(arr).tobytes()
         views.append({"buffer": 0, "byteOffset": len(buf), "byteLength": len(raw)})
         buf.extend(raw)
-        a = {"bufferView": len(views) - 1, "componentType": comp, "count": int(arr.shape[0]),
-             "type": {1: "SCALAR", 3: "VEC3", 4: "VEC4", 16: "MAT4"}[arr.shape[1] if arr.ndim > 1 else 1]}
+        a = {
+            "bufferView": len(views) - 1,
+            "componentType": comp,
+            "count": int(arr.shape[0]),
+            "type": {1: "SCALAR", 3: "VEC3", 4: "VEC4", 16: "MAT4"}[arr.shape[1] if arr.ndim > 1 else 1],
+        }
         if minmax:
             a["min"], a["max"] = arr.min(axis=0).tolist(), arr.max(axis=0).tolist()
         accs.append(a)
@@ -477,8 +535,12 @@ def synthetic_glb(path: Path, bones: list[tuple[str, str | None, tuple, float]],
         if p:
             nodes[idx[p]].setdefault("children", []).append(idx[n])
     roots = [idx[n] for n in order if parent[n] is None]
-    ibm = np.stack([np.linalg.inv(np.block([[np.eye(3), heads[n][:, None]], [np.zeros((1, 3)), np.ones((1, 1))]])).T
-                    .reshape(-1) for n in order]).astype(np.float32)
+    ibm = np.stack(
+        [
+            np.linalg.inv(np.block([[np.eye(3), heads[n][:, None]], [np.zeros((1, 3)), np.ones((1, 1))]])).T.reshape(-1)
+            for n in order
+        ]
+    ).astype(np.float32)
     a_pos = add(P, 5126, 3, True)
     a_j = add(Jn, 5123, 4)
     a_w = add(Wn, 5126, 4)
@@ -486,13 +548,28 @@ def synthetic_glb(path: Path, bones: list[tuple[str, str | None, tuple, float]],
     a_ibm = add(ibm, 5126, 16)
     mesh_node = len(nodes)
     nodes.append({"name": "body", "mesh": 0, "skin": 0})
-    gltf = {"asset": {"version": "2.0", "generator": "unite_rig_io.synthetic_glb"}, "scene": 0,
-            "scenes": [{"nodes": roots + [mesh_node]}], "nodes": nodes,
-            "skins": [{"joints": list(range(len(order))), "inverseBindMatrices": a_ibm}],
-            "materials": [{"name": "skin", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.6, 0.5, 1]}}],
-            "meshes": [{"primitives": [{"attributes": {"POSITION": a_pos, "JOINTS_0": a_j, "WEIGHTS_0": a_w},
-                                        "indices": a_i, "material": 0}]}],
-            "buffers": [{"byteLength": len(buf)}], "bufferViews": views, "accessors": accs}
+    gltf = {
+        "asset": {"version": "2.0", "generator": "unite_rig_io.synthetic_glb"},
+        "scene": 0,
+        "scenes": [{"nodes": roots + [mesh_node]}],
+        "nodes": nodes,
+        "skins": [{"joints": list(range(len(order))), "inverseBindMatrices": a_ibm}],
+        "materials": [{"name": "skin", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.6, 0.5, 1]}}],
+        "meshes": [
+            {
+                "primitives": [
+                    {
+                        "attributes": {"POSITION": a_pos, "JOINTS_0": a_j, "WEIGHTS_0": a_w},
+                        "indices": a_i,
+                        "material": 0,
+                    }
+                ]
+            }
+        ],
+        "buffers": [{"byteLength": len(buf)}],
+        "bufferViews": views,
+        "accessors": accs,
+    }
     write_glb(path, gltf, bytes(buf))
     return Path(path)
 
@@ -524,48 +601,100 @@ def _humanoid_heads(names: dict, a_pose: bool = False) -> list[tuple[str, str | 
     return out
 
 
-MIXAMO_NAMES = {"pelvis": "Hips", "spine": "Spine", "chest": "Spine1", "neck": "Neck", "head": "Head",
-                "clavicle_l": "LeftShoulder", "upperarm_l": "LeftArm", "forearm_l": "LeftForeArm",
-                "hand_l": "LeftHand", "thigh_l": "LeftUpLeg", "shin_l": "LeftLeg", "foot_l": "LeftFoot",
-                "toe_l": "LeftToeBase", "clavicle_r": "RightShoulder", "upperarm_r": "RightArm",
-                "forearm_r": "RightForeArm", "hand_r": "RightHand", "thigh_r": "RightUpLeg", "shin_r": "RightLeg",
-                "foot_r": "RightFoot", "toe_r": "RightToeBase"}
-UE5_NAMES = {"pelvis": "pelvis", "spine": "spine_01", "chest": "spine_03", "neck": "neck_01", "head": "head",
-             **{f"{p}_{s}": f"{q}_{s}" for s in "lr" for p, q in (
-                 ("clavicle", "clavicle"), ("upperarm", "upperarm"), ("forearm", "lowerarm"), ("hand", "hand"),
-                 ("thigh", "thigh"), ("shin", "calf"), ("foot", "foot"), ("toe", "ball"))}}
+MIXAMO_NAMES = {
+    "pelvis": "Hips",
+    "spine": "Spine",
+    "chest": "Spine1",
+    "neck": "Neck",
+    "head": "Head",
+    "clavicle_l": "LeftShoulder",
+    "upperarm_l": "LeftArm",
+    "forearm_l": "LeftForeArm",
+    "hand_l": "LeftHand",
+    "thigh_l": "LeftUpLeg",
+    "shin_l": "LeftLeg",
+    "foot_l": "LeftFoot",
+    "toe_l": "LeftToeBase",
+    "clavicle_r": "RightShoulder",
+    "upperarm_r": "RightArm",
+    "forearm_r": "RightForeArm",
+    "hand_r": "RightHand",
+    "thigh_r": "RightUpLeg",
+    "shin_r": "RightLeg",
+    "foot_r": "RightFoot",
+    "toe_r": "RightToeBase",
+}
+UE5_NAMES = {
+    "pelvis": "pelvis",
+    "spine": "spine_01",
+    "chest": "spine_03",
+    "neck": "neck_01",
+    "head": "head",
+    **{
+        f"{p}_{s}": f"{q}_{s}"
+        for s in "lr"
+        for p, q in (
+            ("clavicle", "clavicle"),
+            ("upperarm", "upperarm"),
+            ("forearm", "lowerarm"),
+            ("hand", "hand"),
+            ("thigh", "thigh"),
+            ("shin", "calf"),
+            ("foot", "foot"),
+            ("toe", "ball"),
+        )
+    },
+}
 
 
 def synthetic_humanoid(path: Path, convention: str) -> Path:
     if convention == "mixamo":
         bones = _humanoid_heads(MIXAMO_NAMES)
-        extra = [("LeftHandIndex1", "LeftHand"), ("RightHandIndex1", "RightHand"), ("HeadTop_End", "Head"),
-                 ("LeftToe_End", "LeftToeBase"), ("RightToe_End", "RightToeBase"), ("Spine2", "Spine1")]
+        extra = [
+            ("LeftHandIndex1", "LeftHand"),
+            ("RightHandIndex1", "RightHand"),
+            ("HeadTop_End", "Head"),
+            ("LeftToe_End", "LeftToeBase"),
+            ("RightToe_End", "RightToeBase"),
+            ("Spine2", "Spine1"),
+        ]
         return synthetic_glb(path, bones, prefix="mixamorig:", extra_bones=extra)
     if convention == "ue5":
         bones = _humanoid_heads(UE5_NAMES, a_pose=True)
         # UE5 has a root bone on the floor above the pelvis, twist bones and IK helpers
         bones = [("root", None, (0, 0, 0), 0.0)] + [(n, p or "root", h, r) for n, p, h, r in bones]
-        extra = [("upperarm_twist_01_l", "upperarm_l"), ("upperarm_twist_01_r", "upperarm_r"),
-                 ("lowerarm_twist_01_l", "lowerarm_l"), ("calf_twist_01_l", "calf_l"), ("thigh_twist_01_r", "thigh_r"),
-                 ("index_01_l", "hand_l"), ("ik_foot_root", "root"), ("spine_02", "spine_01"), ("neck_02", "neck_01")]
+        extra = [
+            ("upperarm_twist_01_l", "upperarm_l"),
+            ("upperarm_twist_01_r", "upperarm_r"),
+            ("lowerarm_twist_01_l", "lowerarm_l"),
+            ("calf_twist_01_l", "calf_l"),
+            ("thigh_twist_01_r", "thigh_r"),
+            ("index_01_l", "hand_l"),
+            ("ik_foot_root", "root"),
+            ("spine_02", "spine_01"),
+            ("neck_02", "neck_01"),
+        ]
         return synthetic_glb(path, bones, extra_bones=extra)
     raise ValueError(convention)
 
 
 def synthetic_quadruped(path: Path) -> Path:
     """A 0.5 m tall dog-like rig with deliberately unhelpful bone names (bone_0 ...), facing glTF +Z."""
-    b = [("bone_0", None, (0, 0.50, 0.0), 0.10),            # body centre (root)
-         ("bone_1", "bone_0", (0, 0.52, 0.22), 0.09),       # chest
-         ("bone_2", "bone_1", (0, 0.62, 0.40), 0.06),       # neck
-         ("bone_3", "bone_2", (0, 0.66, 0.50), 0.07),       # head
-         ("bone_4", "bone_0", (0, 0.52, -0.26), 0.03)]      # tail
+    b = [
+        ("bone_0", None, (0, 0.50, 0.0), 0.10),  # body centre (root)
+        ("bone_1", "bone_0", (0, 0.52, 0.22), 0.09),  # chest
+        ("bone_2", "bone_1", (0, 0.62, 0.40), 0.06),  # neck
+        ("bone_3", "bone_2", (0, 0.66, 0.50), 0.07),  # head
+        ("bone_4", "bone_0", (0, 0.52, -0.26), 0.03),
+    ]  # tail
     k = 5
     for fz, attach in ((0.22, "bone_1"), (-0.18, "bone_0")):
         for sx in (1, -1):
             n0, n1, n2 = f"bone_{k}", f"bone_{k + 1}", f"bone_{k + 2}"
-            b += [(n0, attach, (sx * 0.09, 0.46, fz), 0.045),
-                  (n1, n0, (sx * 0.10, 0.26, fz + 0.02), 0.035),
-                  (n2, n1, (sx * 0.10, 0.05, fz - 0.01), 0.03)]
+            b += [
+                (n0, attach, (sx * 0.09, 0.46, fz), 0.045),
+                (n1, n0, (sx * 0.10, 0.26, fz + 0.02), 0.035),
+                (n2, n1, (sx * 0.10, 0.05, fz - 0.01), 0.03),
+            ]
             k += 3
     return synthetic_glb(path, b)

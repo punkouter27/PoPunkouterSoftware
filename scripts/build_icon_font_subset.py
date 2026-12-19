@@ -47,54 +47,122 @@ from fontTools.ttLib import TTFont
 APP_ICONS = [
     # MainLayout header (bare <span class="material-symbols-outlined">) and js/helpers.js,
     # which swaps textContent at runtime.
-    "home", "menu", "close", "monitor_heart", "group",
+    "home",
+    "menu",
+    "close",
+    "monitor_heart",
+    "group",
     # RadzenIcon / RadzenButton Icon="..." across the client.
-    "auto_awesome", "check_circle", "cloud_sync", "content_copy",
-    "data_object", "delete_sweep", "download", "open_in_new",
-    "history", "refresh", "speed", "sync",
-    "timeline", "upload", "upload_file",
+    "auto_awesome",
+    "check_circle",
+    "cloud_sync",
+    "content_copy",
+    "data_object",
+    "delete_sweep",
+    "download",
+    "open_in_new",
+    "history",
+    "refresh",
+    "speed",
+    "sync",
+    "timeline",
+    "upload",
+    "upload_file",
     # PortfolioAppCard's "Preview pending" placeholder.
     "image",
     # The Advanced diagnostics button.
     "tune",
     # Dynamic: AzureWhatChanged.IconFor.
-    "cloud_off", "cloud_done", "trending_up", "trending_down", "shield", "sync_alt",
+    "cloud_off",
+    "cloud_done",
+    "trending_up",
+    "trending_down",
+    "shield",
+    "sync_alt",
     # js/command-palette.js (set as textContent at runtime): its search glyph, the settings
     # entry, and the per-app launcher rows. "settings" is also the MainLayout header link.
-    "search", "settings", "my_location", "link",
+    "search",
+    "settings",
+    "my_location",
+    "link",
     # AzurePriorityQueue restart/start, AzureUptimeHeatmap error and alert chips,
     # PortfolioAppCard streak chip.
-    "restart_alt", "bug_report", "local_fire_department",
+    "restart_alt",
+    "bug_report",
+    "local_fire_department",
     # js/command-palette.js: Brains library and UNITE Rules.
-    "memory", "article",
+    "memory",
+    "article",
     # TrainingQueueGrid: drag grip, Move to top, Hold / Resume.
-    "drag_indicator", "vertical_align_top", "pause", "play_arrow",
+    "drag_indicator",
+    "vertical_align_top",
+    "pause",
+    "play_arrow",
 ]
 
 # Emitted by Radzen.Blazor's own components. Not greppable from this repo — they live in the
 # compiled assembly — so this list is deliberately generous.
 RADZEN_ICONS = [
-    "arrow_drop_down", "arrow_drop_up", "arrow_left", "arrow_right", "expand_less", "expand_more",
-    "chevron_left", "chevron_right",
-    "first_page", "last_page", "keyboard_arrow_left", "keyboard_arrow_right",
-    "keyboard_arrow_up", "keyboard_arrow_down", "arrow_upward", "arrow_downward",
-    "filter_alt", "search", "more_vert", "more_horiz", "check", "done", "clear", "cancel",
-    "add", "remove", "edit", "delete", "save", "settings", "info", "warning", "error",
-    "error_outline", "visibility", "visibility_off", "star", "star_border", "event",
-    "schedule", "today", "check_box", "check_box_outline_blank", "indeterminate_check_box",
-    "radio_button_checked", "radio_button_unchecked", "notifications", "help",
+    "arrow_drop_down",
+    "arrow_drop_up",
+    "arrow_left",
+    "arrow_right",
+    "expand_less",
+    "expand_more",
+    "chevron_left",
+    "chevron_right",
+    "first_page",
+    "last_page",
+    "keyboard_arrow_left",
+    "keyboard_arrow_right",
+    "keyboard_arrow_up",
+    "keyboard_arrow_down",
+    "arrow_upward",
+    "arrow_downward",
+    "filter_alt",
+    "search",
+    "more_vert",
+    "more_horiz",
+    "check",
+    "done",
+    "clear",
+    "cancel",
+    "add",
+    "remove",
+    "edit",
+    "delete",
+    "save",
+    "settings",
+    "info",
+    "warning",
+    "error",
+    "error_outline",
+    "visibility",
+    "visibility_off",
+    "star",
+    "star_border",
+    "event",
+    "schedule",
+    "today",
+    "check_box",
+    "check_box_outline_blank",
+    "indeterminate_check_box",
+    "radio_button_checked",
+    "radio_button_unchecked",
+    "notifications",
+    "help",
     # RadzenAlert's Warning icon (every ErrorRetryBanner). Missing, it rendered the "warning"
     # glyph followed by the literal text "_amber".
     "warning_amber",
     # RadzenPager's previous / next page (the History and factory activity grids).
-    "navigate_before", "navigate_next",
+    "navigate_before",
+    "navigate_next",
 ]
 
 ICON_NAMES = sorted(set(APP_ICONS) | set(RADZEN_ICONS))
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(REPO, "src", "PoPunkouterSoftware.Client", "wwwroot", "fonts",
-                   "material-symbols-subset.woff2")
+OUT = os.path.join(REPO, "src", "PoPunkouterSoftware.Client", "wwwroot", "fonts", "material-symbols-subset.woff2")
 
 
 def find_source_font() -> str:
@@ -107,8 +175,15 @@ def find_source_font() -> str:
     if not pinned:
         sys.exit("Radzen.Blazor is not pinned in Directory.Packages.props")
     path = os.path.join(
-        os.path.expanduser("~"), ".nuget", "packages", "radzen.blazor", pinned.group(1),
-        "staticwebassets", "fonts", "MaterialSymbolsOutlined.woff2")
+        os.path.expanduser("~"),
+        ".nuget",
+        "packages",
+        "radzen.blazor",
+        pinned.group(1),
+        "staticwebassets",
+        "fonts",
+        "MaterialSymbolsOutlined.woff2",
+    )
     if not os.path.exists(path):
         sys.exit(f"Source font not found. Restore the solution first.\nLooked in: {path}")
     return path
@@ -218,10 +293,8 @@ def main() -> None:
     after = os.path.getsize(OUT)
     print(f"source : {source}")
     print(f"output : {OUT}")
-    print(f"glyph names: {len(ICON_NAMES)}   all ligatures verified present "
-          f"({dropped:,} others pruned)")
-    print(f"size   : {before:,} -> {after:,} bytes "
-          f"({100 - after * 100 // before}% smaller)")
+    print(f"glyph names: {len(ICON_NAMES)}   all ligatures verified present ({dropped:,} others pruned)")
+    print(f"size   : {before:,} -> {after:,} bytes ({100 - after * 100 // before}% smaller)")
 
 
 if __name__ == "__main__":

@@ -279,8 +279,7 @@ def drop_factory_priorities(text: str, cid: str) -> str | None:
         drop_keys = [
             k
             for k, v in labels.items()
-            if _matches_factory_id(k, cid)
-            or (isinstance(v, str) and v.lower().startswith(f"{cid.lower()}:"))
+            if _matches_factory_id(k, cid) or (isinstance(v, str) and v.lower().startswith(f"{cid.lower()}:"))
         ]
         for k in drop_keys:
             del labels[k]

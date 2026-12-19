@@ -123,8 +123,16 @@ class Status:
     def __init__(self, job: dict, run: str):
         self.path = STATE / run / "status.json"
         self.data = read_json(self.path) or {
-            "job": job["id"], "run": run, "creature": job["creature"], "skill": job["skill"], "repo": job["repo"],
-            "started": now(), "state": "starting", "iter": 0, "chunks": [], "best": None,
+            "job": job["id"],
+            "run": run,
+            "creature": job["creature"],
+            "skill": job["skill"],
+            "repo": job["repo"],
+            "started": now(),
+            "state": "starting",
+            "iter": 0,
+            "chunks": [],
+            "best": None,
         }
 
     def save(self, **changes) -> None:
@@ -143,8 +151,9 @@ def notify(title: str, text: str) -> None:
     topic = os.environ.get("PO_NTFY_TOPIC", "").strip()
     if topic:
         try:
-            req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=text.encode("utf-8"),
-                                         headers={"Title": title}, method="POST")
+            req = urllib.request.Request(
+                f"https://ntfy.sh/{topic}", data=text.encode("utf-8"), headers={"Title": title}, method="POST"
+            )
             urllib.request.urlopen(req, timeout=15).close()
         except OSError as exc:
             print(f"[notify] ntfy failed: {exc}", flush=True)
@@ -166,8 +175,12 @@ def notify(title: str, text: str) -> None:
 
 def gpu_temp() -> float | None:
     try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
-                             capture_output=True, text=True, timeout=20)
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
         return float(out.stdout.strip().splitlines()[0])
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
         return None
@@ -197,8 +210,15 @@ def run_cmd(argv: list[str], cwd: Path, log: Path | None = None) -> int:
         return subprocess.run([str(a) for a in argv], cwd=cwd).returncode
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "a", encoding="utf-8", errors="replace") as fh:
-        proc = subprocess.Popen([str(a) for a in argv], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, encoding="utf-8", errors="replace")
+        proc = subprocess.Popen(
+            [str(a) for a in argv],
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         for line in proc.stdout:
             fh.write(line)
             fh.flush()
@@ -253,9 +273,11 @@ def require_warm_start(argv: list, cwd: Path) -> None:
     2026-12-11): a job that was meant to fine-tune a brain must never quietly train a new one instead."""
     for i, tok in enumerate(argv):
         if str(tok) == "--resume-from" and i + 1 < len(argv) and not (cwd / str(argv[i + 1])).is_file():
-            raise SystemExit(f"[warm start] checkpoint {argv[i + 1]} does not exist (looked in {cwd}). This job "
-                             "fine-tunes an existing brain: fetch its checkpoint (tools/brains.py fetch "
-                             "--with-checkpoint) or remove --resume-from from the job to train a new brain.")
+            raise SystemExit(
+                f"[warm start] checkpoint {argv[i + 1]} does not exist (looked in {cwd}). This job "
+                "fine-tunes an existing brain: fetch its checkpoint (tools/brains.py fetch "
+                "--with-checkpoint) or remove --resume-from from the job to train a new brain."
+            )
 
 
 def train_argv(job: dict, py: Path | list[str], run: str, it: int, target: int, cwd: Path | None = None) -> list:
@@ -295,8 +317,16 @@ def tell_site(job: dict, run: str, state: str, st: Status, iters: int | None = N
     coming chunk's --iters: each chunk's train_log counts from 1, so Step 4's percent is of the chunk."""
     if DRY or job["repo"] != "PoPunkouterSoftware" or not job["out"].startswith("unite/behaviour_runs/"):
         return
-    site_runs.register_run(run, "laptop", job["creature"], job["skill"], state, started=st.data.get("started"),
-                           source="unite_pipeline.py", iters=iters)
+    site_runs.register_run(
+        run,
+        "laptop",
+        job["creature"],
+        job["skill"],
+        state,
+        started=st.data.get("started"),
+        source="unite_pipeline.py",
+        iters=iters,
+    )
 
 
 def chunk_iters(job: dict, it: int, max_iters: int) -> int:
@@ -304,14 +334,28 @@ def chunk_iters(job: dict, it: int, max_iters: int) -> int:
     return max(0, min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"])) - it)
 
 
-def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str | None = None,
-                base_policy: str | None = None, residual_scale: float | None = None,
-                wm_shac: bool = False, wm_horizon: int | None = None, wm_branches: int | None = None,
-                wm_coef: float | None = None, wm_steps: int | None = None, wm_load: str | None = None,
-                curriculum: str | None = None, skill_spec: str | None = None,
-                first_iters: int | None = None, chunk_iters_n: int | None = None,
-                max_iters: int | None = None, patience: int = 3,
-                consumers: list[str] | None = None, python_override: str | None = None) -> dict:
+def dynamic_job(
+    creature: str,
+    skill: str,
+    device: str = "gpu",
+    resume_from: str | None = None,
+    base_policy: str | None = None,
+    residual_scale: float | None = None,
+    wm_shac: bool = False,
+    wm_horizon: int | None = None,
+    wm_branches: int | None = None,
+    wm_coef: float | None = None,
+    wm_steps: int | None = None,
+    wm_load: str | None = None,
+    curriculum: str | None = None,
+    skill_spec: str | None = None,
+    first_iters: int | None = None,
+    chunk_iters_n: int | None = None,
+    max_iters: int | None = None,
+    patience: int = 3,
+    consumers: list[str] | None = None,
+    python_override: str | None = None,
+) -> dict:
     """Build a chunked UNITE job on the fly for any UNITE creature and any skill."""
     gpu = device == "gpu"
     postures = read_json(REPO / "unite" / "postures.json") or {}
@@ -354,19 +398,23 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
     elif local_venv.is_file():
         py_spec = "scripts/global/.local/envs/robottrain/Scripts/python.exe"
     else:
-        pkgs = (
-            ["mujoco==4.1.0", "mujoco-warp==4.1.0", "warp-lang==1.19.0", "numpy==2.5.5",
-             "onnx==1.23.2", "onnxruntime==1.32.0", "torch==2.14.1+cu130"]
-            if gpu else
-            ["mujoco==4.1.0", "numpy==2.5.5", "onnx==1.23.2", "onnxruntime==1.32.0", "torch==2.14.1"]
+        pins = json.loads((REPO / "unite" / "python-pins.json").read_text(encoding="utf-8"))["packages"]
+        torch_pin = f"{pins['torch']}+{pins['torch-cuda-tag']}" if gpu else pins["torch"]
+        names = (
+            ("mujoco", "mujoco-warp", "warp-lang", "numpy", "onnx", "onnxruntime")
+            if gpu
+            else ("mujoco", "numpy", "onnx", "onnxruntime")
         )
+        pkgs = [*[f"{n}=={pins[n]}" for n in names], f"torch=={torch_pin}"]
         uv_cmd = ["uv", "run", "--no-project", "--python", "3.12"]
         for p in pkgs:
             uv_cmd += ["--with", p]
         if gpu:
             uv_cmd += [
-                "--extra-index-url", "https://download.pytorch.org/whl/cu130",
-                "--index-strategy", "unsafe-best-match",
+                "--extra-index-url",
+                "https://download.pytorch.org/whl/cu130",
+                "--index-strategy",
+                "unsafe-best-match",
             ]
         uv_cmd.append("python")
         py_spec = uv_cmd
@@ -407,8 +455,10 @@ def pipeline(job: dict, run: str, a) -> int:
     st = Status(job, run)
     log = STATE / run / "train.log"
     version = unite_version(repo)
-    print(f"UNITE pipeline {job['id']} run {run}: {job['repo']} -> {out} (max {max_iters} iters, UNITE {version})",
-          flush=True)
+    print(
+        f"UNITE pipeline {job['id']} run {run}: {job['repo']} -> {out} (max {max_iters} iters, UNITE {version})",
+        flush=True,
+    )
 
     it = int(st.data.get("iter") or 0)
     best = st.data.get("best")
@@ -422,13 +472,18 @@ def pipeline(job: dict, run: str, a) -> int:
         if ev0 and best is None:
             best_score = score(ev0)
             sc0 = read_json(out / files["sidecar"]) or {}
-            best = {"iter": it, "score": list(best_score), "dir": str(snapshot(out, files, it)),
-                    "portable": is_portable(sc0)}
+            best = {
+                "iter": it,
+                "score": list(best_score),
+                "dir": str(snapshot(out, files, it)),
+                "portable": is_portable(sc0),
+            }
         print(f"continuing the existing run at iteration {it} (best {best_score})", flush=True)
         st.save(iter=it, best=best)
     # the limits, so the site can say "round 2 of up to 6" and why it stopped (Step 3 "Train until it passes")
-    st.save(max_iters=max_iters, first_iters=job["first_iters"], chunk_iters=job["chunk_iters"],
-            patience=job["patience"])
+    st.save(
+        max_iters=max_iters, first_iters=job["first_iters"], chunk_iters=job["chunk_iters"], patience=job["patience"]
+    )
     tell_site(job, run, "running", st, chunk_iters(job, it, max_iters))
     verdict = None
     while verdict is None:
@@ -459,10 +514,14 @@ def pipeline(job: dict, run: str, a) -> int:
             return 1
         s = score(ev) if ev else None
         dest = snapshot(out, files, it)
-        chunk = {"iter": it, "score": list(s) if s else None, "portable": is_portable(sc),
-                 "tier": sc.get("tier"),
-                 "failed": [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")],
-                 "at": now()}
+        chunk = {
+            "iter": it,
+            "score": list(s) if s else None,
+            "portable": is_portable(sc),
+            "tier": sc.get("tier"),
+            "failed": [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")],
+            "at": now(),
+        }
         st.data["chunks"].append(chunk)
         if better(s, best_score):
             best_score, stale = s, 0
@@ -470,11 +529,15 @@ def pipeline(job: dict, run: str, a) -> int:
         else:
             stale += 1
         app_run = bool(ev) and all(isinstance(c, dict) and isinstance(c.get("app"), dict) for c in ev.values())
-        what = (f"{s[0] if s else '?'} clean bounces/min over {len(ev)} corners, falls+lost {s[1] if s else '?'}/min"
-                if app_run else
-                f"{s[0] if s else '?'}/{len(ev) or 10} corners, falls {s[1] if s else '?'}/min total")
-        print(f"[chunk] iter {it}: {what}, portable={chunk['portable']}  best=it{best['iter'] if best else '-'}",
-              flush=True)
+        what = (
+            f"{s[0] if s else '?'} clean bounces/min over {len(ev)} corners, falls+lost {s[1] if s else '?'}/min"
+            if app_run
+            else f"{s[0] if s else '?'}/{len(ev) or 10} corners, falls {s[1] if s else '?'}/min total"
+        )
+        print(
+            f"[chunk] iter {it}: {what}, portable={chunk['portable']}  best=it{best['iter'] if best else '-'}",
+            flush=True,
+        )
         st.save(iter=it, best=best, stale=stale)
         if (out / "STOP").exists():
             verdict = "stopped"
@@ -494,19 +557,37 @@ def pipeline(job: dict, run: str, a) -> int:
 
     if verdict != "portable" and best and best["iter"] != it:
         restore_best(out, files, Path(best["dir"]))
-        print(f"[best] the run folder now holds round it{best['iter']}'s brain (the best), not the last round's",
-              flush=True)
+        print(
+            f"[best] the run folder now holds round it{best['iter']}'s brain (the best), not the last round's",
+            flush=True,
+        )
     st.save(state=verdict, finished=now())
     if verdict != "portable":
-        notify(f"UNITE {run}: {verdict}", f"best {best_score[0] if best_score else 0}/10 corners at iter "
-               f"{best['iter'] if best else '-'}; not portable")
+        notify(
+            f"UNITE {run}: {verdict}",
+            f"best {best_score[0] if best_score else 0}/10 corners at iter "
+            f"{best['iter'] if best else '-'}; not portable",
+        )
         return 3
 
     best_dir = Path(best["dir"])
     onnx = best_dir / files["onnx"]
     if not a.no_publish:
-        rc = run_cmd([sys.executable, UNITE_TOOLS / "brains.py", "publish", onnx, "--app", job["app"],
-                      "--name", run, "--note", f"{job['label']} (unite_pipeline, iter {best['iter']})"], REPO)
+        rc = run_cmd(
+            [
+                sys.executable,
+                UNITE_TOOLS / "brains.py",
+                "publish",
+                onnx,
+                "--app",
+                job["app"],
+                "--name",
+                run,
+                "--note",
+                f"{job['label']} (unite_pipeline, iter {best['iter']})",
+            ],
+            REPO,
+        )
         st.save(published=rc == 0)
         run_cmd([sys.executable, UNITE_TOOLS / "run_report.py", best_dir / files["card"]], REPO)
     accept = {}
@@ -520,15 +601,37 @@ def pipeline(job: dict, run: str, a) -> int:
             # terminal): with it, built-in cmdlets such as Get-FileHash are "not recognized" and the script dies
             # with no verdict (r1_gantry_hold_q1206 and r1_air_step_q1206, 2026-12-06).
             ps_env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-            res = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
-                                  "-Brain", str(onnx)], cwd=WORKSPACE / consumer, capture_output=True, text=True,
-                                 encoding="utf-8", errors="replace", env=ps_env) if not DRY else None
+            res = (
+                subprocess.run(
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-ExecutionPolicy",
+                        "Bypass",
+                        "-File",
+                        str(script),
+                        "-Brain",
+                        str(onnx),
+                    ],
+                    cwd=WORKSPACE / consumer,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    env=ps_env,
+                )
+                if not DRY
+                else None
+            )
             line = next((ln for ln in reversed((res.stdout if res else "").splitlines()) if ln.startswith("{")), "")
             exit_code = res.returncode if res else "-"
             accept[consumer] = read_json_text(line) or {"accepted": False, "why": f"no verdict (exit {exit_code})"}
         st.save(acceptance=accept)
-    notify(f"UNITE {run}: portable", f"{best_score[0]}/10 corners at iter {best['iter']}; "
-           + ", ".join(f"{k} {'accepted' if v.get('accepted') else 'NOT accepted'}" for k, v in accept.items()))
+    notify(
+        f"UNITE {run}: portable",
+        f"{best_score[0]}/10 corners at iter {best['iter']}; "
+        + ", ".join(f"{k} {'accepted' if v.get('accepted') else 'NOT accepted'}" for k, v in accept.items()),
+    )
     return 0
 
 
@@ -546,8 +649,10 @@ def cmd_status(run: str | None) -> int:
         if not s:
             continue
         b = s.get("best") or {}
-        print(f"{s['run']:<28} {s['state']:<9} iter {s.get('iter', 0):>5}  best "
-              f"{(b.get('score') or ['-'])[0]}/10 at it{b.get('iter', '-')}  updated {s.get('updated', '-')}")
+        print(
+            f"{s['run']:<28} {s['state']:<9} iter {s.get('iter', 0):>5}  best "
+            f"{(b.get('score') or ['-'])[0]}/10 at it{b.get('iter', '-')}  updated {s.get('updated', '-')}"
+        )
     return 0
 
 
@@ -598,14 +703,26 @@ def main(argv=None) -> int:
         return cmd_status(a.run)
     if a.creature and a.skill:
         job = dynamic_job(
-            a.creature, a.skill, device=a.device, resume_from=a.resume_from,
-            base_policy=a.base_policy, residual_scale=a.residual_scale,
-            wm_shac=a.wm_shac, wm_horizon=a.wm_horizon, wm_branches=a.wm_branches,
-            wm_coef=a.wm_coef, wm_steps=a.wm_steps, wm_load=a.wm_load,
-            curriculum=a.curriculum, skill_spec=a.skill_spec,
-            first_iters=a.first_iters, chunk_iters_n=a.chunk_iters,
-            max_iters=a.max_iters, patience=a.patience,
-            consumers=a.consumers, python_override=a.python_override,
+            a.creature,
+            a.skill,
+            device=a.device,
+            resume_from=a.resume_from,
+            base_policy=a.base_policy,
+            residual_scale=a.residual_scale,
+            wm_shac=a.wm_shac,
+            wm_horizon=a.wm_horizon,
+            wm_branches=a.wm_branches,
+            wm_coef=a.wm_coef,
+            wm_steps=a.wm_steps,
+            wm_load=a.wm_load,
+            curriculum=a.curriculum,
+            skill_spec=a.skill_spec,
+            first_iters=a.first_iters,
+            chunk_iters_n=a.chunk_iters,
+            max_iters=a.max_iters,
+            patience=a.patience,
+            consumers=a.consumers,
+            python_override=a.python_override,
         )
         run = a.run or f"{job['id']}_{dt.datetime.now():%y%m%d_%H%M}"
         return pipeline(job, run, a)

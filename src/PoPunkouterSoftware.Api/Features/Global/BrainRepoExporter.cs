@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -323,26 +322,18 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
     private static async Task<(bool Ok, string Output)> RunProcessAsync(string fileName, string workDir, IReadOnlyList<string> args, TimeSpan timeoutSpan, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo(fileName)
+        var env = new Dictionary<string, string>
         {
-            WorkingDirectory = workDir,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
+            ["GIT_LFS_SKIP_SMUDGE"] = "1",
+            ["GIT_TERMINAL_PROMPT"] = "0",
         };
-        psi.Environment["GIT_LFS_SKIP_SMUDGE"] = "1";
-        psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        foreach (var a in args)
-            psi.ArgumentList.Add(a);
-        using var proc = Process.Start(psi) ?? throw new InvalidOperationException($"{fileName} did not start.");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(timeoutSpan);
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync(timeout.Token);
-        var stderrTask = proc.StandardError.ReadToEndAsync(timeout.Token);
-        await proc.WaitForExitAsync(timeout.Token);
-        var text = ((await stdoutTask) + "\n" + (await stderrTask)).Trim();
-        return (proc.ExitCode == 0, text);
+        var result = await ProcessRunner.RunAsync(fileName, args, workDir, timeoutSpan, env, ct: ct);
+        if (!result.Started)
+            throw new InvalidOperationException($"{fileName} did not start.");
+        if (result.TimedOut)
+            return (false, $"{fileName} timed out after {timeoutSpan.TotalSeconds:0}s.");
+        var text = (result.Stdout + "\n" + result.Stderr).Trim();
+        return (result.ExitCode == 0, text);
     }
 
     private static void DeleteTempDirectory(string path)
@@ -464,29 +455,17 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
     private static async Task<(bool Ok, string Output)> RunAcceptScriptAsync(string repoDir, string scriptPath, string onnxPath, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo("powershell")
-        {
-            WorkingDirectory = repoDir,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        psi.ArgumentList.Add("-NoProfile");
-        psi.ArgumentList.Add("-ExecutionPolicy");
-        psi.ArgumentList.Add("Bypass");
-        psi.ArgumentList.Add("-File");
-        psi.ArgumentList.Add(scriptPath);
-        psi.ArgumentList.Add("-Brain");
-        psi.ArgumentList.Add(onnxPath);
-        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("powershell did not start.");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(6));
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync(timeout.Token);
-        var stderrTask = proc.StandardError.ReadToEndAsync(timeout.Token);
-        await proc.WaitForExitAsync(timeout.Token);
-        var text = (await stdoutTask) + "\n" + (await stderrTask);
-        return (proc.ExitCode == 0, text.Trim());
+        var result = await ProcessRunner.RunAsync(
+            "powershell",
+            ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath, "-Brain", onnxPath],
+            workingDirectory: repoDir,
+            timeout: TimeSpan.FromMinutes(6),
+            ct: ct);
+        if (!result.Started)
+            throw new InvalidOperationException("powershell did not start.");
+        if (result.TimedOut)
+            return (false, "Accept script timed out after 6 minutes.");
+        return (result.ExitCode == 0, (result.Stdout + "\n" + result.Stderr).Trim());
     }
 
     /// <summary>Adds or updates the brain's entry in the target's own brain index; the sentence says what happened.</summary>

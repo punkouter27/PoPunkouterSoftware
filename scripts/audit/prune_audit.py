@@ -21,6 +21,7 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -104,7 +105,44 @@ def git_tracked_set(repo: pathlib.Path = REPO) -> set[str]:
     return set(proc.stdout.splitlines())
 
 
-def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+def _is_pid_alive(pid: int) -> bool:
+    """Return True if a process with `pid` is currently running."""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            proc = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            return str(pid) in (proc.stdout or "")
+        except (OSError, subprocess.SubprocessError):
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _pid_file_is_live(pid_path: pathlib.Path) -> bool:
+    """Return True if `pid_path` exists and points to a live process."""
+    try:
+        raw = pid_path.read_text(encoding="utf-8").strip()
+        return raw.isdigit() and _is_pid_alive(int(raw))
+    except OSError:
+        return False
+
+
+def discover_candidates(
+    repo: pathlib.Path = REPO,
+    allowlist: dict[str, Any] | None = None,
+    *,
+    include_venvs: bool = False,
+) -> list[dict[str, Any]]:
     al = allowlist or load_allowlist()
     tracked = git_tracked_set(repo)
     seen: set[str] = set()
@@ -112,6 +150,10 @@ def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | N
 
     def add_candidate(target: pathlib.Path, rule_id: str, category: str) -> None:
         if not target.exists():
+            return
+        if rule_id == "duplicate-tools-venv" and not include_venvs:
+            return
+        if rule_id == "stale-run-dev-pid" and _pid_file_is_live(target):
             return
         rel = norm_rel(target, repo)
         if rel in seen or is_allowlisted(rel, al):
@@ -122,16 +164,18 @@ def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | N
         seen.add(rel)
         files, size_bytes = path_stats(target)
         is_tracked = rel in tracked or any(t.startswith(rel + "/") for t in tracked)
-        candidates.append({
-            "id": rule_id,
-            "path": rel,
-            "category": category,
-            "isDir": target.is_dir(),
-            "files": files,
-            "sizeBytes": size_bytes,
-            "sizeMB": round(size_bytes / (1024 * 1024), 2),
-            "gitTracked": is_tracked,
-        })
+        candidates.append(
+            {
+                "id": rule_id,
+                "path": rel,
+                "category": category,
+                "isDir": target.is_dir(),
+                "files": files,
+                "sizeBytes": size_bytes,
+                "sizeMB": round(size_bytes / (1024 * 1024), 2),
+                "gitTracked": is_tracked,
+            }
+        )
 
     # 1. Static rules (order matters so parent folders take precedence cleanly only when explicit)
     for rule in CANDIDATE_RULES:
@@ -145,7 +189,7 @@ def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | N
     shots = repo / "SCREENSHOTS"
     if shots.is_dir():
         dated = {m.group(1) for p in shots.iterdir() if (m := SHOT_DATE.match(p.name))}
-        keep = set(sorted(dated)[-int(al.get("keepScreenshotDates", 1)):]) if dated else set()
+        keep = set(sorted(dated)[-int(al.get("keepScreenshotDates", 1)) :]) if dated else set()
         for p in sorted(shots.iterdir()):
             m = SHOT_DATE.match(p.name)
             if m and m.group(1) not in keep:
@@ -196,9 +240,7 @@ def superseded_cloud_runs(repo: pathlib.Path, cloud_dir: pathlib.Path, al: dict[
     return [
         r
         for r in runs
-        if (skills[r] is None or r not in keep)
-        and r.name not in published
-        and r.stat().st_mtime < cutoff
+        if (skills[r] is None or r not in keep) and r.name not in published and r.stat().st_mtime < cutoff
     ]
 
 
@@ -251,11 +293,13 @@ def quarantine_candidates(
         dst.parent.mkdir(parents=True, exist_ok=True)
         digest = sha256_file(src) if src.is_file() else None
         shutil.move(str(src), str(dst))
-        records.append({
-            **item,
-            "quarantinedTo": norm_rel(dst, repo) if dst.is_relative_to(repo) else str(dst),
-            "sha256": digest,
-        })
+        records.append(
+            {
+                **item,
+                "quarantinedTo": norm_rel(dst, repo) if dst.is_relative_to(repo) else str(dst),
+                "sha256": digest,
+            }
+        )
 
     manifest = {
         "quarantinedAtUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -284,10 +328,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     mode.add_argument("--check", action="store_true", help="Exit non-zero if any git-tracked dead candidate exists.")
     ap.add_argument("--manifest", type=pathlib.Path, help="Optional path to write JSON manifest.")
+    ap.add_argument(
+        "--include-venvs",
+        action="store_true",
+        help="Include duplicate virtual environments (e.g., unite/tools/.venv) as candidates.",
+    )
     args = ap.parse_args(argv)
 
     al = load_allowlist()
-    candidates = discover_candidates(REPO, al)
+    candidates = discover_candidates(REPO, al, include_venvs=args.include_venvs)
     total_mb = round(sum(c["sizeBytes"] for c in candidates) / (1024 * 1024), 2)
     payload = {
         "mode": "quarantine" if args.quarantine else ("check" if args.check else "dry-run"),

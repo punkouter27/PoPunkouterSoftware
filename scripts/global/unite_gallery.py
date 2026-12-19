@@ -4,7 +4,7 @@
 #   "mujoco==4.1.0",
 #   "numpy==2.5.5",
 #   "onnxruntime==1.32.0",
-#   "pillow>=10.0.0",
+#   "pillow==13.0.0",
 # ]
 # ///
 """Bake the UNITE gallery for /global/unite/gallery: animated WebP pictures per creature and per brain, plus what the
@@ -61,8 +61,7 @@ def _python() -> str | None:
         if not cand:
             continue
         try:
-            r = subprocess.run([cand, "-c", "import mujoco, onnxruntime, PIL, numpy"], capture_output=True,
-                               timeout=120)
+            r = subprocess.run([cand, "-c", "import mujoco, onnxruntime, PIL, numpy"], capture_output=True, timeout=120)
         except (OSError, subprocess.SubprocessError):
             continue
         if r.returncode == 0:
@@ -71,8 +70,7 @@ def _python() -> str | None:
 
 
 def _run(py: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([py, *args], cwd=TOOLS, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+    return subprocess.run([py, *args], cwd=TOOLS, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def _fetch(py: str, brain: dict) -> Path | None:
@@ -112,9 +110,11 @@ def _corner_results(py: str, brain: dict, creature: str, onnx: Path) -> tuple[di
         if corners:
             return _corner_summary(corners), "card"
     mode = "stand" if brain.get("skill") in (None, "stand") else "walk"
-    code = ("import json, sys; from pathlib import Path; import unite_eval as E; "
-            f"r = E.evaluate_policy(Path(sys.argv[1]), sys.argv[2], episodes=20, command_mode='{mode}'); "
-            "print('EVAL ' + json.dumps(r))")
+    code = (
+        "import json, sys; from pathlib import Path; import unite_eval as E; "
+        f"r = E.evaluate_policy(Path(sys.argv[1]), sys.argv[2], episodes=20, command_mode='{mode}'); "
+        "print('EVAL ' + json.dumps(r))"
+    )
     r = _run(py, "-c", code, str(onnx), creature)
     line = next((ln for ln in (r.stdout or "").splitlines() if ln.startswith("EVAL ")), None)
     if r.returncode != 0 or line is None:
@@ -159,8 +159,10 @@ def ref_is_stale(ref_path: Path, contract: dict) -> bool:
     except (OSError, ValueError):
         return True
     hashes = contract["hashes"]
-    return (ref.get("interface_sha256") != hashes["interface_sha256"]
-            or ref.get("physics_sha256") != hashes["physics_sha256"])
+    return (
+        ref.get("interface_sha256") != hashes["interface_sha256"]
+        or ref.get("physics_sha256") != hashes["physics_sha256"]
+    )
 
 
 def _contract(creature: str) -> dict:
@@ -198,8 +200,22 @@ def main() -> int:
 
         gif = OUT / f"{cid}.webp"
         if a.force or not gif.is_file() or old_creatures.get(cid, {}).get("morphology16") != morph16:
-            r = _run(py, "render_brain.py", "--creature", cid, "--gif", str(gif), "--seconds", "4", "--fps", "12",
-                     "--width", "240", "--height", "180")
+            r = _run(
+                py,
+                "render_brain.py",
+                "--creature",
+                cid,
+                "--gif",
+                str(gif),
+                "--seconds",
+                "4",
+                "--fps",
+                "12",
+                "--width",
+                "240",
+                "--height",
+                "180",
+            )
             print("  turntable:", (r.stdout or r.stderr).strip().splitlines()[-1:])
 
         mesh_gif = OUT / f"{cid}.mesh.webp"
@@ -207,8 +223,22 @@ def main() -> int:
         if not skin.is_file():
             mesh_gif.unlink(missing_ok=True)
         elif a.force or not mesh_gif.is_file() or old_creatures.get(cid, {}).get("morphology16") != morph16:
-            r = _run(py, "render_brain.py", "--creature", cid, "--mesh-gif", str(mesh_gif), "--seconds", "4",
-                     "--fps", "12", "--width", "320", "--height", "240")
+            r = _run(
+                py,
+                "render_brain.py",
+                "--creature",
+                cid,
+                "--mesh-gif",
+                str(mesh_gif),
+                "--seconds",
+                "4",
+                "--fps",
+                "12",
+                "--width",
+                "320",
+                "--height",
+                "240",
+            )
             print("  mesh turntable:", (r.stdout or r.stderr).strip().splitlines()[-1:])
         for old_still in (OUT / f"{cid}.front.png", OUT / f"{cid}.mesh.png"):  # replaced by the mesh turntable
             old_still.unlink(missing_ok=True)
@@ -228,11 +258,21 @@ def main() -> int:
             bgif = OUT / cid / f"{sha16}.webp"
             bref = OUT / cid / f"{sha16}.ref.json"
             entry = {
-                "name": b["name"], "app": b.get("app"), "skill": b.get("skill"), "status": b.get("status"),
-                "portable": bool(b.get("portable")), "scope": b.get("scope"), "ready": b.get("ready"),
+                "name": b["name"],
+                "app": b.get("app"),
+                "skill": b.get("skill"),
+                "status": b.get("status"),
+                "portable": bool(b.get("portable")),
+                "scope": b.get("scope"),
+                "ready": b.get("ready"),
                 "published": b.get("published"),
-                "policySha256": sha, "gif": None, "ref": None, "fellAtSeconds": None, "problem": None,
-                "corners": None, "cornersSource": None,
+                "policySha256": sha,
+                "gif": None,
+                "ref": None,
+                "fellAtSeconds": None,
+                "problem": None,
+                "corners": None,
+                "cornersSource": None,
                 # where the owner-only /api/global/unite/brains/{sha} endpoint streams the brain from
                 "blob": b.get("blob"),
                 "onnxFile": next((f for f in b.get("files", []) if f.endswith(".onnx")), None),
@@ -251,15 +291,41 @@ def main() -> int:
                     sk = b.get("skill")
                     cmd = _default_cmd(sk)
                     extra = ["--skill", sk] if sk else []
-                    r = _run(py, "render_brain.py", "--creature", cid, "--onnx", str(onnx), "--gif", str(bgif),
-                             "--ref", str(bref), "--seconds", "6", "--fps", "15", "--width", "240",
-                             "--height", "180", "--cmd", *cmd, *extra)
+                    r = _run(
+                        py,
+                        "render_brain.py",
+                        "--creature",
+                        cid,
+                        "--onnx",
+                        str(onnx),
+                        "--gif",
+                        str(bgif),
+                        "--ref",
+                        str(bref),
+                        "--seconds",
+                        "6",
+                        "--fps",
+                        "15",
+                        "--width",
+                        "240",
+                        "--height",
+                        "180",
+                        "--cmd",
+                        *cmd,
+                        *extra,
+                    )
                     if r.returncode != 0:
                         entry["problem"] = "render failed: " + (r.stderr or r.stdout).strip()[-200:]
                     print(f"  {b['name']}:", (r.stdout or r.stderr).strip().splitlines()[-1:])
             # the certified 10-corner eval, kept by hash: a stored brain never changes
-            old_entry = next((e for e in old_creatures.get(cid, {}).get("brains", [])
-                              if e.get("policySha256") == sha and e.get("corners")), None)
+            old_entry = next(
+                (
+                    e
+                    for e in old_creatures.get(cid, {}).get("brains", [])
+                    if e.get("policySha256") == sha and e.get("corners")
+                ),
+                None,
+            )
             if old_entry and not a.force:
                 entry["corners"], entry["cornersSource"] = old_entry["corners"], old_entry.get("cornersSource")
             elif entry["problem"] is None and (onnx := _fetch(py, b)) is not None:
@@ -275,37 +341,55 @@ def main() -> int:
                     entry["fellAtSeconds"] = round(ref["fell_at_step"] * ref["control_dt"], 2)
             entries.append(entry)
 
-        meshes = sorted(str(p.relative_to(cdir / "meshes")).replace("\\", "/") for p in (cdir / "meshes").rglob("*")
-                        if p.is_file()) if (cdir / "meshes").is_dir() else []
-        sys.path.insert(0, str(TOOLS))
+        meshes = (
+            sorted(
+                str(p.relative_to(cdir / "meshes")).replace("\\", "/")
+                for p in (cdir / "meshes").rglob("*")
+                if p.is_file()
+            )
+            if (cdir / "meshes").is_dir()
+            else []
+        )
+        if str(TOOLS) not in sys.path:
+            sys.path.insert(0, str(TOOLS))
         import pocontract_lib as L  # noqa: E402
 
         cterm = L.resolve_locomotion(c, envelope)["termination"]
-        creatures.append({
-            "id": cid,
-            "kind": c.get("kind"),
-            "morphology16": morph16,
-            "interface16": c["hashes"]["interface_sha256"][:16],
-            "mujocoVersion": c["physics"].get("mujoco"),
-            "gif": f"{cid}.webp" if gif.is_file() else None,
-            # the Step 1 model card picture: a turntable of skin.glb (bind pose = home), starting at the front
-            "meshGif": f"{cid}.mesh.webp" if mesh_gif.is_file() else None,
-            "runtime": f"runtime/{cid}.gen.js" if runtime.is_file() else None,
-            "controlDt": c["physics"]["control_dt"],
-            "termination": {"fallHeightFrac": cterm["fall_height_frac"], "fallUprightMin": cterm["fall_upright_min"]},
-            "files": ["scene.xml", "creature.xml", "contract.json", *[f"meshes/{m}" for m in meshes]],
-            # the rigged skinned mesh (UNITE R47) the live player draws over the physics; not a MuJoCo file
-            "skin": "skin.glb" if (cdir / "skin.glb").is_file() else None,
-            "brains": entries,
-        })
+        creatures.append(
+            {
+                "id": cid,
+                "kind": c.get("kind"),
+                "morphology16": morph16,
+                "interface16": c["hashes"]["interface_sha256"][:16],
+                "mujocoVersion": c["physics"].get("mujoco"),
+                "gif": f"{cid}.webp" if gif.is_file() else None,
+                # the Step 1 model card picture: a turntable of skin.glb (bind pose = home), starting at the front
+                "meshGif": f"{cid}.mesh.webp" if mesh_gif.is_file() else None,
+                "runtime": f"runtime/{cid}.gen.js" if runtime.is_file() else None,
+                "controlDt": c["physics"]["control_dt"],
+                "termination": {
+                    "fallHeightFrac": cterm["fall_height_frac"],
+                    "fallUprightMin": cterm["fall_upright_min"],
+                },
+                "files": ["scene.xml", "creature.xml", "contract.json", *[f"meshes/{m}" for m in meshes]],
+                # the rigged skinned mesh (UNITE R47) the live player draws over the physics; not a MuJoCo file
+                "skin": "skin.glb" if (cdir / "skin.glb").is_file() else None,
+                "brains": entries,
+            }
+        )
 
     generated = datetime.now().astimezone().isoformat(timespec="seconds")
     corners = envelope["eval"]["corners"]
     noise = {k: v for k, v in envelope["obs_noise_min_std"].items() if not k.startswith("_")}
     noise["gyro_bias"] = corners.get("sensor_noise", {}).get("imu_gyro_bias_rad_s", 0.02)
-    payload = {"galleryVersion": GALLERY_VERSION, "generated": generated, "creatures": creatures,
-               # the live player's condition presets: the 10 eval corners and the sensor-noise levels (envelope v2)
-               "corners": corners, "noiseStd": noise}
+    payload = {
+        "galleryVersion": GALLERY_VERSION,
+        "generated": generated,
+        "creatures": creatures,
+        # the live player's condition presets: the 10 eval corners and the sensor-noise levels (envelope v2)
+        "corners": corners,
+        "noiseStd": noise,
+    }
     sc.write_json(OUT / "gallery.json", payload)
     print(f"unite_gallery: {len(creatures)} creature(s) -> {OUT / 'gallery.json'}")
     return 0

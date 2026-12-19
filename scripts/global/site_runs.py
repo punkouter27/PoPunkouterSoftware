@@ -40,9 +40,12 @@ def post(path: str, body: dict | None, timeout: float = 10.0) -> dict | None:
     if url is None:
         return None
     req = urllib.request.Request(
-        url + path, data=json.dumps(body or {}).encode("utf-8"), method="POST",
+        url + path,
+        data=json.dumps(body or {}).encode("utf-8"),
+        method="POST",
         # the site's same-origin guard for writes; no cookie, so on localhost the request is the local owner
-        headers={"Content-Type": "application/json", "X-Management-Request": "1"})
+        headers={"Content-Type": "application/json", "X-Management-Request": "1"},
+    )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8") or "{}")
@@ -54,19 +57,38 @@ def post(path: str, body: dict | None, timeout: float = 10.0) -> dict | None:
             pass
         print(f"[site] {path}: HTTP {exc.code} {str(detail)[:300]}", flush=True)
     except (OSError, ValueError) as exc:
-        print(f"[site] {url} did not answer ({exc}); the run trains anyway, adopt it later "
-              "(python scripts/global/site_runs.py adopt)", flush=True)
+        print(
+            f"[site] {url} did not answer ({exc}); the run trains anyway, adopt it later "
+            "(python scripts/global/site_runs.py adopt)",
+            flush=True,
+        )
     return None
 
 
-def register_run(run_id: str, target: str, creature: str, skill: str, state: str = "running",
-                 subfolder: str | None = None, started: str | None = None, source: str | None = None,
-                 iters: int | None = None) -> bool:
+def register_run(
+    run_id: str,
+    target: str,
+    creature: str,
+    skill: str,
+    state: str = "running",
+    subfolder: str | None = None,
+    started: str | None = None,
+    source: str | None = None,
+    iters: int | None = None,
+) -> bool:
     """Record the run as a session of the behaviour that trains `creature` + `skill`; True when the site took it.
     `iters` is the trainer's --iters (a pipeline chunk's length): Step 4's percent is of it, not of a default."""
-    body = {"runId": run_id, "target": target, "creature": creature, "skill": skill, "state": state,
-            "subfolder": subfolder or None, "startedAt": started, "source": source,
-            "iterations": iters if iters and iters > 0 else None}
+    body = {
+        "runId": run_id,
+        "target": target,
+        "creature": creature,
+        "skill": skill,
+        "state": state,
+        "subfolder": subfolder or None,
+        "startedAt": started,
+        "source": source,
+        "iterations": iters if iters and iters > 0 else None,
+    }
     answer = post("/api/global/training/runs", body, timeout=5.0)
     if answer is None:
         return False

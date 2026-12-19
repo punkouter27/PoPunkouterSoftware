@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -85,41 +84,28 @@ internal static class UniteToolRunner
         string repoRoot, string toolsDir, IReadOnlyList<string> toolArgs, string[] fallbackPackages, CancellationToken ct, int timeoutSeconds = 45)
     {
         var (exe, prefixArgs) = ResolvePython(repoRoot, toolsDir, fallbackPackages);
-        var psi = new ProcessStartInfo(exe)
-        {
-            WorkingDirectory = toolsDir,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var a in prefixArgs)
-            psi.ArgumentList.Add(a);
-        foreach (var a in toolArgs)
-            psi.ArgumentList.Add(a);
-        psi.Environment["PYTHONUTF8"] = "1";
+        var args = new List<string>(prefixArgs.Count + toolArgs.Count);
+        args.AddRange(prefixArgs);
+        args.AddRange(toolArgs);
+        var env = new Dictionary<string, string> { ["PYTHONUTF8"] = "1" };
 
-        using var process = Process.Start(psi);
-        if (process is null)
+        var result = await ProcessRunner.RunAsync(
+            exe,
+            args,
+            workingDirectory: toolsDir,
+            timeout: TimeSpan.FromSeconds(timeoutSeconds),
+            environment: env,
+            ct: ct);
+        if (!result.Started)
             return (false, -1, null, "", "", false);
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-        try
-        {
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
-            var stdout = (await stdoutTask).Trim();
-            var stderr = (await stderrTask).Trim();
-            var jsonLine = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .LastOrDefault(line => line.StartsWith('{') && line.EndsWith('}'));
-            return (true, process.ExitCode, jsonLine, stdout, stderr, false);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
+        if (result.TimedOut)
             return (true, -1, null, "", "", true);
-        }
+
+        var stdout = result.Stdout.Trim();
+        var stderr = result.Stderr.Trim();
+        var jsonLine = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .LastOrDefault(line => line.StartsWith('{') && line.EndsWith('}'));
+        return (true, result.ExitCode, jsonLine, stdout, stderr, false);
     }
 
     /// <summary>Runs the tool via local <c>robottrain</c> Python when available, else <c>uv</c>; returns (exit code 0, stdout + stderr).</summary>
@@ -127,42 +113,32 @@ internal static class UniteToolRunner
         ILogger logger, CancellationToken ct)
     {
         var localPy = FindLocalRobottrainPython(workingDirectory);
-        var psi = new ProcessStartInfo(localPy ?? "uv")
-        {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
+        var env = new Dictionary<string, string>();
         if (UniteSandbox.IsEnabled)
         {
             Directory.CreateDirectory(UniteSandbox.RootDir);
-            psi.Environment["UNITE_BRAINS_INDEX"] = UniteSandbox.BrainsIndexPath;
-            psi.Environment["UNITE_BRAINS_CACHE"] = UniteSandbox.BrainsCacheDir;
-            psi.Environment["UNITE_LOCAL_STORE"] = "1";
+            env["UNITE_BRAINS_INDEX"] = UniteSandbox.BrainsIndexPath;
+            env["UNITE_BRAINS_CACHE"] = UniteSandbox.BrainsCacheDir;
+            env["UNITE_LOCAL_STORE"] = "1";
         }
-        if (localPy is not null)
-        {
-            psi.ArgumentList.Add("-u");
-            foreach (var a in args)
-                psi.ArgumentList.Add(a);
-        }
-        else
-        {
-            foreach (var a in uvArgs.Concat(args))
-                psi.ArgumentList.Add(a);
-        }
+        var argList = localPy is not null
+            ? new List<string> { "-u" }.Concat(args).ToList()
+            : uvArgs.Concat(args).ToList();
 
         try
         {
-            using var process = Process.Start(psi) ?? throw new InvalidOperationException($"{psi.FileName} did not start");
-            var stdout = process.StandardOutput.ReadToEndAsync(ct);
-            var stderr = process.StandardError.ReadToEndAsync(ct);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromMinutes(10));
-            await process.WaitForExitAsync(timeout.Token);
-            return (process.ExitCode == 0, await stdout + await stderr);
+            var result = await ProcessRunner.RunAsync(
+                localPy ?? "uv",
+                argList,
+                workingDirectory: workingDirectory,
+                timeout: TimeSpan.FromMinutes(10),
+                environment: env.Count > 0 ? env : null,
+                ct: ct);
+            if (!result.Started)
+                throw new InvalidOperationException($"{localPy ?? "uv"} did not start");
+            if (result.TimedOut)
+                return (false, "UNITE tool timed out after 10 minutes.");
+            return (result.ExitCode == 0, result.Stdout + result.Stderr);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

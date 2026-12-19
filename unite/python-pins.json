@@ -1,0 +1,18 @@
+{
+  "_comment": "Single source of truth for UNITE Python package pins. Keep Dockerfile, pyproject.toml, cloud_jobs.json, PEP 723 script headers, and BehaviourTrainingPlan.cs aligned with this file.",
+  "python": "3.12",
+  "packages": {
+    "mujoco": "4.1.0",
+    "mujoco-warp": "4.1.0",
+    "warp-lang": "1.19.0",
+    "numpy": "2.5.5",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0",
+    "pillow": "13.0.0",
+    "pyyaml": "6.0.4",
+    "torch": "2.14.1",
+    "torch-cuda-tag": "cu130",
+    "azure-identity": "1.27.1",
+    "azure-storage-blob": "12.31.1"
+  }
+}

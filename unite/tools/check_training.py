@@ -146,6 +146,7 @@ def _contains(have, need):
 
 # ---------------------------------------------------------------- card
 
+
 def card_posture(card):
     """The card's posture name: 'standing' for every card without a posture block (all earlier cards)."""
     return (card.get("posture") or {}).get("name") or P.STANDING
@@ -174,14 +175,18 @@ def _validate_robot(card, card_dir, env, contract, E):
     cal = rb.get("calibration") or {}
     if not cal.get("calibrated_at"):
         R.append("twin never calibrated against the robot (robot.calibration.calibrated_at is empty)")
-    for k, lim in (("parity_rms_deg", spec["calibration"]["parity_rms_deg_max"]),
-                   ("parity_max_deg", spec["calibration"]["parity_max_deg_max"])):
+    for k, lim in (
+        ("parity_rms_deg", spec["calibration"]["parity_rms_deg_max"]),
+        ("parity_max_deg", spec["calibration"]["parity_max_deg_max"]),
+    ):
         if cal.get(k) is None or float(cal[k]) > lim:
             R.append(f"robot.calibration.{k} = {cal.get(k)}, must be <= {lim}")
     srd = rb.get("sim_real_diff") or {}
     if srd.get("max_deg") is None or float(srd["max_deg"]) > spec["sim_real_diff"]["max_deg_max"]:
-        R.append(f"robot.sim_real_diff.max_deg = {srd.get('max_deg')}, must be <= "
-                 f"{spec['sim_real_diff']['max_deg_max']} at every tick")
+        R.append(
+            f"robot.sim_real_diff.max_deg = {srd.get('max_deg')}, must be <= "
+            f"{spec['sim_real_diff']['max_deg_max']} at every tick"
+        )
     if int(srd.get("ticks", 0)) < spec["sim_real_diff"]["min_ticks"]:
         R.append(f"robot.sim_real_diff.ticks = {srd.get('ticks')}, need >= {spec['sim_real_diff']['min_ticks']}")
     for k in ("sim_log", "real_log"):
@@ -195,16 +200,31 @@ def _validate_robot(card, card_dir, env, contract, E):
             R.append(f"bring-up stage {s!r} not passed")
     order = spec["bringup_order"]
     for s in done:
-        if s in order and any(p not in done for p in order[:order.index(s)]):
+        if s in order and any(p not in done for p in order[: order.index(s)]):
             E.append(f"bring-up stage {s!r} passed before an earlier stage; order is {order}")
     return R
 
 
 def _validate_card(card, card_dir, env, contract, E, N):
 
-    for k in ("card_version", "envelope_version", "envelope_sha256", "creature", "interface_sha256",
-              "morphology_sha256", "physics_sha256", "skill", "tier", "env", "randomisation",
-              "obs_noise_std", "reward", "trainer", "logs", "eval"):
+    for k in (
+        "card_version",
+        "envelope_version",
+        "envelope_sha256",
+        "creature",
+        "interface_sha256",
+        "morphology_sha256",
+        "physics_sha256",
+        "skill",
+        "tier",
+        "env",
+        "randomisation",
+        "obs_noise_std",
+        "reward",
+        "trainer",
+        "logs",
+        "eval",
+    ):
         if k not in card:
             E.append(f"missing field {k!r}")
     if E:
@@ -212,8 +232,10 @@ def _validate_card(card, card_dir, env, contract, E, N):
 
     # pins
     if not envelope_compatible(card["envelope_version"], card["envelope_sha256"], env):
-        E.append(f"card pins envelope v{card['envelope_version']} {str(card['envelope_sha256'])[:16]}..., "
-                 f"current is v{env['envelope_version']} {envelope_sha256(env)[:16]}... (R35)")
+        E.append(
+            f"card pins envelope v{card['envelope_version']} {str(card['envelope_sha256'])[:16]}..., "
+            f"current is v{env['envelope_version']} {envelope_sha256(env)[:16]}... (R35)"
+        )
     if contract is not None:
         for k in ("interface_sha256", "morphology_sha256", "physics_sha256"):
             if card[k] != contract["hashes"][k]:
@@ -250,8 +272,11 @@ def _validate_card(card, card_dir, env, contract, E, N):
     if not _contains(r.get("yaw_rad", [0, 0]), ee["reset"]["yaw_rad"]):
         E.append("env.reset.yaw_rad must cover the full circle")
     # card key -> envelope limit key
-    for key, limit in (("roll_pitch_max_rad", "roll_pitch_max_rad"), ("joint_std_rad", "joint_std_rad_max"),
-                       ("base_pos_std_m", "base_pos_std_m_max")):
+    for key, limit in (
+        ("roll_pitch_max_rad", "roll_pitch_max_rad"),
+        ("joint_std_rad", "joint_std_rad_max"),
+        ("base_pos_std_m", "base_pos_std_m_max"),
+    ):
         val = r.get(key)
         if val is None or float(val) > float(ee["reset"][limit]):
             E.append(f"env.reset.{key} = {val!r}, must be <= {ee['reset'][limit]}")
@@ -269,8 +294,10 @@ def _validate_card(card, card_dir, env, contract, E, N):
             E.append(f"randomisation.{k} missing (must cover {need})")
         elif k in n_a:
             if [float(x) for x in dr[k]] != [0.0, 0.0]:
-                E.append(f"randomisation.{k} {dr[k]} claimed, but it does not apply to the {posture} posture "
-                         f"({n_a[k]}); declare [0.0, 0.0] (R49)")
+                E.append(
+                    f"randomisation.{k} {dr[k]} claimed, but it does not apply to the {posture} posture "
+                    f"({n_a[k]}); declare [0.0, 0.0] (R49)"
+                )
         elif not _contains(dr[k], need):
             E.append(f"randomisation.{k} {dr[k]} does not cover the envelope {need}")
     for k, need in env["obs_noise_min_std"].items():
@@ -316,8 +343,9 @@ def _validate_card(card, card_dir, env, contract, E, N):
         if int(tr.get("env_steps", 0)) < tiers[tier]["min_env_steps"]:
             E.append(f"tier {tier} needs >= {tiers[tier]['min_env_steps']:,} env steps, card has {tr.get('env_steps')}")
         if not tiers[tier]["portable"]:
-            N.append(f"tier {tier} is never portable; retrain at release (>= "
-                     f"{tiers['release']['min_env_steps']:,} steps)")
+            N.append(
+                f"tier {tier} is never portable; retrain at release (>= {tiers['release']['min_env_steps']:,} steps)"
+            )
 
     # logs (R39)
     lg = env["logs"]
@@ -351,6 +379,7 @@ def _validate_card(card, card_dir, env, contract, E, N):
     # a slow skill's own rule (crawl): the body must cover this share of the commanded distance, so a creature that
     # lies still cannot pass on a small speed error alone. Imported here: unite_eval imports this module.
     import unite_eval as UE
+
     progress_min = UE.skill_task(card["skill"]["name"]).get("progress_frac_min") if locomotion else None
     corners_spec, pass_rules, episodes_min, _ = eval_profile(env, card.get("creature"), contract)
     for corner in corners_spec:
@@ -359,21 +388,28 @@ def _validate_card(card, card_dir, env, contract, E, N):
             N.append(f"eval corner {corner!r} not run")
             continue
         if progress_min is not None and float(res.get("progress_frac", -1e9)) < float(progress_min):
-            N.append(f"eval {corner}: progress_frac {res.get('progress_frac')} < {progress_min} "
-                     f"(covers too little of the commanded distance)")
+            N.append(
+                f"eval {corner}: progress_frac {res.get('progress_frac')} < {progress_min} "
+                f"(covers too little of the commanded distance)"
+            )
         if int(res.get("episodes", 0)) < episodes_min:
             N.append(f"eval {corner}: {res.get('episodes')} episodes < {episodes_min}")
         if float(res.get("falls_per_min", 1e9)) > pass_rules["falls_per_min_max"]:
             N.append(f"eval {corner}: falls_per_min {res.get('falls_per_min')} > {pass_rules['falls_per_min_max']}")
         if locomotion and float(res.get("lin_vel_err_mps", 1e9)) > pass_rules["lin_vel_err_mps_max"]:
-            N.append(f"eval {corner}: lin_vel_err_mps {res.get('lin_vel_err_mps')} > "
-                     f"{pass_rules['lin_vel_err_mps_max']}")
+            N.append(
+                f"eval {corner}: lin_vel_err_mps {res.get('lin_vel_err_mps')} > {pass_rules['lin_vel_err_mps_max']}"
+            )
         if float(res.get("peak_torque_frac", 1e9)) > pass_rules["peak_torque_frac_max"]:
-            N.append(f"eval {corner}: peak_torque_frac {res.get('peak_torque_frac')} > "
-                     f"{pass_rules['peak_torque_frac_max']} of the actuator limit")
+            N.append(
+                f"eval {corner}: peak_torque_frac {res.get('peak_torque_frac')} > "
+                f"{pass_rules['peak_torque_frac_max']} of the actuator limit"
+            )
         if float(res.get("joint_limit_hits_per_min", 1e9)) > pass_rules["joint_limit_hits_per_min_max"]:
-            N.append(f"eval {corner}: joint_limit_hits_per_min {res.get('joint_limit_hits_per_min')} > "
-                     f"{pass_rules['joint_limit_hits_per_min_max']}")
+            N.append(
+                f"eval {corner}: joint_limit_hits_per_min {res.get('joint_limit_hits_per_min')} > "
+                f"{pass_rules['joint_limit_hits_per_min_max']}"
+            )
 
     # benchmark (R42)
     if tier in env["benchmark"]["required_for"] and not card.get("benchmark", {}).get(env["benchmark"]["field"]):
@@ -395,6 +431,7 @@ def check_card_file(path, env=None, contract=None):
 
 
 # ---------------------------------------------------------------- world
+
 
 def validate_world(world, env, contracts=None):
     E = []
@@ -430,11 +467,20 @@ def check_world_file(path, env=None):
 
 # ---------------------------------------------------------------- example + selftest
 
+
 def example_card(env, contract, tier="release"):
     """A card that passes everything. Also the template a trainer fills in."""
     terms = dict(env["reward"]["reference_weights"])
-    corners = {c: {"episodes": 20, "falls_per_min": 0.0, "lin_vel_err_mps": 0.1, "peak_torque_frac": 0.6,
-                   "joint_limit_hits_per_min": 0.0} for c in env["eval"]["corners"]}
+    corners = {
+        c: {
+            "episodes": 20,
+            "falls_per_min": 0.0,
+            "lin_vel_err_mps": 0.1,
+            "peak_torque_frac": 0.6,
+            "joint_limit_hits_per_min": 0.0,
+        }
+        for c in env["eval"]["corners"]
+    }
     card = {
         "card_version": 1,
         "envelope_version": env["envelope_version"],
@@ -443,34 +489,59 @@ def example_card(env, contract, tier="release"):
         "interface_sha256": contract["hashes"]["interface_sha256"],
         "morphology_sha256": contract["hashes"]["morphology_sha256"],
         "physics_sha256": contract["hashes"]["physics_sha256"],
-        "skill": {"name": "walk", "kind": "locomotion",
-                  "command_ranges": {"vx": [-0.6, 0.6], "vy": [-0.4, 0.4], "wz": [-0.4, 0.4]}},
+        "skill": {
+            "name": "walk",
+            "kind": "locomotion",
+            "command_ranges": {"vx": [-0.6, 0.6], "vy": [-0.4, 0.4], "wz": [-0.4, 0.4]},
+        },
         "tier": tier,
-        "env": {"episode_s": 20.0,
-                "termination": dict(env["env"]["termination"]),
-                "reset": {"yaw_rad": [-3.141593, 3.141593], "roll_pitch_max_rad": 0.05,
-                          "joint_std_rad": 0.02, "base_pos_std_m": 0.01},
-                "command_resample_s": [5.0, 10.0]},
+        "env": {
+            "episode_s": 20.0,
+            "termination": dict(env["env"]["termination"]),
+            "reset": {
+                "yaw_rad": [-3.141593, 3.141593],
+                "roll_pitch_max_rad": 0.05,
+                "joint_std_rad": 0.02,
+                "base_pos_std_m": 0.01,
+            },
+            "command_resample_s": [5.0, 10.0],
+        },
         "randomisation": {k: list(v) for k, v in env["randomisation_min"].items() if not k.startswith("_")},
         "obs_noise_std": {k: v for k, v in env["obs_noise_min_std"].items() if not k.startswith("_")},
         "reward": {"terms": terms},
-        "trainer": {"algorithm": "ppo", "seed": 0, "env_steps": 10_000_000, "num_envs": 4096,
-                    "hyperparameters": {"gamma": 0.99, "lam": 0.95, "clip": 0.2, "lr": 3e-4},
-                    "network": {"kind": "mlp", "export": "deterministic_mean", "hidden": [256, 256, 128]},
-                    "hardware": "example", "wall_s": 3600, "mujoco": contract["physics"]["mujoco"]},
+        "trainer": {
+            "algorithm": "ppo",
+            "seed": 0,
+            "env_steps": 10_000_000,
+            "num_envs": 4096,
+            "hyperparameters": {"gamma": 0.99, "lam": 0.95, "clip": 0.2, "lr": 3e-4},
+            "network": {"kind": "mlp", "export": "deterministic_mean", "hidden": [256, 256, 128]},
+            "hardware": "example",
+            "wall_s": 3600,
+            "mujoco": contract["physics"]["mujoco"],
+        },
         "logs": {"file": env["logs"]["file"]},
         "eval": {"corners": corners},
         "benchmark": {"steps_per_s": 50000},
     }
     if tier == "robot":
         card["robot"] = {
-            "calibration": {"file": "RobotControl/configs/sim_calibration.yaml", "calibrated_at": "YYYY-MM-DD",
-                            "parity_rms_deg": 1.0, "parity_max_deg": 3.0},
+            "calibration": {
+                "file": "RobotControl/configs/sim_calibration.yaml",
+                "calibrated_at": "YYYY-MM-DD",
+                "parity_rms_deg": 1.0,
+                "parity_max_deg": 3.0,
+            },
             "sim_real_diff": {"max_deg": 3.0, "ticks": 500, "sim_log": None, "real_log": None},
-            "deploy_gate": {"app": "PoRobotTrain", "deploy_json": "RobotControl/models/<skill>/deploy.json",
-                            "passed": True},
-            "bringup": {"gantry": {"passed": True, "date": "YYYY-MM-DD"},
-                        "low_gain": {"passed": True, "date": "YYYY-MM-DD"}},
+            "deploy_gate": {
+                "app": "PoRobotTrain",
+                "deploy_json": "RobotControl/models/<skill>/deploy.json",
+                "passed": True,
+            },
+            "bringup": {
+                "gantry": {"passed": True, "date": "YYYY-MM-DD"},
+                "low_gain": {"passed": True, "date": "YYYY-MM-DD"},
+            },
         }
     return card
 
@@ -480,14 +551,24 @@ def example_posture_card(env, contract, skill="air_step", tier="release"):
     posture = P.posture_of(skill)
     card = example_card(env, contract, tier=tier)
     sd = P.skill_def(skill)
-    card["skill"] = {"name": skill, "kind": "posture",
-                     "command_ranges": {k: list(sd["command"][k]) for k in ("vx", "vy", "wz")}}
+    card["skill"] = {
+        "name": skill,
+        "kind": "posture",
+        "command_ranges": {k: list(sd["command"][k]) for k in ("vx", "vy", "wz")},
+    }
     card["env"]["termination"] = P.termination(posture)
     for k in P.not_applicable(posture):
         card["randomisation"][k] = [0.0, 0.0]
     card["reward"]["terms"].update({"task_torque_sat": -2.0, "task_joint_stop": -2.0, **P.task_weights()})
-    ok = {"episodes": 20, "falls_per_min": 0.0, "lin_vel_err_mps": 0.01, "peak_torque_frac": 0.3,
-          "joint_limit_hits_per_min": 0.0, "peak_joint_speed_rad_s": 1.0, "track_rms_rad": 0.05}
+    ok = {
+        "episodes": 20,
+        "falls_per_min": 0.0,
+        "lin_vel_err_mps": 0.01,
+        "peak_torque_frac": 0.3,
+        "joint_limit_hits_per_min": 0.0,
+        "peak_joint_speed_rad_s": 1.0,
+        "track_rms_rad": 0.05,
+    }
     card["eval"] = {"corners": {cn: dict(ok) for cn in P.corners(posture, env)}}
     card["posture"] = P.card_block(skill)
     return card
@@ -517,12 +598,18 @@ def selftest():
             good &= (not r) == expect_robot
         ok &= good
         why = (e or n or r or ["-"])[0]
-        print(f"{label:22s} errors={len(e)} not_portable={len(n)} not_robot={len(r)}  "
-              f"{'PASS' if good else 'FAIL'}  ({why})")
+        print(
+            f"{label:22s} errors={len(e)} not_portable={len(n)} not_robot={len(r)}  "
+            f"{'PASS' if good else 'FAIL'}  ({why})"
+        )
 
     run("release_ok", example_card(env, contract), False, True)
-    run("dev_tier", example_card(env, contract, tier="dev") | {"trainer": example_card(env, contract)["trainer"]},
-        False, False)
+    run(
+        "dev_tier",
+        example_card(env, contract, tier="dev") | {"trainer": example_card(env, contract)["trainer"]},
+        False,
+        False,
+    )
     c = example_card(env, contract)
     c["randomisation"]["floor_friction"] = [0.6, 1.0]
     run("narrow_friction", c, True, True)
@@ -563,10 +650,17 @@ def selftest():
     vh_corners, vh_pass, _, vh_tier = eval_profile(env, "grandma", {"kind": "humanoid"})
     vs_corners, vs_pass, _, vs_tier = eval_profile(env, "audience_spider8", {"kind": "arachnid"})
     tier_ok = (
-        r1_tier == "physical_robot" and len(r1_corners) == 10 and r1_pass["falls_per_min_max"] == 1.0
-        and vh_tier == "virtual" and len(vh_corners) == 5 and vh_corners["push"]["push_max_mps"] == 0.8
-        and vh_pass["falls_per_min_max"] == 3.5 and vh_pass["joint_limit_hits_per_min_max"] == 5.0
-        and vs_tier == "virtual" and len(vs_corners) == 5 and vs_corners["push"]["push_max_mps"] == 0.35
+        r1_tier == "physical_robot"
+        and len(r1_corners) == 10
+        and r1_pass["falls_per_min_max"] == 1.0
+        and vh_tier == "virtual"
+        and len(vh_corners) == 5
+        and vh_corners["push"]["push_max_mps"] == 0.8
+        and vh_pass["falls_per_min_max"] == 3.5
+        and vh_pass["joint_limit_hits_per_min_max"] == 5.0
+        and vs_tier == "virtual"
+        and len(vs_corners) == 5
+        and vs_corners["push"]["push_max_mps"] == 0.35
     )
     print(f"{'v6_two_tier_profile':22s} {'PASS' if tier_ok else 'FAIL'}")
     ok &= tier_ok
@@ -577,8 +671,14 @@ def selftest():
     vc = example_card(env, virt_contract)
     vc["creature"] = "grandma"
     vc["eval"]["corners"] = {
-        k: {"episodes": 20, "falls_per_min": 2.5, "lin_vel_err_mps": 0.2,
-            "peak_torque_frac": 0.9, "joint_limit_hits_per_min": 3.0, "pass": True}
+        k: {
+            "episodes": 20,
+            "falls_per_min": 2.5,
+            "lin_vel_err_mps": 0.2,
+            "peak_torque_frac": 0.9,
+            "joint_limit_hits_per_min": 3.0,
+            "pass": True,
+        }
         for k in vh_corners
     }
     d = tmp / "virtual_5corner_ok"
@@ -646,8 +746,16 @@ def selftest():
     c["posture"]["name"] = "supine"
     run("posture_wrong_skill", c, True, True)
 
-    w_ok = {"app": "x", "floor_friction": [0.6, 1.0], "terrain_rough_max_m": 0.0, "terrain_slope_max_deg": 0.0,
-            "action_latency_ms": 10, "condim": 3, "gravity": [0, 0, -9.81], "control_dt": 0.02}
+    w_ok = {
+        "app": "x",
+        "floor_friction": [0.6, 1.0],
+        "terrain_rough_max_m": 0.0,
+        "terrain_slope_max_deg": 0.0,
+        "action_latency_ms": 10,
+        "condim": 3,
+        "gravity": [0, 0, -9.81],
+        "control_dt": 0.02,
+    }
     good = not validate_world(w_ok, env, {"unitree_r1_a5": contract})
     print(f"{'world_ok':22s} {'PASS' if good else 'FAIL'}")
     ok &= good
@@ -707,8 +815,11 @@ def main():
         print("CARD BREAKS THE TRAINING STANDARD")
         return 1
     if posture != P.STANDING:  # R50: portable on its posture only, never a free-standing brain
-        print(f"CARD OK, POSTURE-PORTABLE ({posture} only, R50)" if not notp
-              else f"CARD OK, NOT POSTURE-PORTABLE ({posture}, own app only)")
+        print(
+            f"CARD OK, POSTURE-PORTABLE ({posture} only, R50)"
+            if not notp
+            else f"CARD OK, NOT POSTURE-PORTABLE ({posture}, own app only)"
+        )
     else:
         print("CARD OK, PORTABLE" if not notp else "CARD OK, NOT PORTABLE (own app only)")
     if card.get("tier") == "robot":

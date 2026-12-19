@@ -49,195 +49,32 @@ CHARTER = HERE / "unite_factory.json"
 STATE_DIR = HERE / ".local" / "unite_factory"
 CLOUD_RUNS = REPO / "unite" / "cloud_runs"
 TASK_NAME = "PoPunkouterSoftware UNITE factory"
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-RUN_ID = re.compile(r"^(?P<job>.+)_(?P<stamp>\d{8}_\d{6})$")
 REQUEST_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_RECENT, MAX_RESULTS = 50, 20
 
-sys.path.insert(0, str(HERE.parent / "gcp"))
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+if str(HERE.parent / "gcp") not in sys.path:
+    sys.path.insert(0, str(HERE.parent / "gcp"))
 import colab_cli_bridge as COLAB  # noqa: E402  (headless Google Colab Pro+/Ultra GPU CLI bridge)
 import gcp_queue as Q  # noqa: E402  (gcloud helpers and the bucket/VM settings)
 import site_runs  # noqa: E402  (the local site's API)
-
-# --------------------------------------------------------------------------- small pure helpers (unit-tested)
-
-
-def now_utc() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
-
-
-def iso(t: dt.datetime | None) -> str | None:
-    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if t else None
-
-
-def parse_iso(text: str | None) -> dt.datetime | None:
-    if not text:
-        return None
-    try:
-        # .NET writes up to 7 fraction digits; Python 3.10's fromisoformat takes at most 6
-        return dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", text.replace("Z", "+00:00")))
-    except ValueError:
-        return None
-
-
-def run_started(run_id: str) -> dt.datetime | None:
-    """gcp_queue names runs <job>_<local YYYYmmdd_HHMMSS>: the launch time in this PC's time zone."""
-    m = RUN_ID.match(run_id)
-    if not m:
-        return None
-    local = dt.datetime.strptime(m["stamp"], "%Y%m%d_%H%M%S")
-    return local.astimezone()  # naive local -> aware local
-
-
-def parse_summary(text: str) -> dict:
-    """SUMMARY.txt ('key : value' lines) -> dict."""
-    out = {}
-    for line in text.splitlines():
-        if line.startswith("---"):
-            break
-        key, sep, value = line.partition(":")
-        if sep and key.strip() and re.fullmatch(r"[a-z ]+", key.strip()):
-            out[key.strip().replace(" ", "_")] = value.strip()
-    return out
-
-
-def parse_env(text: str) -> dict:
-    """job.env (KEY='value' lines, single-quoted as gcp_queue writes them) -> dict."""
-    out = {}
-    for line in text.splitlines():
-        key, sep, value = line.partition("=")
-        if sep and re.fullmatch(r"[A-Z_]+", key):
-            if len(value) >= 2 and value[0] == value[-1] == "'":
-                value = value[1:-1].replace("'\\''", "'")
-            out[key] = value
-    return out
-
-
-def trainer_args(command: str) -> dict | None:
-    """The one unite_train.py invocation in a job command: creature, skill, iters, out (None if not exactly one)."""
-    words = command.replace("\n", " ").split()
-    if sum(1 for w in words if w.endswith("unite_train.py")) != 1:
-        return None
-
-    def arg(flag):
-        return words[words.index(flag) + 1] if flag in words and words.index(flag) + 1 < len(words) else None
-
-    iters = arg("--iters")
-    return {
-        "creature": arg("--creature"),
-        "skill": arg("--skill"),
-        "iters": int(iters) if iters and iters.isdigit() else None,
-        "out": arg("--out"),
-    }
-
-
-ITER_LINE = re.compile(r"iter\s+(\d+)/(\d+)")
-
-
-def last_iter_line(log_text: str) -> tuple[int | None, int | None, str | None]:
-    for line in reversed(log_text.splitlines()):
-        m = ITER_LINE.search(line)
-        if m:
-            return int(m[1]), int(m[2]), line.strip()[:200]
-    return None, None, None
-
-
-def run_cost(seconds: float, device: str, budget: dict) -> float:
-    if device in ("colab_gpu", "laptop_gpu", "laptop_cpu"):
-        return 0.0
-    rate = float(budget.get("gpu_usd_per_hour" if device == "gpu" else "cpu_usd_per_hour", 0.08))
-    return round(max(0.0, seconds) / 3600.0 * rate, 4)
-
-
-# Speed rank of UNITE backends (fastest first):
-# Laptop NVIDIA GPU > Colab Ultra GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
-DEVICE_SPEED_ORDER = ("laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu")
-
-
-def has_local_nvidia_gpu() -> bool:
-    """True when this PC has an accessible NVIDIA GPU (false on ARM64/Surface laptops without CUDA)."""
-    exe = shutil.which("nvidia-smi")
-    if not exe:
-        return False
-    try:
-        res = subprocess.run([exe, "-L"], capture_output=True, text=True, timeout=5, creationflags=NO_WINDOW)
-        return res.returncode == 0 and "GPU " in (res.stdout or "")
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
-def pick_fastest_device(
-    charter: dict,
-    budget: dict,
-    est_hours: float,
-    *,
-    laptop_gpu_ready: bool = False,
-    colab_ready: bool = False,
-    gcp_gpu_ready: bool = False,
-    gcp_cpu_ready: bool = True,
-    laptop_cpu_ready: bool = False,
-    allowed_override: list[str] | None = None,
-) -> tuple[str | None, str]:
-    """Pick the fastest available backend allowed by the charter/owner switches and budget caps."""
-    raw = allowed_override if allowed_override is not None else charter.get("devices", list(DEVICE_SPEED_ORDER))
-    allowed = [d for d in raw if d in DEVICE_SPEED_ORDER]
-    if not allowed:
-        return None, "no training device enabled in the charter"
-    ordered = sorted(set(allowed), key=lambda d: DEVICE_SPEED_ORDER.index(d))
-    reasons = []
-    for dev in ordered:
-        if dev == "laptop_gpu":
-            if laptop_gpu_ready:
-                return "laptop_gpu", "This laptop (NVIDIA GPU · fastest, free)"
-            reasons.append("No NVIDIA GPU on this laptop")
-        elif dev == "colab_gpu":
-            if colab_ready:
-                return "colab_gpu", "Google Colab GPU (fastest cloud, covered by Ultra)"
-            reasons.append("Colab GPU not connected")
-        elif dev == "gpu":
-            est_cost = run_cost(est_hours * 3600.0, "gpu", charter["budget"])
-            if not gcp_gpu_ready:
-                reasons.append("GCP GPU unavailable/quota 0")
-            elif (
-                budget["day_usd"] + est_cost > budget["day_cap_usd"]
-                or budget["month_usd"] + est_cost > budget["month_cap_usd"]
-            ):
-                reasons.append(f"GCP GPU (~${est_cost:.2f}) exceeds budget")
-            else:
-                return "gpu", "Google Cloud Spot GPU"
-        elif dev == "cpu":
-            est_cost = run_cost(est_hours * 3600.0, "cpu", charter["budget"])
-            if not gcp_cpu_ready:
-                reasons.append("GCP CPU VM busy")
-            elif (
-                budget["day_usd"] + est_cost > budget["day_cap_usd"]
-                or budget["month_usd"] + est_cost > budget["month_cap_usd"]
-            ):
-                reasons.append(f"GCP CPU (~${est_cost:.2f}) exceeds budget")
-            else:
-                return "cpu", "Google Cloud Spot CPU"
-        elif dev == "laptop_cpu":
-            if laptop_cpu_ready:
-                return "laptop_cpu", "This laptop (CPU · local fallback)"
-            reasons.append("Laptop CPU fallback disabled")
-    return None, "; ".join(reasons) or "no backend available"
-
-
-def verdict_of(
-    corners_passed: int | None,
-    corners_total: int | None,
-    ready: bool | None,
-    accepted: bool | None,
-    attempts: int = 0,
-    max_attempts: int = 3,
-) -> str:
-    """promote: passes every cloud condition and acceptance; give_up: out of attempts; else retry."""
-    if ready and accepted:
-        return "promote"
-    if max_attempts > 0 and attempts >= max_attempts:
-        return "give_up"
-    return "retry"
-
+from unite_factory_helpers import (  # noqa: E402  (re-exported pure helpers)
+    DEVICE_SPEED_ORDER,
+    NO_WINDOW,
+    has_local_nvidia_gpu,
+    iso,
+    last_iter_line,
+    now_utc,
+    parse_env,
+    parse_iso,
+    parse_summary,
+    pick_fastest_device,
+    run_cost,
+    run_started,
+    trainer_args,
+    verdict_of,
+)
 
 # --------------------------------------------------------------------------- state
 
@@ -569,9 +406,7 @@ def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str]
         state.data["pending_adopt"] = True
 
 
-def watch_colab_training(
-    state: State, charter: dict, behaviours: dict, runs_root: Path = CLOUD_RUNS
-) -> list:
+def watch_colab_training(state: State, charter: dict, behaviours: dict, runs_root: Path = CLOUD_RUNS) -> list:
     """Watch active headless Google Colab GPU runs tracked via `unite/cloud_runs/*/colab_status.json`."""
     training: list[dict] = []
     if not runs_root.is_dir():
@@ -596,12 +431,14 @@ def watch_colab_training(
                 COLAB.stop_run(run_id)
             except Exception:  # noqa: BLE001
                 pass
-            st.update({
-                "status": "finished",
-                "exit_code": 1,
-                "ended_at": iso(now_utc()),
-                "last_line": "Supervisor process exited unexpectedly",
-            })
+            st.update(
+                {
+                    "status": "finished",
+                    "exit_code": 1,
+                    "ended_at": iso(now_utc()),
+                    "last_line": "Supervisor process exited unexpectedly",
+                }
+            )
             try:
                 status_path.write_text(json.dumps(st, indent=2), encoding="utf-8")
             except OSError:
@@ -610,24 +447,43 @@ def watch_colab_training(
             if "result" not in rec:
                 rec["device"] = "colab_gpu"
                 rec["result"] = {
-                    "run_id": run_id, "behaviour": beh_id, "skill": skill or run_id, "finished_at": iso(now_utc()),
-                    "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
-                    "rehearsal": {}, "verdict": "retry", "infra_fail": True,
+                    "run_id": run_id,
+                    "behaviour": beh_id,
+                    "skill": skill or run_id,
+                    "finished_at": iso(now_utc()),
+                    "corners_passed": None,
+                    "corners_total": None,
+                    "failing": [],
+                    "accepted": False,
+                    "rehearsal": {},
+                    "verdict": "retry",
+                    "infra_fail": True,
                     "summary": "Colab supervisor exited unexpectedly",
                 }
                 state.event(
                     "skipped",
                     f"{skill or run_id}: Colab supervisor exited unexpectedly (VM stopped; retry unaffected)",
-                    beh_id, run_id, False,
+                    beh_id,
+                    run_id,
+                    False,
                 )
             continue
-        training.append({
-            "run_id": run_id, "behaviour": beh_id, "skill": skill, "creature": creature,
-            "owner": "factory" if run_id in state.data.get("launched", []) else "manual",
-            "device": "colab_gpu", "started_at": iso(started), "elapsed_s": elapsed_s,
-            "hours_budget": 1.0, "iter": st.get("iter"), "iters": st.get("iters"),
-            "last_line": st.get("last_line") or f"Training on {st.get('gpu') or 'Google Colab GPU'}",
-        })
+        training.append(
+            {
+                "run_id": run_id,
+                "behaviour": beh_id,
+                "skill": skill,
+                "creature": creature,
+                "owner": "factory" if run_id in state.data.get("launched", []) else "manual",
+                "device": "colab_gpu",
+                "started_at": iso(started),
+                "elapsed_s": elapsed_s,
+                "hours_budget": 1.0,
+                "iter": st.get("iter"),
+                "iters": st.get("iters"),
+                "last_line": st.get("last_line") or f"Training on {st.get('gpu') or 'Google Colab GPU'}",
+            }
+        )
     return training
 
 
@@ -689,19 +545,39 @@ def judge_finished_colab(
             alloc_fail = is_colab_alloc_failure(st)
             if alloc_fail:
                 rec["result"] = {
-                    "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
-                    "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
-                    "rehearsal": {}, "verdict": "retry", "infra_fail": True,
+                    "run_id": run_id,
+                    "behaviour": beh,
+                    "skill": skill,
+                    "finished_at": iso(ended),
+                    "corners_passed": None,
+                    "corners_total": None,
+                    "failing": [],
+                    "accepted": False,
+                    "rehearsal": {},
+                    "verdict": "retry",
+                    "infra_fail": True,
                     "summary": "Colab GPU unavailable (allocation refused; retry not counted)",
                 }
-                state.event("skipped", f"{skill}: Colab GPU allocation refused (does not count against retry cap)",
-                            beh, run_id, False)
+                state.event(
+                    "skipped",
+                    f"{skill}: Colab GPU allocation refused (does not count against retry cap)",
+                    beh,
+                    run_id,
+                    False,
+                )
             else:
                 verdict = verdict_of(None, None, False, False, tries, max_attempts)
                 rec["result"] = {
-                    "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
-                    "corners_passed": None, "corners_total": None, "failing": [], "accepted": False,
-                    "rehearsal": {}, "verdict": verdict,
+                    "run_id": run_id,
+                    "behaviour": beh,
+                    "skill": skill,
+                    "finished_at": iso(ended),
+                    "corners_passed": None,
+                    "corners_total": None,
+                    "failing": [],
+                    "accepted": False,
+                    "rehearsal": {},
+                    "verdict": verdict,
                     "summary": f"Colab GPU run failed (exit {exit_code})",
                 }
                 state.event(
@@ -727,17 +603,33 @@ def judge_finished_colab(
         chips = rehearsal_chips(verdict)
         stage_fails = [s for s, v in chips.items() if v != "pass"]
         summary = (
-            f"{passed}/{len(ev)} conditions" + (f"; failing {', '.join(failing)}" if failing else "")
-            + ("; robot rehearsal passed" if chips and not stage_fails else
-               f"; robot rehearsal failed at {', '.join(stage_fails)}" if stage_fails else
-               "; not rehearsed" if r1 and (not verdict or verdict.get("error")) else "")
+            f"{passed}/{len(ev)} conditions"
+            + (f"; failing {', '.join(failing)}" if failing else "")
+            + (
+                "; robot rehearsal passed"
+                if chips and not stage_fails
+                else f"; robot rehearsal failed at {', '.join(stage_fails)}"
+                if stage_fails
+                else "; not rehearsed"
+                if r1 and (not verdict or verdict.get("error"))
+                else ""
+            )
         )
         final_verdict = verdict_of(passed, len(ev), pol.get("ready"), accepted, tries, max_attempts)
         rel_brain = str(brain_dir.relative_to(REPO)).replace("\\", "/") if REPO in brain_dir.parents else str(brain_dir)
         rec["result"] = {
-            "run_id": run_id, "behaviour": beh, "skill": skill, "finished_at": iso(ended),
-            "corners_passed": passed, "corners_total": len(ev), "failing": failing, "accepted": accepted,
-            "rehearsal": chips, "verdict": final_verdict, "summary": summary, "brain_dir": rel_brain,
+            "run_id": run_id,
+            "behaviour": beh,
+            "skill": skill,
+            "finished_at": iso(ended),
+            "corners_passed": passed,
+            "corners_total": len(ev),
+            "failing": failing,
+            "accepted": accepted,
+            "rehearsal": chips,
+            "verdict": final_verdict,
+            "summary": summary,
+            "brain_dir": rel_brain,
         }
         kind = "accepted" if final_verdict == "promote" else "rejected"
         said = "ready for your review (mark it Complete on the site)" if kind == "accepted" else summary
@@ -756,11 +648,7 @@ def auto_publish_promoted(state: State, behaviours: dict) -> None:
         if not beh_id:
             continue
         beh = by_id.get(beh_id) or behaviours.get(beh_id) or {}
-        if (
-            str(beh.get("status") or "").lower() == "complete"
-            or beh.get("publishedBrain")
-            or beh.get("latestVersion")
-        ):
+        if str(beh.get("status") or "").lower() == "complete" or beh.get("publishedBrain") or beh.get("latestVersion"):
             res["auto_published"] = True
             continue
         rel_dir = res.get("brain_dir")
@@ -1352,8 +1240,14 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         # Crawlers need large joint waves (small action_scale) and strong velocity reward to beat sitting still;
         # avoid biped fall=40/upright=2.5 penalties that trap PPO at a=0 when nominal hasn't moved yet.
         iters, hours = (2500, 4.0) if n_failed else (2000, 3.5)
-        rs = {"track_lin_vel_xy": 5.0, "action_l2": 0.05, "action_rate": 0.1, "ang_vel_xy": 0.1,
-              "upright": 0.5, "alive": 0.3}
+        rs = {
+            "track_lin_vel_xy": 5.0,
+            "action_l2": 0.05,
+            "action_rate": 0.1,
+            "ang_vel_xy": 0.1,
+            "upright": 0.5,
+            "alive": 0.3,
+        }
         nominal_ever_passed = any("nominal" not in (r.get("failing") or []) for r in failed if r.get("corners_total"))
         if nominal_ever_passed and push_fails:
             flags += ["--push-on-prob", "0.85"]
@@ -1383,9 +1277,18 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
             rs["fall"] = 10.0
             notes.append("stronger slope and upright training")
         flags += [
-            "--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items()),
-            "--init-std", "0.5", "--lr", "0.00015", "--entropy-coef", "0.001",
-            "--num-envs", "128", "--iters", str(iters),
+            "--reward-scale",
+            ",".join(f"{k}={v:g}" for k, v in rs.items()),
+            "--init-std",
+            "0.5",
+            "--lr",
+            "0.00015",
+            "--entropy-coef",
+            "0.001",
+            "--num-envs",
+            "128",
+            "--iters",
+            str(iters),
         ]
         notes.append("arachnid balance scale (positive stay-alive margin, light per-motor penalty)")
     else:
@@ -1570,8 +1473,17 @@ def run_end(t: dict, typical: float, now: dt.datetime) -> dt.datetime:
     return now + dt.timedelta(seconds=max(0.0, left))
 
 
-def plan_starts(work: list, training: list, state: State, charter: dict, *, now: dt.datetime,
-                next_cycle: dt.datetime, lanes_on: dict, launching: bool) -> dict:
+def plan_starts(
+    work: list,
+    training: list,
+    state: State,
+    charter: dict,
+    *,
+    now: dt.datetime,
+    next_cycle: dt.datetime,
+    lanes_on: dict,
+    launching: bool,
+) -> dict:
     """Estimate when and on which lane each queued item starts, the way maybe_launch will start them: in list order,
     one start per check, on the first lane free for it (Colab first), never within 15 min of a hand-started run's end.
     Sets starts_at and lane on the queued items; returns the lanes and the cool-down for the Training page."""
@@ -1717,7 +1629,7 @@ def maybe_launch(
         budget,
         plan["hours"],
         laptop_gpu_ready=laptop_gpu_ok,
-        colab_ready=colab_ok,    # Headless Google Colab Pro+/Ultra GPU via google-colab-cli
+        colab_ready=colab_ok,  # Headless Google Colab Pro+/Ultra GPU via google-colab-cli
         gcp_gpu_ready=(not gcp_busy and cloud is not None and gcp_gpu_enabled),
         gcp_cpu_ready=(not gcp_busy and cloud is not None and cpu_busy is False),
         laptop_cpu_ready=laptop_cpu_ok,
@@ -1935,8 +1847,15 @@ def _cycle(charter: dict) -> int:
     if can_launch_colab or can_launch_gcp:
         try:
             why_not = maybe_launch(
-                cloud, state, charter, work, behaviours, budget, site_up=site is not None,
-                colab_busy=colab_busy, gcp_busy=gcp_busy,
+                cloud,
+                state,
+                charter,
+                work,
+                behaviours,
+                budget,
+                site_up=site is not None,
+                colab_busy=colab_busy,
+                gcp_busy=gcp_busy,
             )
         except Q.Failed as e:
             why_not = f"launch failed: {e}"

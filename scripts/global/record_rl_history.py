@@ -6,6 +6,7 @@ Every run:
 3. Appends a compact run record to App_Data/global/rl/rl_timeline.jsonl (append-only, committed).
    Step 6 · Brains & export (/global/brains?view=history) renders that history; this script only records it.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -13,7 +14,7 @@ import json
 
 from station_common import OUT, RL_TRACKED_REPOS, scan_onnx_timeline
 
-RL_DIR = OUT                                    # rl_facts.json lives at the snapshot root
+RL_DIR = OUT  # rl_facts.json lives at the snapshot root
 HIST_DIR = OUT / "rl"
 SNAP_DIR = HIST_DIR / "snapshots"
 TIMELINE_PATH = HIST_DIR / "rl_timeline.jsonl"
@@ -116,10 +117,7 @@ def main() -> None:
     facts = json.loads((RL_DIR / "rl_facts.json").read_text(encoding="utf-8"))
     onnx_records, _ = scan_onnx_timeline()
     snap, entries = record_snapshot(facts, onnx_records)
-    print(
-        f"Recorded snapshot {snap['snapshot_file']} (total runs={len(entries)}) "
-        f"-> {TIMELINE_PATH}"
-    )
+    print(f"Recorded snapshot {snap['snapshot_file']} (total runs={len(entries)}) -> {TIMELINE_PATH}")
 
 
 if __name__ == "__main__":

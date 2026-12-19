@@ -9,78 +9,124 @@ on:
   push:
     branches: [master]
     paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**']
+  pull_request:
+    branches: [master]
+    paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
-  group: deploy
-  cancel-in-progress: false
+  group: deploy-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'master' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+  TOOLS_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
 
 jobs:
-  deploy:
-    name: Verify & deploy
+  changes:
+    name: Detect changed scopes
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     permissions:
       contents: read
-      id-token: write   # azure/login OIDC
-      packages: write   # push UNITE tools image to GHCR
-    environment:
-      name: production
-      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
-    env:
-      BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
-      TOOLS_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
+    outputs:
+      unite: ${{ steps.changed.outputs.unite }}
+      tools: ${{ steps.changed.outputs.tools }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
         with:
           fetch-depth: 1
 
-      # 1. Fast static & Python checks first.
-      - name: Python lint, tests & prune gate
-        run: |
-          pipx run ruff==0.17.6 check .
-          for d in global gcp audit unite-tools-service; do python3 -m unittest discover -s "scripts/$d" -p "test_*.py"; done
-          python3 scripts/audit/prune_audit.py --check
-
-      # 2. Detect optional UNITE / container scopes from the push diff.
       - name: Detect changed scopes
         id: changed
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: |
-          if [ "${{ github.event_name }}" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
-             || ! git fetch --quiet --depth=1 origin "$BEFORE"; then
+          base=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$PR_BASE"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            # Compare against live X-Commit so retried/batched pushes never miss an earlier commit's scope.
+            if [ -n "${{ vars.AZURE_WEBAPP_NAME }}" ]; then
+              live=$(curl -sI --max-time 10 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
+              if echo "$live" | grep -Eq '^[0-9a-f]{40}$'; then
+                base="$live"
+              fi
+            fi
+            [ -z "$base" ] && base="$BEFORE"
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git fetch --quiet --depth=1 origin "$base"; then
             printf 'unite=true\ntools=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          files=$(git diff --name-only "$BEFORE" HEAD)
+          files=$(git diff --name-only "$base" HEAD)
           has() { echo "$files" | grep -Eq "$1" && echo true || echo false; }
-          tools_files=$(echo "$files" | grep -Ev '(\.md$|^unite/(docs|prompts|speed|benchmarks)/|^unite/brains\.json$)' || true)
-          tools_hit=$(echo "$tools_files" | grep -Eq '^(unite/|scripts/global/|scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/)' && echo true || echo false)
+          tools_files=$(echo "$files" | grep -Ev '(\.md$|\.ps1$|(^|/)test_[^/]+\.py$|^unite/(docs|prompts|speed|benchmarks|behaviour_runs|accept_runs|reports|cloud_runs|factory_seeds|guard_seeds|intake|runs)/|^unite/brains\.json$|^unite/tools/_smoke/|^unite/tools/(accept_app|adopt_creature|emit_contract|recheck_brains|render_brain|speed_ledger|ue_import_skin|unite_cloud_table|unite_pcg|unite_ue_export|verify_policy)\.py$)' || true)
+          tools_hit=$(echo "$tools_files" | grep -Eq '^(scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/|scripts/global/(build_global_data|build_brains|station_common|unite_gallery)\.py$|unite/)' && echo true || echo false)
           printf 'unite=%s\n' "$(has '^(unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)')" >> "$GITHUB_OUTPUT"
           printf 'tools=%s\n' "$tools_hit" >> "$GITHUB_OUTPUT"
 
-      # 3. Optional UNITE JS audit + skill/deploy-guard checks.
+  python:
+    name: Python lint, tests & prune gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          fetch-depth: 1
+
+      - name: Python lint, tests & prune gate
+        run: |
+          command -v uv >/dev/null 2>&1 || pipx install uv
+          uvx ruff==0.17.6 check .
+          uvx ruff==0.17.6 format --check .
+          for d in global gcp audit unite-tools-service; do python3 -m unittest discover -s "scripts/$d" -p "test_*.py"; done
+          python3 scripts/audit/prune_audit.py --check
+
+  unite:
+    name: UNITE tool & JS checks
+    needs: changes
+    if: needs.changes.outputs.unite == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          fetch-depth: 1
+
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
-        if: steps.changed.outputs.unite == 'true'
         with:
           path: ~/.cache/uv
           key: unite-${{ runner.os }}-${{ hashFiles('unite/tools/pyproject.toml', 'unite/tools/uv.lock') }}
           restore-keys: unite-${{ runner.os }}-
 
       - name: UNITE tool & JS checks
-        if: steps.changed.outputs.unite == 'true'
         run: |
           npm --prefix scripts/unite-live audit --omit=dev --audit-level=high
           command -v uv >/dev/null 2>&1 || pipx install uv
           uv run --project unite/tools python unite/tools/test_task_plugins.py
           uv run --project unite/tools python unite/tools/test_deploy_guard.py
 
-      # 4. .NET format, Release build, conventions, tests, publish & WASM payload budget.
+  dotnet:
+    name: .NET format, build, test & budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          fetch-depth: 1
+
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
         with:
           global-json-file: global.json
@@ -108,9 +154,46 @@ jobs:
           echo "publish/wwwroot/_framework: ${fw_mb} MB (budget 35 MB)"
           [ "$fw_mb" -le 35 ] || { echo "::error::_framework exceeded 35 MB (${fw_mb} MB)"; exit 1; }
 
-      # 5. All tests passed — build & push UNITE tools image (if touched), then deploy to Azure.
+  deploy:
+    name: Push image & deploy
+    needs: [changes, python, unite, dotnet]
+    if: >-
+      !cancelled()
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && needs.changes.result == 'success'
+      && needs.python.result == 'success'
+      && needs.dotnet.result == 'success'
+      && (needs.unite.result == 'success' || needs.unite.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write   # azure/login OIDC
+      packages: write   # push UNITE tools image to GHCR
+    environment:
+      name: production
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Publish API
+        run: dotnet publish src/PoPunkouterSoftware.Api -c Release -o publish
+
+      # All checks passed — build & push UNITE tools image (if touched), then deploy to Azure.
       - name: Build & push UNITE tools image (GHCR)
-        if: steps.changed.outputs.tools == 'true'
+        if: needs.changes.outputs.tools == 'true'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker buildx create --name po-builder --driver docker-container --use
@@ -136,7 +219,7 @@ jobs:
           package: publish
 
       - name: Roll UNITE tools container app
-        if: steps.changed.outputs.tools == 'true'
+        if: needs.changes.outputs.tools == 'true'
         run: |
           if az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --query name -o tsv >/dev/null 2>&1; then
             az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none

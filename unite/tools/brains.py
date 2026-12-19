@@ -80,9 +80,7 @@ import unite_posture as P  # noqa: E402
 
 UNITE = Path(__file__).resolve().parent.parent
 INDEX = (
-    Path(os.environ["UNITE_BRAINS_INDEX"]).resolve()
-    if os.environ.get("UNITE_BRAINS_INDEX")
-    else UNITE / "brains.json"
+    Path(os.environ["UNITE_BRAINS_INDEX"]).resolve() if os.environ.get("UNITE_BRAINS_INDEX") else UNITE / "brains.json"
 )
 LOCAL_CACHE = (
     Path(os.environ["UNITE_BRAINS_CACHE"]).resolve()
@@ -213,8 +211,20 @@ def _cloud_read() -> tuple[dict | None, str | None]:
     etag = az("blob", "show", "-c", CONTAINER, "-n", CLOUD_INDEX, "--query", "properties.etag", "-o", "tsv").strip()
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "cloud.json")
-        code, out, err = az_try("blob", "download", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path),
-                                "--overwrite", "true", "--if-match", etag)
+        code, out, err = az_try(
+            "blob",
+            "download",
+            "-c",
+            CONTAINER,
+            "-n",
+            CLOUD_INDEX,
+            "-f",
+            str(path),
+            "--overwrite",
+            "true",
+            "--if-match",
+            etag,
+        )
         if code:
             if _conflict(err + out):
                 raise _Changed
@@ -241,8 +251,9 @@ def update_cloud_index(change: Callable[[list[dict]], list[dict]], *, canonical:
             path = Path(tmp, "brains.json")
             path.write_text(json.dumps(ix, indent=2) + "\n", encoding="utf-8")
             only_if = ["--if-match", etag] if etag else ["--if-none-match", "*"]
-            code, out, err = az_try("blob", "upload", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path),
-                                    "--overwrite", "true", *only_if)
+            code, out, err = az_try(
+                "blob", "upload", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path), "--overwrite", "true", *only_if
+            )
         if code == 0:
             return ix
         if not _conflict(err + out):
@@ -530,8 +541,18 @@ def cmd_publish(a) -> int:
             if name in existing and not replace:
                 print(f"  already stored: {name}")
                 continue
-            az("blob", "upload", "-c", CONTAINER, "-n", name, "-f", str(f),
-               "--overwrite", "true" if replace else "false")
+            az(
+                "blob",
+                "upload",
+                "-c",
+                CONTAINER,
+                "-n",
+                name,
+                "-f",
+                str(f),
+                "--overwrite",
+                "true" if replace else "false",
+            )
             print(f"  {'replaced' if name in existing else 'uploaded'} {name}")
     status = "legacy" if a.legacy else (sc.get("tier") or "dev")
     entry = {
@@ -566,7 +587,8 @@ def cmd_publish(a) -> int:
             if key not in entry and key in stored:
                 entry[key] = stored[key]
         entry["files"] = list(stored.get("files") or []) + [
-            f for f in entry["files"] if f not in (stored.get("files") or [])]
+            f for f in entry["files"] if f not in (stored.get("files") or [])
+        ]
         entry["recertified"] = dt.date.today().isoformat()
     if a.curriculum_stage:
         entry["curriculum_stage"] = a.curriculum_stage
@@ -610,8 +632,7 @@ def cmd_fetch(a) -> int:
             (out / f).unlink(missing_ok=True)
     cache_src = _cache_dir(prefix)
     used_cache = (
-        all((cache_src / f).is_file() for f in want_files)
-        and sha256(cache_src / onnx_name) == b["policy_sha256"]
+        all((cache_src / f).is_file() for f in want_files) and sha256(cache_src / onnx_name) == b["policy_sha256"]
     )
     if used_cache:
         for f in want_files:
@@ -636,8 +657,7 @@ def cmd_fetch(a) -> int:
         return 1
     src_note = "  [local cache]" if used_cache else ""
     print(
-        f"FETCHED {b['name']} ({b['status']}) -> {onnx}{src_note}"
-        + ("  [legacy: loaders refuse it]" if not ok else "")
+        f"FETCHED {b['name']} ({b['status']}) -> {onnx}{src_note}" + ("  [legacy: loaders refuse it]" if not ok else "")
     )
     if a.with_model:
         if not b.get("model"):
@@ -727,8 +747,10 @@ def cmd_deploy_model(a) -> int:
         ):
             bad.append(f"{name}: trained under another definition of the posture skill {side.get('skill')!r}")
     if not brains:
-        print(f"REFUSED: {brains_dir} holds no brain for {creature}: deploy a finished brain first (Step 6)",
-              file=sys.stderr)
+        print(
+            f"REFUSED: {brains_dir} holds no brain for {creature}: deploy a finished brain first (Step 6)",
+            file=sys.stderr,
+        )
         return 1
     if bad:
         print("REFUSED: this is not the model those brains were trained on:\n  " + "\n  ".join(bad), file=sys.stderr)
@@ -749,8 +771,9 @@ def cmd_deploy_model(a) -> int:
             h = e.get("hashes") or {}
             pinned = h.get("interface_sha256")
             if name == creature and pinned and pinned[:16] != manifest["interface_sha256_16"]:
-                print(f"REFUSED: {lock.name} pins another interface for {creature}: re-pin the app first",
-                      file=sys.stderr)
+                print(
+                    f"REFUSED: {lock.name} pins another interface for {creature}: re-pin the app first", file=sys.stderr
+                )
                 return 1
 
     models_root = repo / "unite" / "models"
@@ -866,23 +889,37 @@ def cmd_pull_cloud(a) -> int:
     if cloud is not None and cloud.get("canonical"):
         ix = mirror(cloud, ix)
     else:
-        ix["brains"] += [b for b in (cloud or {}).get("brains", [])
-                         if b.get("policy_sha256") and b["policy_sha256"] not in have]
+        ix["brains"] += [
+            b for b in (cloud or {}).get("brains", []) if b.get("policy_sha256") and b["policy_sha256"] not in have
+        ]
     now = {b["policy_sha256"]: b["name"] for b in ix["brains"]}
     new = [n for s, n in now.items() if s not in have]
     gone = [n for s, n in have.items() if s not in now]
     if new or gone:
         save_index(ix)
-    print(f"pull-cloud: {len(new)} new, {len(gone)} removed brain(s) from the cloud index"
-          + "".join(f"\n  + {n}" for n in new) + "".join(f"\n  - {n}" for n in gone))
+    print(
+        f"pull-cloud: {len(new)} new, {len(gone)} removed brain(s) from the cloud index"
+        + "".join(f"\n  + {n}" for n in new)
+        + "".join(f"\n  - {n}" for n in gone)
+    )
 
     names = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", CLOUD_REPORTS + "/", "--query", "[].name")))
     if f"{CLOUD_REPORTS}/index.json" not in names:
         return 0
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "index.json")
-        az("blob", "download", "-c", CONTAINER, "-n", f"{CLOUD_REPORTS}/index.json", "-f", str(path),
-           "--overwrite", "true")
+        az(
+            "blob",
+            "download",
+            "-c",
+            CONTAINER,
+            "-n",
+            f"{CLOUD_REPORTS}/index.json",
+            "-f",
+            str(path),
+            "--overwrite",
+            "true",
+        )
         reports = json.loads(path.read_text(encoding="utf-8")).get("reports", [])
     ix_path = SITE_RUNS / "index.json"
     site = json.loads(ix_path.read_text(encoding="utf-8")) if ix_path.is_file() else {"reports": []}
@@ -919,8 +956,10 @@ def cmd_push_cloud(a) -> int:
     cloud = update_cloud_index(add_missing, canonical=True)
     save_index(mirror(cloud, ix))
     added = len(cloud["brains"]) - len(before.get("brains", []))
-    print(f"push-cloud: {added} brain(s) copied into the cloud index; it now holds {len(cloud['brains'])} and is the "
-          "one index (brains.json is its snapshot)")
+    print(
+        f"push-cloud: {added} brain(s) copied into the cloud index; it now holds {len(cloud['brains'])} and is the "
+        "one index (brains.json is its snapshot)"
+    )
     return 0
 
 
@@ -988,9 +1027,11 @@ def cmd_check(a) -> int:
             bad.append(f"{tag}: trained against an older {b['creature']} contract; republish it with --legacy")
         if b["portable"] and b["status"] not in ("release", "robot"):
             bad.append(f"{tag}: portable but tier {b['status']} (R41)")
-        if "scope" in b and (b["scope"] not in ("portable", "posture", "app")
-                             or b["portable"] != (b["scope"] == "portable" and b.get("ready") is True)
-                             or (b.get("robot_ready") and (not b.get("ready") or b["scope"] == "app"))):
+        if "scope" in b and (
+            b["scope"] not in ("portable", "posture", "app")
+            or b["portable"] != (b["scope"] == "portable" and b.get("ready") is True)
+            or (b.get("robot_ready") and (not b.get("ready") or b["scope"] == "app"))
+        ):
             bad.append(f"{tag}: scope {b['scope']!r}, ready {b.get('ready')!r}, portable and robot_ready disagree (v4)")
         if (m := b.get("model")) and m.get(
             "blob"
@@ -1026,17 +1067,45 @@ def cmd_selftest() -> int:
     brains.json)."""
     global INDEX
     h = contract_hashes("unitree_r1_a5")
-    base = {"app": "UNITE", "creature": "unitree_r1_a5", "status": "release", "scope": "portable", "ready": True,
-            "portable": True, "robot_ready": False, "interface_sha256_16": h["interface_sha256"][:16],
-            "morphology_sha256_16": h["morphology_sha256"][:16], "physics_sha256_16": h["physics_sha256"][:16]}
+    base = {
+        "app": "UNITE",
+        "creature": "unitree_r1_a5",
+        "status": "release",
+        "scope": "portable",
+        "ready": True,
+        "portable": True,
+        "robot_ready": False,
+        "interface_sha256_16": h["interface_sha256"][:16],
+        "morphology_sha256_16": h["morphology_sha256"][:16],
+        "physics_sha256_16": h["physics_sha256"][:16],
+    }
     ix = {
         "brains": [
-            {**base, "name": "base_stand", "policy_sha256": "a" * 64, "checkpoint": "latest.pt",
-             "checkpoint_sha256": "c" * 64, "curriculum_stage": "full_earth"},
-            {**base, "name": "box_footwork", "policy_sha256": "b" * 64, "parent_sha256": "a" * 64,
-             "checkpoint": "latest.pt", "checkpoint_sha256": "d" * 64, "curriculum_stage": "finetune"},
-            {**base, "name": "gantry_march", "policy_sha256": "e" * 64, "scope": "posture", "portable": False,
-             "robot_ready": True},
+            {
+                **base,
+                "name": "base_stand",
+                "policy_sha256": "a" * 64,
+                "checkpoint": "latest.pt",
+                "checkpoint_sha256": "c" * 64,
+                "curriculum_stage": "full_earth",
+            },
+            {
+                **base,
+                "name": "box_footwork",
+                "policy_sha256": "b" * 64,
+                "parent_sha256": "a" * 64,
+                "checkpoint": "latest.pt",
+                "checkpoint_sha256": "d" * 64,
+                "curriculum_stage": "finetune",
+            },
+            {
+                **base,
+                "name": "gantry_march",
+                "policy_sha256": "e" * 64,
+                "scope": "posture",
+                "portable": False,
+                "robot_ready": True,
+            },
             {**base, "name": "dribble", "policy_sha256": "f" * 64, "scope": "app", "portable": False},
         ]
     }
@@ -1068,9 +1137,12 @@ def main() -> int:
     p = sub.add_parser("publish")
     p.add_argument("policy", help="the .onnx; its sidecar (.json) and training card sit beside it")
     p.add_argument("--app", help="the repo that trained it, e.g. PoBoxUnreal (required unless --recertify)")
-    p.add_argument("--recertify", action="store_true",
-                   help="the brain is already stored and was graded again (recheck_brains.py run / migrate): replace "
-                        "its sidecar, card and log in the store and refresh its index entry; the ONNX is not touched")
+    p.add_argument(
+        "--recertify",
+        action="store_true",
+        help="the brain is already stored and was graded again (recheck_brains.py run / migrate): replace "
+        "its sidecar, card and log in the store and refresh its index entry; the ONNX is not touched",
+    )
     p.add_argument("--legacy", action="store_true", help="store a refused-by-design brain as evidence")
     p.add_argument(
         "--checkpoint", help="optional .pt training checkpoint (actor+critic+optimizer) for warm-start/fine-tuning"
@@ -1092,9 +1164,12 @@ def main() -> int:
     p.add_argument(
         "--with-model", action="store_true", help="also download its model snapshot into <out>/<name>/model/"
     )
-    p.add_argument("--no-verify", action="store_true",
-                   help="keep the files even when the sidecar check fails (a v3 brain, to run recheck_brains.py "
-                        "migrate on); the hash of the onnx is still checked")
+    p.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="keep the files even when the sidecar check fails (a v3 brain, to run recheck_brains.py "
+        "migrate on); the hash of the onnx is still checked",
+    )
     p = sub.add_parser("restore-model")
     p.add_argument("key", help="brain name or policy_sha256 prefix whose model to put back in creatures/")
     p = sub.add_parser("deploy-model")
@@ -1119,8 +1194,10 @@ def main() -> int:
     if a.selftest:
         return cmd_selftest()
     if not a.cmd:
-        ap.error("a subcommand (list, publish, fetch, restore-model, deploy-model, lineage, check, remove) "
-                 "or --selftest is required")
+        ap.error(
+            "a subcommand (list, publish, fetch, restore-model, deploy-model, lineage, check, remove) "
+            "or --selftest is required"
+        )
     return {
         "list": cmd_list,
         "publish": cmd_publish,

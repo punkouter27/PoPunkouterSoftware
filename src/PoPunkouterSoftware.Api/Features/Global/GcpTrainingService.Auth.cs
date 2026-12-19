@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -20,25 +19,18 @@ public sealed partial class GcpTrainingService
     private async Task<string> GetGcloudTokenAsync(CancellationToken ct)
     {
         var gcloud = _gcloud.Value ?? throw new InvalidOperationException("gcloud was not found.");
-        var psi = new ProcessStartInfo
-        {
-            FileName = gcloud,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        psi.ArgumentList.Add("auth");
-        psi.ArgumentList.Add("print-access-token");
-        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Could not start gcloud.");
-        var stdout = proc.StandardOutput.ReadToEndAsync(ct);
-        var stderr = proc.StandardError.ReadToEndAsync(ct);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        await proc.WaitForExitAsync(timeout.Token);
-        var token = (await stdout).Trim();
-        if (proc.ExitCode != 0 || token.Length == 0)
-            throw new InvalidOperationException($"gcloud auth print-access-token failed — run `gcloud auth login`. {(await stderr).Trim()}");
+        var result = await ProcessRunner.RunAsync(
+            gcloud,
+            ["auth", "print-access-token"],
+            timeout: TimeSpan.FromSeconds(60),
+            ct: ct);
+        if (!result.Started)
+            throw new InvalidOperationException("Could not start gcloud.");
+        if (result.TimedOut)
+            throw new InvalidOperationException("gcloud auth print-access-token timed out after 60s.");
+        var token = result.Stdout.Trim();
+        if (result.ExitCode != 0 || token.Length == 0)
+            throw new InvalidOperationException($"gcloud auth print-access-token failed — run `gcloud auth login`. {result.Stderr.Trim()}");
         return token;
     }
 

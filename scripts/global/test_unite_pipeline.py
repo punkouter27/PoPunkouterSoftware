@@ -17,8 +17,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_runs  # noqa: E402
 import unite_pipeline as up  # noqa: E402
 
-CORNERS = ["nominal", "friction_lo", "friction_hi", "payload_hi", "motor_weak", "latency_max", "push", "slope",
-           "rough", "sensor_noise"]
+CORNERS = [
+    "nominal",
+    "friction_lo",
+    "friction_hi",
+    "payload_hi",
+    "motor_weak",
+    "latency_max",
+    "push",
+    "slope",
+    "rough",
+    "sensor_noise",
+]
 
 # Writes eval.json + sidecar for the iteration it is asked to train to. PASSES maps iteration -> corners passed.
 FAKE_TRAINER = """
@@ -103,12 +113,30 @@ class PipelineTest(unittest.TestCase):
         (repo / "trainer.py").write_text(FAKE_TRAINER, encoding="utf-8")
         self.repo = repo
         self.job = {
-            "id": "fake", "label": "fake", "creature": "unitree_r1_a5", "skill": "stand", "repo": "PoFake",
-            "cwd": ".", "python": sys.executable, "train": [str(repo / "trainer.py")], "out_flag": "--out",
-            "iters_flag": "--iters", "resume_flag": "--resume", "out": "runs/{run}", "first_iters": 100,
-            "chunk_iters": 50, "max_iters": 400, "patience": 2, "device": "cpu", "app": "PoFake",
-            "files": {"onnx": "policy.onnx", "sidecar": "policy.json", "card": "policy.training.json",
-                      "eval": "eval.json"},
+            "id": "fake",
+            "label": "fake",
+            "creature": "unitree_r1_a5",
+            "skill": "stand",
+            "repo": "PoFake",
+            "cwd": ".",
+            "python": sys.executable,
+            "train": [str(repo / "trainer.py")],
+            "out_flag": "--out",
+            "iters_flag": "--iters",
+            "resume_flag": "--resume",
+            "out": "runs/{run}",
+            "first_iters": 100,
+            "chunk_iters": 50,
+            "max_iters": 400,
+            "patience": 2,
+            "device": "cpu",
+            "app": "PoFake",
+            "files": {
+                "onnx": "policy.onnx",
+                "sidecar": "policy.json",
+                "card": "policy.training.json",
+                "eval": "eval.json",
+            },
             "consumers": [],
         }
         self.saved = (up.WORKSPACE, up.STATE, up.notify)
@@ -235,8 +263,10 @@ class SiteRegistrationTest(unittest.TestCase):
             site.close()
         self.assertEqual(len(site.bodies), 1)
         self.assertEqual(site.bodies[0]["runId"], "r1_stand_v9")
-        self.assertEqual((site.bodies[0]["target"], site.bodies[0]["creature"], site.bodies[0]["skill"]),
-                         ("laptop", "unitree_r1_a5", "stand"))
+        self.assertEqual(
+            (site.bodies[0]["target"], site.bodies[0]["creature"], site.bodies[0]["skill"]),
+            ("laptop", "unitree_r1_a5", "stand"),
+        )
         self.assertEqual(site.bodies[0]["startedAt"], "2026-12-03T17:42:51+00:00")
         # the coming chunk's --iters: each chunk's train_log counts from 1
         self.assertEqual(site.bodies[0]["iterations"], job["first_iters"])

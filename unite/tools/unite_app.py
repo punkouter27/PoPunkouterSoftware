@@ -46,12 +46,23 @@ APPS = UNITE / "apps"
 G = 9.81
 N_EXTRA = 17
 OBS_NAMES = [
-    "ball_rel_x", "ball_rel_y", "ball_rel_z",
-    "ball_vel_rel_x", "ball_vel_rel_y", "ball_vel_rel_z",
-    "hand_to_ball_x", "hand_to_ball_y", "hand_to_ball_z",
-    "other_hand_to_ball_x", "other_hand_to_ball_y", "other_hand_to_ball_z",
-    "spot_rel_x", "spot_rel_y",
-    "since_touch_frac", "touched_this_cycle", "apex_frac",
+    "ball_rel_x",
+    "ball_rel_y",
+    "ball_rel_z",
+    "ball_vel_rel_x",
+    "ball_vel_rel_y",
+    "ball_vel_rel_z",
+    "hand_to_ball_x",
+    "hand_to_ball_y",
+    "hand_to_ball_z",
+    "other_hand_to_ball_x",
+    "other_hand_to_ball_y",
+    "other_hand_to_ball_z",
+    "spot_rel_x",
+    "spot_rel_y",
+    "since_touch_frac",
+    "touched_this_cycle",
+    "apex_frac",
 ]
 BALL_BODY = "object_ball"  # eyes v1 (docs/EYES.md): a root body named object* is class `object`
 
@@ -77,8 +88,14 @@ def load(app_id: str) -> dict:
 def card_block(app_id: str) -> dict:
     """What a training card and a sidecar record about the scene (verify_policy reads n_extra and app)."""
     s = load(app_id)
-    return {"id": s["id"], "app": s["app"], "n_extra": N_EXTRA, "obs_names": OBS_NAMES,
-            "scene_sha256": s["_sha256"], "path": f"PoPunkouterSoftware/unite/apps/{app_id}.json"}
+    return {
+        "id": s["id"],
+        "app": s["app"],
+        "n_extra": N_EXTRA,
+        "obs_names": OBS_NAMES,
+        "scene_sha256": s["_sha256"],
+        "path": f"PoPunkouterSoftware/unite/apps/{app_id}.json",
+    }
 
 
 # ------------------------------------------------------------------------------------------------------ model
@@ -98,19 +115,38 @@ def add_to_spec(spec, app: dict) -> None:
         old_nv = None
     body = spec.worldbody.add_body(name=BALL_BODY, pos=[0.0, 0.0, 3.0])
     body.add_freejoint(name=BALL_BODY)
-    body.add_geom(name=BALL_BODY, type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[r, 0.0, 0.0], mass=float(b["mass"]),
-                  condim=3, friction=[float(b["friction"]), 0.005, 0.0001], rgba=[0.85, 0.42, 0.12, 1.0])
+    body.add_geom(
+        name=BALL_BODY,
+        type=mujoco.mjtGeom.mjGEOM_SPHERE,
+        size=[r, 0.0, 0.0],
+        mass=float(b["mass"]),
+        condim=3,
+        friction=[float(b["friction"]), 0.005, 0.0001],
+        rgba=[0.85, 0.42, 0.12, 1.0],
+    )
     fc = b["floor_contact"]
-    spec.add_pair(name="ball_floor", geomname1=BALL_BODY, geomname2=app["floor_geom"], condim=3,
-                  friction=[float(fc["friction"])] * 2 + [0.005, 0.0001, 0.0001],
-                  solref=[float(v) for v in fc["solref"]], solimp=[float(v) for v in fc["solimp"]])
+    spec.add_pair(
+        name="ball_floor",
+        geomname1=BALL_BODY,
+        geomname2=app["floor_geom"],
+        condim=3,
+        friction=[float(fc["friction"])] * 2 + [0.005, 0.0001, 0.0001],
+        solref=[float(v) for v in fc["solref"]],
+        solimp=[float(v) for v in fc["solimp"]],
+    )
     spec.add_exclude(bodyname1=BALL_BODY, bodyname2="world")
     hc = b["hand_contact"]
     for side in ("left", "right"):
         h = app["hands"][side]
-        spec.add_pair(name=f"ball_hand_{side}", geomname1=BALL_BODY, geomname2=h["geom"], condim=3,
-                      friction=[float(hc["friction"])] * 2 + [0.005, 0.0001, 0.0001],
-                      solref=[float(v) for v in hc["solref"]], solimp=[float(v) for v in hc["solimp"]])
+        spec.add_pair(
+            name=f"ball_hand_{side}",
+            geomname1=BALL_BODY,
+            geomname2=h["geom"],
+            condim=3,
+            friction=[float(hc["friction"])] * 2 + [0.005, 0.0001, 0.0001],
+            solref=[float(v) for v in hc["solref"]],
+            solimp=[float(v) for v in hc["solimp"]],
+        )
         spec.add_exclude(bodyname1=BALL_BODY, bodyname2=h["body"])
     for key in spec.keys:
         q = list(key.qpos)
@@ -186,8 +222,11 @@ class AppScene:
     @staticmethod
     def _yaw(xp, quat):
         w, x, y, z = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3]
-        return xp.arctan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z)) if xp is np else \
-            xp.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+        return (
+            xp.arctan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+            if xp is np
+            else xp.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+        )
 
     @staticmethod
     def _to_heading(xp, v, c, s):
@@ -198,19 +237,33 @@ class AppScene:
     def _qmat(xp, q):
         """Unit quaternions (B, 4) wxyz -> rotation matrices (B, 3, 3)."""
         w, x, y, z = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
-        r = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
-             2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
-             2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]
+        r = [
+            1 - 2 * (y * y + z * z),
+            2 * (x * y - w * z),
+            2 * (x * z + w * y),
+            2 * (x * y + w * z),
+            1 - 2 * (x * x + z * z),
+            2 * (y * z - w * x),
+            2 * (x * z - w * y),
+            2 * (y * z + w * x),
+            1 - 2 * (x * x + y * y),
+        ]
         return xp.stack(r, -1).reshape(-1, 3, 3)
 
     def _hand_seg(self, xp, xpos, xquat, side):
         """Closest-point segment of a hand capsule in world (B, 3) x2."""
         bid = self.hand_body[side]
         p, R = xpos[:, bid], self._qmat(xp, xquat[:, bid])
-        p0 = xp.asarray(self.hand_p0[side]) if xp is np else xp.as_tensor(self.hand_p0[side], dtype=p.dtype,
-                                                                             device=p.device)
-        p1 = xp.asarray(self.hand_p1[side]) if xp is np else xp.as_tensor(self.hand_p1[side], dtype=p.dtype,
-                                                                             device=p.device)
+        p0 = (
+            xp.asarray(self.hand_p0[side])
+            if xp is np
+            else xp.as_tensor(self.hand_p0[side], dtype=p.dtype, device=p.device)
+        )
+        p1 = (
+            xp.asarray(self.hand_p1[side])
+            if xp is np
+            else xp.as_tensor(self.hand_p1[side], dtype=p.dtype, device=p.device)
+        )
         a = p + (R @ p0[:, None])[..., 0] if xp is np else p + (R @ p0[:, None]).squeeze(-1)
         b = p + (R @ p1[:, None])[..., 0] if xp is np else p + (R @ p1[:, None]).squeeze(-1)
         return a, b
@@ -280,11 +333,11 @@ class AppScene:
     # ---------------------------------------------------------------------------------------------- observation
     def observe(self, xp, qpos, qvel, xpos, xquat, st):
         """The N_EXTRA inputs (B, 17), float64."""
-        root, ball = qpos[:, 0:3], qpos[:, self.bq:self.bq + 3]
+        root, ball = qpos[:, 0:3], qpos[:, self.bq : self.bq + 3]
         yaw = self._yaw(xp, qpos[:, 3:7])
         c, s = xp.cos(yaw), xp.sin(yaw)
         rel = self._to_heading(xp, ball - root, c, s)
-        vrel = self._to_heading(xp, qvel[:, self.bv:self.bv + 3] - qvel[:, 0:3], c, s) * 0.5
+        vrel = self._to_heading(xp, qvel[:, self.bv : self.bv + 3] - qvel[:, 0:3], c, s) * 0.5
         ha, _ = self._hand_to_ball(xp, xpos, xquat, ball, self.active)
         ho, _ = self._hand_to_ball(xp, xpos, xquat, ball, self.other)
         ha = self._to_heading(xp, -ha, c, s)  # hand - ball
@@ -292,9 +345,13 @@ class AppScene:
         sp = st["spot"] - root[:, 0:2]
         spx, spy = c * sp[:, 0] + s * sp[:, 1], -s * sp[:, 0] + c * sp[:, 1]
         since = xp.clip(st["since_touch"] / self.lost_s, 0.0, 1.0)
-        return xp.concatenate([rel, vrel, ha, ho, xp.stack([spx, spy, since, st["touched"], st["apex"] / self.apex],
-                                                             -1)], -1) if xp is np else \
-            xp.cat([rel, vrel, ha, ho, xp.stack([spx, spy, since, st["touched"], st["apex"] / self.apex], -1)], -1)
+        return (
+            xp.concatenate(
+                [rel, vrel, ha, ho, xp.stack([spx, spy, since, st["touched"], st["apex"] / self.apex], -1)], -1
+            )
+            if xp is np
+            else xp.cat([rel, vrel, ha, ho, xp.stack([spx, spy, since, st["touched"], st["apex"] / self.apex], -1)], -1)
+        )
 
     # ---------------------------------------------------------------------------------------------- step
     def update(self, xp, qpos, qvel, xpos, xquat, st, dt: float):
@@ -302,7 +359,7 @@ class AppScene:
         float64 named task_*, lost (B,) bool). lost ends the episode (terminated): ball out of reach, not touched for
         lost_untouched_s, or the root drifted drift_max_m from where it started."""
         w = self.w
-        root, ball = qpos[:, 0:3], qpos[:, self.bq:self.bq + 3]
+        root, ball = qpos[:, 0:3], qpos[:, self.bq : self.bq + 3]
         vz = qvel[:, self.bv + 2]
         z = ball[:, 2]
         _, gap = self._hand_to_ball(xp, xpos, xquat, ball, self.active)
@@ -358,16 +415,33 @@ class AppScene:
 
 def reward_weights_signs() -> dict:
     """The sign each reward weight must have (checked by --selftest and the card)."""
-    return {"spot": "+", "hand_on_ball": "+", "touch": "+", "apex_pred": "+", "bounce": "+", "clean": "+",
-            "ball_high": "-", "drift": "-", "ball_lost": "-"}
+    return {
+        "spot": "+",
+        "hand_on_ball": "+",
+        "touch": "+",
+        "apex_pred": "+",
+        "bounce": "+",
+        "clean": "+",
+        "ball_high": "-",
+        "drift": "-",
+        "ball_lost": "-",
+    }
 
 
 def term_weights(app_id: str) -> dict:
     """task_* -> weight, for the card's reward.terms."""
     w = load(app_id)["reward"]
-    names = {"spot": "task_ball_spot", "hand_on_ball": "task_hand_on_ball", "touch": "task_touch",
-             "apex_pred": "task_apex_pred", "bounce": "task_bounce", "clean": "task_clean",
-             "ball_high": "task_ball_high", "drift": "task_drift", "ball_lost": "task_ball_lost"}
+    names = {
+        "spot": "task_ball_spot",
+        "hand_on_ball": "task_hand_on_ball",
+        "touch": "task_touch",
+        "apex_pred": "task_apex_pred",
+        "bounce": "task_bounce",
+        "clean": "task_clean",
+        "ball_high": "task_ball_high",
+        "drift": "task_drift",
+        "ball_lost": "task_ball_lost",
+    }
     return {names[k]: float(v) for k, v in w.items() if not k.startswith("_")}
 
 
@@ -385,10 +459,11 @@ class CpuApp:
         import mujoco
 
         s = self.scene
-        bq, bv, self.st = s.reset(np, d.qpos[None, 0:3].copy(), d.qpos[None, 3:7].copy(), rng.random((1, 4)),
-                                  self.assist_prob)
-        d.qpos[s.bq:s.bq + 7] = bq[0]
-        d.qvel[s.bv:s.bv + 6] = bv[0]
+        bq, bv, self.st = s.reset(
+            np, d.qpos[None, 0:3].copy(), d.qpos[None, 3:7].copy(), rng.random((1, 4)), self.assist_prob
+        )
+        d.qpos[s.bq : s.bq + 7] = bq[0]
+        d.qvel[s.bv : s.bv + 6] = bv[0]
         mujoco.mj_forward(m, d)
 
     def _arrays(self, d):
@@ -434,13 +509,15 @@ def probe(app_id: str) -> int:
     for side in ("left", "right"):
         a, b = s._hand_seg(np, xpos, xquat, side)
         print(f"  {side:5s} hand capsule {np.round(a[0], 3)} -> {np.round(b[0], 3)}  r={s.hand_rad[side]}")
-    print(f"  spot (heading frame) {s.spot}, apex {s.apex} (band {s.band}), ball r {s.r}; active hand at home "
-          f"{np.round(s.hand_home, 3)} (heading frame, from the root); assist spawn prob {s.assist_prob}")
+    print(
+        f"  spot (heading frame) {s.spot}, apex {s.apex} (band {s.band}), ball r {s.r}; active hand at home "
+        f"{np.round(s.hand_home, 3)} (heading frame, from the root); assist spawn prob {s.assist_prob}"
+    )
     rng = np.random.default_rng(0)
     ca = CpuApp(m, app)
     ca.reset(m, d, rng)
-    d.qpos[s.bq:s.bq + 3] = [3.0, 3.0, 1.80]
-    d.qvel[s.bv:s.bv + 6] = 0.0
+    d.qpos[s.bq : s.bq + 3] = [3.0, 3.0, 1.80]
+    d.qvel[s.bv : s.bv + 6] = 0.0
     mujoco.mj_forward(m, d)
     peaks, prev_vz, up = [], 0.0, False
     for _ in range(int(6.0 / m.opt.timestep)):
@@ -452,8 +529,10 @@ def probe(app_id: str) -> int:
             peaks.append(round(float(d.qpos[s.bq + 2]) - s.r, 3))
             up = False
         prev_vz = vz
-    print(f"  drop from 1.80 m (bottom 1.68): rebound heights (ball bottom) {peaks[:4]}; FIBA wants the first "
-          f"in 1.20-1.40 (ratio 0.667-0.778)")
+    print(
+        f"  drop from 1.80 m (bottom 1.68): rebound heights (ball bottom) {peaks[:4]}; FIBA wants the first "
+        f"in 1.20-1.40 (ratio 0.667-0.778)"
+    )
     return 0
 
 
@@ -477,7 +556,7 @@ def tune_bounce(app_id: str) -> int:
         m.opt.integrator = int(c["physics"]["option"]["integrator"])
         d = mujoco.MjData(m)
         s = AppScene(m, app)
-        d.qpos[s.bq:s.bq + 7] = [3.0, 3.0, 1.80 + s.r, 1, 0, 0, 0]
+        d.qpos[s.bq : s.bq + 7] = [3.0, 3.0, 1.80 + s.r, 1, 0, 0, 0]
         mujoco.mj_forward(m, d)
         prev, up = 0.0, False
         for _ in range(int(3.0 / m.opt.timestep)):
@@ -526,7 +605,7 @@ def selftest() -> int:
             mujoco.mj_resetDataKeyframe(m, d, 0)
             d.qpos[:] += rng.normal(0, 0.05, m.nq)
             d.qpos[3:7] /= np.linalg.norm(d.qpos[3:7])
-            d.qpos[s.bq + 3:s.bq + 7] = [1, 0, 0, 0]
+            d.qpos[s.bq + 3 : s.bq + 7] = [1, 0, 0, 0]
             d.qvel[:] = rng.normal(0, 0.5, m.nv)
             mujoco.mj_forward(m, d)
             qs.append(d.qpos.copy())
@@ -536,7 +615,7 @@ def selftest() -> int:
         q, v, xp_, xm = np.stack(qs), np.stack(vs), np.stack(xps), np.stack(xms)
         u = rng.random((B, 4))
         bq, bv, st = s.reset(np, q[:, 0:3], q[:, 3:7], u, 0.5)
-        q[:, s.bq:s.bq + 7] = bq
+        q[:, s.bq : s.bq + 7] = bq
         o_np = s.observe(np, q, v, xp_, xm, st)
         t_np, l_np = s.update(np, q, v, xp_, xm, {k: x.copy() for k, x in st.items()}, 0.02)
         try:
@@ -548,13 +627,18 @@ def selftest() -> int:
         bq_t, _bv_t, st_t = s.reset(torch, T(q[:, 0:3]), T(q[:, 3:7]), T(u), 0.5)
         o_t = s.observe(torch, T(q), T(v), T(xp_), T(xm), st_t)
         t_t, l_t = s.update(torch, T(q), T(v), T(xp_), T(xm), {k: x.clone() for k, x in st_t.items()}, 0.02)
-        diff = max(float(np.max(np.abs(o_np - o_t.numpy()))), float(np.max(np.abs(bq - bq_t.numpy()))),
-                   *(float(np.max(np.abs(t_np[k] - t_t[k].numpy()))) for k in t_np))
+        diff = max(
+            float(np.max(np.abs(o_np - o_t.numpy()))),
+            float(np.max(np.abs(bq - bq_t.numpy()))),
+            *(float(np.max(np.abs(t_np[k] - t_t[k].numpy()))) for k in t_np),
+        )
         same_lost = bool((l_np == l_t.numpy()).all())
         good = o_np.shape == (B, N_EXTRA) and diff < 1e-9 and same_lost and np.isfinite(o_np).all()
         ok = ok and good
-        print(f"{'OK  ' if good else 'FAIL'} {p.stem}: obs {o_np.shape}, numpy-vs-torch max diff {diff:.2e}, "
-              f"lost agree {same_lost}")
+        print(
+            f"{'OK  ' if good else 'FAIL'} {p.stem}: obs {o_np.shape}, numpy-vs-torch max diff {diff:.2e}, "
+            f"lost agree {same_lost}"
+        )
     return 0 if ok else 1
 
 

@@ -42,19 +42,19 @@ from pathlib import Path
 import numpy as np
 
 NAME = "unite_terrain"  # hfield, body and geom name
-VERSION = 1             # bump when the field or its placement changes (recorded in the training card)
+VERSION = 1  # bump when the field or its placement changes (recorded in the training card)
 SEED = 20261202
-HALF_SIZE_M = 16.0      # 32 x 32 m field
-CELL_M = 0.04           # 4 cm grid: a 4 cm rock spans two cells
-BASE_M = 0.05           # heightfield thickness below its lowest point
-SHIFT_MAX_M = 8.0       # per-episode sideways shift of the field
-OFF_Z_M = -1.0          # parked: 1 m under the floor
+HALF_SIZE_M = 16.0  # 32 x 32 m field
+CELL_M = 0.04  # 4 cm grid: a 4 cm rock spans two cells
+BASE_M = 0.05  # heightfield thickness below its lowest point
+SHIFT_MAX_M = 8.0  # per-episode sideways shift of the field
+OFF_Z_M = -1.0  # parked: 1 m under the floor
 ROCKS_PER_M2 = 4.0
 ROCK_DIAMETER_M = (0.04, 0.44)
-LUMP_SHARE = 0.60       # lumps reach this share of the full height; rocks and grit the rest
+LUMP_SHARE = 0.60  # lumps reach this share of the full height; rocks and grit the rest
 GRIT_SHARE = 0.03
 RGBA = (0.46, 0.43, 0.39, 1.0)
-GROUP = 3               # hidden by default (641k cells are heavy to draw); show geom group 3 to see it
+GROUP = 3  # hidden by default (641k cells are heavy to draw); show geom group 3 to see it
 
 
 def n_cells(cell_m: float = CELL_M) -> int:
@@ -163,8 +163,9 @@ def add_to_spec(spec, max_rough_m: float, cell_m: float = CELL_M) -> None:
     if floor is None:
         raise SystemExit("unite_terrain: the scene has no geom named 'floor' (INDEX.md: the host supplies one)")
     n = n_cells(cell_m)
-    spec.add_hfield(name=NAME, size=[HALF_SIZE_M, HALF_SIZE_M, float(max_rough_m), BASE_M], nrow=n, ncol=n,
-                    userdata=[0.0] * (n * n))  # filled in fill() after compile (MjSpec needs data or a file)
+    spec.add_hfield(
+        name=NAME, size=[HALF_SIZE_M, HALF_SIZE_M, float(max_rough_m), BASE_M], nrow=n, ncol=n, userdata=[0.0] * (n * n)
+    )  # filled in fill() after compile (MjSpec needs data or a file)
     body = spec.worldbody.add_body(name=NAME, mocap=True, pos=[0.0, 0.0, OFF_Z_M])
     g = body.add_geom(name=NAME, type=mujoco.mjtGeom.mjGEOM_HFIELD)
     g.hfieldname = NAME
@@ -185,7 +186,7 @@ def fill(m) -> None:
     hm = heightmap()
     if nrow != hm.shape[0] or ncol != hm.shape[1]:
         hm = downsample_max(hm, nrow)
-    m.hfield_data[adr:adr + n] = hm.ravel()
+    m.hfield_data[adr : adr + n] = hm.ravel()
 
 
 def mocap_id(m) -> int:
@@ -212,9 +213,16 @@ def placement(rough_m: float, top_m: float, u: tuple[float, float]) -> tuple[flo
 
 def describe(top_m: float) -> dict:
     """The training card's env.terrain block."""
-    return {"kind": "rocky_heightfield", "version": VERSION, "seed": SEED, "size_m": 2 * HALF_SIZE_M, "cell_m": CELL_M,
-            "max_rise_m": top_m, "shift_max_m": SHIFT_MAX_M,
-            "strength": "rises terrain_rough_max_m x strength through the floor; off = parked under it"}
+    return {
+        "kind": "rocky_heightfield",
+        "version": VERSION,
+        "seed": SEED,
+        "size_m": 2 * HALF_SIZE_M,
+        "cell_m": CELL_M,
+        "max_rise_m": top_m,
+        "shift_max_m": SHIFT_MAX_M,
+        "strength": "rises terrain_rough_max_m x strength through the floor; off = parked under it",
+    }
 
 
 # ---------------------------------------------------------------------------------------------------------- checks
@@ -269,8 +277,10 @@ def selftest() -> int:
             max_con = max(max_con, d.ncon)
         ok = same and parked_hits == 0 and hits > 0 and np.isfinite(d.qpos).all()
         failures += not ok
-        print(f"  {creature:14s} nominal bit-identical={same}  parked contacts={parked_hits}  "
-              f"rocky contacts={hits} (max {max_con} contacts in one step)  {'OK' if ok else 'FAIL'}")
+        print(
+            f"  {creature:14s} nominal bit-identical={same}  parked contacts={parked_hits}  "
+            f"rocky contacts={hits} (max {max_con} contacts in one step)  {'OK' if ok else 'FAIL'}"
+        )
     assert placement(0.0, 0.03, (0.5, 0.5)) == (0.0, 0.0, OFF_Z_M)
     x, y, z = placement(0.03, 0.03, (0.0, 1.0))
     assert (x, y, z) == (-SHIFT_MAX_M, SHIFT_MAX_M, 0.0)
@@ -290,7 +300,7 @@ def save_png(path: Path) -> None:
     hm = heightmap()
     n = hm.shape[0]
     w = int(round(4.0 / CELL_M))
-    crop = hm[n // 2 - w:n // 2 + w, n // 2 - w:n // 2 + w]
+    crop = hm[n // 2 - w : n // 2 + w, n // 2 - w : n // 2 + w]
     gy, gx = np.gradient(crop.astype(np.float64))
     shade = np.clip(0.55 + 0.45 * crop - 6.0 * (gx + gy), 0.0, 1.0)
     img = (shade * 255).astype(np.uint8)
@@ -316,10 +326,21 @@ def save_web(folder: Path, top_m: float) -> None:
     data = np.round(hm.astype(np.float64) * 65535.0).astype("<u2")
     name = f"terrain-v{VERSION}.bin"
     (folder / name).write_bytes(data.tobytes())
-    meta = {"name": NAME, "version": VERSION, "seed": SEED, "file": name, "n": int(hm.shape[0]),
-            "half_size_m": HALF_SIZE_M, "cell_m": CELL_M, "base_m": BASE_M, "top_m": float(top_m),
-            "shift_max_m": SHIFT_MAX_M, "off_z_m": OFF_Z_M,
-            "group": GROUP, "rgba": list(RGBA)}
+    meta = {
+        "name": NAME,
+        "version": VERSION,
+        "seed": SEED,
+        "file": name,
+        "n": int(hm.shape[0]),
+        "half_size_m": HALF_SIZE_M,
+        "cell_m": CELL_M,
+        "base_m": BASE_M,
+        "top_m": float(top_m),
+        "shift_max_m": SHIFT_MAX_M,
+        "off_z_m": OFF_Z_M,
+        "group": GROUP,
+        "rgba": list(RGBA),
+    }
     (folder / "terrain.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {folder / name} ({data.nbytes / 1e6:.1f} MB) and terrain.json")
 
