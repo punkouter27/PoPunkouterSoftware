@@ -1048,47 +1048,21 @@ def _write_speed(out: Path, args, env_steps: int, wall_s: float, stopped: bool) 
     (out / "speed.json").write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
 
 
-def train(args) -> int:
-    import torch
-
-    out = Path(args.out).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-
-    c = json.loads((L.CREATURES / args.creature / "contract.json").read_text(encoding="utf-8"))
-    env_def = T.load_envelope()
-    n_obs = int(c["observation"]["n_obs"])
-    n_act = int(c["action"]["n_action"])
-    app_id = E.app_scene_of(args.skill)
-    if app_id:  # R53 app brain: the contract's inputs + the app scene's extra block; never portable
-        n_obs += A.N_EXTRA
-        args.app = A.load(app_id)["app"]
-        print(
-            f"[UNITE R53] app scene {app_id} for {args.app}: {n_obs - A.N_EXTRA} + {A.N_EXTRA} inputs "
-            f"(an app brain, never portable)",
-            flush=True,
-        )
-
-    # R24 mandatory conformance line
-    print(
-        f"[UNITE R24] UNITE {L.CONTRACT_VERSION_LABEL} training creature={args.creature} skill={args.skill} "
-        f"contract=creatures/{args.creature}/contract.json "
-        f"interface_sha256={c['hashes']['interface_sha256']} "
-        f"envelope=v{env_def['envelope_version']}",
-        flush=True,
-    )
-
+def _select_device(args, torch) -> tuple[str, object]:
+    """Choose compute backend ('cpu' or 'warp') and matching torch device."""
     backend = getattr(args, "backend", "cpu") or "cpu"
     if backend == "warp":
         if not torch.cuda.is_available():
             raise SystemExit("--backend warp needs the CUDA build of torch and an NVIDIA GPU (see unite_warp_env.py)")
-        device = torch.device("cuda")  # the env lives on the GPU: the policy and the update go there too
-    else:
-        device = torch.device("cuda" if (torch.cuda.is_available() and not args.cpu) else "cpu")
-    torch.manual_seed(args.seed)
-    # The nets are small: a few threads are fastest, and more only fight the env workers for the cores. The count
-    # does not depend on --workers, so the policy stays the same for any worker count.
-    torch.set_num_threads(max(1, args.torch_threads))
+        return backend, torch.device("cuda")  # the env lives on the GPU: the policy and the update go there too
+    return backend, torch.device("cuda" if (torch.cuda.is_available() and not args.cpu) else "cpu")
 
+
+def _inspect_checkpoint_flags(args, n_obs: int, n_act: int, device, torch):
+    """Validate --export-from/--base-policy/--continue-from/--resume-from and preload metadata.
+
+    Reconstructs CURRY ResidualActor metadata before model creation and state_dict loading.
+    """
     base_policy_path = getattr(args, "base_policy", None)
     residual_scale = float(getattr(args, "residual_scale", 1.0) or 1.0)
     residual_meta: dict | None = None
@@ -1100,8 +1074,6 @@ def train(args) -> int:
     if base_policy_path and (args.resume_from or getattr(args, "continue_from", None)):
         raise SystemExit("--base-policy cannot be combined with --resume-from or --continue-from")
 
-    # Peek at --continue-from / --export-from / --resume-from metadata so a CURRY ResidualActor is reconstructed
-    # before state_dict load and optimizer creation.
     cont_ckpt = None
     resume_ckpt = None
     if getattr(args, "continue_from", None):
@@ -1138,176 +1110,146 @@ def train(args) -> int:
             "base_policy": str(base_policy_path),
         }
 
-    model = _make_mlp(
-        n_obs,
-        n_act,
-        init_std=args.init_std,
-        residual_base_dim=(int(residual_meta["base_obs_dim"]) if residual_meta else None),
-        residual_scale=(float(residual_meta["residual_scale"]) if residual_meta else 1.0),
-    ).to(device)
-    # Policy (trainable actor weights + log_std) and critic get separate optimisers: the policy lr adapts to the KL
-    # target, the critic keeps a fixed one. For CURRY residual mode, model.actor.base stays strictly frozen.
-    trainable_actor_only = [p for p in model.actor.parameters() if p.requires_grad]
-    opt = torch.optim.Adam(trainable_actor_only + [model.log_std], lr=args.lr)
-    opt_v = torch.optim.Adam(model.critic.parameters(), lr=args.critic_lr)
-    lr = float(args.lr)
+    return export_only, cont_ckpt, resume_ckpt, base_ckpt, residual_meta
 
-    parent_sha = None
-    if base_ckpt is not None and residual_meta is not None:
-        bsd = base_ckpt["model"]
-        base_actor_sd = {k[len("actor.") :]: v for k, v in bsd.items() if k.startswith("actor.")}
-        model.actor.base.load_state_dict(base_actor_sd)
+
+def _init_curry_base(model, base_ckpt, residual_meta: dict, base_policy_path, n_obs: int, n_act: int, args, torch):
+    """Load and freeze the CURRY base actor, inherit log_std, and warm-start the critic."""
+    bsd = base_ckpt["model"]
+    base_actor_sd = {k[len("actor.") :]: v for k, v in bsd.items() if k.startswith("actor.")}
+    model.actor.base.load_state_dict(base_actor_sd)
+    for p in model.actor.base.parameters():
+        p.requires_grad_(False)
+    model.actor.base.eval()
+    # Inherit the base brain's exploration noise so rollout perturbations do not saturate torques on step 0.
+    if "log_std" in bsd and tuple(bsd["log_std"].shape) == tuple(model.log_std.shape):
+        with torch.no_grad():
+            model.log_std.copy_(bsd["log_std"].to(model.log_std.device))
+    # Warm-start critic from base checkpoint (widening with zero columns if app scene adds extra obs).
+    base_obs_dim = int(residual_meta["base_obs_dim"])
+    extra_obs = n_obs - base_obs_dim
+    csd = {k[len("critic.") :]: v for k, v in bsd.items() if k.startswith("critic.")}
+    if csd and "0.weight" in csd:
+        cw = csd["0.weight"]
+        if extra_obs > 0 and cw.shape[1] == base_obs_dim + N_PRIV:
+            csd["0.weight"] = torch.cat(
+                [
+                    cw[:, :base_obs_dim],
+                    torch.zeros(cw.shape[0], extra_obs, dtype=cw.dtype, device=cw.device),
+                    cw[:, base_obs_dim:],
+                ],
+                dim=1,
+            )
+        if tuple(csd["0.weight"].shape) == tuple(model.critic[0].weight.shape):
+            model.critic.load_state_dict(csd)
+    parent_sha = residual_meta["base_sha256"]
+    print(
+        f"[UNITE CURRY] frozen base ({base_obs_dim}->{n_act}) + zero-init residual ({n_obs}->{n_act}, "
+        f"scale={residual_meta['residual_scale']:g}) from {base_policy_path} (parent_sha={parent_sha})",
+        flush=True,
+    )
+    return parent_sha
+
+
+def _load_resume_checkpoint(model, opt, opt_v, resume_ckpt, app_id, n_obs: int, args, device, torch):
+    """Warm-start weights (and compatible optimisers) from --resume-from."""
+    ckpt = (
+        resume_ckpt
+        if resume_ckpt is not None
+        else torch.load(str(args.resume_from), map_location=device, weights_only=False)
+    )
+    sd = ckpt["model"]
+    widened = False
+    is_res_ckpt = bool(ckpt.get("residual_base"))
+    actor_first_key = "actor.residual.0.weight" if is_res_ckpt else "actor.0.weight"
+    actor_first_shape = (
+        tuple(model.actor.residual[0].weight.shape) if is_res_ckpt else tuple(model.actor[0].weight.shape)
+    )
+    if (
+        not is_res_ckpt
+        and app_id
+        and tuple(sd["actor.0.weight"].shape) == (model.actor[0].weight.shape[0], n_obs - A.N_EXTRA)
+    ):
+        # R53 warm start of an app brain from a brain of the same creature without the app inputs (e.g. the R1
+        # stand brain): the app's input columns start at zero in the actor's and the critic's first layer, so the
+        # policy starts out exactly as that brain and learns to use the object; the optimisers start fresh.
+        base = n_obs - A.N_EXTRA
+        sd = dict(sd)
+        for k in ("actor.0.weight", "critic.0.weight"):
+            w = sd[k]
+            sd[k] = torch.cat(
+                [w[:, :base], torch.zeros(w.shape[0], A.N_EXTRA, dtype=w.dtype, device=w.device), w[:, base:]], 1
+            )
+        widened = True
+        print(f"[UNITE R53] warm start from a {base}-input brain: +{A.N_EXTRA} app input columns at zero", flush=True)
+    if (
+        actor_first_key not in sd
+        or tuple(sd[actor_first_key].shape) != actor_first_shape
+        or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)
+    ):
+        raise SystemExit(
+            f"--resume-from checkpoint ({ckpt.get('creature', '?')}) has incompatible actor shape "
+            f"{tuple(sd.get(actor_first_key, torch.empty(0)).shape)}/{tuple(sd['log_std'].shape)} for "
+            f"{args.creature} ({actor_first_shape}/{tuple(model.log_std.shape)})"
+        )
+    if ckpt.get("creature") and ckpt.get("creature") != args.creature:
+        raise SystemExit(
+            f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: UNITE has "
+            "one creature, the Unitree R1"
+        )
+    if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
+        # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic
+        sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
+        print("[UNITE] checkpoint critic has no privileged inputs: policy loaded, critic starts fresh", flush=True)
+    model.load_state_dict(sd, strict=False)
+    if is_res_ckpt:
         for p in model.actor.base.parameters():
             p.requires_grad_(False)
         model.actor.base.eval()
-        # Inherit the base brain's exploration noise so rollout perturbations do not saturate torques on step 0.
-        if "log_std" in bsd and tuple(bsd["log_std"].shape) == tuple(model.log_std.shape):
-            with torch.no_grad():
-                model.log_std.copy_(bsd["log_std"].to(model.log_std.device))
-        # Warm-start critic from base checkpoint (widening with zero columns if app scene adds extra obs).
-        base_obs_dim = int(residual_meta["base_obs_dim"])
-        extra_obs = n_obs - base_obs_dim
-        csd = {k[len("critic.") :]: v for k, v in bsd.items() if k.startswith("critic.")}
-        if csd and "0.weight" in csd:
-            cw = csd["0.weight"]
-            if extra_obs > 0 and cw.shape[1] == base_obs_dim + N_PRIV:
-                csd["0.weight"] = torch.cat(
-                    [
-                        cw[:, :base_obs_dim],
-                        torch.zeros(cw.shape[0], extra_obs, dtype=cw.dtype, device=cw.device),
-                        cw[:, base_obs_dim:],
-                    ],
-                    dim=1,
-                )
-            if tuple(csd["0.weight"].shape) == tuple(model.critic[0].weight.shape):
-                model.critic.load_state_dict(csd)
-        parent_sha = residual_meta["base_sha256"]
-        print(
-            f"[UNITE CURRY] frozen base ({base_obs_dim}->{n_act}) + zero-init residual ({n_obs}->{n_act}, "
-            f"scale={residual_meta['residual_scale']:g}) from {base_policy_path} (parent_sha={parent_sha})",
-            flush=True,
-        )
-
-    if args.resume_from:
-        ckpt = (
-            resume_ckpt
-            if resume_ckpt is not None
-            else torch.load(str(args.resume_from), map_location=device, weights_only=False)
-        )
-        sd = ckpt["model"]
-        widened = False
-        is_res_ckpt = bool(ckpt.get("residual_base"))
-        actor_first_key = "actor.residual.0.weight" if is_res_ckpt else "actor.0.weight"
-        actor_first_shape = (
-            tuple(model.actor.residual[0].weight.shape) if is_res_ckpt else tuple(model.actor[0].weight.shape)
-        )
-        if (
-            not is_res_ckpt
-            and app_id
-            and tuple(sd["actor.0.weight"].shape) == (model.actor[0].weight.shape[0], n_obs - A.N_EXTRA)
-        ):
-            # R53 warm start of an app brain from a brain of the same creature without the app inputs (e.g. the R1
-            # stand brain): the app's input columns start at zero in the actor's and the critic's first layer, so the
-            # policy starts out exactly as that brain and learns to use the object; the optimisers start fresh.
-            base = n_obs - A.N_EXTRA
-            sd = dict(sd)
-            for k in ("actor.0.weight", "critic.0.weight"):
-                w = sd[k]
-                sd[k] = torch.cat(
-                    [w[:, :base], torch.zeros(w.shape[0], A.N_EXTRA, dtype=w.dtype, device=w.device), w[:, base:]], 1
-                )
-            widened = True
-            print(
-                f"[UNITE R53] warm start from a {base}-input brain: +{A.N_EXTRA} app input columns at zero", flush=True
-            )
-        if (
-            actor_first_key not in sd
-            or tuple(sd[actor_first_key].shape) != actor_first_shape
-            or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)
-        ):
-            raise SystemExit(
-                f"--resume-from checkpoint ({ckpt.get('creature', '?')}) has incompatible actor shape "
-                f"{tuple(sd.get(actor_first_key, torch.empty(0)).shape)}/{tuple(sd['log_std'].shape)} for "
-                f"{args.creature} ({actor_first_shape}/{tuple(model.log_std.shape)})"
-            )
-        if ckpt.get("creature") and ckpt.get("creature") != args.creature:
-            raise SystemExit(
-                f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: UNITE has "
-                "one creature, the Unitree R1"
-            )
-        if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
-            # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic
-            sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
-            print("[UNITE] checkpoint critic has no privileged inputs: policy loaded, critic starts fresh", flush=True)
-        model.load_state_dict(sd, strict=False)
-        if is_res_ckpt:
-            for p in model.actor.base.parameters():
-                p.requires_grad_(False)
-            model.actor.base.eval()
-        # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
-        if not widened and "optimizer_v" in ckpt and not args.reset_optimizer and len(sd) == len(ckpt["model"]):
-            opt.load_state_dict(ckpt["optimizer"])
-            opt_v.load_state_dict(ckpt["optimizer_v"])
-            lr = float(opt.param_groups[0]["lr"])
-        parent_sha = ckpt.get("policy_sha256") or args.parent_sha
-        print(f"[UNITE] warm-started from {args.resume_from} (parent_sha={parent_sha})", flush=True)
-
-    # Continue a stopped run: same schedule, same lineage, env steps carried over so the tier counts every session.
-    # Export a stopped run (--export-from): the same load, then no training at all, straight to export, eval and card.
-    start_iter, carried_steps, schedule_iters = 0, 0, None
-    if cont_ckpt is not None:
-        ckpt = cont_ckpt
-        if ckpt.get("creature") != args.creature or ckpt.get("skill") != args.skill:
-            raise SystemExit(
-                f"--continue-from is a {ckpt.get('creature')}/{ckpt.get('skill')} checkpoint, "
-                f"not {args.creature}/{args.skill}"
-            )
-        model.load_state_dict(ckpt["model"])
-        if residual_meta is not None:
-            for p in model.actor.base.parameters():
-                p.requires_grad_(False)
-            model.actor.base.eval()
+    lr = float(args.lr)
+    # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
+    if not widened and "optimizer_v" in ckpt and not args.reset_optimizer and len(sd) == len(ckpt["model"]):
         opt.load_state_dict(ckpt["optimizer"])
         opt_v.load_state_dict(ckpt["optimizer_v"])
-        lr = float(ckpt.get("lr", opt.param_groups[0]["lr"]))
-        start_iter = int(ckpt["iter"])
-        carried_steps = int(ckpt["env_steps"])
-        schedule_iters = int(ckpt["iters"])
-        # The rollout shape and seed are part of the schedule: the run's own values win over this command line.
-        args.num_envs = int(ckpt.get("num_envs", args.num_envs))
-        args.steps = int(ckpt.get("steps_per_env", args.steps))
-        args.seed = int(ckpt.get("seed", args.seed))
-        parent_sha = ckpt.get("parent_sha256")
-        verb = "exporting" if export_only else "continuing"
-        print(
-            f"[UNITE] {verb} {args.continue_from}: iter {start_iter}/{schedule_iters}, "
-            f"{carried_steps} env steps so far",
-            flush=True,
+        lr = float(opt.param_groups[0]["lr"])
+    parent_sha = ckpt.get("policy_sha256") or args.parent_sha
+    print(f"[UNITE] warm-started from {args.resume_from} (parent_sha={parent_sha})", flush=True)
+    return lr, parent_sha
+
+
+def _load_continue_checkpoint(model, opt, opt_v, cont_ckpt, residual_meta, args, export_only: bool):
+    """Restore a stopped run's full training state, schedule, and lineage for --continue-from / --export-from."""
+    if cont_ckpt.get("creature") != args.creature or cont_ckpt.get("skill") != args.skill:
+        raise SystemExit(
+            f"--continue-from is a {cont_ckpt.get('creature')}/{cont_ckpt.get('skill')} checkpoint, "
+            f"not {args.creature}/{args.skill}"
         )
+    model.load_state_dict(cont_ckpt["model"])
+    if residual_meta is not None:
+        for p in model.actor.base.parameters():
+            p.requires_grad_(False)
+        model.actor.base.eval()
+    opt.load_state_dict(cont_ckpt["optimizer"])
+    opt_v.load_state_dict(cont_ckpt["optimizer_v"])
+    lr = float(cont_ckpt.get("lr", opt.param_groups[0]["lr"]))
+    start_iter = int(cont_ckpt["iter"])
+    carried_steps = int(cont_ckpt["env_steps"])
+    schedule_iters = int(cont_ckpt["iters"])
+    # The rollout shape and seed are part of the schedule: the run's own values win over this command line.
+    args.num_envs = int(cont_ckpt.get("num_envs", args.num_envs))
+    args.steps = int(cont_ckpt.get("steps_per_env", args.steps))
+    args.seed = int(cont_ckpt.get("seed", args.seed))
+    parent_sha = cont_ckpt.get("parent_sha256")
+    verb = "exporting" if export_only else "continuing"
+    print(
+        f"[UNITE] {verb} {args.continue_from}: iter {start_iter}/{schedule_iters}, {carried_steps} env steps so far",
+        flush=True,
+    )
+    return lr, start_iter, carried_steps, schedule_iters, parent_sha
 
-    args.residual_meta = residual_meta
 
-    if export_only:
-        last_stage = ckpt.get("curriculum_stage") or "nominal"
-        args.backend_info = ckpt.get("backend") or {"name": "cpu"}
-        return _finish(
-            args,
-            c,
-            env_def,
-            model,
-            opt,
-            opt_v,
-            n_obs,
-            out,
-            device,
-            parent_sha,
-            last_stage,
-            carried_steps,
-            start_iter,
-            int(args.steps),
-            time.time(),
-        )
-
+def _build_env_pool(args, c: dict, backend: str):
+    """Instantiate the GPU Warp env pool or CPU multiprocessing env pool and record backend metadata on `args`."""
     if backend == "warp":
         import unite_warp_env as W
 
@@ -1347,22 +1289,530 @@ def train(args) -> int:
             f"(MuJoCo Warp {args.backend_info['mujoco_warp']})",
             flush=True,
         )
-    else:
-        workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
-        pool = _EnvPool(
-            args.creature,
-            args.skill,
-            args.seed,
-            args.num_envs,
-            args.task_reward,
-            workers,
-            push_on_prob=_push_on_prob(args),
-            push_back_frac=_push_back_frac(args),
-            slope_on_prob=_slope_on_prob(args),
+        return pool
+
+    workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
+    pool = _EnvPool(
+        args.creature,
+        args.skill,
+        args.seed,
+        args.num_envs,
+        args.task_reward,
+        workers,
+        push_on_prob=_push_on_prob(args),
+        push_back_frac=_push_back_frac(args),
+        slope_on_prob=_slope_on_prob(args),
+    )
+    args.backend_info = {"name": "cpu", "mujoco": c["physics"]["mujoco"], "workers": pool.workers}
+    if pool.workers > 1:
+        print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
+    return pool
+
+
+def _maybe_run_reference_warmup(
+    args, model, opt, pool, use_gpu_rollout: bool, steps_per_env: int, n_obs: int, start_iter: int, lr: float, device
+) -> tuple[int, int, float]:
+    """Run optional posture reference motion warm-up on a fresh warp run.
+
+    Returns (extra_env_steps, critic_only_until, adjusted_lr).
+    """
+    warmup_iters = int(getattr(args, "reference_warmup", 0) or 0)
+    args.reference_warmup_done = 0
+    if warmup_iters <= 0 or args.smoke:
+        return 0, 0, lr
+    if args.resume_from or getattr(args, "continue_from", None):
+        print("[UNITE] --reference-warmup skipped: this run starts from a checkpoint", flush=True)
+        return 0, 0, lr
+    if not (use_gpu_rollout and getattr(pool, "posture_on", False)):
+        raise SystemExit("--reference-warmup needs a posture skill (postures.json) on --backend warp")
+    w_steps = _reference_warmup(model, pool, warmup_iters, steps_per_env, n_obs, device)
+    args.reference_warmup_done = warmup_iters
+    # The critic knows nothing yet: its first advantages are noise, and one PPO step at the starting lr undid
+    # the fit (r1_head_look_v2: KL 2.7 in iteration 1, tracking reward 1.51 -> 0.87). So the critic alone
+    # trains for the first iterations, and the policy then starts from a small lr.
+    critic_only_until = start_iter + REFERENCE_CRITIC_ITERS
+    lr = min(lr, 1e-4)
+    for g in opt.param_groups:
+        g["lr"] = lr
+    print(f"[UNITE] reference warm-up: {warmup_iters} iterations, {w_steps} env steps", flush=True)
+    return w_steps, critic_only_until, lr
+
+
+def _save_training_checkpoint(
+    out: Path,
+    model,
+    opt,
+    opt_v,
+    *,
+    args,
+    it_done: int,
+    iters: int,
+    total_env_steps: int,
+    carried_steps: int,
+    steps_per_env: int,
+    lr: float,
+    parent_sha,
+    last_stage: str,
+    residual_meta: dict | None,
+    t0: float,
+    torch,
+) -> Path:
+    """Write checkpoint.pt atomically via a temp file so a kill mid-write preserves the previous checkpoint."""
+    path = out / "checkpoint.pt"
+    tmp_path = out / "checkpoint.pt.tmp"
+    payload = {
+        "model": model.state_dict(),
+        "optimizer": opt.state_dict(),
+        "optimizer_v": opt_v.state_dict(),
+        "creature": args.creature,
+        "skill": args.skill,
+        "app": args.app,
+        "seed": args.seed,
+        "iter": it_done,
+        "iters": iters,
+        "env_steps": total_env_steps,
+        "lr": lr,
+        "parent_sha256": parent_sha,
+        "curriculum_stage": last_stage,
+        "num_envs": args.num_envs,
+        "steps_per_env": steps_per_env,
+        "backend": {
+            **args.backend_info,
+            "steps_per_s": round((total_env_steps - carried_steps) / max(1e-6, time.time() - t0), 1),
+        },
+    }
+    if residual_meta is not None:
+        payload["residual_base"] = residual_meta
+    torch.save(payload, str(tmp_path))
+    os.replace(tmp_path, path)
+    return path
+
+
+def _resolve_curriculum_stage(args, it: int, iters: int) -> tuple[str, float]:
+    """Return (stage_name, dr_scale) for iteration `it` of `iters`."""
+    start_stage = getattr(args, "start_stage", "nominal") or "nominal"
+    if getattr(args, "curriculum", "staged") == "full" or start_stage == "full_earth":
+        return "full_earth", 1.0  # a fine-tune / resumed chunk: the whole envelope from iter 1
+    if start_stage == "mild_dr":
+        return _stage_for_progress(0.45 + 0.55 * (it / max(1, iters)))
+    return _stage_for_progress(it / max(1, iters))
+
+
+def _alloc_gpu_rollout_buffers(steps_per_env: int, num_envs: int, n_obs: int, n_act: int, device, torch) -> dict:
+    """Pre-allocate GPU tensors for zero-copy rollouts and GAE."""
+    return {
+        "obs": torch.empty((steps_per_env, num_envs, n_obs + N_PRIV), dtype=torch.float32, device=device),
+        "act": torch.empty((steps_per_env, num_envs, n_act), dtype=torch.float32, device=device),
+        "logp": torch.empty((steps_per_env, num_envs), dtype=torch.float32, device=device),
+        "rew": torch.empty((steps_per_env, num_envs), dtype=torch.float32, device=device),
+        "done": torch.empty((steps_per_env, num_envs), dtype=torch.float32, device=device),
+        "val": torch.empty((steps_per_env, num_envs), dtype=torch.float32, device=device),
+        "mu": torch.empty((steps_per_env, num_envs, n_act), dtype=torch.float32, device=device),
+        "adv": torch.empty((steps_per_env, num_envs), dtype=torch.float32, device=device),
+    }
+
+
+def _collect_gpu_rollout(
+    pool,
+    model,
+    obs_t_cur,
+    g_buf: dict,
+    dr_scale: float,
+    steps_per_env: int,
+    num_envs: int,
+    n_obs: int,
+    n_act: int,
+    core_terms: list[str],
+    device,
+    torch,
+):
+    """Collect one zero-copy GPU-resident rollout and compute GAE on device."""
+    g_obs, g_act, g_logp = g_buf["obs"], g_buf["act"], g_buf["logp"]
+    g_rew, g_done, g_val = g_buf["rew"], g_buf["done"], g_buf["val"]
+    g_mu, g_adv = g_buf["mu"], g_buf["adv"]
+
+    term_sums = {k: 0.0 for k in core_terms}
+    ep_rets_done: list[float] = []
+    ep_lens_done: list[float] = []
+    falls_acc = torch.zeros((), dtype=torch.int64, device=device)
+    term_acc = None
+    term_names_gpu: list[str] = []
+    done_rets_gpu: list = []
+    done_lens_gpu: list = []
+    steps_added = 0
+
+    for step_i in range(steps_per_env):
+        with torch.no_grad():
+            a, logp, val, mu = model.act(obs_t_cur)
+        next_obs, rews_t, dones_t, truncs_t, n_falls_t, t_names, t_sums, dr_t, dl_t = pool.step_tensor(a, dr_scale)
+        falls_acc += n_falls_t
+        if term_acc is None:
+            term_acc = t_sums.clone()
+            term_names_gpu = t_names
+        else:
+            term_acc += t_sums
+        if dr_t.numel() > 0:
+            done_rets_gpu.append(dr_t)
+            done_lens_gpu.append(dl_t)
+        g_obs[step_i].copy_(obs_t_cur)
+        g_act[step_i].copy_(a)
+        g_logp[step_i].copy_(logp)
+        g_rew[step_i].copy_(rews_t + GAMMA * val * truncs_t)
+        g_done[step_i].copy_(torch.maximum(dones_t, truncs_t))
+        g_val[step_i].copy_(val)
+        g_mu[step_i].copy_(mu)
+        obs_t_cur = next_obs
+        steps_added += num_envs
+
+    pool.check()  # MuJoCo Warp drops contacts/constraints that do not fit: stop rather than train on it
+    falls = int(falls_acc.item())
+    if term_acc is not None:
+        for k, v in zip(term_names_gpu, term_acc.cpu().tolist(), strict=True):
+            term_sums[k] = term_sums.get(k, 0.0) + v
+    if done_rets_gpu:
+        ep_rets_done = torch.cat(done_rets_gpu).cpu().tolist()
+        ep_lens_done = torch.cat(done_lens_gpu).cpu().tolist()
+
+    with torch.no_grad():
+        last_v = model.value(obs_t_cur)
+        gae = torch.zeros(num_envs, dtype=torch.float32, device=device)
+        for t in reversed(range(steps_per_env)):
+            nv = last_v if t == steps_per_env - 1 else g_val[t + 1]
+            mask = 1.0 - g_done[t]
+            delta = g_rew[t] + GAMMA * nv * mask - g_val[t]
+            gae = delta + GAMMA * LAM * mask * gae
+            g_adv[t] = gae
+        g_ret = g_adv + g_val
+    f_obs = g_obs.reshape(-1, n_obs + N_PRIV)
+    f_act = g_act.reshape(-1, n_act)
+    f_mu = g_mu.reshape(-1, n_act)
+    f_logp = g_logp.reshape(-1)
+    f_adv = g_adv.reshape(-1)
+    f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
+    f_ret = g_ret.reshape(-1)
+    mean_step_rew = float(g_rew.mean().item())
+    return (
+        obs_t_cur,
+        (f_obs, f_act, f_mu, f_logp, f_adv, f_ret),
+        (term_sums, ep_rets_done, ep_lens_done, falls, mean_step_rew, steps_added),
+    )
+
+
+def _collect_cpu_rollout(
+    pool,
+    model,
+    obs_buf: np.ndarray,
+    dr_scale: float,
+    steps_per_env: int,
+    num_envs: int,
+    n_obs: int,
+    n_act: int,
+    core_terms: list[str],
+    device,
+    torch,
+):
+    """Collect one rollout from the CPU env pool and compute GAE."""
+    term_sums = {k: 0.0 for k in core_terms}
+    ep_rets_done: list[float] = []
+    ep_lens_done: list[float] = []
+    falls = 0
+    steps_added = 0
+    b_obs, b_act, b_logp, b_rew, b_done, b_val, b_mu = [], [], [], [], [], [], []
+    for _ in range(steps_per_env):
+        ot = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
+        with torch.no_grad():
+            a, logp, val, mu = model.act(ot)
+        a_np = a.cpu().numpy()
+        val_np = val.cpu().numpy()
+        next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens, truncs = pool.step(a_np, dr_scale)
+        next_obs = next_obs.astype(obs_buf.dtype, copy=False)
+        falls += n_falls
+        for k, v in step_terms.items():
+            term_sums[k] = term_sums.get(k, 0.0) + v
+        ep_rets_done.extend(done_rets)
+        ep_lens_done.extend(done_lens)
+
+        b_obs.append(obs_buf.copy())
+        b_act.append(a_np)
+        b_logp.append(logp.cpu().numpy())
+        # A timeout is truncation, not failure (R36): bootstrap through it with V(s_t) and cut the GAE chain
+        # there (the env has already been reset, so b_val[t + 1] belongs to the next episode).
+        b_rew.append(rews + GAMMA * val_np * truncs)
+        b_done.append(np.maximum(dones, truncs))
+        b_val.append(val_np)
+        b_mu.append(mu.cpu().numpy())
+        obs_buf = next_obs
+        steps_added += num_envs
+
+    with torch.no_grad():
+        obs_t = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
+        last_v = model.value(obs_t).cpu().numpy()
+    t_len = len(b_rew)
+    adv = np.zeros((t_len, num_envs), dtype=np.float32)
+    gae = np.zeros(num_envs, dtype=np.float32)
+    for t in reversed(range(t_len)):
+        nv = last_v if t == t_len - 1 else b_val[t + 1]
+        mask = 1.0 - b_done[t]
+        delta = b_rew[t] + GAMMA * nv * mask - b_val[t]
+        gae = delta + GAMMA * LAM * mask * gae
+        adv[t] = gae
+    ret = adv + np.stack(b_val)
+
+    def _flat(x, *shape):
+        return torch.as_tensor(np.stack(x).reshape(-1, *shape), dtype=torch.float32, device=device)
+
+    f_obs, f_act, f_mu = _flat(b_obs, n_obs + N_PRIV), _flat(b_act, n_act), _flat(b_mu, n_act)
+    f_logp = _flat(b_logp)
+    f_adv = torch.as_tensor(adv.reshape(-1), dtype=torch.float32, device=device)
+    f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
+    f_ret = torch.as_tensor(ret.reshape(-1), dtype=torch.float32, device=device)
+    mean_step_rew = float(np.mean(b_rew))
+    return (
+        obs_buf,
+        (f_obs, f_act, f_mu, f_logp, f_adv, f_ret),
+        (term_sums, ep_rets_done, ep_lens_done, falls, mean_step_rew, steps_added),
+    )
+
+
+def _ppo_update(
+    model,
+    opt,
+    opt_v,
+    batch,
+    actor_params,
+    critic_params,
+    *,
+    args,
+    lr: float,
+    critic_only: bool,
+    min_log_std: float,
+    max_log_std: float,
+    device,
+    torch,
+) -> tuple[float, float, float, int]:
+    """Run minibatch PPO epochs with KL-gated actor updates and adaptive learning rate.
+
+    Returns (updated_lr, last_kl, loss_v_sum, num_updates).
+    """
+    f_obs, f_act, f_mu, f_logp, f_adv, f_ret = batch
+    f_sig = model.log_std.detach().exp().expand_as(f_mu)  # the rollout policy's std (unchanged since)
+
+    n_b = f_obs.shape[0]
+    mb = max(1, n_b // max(1, args.minibatches))
+    loss_v_acc = torch.zeros((), dtype=torch.float32, device=device)
+    ent_acc = torch.zeros((), dtype=torch.float32, device=device)
+    n_upd = 0
+    kl = 0.0
+    policy_on = not critic_only
+    for _ in range(args.epochs):
+        perm = torch.randperm(n_b, device=device)
+        for k in range(max(1, args.minibatches)):
+            idx = perm[k * mb : (k + 1) * mb]
+            nlp, ent, val, mean, std = model.evaluate(f_obs[idx], f_act[idx])
+            if args.desired_kl > 0:
+                with torch.no_grad():
+                    s0 = f_sig[idx]
+                    kl_t = torch.log(std / s0) + (s0**2 + (f_mu[idx] - mean) ** 2) / (2 * std**2) - 0.5
+                    kl = float(kl_t.sum(-1).mean().item())
+                if kl > 2.0 * args.desired_kl:
+                    policy_on = False
+            l_v = ((val - f_ret[idx]) ** 2).mean()
+            loss = VALUE_COEF * l_v
+            if policy_on:
+                ratio = (nlp - f_logp[idx]).exp()
+                a_mb = f_adv[idx]
+                l_pi = -torch.min(ratio * a_mb, torch.clamp(ratio, 1.0 - CLIP, 1.0 + CLIP) * a_mb).mean()
+                loss = loss + l_pi - args.entropy_coef * ent.mean()
+            opt.zero_grad(set_to_none=True)
+            opt_v.zero_grad(set_to_none=True)
+            loss.backward()
+            # Clip actor and critic separately: returns are O(100), so a shared norm would let the value
+            # gradient shrink every policy step to almost nothing.
+            torch.nn.utils.clip_grad_norm_(actor_params, 1.0)
+            torch.nn.utils.clip_grad_norm_(critic_params, 1.0)
+            if policy_on:
+                opt.step()
+                with torch.no_grad():
+                    model.log_std.clamp_(min=min_log_std, max=max_log_std)
+            opt_v.step()
+            loss_v_acc += l_v.detach()
+            ent_acc += ent.detach().mean()
+            n_upd += 1
+    loss_v_sum = float(loss_v_acc.item())
+    if args.desired_kl > 0 and not critic_only:
+        if kl > 2.0 * args.desired_kl:
+            lr = max(1e-5, lr / 1.5)
+        elif kl < 0.5 * args.desired_kl:
+            lr = min(1e-2, lr * 1.5)
+        for g in opt.param_groups:
+            g["lr"] = lr
+    return lr, kl, loss_v_sum, n_upd
+
+
+def _build_train_log_row(
+    it: int,
+    total_env_steps: int,
+    wall_s: float,
+    ep_now: tuple[float, float],
+    falls: int,
+    denom: int,
+    control_dt: float,
+    term_sums: dict[str, float],
+    lr: float,
+    kl: float,
+    loss_v_sum: float,
+    n_upd: int,
+    model,
+) -> dict:
+    """Build one CSV row for train_log.csv with identical column ordering and rounding."""
+    sim_min = max(1e-6, denom * control_dt / 60.0)
+    row = {
+        "iter": it,
+        "env_steps": total_env_steps,
+        "wall_s": round(wall_s, 2),
+        "mean_return": round(ep_now[0], 4),
+        "mean_ep_len_s": round(ep_now[1], 3),
+        "fall_rate": round(falls / sim_min, 4),
+    }
+    for k, v in term_sums.items():
+        row[f"r_{k}"] = round(v / denom, 5)
+    row["lr"] = round(lr, 7)
+    row["kl"] = round(kl, 5)
+    row["loss_v"] = round(loss_v_sum / max(1, n_upd), 4)
+    row["action_std"] = round(float(model.log_std.detach().exp().mean()), 4)
+    return row
+
+
+def _check_early_stop(
+    row: dict, total_env_steps: int, early_hist_ret: deque[float], early_hist_fall: deque[float]
+) -> str | None:
+    """Return an early-stop reason on non-finite collapse or stable post-R41 (10M-step) plateau."""
+    early_hist_ret.append(float(row["mean_return"]))
+    early_hist_fall.append(float(row["fall_rate"]))
+    if not math.isfinite(row["mean_return"]) or not math.isfinite(row["loss_v"]):
+        return "early-stop: non-finite loss/return"
+    if (
+        total_env_steps >= 10_000_000
+        and len(early_hist_fall) == early_hist_fall.maxlen
+        and max(early_hist_fall) <= 1.0
+        and abs(early_hist_ret[-1] - early_hist_ret[0]) <= max(0.5, abs(early_hist_ret[0]) * 0.02)
+    ):
+        return "early-stop: converged past R41 10M steps"
+    return None
+
+
+def _write_stopped_summary(out: Path, args, stop_why: str, stopped_at: int, iters: int, total_env_steps: int) -> None:
+    """Write stopped.json and print the resume command."""
+    stopped = {
+        "stopped": True,
+        "why": stop_why,
+        "iter": stopped_at,
+        "iters": iters,
+        "env_steps": total_env_steps,
+        "creature": args.creature,
+        "skill": args.skill,
+        "checkpoint": "checkpoint.pt",
+        "continue": f"--continue-from {out / 'checkpoint.pt'}",
+    }
+    (out / "stopped.json").write_text(json.dumps(stopped, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"STOPPED ({stop_why}) at iter {stopped_at}/{iters}, {total_env_steps} env steps: "
+        f"{out / 'checkpoint.pt'} (continue with --continue-from)",
+        flush=True,
+    )
+
+
+def train(args) -> int:
+    import torch
+
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+
+    c = json.loads((L.CREATURES / args.creature / "contract.json").read_text(encoding="utf-8"))
+    env_def = T.load_envelope()
+    n_obs = int(c["observation"]["n_obs"])
+    n_act = int(c["action"]["n_action"])
+    app_id = E.app_scene_of(args.skill)
+    if app_id:  # R53 app brain: the contract's inputs + the app scene's extra block; never portable
+        n_obs += A.N_EXTRA
+        args.app = A.load(app_id)["app"]
+        print(
+            f"[UNITE R53] app scene {app_id} for {args.app}: {n_obs - A.N_EXTRA} + {A.N_EXTRA} inputs "
+            f"(an app brain, never portable)",
+            flush=True,
         )
-        args.backend_info = {"name": "cpu", "mujoco": c["physics"]["mujoco"], "workers": pool.workers}
-        if pool.workers > 1:
-            print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
+
+    # R24 mandatory conformance line
+    print(
+        f"[UNITE R24] UNITE {L.CONTRACT_VERSION_LABEL} training creature={args.creature} skill={args.skill} "
+        f"contract=creatures/{args.creature}/contract.json "
+        f"interface_sha256={c['hashes']['interface_sha256']} "
+        f"envelope=v{env_def['envelope_version']}",
+        flush=True,
+    )
+
+    backend, device = _select_device(args, torch)
+    torch.manual_seed(args.seed)
+    # The nets are small: a few threads are fastest, and more only fight the env workers for the cores. The count
+    # does not depend on --workers, so the policy stays the same for any worker count.
+    torch.set_num_threads(max(1, args.torch_threads))
+
+    base_policy_path = getattr(args, "base_policy", None)
+    export_only, cont_ckpt, resume_ckpt, base_ckpt, residual_meta = _inspect_checkpoint_flags(
+        args, n_obs, n_act, device, torch
+    )
+
+    model = _make_mlp(
+        n_obs,
+        n_act,
+        init_std=args.init_std,
+        residual_base_dim=(int(residual_meta["base_obs_dim"]) if residual_meta else None),
+        residual_scale=(float(residual_meta["residual_scale"]) if residual_meta else 1.0),
+    ).to(device)
+    # Policy (trainable actor weights + log_std) and critic get separate optimisers: the policy lr adapts to the KL
+    # target, the critic keeps a fixed one. For CURRY residual mode, model.actor.base stays strictly frozen.
+    trainable_actor_only = [p for p in model.actor.parameters() if p.requires_grad]
+    opt = torch.optim.Adam(trainable_actor_only + [model.log_std], lr=args.lr)
+    opt_v = torch.optim.Adam(model.critic.parameters(), lr=args.critic_lr)
+    lr = float(args.lr)
+    parent_sha = None
+
+    if base_ckpt is not None and residual_meta is not None:
+        parent_sha = _init_curry_base(model, base_ckpt, residual_meta, base_policy_path, n_obs, n_act, args, torch)
+
+    if args.resume_from:
+        lr, parent_sha = _load_resume_checkpoint(model, opt, opt_v, resume_ckpt, app_id, n_obs, args, device, torch)
+
+    start_iter, carried_steps, schedule_iters = 0, 0, None
+    if cont_ckpt is not None:
+        lr, start_iter, carried_steps, schedule_iters, parent_sha = _load_continue_checkpoint(
+            model, opt, opt_v, cont_ckpt, residual_meta, args, export_only
+        )
+
+    args.residual_meta = residual_meta
+
+    if export_only:
+        last_stage = cont_ckpt.get("curriculum_stage") or "nominal"
+        args.backend_info = cont_ckpt.get("backend") or {"name": "cpu"}
+        return _finish(
+            args,
+            c,
+            env_def,
+            model,
+            opt,
+            opt_v,
+            n_obs,
+            out,
+            device,
+            parent_sha,
+            last_stage,
+            carried_steps,
+            start_iter,
+            int(args.steps),
+            time.time(),
+        )
+
+    pool = _build_env_pool(args, c, backend)
     control_dt = float(c["physics"]["control_dt"])
 
     iters = schedule_iters or (3 if args.smoke else args.iters)
@@ -1388,39 +1838,6 @@ def train(args) -> int:
         signal.signal(sig, _request_stop)
 
     ckpt_every = max(1, int(getattr(args, "ckpt_every", 25) or 25))
-    lr_box = {"lr": lr}
-
-    def _save_checkpoint(it_done: int) -> Path:
-        """checkpoint.pt, written to a temp file and swapped in, so a kill mid-write keeps the previous one."""
-        path = out / "checkpoint.pt"
-        tmp_path = out / "checkpoint.pt.tmp"
-        payload = {
-            "model": model.state_dict(),
-            "optimizer": opt.state_dict(),
-            "optimizer_v": opt_v.state_dict(),
-            "creature": args.creature,
-            "skill": args.skill,
-            "app": args.app,
-            "seed": args.seed,
-            "iter": it_done,
-            "iters": iters,
-            "env_steps": total_env_steps,
-            "lr": lr_box["lr"],
-            "parent_sha256": parent_sha,
-            "curriculum_stage": last_stage,
-            "num_envs": args.num_envs,
-            "steps_per_env": steps_per_env,
-            "backend": {
-                **args.backend_info,
-                "steps_per_s": round((total_env_steps - carried_steps) / max(1e-6, time.time() - t0), 1),
-            },
-        }
-        if residual_meta is not None:
-            payload["residual_base"] = residual_meta
-        torch.save(payload, str(tmp_path))
-        os.replace(tmp_path, path)
-        return path
-
     stopped_at = None
     use_gpu_rollout = hasattr(pool, "step_tensor") and hasattr(pool, "reset_tensor")
     actor_params = trainable_actor_only + [model.log_std]
@@ -1430,40 +1847,15 @@ def train(args) -> int:
     early_hist_ret: deque[float] = deque(maxlen=12)
     early_hist_fall: deque[float] = deque(maxlen=12)
 
-    # --reference-warmup: a posture skill's actor starts on its reference motion (a new brain only: a warm-started or
-    # continued one already has a policy, and the pipeline's later chunks must not be pulled back to the reference).
-    warmup_iters = int(getattr(args, "reference_warmup", 0) or 0)
-    args.reference_warmup_done = 0
-    critic_only_until = 0
-    if warmup_iters > 0 and not args.smoke:
-        if args.resume_from or getattr(args, "continue_from", None):
-            print("[UNITE] --reference-warmup skipped: this run starts from a checkpoint", flush=True)
-        elif not (use_gpu_rollout and getattr(pool, "posture_on", False)):
-            raise SystemExit("--reference-warmup needs a posture skill (postures.json) on --backend warp")
-        else:
-            w_steps = _reference_warmup(model, pool, warmup_iters, steps_per_env, n_obs, device)
-            total_env_steps += w_steps
-            args.reference_warmup_done = warmup_iters
-            # The critic knows nothing yet: its first advantages are noise, and one PPO step at the starting lr undid
-            # the fit (r1_head_look_v2: KL 2.7 in iteration 1, tracking reward 1.51 -> 0.87). So the critic alone
-            # trains for the first iterations, and the policy then starts from a small lr.
-            critic_only_until = start_iter + REFERENCE_CRITIC_ITERS
-            lr = min(lr, 1e-4)
-            for g in opt.param_groups:
-                g["lr"] = lr
-            print(f"[UNITE] reference warm-up: {warmup_iters} iterations, {w_steps} env steps", flush=True)
+    w_steps, critic_only_until, lr = _maybe_run_reference_warmup(
+        args, model, opt, pool, use_gpu_rollout, steps_per_env, n_obs, start_iter, lr, device
+    )
+    total_env_steps += w_steps
 
     # Worker processes are daemons, so they end with this process even if training raises.
     if use_gpu_rollout:
         obs_t_cur = pool.reset_tensor(0.0)
-        g_obs = torch.empty((steps_per_env, args.num_envs, n_obs + N_PRIV), dtype=torch.float32, device=device)
-        g_act = torch.empty((steps_per_env, args.num_envs, n_act), dtype=torch.float32, device=device)
-        g_logp = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
-        g_rew = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
-        g_done = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
-        g_val = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
-        g_mu = torch.empty((steps_per_env, args.num_envs, n_act), dtype=torch.float32, device=device)
-        g_adv = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
+        g_buf = _alloc_gpu_rollout_buffers(steps_per_env, args.num_envs, n_obs, n_act, device, torch)
     else:
         obs_buf = pool.reset(0.0)
 
@@ -1480,205 +1872,79 @@ def train(args) -> int:
         last_ep = None
         last_print_wall = -1e9
         for it in range(start_iter + 1, iters + 1):
-            start_stage = getattr(args, "start_stage", "nominal") or "nominal"
-            if getattr(args, "curriculum", "staged") == "full" or start_stage == "full_earth":
-                stage, dr_scale = "full_earth", 1.0  # a fine-tune / resumed chunk: the whole envelope from iter 1
-            elif start_stage == "mild_dr":
-                stage, dr_scale = _stage_for_progress(0.45 + 0.55 * (it / max(1, iters)))
-            else:
-                stage, dr_scale = _stage_for_progress(it / max(1, iters))
+            stage, dr_scale = _resolve_curriculum_stage(args, it, iters)
             last_stage = stage
 
-            term_sums = {k: 0.0 for k in core_terms}
-            ep_rets_done, ep_lens_done = [], []
-            falls = 0
-
             if use_gpu_rollout:
-                # Zero-copy GPU-resident rollout + GPU GAE (eliminates per-step PCIe syncs)
-                falls_acc = torch.zeros((), dtype=torch.int64, device=device)
-                term_acc = None
-                term_names_gpu: list[str] = []
-                done_rets_gpu: list = []
-                done_lens_gpu: list = []
-                for step_i in range(steps_per_env):
-                    with torch.no_grad():
-                        a, logp, val, mu = model.act(obs_t_cur)
-                    next_obs, rews_t, dones_t, truncs_t, n_falls_t, t_names, t_sums, dr_t, dl_t = pool.step_tensor(
-                        a, dr_scale
-                    )
-                    falls_acc += n_falls_t
-                    if term_acc is None:
-                        term_acc = t_sums.clone()
-                        term_names_gpu = t_names
-                    else:
-                        term_acc += t_sums
-                    if dr_t.numel() > 0:
-                        done_rets_gpu.append(dr_t)
-                        done_lens_gpu.append(dl_t)
-                    g_obs[step_i].copy_(obs_t_cur)
-                    g_act[step_i].copy_(a)
-                    g_logp[step_i].copy_(logp)
-                    g_rew[step_i].copy_(rews_t + GAMMA * val * truncs_t)
-                    g_done[step_i].copy_(torch.maximum(dones_t, truncs_t))
-                    g_val[step_i].copy_(val)
-                    g_mu[step_i].copy_(mu)
-                    obs_t_cur = next_obs
-                    total_env_steps += args.num_envs
-
-                pool.check()  # MuJoCo Warp drops contacts/constraints that do not fit: stop rather than train on it
-                falls = int(falls_acc.item())
-                if term_acc is not None:
-                    for k, v in zip(term_names_gpu, term_acc.cpu().tolist(), strict=True):
-                        term_sums[k] = term_sums.get(k, 0.0) + v
-                if done_rets_gpu:
-                    ep_rets_done = torch.cat(done_rets_gpu).cpu().tolist()
-                    ep_lens_done = torch.cat(done_lens_gpu).cpu().tolist()
-
-                with torch.no_grad():
-                    last_v = model.value(obs_t_cur)
-                    gae = torch.zeros(args.num_envs, dtype=torch.float32, device=device)
-                    for t in reversed(range(steps_per_env)):
-                        nv = last_v if t == steps_per_env - 1 else g_val[t + 1]
-                        mask = 1.0 - g_done[t]
-                        delta = g_rew[t] + GAMMA * nv * mask - g_val[t]
-                        gae = delta + GAMMA * LAM * mask * gae
-                        g_adv[t] = gae
-                    g_ret = g_adv + g_val
-                f_obs = g_obs.reshape(-1, n_obs + N_PRIV)
-                f_act = g_act.reshape(-1, n_act)
-                f_mu = g_mu.reshape(-1, n_act)
-                f_logp = g_logp.reshape(-1)
-                f_adv = g_adv.reshape(-1)
-                f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
-                f_ret = g_ret.reshape(-1)
-                mean_step_rew = float(g_rew.mean().item())
+                obs_t_cur, batch, stats = _collect_gpu_rollout(
+                    pool,
+                    model,
+                    obs_t_cur,
+                    g_buf,
+                    dr_scale,
+                    steps_per_env,
+                    args.num_envs,
+                    n_obs,
+                    n_act,
+                    core_terms,
+                    device,
+                    torch,
+                )
             else:
-                b_obs, b_act, b_logp, b_rew, b_done, b_val, b_mu = [], [], [], [], [], [], []
-                for _ in range(steps_per_env):
-                    ot = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
-                    with torch.no_grad():
-                        a, logp, val, mu = model.act(ot)
-                    a_np = a.cpu().numpy()
-                    val_np = val.cpu().numpy()
-                    next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens, truncs = pool.step(a_np, dr_scale)
-                    next_obs = next_obs.astype(obs_buf.dtype, copy=False)
-                    falls += n_falls
-                    for k, v in step_terms.items():
-                        term_sums[k] = term_sums.get(k, 0.0) + v
-                    ep_rets_done.extend(done_rets)
-                    ep_lens_done.extend(done_lens)
+                obs_buf, batch, stats = _collect_cpu_rollout(
+                    pool,
+                    model,
+                    obs_buf,
+                    dr_scale,
+                    steps_per_env,
+                    args.num_envs,
+                    n_obs,
+                    n_act,
+                    core_terms,
+                    device,
+                    torch,
+                )
+            term_sums, ep_rets_done, ep_lens_done, falls, mean_step_rew, steps_added = stats
+            total_env_steps += steps_added
 
-                    b_obs.append(obs_buf.copy())
-                    b_act.append(a_np)
-                    b_logp.append(logp.cpu().numpy())
-                    # A timeout is truncation, not failure (R36): bootstrap through it with V(s_t) and cut the GAE chain
-                    # there (the env has already been reset, so b_val[t + 1] belongs to the next episode).
-                    b_rew.append(rews + GAMMA * val_np * truncs)
-                    b_done.append(np.maximum(dones, truncs))
-                    b_val.append(val_np)
-                    b_mu.append(mu.cpu().numpy())
-                    obs_buf = next_obs
-                    total_env_steps += args.num_envs
-
-                # GAE + PPO update
-                with torch.no_grad():
-                    obs_t = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
-                    last_v = model.value(obs_t).cpu().numpy()
-                T_len = len(b_rew)
-                adv = np.zeros((T_len, args.num_envs), dtype=np.float32)
-                gae = np.zeros(args.num_envs, dtype=np.float32)
-                for t in reversed(range(T_len)):
-                    nv = last_v if t == T_len - 1 else b_val[t + 1]
-                    mask = 1.0 - b_done[t]
-                    delta = b_rew[t] + GAMMA * nv * mask - b_val[t]
-                    gae = delta + GAMMA * LAM * mask * gae
-                    adv[t] = gae
-                ret = adv + np.stack(b_val)
-
-                def _flat(x, *shape):
-                    return torch.as_tensor(np.stack(x).reshape(-1, *shape), dtype=torch.float32, device=device)
-
-                f_obs, f_act, f_mu = _flat(b_obs, n_obs + N_PRIV), _flat(b_act, n_act), _flat(b_mu, n_act)
-                f_logp = _flat(b_logp)
-                f_adv = torch.as_tensor(adv.reshape(-1), dtype=torch.float32, device=device)
-                f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
-                f_ret = torch.as_tensor(ret.reshape(-1), dtype=torch.float32, device=device)
-                mean_step_rew = float(np.mean(b_rew))
-            f_sig = model.log_std.detach().exp().expand_as(f_mu)  # the rollout policy's std (unchanged since)
-
-            # Minibatch PPO. Pre-cached parameter lists + set_to_none=True + deferred scalar syncs cut overhead.
-            n_b = f_obs.shape[0]
-            mb = max(1, n_b // max(1, args.minibatches))
-            loss_v_acc = torch.zeros((), dtype=torch.float32, device=device)
-            ent_acc = torch.zeros((), dtype=torch.float32, device=device)
-            n_upd = 0
-            kl = 0.0
             critic_only = it <= critic_only_until  # after a reference warm-up: the critic catches up first
-            policy_on = not critic_only
-            for _ in range(args.epochs):
-                perm = torch.randperm(n_b, device=device)
-                for k in range(max(1, args.minibatches)):
-                    idx = perm[k * mb : (k + 1) * mb]
-                    nlp, ent, val, mean, std = model.evaluate(f_obs[idx], f_act[idx])
-                    if args.desired_kl > 0:
-                        with torch.no_grad():
-                            s0 = f_sig[idx]
-                            kl_t = torch.log(std / s0) + (s0**2 + (f_mu[idx] - mean) ** 2) / (2 * std**2) - 0.5
-                            kl = float(kl_t.sum(-1).mean().item())
-                        if kl > 2.0 * args.desired_kl:
-                            policy_on = False
-                    l_v = ((val - f_ret[idx]) ** 2).mean()
-                    loss = VALUE_COEF * l_v
-                    if policy_on:
-                        ratio = (nlp - f_logp[idx]).exp()
-                        a_mb = f_adv[idx]
-                        l_pi = -torch.min(ratio * a_mb, torch.clamp(ratio, 1.0 - CLIP, 1.0 + CLIP) * a_mb).mean()
-                        loss = loss + l_pi - args.entropy_coef * ent.mean()
-                    opt.zero_grad(set_to_none=True)
-                    opt_v.zero_grad(set_to_none=True)
-                    loss.backward()
-                    # Clip actor and critic separately: returns are O(100), so a shared norm would let the value
-                    # gradient shrink every policy step to almost nothing.
-                    torch.nn.utils.clip_grad_norm_(actor_params, 1.0)
-                    torch.nn.utils.clip_grad_norm_(critic_params, 1.0)
-                    if policy_on:
-                        opt.step()
-                        with torch.no_grad():
-                            model.log_std.clamp_(min=min_log_std, max=max_log_std)
-                    opt_v.step()
-                    loss_v_acc += l_v.detach()
-                    ent_acc += ent.detach().mean()
-                    n_upd += 1
-            st = {"loss_v": float(loss_v_acc.item()), "entropy": float(ent_acc.item())}
-            if args.desired_kl > 0 and not critic_only:
-                if kl > 2.0 * args.desired_kl:
-                    lr = max(1e-5, lr / 1.5)
-                elif kl < 0.5 * args.desired_kl:
-                    lr = min(1e-2, lr * 1.5)
-                for g in opt.param_groups:
-                    g["lr"] = lr
+            lr, kl, loss_v_sum, n_upd = _ppo_update(
+                model,
+                opt,
+                opt_v,
+                batch,
+                actor_params,
+                critic_params,
+                args=args,
+                lr=lr,
+                critic_only=critic_only,
+                min_log_std=min_log_std,
+                max_log_std=max_log_std,
+                device=device,
+                torch=torch,
+            )
 
             wall_s = time.time() - t0
             denom = max(1, steps_per_env * args.num_envs)
-            sim_min = max(1e-6, denom * control_dt / 60.0)
             if ep_rets_done:
                 last_ep = (float(np.mean(ep_rets_done)), float(np.mean(ep_lens_done)))
             # Before the first episode ends there is nothing to repeat: the rollout's own return and length stand in.
             ep_now = last_ep or (mean_step_rew * steps_per_env, steps_per_env * control_dt)
-            row = {
-                "iter": it,
-                "env_steps": total_env_steps,
-                "wall_s": round(wall_s, 2),
-                "mean_return": round(ep_now[0], 4),
-                "mean_ep_len_s": round(ep_now[1], 3),
-                "fall_rate": round(falls / sim_min, 4),
-            }
-            for k, v in term_sums.items():
-                row[f"r_{k}"] = round(v / denom, 5)
-            row["lr"] = round(lr, 7)
-            row["kl"] = round(kl, 5)
-            row["loss_v"] = round(st["loss_v"] / max(1, n_upd), 4)
-            row["action_std"] = round(float(model.log_std.detach().exp().mean()), 4)
+            row = _build_train_log_row(
+                it,
+                total_env_steps,
+                wall_s,
+                ep_now,
+                falls,
+                denom,
+                control_dt,
+                term_sums,
+                lr,
+                kl,
+                loss_v_sum,
+                n_upd,
+                model,
+            )
             if writer is None:
                 writer = csv.DictWriter(fh, fieldnames=list(row.keys()))
                 writer.writeheader()
@@ -1694,50 +1960,59 @@ def train(args) -> int:
                     flush=True,
                 )
 
-            lr_box["lr"] = lr
             if early_stop_on:
-                early_hist_ret.append(float(row["mean_return"]))
-                early_hist_fall.append(float(row["fall_rate"]))
-                if not math.isfinite(row["mean_return"]) or not math.isfinite(row["loss_v"]):
-                    stop["why"] = "early-stop: non-finite loss/return"
-                elif (
-                    total_env_steps >= 10_000_000
-                    and len(early_hist_fall) == early_hist_fall.maxlen
-                    and max(early_hist_fall) <= 1.0
-                    and abs(early_hist_ret[-1] - early_hist_ret[0]) <= max(0.5, abs(early_hist_ret[0]) * 0.02)
-                ):
-                    stop["why"] = "early-stop: converged past R41 10M steps"
+                early_why = _check_early_stop(row, total_env_steps, early_hist_ret, early_hist_fall)
+                if early_why is not None:
+                    stop["why"] = early_why
             if stop["why"] is None and stop_file.exists():
                 stop["why"] = "STOP file"
             if stop["why"] is not None and it < iters:
-                _save_checkpoint(it)
+                _save_training_checkpoint(
+                    out,
+                    model,
+                    opt,
+                    opt_v,
+                    args=args,
+                    it_done=it,
+                    iters=iters,
+                    total_env_steps=total_env_steps,
+                    carried_steps=carried_steps,
+                    steps_per_env=steps_per_env,
+                    lr=lr,
+                    parent_sha=parent_sha,
+                    last_stage=last_stage,
+                    residual_meta=residual_meta,
+                    t0=t0,
+                    torch=torch,
+                )
                 stopped_at = it
                 break
             if it % ckpt_every == 0 or it == iters:
-                _save_checkpoint(it)
+                _save_training_checkpoint(
+                    out,
+                    model,
+                    opt,
+                    opt_v,
+                    args=args,
+                    it_done=it,
+                    iters=iters,
+                    total_env_steps=total_env_steps,
+                    carried_steps=carried_steps,
+                    steps_per_env=steps_per_env,
+                    lr=lr,
+                    parent_sha=parent_sha,
+                    last_stage=last_stage,
+                    residual_meta=residual_meta,
+                    t0=t0,
+                    torch=torch,
+                )
 
     pool.close()
     args.backend_info["steps_per_s"] = round((total_env_steps - carried_steps) / max(1e-6, time.time() - t0), 1)
     _write_speed(out, args, total_env_steps - carried_steps, time.time() - t0, stopped_at is not None)
 
     if stopped_at is not None:
-        stopped = {
-            "stopped": True,
-            "why": stop["why"],
-            "iter": stopped_at,
-            "iters": iters,
-            "env_steps": total_env_steps,
-            "creature": args.creature,
-            "skill": args.skill,
-            "checkpoint": "checkpoint.pt",
-            "continue": f"--continue-from {out / 'checkpoint.pt'}",
-        }
-        (out / "stopped.json").write_text(json.dumps(stopped, indent=2) + "\n", encoding="utf-8")
-        print(
-            f"STOPPED ({stop['why']}) at iter {stopped_at}/{iters}, {total_env_steps} env steps: "
-            f"{out / 'checkpoint.pt'} (continue with --continue-from)",
-            flush=True,
-        )
+        _write_stopped_summary(out, args, stop["why"], stopped_at, iters, total_env_steps)
         return 0
 
     return _finish(
@@ -1757,6 +2032,117 @@ def train(args) -> int:
         steps_per_env,
         t0,
     )
+
+
+def _build_training_card(
+    *,
+    args,
+    c: dict,
+    env_def: dict,
+    tier: str,
+    parent_sha,
+    ckpt_name: str,
+    last_stage: str,
+    posture: str,
+    app_id,
+    warp: bool,
+    core_terms: list[str],
+    task_terms: dict,
+    total_env_steps: int,
+    steps_per_env: int,
+    iters: int,
+    device,
+    wall_total: float,
+    max_diff: float,
+    eval_eps: int,
+    eval_res: dict,
+) -> dict:
+    """Build the R39 training card payload (and optional R50/R53 blocks)."""
+    rw = T.reward_weights(env_def)
+    card = {
+        "card_version": 1,
+        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it
+        "envelope_version": env_def["envelope_version"],
+        "envelope_sha256": T.envelope_sha256(env_def),
+        "creature": args.creature,
+        "interface_sha256": c["hashes"]["interface_sha256"],
+        "morphology_sha256": c["hashes"]["morphology_sha256"],
+        "physics_sha256": c["hashes"]["physics_sha256"],
+        "skill": {
+            "name": args.skill,
+            "app": args.app,
+            "kind": E.skill_task(args.skill)["kind"],
+            "command_ranges": {k: list(E.skill_task(args.skill)[k]) for k in ("vx", "vy", "wz")},
+            **_plugin_card(args),
+        },
+        "tier": tier,
+        "lineage": {
+            "parent_sha256": parent_sha,
+            "checkpoint": ckpt_name,
+            "curriculum_stage": last_stage,
+        },
+        "env": {
+            "episode_s": RealEarthEnv.episode_s,
+            "termination": P.termination(posture) if posture != P.STANDING else dict(env_def["env"]["termination"]),
+            "reset": declared_reset(warp),
+            "command_resample_s": list(env_def["env"]["command_resample_s"]),
+            "terrain": TR.describe(float(env_def["randomisation_min"]["terrain_rough_max_m"][1])),
+        },
+        "randomisation": declared_randomisation(env_def, warp, posture),
+        "obs_noise_std": {k: v for k, v in env_def["obs_noise_min_std"].items() if not k.startswith("_")},
+        "reward": {
+            "terms": {**{k: float(rw[k]) for k in core_terms}, **task_terms},
+        },
+        "trainer": {
+            "algorithm": "ppo",
+            "seed": args.seed,
+            "env_steps": total_env_steps,
+            "num_envs": args.num_envs,
+            "hyperparameters": {
+                "lr": args.lr,
+                "critic_lr": args.critic_lr,
+                "steps_per_env": steps_per_env,
+                "iters": iters,
+                "epochs": args.epochs,
+                "minibatches": args.minibatches,
+                "desired_kl": args.desired_kl,
+                "init_std": args.init_std,
+                "entropy_coef": args.entropy_coef,
+                "gamma": GAMMA,
+                "lam": LAM,
+                "clip": CLIP,
+                "curriculum": getattr(args, "curriculum", "staged"),
+                "push_on_prob": _push_on_prob(args),
+                "push_back_frac": _push_back_frac(args),
+                "slope_on_prob": _slope_on_prob(args),
+                "reference_warmup_iters": int(getattr(args, "reference_warmup_done", 0) or 0),
+                "start_in_cycle": float(getattr(args, "start_in_cycle", 0.0)),
+                "reward_scale": T.reward_scale() or None,
+                "deploy_guard": DG.DeployGuard.describe(args.creature, args.skill, P),
+                **({"curry_residual": args.residual_meta} if getattr(args, "residual_meta", None) else {}),
+            },
+            "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
+            "hardware": f"{device} ({platform.machine()})",
+            # env backend: cpu (MuJoCo, --workers processes) or warp (MuJoCo Warp on one GPU); steps_per_s here is
+            # this session's training throughput (rollouts + updates, no eval)
+            "backend": getattr(args, "backend_info", None) or {"name": getattr(args, "backend", "cpu")},
+            "wall_s": round(wall_total, 2),
+            "mujoco": c["physics"]["mujoco"],
+            "ort_vs_torch_max_abs_diff": max_diff,
+        },
+        "logs": {"file": "train_log.csv"},
+        "eval": {
+            "episodes": eval_eps,
+            "corners": eval_res,
+            "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk", args.creature),
+        },
+        "benchmark": {"steps_per_s": round(total_env_steps / wall_total, 1)},
+    }
+    if posture != P.STANDING:  # R50: the posture, its definition hash, the skill's command meaning, limits, pass rule
+        card["posture"] = P.card_block(args.skill)
+    if app_id:  # R53: the scene, its extra inputs and the app it belongs to (verify_policy sizes the input from this)
+        card["app_scene"] = A.card_block(app_id)
+    return card
 
 
 def _finish(
@@ -1835,92 +2221,29 @@ def _finish(
     else:
         tier = "smoke"
 
-    # Write R39 training card
-    rw = T.reward_weights(env_def)
     wall_total = max(0.01, time.time() - t0)
-    card = {
-        "card_version": 1,
-        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it
-        "envelope_version": env_def["envelope_version"],
-        "envelope_sha256": T.envelope_sha256(env_def),
-        "creature": args.creature,
-        "interface_sha256": c["hashes"]["interface_sha256"],
-        "morphology_sha256": c["hashes"]["morphology_sha256"],
-        "physics_sha256": c["hashes"]["physics_sha256"],
-        "skill": {
-            "name": args.skill,
-            "app": args.app,
-            "kind": E.skill_task(args.skill)["kind"],
-            "command_ranges": {k: list(E.skill_task(args.skill)[k]) for k in ("vx", "vy", "wz")},
-            **_plugin_card(args),
-        },
-        "tier": tier,
-        "lineage": {
-            "parent_sha256": parent_sha,
-            "checkpoint": ckpt_path.name,
-            "curriculum_stage": last_stage,
-        },
-        "env": {
-            "episode_s": RealEarthEnv.episode_s,
-            "termination": P.termination(posture) if posture != P.STANDING else dict(env_def["env"]["termination"]),
-            "reset": declared_reset(warp),
-            "command_resample_s": list(env_def["env"]["command_resample_s"]),
-            "terrain": TR.describe(float(env_def["randomisation_min"]["terrain_rough_max_m"][1])),
-        },
-        "randomisation": declared_randomisation(env_def, warp, posture),
-        "obs_noise_std": {k: v for k, v in env_def["obs_noise_min_std"].items() if not k.startswith("_")},
-        "reward": {
-            "terms": {**{k: float(rw[k]) for k in core_terms}, **task_terms},
-        },
-        "trainer": {
-            "algorithm": "ppo",
-            "seed": args.seed,
-            "env_steps": total_env_steps,
-            "num_envs": args.num_envs,
-            "hyperparameters": {
-                "lr": args.lr,
-                "critic_lr": args.critic_lr,
-                "steps_per_env": steps_per_env,
-                "iters": iters,
-                "epochs": args.epochs,
-                "minibatches": args.minibatches,
-                "desired_kl": args.desired_kl,
-                "init_std": args.init_std,
-                "entropy_coef": args.entropy_coef,
-                "gamma": GAMMA,
-                "lam": LAM,
-                "clip": CLIP,
-                "curriculum": getattr(args, "curriculum", "staged"),
-                "push_on_prob": _push_on_prob(args),
-                "push_back_frac": _push_back_frac(args),
-                "slope_on_prob": _slope_on_prob(args),
-                "reference_warmup_iters": int(getattr(args, "reference_warmup_done", 0) or 0),
-                "start_in_cycle": float(getattr(args, "start_in_cycle", 0.0)),
-                "reward_scale": T.reward_scale() or None,
-                "deploy_guard": DG.DeployGuard.describe(args.creature, args.skill, P),
-                **({"curry_residual": args.residual_meta} if getattr(args, "residual_meta", None) else {}),
-            },
-            "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
-            "hardware": f"{device} ({platform.machine()})",
-            # env backend: cpu (MuJoCo, --workers processes) or warp (MuJoCo Warp on one GPU); steps_per_s here is
-            # this session's training throughput (rollouts + updates, no eval)
-            "backend": getattr(args, "backend_info", None) or {"name": getattr(args, "backend", "cpu")},
-            "wall_s": round(wall_total, 2),
-            "mujoco": c["physics"]["mujoco"],
-            "ort_vs_torch_max_abs_diff": max_diff,
-        },
-        "logs": {"file": "train_log.csv"},
-        "eval": {
-            "episodes": eval_eps,
-            "corners": eval_res,
-            "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk", args.creature),
-        },
-        "benchmark": {"steps_per_s": round(total_env_steps / wall_total, 1)},
-    }
-    if posture != P.STANDING:  # R50: the posture, its definition hash, the skill's command meaning, limits, pass rule
-        card["posture"] = P.card_block(args.skill)
-    if app_id:  # R53: the scene, its extra inputs and the app it belongs to (verify_policy sizes the input from this)
-        card["app_scene"] = A.card_block(app_id)
+    card = _build_training_card(
+        args=args,
+        c=c,
+        env_def=env_def,
+        tier=tier,
+        parent_sha=parent_sha,
+        ckpt_name=ckpt_path.name,
+        last_stage=last_stage,
+        posture=posture,
+        app_id=app_id,
+        warp=warp,
+        core_terms=core_terms,
+        task_terms=task_terms,
+        total_env_steps=total_env_steps,
+        steps_per_env=steps_per_env,
+        iters=iters,
+        device=device,
+        wall_total=wall_total,
+        max_diff=max_diff,
+        eval_eps=eval_eps,
+        eval_res=eval_res,
+    )
     card_path = T.card_path_for(onnx_path)
     card_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
 
