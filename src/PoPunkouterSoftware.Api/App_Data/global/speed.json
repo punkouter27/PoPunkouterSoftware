@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T07:05:18-05:00",
+ "generated": "2026-12-19T07:04:16-05:00",
  "ledger": "unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -53,14 +53,14 @@
    "gpu": null,
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
-   "runs": 18,
-   "envSteps": 257587200,
-   "hours": 19.51,
-   "medianStepsPerS": 3588.3,
+   "runs": 19,
+   "envSteps": 282163200,
+   "hours": 21.08,
+   "medianStepsPerS": 3588.8,
    "bestStepsPerS": 6505.0,
    "hoursPer10M": 0.77,
    "usdPer10M": 0.062,
-   "lastUsed": "2026-12-17T19:39:58+00:00",
+   "lastUsed": "2026-12-19T05:15:13+00:00",
    "derivedRuns": 0
   },
   {
@@ -1048,12 +1048,12 @@
    "creature": "audience_worm3",
    "skill": "crawl_patrol",
    "numEnvs": 128,
-   "envSteps": 16384000,
-   "wallS": 2592.7,
-   "stepsPerS": 6319.4,
-   "started": "2026-12-17T17:25:21+00:00",
+   "envSteps": 20480000,
+   "wallS": 3296.3,
+   "stepsPerS": 6213.1,
+   "started": "2026-12-18T19:40:05+00:00",
    "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/factory_audience_worm3_crawl_patrol_20261217_122351/unite/cloud_runs/factory_audience_worm3_crawl_patrol_20261217_122351/audience_worm3_crawl_patrol/speed.json"
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_audience_worm3_crawl_patrol_20261218_143849/unite/cloud_runs/factory_audience_worm3_crawl_patrol_20261218_143849/audience_worm3_crawl_patrol/speed.json"
   },
   {
    "runId": "_benchmark",
@@ -1140,18 +1140,18 @@
    "source": "docs/unite/behaviour_runs/r1_stand_20261201_020509/train_log.csv"
   },
   {
-   "runId": "grandma_stand",
+   "runId": "grandma_hold_centre",
    "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
    "backend": "cpu",
    "creature": "grandma",
-   "skill": "stand",
+   "skill": "hold_centre",
    "numEnvs": 128,
-   "envSteps": 24576000,
-   "wallS": 5672.8,
-   "stepsPerS": 4332.2,
-   "started": "2026-12-17T00:45:11+00:00",
+   "envSteps": 20480000,
+   "wallS": 4783.6,
+   "stepsPerS": 4281.3,
+   "started": "2026-12-19T03:55:29+00:00",
    "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_stand_20261216_194402/unite/cloud_runs/factory_grandma_stand_20261216_194402/grandma_stand/speed.json"
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_hold_centre_20261218_225431/unite/cloud_runs/factory_grandma_hold_centre_20261218_225431/grandma_hold_centre/speed.json"
   },
   {
    "runId": "pbu-261128-191436",
@@ -1166,6 +1166,20 @@
    "started": null,
    "derived": true,
    "source": "gs://po-rl-training-7106-jobs/jobs/pbu-261128-191436/run/train_log.csv"
+  },
+  {
+   "runId": "grandma_stand",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "grandma",
+   "skill": "stand",
+   "numEnvs": 128,
+   "envSteps": 24576000,
+   "wallS": 5858.0,
+   "stepsPerS": 4195.3,
+   "started": "2026-12-18T22:40:34+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_stand_20261218_173859/unite/cloud_runs/factory_grandma_stand_20261218_173859/grandma_stand/speed.json"
   },
   {
    "runId": "pbu-261128-185251",

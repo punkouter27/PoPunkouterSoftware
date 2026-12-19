@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T15:16:00+00:00",
+ "generated": "2026-12-19T12:01:28+00:00",
  "brains": [
   {
    "name": "r1_air_kick_q1206c",
@@ -404,7 +404,7 @@
    "corners_passed": 10,
    "corners_total": 10,
    "failing_corners": [],
-   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/r1_stand_v5_portable/policy.json",
+   "run_path": "PoRobotTrain/unite/brains/r1_stand_v5_portable/policy.json",
    "contract_major": 4,
    "current_contract_major": 4
   },
@@ -519,7 +519,7 @@
    "corners_passed": 10,
    "corners_total": 10,
    "failing_corners": [],
-   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/r1_walk_v12_portable/policy.json",
+   "run_path": "PoRobotTrain/unite/brains/r1_walk_v12_portable/policy.json",
    "contract_major": 4,
    "current_contract_major": 4
   },
@@ -679,42 +679,6 @@
  ],
  "runs": [
   {
-   "path": "PoPunkouterSoftware/unite/behaviour_runs/r1_walk_v12_portable/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_walk_v12_portable",
-   "creature": "unitree_r1_a5",
-   "skill": "walk",
-   "tier": "release",
-   "scope": "portable",
-   "ready": true,
-   "portable": true,
-   "robot_ready": false,
-   "policy_sha256": "fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a",
-   "corners_passed": 10,
-   "corners_total": 10,
-   "failing_corners": [],
-   "in_store": true,
-   "modified": "2026-12-16"
-  },
-  {
-   "path": "PoPunkouterSoftware/unite/behaviour_runs/r1_stand_v5_portable/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_stand_v5_portable",
-   "creature": "unitree_r1_a5",
-   "skill": "stand",
-   "tier": "release",
-   "scope": "portable",
-   "ready": true,
-   "portable": true,
-   "robot_ready": false,
-   "policy_sha256": "effa1edd71771c16d4608bc8ed1f90ccfa121035eccf0bc1e61986f3ff16c5cb",
-   "corners_passed": 10,
-   "corners_total": 10,
-   "failing_corners": [],
-   "in_store": true,
-   "modified": "2026-12-16"
-  },
-  {
    "path": "PoRobotTrain/unite/brains/r1_wrist_turn_q1206c/policy.json",
    "repo": "PoRobotTrain",
    "name": "r1_wrist_turn_q1206c",
@@ -728,6 +692,24 @@
    "policy_sha256": "4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719",
    "corners_passed": 5,
    "corners_total": 5,
+   "failing_corners": [],
+   "in_store": true,
+   "modified": "2026-12-13"
+  },
+  {
+   "path": "PoRobotTrain/unite/brains/r1_walk_v12_portable/policy.json",
+   "repo": "PoRobotTrain",
+   "name": "r1_walk_v12_portable",
+   "creature": "unitree_r1_a5",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a",
+   "corners_passed": 10,
+   "corners_total": 10,
    "failing_corners": [],
    "in_store": true,
    "modified": "2026-12-13"
@@ -764,6 +746,24 @@
    "policy_sha256": "821da724446d939b84834f9d7de824955a55fe2cffc588bb738fdbd8ac3fdd77",
    "corners_passed": 7,
    "corners_total": 7,
+   "failing_corners": [],
+   "in_store": true,
+   "modified": "2026-12-13"
+  },
+  {
+   "path": "PoRobotTrain/unite/brains/r1_stand_v5_portable/policy.json",
+   "repo": "PoRobotTrain",
+   "name": "r1_stand_v5_portable",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "effa1edd71771c16d4608bc8ed1f90ccfa121035eccf0bc1e61986f3ff16c5cb",
+   "corners_passed": 10,
+   "corners_total": 10,
    "failing_corners": [],
    "in_store": true,
    "modified": "2026-12-13"
@@ -947,6 +947,24 @@
    "failing_corners": [],
    "in_store": true,
    "modified": "2026-12-13"
+  },
+  {
+   "path": "PoBoxUnreal/unite/brains/worm3_crawl_v1/policy.json",
+   "repo": "PoBoxUnreal",
+   "name": "worm3_crawl_v1",
+   "creature": "worm3",
+   "skill": "crawl",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-05"
   }
  ],
  "skills": [
@@ -982,7 +1000,7 @@
     "corners_passed": 10,
     "corners_total": 10,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/unite/behaviour_runs/r1_stand_v5_portable/policy.json",
+    "path": "PoRobotTrain/unite/brains/r1_stand_v5_portable/policy.json",
     "date": "2026-12-04"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
@@ -1077,7 +1095,7 @@
     "corners_passed": 10,
     "corners_total": 10,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/unite/behaviour_runs/r1_walk_v12_portable/policy.json",
+    "path": "PoRobotTrain/unite/brains/r1_walk_v12_portable/policy.json",
     "date": "2026-12-04"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
@@ -1503,6 +1521,36 @@
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
    "store_brains": 1,
    "local_runs": 0
+  },
+  {
+   "id": "worm3_crawl",
+   "creature": "worm3",
+   "skill": "crawl",
+   "title": "crawl",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "portable",
+   "best": {
+    "name": "worm3_crawl_v1",
+    "policy_sha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
+    "source": "run",
+    "tier": "release",
+    "portable": true,
+    "robot_ready": false,
+    "scope": "portable",
+    "ready": true,
+    "in_store": false,
+    "corners_passed": 10,
+    "corners_total": 10,
+    "failing_corners": [],
+    "path": "PoBoxUnreal/unite/brains/worm3_crawl_v1/policy.json",
+    "date": "2026-12-05"
+   },
+   "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
+   "store_brains": 0,
+   "local_runs": 1
   }
  ]
 }
