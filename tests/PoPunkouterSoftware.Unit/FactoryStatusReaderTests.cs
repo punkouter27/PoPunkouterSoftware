@@ -19,6 +19,12 @@ public sealed class FactoryStatusReaderTests
             var missing = FactoryStatusReader.ReadFile(empty);
             missing.HasRun.Should().BeFalse();
             missing.Message.Should().Contain("has not run yet");
+            FactoryControls.SetPaused(empty, true, new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero));
+            FactoryControls.SetAutoCreate(empty, false, new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero));
+            var controlled = FactoryStatusReader.ReadFile(empty);
+            controlled.HasRun.Should().BeFalse();
+            controlled.Factory.Paused.Should().BeTrue();
+            controlled.Factory.AutoCreate.Should().BeFalse("saved factory switches remain available before the first run");
             FactoryStatusReader.ReadFile(null).HasRun.Should().BeFalse();
         }
         finally

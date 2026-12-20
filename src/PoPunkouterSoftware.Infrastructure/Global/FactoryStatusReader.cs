@@ -589,25 +589,29 @@ public static class FactoryStatusReader
             return Empty(NotRunMessage);
         var path = Path.Combine(repoRoot, RelativePath.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(path))
-            return Empty(NotRunMessage);
+            return OverlayOwnerState(Empty(NotRunMessage), repoRoot);
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            var status = Parse(reader.ReadToEnd());
-            var (priorities, labels) = FactoryPriorities.ReadWithLabels(repoRoot);
-            status.Priorities = priorities;
-            ApplyControls(status, repoRoot, labels);
-            return status;
+            return OverlayOwnerState(Parse(reader.ReadToEnd()), repoRoot);
         }
         catch (IOException ex)
         {
-            return Empty("The factory status file could not be read right now (" + ex.Message + "). It will be tried again.");
+            return OverlayOwnerState(Empty("The factory status file could not be read right now (" + ex.Message + "). It will be tried again."), repoRoot);
         }
         catch (UnauthorizedAccessException ex)
         {
-            return Empty("The factory status file could not be read right now (" + ex.Message + "). It will be tried again.");
+            return OverlayOwnerState(Empty("The factory status file could not be read right now (" + ex.Message + "). It will be tried again."), repoRoot);
         }
+    }
+
+    private static FactoryStatusDto OverlayOwnerState(FactoryStatusDto status, string repoRoot)
+    {
+        var (priorities, labels) = FactoryPriorities.ReadWithLabels(repoRoot);
+        status.Priorities = priorities;
+        ApplyControls(status, repoRoot, labels);
+        return status;
     }
 
     public static FactoryStatusDto Parse(string json)

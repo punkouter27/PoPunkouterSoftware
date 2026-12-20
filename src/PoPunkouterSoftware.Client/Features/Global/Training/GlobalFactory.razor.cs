@@ -760,6 +760,37 @@ public partial class GlobalFactory
         }
     }
 
+    private async Task RetryAsync(FactoryQueueDto row)
+    {
+        if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
+            return;
+
+        _acting = true;
+        try
+        {
+            var (status, problem) = await Api.RestartFactoryBehaviourAsync(row.Behaviour, _cts?.Token ?? default);
+            if (status is null)
+            {
+                Notifications.Notify(NotificationSeverity.Error, "Could not retry behavior", problem ?? "Try again.", 8000);
+                return;
+            }
+
+            _data = status;
+            if (!_dirty)
+                _order = [.. status.Queue];
+            Notifications.Notify(NotificationSeverity.Success, "Behavior queued to retry",
+                $"{TrainingQueueText.Name(row)} is back at the top of the priority queue.", 6000);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "Could not retry behavior", ex.Message, 8000);
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
+
     public void Dispose()
     {
         _cts?.Cancel();

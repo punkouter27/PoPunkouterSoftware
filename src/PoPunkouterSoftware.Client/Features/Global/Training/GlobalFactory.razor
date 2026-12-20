@@ -44,13 +44,17 @@
         }
         else
         {
-            @if (_data is { HasRun: true } status)
+            @if (_data is { } status)
             {
                 var f = status.Factory;
                 var b = status.Budget;
                 <section class="factory-head" aria-label="Factory state">
-                    <SeverityBadge Tone="@ModeTone(f.Mode)" Text="@ModeLabel(f.Mode)" />
-                    @if (!f.Paused && InProgressRows.Count == 0 && f.Note is { Length: > 0 } note)
+                    <SeverityBadge Tone="@ModeTone(f.Mode)" Text="@(status.HasRun ? ModeLabel(f.Mode) : "Not run yet")" />
+                    @if (!status.HasRun && status.Message is { Length: > 0 } message)
+                    {
+                        <span class="factory-note">@message</span>
+                    }
+                    else if (!f.Paused && InProgressRows.Count == 0 && f.Note is { Length: > 0 } note)
                     {
                         <span class="factory-note">@note</span>
                     }
@@ -146,7 +150,8 @@
                                        CompletionById="@completionById" BestScoreById="@bestScoreById"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
-                                       OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync" OnStop="StopRunAsync" />
+                                       OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync"
+                                       OnRetry="RetryAsync" OnStop="StopRunAsync" />
                 }
             </section>
 
