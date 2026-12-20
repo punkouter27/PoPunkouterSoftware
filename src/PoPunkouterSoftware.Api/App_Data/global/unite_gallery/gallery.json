@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-19T07:01:27-05:00",
+ "generated": "2026-12-20T07:06:09-05:00",
  "creatures": [
   {
    "id": "audience_spider8",
@@ -45,6 +45,103 @@
     "contract.json"
    ],
    "skin": null,
+   "brains": [
+    {
+     "name": "audience_worm3_crawl_patrol_v1",
+     "app": "UNITE",
+     "skill": "crawl_patrol",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-18",
+     "policySha256": "da35cde50b9acedd614148c97d04e60e530cd8f361f064f4b8e15563101600ce",
+     "gif": "audience_worm3/da35cde50b9acedd.webp",
+     "ref": "audience_worm3/da35cde50b9acedd.ref.json",
+     "fellAtSeconds": 0.42,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0829,
+       "peakTorqueFrac": 0.8217,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0719,
+       "peakTorqueFrac": 0.7564,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0837,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.084,
+       "peakTorqueFrac": 0.7869,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0863,
+       "peakTorqueFrac": 0.8652,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/audience_worm3/da35cde50b9acedd614148c97d04e60e530cd8f361f064f4b8e15563101600ce/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    }
+   ],
+   "contractMajor": 4
+  },
+  {
+   "id": "go2",
+   "kind": "quadruped",
+   "morphology16": "a3267a9eef01f86f",
+   "interface16": "e00de34a5b74db26",
+   "mujocoVersion": "4.1.0",
+   "gif": "go2.webp",
+   "meshGif": null,
+   "runtime": "runtime/go2.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json",
+    "meshes/base_0.obj",
+    "meshes/base_1.obj",
+    "meshes/base_2.obj",
+    "meshes/base_3.obj",
+    "meshes/base_4.obj",
+    "meshes/calf_0.obj",
+    "meshes/calf_1.obj",
+    "meshes/calf_mirror_0.obj",
+    "meshes/calf_mirror_1.obj",
+    "meshes/foot.obj",
+    "meshes/hip_0.obj",
+    "meshes/hip_1.obj",
+    "meshes/thigh_0.obj",
+    "meshes/thigh_1.obj",
+    "meshes/thigh_mirror_0.obj",
+    "meshes/thigh_mirror_1.obj"
+   ],
+   "skin": null,
    "brains": [],
    "contractMajor": 4
   },
@@ -68,6 +165,110 @@
     "contract.json"
    ],
    "skin": "skin.glb",
+   "brains": [
+    {
+     "name": "grandma_stand_v1",
+     "app": "UNITE",
+     "skill": "stand",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-18",
+     "policySha256": "4417d3a69b23d8ee8b42d7fa48122a1b55b09fe1748c891369eadc2b72abd812",
+     "gif": "grandma/4417d3a69b23d8ee.webp",
+     "ref": "grandma/4417d3a69b23d8ee.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0032,
+       "peakTorqueFrac": 0.4874,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0032,
+       "peakTorqueFrac": 0.5467,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 1.8,
+       "linVelErr": 0.0729,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0081,
+       "peakTorqueFrac": 0.7226,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0027,
+       "peakTorqueFrac": 0.5773,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/grandma/4417d3a69b23d8ee8b42d7fa48122a1b55b09fe1748c891369eadc2b72abd812/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    }
+   ],
+   "contractMajor": 4
+  },
+  {
+   "id": "matt",
+   "kind": "humanoid",
+   "morphology16": "84a4e4807d4f64fa",
+   "interface16": "c1ed6c777dd6be72",
+   "mujocoVersion": "4.1.0",
+   "gif": "matt.webp",
+   "meshGif": "matt.mesh.webp",
+   "runtime": "runtime/matt.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "stroller",
+   "kind": "free",
+   "morphology16": "abfd502eb6db3d9d",
+   "interface16": "5e9a3d41b88438c5",
+   "mujocoVersion": "4.1.0",
+   "gif": "stroller.webp",
+   "meshGif": null,
+   "runtime": "runtime/stroller.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
    "brains": [],
    "contractMajor": 4
   },
@@ -1073,12 +1274,83 @@
      "ready": true,
      "published": "2026-12-18",
      "policySha256": "d15381f6a231163e18edd7747a329b7b69d0c47b5e43b097fa8b02018cdd1200",
-     "gif": null,
-     "ref": null,
+     "gif": "unitree_r1_a5/d15381f6a231163e.webp",
+     "ref": "unitree_r1_a5/d15381f6a231163e.ref.json",
      "fellAtSeconds": null,
-     "problem": "could not fetch from the brain store (az login?)",
-     "corners": null,
-     "cornersSource": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1523,
+       "peakTorqueFrac": 0.8084,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1558,
+       "peakTorqueFrac": 0.8288,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1126,
+       "peakTorqueFrac": 0.7552,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1559,
+       "peakTorqueFrac": 0.8235,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1191,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1421,
+       "peakTorqueFrac": 0.7538,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 2.4,
+       "linVelErr": 0.2056,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.9
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1393,
+       "peakTorqueFrac": 0.8354,
+       "limitHitsPerMin": 0.3
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1364,
+       "peakTorqueFrac": 0.8461,
+       "limitHitsPerMin": 0.3
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1582,
+       "peakTorqueFrac": 0.8161,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/d15381f6a231163e18edd7747a329b7b69d0c47b5e43b097fa8b02018cdd1200/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
@@ -1094,12 +1366,83 @@
      "ready": true,
      "published": "2026-12-18",
      "policySha256": "24b6d7acc3fa77a1a0684c220fb3b6311b101ee7dce4136ccf500b8380e30975",
-     "gif": null,
-     "ref": null,
+     "gif": "unitree_r1_a5/24b6d7acc3fa77a1.webp",
+     "ref": "unitree_r1_a5/24b6d7acc3fa77a1.ref.json",
      "fellAtSeconds": null,
-     "problem": "could not fetch from the brain store (az login?)",
-     "corners": null,
-     "cornersSource": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0013,
+       "peakTorqueFrac": 0.4924,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0012,
+       "peakTorqueFrac": 0.6601,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0015,
+       "peakTorqueFrac": 0.6159,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0012,
+       "peakTorqueFrac": 0.581,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0012,
+       "peakTorqueFrac": 0.8099,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0015,
+       "peakTorqueFrac": 0.5499,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 2.4,
+       "linVelErr": 0.0986,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 1.2
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.017,
+       "peakTorqueFrac": 0.7522,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0017,
+       "peakTorqueFrac": 0.6799,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0572,
+       "peakTorqueFrac": 0.8023,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/24b6d7acc3fa77a1a0684c220fb3b6311b101ee7dce4136ccf500b8380e30975/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
@@ -1115,12 +1458,83 @@
      "ready": true,
      "published": "2026-12-18",
      "policySha256": "8faa7b73e7b10d404a69fa38aed3861e2891e435b7c8e74ea4d869145eb46a46",
-     "gif": null,
-     "ref": null,
+     "gif": "unitree_r1_a5/8faa7b73e7b10d40.webp",
+     "ref": "unitree_r1_a5/8faa7b73e7b10d40.ref.json",
      "fellAtSeconds": null,
-     "problem": "could not fetch from the brain store (az login?)",
-     "corners": null,
-     "cornersSource": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1209,
+       "peakTorqueFrac": 0.5989,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.073,
+       "peakTorqueFrac": 0.574,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0641,
+       "peakTorqueFrac": 0.5774,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0707,
+       "peakTorqueFrac": 0.5999,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0889,
+       "peakTorqueFrac": 0.6277,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0803,
+       "peakTorqueFrac": 0.5715,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 2.4,
+       "linVelErr": 0.1512,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 1.2
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.079,
+       "peakTorqueFrac": 0.7843,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0902,
+       "peakTorqueFrac": 0.5891,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0899,
+       "peakTorqueFrac": 0.6423,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/8faa7b73e7b10d404a69fa38aed3861e2891e435b7c8e74ea4d869145eb46a46/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
