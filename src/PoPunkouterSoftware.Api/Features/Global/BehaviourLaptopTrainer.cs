@@ -77,6 +77,24 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     /// <summary>The folder holding every laptop run (<c>unite/behaviour_runs</c>).</summary>
     public string RunsRoot => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunsDir);
 
+    /// <summary>The run id of a currently live laptop training process, or null when idle.</summary>
+    public string? ActiveRunId()
+    {
+        foreach (var (id, proc) in _activeProcesses)
+        {
+            try
+            {
+                if (!proc.HasExited)
+                    return id;
+            }
+            catch (InvalidOperationException)
+            {
+                // Process already disposed.
+            }
+        }
+        return null;
+    }
+
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
     public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
         string? improveFrom = null, bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null,
@@ -84,6 +102,16 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     {
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
+
+        if (!dry && ActiveRunId() is { } busyRun)
+        {
+            return new TrainActionResponse
+            {
+                Ok = false,
+                Mode = "laptop-busy",
+                Output = $"Another laptop training run is already active ({busyRun}). Stop it or wait for it to finish before starting another run on this GPU.",
+            };
+        }
 
         UniteSandbox.ThrowIfProduction(env.IsProduction());
         var sandbox = UniteSandbox.IsEnabled;

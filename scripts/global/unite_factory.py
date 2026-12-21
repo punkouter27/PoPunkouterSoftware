@@ -1641,8 +1641,13 @@ def maybe_launch(
     if device in ("laptop_gpu", "laptop_cpu"):
         beh_id = item.get("behaviour")
         ans = site_runs.post(f"/api/global/behaviours/{beh_id}/train", {"target": "laptop"}, timeout=30.0)
-        if not ans:
-            return f"could not start local training on {why} (site unavailable or laptop busy)"
+        if not ans or ans.get("ok") is False:
+            detail = (
+                ans.get("output", "").splitlines()[0].strip()
+                if isinstance(ans, dict) and ans.get("output")
+                else "site unavailable or laptop busy"
+            )
+            return f"could not start local training on {why} ({detail})"
         run_id = ans.get("runId") or f"factory_local_{beh_id}_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}"
         state.data["launched"].append(run_id)
         rec = state.data["runs"].setdefault(run_id, {})
