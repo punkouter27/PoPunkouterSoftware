@@ -483,24 +483,33 @@ def build_contract(
         if act:
             kd = float(-act["biasprm"][2]) if abs(act["biasprm"][2]) > 0 else None
         gear = float(act["gear"][0]) if act else None
-        joints.append(
-            {
-                "name": jname,
-                "role": role,
-                "parent": jd["parent"],
-                "axis": jd["axis"],
-                "range": jd["range"],
-                "default": float(home[jd["qposadr"]]),
-                "kp": kp,
-                "kd": kd,
-                "effort": float(act["forcerange"][1]) if act and act.get("forcerange") else None,
-                "action_scale": (
-                    (0.25 * float(act["forcerange"][1]) / kp) if (act and kp and act.get("forcerange")) else None
-                ),
-                "actuator": act_name,
-                "gear": gear,
-            }
-        )
+        action_mode = "passive" if not act else ("position" if kp is not None else "direct")
+        control_limits = list(act["ctrlrange"]) if act else None
+        clip_span = 10.0
+        if action_mode == "position" and act and act.get("forcerange") and float(act["forcerange"][1]) > 0.0:
+            action_scale = 0.25 * float(act["forcerange"][1]) / kp
+        elif control_limits and control_limits[1] > control_limits[0]:
+            action_scale = (control_limits[1] - control_limits[0]) / clip_span
+        else:
+            action_scale = 0.0
+        joint = {
+            "name": jname,
+            "role": role,
+            "parent": jd["parent"],
+            "axis": jd["axis"],
+            "range": jd["range"],
+            "default": float(home[jd["qposadr"]]),
+            "kp": kp,
+            "kd": kd,
+            "effort": float(act["forcerange"][1]) if act and act.get("forcerange") else None,
+            "action_scale": action_scale,
+            "actuator": act_name,
+            "gear": gear,
+        }
+        if action_mode != "position":
+            joint["action_mode"] = action_mode
+            joint["control_limits"] = control_limits
+        joints.append(joint)
 
     present = {j["role"] for j in joints if j["role"]}
     unknown = present - set(canonical_order)
@@ -562,11 +571,20 @@ def build_contract(
         "held_outside_brain": sorted({j["name"] for j in joints if not j["role"]}),
     }
     observation = {"n_obs": n_obs, "order": "roles", "slots": slots, "normalizer": {"kind": "none", "path": None}}
+    has_direct = any(j.get("action_mode") == "direct" for j in joints)
+    default_rule = (
+        "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default"
+    )
+    action_rule = (
+        "Position roles use joint-position ctrl; direct roles use actuator ctrl. "
+        "Both are ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); "
+        "masked/passive roles are held at default or left unactuated."
+        if has_direct
+        else default_rule
+    )
     action = {
         "n_action": n_roles,
-        "rule": (
-            "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default"
-        ),
+        "rule": action_rule,
         "clip": [-5.0, 5.0],
         "soft_limit_factor": 0.9,
     }

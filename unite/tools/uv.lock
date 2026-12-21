@@ -610,9 +610,9 @@ requires-dist = [
     { name = "numpy", specifier = "==2.5.5" },
     { name = "onnx", specifier = "==1.23.2" },
     { name = "onnxruntime", specifier = "==1.32.0" },
-    { name = "pillow", specifier = ">=10.0.0" },
+    { name = "pillow", specifier = "==13.0.0" },
     { name = "pyyaml", specifier = "==6.0.4" },
-    { name = "torch", specifier = ">=2.5.0" },
+    { name = "torch", specifier = ">=2.14.1" },
 ]
 
 [[package]]

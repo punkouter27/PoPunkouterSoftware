@@ -22,8 +22,8 @@ public static partial class FactoryCharter
     public static string PathIn(string repoRoot) =>
         Path.Combine(repoRoot, RelativePath.Replace('/', Path.DirectorySeparatorChar));
 
-    public static (string? Id, Dictionary<string, string[]> Errors) AddRequest(
-        string repoRoot, FactoryAddRequestDto? input, DateTimeOffset now)
+    public static (JsonObject? Entry, string? Id, Dictionary<string, string[]> Errors) BuildRequestEntry(
+        FactoryAddRequestDto? input, IReadOnlyCollection<string> existingIds, DateTimeOffset now)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         var kind = (input?.Kind ?? "asset").Trim().ToLowerInvariant();
@@ -40,18 +40,9 @@ public static partial class FactoryCharter
             errors["app"] = ["App must be at most 80 characters."];
         var character = Slugify(input?.Character, '_');
         if (errors.Count > 0)
-            return (null, errors);
+            return (null, null, errors);
 
-        var root = Load(repoRoot);
-        if (root is null)
-            return (null, new() { ["charter"] = ["The factory charter (scripts/global/unite_factory.json) could not be read."] });
-
-        var list = root["requests"] as JsonArray ?? [];
-        var existing = list.OfType<JsonObject>()
-            .Select(o => o["id"]?.GetValue<string>())
-            .OfType<string>()
-            .ToHashSet(StringComparer.Ordinal);
-
+        var existing = new HashSet<string>(existingIds, StringComparer.Ordinal);
         var prefix = kind == "asset" ? "mesh" : "decision";
         var baseSlug = Slugify(character.Length > 0 ? character : title, '-');
         if (baseSlug.Length == 0)
@@ -74,10 +65,78 @@ public static partial class FactoryCharter
         if (kind == "asset" && character.Length > 0)
             entry["character"] = character;
 
+        return (entry, id, errors);
+    }
+
+    public static (string? Id, Dictionary<string, string[]> Errors) AddRequest(
+        string repoRoot, FactoryAddRequestDto? input, DateTimeOffset now)
+    {
+        var root = Load(repoRoot);
+        if (root is null)
+            return (null, new() { ["charter"] = ["The factory charter (scripts/global/unite_factory.json) could not be read."] });
+
+        var list = root["requests"] as JsonArray ?? [];
+        var existing = list.OfType<JsonObject>()
+            .Select(o => o["id"]?.GetValue<string>())
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+
+        var (entry, id, errors) = BuildRequestEntry(input, existing, now);
+        if (errors.Count > 0 || entry is null)
+            return (null, errors);
+
         list.Add(entry);
         root["requests"] = list;
         Save(repoRoot, root);
         return (id, errors);
+    }
+
+    /// <summary>Merges requests submitted on the Azure site into <paramref name="status"/> without duplicates.</summary>
+    public static void OverlayCloudRequests(FactoryStatusDto status, JsonArray? cloudRequests)
+    {
+        if (cloudRequests is null || cloudRequests.Count == 0)
+            return;
+        var seen = status.Requests.Select(r => r.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        foreach (var o in cloudRequests.OfType<JsonObject>())
+        {
+            var id = o["id"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(id) || !seen.Add(id))
+                continue;
+            status.Requests.Add(ToRequestDto(o, id, defaultSpec: null));
+        }
+    }
+
+    /// <summary>Imports any new cloud-submitted requests into <c>scripts/global/unite_factory.json</c>. Returns count added.</summary>
+    public static int ImportRequests(string repoRoot, JsonArray? cloudRequests)
+    {
+        if (cloudRequests is null || cloudRequests.Count == 0)
+            return 0;
+        var root = Load(repoRoot);
+        if (root is null)
+            return 0;
+
+        var list = root["requests"] as JsonArray ?? [];
+        var existing = list.OfType<JsonObject>()
+            .Select(o => o["id"]?.GetValue<string>())
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+
+        var added = 0;
+        foreach (var o in cloudRequests.OfType<JsonObject>())
+        {
+            var id = o["id"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(id) || !existing.Add(id))
+                continue;
+            list.Add(o.DeepClone());
+            added++;
+        }
+
+        if (added > 0)
+        {
+            root["requests"] = list;
+            Save(repoRoot, root);
+        }
+        return added;
     }
 
     /// <summary>Merges newly added charter requests into <paramref name="status"/> so they show immediately before the next Python cycle.</summary>
@@ -96,22 +155,23 @@ public static partial class FactoryCharter
                 var id = o["id"]?.GetValue<string>();
                 if (string.IsNullOrEmpty(id) || !seen.Add(id))
                     continue;
-                var kind = o["kind"]?.GetValue<string>() ?? "asset";
-                status.Requests.Add(new FactoryRequestDto
-                {
-                    Id = id,
-                    Kind = kind,
-                    Title = o["title"]?.GetValue<string>(),
-                    Detail = o["detail"]?.GetValue<string>(),
-                    App = o["app"]?.GetValue<string>(),
-                    Status = o["status"]?.GetValue<string>() ?? "open",
-                    Spec = o["spec"]?.GetValue<string>() ?? defaultSpec,
-                    Character = o["character"]?.GetValue<string>(),
-                    KeepOpen = o["keep_open"] is JsonValue k && k.TryGetValue<bool>(out var keep) && keep,
-                });
+                status.Requests.Add(ToRequestDto(o, id, defaultSpec));
             }
         }
     }
+
+    private static FactoryRequestDto ToRequestDto(JsonObject o, string id, string? defaultSpec) => new()
+    {
+        Id = id,
+        Kind = o["kind"]?.GetValue<string>() ?? "asset",
+        Title = o["title"]?.GetValue<string>(),
+        Detail = o["detail"]?.GetValue<string>(),
+        App = o["app"]?.GetValue<string>(),
+        Status = o["status"]?.GetValue<string>() ?? "open",
+        Spec = o["spec"]?.GetValue<string>() ?? defaultSpec,
+        Character = o["character"]?.GetValue<string>(),
+        KeepOpen = o["keep_open"] is JsonValue k && k.TryGetValue<bool>(out var keep) && keep,
+    };
 
     /// <summary>Removes requests and <c>characters.per_character</c> entries referencing <paramref name="modelId"/>.</summary>
     public static bool RemoveModelReferences(string repoRoot, string modelId)

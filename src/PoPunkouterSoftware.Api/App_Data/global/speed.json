@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-19T07:04:16-05:00",
+ "generated": "2026-12-20T07:08:40-05:00",
  "ledger": "unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -54,13 +54,13 @@
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
    "runs": 19,
-   "envSteps": 282163200,
-   "hours": 21.08,
+   "envSteps": 286259200,
+   "hours": 21.39,
    "medianStepsPerS": 3588.8,
    "bestStepsPerS": 6505.0,
    "hoursPer10M": 0.77,
    "usdPer10M": 0.062,
-   "lastUsed": "2026-12-19T05:15:13+00:00",
+   "lastUsed": "2026-12-19T18:18:34+00:00",
    "derivedRuns": 0
   },
   {
@@ -73,15 +73,15 @@
    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
    "cloudMachineType": null,
    "zone": null,
-   "runs": 11,
-   "envSteps": 179119104,
-   "hours": 16.95,
-   "medianStepsPerS": 3261.5,
+   "runs": 12,
+   "envSteps": 207135744,
+   "hours": 17.23,
+   "medianStepsPerS": 3321.4,
    "bestStepsPerS": 58272.3,
-   "hoursPer10M": 0.85,
+   "hoursPer10M": 0.84,
    "usdPer10M": 0.0,
-   "lastUsed": "2026-12-09T22:28:22+00:00",
-   "derivedRuns": 6
+   "lastUsed": "2026-12-19T18:51:57+00:00",
+   "derivedRuns": 7
   },
   {
    "name": "Google Cloud 8-vCPU Spot VM",
@@ -832,6 +832,20 @@
    "source": "docs/unite/behaviour_runs/r1_arm_wave_v3/train_log.csv"
   },
   {
+   "runId": "audience_spider8_stand_20261219_184710",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "cpu",
+   "creature": null,
+   "skill": "stand",
+   "numEnvs": null,
+   "envSteps": 28016640,
+   "wallS": 1010.1,
+   "stepsPerS": 28202.6,
+   "started": "2026-12-19T18:51:57+00:00",
+   "derived": true,
+   "source": "unite/behaviour_runs/audience_spider8_stand_20261219_184710/train_log.csv"
+  },
+  {
    "runId": "r1_walk_v1",
    "place": "legion",
    "backend": "warp",
@@ -1140,20 +1154,6 @@
    "source": "docs/unite/behaviour_runs/r1_stand_20261201_020509/train_log.csv"
   },
   {
-   "runId": "grandma_hold_centre",
-   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
-   "backend": "cpu",
-   "creature": "grandma",
-   "skill": "hold_centre",
-   "numEnvs": 128,
-   "envSteps": 20480000,
-   "wallS": 4783.6,
-   "stepsPerS": 4281.3,
-   "started": "2026-12-19T03:55:29+00:00",
-   "derived": false,
-   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_hold_centre_20261218_225431/unite/cloud_runs/factory_grandma_hold_centre_20261218_225431/grandma_hold_centre/speed.json"
-  },
-  {
    "runId": "pbu-261128-191436",
    "place": "Google Cloud 8-vCPU Spot VM",
    "backend": "cpu",
@@ -1180,6 +1180,20 @@
    "started": "2026-12-18T22:40:34+00:00",
    "derived": false,
    "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_stand_20261218_173859/unite/cloud_runs/factory_grandma_stand_20261218_173859/grandma_stand/speed.json"
+  },
+  {
+   "runId": "grandma_hold_centre",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "grandma",
+   "skill": "hold_centre",
+   "numEnvs": 128,
+   "envSteps": 24576000,
+   "wallS": 5890.7,
+   "stepsPerS": 4172.0,
+   "started": "2026-12-19T16:40:23+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/factory_grandma_hold_centre_20261219_113853/unite/cloud_runs/factory_grandma_hold_centre_20261219_113853/grandma_hold_centre/speed.json"
   },
   {
    "runId": "pbu-261128-185251",

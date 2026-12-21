@@ -12,8 +12,9 @@ For authoritative requirements, see [RULES.md](../RULES.md); for the full overvi
 [UNITE README](../README.md). Repos without RL or UNITE integration need not add either merely because this
 guidance exists.
 
-- A **model** is the shared creature body and contract in `creatures/<id>/` (since v3.4 the only one is the
-  Unitree R1, `unitree_r1_a5`); a **brain** is an ONNX policy with its sidecar and training evidence. When a model and its brain are Complete and deployed, the app gets a
+- A **model** is the shared creature body and contract in `creatures/<id>/`. `unitree_r1_a5` is the only physical
+  robot model; approved virtual models can also be registered. A **brain** is an ONNX policy with its sidecar and
+  training evidence. When a model and its brain are Complete and deployed, the app gets a
   committed copy of the model in `unite/models/<id>/` and pins it in the app's lock; it never reads
   PoPunkouterSoftware at run time (R26, owner 2026-12-08). If the required creature has no UNITE contract, stop and report it rather than inventing a local one.
 - **Every consumer repo keeps its UNITE brains in one folder: `unite/brains/<brain>/`** (owner, 2026-12-06), committed.
@@ -22,8 +23,9 @@ guidance exists.
   the site's Step 6 "Export to repo" (pick the repo in its dropdown) or `tools/brains.py fetch <name> --out unite/brains`;
   the repo's `unite.app.json` says `"brains_dir": "unite/brains"`. Generated C++ runtime headers stay under `Source/`
   (Unreal's build only compiles there); legacy brains stay where they are.
-- The v4 interface is role-ordered: 131 observations and 28 actions. Get ordering, scales, timing,
-  mappings and physics from the contract and the app's contract loader, not hand-written constants.
+- The v4 interface is role-ordered and archetype-specific (`4 × n_roles + 19` observations; one action per role).
+  Get ordering, dimensions, scales, actuator modes, timing, mappings and physics from the contract and the app's
+  contract loader, not hand-written constants.
   Export a plain MLP without in-graph normalisation and verify the policy and sidecar.
 - A common interface alone does not prove a behavior works across bodies or apps. Sidecar and lock hashes
   must match the intended creature, interface and physics; the receiving runtime must reject mismatches.
@@ -87,7 +89,7 @@ whether a brain can be used anywhere else, and all four are enforced, not docume
   Chaos on the creature, the Physics Asset is query-only, and foot IK is cosmetic and capped at 2 cm.
   Omit this bullet in non-Unreal repos.
 - **Legacy is fenced, not migrated.** Existing interfaces stay runnable and are listed as `legacy` in the
-  repo's registry; they are never promoted. New work targets 131/28 only.
+  repo's registry; they are never promoted. New work uses each adopted creature's generated v4 contract.
 
 | Thing | Path |
 |---|---|
@@ -95,8 +97,8 @@ whether a brain can be used anywhere else, and all four are enforced, not docume
 | the one source of interface numbers | the repo's generated contract loader (`emit_contract.py --emit-py / --emit-cpp / --emit-js`) |
 | the export gate | the repo's policy guard (`verify_policy.py --check --write --require-card`) |
 | the policy inventory | `agents/registry.json` |
-| the reference builder + golden | `PoPunkouterSoftware/unite/tools/role_obs.py`, `PoPunkouterSoftware/unite/creatures/unitree_r1_a5/golden_role_obs.npz` |
-| the reference R35–R42 trainer + 10-corner eval | `PoPunkouterSoftware/unite/tools/unite_train.py`, `PoPunkouterSoftware/unite/tools/unite_eval.py` |
+| the reference builder + goldens | `PoPunkouterSoftware/unite/tools/role_obs.py`, `PoPunkouterSoftware/unite/creatures/<id>/golden_role_obs.npz` |
+| the reference R35–R42 trainer + envelope eval | `PoPunkouterSoftware/unite/tools/unite_train.py`, `PoPunkouterSoftware/unite/tools/unite_eval.py` |
 | the shared brain store (with checkpoints & lineage) | `PoPunkouterSoftware/unite/tools/brains.py` (`publish --checkpoint --parent`, `fetch --with-checkpoint`, `lineage`) |
 
 A new brain is trained in PoPunkouterSoftware, from its site, and arrives here through Step 6: this repo only
@@ -115,8 +117,8 @@ Read AGENTS.md.
 
 Two things in it are easy to miss and expensive to get wrong:
 
-- **Section "Cross-app agent format".** Every new policy uses the 131-observation / 28-action role-ordered
-  interface, takes its numbers from the repo's contract loader, exports a plain MLP with no normalisation
+- **Section "Cross-app agent format".** Every new policy uses its adopted creature's generated role interface,
+  takes its numbers from the repo's contract loader, exports a plain MLP with no normalisation
   in the graph, and passes the policy guard at the end of export. Authoritative rules:
   `PoPunkouterSoftware/unite/RULES.md`.
 - **Legacy policies are grandfathered.** Policies listed as `legacy` in `agents/registry.json` stay runnable

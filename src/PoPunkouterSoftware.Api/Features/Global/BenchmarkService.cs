@@ -47,7 +47,7 @@ public sealed class BenchmarkService(
     }
 
     /// <summary>Live compute backends ordered fastest-first, overlaid with the owner's Dark Software Factory switches.</summary>
-    public List<ComputeBackendStatusDto> GetComputeBackends(bool forceRefresh = false)
+    public List<ComputeBackendStatusDto> GetComputeBackends(bool forceRefresh = false, IReadOnlyList<string>? enabledDevicesOverride = null)
     {
         List<ComputeBackendStatusDto> raw;
         lock (_gate)
@@ -64,9 +64,13 @@ public sealed class BenchmarkService(
             }
         }
 
-        // Overlay owner's enabled devices from controls.json (default: all 5 enabled) and mark the fastest available.
+        // Overlay owner's enabled devices from cloud override or local controls.json (default: all 5 enabled) and mark the fastest available.
         HashSet<string>? enabledSet = null;
-        if (local.RepoRoot is { } root)
+        if (enabledDevicesOverride is not null)
+        {
+            enabledSet = new HashSet<string>(enabledDevicesOverride, StringComparer.OrdinalIgnoreCase);
+        }
+        else if (local.RepoRoot is { } root)
         {
             var saved = FactoryControls.Read(root).Devices;
             if (saved is not null)

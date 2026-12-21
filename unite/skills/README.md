@@ -12,7 +12,7 @@ skill** button or coded by hand in `unite/skills/` following the manual guide be
 
 ## The owner's flow, end to end
 
-1. **Model.** The Unitree R1 (`creatures/unitree_r1_a5/`), UNITE's one creature since v3.4.
+1. **Model.** The approved creature contract under `creatures/<id>/`; `unitree_r1_a5` is the only hardware-backed one.
 2. **Behaviour.** Choose **Add behavior** on the model's row on UNITE Home, then name and describe it.
    The site generates, safety-checks, and (on PC) MuJoCo smoke-tests the reward plug-in automatically, storing it in `UniteBehaviours` so it is immediately pickable.
 3. **Train & tune** on Steps 3–4 (Step 3 also lets you inspect and iteratively tune an AI-generated reward with
@@ -32,7 +32,7 @@ resource), so a skill is offered on Step 2 exactly when the trainer can run it.
 |---|---|
 | `id` | the trainer's `--skill`; for a request it is the behaviour's Skill (shown on Step 2), unchanged |
 | `label` | short phrase the site shows ("raise one arm on the stand and wave") |
-| `body_types` | contract.json `kind` values it fits: `humanoid` (the only kind since v3.4) |
+| `body_types` | Contract `kind` values the skill supports, including approved humanoid, quadruped, and free creatures. |
 | `words` | pre-select this skill when the owner's description contains one |
 | `base` | plug-ins only: the built-in standing skill whose task it extends (`stand`, `walk`, `footwork`, `hold_centre`); default `stand` |
 | `command` | plug-ins only, optional: overrides of the base's `vx` / `vy` / `wz` ranges and `still_prob` |

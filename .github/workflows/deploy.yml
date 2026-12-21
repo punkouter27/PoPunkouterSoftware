@@ -66,7 +66,7 @@ jobs:
           fi
           files=$(git diff --name-only "$base" HEAD)
           has() { echo "$files" | grep -Eq "$1" && echo true || echo false; }
-          tools_files=$(echo "$files" | grep -Ev '(\.md$|\.ps1$|(^|/)test_[^/]+\.py$|^unite/(docs|prompts|speed|benchmarks|behaviour_runs|accept_runs|reports|cloud_runs|factory_seeds|guard_seeds|intake|runs)/|^unite/brains\.json$|^unite/tools/_smoke/|^unite/tools/(accept_app|adopt_creature|emit_contract|recheck_brains|render_brain|speed_ledger|ue_import_skin|unite_cloud_table|unite_pcg|unite_ue_export|verify_policy)\.py$)' || true)
+          tools_files=$(echo "$files" | grep -Ev '(\.md$|\.ps1$|(^|/)test_[^/]+\.py$|^unite/(docs|prompts|speed|benchmarks|behaviour_runs|accept_runs|reports|cloud_runs|factory_seeds|guard_seeds|intake|runs)/|^unite/brains\.json$|^unite/tools/_smoke/|^unite/tools/(accept_app|adopt_creature|recheck_brains|speed_ledger|ue_import_skin|unite_cloud_table|unite_pcg|unite_ue_export)\.py$)' || true)
           tools_hit=$(echo "$tools_files" | grep -Eq '^(scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/|scripts/global/(build_global_data|build_brains|station_common|unite_gallery)\.py$|unite/)' && echo true || echo false)
           printf 'unite=%s\n' "$(has '^(unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)')" >> "$GITHUB_OUTPUT"
           printf 'tools=%s\n' "$tools_hit" >> "$GITHUB_OUTPUT"

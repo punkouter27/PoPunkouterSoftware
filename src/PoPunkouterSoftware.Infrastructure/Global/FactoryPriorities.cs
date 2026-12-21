@@ -51,15 +51,14 @@ public static partial class FactoryPriorities
         return dto;
     }
 
-    public static (FactoryPrioritiesDto? Priorities, Dictionary<string, string> Labels) ReadWithLabels(string repoRoot)
+    public static (FactoryPrioritiesDto? Priorities, Dictionary<string, string> Labels) ParseWithLabels(string? json)
     {
         var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(json))
+            return (null, labels);
         try
         {
-            var path = PathIn(repoRoot);
-            if (!File.Exists(path))
-                return (null, labels);
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("order", out var order) || order.ValueKind != JsonValueKind.Array)
                 return (null, labels);
             if (doc.RootElement.TryGetProperty("labels", out var lbl) && lbl.ValueKind == JsonValueKind.Object)
@@ -70,17 +69,64 @@ public static partial class FactoryPriorities
                         labels[p.Name] = text;
                 }
             }
+            var items = order.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!).ToList();
+            if (items.Count == 0)
+                return (null, labels);
             DateTimeOffset? at = doc.RootElement.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String
-                && DateTimeOffset.TryParse(u.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
+                && DateTimeOffset.TryParse(u.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed) ? parsed : null;
             return (new FactoryPrioritiesDto
             {
-                Order = [.. order.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!)],
+                Order = items,
                 UpdatedAt = at,
             }, labels);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
         {
             return (null, labels);
+        }
+    }
+
+    public static DateTimeOffset? ReadUpdatedAt(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("updated_at", out var u)
+                && u.ValueKind == JsonValueKind.String
+                && DateTimeOffset.TryParse(u.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+                ? parsed
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public static string Serialize(IReadOnlyList<string> order, DateTimeOffset now, IReadOnlyDictionary<string, string>? labels = null)
+    {
+        var keptLabels = labels is { Count: > 0 }
+            ? order.Where(labels.ContainsKey).Distinct(StringComparer.Ordinal).ToDictionary(k => k, k => labels[k], StringComparer.Ordinal)
+            : null;
+        var updatedAt = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        return keptLabels is { Count: > 0 }
+            ? JsonSerializer.Serialize(new { order, labels = keptLabels, updated_at = updatedAt, by = "owner" }, Indented)
+            : JsonSerializer.Serialize(new { order, updated_at = updatedAt, by = "owner" }, Indented);
+    }
+
+    public static (FactoryPrioritiesDto? Priorities, Dictionary<string, string> Labels) ReadWithLabels(string repoRoot)
+    {
+        try
+        {
+            var path = PathIn(repoRoot);
+            return File.Exists(path) ? ParseWithLabels(File.ReadAllText(path)) : (null, new Dictionary<string, string>(StringComparer.Ordinal));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, new Dictionary<string, string>(StringComparer.Ordinal));
         }
     }
 
@@ -95,12 +141,7 @@ public static partial class FactoryPriorities
             return null;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var keptLabels = labels is { Count: > 0 }
-            ? order.Where(labels.ContainsKey).Distinct(StringComparer.Ordinal).ToDictionary(k => k, k => labels[k], StringComparer.Ordinal)
-            : null;
-        var json = keptLabels is { Count: > 0 }
-            ? JsonSerializer.Serialize(new { order, labels = keptLabels, updated_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), by = "owner" }, Indented)
-            : JsonSerializer.Serialize(new { order, updated_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), by = "owner" }, Indented);
+        var json = Serialize(order, now, labels);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllText(temp, json);
         File.Move(temp, path, overwrite: true);

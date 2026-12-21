@@ -108,14 +108,17 @@ def scan(roots=ROOTS) -> list[dict]:
     for root in roots:
         if not root.is_dir():
             continue
-        for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+        run_folders = {p for p in root.iterdir() if p.is_dir()}
+        brain_folders = {p.parent for p in root.rglob("policy.training.json")}
+        for folder in sorted(run_folders | brain_folders):
             card = _read(folder / "policy.training.json")
             if not card or not (folder / "policy.onnx").is_file():
                 continue
             creature = str(card.get("creature") or "")
             skill = str((card.get("skill") or {}).get("name") or "")
+            run = folder.name if folder.parent == root else folder.parent.name
             row = {
-                "run": folder.name,
+                "run": run,
                 "folder": str(folder),
                 "creature": creature,
                 "skill": skill,

@@ -384,6 +384,7 @@ def _joint_maps(m, c):
     role_soft_hi = np.full(len(roles), 3.14, dtype=np.float64)
     role_hard_lo = np.full(len(roles), -3.14, dtype=np.float64)
     role_hard_hi = np.full(len(roles), 3.14, dtype=np.float64)
+    role_action_mode = ["passive"] * len(roles)
     soft_f = float(c["action"].get("soft_limit_factor", 0.9))
 
     act_by_jnt = {}
@@ -405,13 +406,17 @@ def _joint_maps(m, c):
         role_to_qvel[ri] = int(m.jnt_dofadr[jid])
         if jid in act_by_jnt:
             role_to_act[ri] = act_by_jnt[jid]
+        role_action_mode[ri] = str(j.get("action_mode") or ("position" if jid in act_by_jnt else "passive"))
         role_default[ri] = float(j.get("default") or 0.0)
-        role_scale[ri] = float(j.get("action_scale") or 0.25)
-        lim = j.get("limits") or j.get("range")
-        if lim and len(lim) == 2:
-            lo, hi = float(lim[0]), float(lim[1])
+        role_scale[ri] = float(j.get("action_scale") or 0.0)
+        joint_lim = j.get("range")
+        if joint_lim and len(joint_lim) == 2:
+            lo, hi = float(joint_lim[0]), float(joint_lim[1])
             role_hard_lo[ri] = lo
             role_hard_hi[ri] = hi
+        control_lim = j.get("control_limits") or j.get("limits") or joint_lim
+        if control_lim and len(control_lim) == 2:
+            lo, hi = float(control_lim[0]), float(control_lim[1])
             mid = 0.5 * (lo + hi)
             half = 0.5 * (hi - lo) * soft_f
             role_soft_lo[ri] = mid - half
@@ -426,6 +431,7 @@ def _joint_maps(m, c):
         "act": role_to_act,
         "default": role_default,
         "scale": role_scale,
+        "action_mode": role_action_mode,
         "soft_lo": role_soft_lo,
         "soft_hi": role_soft_hi,
         "hard_lo": role_hard_lo,

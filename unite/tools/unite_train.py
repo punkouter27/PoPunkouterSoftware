@@ -224,7 +224,7 @@ def _plugin_card(args) -> dict:
 
 
 class RealEarthEnv:
-    """Single-instance MuJoCo env speaking UNITE 131/28 with R36/R37/R38 compliance."""
+    """Single-instance MuJoCo env speaking its creature's UNITE role contract with R36/R37/R38 compliance."""
 
     episode_s = 15.0  # seconds per training episode (also recorded in the card)
     # Push/slope emphasis (--push-on-prob, --slope-on-prob): how often each factor is on in an episode. The strength
@@ -1194,8 +1194,8 @@ def _load_resume_checkpoint(model, opt, opt_v, resume_ckpt, app_id, n_obs: int, 
         )
     if ckpt.get("creature") and ckpt.get("creature") != args.creature:
         raise SystemExit(
-            f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: UNITE has "
-            "one creature, the Unitree R1"
+            f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: "
+            "warm starts must stay within the same creature contract"
         )
     if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
         # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic

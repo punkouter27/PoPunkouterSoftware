@@ -78,6 +78,95 @@ public sealed class FactoryControlsTests
             var reordered = FactoryStatusReader.ReadFile(root);
             reordered.Queue.First().Id.Should().Be("request:mesh-ninja");
             reordered.Queue.First().OwnerRank.Should().Be(1);
+
+            // Cloud merge: field-wise latest-timestamp-wins (local/primary wins ties) and per-answer merge.
+            var localNode = FactoryControls.ParseNode("""
+                {
+                  "paused": false, "paused_at": "2026-12-15T04:00:00Z",
+                  "auto_create": false, "auto_create_at": "2026-12-15T05:00:00Z",
+                  "devices": ["colab_gpu"], "devices_at": "2026-12-15T04:00:00Z",
+                  "answers": {
+                    "q1": { "text": "local-old", "at": "2026-12-15T03:00:00Z" },
+                    "q2": { "text": "local-only" }
+                  }
+                }
+                """);
+            var cloudNode = FactoryControls.ParseNode("""
+                {
+                  "paused": true, "paused_at": "2026-12-15T06:00:00Z",
+                  "auto_create": true, "auto_create_at": "2026-12-15T04:00:00Z",
+                  "devices": ["gcp_gpu"], "devices_at": "2026-12-15T04:00:00Z",
+                  "answers": {
+                    "q1": { "text": "cloud-new", "at": "2026-12-15T05:00:00Z" },
+                    "q3": { "text": "cloud-only", "at": "2026-12-15T05:00:00Z" }
+                  }
+                }
+                """);
+            var merged = FactoryControls.Merge(localNode, cloudNode);
+            var mergedSnap = FactoryControls.Parse(merged);
+            mergedSnap.Paused.Should().BeTrue("cloud paused_at is newer");
+            mergedSnap.AutoCreate.Should().BeFalse("local auto_create_at is newer");
+            mergedSnap.Devices.Should().Equal("colab_gpu");
+            mergedSnap.Answers["q1"].Should().Be("cloud-new");
+            mergedSnap.Answers["q2"].Should().Be("local-only");
+            mergedSnap.Answers["q3"].Should().Be("cloud-only");
+
+            // Cloud priorities reset tombstone keeps updated_at while parsing as no custom order.
+            var tombstone = FactoryPriorities.Serialize([], Now.AddMinutes(10));
+            var (tombDto, tombLabels) = FactoryPriorities.ParseWithLabels(tombstone);
+            tombDto.Should().BeNull();
+            tombLabels.Should().BeEmpty();
+            FactoryPriorities.ReadUpdatedAt(tombstone).Should().Be(Now.AddMinutes(10));
+
+            // FactoryStatusReader.Parse reads paused/auto_create from status.json; ApplyCloudOverlay applies partial controls cleanly.
+            var parsedFromStatus = FactoryStatusReader.Parse("""
+                {
+                  "version": 1,
+                  "factory": { "mode": "idle", "enabled": true, "paused": true, "auto_create": false },
+                  "queue": [{ "id": "behaviour:a" }, { "id": "behaviour:b" }],
+                  "requests": [{ "id": "decision-y", "kind": "decision", "status": "open" }]
+                }
+                """);
+            parsedFromStatus.Factory.Paused.Should().BeTrue();
+            parsedFromStatus.Factory.AutoCreate.Should().BeFalse();
+
+            var partialCloud = FactoryControls.ParseNode("""{"auto_create": true}""");
+            FactoryStatusReader.ApplyCloudOverlay(parsedFromStatus, partialCloud, null, null);
+            parsedFromStatus.Factory.Paused.Should().BeTrue("partial cloud controls must not clobber status.json paused");
+            parsedFromStatus.Factory.AutoCreate.Should().BeTrue();
+
+            var fullCloud = FactoryControls.ParseNode("""
+                {"paused": false, "auto_create": false, "answers": {"decision-y": {"text": "go", "at": "2026-12-15T06:00:00Z"}}}
+                """);
+            var cloudPrio = new PoPunkouterSoftware.Shared.FactoryPrioritiesDto { Order = ["behaviour:b"], UpdatedAt = Now };
+            FactoryStatusReader.ApplyCloudOverlay(parsedFromStatus, fullCloud, cloudPrio, null);
+            parsedFromStatus.Factory.Paused.Should().BeFalse();
+            parsedFromStatus.Factory.AutoCreate.Should().BeFalse();
+            parsedFromStatus.Requests.Single().Answer.Should().Be("go");
+            parsedFromStatus.Requests.Single().IsOpen.Should().BeFalse();
+            parsedFromStatus.Queue.Select(q => (q.Id, q.OwnerRank)).Should().Equal(("behaviour:b", 1), ("behaviour:a", (int?)null));
+
+            // Cloud requests: BuildRequestEntry validates and produces IDs; ImportRequests merges idempotently; ApplyCloudOverlay surfaces them and check signal.
+            var (_, _, badReqErrors) = FactoryCharter.BuildRequestEntry(new PoPunkouterSoftware.Shared.FactoryAddRequestDto { Kind = "asset", Title = "" }, [], Now);
+            badReqErrors.Should().ContainKey("title");
+            var (builtEntry, builtId, builtErrors) = FactoryCharter.BuildRequestEntry(
+                new PoPunkouterSoftware.Shared.FactoryAddRequestDto { Kind = "asset", Title = "Robot", App = "PoBasketballUnreal" },
+                [],
+                Now);
+            builtErrors.Should().BeEmpty();
+            builtId.Should().Be("mesh-robot");
+            builtEntry.Should().NotBeNull();
+            var cloudReqs = new System.Text.Json.Nodes.JsonArray(builtEntry!.DeepClone());
+            FactoryCharter.ImportRequests(root, cloudReqs).Should().Be(1);
+            FactoryCharter.ImportRequests(root, cloudReqs).Should().Be(0, "importing the same cloud request twice is idempotent");
+
+            var statusWithCloudReq = FactoryStatusReader.Parse("""
+                {"version": 1, "factory": {"mode": "idle", "enabled": true, "last_cycle_at": "2026-12-15T03:00:00Z"}, "queue": [], "requests": []}
+                """);
+            FactoryStatusReader.ApplyCloudOverlay(statusWithCloudReq, null, null, null, cloudReqs, DateTimeOffset.UtcNow);
+            statusWithCloudReq.Requests.Should().Contain(r => r.Id == "mesh-robot" && r.IsOpen);
+            statusWithCloudReq.Queue.Should().Contain(q => q.Id == "request:mesh-robot" && q.Kind == "model");
+            statusWithCloudReq.Factory.CycleRunning.Should().BeTrue("a recent cloud check request marks CycleRunning");
         }
         finally
         {

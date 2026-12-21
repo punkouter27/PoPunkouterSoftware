@@ -40,14 +40,11 @@ unite/tools/_smoke
 unite/tools/test_*.py
 unite/tools/accept_app.py
 unite/tools/adopt_creature.py
-unite/tools/emit_contract.py
 unite/tools/recheck_brains.py
-unite/tools/render_brain.py
 unite/tools/speed_ledger.py
 unite/tools/ue_import_skin.py
 unite/tools/unite_cloud_table.py
 unite/tools/unite_pcg.py
 unite/tools/unite_ue_export.py
-unite/tools/verify_policy.py
 unite/prompts
 unite/docs

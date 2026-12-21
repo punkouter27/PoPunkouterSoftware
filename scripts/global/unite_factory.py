@@ -38,6 +38,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -1779,13 +1780,14 @@ def acquire_cycle_lock(lock: Path, *, max_age_minutes: float = STALE_LOCK_MINUTE
 
 
 def cycle(args) -> int:
-    charter = load_charter()
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock = STATE_DIR / "cycle.lock"
     if not acquire_cycle_lock(lock):
         print("another cycle is running", flush=True)
         return 0
     try:
+        sync_requests_from_azure()
+        charter = load_charter()
         return _cycle(charter)
     finally:
         lock.unlink(missing_ok=True)
@@ -1794,6 +1796,9 @@ def cycle(args) -> int:
 def _cycle(charter: dict) -> int:
     state = State()
     started_at = now_utc()
+    sync_controls_with_azure()
+    sync_priorities_with_azure()
+    stop_colab_runs_if_paused()
     baseline = parse_iso(state.data.setdefault("baseline", iso(started_at - dt.timedelta(hours=24))))
     site = site_behaviours()
     if site is not None:
@@ -1955,16 +1960,114 @@ def azure_blob_account(appsettings: Path = REPO / "src" / "PoPunkouterSoftware.A
     return m[1] if m else None
 
 
-def sync_status_to_azure(status_path: Path) -> bool:
-    """Best-effort upload of status.json to Azure Blob Storage (unite-runs/_factory/status.json) for the hosted site."""
-    account = azure_blob_account()
-    if not account or not status_path.is_file():
-        return False
+_CONTROLS_FIELDS = (("paused", "paused_at"), ("auto_create", "auto_create_at"), ("devices", "devices_at"))
+_MIN_UTC = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+
+
+def _as_utc(t: dt.datetime) -> dt.datetime:
+    return t.replace(tzinfo=dt.timezone.utc) if t.tzinfo is None else t.astimezone(dt.timezone.utc)
+
+
+def _parse_utc_ts(value: object) -> dt.datetime:
+    if not isinstance(value, str):
+        return _MIN_UTC
+    parsed = parse_iso(value)
+    if parsed is None:
+        return _MIN_UTC
+    return _as_utc(parsed)
+
+
+def merge_controls(local: dict, remote: dict) -> dict:
+    """Field-wise latest-timestamp-wins merge matching C# FactoryControls.Merge (local wins ties)."""
+    merged: dict = {}
+    for value_key, ts_key in _CONTROLS_FIELDS:
+        has_local = value_key in local and local[value_key] is not None
+        has_remote = value_key in remote and remote[value_key] is not None
+        if not has_local and not has_remote:
+            continue
+        if not has_local:
+            winner = remote
+        elif not has_remote:
+            winner = local
+        else:
+            winner = remote if _parse_utc_ts(remote.get(ts_key)) > _parse_utc_ts(local.get(ts_key)) else local
+        merged[value_key] = winner[value_key]
+        if winner.get(ts_key) is not None:
+            merged[ts_key] = winner[ts_key]
+
+    local_answers = local.get("answers") if isinstance(local.get("answers"), dict) else {}
+    remote_answers = remote.get("answers") if isinstance(remote.get("answers"), dict) else {}
+    if local_answers or remote_answers:
+        merged_answers: dict = {}
+        for req_id in set(local_answers) | set(remote_answers):
+            l_entry = local_answers.get(req_id) if isinstance(local_answers.get(req_id), dict) else None
+            r_entry = remote_answers.get(req_id) if isinstance(remote_answers.get(req_id), dict) else None
+            if l_entry is None and r_entry is None:
+                continue
+            if l_entry is None:
+                merged_answers[req_id] = dict(r_entry)
+            elif r_entry is None:
+                merged_answers[req_id] = dict(l_entry)
+            else:
+                chosen = r_entry if _parse_utc_ts(r_entry.get("at")) > _parse_utc_ts(l_entry.get("at")) else l_entry
+                merged_answers[req_id] = dict(chosen)
+        if merged_answers:
+            merged["answers"] = merged_answers
+    return merged
+
+
+def _write_json_atomic(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _find_az() -> str | None:
     az = shutil.which("az") or shutil.which("az.cmd")
-    if not az:
-        candidate = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Microsoft SDKs/Azure/CLI2/wbin/az.cmd"
-        az = str(candidate) if candidate.is_file() else None
-    if not az:
+    if az:
+        return az
+    candidate = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Microsoft SDKs/Azure/CLI2/wbin/az.cmd"
+    return str(candidate) if candidate.is_file() else None
+
+
+def _azure_download_json(blob_name: str) -> tuple[bool, dict | None]:
+    """Download JSON from unite-runs/<blob_name>: (True, None) on 404, (False, None) on transient error."""
+    account = azure_blob_account()
+    az = _find_az()
+    if not account or not az:
+        return False, None
+    try:
+        with tempfile.TemporaryDirectory(prefix="unite-az-") as tmp_dir:
+            dest = Path(tmp_dir) / "blob.json"
+            p = subprocess.run(
+                [
+                    az, "storage", "blob", "download",
+                    "--account-name", account,
+                    "--container-name", "unite-runs",
+                    "--name", blob_name,
+                    "--file", str(dest),
+                    "--auth-mode", "login", "--only-show-errors", "--no-progress",
+                ],
+                capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW,
+            )  # fmt: skip
+            if p.returncode == 0 and dest.is_file():
+                data = json.loads(dest.read_text(encoding="utf-8"))
+                return (True, data) if isinstance(data, dict) else (False, None)
+            combined = f"{p.stderr or ''}\n{p.stdout or ''}"
+            if "BlobNotFound" in combined or "404" in combined or "does not exist" in combined:
+                return True, None
+            print(f"[azure] {blob_name} download skipped ({p.returncode}): {combined.strip()[:160]}", flush=True)
+            return False, None
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        print(f"[azure] {blob_name} download skipped: {e}", flush=True)
+        return False, None
+
+
+def _azure_upload_file(blob_name: str, local_path: Path) -> bool:
+    account = azure_blob_account()
+    az = _find_az()
+    if not account or not az or not local_path.is_file():
         return False
     try:
         p = subprocess.run(
@@ -1972,19 +2075,148 @@ def sync_status_to_azure(status_path: Path) -> bool:
                 az, "storage", "blob", "upload",
                 "--account-name", account,
                 "--container-name", "unite-runs",
-                "--name", "_factory/status.json",
-                "--file", str(status_path),
+                "--name", blob_name,
+                "--file", str(local_path),
                 "--overwrite", "--auth-mode", "login", "--only-show-errors",
             ],
             capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW,
         )  # fmt: skip
         if p.returncode == 0:
-            print(f"[azure] synced status.json to {account}/unite-runs/_factory/status.json", flush=True)
+            print(f"[azure] synced {local_path.name} to {account}/unite-runs/{blob_name}", flush=True)
             return True
-        print(f"[azure] status sync skipped ({p.returncode}): {(p.stderr or p.stdout).strip()[:160]}", flush=True)
+        msg = (p.stderr or p.stdout).strip()[:160]
+        print(f"[azure] {blob_name} upload skipped ({p.returncode}): {msg}", flush=True)
     except (OSError, subprocess.TimeoutExpired) as e:
-        print(f"[azure] status sync skipped: {e}", flush=True)
+        print(f"[azure] {blob_name} upload skipped: {e}", flush=True)
     return False
+
+
+def sync_controls_with_azure(controls_path: Path = CONTROLS) -> bool:
+    """Bidirectionally merge local controls.json with Azure Blob Storage (unite-runs/_factory/controls.json)."""
+    ok, remote = _azure_download_json("_factory/controls.json")
+    if not ok:
+        return False
+    local_exists = controls_path.is_file()
+    try:
+        raw_local = json.loads(controls_path.read_text(encoding="utf-8")) if local_exists else {}
+        local_data = raw_local if isinstance(raw_local, dict) else {}
+    except (OSError, ValueError):
+        local_data = {}
+    if remote is None:
+        return _azure_upload_file("_factory/controls.json", controls_path) if local_exists else True
+    merged = merge_controls(local_data, remote)
+    if merged != local_data:
+        _write_json_atomic(controls_path, merged)
+    if merged != remote:
+        return _azure_upload_file("_factory/controls.json", controls_path)
+    return True
+
+
+def sync_priorities_with_azure(priorities_path: Path = PRIORITIES) -> bool:
+    """Sync local priorities.json with Azure Blob Storage (unite-runs/_factory/priorities.json) by updated_at."""
+    ok, remote = _azure_download_json("_factory/priorities.json")
+    if not ok:
+        return False
+    local_exists = priorities_path.is_file()
+    try:
+        raw_local = json.loads(priorities_path.read_text(encoding="utf-8")) if local_exists else None
+        local_data = raw_local if isinstance(raw_local, dict) else None
+    except (OSError, ValueError):
+        local_data = None
+    local_ts = _parse_utc_ts(local_data.get("updated_at")) if local_data else _MIN_UTC
+    remote_ts = _parse_utc_ts(remote.get("updated_at")) if remote else _MIN_UTC
+    if remote is not None and remote_ts > local_ts:
+        order = remote.get("order")
+        if not isinstance(order, list) or len(order) == 0:
+            priorities_path.unlink(missing_ok=True)
+        else:
+            _write_json_atomic(priorities_path, remote)
+        return True
+    if local_exists and local_data is not None and (remote is None or local_ts > remote_ts):
+        return _azure_upload_file("_factory/priorities.json", priorities_path)
+    return True
+
+
+def sync_requests_from_azure(charter_path: Path = CHARTER) -> int:
+    """Import any new cloud-submitted requests from unite-runs/_factory/requests.json into unite_factory.json."""
+    ok, remote = _azure_download_json("_factory/requests.json")
+    if not ok or not isinstance(remote, dict):
+        return 0
+    cloud_reqs = remote.get("requests")
+    if not isinstance(cloud_reqs, list) or not cloud_reqs or not charter_path.is_file():
+        return 0
+    try:
+        charter = json.loads(charter_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(charter, dict):
+        return 0
+    reqs = charter.get("requests")
+    if not isinstance(reqs, list):
+        reqs = []
+    seen = {r.get("id") for r in reqs if isinstance(r, dict) and isinstance(r.get("id"), str)}
+    added = 0
+    for entry in cloud_reqs:
+        if not isinstance(entry, dict):
+            continue
+        rid = entry.get("id")
+        if not isinstance(rid, str) or not rid or rid in seen:
+            continue
+        reqs.append(dict(entry))
+        seen.add(rid)
+        added += 1
+    if added > 0:
+        charter["requests"] = reqs
+        _write_json_atomic(charter_path, charter)
+    return added
+
+
+def stop_colab_runs_if_paused(controls_path: Path = CONTROLS, runs_root: Path = CLOUD_RUNS) -> int:
+    """Stop active Colab runs that started at or before paused_at when Process queue is turned off from the site."""
+    try:
+        data = json.loads(controls_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(data, dict) or data.get("paused") is not True:
+        return 0
+    paused_at = parse_iso(data.get("paused_at"))
+    if paused_at is None or not runs_root.is_dir():
+        return 0
+    paused_utc = _as_utc(paused_at)
+    stopped = 0
+    for status_path in sorted(runs_root.glob("*/colab_status.json")):
+        try:
+            st = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(st, dict) or st.get("status") != "running":
+            continue
+        run_id = st.get("run_id") or status_path.parent.name
+        started = parse_iso(st.get("started_at")) or run_started(run_id)
+        if started is None:
+            continue
+        started_utc = _as_utc(started)
+        if started_utc > paused_utc:
+            continue
+        try:
+            COLAB.stop_run(run_id)
+        except Exception:  # noqa: BLE001
+            pass
+        st.update(
+            {
+                "status": "finished",
+                "ended_at": iso(now_utc()),
+                "last_line": "Stopped: Process queue turned off on the website",
+            }
+        )
+        _write_json_atomic(status_path, st)
+        stopped += 1
+    return stopped
+
+
+def sync_status_to_azure(status_path: Path) -> bool:
+    """Best-effort upload of status.json to Azure Blob Storage (unite-runs/_factory/status.json) for the hosted site."""
+    return _azure_upload_file("_factory/status.json", status_path)
 
 
 def show_status(args) -> int:

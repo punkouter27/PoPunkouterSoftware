@@ -87,7 +87,7 @@
                 </div>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Actions" Width="104px" TextAlign="TextAlign.Right">
+        <RadzenDataGridColumn Title="Actions" Width="120px" TextAlign="TextAlign.Right">
             <Template Context="q">
                 @{
                     var live = LiveOf(q);
@@ -116,6 +116,15 @@
                             <RadzenButton Text="Create" Icon="add" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
                                           Disabled="@Busy" Click="@(() => OnCreateModel.InvokeAsync(q))"
                                           aria-label="@($"Create model: {TrainingQueueText.Behaviour(q)}")" title="Create model" />
+                        }
+                        else if (q.Kind == "behaviour"
+                                 && q.Status == "gave_up"
+                                 && !string.IsNullOrWhiteSpace(q.Behaviour)
+                                 && OnRetry.HasDelegate)
+                        {
+                            <RadzenButton Text="Retry" Icon="restart_alt" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@Busy" Click="@(() => OnRetry.InvokeAsync(q))"
+                                          aria-label="@($"Retry {name}")" title="Reset failed attempts and retry this behavior" />
                         }
                         @if (CanRemove(q))
                         {
@@ -164,6 +173,7 @@
     [Parameter] public EventCallback<List<FactoryQueueDto>> OnReorder { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnRemove { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnCreateModel { get; set; }
+    [Parameter] public EventCallback<FactoryQueueDto> OnRetry { get; set; }
     [Parameter] public EventCallback<TrainingNowRow> OnStop { get; set; }
 
     private RadzenDataGrid<FactoryQueueDto>? _grid;

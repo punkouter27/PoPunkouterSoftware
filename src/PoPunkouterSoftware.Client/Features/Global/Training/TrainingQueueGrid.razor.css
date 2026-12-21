@@ -175,7 +175,19 @@
 @media (min-width: 641px) {
     ::deep .training-queue .rz-grid-table {
         table-layout: fixed;
+        width: 100%;
+        max-width: 100%;
     }
+}
+
+::deep .training-queue thead th:last-child,
+::deep .training-queue tbody td:last-child {
+    padding-right: var(--po-space-3);
+}
+
+::deep .training-queue thead th:last-child .rz-column-title {
+    padding-right: 0;
+    overflow: visible;
 }
 
 ::deep .training-queue .rz-cell-data {

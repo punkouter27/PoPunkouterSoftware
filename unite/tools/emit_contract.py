@@ -70,6 +70,7 @@ def _role_arrays(c: dict) -> dict:
     joint_names = [""] * n_roles
     defaults = [0.0] * n_roles
     action_scales = [0.25] * n_roles
+    action_modes = ["passive"] * n_roles
     kps = [0.0] * n_roles
     kds = [0.0] * n_roles
     soft_lo = [-3.14159265] * n_roles
@@ -85,10 +86,11 @@ def _role_arrays(c: dict) -> dict:
             joint_names[idx] = j["name"]
             d = float(j.get("default") or 0.0)
             defaults[idx] = d
-            action_scales[idx] = float(j.get("action_scale") or 0.25)
+            action_scales[idx] = float(j.get("action_scale") or 0.0)
+            action_modes[idx] = str(j.get("action_mode") or ("position" if j.get("actuator") else "passive"))
             kps[idx] = float(j.get("kp") or 0.0)
             kds[idx] = float(j.get("kd") or 0.0)
-            lim = j.get("limits") or j.get("range")
+            lim = j.get("control_limits") or j.get("limits") or j.get("range")
             if lim and len(lim) == 2:
                 lo, hi = float(lim[0]), float(lim[1])
                 mid = 0.5 * (lo + hi)
@@ -107,6 +109,7 @@ def _role_arrays(c: dict) -> dict:
         "joint_names": joint_names,
         "defaults": defaults,
         "action_scales": action_scales,
+        "action_modes": action_modes,
         "kps": kps,
         "kds": kds,
         "soft_lo": soft_lo,
@@ -427,8 +430,8 @@ inline constexpr float kRoleSoftLo[kNRoles] = {{ {_cpp_floats(r["soft_lo"])} }};
 inline constexpr float kRoleSoftHi[kNRoles] = {{ {_cpp_floats(r["soft_hi"])} }};
 inline constexpr int kRoleMotorSlots[kNRoles] = {{ {_cpp_ints(r["motor_slots"])} }};
 
-// Build 131-float observation into caller-owned buffer (zero allocations, R34).
-// roleJointPos / roleJointVel / prevAction are indexed by canonical role [0..27].
+// Build the contract observation into caller-owned buffer (zero allocations, R34).
+// roleJointPos / roleJointVel / prevAction are indexed by canonical role.
 // pelvisQuat is MuJoCo (w, x, y, z); pelvisAngVel is pelvis-frame (wx, wy, wz); cmd is (vx, vy, wz).
 inline void BuildObs(
     const float* roleJointPos,
@@ -482,7 +485,7 @@ inline void BuildObs(
     }}
 }}
 
-// Map 28 role-ordered actions to 28 role-ordered target joint positions (R7).
+// Map role-ordered actions to role-ordered target joint positions (R7).
 inline void MapAction(const float* rawAction, float* outRoleTargets) noexcept
 {{
     for (int i = 0; i < kNRoles; ++i) {{
