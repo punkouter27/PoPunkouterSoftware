@@ -572,12 +572,15 @@ def build_contract(
     }
     observation = {"n_obs": n_obs, "order": "roles", "slots": slots, "normalizer": {"kind": "none", "path": None}}
     has_direct = any(j.get("action_mode") == "direct" for j in joints)
+    default_rule = (
+        "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default"
+    )
     action_rule = (
         "Position roles use joint-position ctrl; direct roles use actuator ctrl. "
         "Both are ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); "
         "masked/passive roles are held at default or left unactuated."
         if has_direct
-        else "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default"
+        else default_rule
     )
     action = {
         "n_action": n_roles,
