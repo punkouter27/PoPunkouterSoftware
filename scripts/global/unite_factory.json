@@ -154,16 +154,6 @@
       "detail": "Every human mesh you add here joins the shared library: any Unreal app can use it as a new character on the R1 body. Add as many as you have.",
       "app": "all Unreal apps",
       "blocks": []
-    },
-    {
-      "id": "mesh-reorder-check",
-      "kind": "asset",
-      "status": "open",
-      "title": "Human skinned mesh: Reorder check",
-      "detail": "Submitted from /global/factory.",
-      "app": "PoBasketballUnreal",
-      "blocks": [],
-      "created_at": "2026-12-21T17:58:29Z"
     }
   ],
   "proposals": [
