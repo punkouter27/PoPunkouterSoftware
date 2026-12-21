@@ -171,11 +171,16 @@ def content_type(path: str) -> str:
         ".json": "application/json",
         ".xml": "application/xml",
         ".gif": "image/gif",
+        ".webp": "image/webp",
         ".js": "text/javascript",
         ".glb": "model/gltf-binary",
         ".stl": "model/stl",
         ".png": "image/png",
     }.get(Path(path).suffix.lower(), "application/octet-stream")
+
+
+def gallery_rel_paths(cid: str) -> tuple[str, ...]:
+    return (f"{cid}.gif", f"{cid}.mesh.gif", f"{cid}.webp", f"{cid}.mesh.webp", f"runtime/{cid}.gen.js")
 
 
 # ─── running the repo tools ─────────────────────────────────────────────────
@@ -515,7 +520,7 @@ def store(job: Job, cid: str) -> None:
         upload(f"{cid}/files/{rel}", path.read_bytes(), content_type(rel))
         count += 1
     gallery = gallery_entry(cid)
-    for rel in (f"{cid}.gif", f"{cid}.mesh.gif", f"runtime/{cid}.gen.js"):
+    for rel in gallery_rel_paths(cid):
         path = GALLERY_OUT / rel
         if path.is_file():
             upload(f"{cid}/gallery/{rel}", path.read_bytes(), content_type(rel))
@@ -534,7 +539,7 @@ def delete_model(cid: str) -> tuple[int, dict]:
     with _build_lock:
         removed = delete_prefix(cid)
         shutil.rmtree(CREATURES / cid, ignore_errors=True)
-        for rel in (f"{cid}.gif", f"{cid}.mesh.gif", f"runtime/{cid}.gen.js"):
+        for rel in gallery_rel_paths(cid):
             (GALLERY_OUT / rel).unlink(missing_ok=True)
     if removed == 0:
         return 404, {"error": f"There is no cloud model '{cid}'."}

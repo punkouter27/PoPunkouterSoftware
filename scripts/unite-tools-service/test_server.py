@@ -96,6 +96,10 @@ class InputChecks(unittest.TestCase):
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})
         self.assertIsNone(server.last_json("no summary here"))
+        self.assertEqual(server.content_type("test_bball_worm.webp"), "image/webp")
+        rels = server.gallery_rel_paths("test_bball_worm")
+        self.assertIn("test_bball_worm.webp", rels)
+        self.assertIn("runtime/test_bball_worm.gen.js", rels)
 
 
 if __name__ == "__main__":
