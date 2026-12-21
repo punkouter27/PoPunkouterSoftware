@@ -221,6 +221,36 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
+        // Remove a request by id from unite_factory.json and/or Azure Blob Storage (_factory/requests.json).
+        app.MapDelete("/api/global/factory/requests/{id}", async (string id, LocalTrainingService local,
+                UniteFactoryCloudStore cloud, BenchmarkService benchmarks, CancellationToken ct) =>
+            {
+                if (!FactoryCharacters.IsValidRequestId(id))
+                    return Problem("That request id is not valid.", StatusCodes.Status400BadRequest);
+                if (local.RepoRoot is not { } root)
+                {
+                    if (!cloud.IsEnabled)
+                        return Problem("Requests can only be deleted when the site runs on your PC or Azure Blob Storage is enabled.", StatusCodes.Status409Conflict);
+                    var (ok, removed, remaining, err) = await cloud.RemoveRequestAsync(id, ct);
+                    if (!ok)
+                        return Problem(err ?? "Could not delete the request.", StatusCodes.Status503ServiceUnavailable);
+                    if (!removed)
+                        return Problem("No request with that id.", StatusCodes.Status404NotFound);
+                    return Results.Ok(await BuildCloudStatusAsync(cloud, benchmarks, ct, requestsOverride: remaining));
+                }
+
+                var localRemoved = FactoryCharter.RemoveRequest(root, id);
+                if (cloud.IsEnabled)
+                    _ = cloud.RemoveRequestAsync(id, CancellationToken.None);
+                if (!localRemoved)
+                    return Problem("No request with that id.", StatusCodes.Status404NotFound);
+                return Results.Ok(FactoryStatusReader.ReadFile(root));
+            })
+            .WithTags("Global")
+            .WithName("DeleteGlobalFactoryRequest")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
         // One factory cycle now, like the scheduled task (or queues a check signal in Azure Blob Storage for the PC).
         app.MapPost("/api/global/factory/check", async (LocalTrainingService local, UniteFactoryCloudStore cloud,
                 BenchmarkService benchmarks, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>

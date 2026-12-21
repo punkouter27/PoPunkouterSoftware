@@ -72,27 +72,30 @@ public static class BehaviourTrainingPlan
     {
         if (basis is not null)
         {
-            return basis.Target != target
-                ? null
-                : new BehaviourSeedDto
-                {
-                    Target = target,
-                    Kind = "version",
-                    RunId = basis.RunId,
-                    BehaviourTitle = b.Title,
-                    Skill = b.Skill,
-                    Creature = CreatureOf(b),
-                    Version = basis.Version,
-                    CornersHeld = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count(c => c.Value) : null,
-                    Corners = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count : null,
-                    Checkpoint = VersionCheckpoint(basis, bucketRoot),
-                };
+            if (basis.Target != target)
+                return null;
+            if (target == TrainingTargets.Cloud && IsColabCheckpoint(basis.RunId))
+                return null;
+            return new BehaviourSeedDto
+            {
+                Target = target,
+                Kind = "version",
+                RunId = basis.RunId,
+                BehaviourTitle = b.Title,
+                Skill = b.Skill,
+                Creature = CreatureOf(b),
+                Version = basis.Version,
+                CornersHeld = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count(c => c.Value) : null,
+                Corners = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count : null,
+                Checkpoint = VersionCheckpoint(basis, bucketRoot),
+            };
         }
 
         var creature = CreatureOf(b);
         var sharedArchetype = !string.IsNullOrEmpty(bodyType) && !string.Equals(bodyType, "free", StringComparison.OrdinalIgnoreCase);
         var best = brains
             .Where(x => !x.Behaviour.Retired && x.Candidate.Target == target)
+            .Where(x => target != TrainingTargets.Cloud || !IsColabCheckpoint(x.Candidate.RunId, x.Session?.Checkpoint))
             .Where(x => CreatureOf(x.Behaviour) == creature
                         || (sharedArchetype && string.Equals(x.BodyType, bodyType, StringComparison.OrdinalIgnoreCase)))
             .Where(x => UniteContractMajors.Problem(x.Candidate.ContractMajor, x.Candidate.CurrentContractMajor) is null)
@@ -121,6 +124,11 @@ public static class BehaviourTrainingPlan
             Checkpoint = best.Checkpoint,
         };
     }
+
+    /// <summary>Headless Colab runs keep checkpoints on the PC rather than in GCS, so a GCP Spot VM cannot download them.</summary>
+    private static bool IsColabCheckpoint(string? runId, string? checkpoint = null) =>
+        (!string.IsNullOrWhiteSpace(runId) && runId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrWhiteSpace(checkpoint) && !checkpoint.StartsWith("gs://", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A finished run's final checkpoint (<c>latest.pt</c>, written with its brain): in the run folder on the laptop
     /// (as the trainer, in <see cref="TrainerDir"/>, sees it), beside the session's checkpoint in the bucket (a catalog job's

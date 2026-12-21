@@ -367,6 +367,14 @@ public sealed class TrainingServicesTests
         BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b", run => run != "r1_walk_v3")
             .Should().BeNull("a laptop run folder without latest.pt cannot be fine-tuned");
 
+        var colabOnly = new List<BehaviourTrainingPlan.SeedBrain>
+        {
+            new(walk, C("factory_colab_r1_walk_20261218_093915", TrainingTargets.Cloud, 10),
+                S("r1_walk", "factory_colab_r1_walk_20261218_093915", "local/colab/latest.pt")),
+        };
+        BehaviourTrainingPlan.Seed(stand, TrainingTargets.Cloud, null, colabOnly, "gs://b")
+            .Should().BeNull("headless Colab checkpoints are not in GCS so a GCP Spot VM cannot download them");
+
         brains.Add(new(stand, C("r1_stand_v4", TrainingTargets.Laptop, 9, day: 2), null));
         brains.Add(new(stand, C("r1_stand_scratch", TrainingTargets.Laptop, 6, day: 3), null));
         var own = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b")!;

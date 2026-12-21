@@ -322,6 +322,56 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         }
     }
 
+    /// <summary>Removes a request by <paramref name="id"/> from <c>_factory/requests.json</c> in Azure Blob Storage.</summary>
+    public async Task<(bool Ok, bool Removed, JsonArray? Requests, string? Error)> RemoveRequestAsync(string id, CancellationToken ct)
+    {
+        if (Container() is not { } container)
+            return (false, false, null, "Azure Blob Storage is not configured.");
+
+        await _syncLock.WaitAsync(ct);
+        try
+        {
+            var (readOk, raw) = await DownloadTextAsync(container, RequestsBlobName, ct);
+            if (!readOk)
+                return (false, false, null, "Could not reach Azure Blob Storage to load existing requests.");
+            if (raw is null)
+                return (true, false, null, null);
+
+            var root = FactoryControls.ParseNode(raw);
+            if (root["requests"] is not JsonArray list)
+                return (true, false, null, null);
+
+            var removed = false;
+            for (var i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i] is JsonObject o && o["id"] is JsonValue v
+                    && string.Equals(v.TryGetValue<string>(out var rid) ? rid : null, id, StringComparison.Ordinal))
+                {
+                    list.RemoveAt(i);
+                    removed = true;
+                }
+            }
+
+            if (!removed)
+                return (true, false, list.DeepClone().AsArray(), null);
+
+            var serialized = FactoryControls.Serialize(root);
+            await EnsureContainerAsync(container, ct);
+            await container.GetBlobClient(RequestsBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            _requestsCached = (DateTimeOffset.UtcNow, serialized);
+            return (true, true, list.DeepClone().AsArray(), null);
+        }
+        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning(ex, "Could not remove factory request from Azure Blob Storage");
+            return (false, false, null, "Could not remove the request from Azure Blob Storage.");
+        }
+        finally
+        {
+            _syncLock.Release();
+        }
+    }
+
     /// <summary>Reads <c>_factory/check_request.json</c> from Azure Blob Storage (15s cache).</summary>
     public async Task<DateTimeOffset?> ReadCheckRequestAsync(CancellationToken ct)
     {

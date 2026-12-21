@@ -105,8 +105,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Where = apps.Count > 0 ? $"PC · {FormatApps(apps)}" : c?.Cloud == true ? "Azure blob store" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
                 Details = details,
                 UpdatedAt = updatedAt ?? unite.Generated,
-                Href = $"/global/behaviours?model={Uri.EscapeDataString(id)}",
-                ActionLabel = "Behaviours",
+                Href = $"/global/factory?model={Uri.EscapeDataString(id)}",
+                ActionLabel = "Factory",
             });
         }
 
@@ -216,10 +216,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Where = displaySession is null ? "" : TrainingTargets.Describe(displaySession.Target, displaySession.RunId, displaySession.Note),
                 Details = $"{b.Skill} · {versionPart}",
                 UpdatedAt = b.UpdatedAt,
-                Href = hasRunning
-                    ? $"/global/training?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}"
-                    : $"/global/start?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}",
-                ActionLabel = hasRunning ? "Status" : "Train",
+                Href = $"/global/factory?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}",
+                ActionLabel = hasRunning ? "Status" : "Factory",
             });
 
             foreach (var s in sessions.OrderByDescending(x => x.StartedAt))
@@ -273,9 +271,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     Where = TrainingTargets.Describe(s.Target, s.RunId, s.Note),
                     Details = runDetails,
                     UpdatedAt = s.EndedAt ?? s.StartedAt,
-                    Href = s.State == SessionStates.Finished
-                        ? $"/global/results?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}&run={Uri.EscapeDataString(s.RunId)}"
-                        : $"/global/training?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}",
+                    Href = $"/global/factory?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}",
                     ActionLabel = s.State == SessionStates.Finished ? "View in 3D" : "Status",
                 });
             }
@@ -308,7 +304,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                         Where = "PC disk only",
                         Details = hasOnnx ? "Unlinked laptop run folder with policy.onnx" : "Unlinked laptop run folder (no policy.onnx)",
                         UpdatedAt = new DateTimeOffset(Directory.GetLastWriteTimeUtc(dir), TimeSpan.Zero),
-                        Href = "/global/training",
+                        Href = "/global/factory",
                         ActionLabel = "Training",
                     });
                 }
@@ -336,7 +332,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                         Where = "Pulled cloud copy",
                         Details = "Unlinked pulled Google Cloud run folder on PC",
                         UpdatedAt = new DateTimeOffset(Directory.GetLastWriteTimeUtc(dir), TimeSpan.Zero),
-                        Href = "/global/training",
+                        Href = "/global/factory",
                         ActionLabel = "Training",
                     });
                 }

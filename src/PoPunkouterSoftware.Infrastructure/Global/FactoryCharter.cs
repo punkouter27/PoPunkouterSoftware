@@ -139,6 +139,29 @@ public static partial class FactoryCharter
         return added;
     }
 
+    /// <summary>Removes a request by <paramref name="id"/> from <c>scripts/global/unite_factory.json</c>. Returns true if removed.</summary>
+    public static bool RemoveRequest(string repoRoot, string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return false;
+        var root = Load(repoRoot);
+        if (root?["requests"] is not JsonArray reqs)
+            return false;
+
+        var removed = false;
+        for (var i = reqs.Count - 1; i >= 0; i--)
+        {
+            if (reqs[i] is JsonObject o && string.Equals(o["id"]?.GetValue<string>(), id, StringComparison.Ordinal))
+            {
+                reqs.RemoveAt(i);
+                removed = true;
+            }
+        }
+        if (removed)
+            Save(repoRoot, root);
+        return removed;
+    }
+
     /// <summary>Merges newly added charter requests into <paramref name="status"/> so they show immediately before the next Python cycle.</summary>
     public static void OverlayPending(FactoryStatusDto status, string repoRoot)
     {

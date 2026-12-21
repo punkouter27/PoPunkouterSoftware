@@ -22,6 +22,19 @@
         </div>
     }
 
+    @if (IsNew)
+    {
+        <div class="behaviour-field">
+            <RadzenLabel Component="bf-skill" Text="Skill" />
+            <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
+                            TextProperty="@nameof(SkillOption.Label)"
+                            ValueProperty="@nameof(SkillOption.Id)"
+                            Value="@_selectedSkill" Change="@OnSkillChanged"
+                            Disabled="@_saving" class="global-select"
+                            aria-label="Behavior skill" />
+        </div>
+    }
+
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="Name" />
         <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
@@ -45,7 +58,11 @@
     @if (IsNew)
     {
         <p class="global-note" role="status">
-            @if (CanGenerateSkills)
+            @if (!string.IsNullOrEmpty(_selectedSkill))
+            {
+                <text>Uses the built-in '@_selectedSkill' trainer skill — ready to train immediately.</text>
+            }
+            else if (CanGenerateSkills)
             {
                 <text>Saving writes the scoring rules for this behaviour with AI and checks them, so it can join the training queue.</text>
             }
@@ -123,11 +140,55 @@
     /// <summary>The behaviour was deleted (the sentence saying so, with anything left behind): the list reloads.</summary>
     [Parameter] public EventCallback<string> OnRemoved { get; set; }
 
+    private sealed record SkillOption(string Id, string Label);
+
     private bool _confirmRemove;
+    private string _selectedSkill = "";
+    private string? _autoFilledTitle;
+    private string? _autoFilledReq;
 
     private string? EffectiveBodyType =>
         Models?.FirstOrDefault(m => string.Equals(m.Id, Request.Creature, StringComparison.Ordinal))?.BodyType
         ?? BodyType;
+
+    private List<SkillOption> SkillOptions
+    {
+        get
+        {
+            var body = EffectiveBodyType;
+            var opts = new List<SkillOption> { new("", "Custom (generate with AI)") };
+            foreach (var s in BehaviourSkills.All(Skills))
+            {
+                if (s.BodyTypes.Count == 0 || BehaviourSkills.Fits(s.Id, body, Skills))
+                    opts.Add(new(s.Id, $"{s.Id} — {s.Label}"));
+            }
+            return opts;
+        }
+    }
+
+    private void OnSkillChanged(object? value)
+    {
+        _selectedSkill = value as string ?? "";
+        if (string.IsNullOrEmpty(_selectedSkill))
+            return;
+        var skill = BehaviourSkills.Find(_selectedSkill, Skills);
+        if (string.IsNullOrWhiteSpace(Request.Title) || string.Equals(Request.Title, _autoFilledTitle, StringComparison.Ordinal))
+        {
+            Request.Title = FormatSkillTitle(_selectedSkill);
+            _autoFilledTitle = Request.Title;
+        }
+        if (string.IsNullOrWhiteSpace(Request.Requirements) || string.Equals(Request.Requirements, _autoFilledReq, StringComparison.Ordinal))
+        {
+            Request.Requirements = skill?.Label ?? _selectedSkill;
+            _autoFilledReq = Request.Requirements;
+        }
+    }
+
+    private static string FormatSkillTitle(string skillId)
+    {
+        var text = skillId.Replace('_', ' ');
+        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+    }
 
     /// <summary>Example words for the model's body type: a worm does not walk across a room.</summary>
     private (string Name, string Learn) Example => EffectiveBodyType switch
@@ -144,6 +205,8 @@
         if (string.IsNullOrWhiteSpace(selected))
             return;
         Request.Creature = selected;
+        if (!string.IsNullOrEmpty(_selectedSkill) && !BehaviourSkills.Fits(_selectedSkill, EffectiveBodyType, Skills))
+            _selectedSkill = "";
         if (OnCreatureSelected.HasDelegate)
             await OnCreatureSelected.InvokeAsync(selected);
     }
@@ -191,9 +254,11 @@
 
     private string SubmitText => !IsNew
         ? "Save changes"
-        : CanGenerateSkills
-            ? "Add & generate with AI"
-            : "Request behaviour";
+        : !string.IsNullOrEmpty(_selectedSkill)
+            ? "Add behaviour"
+            : CanGenerateSkills
+                ? "Add & generate with AI"
+                : "Request behaviour";
 
     private async Task SaveAsync()
     {
@@ -202,8 +267,16 @@
 
         if (IsNew)
         {
-            Request.Id = BehaviourSkills.MakeId(Model, Request.Title);
-            Request.Skill = BehaviourSkills.NewSkillId(Request.Title, Model, Skills);
+            if (!string.IsNullOrEmpty(_selectedSkill))
+            {
+                Request.Skill = _selectedSkill;
+                Request.Id = BehaviourSkills.MakeId(Model, string.IsNullOrWhiteSpace(Request.Title) ? _selectedSkill : Request.Title);
+            }
+            else
+            {
+                Request.Id = BehaviourSkills.MakeId(Model, Request.Title);
+                Request.Skill = BehaviourSkills.NewSkillId(Request.Title, Model, Skills);
+            }
         }
         if (Request.Importance is < 1 or > 10)
             Request.Importance = 5;

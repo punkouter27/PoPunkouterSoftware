@@ -159,6 +159,8 @@ public sealed class FactoryControlsTests
             var cloudReqs = new System.Text.Json.Nodes.JsonArray(builtEntry!.DeepClone());
             FactoryCharter.ImportRequests(root, cloudReqs).Should().Be(1);
             FactoryCharter.ImportRequests(root, cloudReqs).Should().Be(0, "importing the same cloud request twice is idempotent");
+            FactoryCharter.RemoveRequest(root, "mesh-robot").Should().BeTrue();
+            FactoryCharter.RemoveRequest(root, "mesh-robot").Should().BeFalse();
 
             var statusWithCloudReq = FactoryStatusReader.Parse("""
                 {"version": 1, "factory": {"mode": "idle", "enabled": true, "last_cycle_at": "2026-12-15T03:00:00Z"}, "queue": [], "requests": []}
