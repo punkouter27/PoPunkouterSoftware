@@ -576,8 +576,8 @@ def build_contract(
         "Position roles use joint-position ctrl; direct roles use actuator ctrl. "
         "Both are ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); "
         "masked/passive roles are held at default or left unactuated."
-        if has_direct else
-        "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default"
+        if has_direct
+        else "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default"
     )
     action = {
         "n_action": n_roles,
