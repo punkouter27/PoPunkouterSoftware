@@ -48,8 +48,9 @@
             {
                 var f = status.Factory;
                 var b = status.Budget;
+                var effectiveMode = InProgressRows.Count > 0 && !f.Paused ? "training" : f.Mode;
                 <section class="factory-head" aria-label="Factory state">
-                    <SeverityBadge Tone="@ModeTone(f.Mode)" Text="@(status.HasRun ? ModeLabel(f.Mode) : "Not run yet")" />
+                    <SeverityBadge Tone="@ModeTone(effectiveMode)" Text="@(status.HasRun ? ModeLabel(effectiveMode) : InProgressRows.Count > 0 ? "Training" : "Not run yet")" />
                     @if (!status.HasRun && status.Message is { Length: > 0 } message)
                     {
                         <span class="factory-note">@message</span>
@@ -136,7 +137,7 @@
                         }
                     </span>
                 </div>
-                @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, consolidated, DateTimeOffset.UtcNow) is { } why)
+                @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, consolidated, DateTimeOffset.UtcNow, activeCount, liveById.Keys.ToHashSet(StringComparer.Ordinal)) is { } why)
                 {
                     <p class="factory-why" role="status">@why</p>
                 }

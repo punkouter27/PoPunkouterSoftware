@@ -603,7 +603,7 @@ public sealed class PlaygroundStore(
                 ? JsonSerializer.Deserialize(bytes, GlobalJsonContext.Default.PlaygroundManifestDto) ?? new PlaygroundManifestDto()
                 : new PlaygroundManifestDto();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or Azure.RequestFailedException)
+        catch (Exception ex) when (ex is IOException or JsonException or Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException)
         {
             logger.LogWarning(ex, "Could not read the Playground manifest; starting fresh");
             return new PlaygroundManifestDto();

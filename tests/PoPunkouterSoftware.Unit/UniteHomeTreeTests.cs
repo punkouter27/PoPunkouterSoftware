@@ -70,6 +70,7 @@ public sealed class UniteHomeTreeTests
         // and 0 active runs); child list under each model contains complete behaviors only (deduplicated against matching store brains).
         var r1Model = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "unitree_r1_a5", Name = "Unitree R1" };
         var trainingOnlyModel = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "spider8", Name = "Spider 8" };
+        var untrainedModel = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "untrained_bot", Name = "Untrained Bot" };
         var idleModel = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "empty_bot", Name = "Empty Bot" };
 
         var completeBeh = new UniteInventoryItemDto
@@ -127,16 +128,16 @@ public sealed class UniteHomeTreeTests
             Category = UniteInventoryCategories.Behaviour,
             Id = "empty_stand",
             BehaviourId = "empty_stand",
-            ModelId = "empty_bot",
+            ModelId = "untrained_bot",
             Status = "Not trained",
         };
 
         var homeRows = UniteHomeTree.BuildHomeModels([
-            r1Model, trainingOnlyModel, idleModel,
+            r1Model, trainingOnlyModel, untrainedModel, idleModel,
             completeBeh, duplicateBrain, extraStoreBrain, legacyBrain, beh,
             activeRunOnSpider, untrainedOnEmpty
         ]);
-        homeRows.Select(m => m.Id).Should().Equal("unitree_r1_a5", "spider8", "empty_bot");
+        homeRows.Select(m => m.Id).Should().Equal("unitree_r1_a5", "spider8", "untrained_bot", "empty_bot");
         var r1Row = homeRows[0];
         r1Row.HasComplete.Should().BeTrue();
         r1Row.HasInProgress.Should().BeTrue();
@@ -149,7 +150,13 @@ public sealed class UniteHomeTreeTests
         spiderRow.CompleteBehaviours.Should().BeEmpty();
         spiderRow.InProgressItems.Select(i => i.Id).Should().Equal("spider_run_1");
         spiderRow.AllBehaviours.Select(i => i.Id).Should().Equal("spider_run_1");
-        var idleRow = homeRows[2];
+        var untrainedRow = homeRows[2];
+        untrainedRow.HasComplete.Should().BeFalse();
+        untrainedRow.HasInProgress.Should().BeTrue();
+        untrainedRow.CompleteBehaviours.Should().BeEmpty();
+        untrainedRow.InProgressItems.Select(i => i.Id).Should().Equal("empty_stand");
+        untrainedRow.AllBehaviours.Select(i => i.Id).Should().Equal("empty_stand");
+        var idleRow = homeRows[3];
         idleRow.HasComplete.Should().BeFalse();
         idleRow.HasInProgress.Should().BeFalse();
         idleRow.CompleteBehaviours.Should().BeEmpty();

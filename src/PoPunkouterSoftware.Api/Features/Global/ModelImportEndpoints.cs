@@ -136,12 +136,18 @@ internal static class ModelImportEndpoints
         // Delete model (UNITE Home): stops any in-progress training, removes all behaviours, runs, non-deployed brains,
         // and local/cloud traces. Never the Unitree R1. See TrainingWiper.
         models.MapDelete("/{id}", async (string id, bool? force, TrainingWiper wiper, GlobalDataStore dataStore,
+                LocalTrainingService local, UniteFactoryCloudStore factoryCloud, TimeProvider clock,
                 IHubContext<RefreshHub> hub, CancellationToken ct) =>
             {
                 var outcome = await wiper.DeleteModelAsync(id, force == true, ct);
                 if (outcome.Result is not null)
                 {
                     dataStore.InvalidateCache();
+                    if (factoryCloud.IsEnabled && local.RepoRoot is { } root)
+                    {
+                        await factoryCloud.PublishPrioritiesAsync(root, clock.GetUtcNow(), ct);
+                        await factoryCloud.PublishIfChangedAsync(root, ct);
+                    }
                     try
                     {
                         await hub.Clients.All.SendAsync("TrainingUpdated", new { modelId = id, kind = "model-deleted" }, ct);

@@ -132,18 +132,22 @@ public static class TrainingQueueText
     }
 
     /// <summary>One line above the queue: what starts next, when, and what it is waiting for.</summary>
-    public static string? WaitingLine(FactoryStatusDto status, IReadOnlyList<FactoryQueueDto> rows, DateTimeOffset now)
+    public static string? WaitingLine(FactoryStatusDto status, IReadOnlyList<FactoryQueueDto> rows, DateTimeOffset now,
+        int activeCount = 0, IReadOnlySet<string>? liveIds = null)
     {
         if (!status.HasRun || status.Factory.Paused)
             return null; // the paused banner says it
         if (status.Factory.Mode == "over_budget")
             return "Nothing new starts: the spending cap is reached.";
-        if (rows.FirstOrDefault(q => q.CanMove && !IsModel(q) && q.Status is null or "" or "queued" && q.WaitingFor is null) is not { } next)
+        if (rows.FirstOrDefault(q => q.CanMove && !IsModel(q) && q.Status is null or "" or "queued" && q.WaitingFor is null
+                && (liveIds is null || q.Id is not { Length: > 0 } id || !liveIds.Contains(id))) is not { } next)
             return "Nothing is waiting to start.";
         if (next.StartsAt is not { } at)
         {
             if (status.Factory.WhyNot is { Length: > 0 } w)
                 return $"{Name(next)} has no start time: {w}.";
+            if (activeCount > 0)
+                return "Training on this laptop — next queued item starts when it finishes.";
             if (status.Factory.NextCycleAt is { } nextCheck && nextCheck > now && status.Factory.Lanes.Any(l => l.On))
                 return $"{Name(next)} is queued — waiting for the next check at {Clock(nextCheck, now)}.";
             return $"{Name(next)} has no start time: no machine can take it right now.";

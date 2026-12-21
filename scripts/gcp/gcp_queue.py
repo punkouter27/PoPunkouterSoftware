@@ -102,15 +102,18 @@ def call(argv, check=True, capture=True, input_text=None):
     if DRY_RUN:
         emit(argv)
         return ""
-    proc = subprocess.run(
-        argv,
-        capture_output=capture,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        input=input_text,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if capture else 0,
-    )
+    try:
+        proc = subprocess.run(
+            argv,
+            capture_output=capture,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            input=input_text,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if capture else 0,
+        )
+    except FileNotFoundError as exc:
+        raise Failed(f"command not found: {argv[0]}") from exc
     if check and proc.returncode != 0:
         detail = ((proc.stderr or "") + (proc.stdout or "")).strip() if capture else ""
         raise Failed("command failed (" + str(proc.returncode) + "): " + " ".join(argv) + "\n" + detail)

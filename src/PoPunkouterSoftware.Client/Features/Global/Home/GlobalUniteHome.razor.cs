@@ -41,6 +41,7 @@ public partial class GlobalUniteHome
     private List<HomeModelRow> _models = [];
     private RadzenDataGrid<HomeModelRow>? _modelsGrid;
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedModelIds = new(StringComparer.Ordinal);
     private bool _initialQueryApplied;
     private string? _resolvingBehaviourQuery;
 
@@ -385,6 +386,7 @@ public partial class GlobalUniteHome
                 _exportRepos = [.. res.Targets.Select(t => t.Repo)];
 
             RebuildModels();
+            await RestoreExpandedRowsAsync();
         }
         catch (OperationCanceledException) when (version != _loadVersion || _disposed)
         {
@@ -423,6 +425,7 @@ public partial class GlobalUniteHome
         }
 
         _models = UniteHomeTree.BuildHomeModels(_data.Items, _factory?.Training);
+        _expandedModelIds.IntersectWith(_models.Select(m => m.Id));
 
         if (!_initialQueryApplied)
         {
@@ -475,6 +478,22 @@ public partial class GlobalUniteHome
     private bool CanOpenExport(HomeModelRow model) =>
         model.HasComplete && (PackBrains(model.Id).Count > 0 || UnpublishedReadyBehaviours(model.Id).Count > 0);
 
+    private void OnModelRowExpand(HomeModelRow model) => _expandedModelIds.Add(model.Id);
+
+    private void OnModelRowCollapse(HomeModelRow model) => _expandedModelIds.Remove(model.Id);
+
+    private async Task RestoreExpandedRowsAsync()
+    {
+        if (_modelsGrid is null || _expandedModelIds.Count == 0)
+            return;
+        StateHasChanged();
+        foreach (var row in _models)
+        {
+            if (_expandedModelIds.Contains(row.Id) && !_modelsGrid.IsRowExpanded(row))
+                await _modelsGrid.ExpandRow(row);
+        }
+    }
+
     private async Task OnModelRowClickAsync(DataGridRowMouseEventArgs<HomeModelRow> args)
     {
         if (args.Data is { } model && _modelsGrid is not null)
@@ -513,6 +532,8 @@ public partial class GlobalUniteHome
             }
             if (status is not null)
                 _factory = status;
+            if (!string.IsNullOrWhiteSpace(item.ModelId))
+                _expandedModelIds.Add(item.ModelId);
             StatusMessage = $"Queued {item.Name} at #1 in Software Factory — checking training lanes now.";
             await LoadAsync();
         }

@@ -45,6 +45,7 @@ public static partial class UniteHomeTree
         || (item.Category == UniteInventoryCategories.Behaviour
             && (UniteStages.IsTraining(item)
                 || string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
                 || item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>True when the behavior/brain has a finished trained policy that can be viewed in 3D (even if it failed some or all tests).</summary>

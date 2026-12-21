@@ -142,6 +142,14 @@ public sealed class FactoryStatusReaderTests
         TrainingQueueText.TypeLabel(kick).Should().Be("Behavior");
         TrainingQueueText.WaitingLine(status, [modelItem, kick], now).Should().StartWith("Next to start: Kick (Kim)");
 
+        var laptopOnlyStatus = new FactoryStatusDto { HasRun = true, Factory = new FactoryInfoDto() };
+        var liveIds = new HashSet<string>(StringComparer.Ordinal) { kick.Id! };
+        var laptopNext = new FactoryQueueDto { Id = "behaviour:kim_walk", Title = "Walk", Creature = "kim", Status = "queued" };
+        TrainingQueueText.WaitingLine(laptopOnlyStatus, [kick, laptopNext], now, activeCount: 1, liveIds: liveIds)
+            .Should().Be("Training on this laptop — next queued item starts when it finishes.");
+        TrainingQueueText.WaitingLine(laptopOnlyStatus, [kick], now, activeCount: 1, liveIds: liveIds)
+            .Should().Be("Nothing is waiting to start.");
+
         // ResetBehaviourAttempts writes the launched-run count into state.json's attempt_resets so gave_up items re-enter the queue.
         var tempRoot = Path.Combine(Path.GetTempPath(), "factory-reset-" + Guid.NewGuid().ToString("N"));
         try

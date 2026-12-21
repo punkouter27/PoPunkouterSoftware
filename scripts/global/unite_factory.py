@@ -1818,6 +1818,7 @@ def _cycle(charter: dict) -> int:
             training = watch_training(cloud, state, charter, run_ids, finished, behaviours)
             judge_finished(cloud, state, charter, finished, behaviours, baseline)
         except Q.Failed as e:
+            cloud = None
             error = str(e)
             state.event("error", f"the cloud could not be read: {e}")
         # Watch & evaluate headless Google Colab GPU runs alongside GCP runs.
@@ -1849,7 +1850,8 @@ def _cycle(charter: dict) -> int:
     gcp_busy = any(t.get("device") != "colab_gpu" for t in training)
     can_launch_colab = (not colab_busy) and (COLAB.detect_auth_mode() is not None)
     can_launch_gcp = (not gcp_busy) and (cloud is not None) and (not error)
-    if can_launch_colab or can_launch_gcp:
+    can_launch_laptop = site is not None
+    if can_launch_colab or can_launch_gcp or can_launch_laptop:
         try:
             why_not = maybe_launch(
                 cloud,
