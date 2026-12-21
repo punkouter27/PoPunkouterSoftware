@@ -14,7 +14,10 @@ internal static class ModelImportEndpoints
         var models = app.MapGroup("/api/global/models").WithTags("Global").RequireAuthorization();
 
         models.MapGet("/import", async (ModelImporter importer, ModelPrimitiveGenerator generator, CancellationToken ct) =>
-                Results.Ok(await importer.StatusAsync(generator.IsAiAvailable, ct)))
+            {
+                var (aiReady, aiReason) = await generator.CheckAiReadyAsync(ct);
+                return Results.Ok(await importer.StatusAsync(aiReady, aiReason, ct));
+            })
             .WithName("GetModelImports");
 
         models.MapGet("/import/{id}", async (string id, ModelImporter importer, CancellationToken ct) =>

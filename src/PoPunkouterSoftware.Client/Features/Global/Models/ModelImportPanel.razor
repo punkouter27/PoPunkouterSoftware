@@ -44,7 +44,8 @@
         @if (!_status.AiAvailable)
         {
             <p class="global-note" role="status">
-                AI is off on this host. Use <strong>@Modes[1].Text</strong> instead.
+                @(_status.AiReason is { Length: > 0 } aiWhy ? aiWhy : "AI is off on this host.")
+                Use <strong>@Modes[1].Text</strong> instead.
             </p>
         }
         <form class="behaviour-form" @onsubmit="GeneratePreviewAsync" @onsubmit:preventDefault novalidate>
@@ -261,6 +262,15 @@
                             @_preview.Actuators motors · @_preview.MassKg.ToString("0.##") kg
                         </span>
                     </div>
+                    @if (_preview.Warnings.Count > 0)
+                    {
+                        <ul class="global-note model-preview__warnings">
+                            @foreach (var w in _preview.Warnings)
+                            {
+                                <li>@w</li>
+                            }
+                        </ul>
+                    }
                 </section>
             }
             @if (_problem is not null)
@@ -415,18 +425,31 @@
                 {
                     <span class="global-note">Saved in <code>unite/creatures/@job.ModelId</code>. Sync the repo to share it with your other machines and the cloud.</span>
                 }
-                @if (_train && CanHandOver && !job.Primitive && r.Kind != "worm")
+                @{ var starter = StarterBehaviour(r); }
+                @if (_starterStatus is not null)
+                {
+                    <p class="model-import__next" role="status">@_starterStatus <a href="/global/factory">Software Factory ›</a></p>
+                }
+                else if (_train && CanHandOver && !job.Primitive && r.Kind != "worm")
                 {
                     <p class="model-import__next"><strong>Next:</strong> the factory trains it to stand, then walk. Follow it in <a href="/global/factory">Software Factory ›</a>, or give it more to learn.</p>
                 }
                 else
                 {
-                    <p class="model-import__next"><strong>Next:</strong> give it something to learn.</p>
+                    <p class="model-import__next"><strong>Next:</strong> start training <strong>@starter.Title</strong> right now or customize a behaviour.</p>
+                }
+                @if (_problem is not null)
+                {
+                    <p class="behaviour-problem" role="alert">@_problem</p>
                 }
                 <div class="behaviour-actions">
+                    <RadzenButton Text="@($"Start training {starter.Title} now")" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary"
+                                  Click="@(() => StartStarterBehaviourAsync(job.ModelId, r))"
+                                  Disabled="@(_startingStarter || _starterStatus is not null)" IsBusy="@_startingStarter"
+                                  BusyText="Starting…" />
                     @if (OnAddBehaviour.HasDelegate)
                     {
-                        <RadzenButton Text="Add a behaviour" Icon="add" ButtonStyle="ButtonStyle.Primary"
+                        <RadzenButton Text="Add a behaviour" Icon="add" ButtonStyle="ButtonStyle.Secondary"
                                       Click="@(() => OnAddBehaviour.InvokeAsync(job.ModelId))" />
                     }
                     <RadzenButton Text="Add another model" ButtonStyle="ButtonStyle.Light" Click="StartAnotherAsync" />

@@ -1433,18 +1433,71 @@ def register_work(work: list, state: State, charter: dict) -> bool:
 
 # --------------------------------------------------------------------------- when each item should start
 
-LANES = (("colab_gpu", "Google Colab"), ("cloud", "Google Cloud"))
-TYPICAL_MIN = {"colab_gpu": 40.0, "cloud": 90.0}  # until there is history
+
+def watch_laptop_training(state: State, behaviours: dict) -> list:
+    """Read live laptop training runs from the local site's inventory endpoint (returns [] if offline or unreachable)."""
+    try:
+        url = site_runs.site_url()
+        if not url:
+            return []
+        with urllib.request.urlopen(f"{url}/api/global/inventory", timeout=10) as r:
+            items = json.loads(r.read().decode("utf-8")).get("items", [])
+    except (OSError, ValueError):
+        return []
+
+    now = now_utc()
+    launched = set(state.data.get("launched", []))
+    out = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if item.get("category") != "training":
+            continue
+        status = str(item.get("status") or "")
+        if not status.startswith("Running"):
+            continue
+        target = str(item.get("trainingTarget") or "").lower()
+        where = str(item.get("where") or "").lower()
+        if target != "laptop" and "laptop" not in where:
+            continue
+        run_id = str(item.get("id") or "")
+        if not run_id:
+            continue
+        rec = state.data["runs"].get(run_id) or {}
+        device = rec.get("device") or ("laptop_gpu" if has_local_nvidia_gpu() else "laptop_cpu")
+        updated = parse_iso(item.get("updatedAt"))
+        elapsed_s = max(0.0, (now - updated).total_seconds()) if updated else 0.0
+        pct = item.get("progressPercent")
+        iter_val = int(round(pct)) if isinstance(pct, (int, float)) else None
+        out.append({
+            "run_id": run_id,
+            "device": device,
+            "owner": "factory" if run_id in launched else "manual",
+            "creature": item.get("modelId"),
+            "skill": item.get("skill"),
+            "behaviour": item.get("behaviourId"),
+            "elapsed_s": elapsed_s,
+            "iter": iter_val,
+            "iters": 100 if iter_val is not None else None,
+            "last_line": item.get("details") or status,
+        })
+    return out
+
+
+LANES = (("laptop_gpu", "This laptop (GPU)"), ("colab_gpu", "Google Colab"), ("cloud", "Google Cloud"))
+TYPICAL_MIN = {"laptop_gpu": 25.0, "colab_gpu": 40.0, "cloud": 90.0}  # until there is history
 MANUAL_COOL_DOWN = dt.timedelta(minutes=15)  # maybe_launch waits this long after a run started by hand ends
 
 
 def lane_of(device: str | None) -> str:
+    if device in ("laptop_gpu", "laptop_cpu", "laptop"):
+        return "laptop_gpu"
     return "colab_gpu" if device == "colab_gpu" else "cloud"
 
 
 def typical_minutes(state: State) -> dict:
     """How long a run takes on each lane: the median of the last 6 finished runs there (runs under 10 min crashed)."""
-    spans: dict[str, list[float]] = {"colab_gpu": [], "cloud": []}
+    spans: dict[str, list[float]] = {lane: [] for lane, _ in LANES}
     for run_id, rec in state.data["runs"].items():
         sm = rec.get("summary") or {}
         start, end = parse_iso(sm.get("started")), parse_iso(sm.get("ended"))
@@ -1521,7 +1574,7 @@ def plan_starts(
         it["starts_at"], it["lane"] = None, None
         if not launching or it.get("status") != "queued":
             continue
-        allowed = ["colab_gpu"] if needs_colab(it, charter) else ["colab_gpu", "cloud"]
+        allowed = ["colab_gpu"] if needs_colab(it, charter) else ["laptop_gpu", "colab_gpu", "cloud"]
         if not COLAB.warp_supported_skill(it.get("skill")):
             allowed = ["cloud"]
         best = None
@@ -1829,7 +1882,10 @@ def _cycle(charter: dict) -> int:
         # Watch & evaluate headless Google Colab GPU runs alongside GCP runs.
         colab_training = watch_colab_training(state, charter, behaviours)
         judge_finished_colab(state, charter, behaviours, baseline)
-        training = training + colab_training
+        laptop_training = watch_laptop_training(state, behaviours) if site is not None else []
+        training = training + colab_training + laptop_training
+    elif site is not None:
+        training = watch_laptop_training(state, behaviours)
     if site is not None and state.data.get("pending_adopt"):
         if site_runs.post("/api/global/training/adopt", {}, timeout=300.0) is not None:
             state.data["pending_adopt"] = False
@@ -1852,10 +1908,11 @@ def _cycle(charter: dict) -> int:
         work = work_items(state, charter, behaviours, training)
     why_not = None
     colab_busy = any(t.get("device") == "colab_gpu" for t in training)
-    gcp_busy = any(t.get("device") != "colab_gpu" for t in training)
+    laptop_busy = any(t.get("device") in ("laptop_gpu", "laptop_cpu", "laptop") for t in training)
+    gcp_busy = any(t.get("device") not in ("colab_gpu", "laptop_gpu", "laptop_cpu", "laptop") for t in training)
     can_launch_colab = (not colab_busy) and (COLAB.detect_auth_mode() is not None)
     can_launch_gcp = (not gcp_busy) and (cloud is not None) and (not error)
-    can_launch_laptop = site is not None
+    can_launch_laptop = (not laptop_busy) and (site is not None)
     if can_launch_colab or can_launch_gcp or can_launch_laptop:
         try:
             why_not = maybe_launch(
@@ -1878,7 +1935,8 @@ def _cycle(charter: dict) -> int:
                 if (cloud is not None and not error)
                 else []
             )
-            training = gcp_now + watch_colab_training(state, charter, behaviours)
+            laptop_now = watch_laptop_training(state, behaviours) if site is not None else []
+            training = gcp_now + watch_colab_training(state, charter, behaviours) + laptop_now
             work = work_items(state, charter, behaviours, training)
     over = budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]
     controls_now = owner_controls()
@@ -1886,15 +1944,14 @@ def _cycle(charter: dict) -> int:
     auto_create = controls_now["auto_create"]
     mode = ("off" if not charter.get("enabled", True) else "training" if training else
             "over_budget" if over else "paused" if paused or not charter.get("launching") else "idle")  # fmt: skip
-    has_colab_now = any(t.get("device") == "colab_gpu" for t in training)
-    has_gcp_now = any(t.get("device") != "colab_gpu" for t in training)
-    where = (
-        "Google Colab GPU + Google Cloud"
-        if (has_colab_now and has_gcp_now)
-        else "Google Colab GPU"
-        if has_colab_now
-        else "Google Cloud"
-    )
+    active_labels = []
+    if any(t.get("device") in ("laptop_gpu", "laptop_cpu", "laptop") for t in training):
+        active_labels.append("This laptop (GPU)")
+    if any(t.get("device") == "colab_gpu" for t in training):
+        active_labels.append("Google Colab GPU")
+    if any(t.get("device") not in ("colab_gpu", "laptop_gpu", "laptop_cpu", "laptop") for t in training):
+        active_labels.append("Google Cloud")
+    where = " + ".join(active_labels) if active_labels else "Google Cloud"
     note = (f"{len(training)} run(s) on {where}" + (" (paused: nothing new starts)" if paused else "") if training
             else "Paused on the website: nothing new starts until you press Resume" if paused else
             "Watching only: it starts training once you approve the charter (scripts/global/unite_factory.json)"
@@ -1908,7 +1965,8 @@ def _cycle(charter: dict) -> int:
     plan = plan_starts(
         work, training, state, charter, now=now_utc(),
         next_cycle=started_at + dt.timedelta(minutes=cycle_minutes(charter)),
-        lanes_on={"colab_gpu": "colab_gpu" in devices_on and COLAB.detect_auth_mode() is not None,
+        lanes_on={"laptop_gpu": site is not None and has_local_nvidia_gpu() and "laptop_gpu" in devices_on,
+                  "colab_gpu": "colab_gpu" in devices_on and COLAB.detect_auth_mode() is not None,
                   "cloud": cloud is not None and not error and any(d in devices_on for d in ("gpu", "cpu"))},
         launching=bool(charter.get("launching")) and not paused and not over,
     )  # fmt: skip

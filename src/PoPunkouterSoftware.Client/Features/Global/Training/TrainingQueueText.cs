@@ -51,6 +51,7 @@ public static class TrainingQueueText
 
     public static string LaneLabel(string? lane) => lane switch
     {
+        "laptop_gpu" or "laptop_cpu" or "laptop" => "This laptop (GPU)",
         "colab_gpu" => "Google Colab",
         "cloud" => "Google Cloud",
         null or "" => "—",

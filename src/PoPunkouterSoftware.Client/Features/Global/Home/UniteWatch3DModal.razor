@@ -30,10 +30,28 @@
                         }
                     </div>
                 }
+                @if (ShowContinue)
+                {
+                    <RadzenButton Text="Continue training" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                  Click="@(() => TrainFromModalAsync(continueRun: true, quick: false))"
+                                  Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
+                                  BusyText="Starting…"
+                                  title="Resume the newest stopped laptop session from its checkpoint."
+                                  aria-label="@($"Continue training {Item.Name}")" />
+                }
+                @if (ShowQuickSmoke)
+                {
+                    <RadzenButton Text="Quick smoke (25 iters)" Icon="bolt" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                  Click="@(() => TrainFromModalAsync(continueRun: false, quick: true))"
+                                  Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
+                                  BusyText="Starting…"
+                                  title="Run a fast 25-iteration GPU smoke check on this laptop."
+                                  aria-label="@($"Quick smoke train {Item.Name}")" />
+                }
                 @if (ShowMarkComplete)
                 {
                     <RadzenButton Text="Mark Complete" Icon="check_circle" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
-                                  Click="MarkCompleteAsync" Disabled="@(_completing || !CanComplete)" IsBusy="@_completing"
+                                  Click="MarkCompleteAsync" Disabled="@(_completing || _trainingBusy || !CanComplete)" IsBusy="@_completing"
                                   BusyText="Publishing…"
                                   title="@(CanComplete ? "Publish this brain as Complete and add it to The Playground." : "Mark Complete needs your PC (localhost) or the UNITE tools service.")"
                                   aria-label="@($"Mark {Item.Name} Complete")" />
@@ -41,9 +59,22 @@
             </div>
         </div>
 
-        @if (_completeResult is { } res)
+        @if (_actionResult is { } res)
         {
-            <ActionResult Ok="@res.Ok" Summary="@_completeSummary" Details="@res.Output" OpenDetails="@(!res.Ok)" />
+            <ActionResult Ok="@res.Ok" Summary="@_actionSummary" Details="@res.Output" OpenDetails="@(!res.Ok)" />
+        }
+
+        @if (FailureReasons.Count > 0)
+        {
+            <section class="uwm-failures" aria-label="Why checks failed">
+                <strong>Why checks failed</strong>
+                <ul class="uwm-failures__list">
+                    @foreach (var reason in FailureReasons)
+                    {
+                        <li>@reason</li>
+                    }
+                </ul>
+            </section>
         }
 
         @if (!string.IsNullOrWhiteSpace(PolicySha256))
@@ -71,8 +102,11 @@
     [Parameter] public EventCallback<TrainActionResponse> OnCompleted { get; set; }
 
     private bool _completing;
-    private TrainActionResponse? _completeResult;
-    private string _completeSummary = "";
+    private bool _trainingBusy;
+    private TrainActionResponse? _actionResult;
+    private string _actionSummary = "";
+    private string? _loadedBehaviourId;
+    private UniteBehaviourDetailDto? _detail;
 
     private string ModelId => Item?.ModelId ?? "";
     private string BehaviourId => Item?.BehaviourId ?? "";
@@ -81,30 +115,110 @@
         && !string.IsNullOrWhiteSpace(BehaviourId)
         && !string.IsNullOrWhiteSpace(PolicySha256)
         && !UniteHomeTree.IsCompleteBehaviour(Item);
+    private bool ShowQuickSmoke => Item is not null
+        && !string.IsNullOrWhiteSpace(BehaviourId)
+        && !UniteHomeTree.IsCompleteBehaviour(Item)
+        && _detail?.LaptopAvailable == true;
+    private bool ShowContinue => ShowQuickSmoke
+        && !string.IsNullOrWhiteSpace(_detail?.ContinueRunId);
+
+    private List<string> FailureReasons
+    {
+        get
+        {
+            if (Item is null || UniteHomeTree.IsCompleteBehaviour(Item))
+                return [];
+            var reasons = new List<string>();
+            var candidate = _detail?.Candidates.FirstOrDefault(c => string.Equals(c.PolicySha256, PolicySha256, StringComparison.OrdinalIgnoreCase))
+                ?? _detail?.Candidates.FirstOrDefault();
+            if (candidate is not null)
+            {
+                foreach (var check in candidate.Checks.Where(c => c.State == ContractChecks.Fail))
+                    reasons.Add($"{check.Id} {check.Label}: {check.Reason ?? "did not pass"}");
+                foreach (var corner in candidate.Corners.Where(kv => !kv.Value).OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                {
+                    var label = GlobalBrainStore.CornerLabel(corner.Key, ModelId);
+                    if (!reasons.Any(r => r.Contains(label, StringComparison.OrdinalIgnoreCase)))
+                        reasons.Add($"Corner failed: {label}");
+                }
+            }
+            else if (Item.Corners.Any(kv => !kv.Value))
+            {
+                foreach (var corner in Item.Corners.Where(kv => !kv.Value).OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                    reasons.Add($"Corner failed: {GlobalBrainStore.CornerLabel(corner.Key, ModelId)}");
+            }
+            return reasons;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BehaviourId) || string.Equals(_loadedBehaviourId, BehaviourId, StringComparison.Ordinal))
+            return;
+        _loadedBehaviourId = BehaviourId;
+        _detail = null;
+        try
+        {
+            _detail = await Api.GetBehaviourAsync(BehaviourId);
+        }
+        catch (Exception)
+        {
+            // Non-fatal: the 3D player and Mark Complete button still work without candidate diagnostics.
+        }
+    }
 
     private async Task MarkCompleteAsync()
     {
         if (_completing || !CanComplete || !ShowMarkComplete)
             return;
         _completing = true;
-        _completeResult = null;
+        _actionResult = null;
         try
         {
             var resp = await Api.CompleteBehaviourAsync(BehaviourId, PolicySha256);
-            _completeResult = resp;
-            _completeSummary = BehaviourTrainingPanel.FirstLine(resp.Output);
+            _actionResult = resp;
+            _actionSummary = BehaviourTrainingPanel.FirstLine(resp.Output);
             if (resp.Ok && OnCompleted.HasDelegate)
                 await OnCompleted.InvokeAsync(resp);
         }
         catch (Exception ex)
         {
             var msg = FriendlyError.Describe(ex);
-            _completeResult = new TrainActionResponse { Ok = false, Mode = "complete", Output = msg };
-            _completeSummary = msg;
+            _actionResult = new TrainActionResponse { Ok = false, Mode = "complete", Output = msg };
+            _actionSummary = msg;
         }
         finally
         {
             _completing = false;
+        }
+    }
+
+    private async Task TrainFromModalAsync(bool continueRun, bool quick)
+    {
+        if (_trainingBusy || string.IsNullOrWhiteSpace(BehaviourId))
+            return;
+        _trainingBusy = true;
+        _actionResult = null;
+        try
+        {
+            var resp = await Api.TrainBehaviourAsync(BehaviourId, new BehaviourTrainRequest
+            {
+                Target = TrainingTargets.Laptop,
+                Continue = continueRun,
+                Quick = quick,
+            });
+            _actionResult = resp;
+            _actionSummary = BehaviourTrainingPanel.FirstLine(resp.Output);
+        }
+        catch (Exception ex)
+        {
+            var msg = FriendlyError.Describe(ex);
+            _actionResult = new TrainActionResponse { Ok = false, Mode = "laptop", Output = msg };
+            _actionSummary = msg;
+        }
+        finally
+        {
+            _trainingBusy = false;
         }
     }
 

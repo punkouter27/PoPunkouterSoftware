@@ -177,6 +177,7 @@ public sealed class ModelPackExportRequest
     public List<string> Brains { get; set; } = [];
     public bool RunAccept { get; set; }
     public bool IncludeUe5Presets { get; set; } = true;
+    public bool DryRun { get; set; }
 }
 
 /// <summary>A repo "Export to repo" can write to, as the Results page lists it.</summary>

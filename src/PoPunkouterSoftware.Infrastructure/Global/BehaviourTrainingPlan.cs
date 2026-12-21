@@ -49,9 +49,9 @@ public static class BehaviourTrainingPlan
         bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null) =>
         (gpu
             ? $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE " +
-              $"--iters {TrainingSchedule.PlannedIterations(true, quick)} " +
+              $"--iters {TrainingSchedule.PlannedIterations(true, quick, b.Skill)} " +
               $"--num-envs {TrainingSchedule.GpuNumEnvs} --steps {TrainingSchedule.GpuStepsPerEnv} --out {outDir}"
-            : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {TrainingSchedule.PlannedIterations(false, quick)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
+            : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {TrainingSchedule.PlannedIterations(false, quick, b.Skill)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
               $"--cpu --workers {Workers} --out {outDir}")
         + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")

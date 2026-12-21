@@ -106,9 +106,9 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("ImproveGlobalBehaviour")
             .RequireSameOrigin();
 
-        // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (or shared brain store fallback) ──
+        // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (archive or brain store fallback) ──
         behaviours.MapGet("/{id}/candidates/{sha}/{kind}", async (string id, string sha, string kind, UniteBehaviourStore store,
-                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, UniteBrainStore brains, CancellationToken ct) =>
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, UniteRunArchive runArchive, UniteBrainStore brains, CancellationToken ct) =>
             {
                 if (kind is not ("onnx" or "sidecar") || sha.Length != 64 || !sha.All(char.IsAsciiHexDigitLower))
                     return Results.NotFound();
@@ -119,6 +119,17 @@ internal static partial class GlobalBehaviourEndpoints
                 var bytes = candidate.Target == TrainingTargets.Cloud
                     ? await cloud.ReadRunBytesAsync(candidate.RunId, file, ct)
                     : await laptop.ReadRunBytesAsync(candidate.RunId, file, ct);
+                if (bytes is null && runArchive.IsEnabled && BehaviourRunAdoption.IsRunId(candidate.RunId))
+                {
+                    try
+                    {
+                        bytes = await runArchive.ReadAsync(candidate.RunId, file, ct);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        bytes = null;
+                    }
+                }
                 if (bytes is null)
                 {
                     // Best effort: a host without brain-store access (403, no credential) falls through to the
@@ -364,11 +375,14 @@ internal static partial class GlobalBehaviourEndpoints
                     brains.Add(BrainStoreIndex.Find(index, name)!);
                 }
 
-                var exported = await exporter.CopyPackToGitHubAsync(modelId, brains, target, request.RunAccept, request.IncludeUe5Presets, ct);
+                var exported = await exporter.CopyPackToGitHubAsync(modelId, brains, target, request.RunAccept, request.IncludeUe5Presets, request.DryRun, ct);
                 await history.RecordAsync(HistoryKinds.Export, $"pack:{target.Repo}:{modelId}",
-                    $"Pushed {modelId} pack ({brains.Count} brain(s)) to GitHub ({target.Repo})", ct,
+                    request.DryRun
+                        ? $"Dry-run verified {modelId} pack ({brains.Count} brain(s)) for {target.Repo}"
+                        : $"Pushed {modelId} pack ({brains.Count} brain(s)) to GitHub ({target.Repo})", ct,
                     outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: modelId,
-                    details: [$"Model: {modelId}", $"Repo: {target.Repo}", $"Brains: {string.Join(", ", brains.Select(b => b.Name))}"]);
+                    details: [$"Model: {modelId}", $"Repo: {target.Repo}", $"Brains: {string.Join(", ", brains.Select(b => b.Name))}",
+                        request.DryRun ? "Mode: dry-run (no commit/push)" : ""]);
                 return Results.Ok(exported);
             })
             .WithTags("Global")

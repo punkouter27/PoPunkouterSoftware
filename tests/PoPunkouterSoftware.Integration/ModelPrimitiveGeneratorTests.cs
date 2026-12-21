@@ -58,5 +58,19 @@ public sealed class ModelPrimitiveGeneratorTests
         ModelPrimitiveGenerator.IsExplicitlyRigidPrompt("A static prop chair with no joints")
             .Should().BeTrue();
         ModelPrimitives.ChairMotors.Should().Be(8);
+
+        // Non-blocking morphology warnings for under-actuated worms, low-actuator quadrupeds, extreme mass, and empty geoms.
+        var wormWarn = ModelPrimitiveGenerator.AnalyzeMorphologyWarnings(
+            new ModelGenerateRequest { Prompt = "A tiny worm" },
+            new ModelGeneratePreviewDto { Ok = true, Kind = "worm", Bodies = 4, Actuators = 2, MassKg = 0.01 });
+        wormWarn.Should().Contain(w => w.Contains("Worm has only 2 actuator(s)"))
+            .And.Contain(w => w.Contains("very low"))
+            .And.Contain(w => w.Contains("No primitive geoms"));
+
+        var quadWarn = ModelPrimitiveGenerator.AnalyzeMorphologyWarnings(
+            null,
+            new ModelGeneratePreviewDto { Ok = true, Kind = "quadruped", Bodies = 5, Actuators = 4, MassKg = 250, Geoms = [new()] });
+        quadWarn.Should().Contain(w => w.Contains("quadruped has only 4 actuator(s)"))
+            .And.Contain(w => w.Contains("very high"));
     }
 }

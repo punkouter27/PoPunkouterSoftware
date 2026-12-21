@@ -64,10 +64,13 @@ public sealed class AiTriageService
     private const string TokenScope = "https://cognitiveservices.azure.com/.default";
     private const int MaxDigestCacheEntries = 64;
     private static readonly TimeSpan DigestCacheTtl = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan AuthProbeCacheTtl = TimeSpan.FromSeconds(60);
 
     private sealed record CachedCompletion(AiTriageResult Result, DateTimeOffset ExpiresAtUtc);
+    private sealed record CachedAuthCheck(bool Ready, string? Reason, DateTimeOffset ExpiresAtUtc);
 
     private readonly ConcurrentDictionary<string, CachedCompletion> _digestCache = new(StringComparer.Ordinal);
+    private volatile CachedAuthCheck? _authProbeCache;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _config;
     private readonly ILogger<AiTriageService> _log;
@@ -92,6 +95,43 @@ public sealed class AiTriageService
     /// narrative without removing the integration.
     /// </summary>
     public bool IsEnabled => _config.GetValue("FeatureFlags:EnableAiSummary", true);
+
+    /// <summary>
+    /// Fast, cached (60 s) auth readiness probe so local UI can surface missing/expired <c>az login</c>
+    /// before the user submits a generation request.
+    /// </summary>
+    public async Task<(bool Ready, string? Reason)> CheckAuthReadyAsync(CancellationToken ct = default)
+    {
+        if (!IsEnabled)
+            return (false, "AI generation is disabled (FeatureFlags:EnableAiSummary is false).");
+        if (ApiKey is not null)
+            return (true, null);
+        if (_credential is null)
+            return (false, "Azure AI credentials are not configured on this host (set StatusNarrator:ApiKey, AzureOpenAI:ApiKey, or sign in with az login).");
+
+        var now = DateTimeOffset.UtcNow;
+        if (_authProbeCache is { } cached && cached.ExpiresAtUtc > now)
+            return (cached.Ready, cached.Reason);
+
+        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        probeCts.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            _ = await _credential.GetTokenAsync(new TokenRequestContext([TokenScope]), probeCts.Token);
+            _authProbeCache = new CachedAuthCheck(true, null, now + AuthProbeCacheTtl);
+            return (true, null);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is Azure.Identity.AuthenticationFailedException or OperationCanceledException)
+        {
+            const string reason = "Azure AI needs sign-in: run AZURE_CORE_ENABLE_BROKER_ON_WINDOWS=false az login --tenant \"28e2074a-9756-49cb-9bde-314aba4d2bbe\"";
+            _authProbeCache = new CachedAuthCheck(false, reason, now + AuthProbeCacheTtl);
+            return (false, reason);
+        }
+    }
 
     private string Endpoint => Coalesce(_config["StatusNarrator:Endpoint"], DefaultEndpoint).TrimEnd('/');
     private string Deployment => Coalesce(_config["StatusNarrator:Deployment"], DefaultDeployment);

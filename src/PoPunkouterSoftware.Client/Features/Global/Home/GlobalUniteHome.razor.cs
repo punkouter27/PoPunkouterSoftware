@@ -69,6 +69,7 @@ public partial class GlobalUniteHome
     private AppModal? _exportModal;
     private HomeModelRow? _exportModel;
     private List<string> _packSelectedRepos = [];
+    private bool _packDryRun;
     private bool _packAccept;
     private bool _packBusy;
     private string? _packProgress;
@@ -308,13 +309,14 @@ public partial class GlobalUniteHome
                 .WithUrl(Nav.ToAbsoluteUri("/hubs/refresh"))
                 .WithAutomaticReconnect()
                 .Build();
-            _hub.On<object>("TrainingUpdated", _ => InvokeAsync(async () =>
+            _hub.On<System.Text.Json.JsonElement>("TrainingUpdated", msg => InvokeAsync(async () =>
             {
-                if (!_disposed)
-                {
-                    Api.InvalidateGlobal();
-                    await LoadAsync();
-                }
+                if (_disposed)
+                    return;
+                if (TryPatchLiveProgress(msg))
+                    return;
+                Api.InvalidateGlobal();
+                await LoadAsync();
             }));
             _hub.Reconnecting += _ => InvokeAsync(StateHasChanged);
             _hub.Reconnected += _ => InvokeAsync(StateHasChanged);
@@ -326,6 +328,64 @@ public partial class GlobalUniteHome
         {
             // Non-fatal: the header's Refresh shows while the connection is down.
         }
+    }
+
+    private bool TryPatchLiveProgress(System.Text.Json.JsonElement msg)
+    {
+        if (msg.ValueKind != System.Text.Json.JsonValueKind.Object)
+            return false;
+        if (!msg.TryGetProperty("kind", out var kindEl) || !string.Equals(kindEl.GetString(), "progress", StringComparison.Ordinal))
+            return false;
+        if (_data is null || !msg.TryGetProperty("progressPercent", out var pctEl) || pctEl.ValueKind != System.Text.Json.JsonValueKind.Number)
+            return false;
+
+        var runId = msg.TryGetProperty("runId", out var rEl) ? rEl.GetString() : null;
+        var behId = msg.TryGetProperty("behaviourId", out var bEl) ? bEl.GetString() : null;
+        var pct = pctEl.GetDouble();
+        var iter = msg.TryGetProperty("iter", out var iEl) && iEl.ValueKind == System.Text.Json.JsonValueKind.Number ? iEl.GetInt64() : (long?)null;
+        var total = msg.TryGetProperty("totalIters", out var tEl) && tEl.ValueKind == System.Text.Json.JsonValueKind.Number ? tEl.GetInt64() : (long?)null;
+        var steps = msg.TryGetProperty("envSteps", out var sEl) && sEl.ValueKind == System.Text.Json.JsonValueKind.Number ? sEl.GetInt64() : (long?)null;
+        var epSec = msg.TryGetProperty("episodeSeconds", out var epEl) && epEl.ValueKind == System.Text.Json.JsonValueKind.Number ? epEl.GetDouble() : (double?)null;
+        var falls = msg.TryGetProperty("fallsPerMinute", out var fEl) && fEl.ValueKind == System.Text.Json.JsonValueKind.Number ? fEl.GetDouble() : (double?)null;
+
+        var patched = false;
+        foreach (var item in _data.Items)
+        {
+            if ((!string.IsNullOrWhiteSpace(runId) && string.Equals(item.Id, runId, StringComparison.Ordinal))
+                || (!string.IsNullOrWhiteSpace(behId) && string.Equals(item.BehaviourId, behId, StringComparison.Ordinal)))
+            {
+                item.ProgressPercent = pct;
+                if (steps is not null)
+                    item.EnvSteps = steps;
+                if (epSec is not null)
+                    item.EpisodeSeconds = epSec;
+                if (falls is not null)
+                    item.FallsPerMinute = falls;
+                patched = true;
+            }
+        }
+        if (_factory is { Training.Count: > 0 })
+        {
+            foreach (var run in _factory.Training)
+            {
+                if ((!string.IsNullOrWhiteSpace(runId) && string.Equals(run.RunId, runId, StringComparison.Ordinal))
+                    || (!string.IsNullOrWhiteSpace(behId) && string.Equals(run.Behaviour, behId, StringComparison.Ordinal)))
+                {
+                    if (iter is not null)
+                        run.Iter = iter;
+                    if (total is not null)
+                        run.Iters = total;
+                    if (epSec is not null && falls is not null)
+                        run.LastLine = $"iter {iter}/{total} steps={steps} ep={epSec:0.0}s falls/min={falls:0.0}";
+                    patched = true;
+                }
+            }
+        }
+        if (!patched)
+            return false;
+        RebuildModels();
+        StateHasChanged();
+        return true;
     }
 
     private async Task LoadAsync()

@@ -108,6 +108,7 @@ public sealed class ModelImportStatusDto
 {
     public bool Available { get; set; }
     public bool AiAvailable { get; set; }
+    public string? AiReason { get; set; }
     public string? Reason { get; set; }
     public int MaxMegabytes { get; set; }
     public bool UploadAvailable { get; set; }
@@ -158,6 +159,15 @@ public sealed class ModelImportResultDto
     public string? Error { get; set; }
 }
 
+/// <summary>One local preflight check reported by <c>GET /api/global/host</c> so setup issues show before starting work.</summary>
+public sealed class GlobalPreflightItemDto
+{
+    public string Name { get; set; } = "";
+    public bool Ok { get; set; }
+    public string Detail { get; set; } = "";
+    public string? FixCommand { get; set; }
+}
+
 /// <summary>What the current host can do (<c>GET /api/global/host</c>).</summary>
 public sealed class GlobalHostCapabilitiesDto
 {
@@ -179,4 +189,5 @@ public sealed class GlobalHostCapabilitiesDto
     public bool CanPublish { get; set; }
     public bool CanExportToRepos { get; set; }
     public bool CanGenerateSkills { get; set; }
+    public List<GlobalPreflightItemDto> Preflight { get; set; } = [];
 }

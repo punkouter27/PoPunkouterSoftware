@@ -462,5 +462,11 @@ public sealed class UniteHomeTreeTests
         TrainingQueueText.IsHighlighted(spiderRow, "audience_spider8_stand", "audience_spider8", "stand").Should().BeTrue();
         TrainingQueueText.IsHighlighted(spiderWalkRow, "audience_spider8_stand", "audience_spider8", "stand").Should().BeFalse("only the clicked training is highlighted");
         TrainingQueueText.IsHighlighted(spiderWalkRow, null, "audience_spider8", null).Should().BeTrue("model-only links still highlight all rows for that model");
+
+        // GPU locomotion skills default to 1200 iterations; posture/stand stays 500; quick smoke stays 25.
+        TrainingSchedule.PlannedIterations(gpu: true, quick: false, skill: "crawl_patrol").Should().Be(TrainingSchedule.GpuLocomotionIterations);
+        TrainingSchedule.PlannedIterations(gpu: true, quick: false, skill: "stand").Should().Be(TrainingSchedule.GpuIterations);
+        TrainingSchedule.PlannedIterations(gpu: true, quick: true, skill: "crawl_patrol").Should().Be(TrainingSchedule.GpuQuickIterations);
+        TrainingSchedule.PlannedIterations(gpu: false, quick: false, skill: "walk").Should().Be(TrainingSchedule.Iterations);
     }
 }

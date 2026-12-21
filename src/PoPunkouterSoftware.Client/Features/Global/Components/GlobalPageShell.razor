@@ -30,6 +30,31 @@
                 @Header
             </header>
         }
+        @if (_host is { IsLocalPc: true, Preflight.Count: > 0 } localHost)
+        {
+            var failing = localHost.Preflight.Where(p => !p.Ok).ToList();
+            if (failing.Count > 0)
+            {
+                <details class="global-preflight" role="status" aria-label="Local environment preflight checks">
+                    <summary class="global-preflight__summary">
+                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"{failing.Count} local check{(failing.Count == 1 ? "" : "s")} need attention")" />
+                        <span class="global-note">@string.Join(" · ", failing.Select(p => p.Name))</span>
+                    </summary>
+                    <ul class="global-preflight__list">
+                        @foreach (var item in failing)
+                        {
+                            <li>
+                                <strong>@item.Name:</strong> @item.Detail
+                                @if (!string.IsNullOrWhiteSpace(item.FixCommand))
+                                {
+                                    <code class="global-preflight__cmd">@item.FixCommand</code>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        }
         @if (!string.IsNullOrWhiteSpace(Error))
         {
             <ErrorRetryBanner Title="@ErrorTitle" Message="@Error" OnRetry="OnRetry" />

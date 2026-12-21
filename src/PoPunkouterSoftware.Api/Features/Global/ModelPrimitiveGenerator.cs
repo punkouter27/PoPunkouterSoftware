@@ -27,6 +27,10 @@ public sealed partial class ModelPrimitiveGenerator(
 
     public bool IsAiAvailable => ai.IsEnabled;
 
+    /// <summary>Checks both feature flag and live credential readiness (60 s cached).</summary>
+    public Task<(bool Ready, string? Reason)> CheckAiReadyAsync(CancellationToken ct = default) =>
+        ai.CheckAuthReadyAsync(ct);
+
     /// <summary>True when MuJoCo runs on this PC (Development with the repo); otherwise the UNITE tools service runs it.</summary>
     public bool IsLocal => env.IsDevelopment() && local.RepoRoot is not null && !tools.UseOnPc;
 
@@ -110,6 +114,7 @@ public sealed partial class ModelPrimitiveGenerator(
                 : draft.Summary.Trim();
             preview.Description = request.Prompt.Trim();
             preview.Model = completion.Model ?? AiTriageService.DefaultDeployment;
+            AppendWarnings(preview, AnalyzeMorphologyWarnings(request, preview));
             return (preview, null);
         }
 
@@ -122,7 +127,10 @@ public sealed partial class ModelPrimitiveGenerator(
     {
         if (PreviewUnavailable is { } why)
             return (null, why);
-        return await CompileMjcfPreviewAsync(request.Mjcf, request.Kind, request.Category, ct);
+        var (preview, err) = await CompileMjcfPreviewAsync(request.Mjcf, request.Kind, request.Category, ct);
+        if (preview is not null)
+            AppendWarnings(preview, AnalyzeMorphologyWarnings(null, preview));
+        return (preview, err);
     }
 
     /// <summary>Compiles a built-in preset (worm, spider, chair, cabinet) in MuJoCo and returns the 3D preview payload.</summary>
@@ -387,6 +395,46 @@ public sealed partial class ModelPrimitiveGenerator(
         }
 
         return null;
+    }
+
+    /// <summary>Non-blocking morphology sanity warnings shown beside the 3D preview before saving.</summary>
+    public static List<string> AnalyzeMorphologyWarnings(ModelGenerateRequest? request, ModelGeneratePreviewDto preview)
+    {
+        var warnings = new List<string>();
+        if (request?.Actuated is not false)
+        {
+            var kind = preview.Kind?.Trim().ToLowerInvariant() ?? "";
+            if (kind == ModelPrimitives.Worm)
+            {
+                var minMotors = Math.Max(4, Math.Max(0, preview.Bodies - 1) * 2);
+                if (preview.Actuators < minMotors)
+                    warnings.Add($"Worm has only {preview.Actuators} actuator(s) across {preview.Bodies} bodies; {minMotors}+ (pitch + yaw per segment) usually crawls more reliably.");
+            }
+            else if (kind is "quadruped" or "arachnid" && preview.Actuators < 8)
+            {
+                warnings.Add($"{kind} has only {preview.Actuators} actuator(s); fewer than 8 motors often struggles to balance or walk.");
+            }
+        }
+
+        if (preview.MassKg is > 0 and < 0.05)
+            warnings.Add($"Total mass is very low ({preview.MassKg:0.####} kg); extreme softness or contact jitter can occur.");
+        else if (preview.MassKg > 200)
+            warnings.Add($"Total mass is very high ({preview.MassKg:0.#} kg); double-check actuator force limits.");
+
+        if (preview.Geoms.Count == 0)
+            warnings.Add("No primitive geoms were reported by the preview compiler.");
+
+        return warnings;
+    }
+
+    private static void AppendWarnings(ModelGeneratePreviewDto preview, IEnumerable<string> extra)
+    {
+        var seen = preview.Warnings.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var warning in extra)
+        {
+            if (seen.Add(warning))
+                preview.Warnings.Add(warning);
+        }
     }
 
     /// <summary>True only when the user explicitly asked for a static/rigid 0-joint prop.</summary>

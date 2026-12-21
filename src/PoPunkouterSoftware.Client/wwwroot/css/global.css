@@ -331,6 +331,12 @@ main .rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accen
 
 /* Host badge (Local PC vs Azure cloud mode) at the end of the tab line. */
 .global-hostbar { display: inline-flex; align-items: center; margin-left: auto; font-size: var(--po-text-xs); line-height: 1.4; }
+.global-preflight { border: 1px solid var(--po-border); border-left: 3px solid var(--po-danger); border-radius: var(--po-radius-sm); padding: 6px var(--po-space-2); margin: var(--po-space-1) 0; font-size: var(--po-text-xs); }
+.global-preflight__summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-2); cursor: pointer; list-style: none; }
+.global-preflight__list { margin: var(--po-space-2) 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 6px; }
+.global-preflight__cmd { display: block; margin-top: 4px; padding: 4px 6px; border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); overflow-x: auto; user-select: all; }
+.uwm-failures { border: 1px solid var(--po-border); border-left: 3px solid var(--po-danger); border-radius: var(--po-radius-sm); padding: 8px var(--po-space-2); margin: 0 0 var(--po-space-2); font-size: var(--po-text-xs); }
+.uwm-failures__list { margin: 4px 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 2px; }
 
 /* Grids that hide secondary columns on a phone fold them into phone-only content. */
 .is-phone-only { display: none; }

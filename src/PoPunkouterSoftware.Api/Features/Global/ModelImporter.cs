@@ -77,10 +77,11 @@ public sealed partial class ModelImporter(
                 ? null
                 : "Adding a model needs the UNITE tools service, which is not set up on this host (UniteTools:BaseUrl, UniteTools:ApiKey).";
 
-    public ModelImportStatusDto Status(bool aiAvailable = false) => new()
+    public ModelImportStatusDto Status(bool aiAvailable = false, string? aiReason = null) => new()
     {
         Available = PrimitiveUnavailable is null,
         AiAvailable = aiAvailable,
+        AiReason = aiReason,
         Reason = PrimitiveUnavailable,
         UploadAvailable = Unavailable is null,
         UploadReason = Unavailable,
@@ -90,9 +91,9 @@ public sealed partial class ModelImporter(
     };
 
     /// <summary>Status merged with recent jobs persisted in Table Storage (survives Azure F1 recycles).</summary>
-    public async Task<ModelImportStatusDto> StatusAsync(bool aiAvailable = false, CancellationToken ct = default)
+    public async Task<ModelImportStatusDto> StatusAsync(bool aiAvailable = false, string? aiReason = null, CancellationToken ct = default)
     {
-        var status = Status(aiAvailable);
+        var status = Status(aiAvailable, aiReason);
         var byId = status.Jobs.ToDictionary(j => j.Id, StringComparer.Ordinal);
         foreach (var persisted in await store.ListModelImportJobsAsync(10, ct))
         {

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.SignalR;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
@@ -13,7 +15,7 @@ namespace PoPunkouterSoftware.Api;
 /// Stop writes a <c>STOP</c> file the trainer checks after every iteration. A run that stops running is copied to the
 /// cloud run archive (<see cref="UniteRunArchive"/>), which is where the Azure site reads it.
 /// </summary>
-public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainingService local, TimeProvider clock,
+public sealed partial class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainingService local, TimeProvider clock,
     IHubContext<RefreshHub> hub, UniteRunArchive archive, ILogger<BehaviourLaptopTrainer> logger)
 {
     /// <summary>A run that has not written its log this long after starting is presumed dead (uv's first install included).</summary>
@@ -253,6 +255,15 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
         var process = Process.Start(psi) ?? throw new InvalidOperationException("PowerShell did not start.");
         _activeProcesses[runId] = process;
+        var runDir = Path.GetDirectoryName(logFile)!;
+        try
+        {
+            File.WriteAllText(Path.Combine(runDir, "run_pid.txt"), process.Id.ToString(CultureInfo.InvariantCulture));
+        }
+        catch (IOException)
+        {
+            // Run folder may already have been deleted during cleanup.
+        }
         NotifyTrainingUpdated(runId, behaviourId, "started");
 
         _ = Task.Run(async () =>
@@ -263,15 +274,20 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
                 await using var writer = new StreamWriter(stream) { AutoFlush = true };
                 var lastPush = DateTimeOffset.MinValue;
                 var gate = new SemaphoreSlim(1, 1);
+                LiveProgressMetrics? latestProgress = null;
 
                 async Task PumpAsync(StreamReader reader)
                 {
                     while (await reader.ReadLineAsync() is { } line)
                     {
+                        LiveProgressMetrics? snapshot;
                         await gate.WaitAsync();
                         try
                         {
                             await writer.WriteLineAsync(line);
+                            if (TryParseProgress(line) is { } parsed)
+                                latestProgress = parsed;
+                            snapshot = latestProgress;
                         }
                         finally
                         {
@@ -282,7 +298,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
                         if (now - lastPush >= TimeSpan.FromSeconds(2))
                         {
                             lastPush = now;
-                            NotifyTrainingUpdated(runId, behaviourId, "progress");
+                            NotifyTrainingUpdated(runId, behaviourId, "progress", snapshot);
                         }
                     }
                 }
@@ -292,8 +308,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
                 try
                 {
                     await File.WriteAllTextAsync(
-                        Path.Combine(Path.GetDirectoryName(logFile)!, "exit_code.txt"),
-                        process.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        Path.Combine(runDir, "exit_code.txt"),
+                        process.ExitCode.ToString(CultureInfo.InvariantCulture));
                 }
                 catch (IOException)
                 {
@@ -313,9 +329,71 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         });
     }
 
-    private void NotifyTrainingUpdated(string runId, string behaviourId, string kind)
+    private sealed record LiveProgressMetrics(int Iter, int TotalIters, double ProgressPercent, long EnvSteps, double EpisodeSeconds, double FallsPerMinute);
+
+    private static LiveProgressMetrics? TryParseProgress(string line)
     {
-        _ = hub.Clients.All.SendAsync("TrainingUpdated", new { runId, behaviourId, kind })
+        var match = ProgressLineRegex().Match(line);
+        if (!match.Success)
+            return null;
+        if (!int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var iter)
+            || !int.TryParse(match.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var total)
+            || total <= 0
+            || !long.TryParse(match.Groups[3].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var steps)
+            || !double.TryParse(match.Groups[4].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var epSec)
+            || !double.TryParse(match.Groups[5].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var falls))
+            return null;
+        return new LiveProgressMetrics(iter, total, Math.Clamp(100.0 * iter / total, 0.0, 100.0), steps, epSec, falls);
+    }
+
+    private static bool? IsSavedPidAlive(string folder)
+    {
+        var pidPath = Path.Combine(folder, "run_pid.txt");
+        if (!File.Exists(pidPath))
+            return null;
+        try
+        {
+            var raw = File.ReadAllText(pidPath).Trim();
+            if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) || pid <= 0)
+                return false;
+            using var proc = Process.GetProcessById(pid);
+            return !proc.HasExited;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+            return false;
+        }
+    }
+
+    private static void WriteExitCode(string folder, int code)
+    {
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "exit_code.txt"), code.ToString(CultureInfo.InvariantCulture));
+        }
+        catch (IOException)
+        {
+            // Run folder may already have been deleted.
+        }
+    }
+
+    private void NotifyTrainingUpdated(string runId, string behaviourId, string kind, LiveProgressMetrics? metrics = null)
+    {
+        object payload = metrics is null
+            ? new { runId, behaviourId, kind }
+            : new
+            {
+                runId,
+                behaviourId,
+                kind,
+                iter = metrics.Iter,
+                totalIters = metrics.TotalIters,
+                progressPercent = metrics.ProgressPercent,
+                envSteps = metrics.EnvSteps,
+                episodeSeconds = metrics.EpisodeSeconds,
+                fallsPerMinute = metrics.FallsPerMinute,
+            };
+        _ = hub.Clients.All.SendAsync("TrainingUpdated", payload)
             .ContinueWith(
                 t => logger.LogDebug(t.Exception, "SignalR TrainingUpdated broadcast failed for {RunId}", runId),
                 TaskContinuationOptions.OnlyOnFaulted);
@@ -330,6 +408,19 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         var folder = RunFolder(runId);
         if (!Directory.Exists(folder))
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = $"The run folder {BehaviourTrainingPlan.LaptopRunFolder(runId)} is missing." };
+
+        if (!_activeProcesses.ContainsKey(runId) && IsSavedPidAlive(folder) == false)
+        {
+            WriteExitCode(folder, 1);
+            NotifyTrainingUpdated(runId, "", "stopped");
+            return new TrainActionResponse
+            {
+                Ok = true,
+                Mode = "laptop",
+                RunId = runId,
+                Output = "Trainer process had already exited; marked the run stopped so the GPU lane is free.",
+            };
+        }
 
         File.WriteAllText(Path.Combine(folder, "STOP"), $"stop requested {clock.GetUtcNow():O}{Environment.NewLine}");
         return new TrainActionResponse
@@ -379,6 +470,29 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception or ObjectDisposedException)
             {
                 // Process already exited or disposed.
+            }
+        }
+        else if (Directory.Exists(folder))
+        {
+            var pidPath = Path.Combine(folder, "run_pid.txt");
+            if (File.Exists(pidPath)
+                && int.TryParse(File.ReadAllText(pidPath).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var savedPid)
+                && savedPid > 0)
+            {
+                try
+                {
+                    using var savedProc = Process.GetProcessById(savedPid);
+                    if (!savedProc.HasExited)
+                    {
+                        savedProc.Kill(entireProcessTree: true);
+                        savedProc.WaitForExit(3000);
+                        stopped = true;
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception or IOException)
+                {
+                    // Saved process already exited.
+                }
             }
         }
 
@@ -500,6 +614,13 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         // A session that already ended (stopped, failed, cancelled) never comes back to Running from its start grace.
         if (session.State != SessionStates.Running)
             return null;
+
+        if (!_activeProcesses.ContainsKey(session.RunId) && IsSavedPidAlive(folder) == false)
+        {
+            WriteExitCode(folder, 1);
+            return new CloudRunProbe(SessionStates.Failed, checkpoint,
+                "Trainer process is no longer running (exited externally)." + (checkpoint ? " Its last checkpoint can be continued." : ""), now);
+        }
 
         var activity = ActivityFiles
             .Select(f => Path.Combine(folder, f))
@@ -672,4 +793,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             return null;
         }
     }
+
+    [GeneratedRegex(@"iter\s+(\d+)/(\d+).*?steps=(\d+).*?ep=([\d.]+)s.*?falls/min=([\d.]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex ProgressLineRegex();
 }

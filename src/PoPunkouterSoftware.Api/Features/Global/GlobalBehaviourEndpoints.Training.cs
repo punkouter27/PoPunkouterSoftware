@@ -171,7 +171,7 @@ internal static partial class GlobalBehaviourEndpoints
                     }
 
                     var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum, generatedSkill);
-                    planned = TrainingSchedule.PlannedIterations(false, quick);
+                    planned = TrainingSchedule.PlannedIterations(false, quick, record.Skill);
                     launched = await cloud.LaunchBehaviourAsync(job, request.Dry, modelFiles, ct);
                     if (!request.Dry && !launched.Ok && launched.Mode == "quota-busy" && local.RepoRoot is { } factoryRoot)
                     {
@@ -191,7 +191,7 @@ internal static partial class GlobalBehaviourEndpoints
                 }
                 else
                 {
-                    planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill, dynamicSkills), quick);
+                    planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill, dynamicSkills), quick, record.Skill);
                     launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, request.Pipeline);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";

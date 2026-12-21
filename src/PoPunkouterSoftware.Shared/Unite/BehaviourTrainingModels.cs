@@ -67,6 +67,7 @@ public static class TrainingSchedule
     /// up to ~90 min at the 10.6 s/iteration measured on 2026-12-03.
     /// </summary>
     public const int GpuIterations = 500;
+    public const int GpuLocomotionIterations = 1200;
     public const int GpuQuickIterations = 25;
     public const int GpuNumEnvs = 4096;
     public const int GpuStepsPerEnv = 24;
@@ -74,9 +75,20 @@ public static class TrainingSchedule
     public const string GpuSummary = "500 iterations × 4096 worlds × 24 steps = 49.2M steps on the laptop GPU (release tier)";
     public const string GpuQuickSummary = "25 iterations × 4096 worlds × 24 steps = 2.5M steps on the laptop GPU (quick test, dev tier: under a minute of training)";
 
+    private static readonly HashSet<string> LocomotionSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "crawl", "crawl_patrol", "walk", "walk_slow", "trot", "run", "scuttle", "footwork",
+    };
+
+    /// <summary>True for locomotion skills that need more GPU iterations than posture/stand skills to pass progress checks.</summary>
+    public static bool IsLocomotionSkill(string? skill) =>
+        !string.IsNullOrWhiteSpace(skill) && LocomotionSkills.Contains(skill.Trim());
+
     /// <summary>The iterations a new run trains (a Continue keeps its checkpoint's own schedule instead).</summary>
-    public static int PlannedIterations(bool gpu, bool quick) =>
-        gpu ? (quick ? GpuQuickIterations : GpuIterations) : (quick ? QuickIterations : Iterations);
+    public static int PlannedIterations(bool gpu, bool quick, string? skill = null) =>
+        gpu
+            ? (quick ? GpuQuickIterations : IsLocomotionSkill(skill) ? GpuLocomotionIterations : GpuIterations)
+            : (quick ? QuickIterations : Iterations);
 
     /// <summary>Env steps of one iteration on that backend.</summary>
     public static long StepsPerIteration(bool gpu) => gpu ? (long)GpuNumEnvs * GpuStepsPerEnv : (long)NumEnvs * StepsPerEnv;

@@ -3,8 +3,9 @@
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
 @using System.Globalization
+@using Microsoft.AspNetCore.SignalR.Client
 @using PoPunkouterSoftware.Shared
-@implements IDisposable
+@implements IAsyncDisposable
 @inject PortfolioApiClient Api
 @inject NotificationService Notifications
 @inject DialogService Dialogs

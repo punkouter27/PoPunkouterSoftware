@@ -92,7 +92,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     /// directly to GitHub.
     /// </summary>
     public async Task<TrainActionResponse> CopyPackToGitHubAsync(string modelId, IReadOnlyList<BrainStoreIndex.Entry> brains,
-        BrainExportTargets.Target target, bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
+        BrainExportTargets.Target target, bool runAccept = false, bool includeUe5Presets = true, bool dryRun = false, CancellationToken ct = default)
     {
         if (!IsAvailable || local.RepoRoot is not { } root)
             return Fail(NotOnPc);
@@ -147,7 +147,15 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             if (string.IsNullOrWhiteSpace(statusOut))
             {
                 log.AppendLine(inv, $"[GitHub {slug}] Already up to date (no file changes to push).");
-                return new TrainActionResponse { Ok = true, Mode = "copy-pack-github", Output = log.ToString().TrimEnd() };
+                return new TrainActionResponse { Ok = true, Mode = dryRun ? "copy-pack-dry-run" : "copy-pack-github", Output = log.ToString().TrimEnd() };
+            }
+
+            if (dryRun)
+            {
+                log.AppendLine(inv, $"[Dry run] Verified pack & presets for {slug}. Skipping git commit and push.");
+                log.AppendLine("Files that would be changed:");
+                log.AppendLine(statusOut.Trim());
+                return new TrainActionResponse { Ok = true, Mode = "copy-pack-dry-run", Output = log.ToString().TrimEnd() };
             }
 
             var (addOk, addOut) = await RunProcessAsync("git", repoDir, ["add", "-A"], TimeSpan.FromMinutes(1), ct);

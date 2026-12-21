@@ -148,7 +148,7 @@ public sealed partial class PortfolioApiClient
 
     /// <summary>Copies a model and its brains into a registered Unreal app's GitHub repo (clone, deploy, commit and push).</summary>
     public async Task<TrainActionResponse> CopyModelPackToGitHubAsync(string modelId, IReadOnlyList<string> brains, string repo,
-        bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
+        bool runAccept = false, bool includeUe5Presets = true, bool dryRun = false, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new ModelPackExportRequest
         {
@@ -156,6 +156,7 @@ public sealed partial class PortfolioApiClient
             Brains = [.. brains],
             RunAccept = runAccept,
             IncludeUe5Presets = includeUe5Presets,
+            DryRun = dryRun,
         }, GlobalJsonContext.Default.ModelPackExportRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/models/{Uri.EscapeDataString(modelId)}/copy-pack", content, ct);

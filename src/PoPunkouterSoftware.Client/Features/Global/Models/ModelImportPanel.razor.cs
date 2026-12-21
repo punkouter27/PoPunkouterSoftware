@@ -141,6 +141,8 @@ public partial class ModelImportPanel
     private double? _heightM;
     private double? _massKg;
     private bool _busy;
+    private bool _startingStarter;
+    private string? _starterStatus;
     private string? _problem;
     private string? _error;
     private bool _advancedOpen;
@@ -382,8 +384,62 @@ public partial class ModelImportPanel
         _id = "";
         _prompt = "";
         _feedback = "";
+        _starterStatus = null;
         _advancedOpen = false;
         _request = null;
+    }
+
+    private static (string Skill, string Title) StarterBehaviour(ModelImportResultDto result) =>
+        string.Equals(result.Kind, ModelPrimitives.Worm, StringComparison.OrdinalIgnoreCase)
+            ? ("crawl_patrol", "Crawl patrol")
+            : ("stand", "Stand");
+
+    private async Task StartStarterBehaviourAsync(string modelId, ModelImportResultDto result)
+    {
+        if (_startingStarter)
+            return;
+        _startingStarter = true;
+        _problem = null;
+        try
+        {
+            var (skill, title) = StarterBehaviour(result);
+            var id = $"{modelId}_{skill}";
+            var req = new UniteBehaviourEditRequest
+            {
+                Id = id,
+                Creature = modelId,
+                Skill = skill,
+                Title = $"{UniteStepper.ModelName(modelId)}: {title}",
+                Requirements = $"Starter {title.ToLowerInvariant()} behaviour for {UniteStepper.ModelName(modelId)}.",
+                Importance = 5,
+            };
+            var (saved, problem) = await Api.SaveBehaviourAsync(req, isNew: true, _stop.Token);
+            if (saved is null)
+            {
+                _problem = problem ?? $"Could not create {title} behaviour.";
+                return;
+            }
+            if (CanHandOver)
+            {
+                var (_, queueProblem) = await Api.RestartFactoryBehaviourAsync(saved.Id, _stop.Token);
+                _starterStatus = queueProblem is null
+                    ? $"Created and queued {saved.Title} at #1 in"
+                    : $"Created {saved.Title} (queue warning: {queueProblem}). Track it in";
+            }
+            else
+            {
+                _starterStatus = $"Created {saved.Title}. Track it in";
+            }
+            await OnImported.InvokeAsync(modelId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _problem = $"Could not start starter behaviour: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _startingStarter = false;
+        }
     }
 
     private static string Mark(string state) => state switch

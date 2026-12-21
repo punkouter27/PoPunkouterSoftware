@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.SignalR.Client;
 using PoPunkouterSoftware.Shared;
 using Radzen;
 
@@ -52,6 +54,8 @@ public partial class GlobalFactory
     private string? _error;
     private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
+    private HubConnection? _hub;
+    private bool _disposed;
 
     private AppDrawer? _drawer;
     private DrawerMode _drawerMode;
@@ -139,6 +143,93 @@ public partial class GlobalFactory
         _cts = new CancellationTokenSource();
         _timer = new PeriodicTimer(RefreshEvery);
         _ = RefreshLoopAsync(_timer, _cts.Token);
+        await StartSignalRAsync();
+    }
+
+    private async Task StartSignalRAsync()
+    {
+        try
+        {
+            _hub = new HubConnectionBuilder()
+                .WithUrl(Nav.ToAbsoluteUri("/hubs/refresh"))
+                .WithAutomaticReconnect()
+                .Build();
+            _hub.On<JsonElement>("TrainingUpdated", msg => InvokeAsync(async () =>
+            {
+                if (_disposed)
+                    return;
+                if (TryPatchLiveProgress(msg))
+                    return;
+                Api.InvalidateGlobal();
+                await LoadAsync();
+                StateHasChanged();
+            }));
+            await _hub.StartAsync();
+        }
+        catch (Exception)
+        {
+            // Non-fatal: the 10s PeriodicTimer remains active as fallback.
+        }
+    }
+
+    private bool TryPatchLiveProgress(JsonElement msg)
+    {
+        if (msg.ValueKind != JsonValueKind.Object)
+            return false;
+        if (!msg.TryGetProperty("kind", out var kindEl) || !string.Equals(kindEl.GetString(), "progress", StringComparison.Ordinal))
+            return false;
+        if (!msg.TryGetProperty("progressPercent", out var pctEl) || pctEl.ValueKind != JsonValueKind.Number)
+            return false;
+
+        var runId = msg.TryGetProperty("runId", out var rEl) ? rEl.GetString() : null;
+        var behId = msg.TryGetProperty("behaviourId", out var bEl) ? bEl.GetString() : null;
+        var pct = pctEl.GetDouble();
+        var iter = msg.TryGetProperty("iter", out var iEl) && iEl.ValueKind == JsonValueKind.Number ? iEl.GetInt64() : (long?)null;
+        var total = msg.TryGetProperty("totalIters", out var tEl) && tEl.ValueKind == JsonValueKind.Number ? tEl.GetInt64() : (long?)null;
+        var steps = msg.TryGetProperty("envSteps", out var sEl) && sEl.ValueKind == JsonValueKind.Number ? sEl.GetInt64() : (long?)null;
+        var epSec = msg.TryGetProperty("episodeSeconds", out var epEl) && epEl.ValueKind == JsonValueKind.Number ? epEl.GetDouble() : (double?)null;
+        var falls = msg.TryGetProperty("fallsPerMinute", out var fEl) && fEl.ValueKind == JsonValueKind.Number ? fEl.GetDouble() : (double?)null;
+
+        var patched = false;
+        if (_inventory is not null)
+        {
+            foreach (var item in _inventory.Items)
+            {
+                if ((!string.IsNullOrWhiteSpace(runId) && string.Equals(item.Id, runId, StringComparison.Ordinal))
+                    || (!string.IsNullOrWhiteSpace(behId) && string.Equals(item.BehaviourId, behId, StringComparison.Ordinal)))
+                {
+                    item.ProgressPercent = pct;
+                    if (steps is not null)
+                        item.EnvSteps = steps;
+                    if (epSec is not null)
+                        item.EpisodeSeconds = epSec;
+                    if (falls is not null)
+                        item.FallsPerMinute = falls;
+                    patched = true;
+                }
+            }
+        }
+        if (_data is { Training.Count: > 0 })
+        {
+            foreach (var run in _data.Training)
+            {
+                if ((!string.IsNullOrWhiteSpace(runId) && string.Equals(run.RunId, runId, StringComparison.Ordinal))
+                    || (!string.IsNullOrWhiteSpace(behId) && string.Equals(run.Behaviour, behId, StringComparison.Ordinal)))
+                {
+                    if (iter is not null)
+                        run.Iter = iter;
+                    if (total is not null)
+                        run.Iters = total;
+                    if (epSec is not null && falls is not null)
+                        run.LastLine = $"iter {iter}/{total} steps={steps} ep={epSec:0.0}s falls/min={falls:0.0}";
+                    patched = true;
+                }
+            }
+        }
+        if (!patched)
+            return false;
+        StateHasChanged();
+        return true;
     }
 
     private async Task RefreshLoopAsync(PeriodicTimer timer, CancellationToken ct)
@@ -814,11 +905,23 @@ public partial class GlobalFactory
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         _cts?.Cancel();
         _timer?.Dispose();
         _cts?.Dispose();
+        if (_hub is not null)
+        {
+            try
+            {
+                await _hub.DisposeAsync();
+            }
+            catch (Exception)
+            {
+                // Ignore disconnect errors on dispose.
+            }
+        }
         GC.SuppressFinalize(this);
     }
 }

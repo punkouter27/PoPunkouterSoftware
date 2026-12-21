@@ -17,11 +17,15 @@ internal static partial class GlobalBehaviourEndpoints
 {
     internal static WebApplication MapGlobalBehaviourEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/global/host", (IWebHostEnvironment env, LocalTrainingService local,
+        app.MapGet("/api/global/host", async (IWebHostEnvironment env, LocalTrainingService local,
                 BehaviourLaptopTrainer laptop, GcpTrainingService cloud, BehaviourPublisher publisher,
-                BrainRepoExporter exporter, BehaviourSkillGenerator generator, ModelImporter importer, TrainingWiper wiper) =>
+                BrainRepoExporter exporter, BehaviourSkillGenerator generator, ModelImporter importer, TrainingWiper wiper,
+                AiTriageService ai, UniteBehaviourStore store, CancellationToken ct) =>
             {
                 var isLocal = env.IsDevelopment() && local.RepoRoot is not null;
+                var preflight = isLocal
+                    ? await BuildLocalPreflightAsync(local.RepoRoot!, laptop, ai, store, ct)
+                    : [];
                 return Results.Ok(new GlobalHostCapabilitiesDto
                 {
                     IsLocalPc = isLocal,
@@ -42,6 +46,7 @@ internal static partial class GlobalBehaviourEndpoints
                     CanPublish = publisher.IsAvailable,
                     CanExportToRepos = exporter.IsAvailable,
                     CanGenerateSkills = generator.IsAvailable,
+                    Preflight = preflight,
                 });
             })
             .WithTags("Global")
@@ -457,6 +462,79 @@ internal static partial class GlobalBehaviourEndpoints
     /// <summary>A delete's outcome as a response: 200 with what went (and what stayed), or the refusal as a problem.</summary>
     internal static IResult ToResult(TrainingWiper.Outcome outcome) =>
         outcome.Result is { } result ? Results.Ok(result) : Results.Problem(outcome.Problem, statusCode: outcome.Status);
+
+    /// <summary>Fast local environment checks surfaced by the global preflight strip when running on this PC.</summary>
+    private static async Task<List<GlobalPreflightItemDto>> BuildLocalPreflightAsync(
+        string repoRoot, BehaviourLaptopTrainer laptop, AiTriageService ai, UniteBehaviourStore store, CancellationToken ct)
+    {
+        var items = new List<GlobalPreflightItemDto>(4);
+
+        var localPy = UniteToolRunner.FindLocalRobottrainPython(repoRoot);
+        if (localPy is not null)
+        {
+            items.Add(new GlobalPreflightItemDto { Name = "Python / MuJoCo", Ok = true, Detail = "robottrain venv ready." });
+        }
+        else
+        {
+            var hasUv = (Environment.GetEnvironmentVariable("PATH") ?? "")
+                .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+                .Any(dir => File.Exists(Path.Combine(dir.Trim(), OperatingSystem.IsWindows() ? "uv.exe" : "uv")));
+            items.Add(new GlobalPreflightItemDto
+            {
+                Name = "Python / MuJoCo",
+                Ok = hasUv,
+                Detail = hasUv
+                    ? "uv is installed (local robottrain venv not pre-built yet)."
+                    : "Neither the robottrain venv nor uv was found on PATH.",
+                FixCommand = hasUv ? null : "winget install --id=astral-sh.uv -e",
+            });
+        }
+
+        items.Add(new GlobalPreflightItemDto
+        {
+            Name = "NVIDIA GPU",
+            Ok = laptop.HasGpu,
+            Detail = laptop.HasGpu
+                ? "NVIDIA GPU detected (MuJoCo Warp ready)."
+                : laptop.PlatformNote ?? "No NVIDIA GPU detected; local training runs on CPU (slower).",
+        });
+
+        var (aiReady, aiReason) = await ai.CheckAuthReadyAsync(ct);
+        items.Add(new GlobalPreflightItemDto
+        {
+            Name = "Azure AI",
+            Ok = aiReady,
+            Detail = aiReady ? "Azure AI credentials ready." : aiReason ?? "Azure AI unavailable.",
+            FixCommand = !aiReady && ai.IsEnabled
+                ? "AZURE_CORE_ENABLE_BROKER_ON_WINDOWS=false az login --tenant \"28e2074a-9756-49cb-9bde-314aba4d2bbe\""
+                : null,
+        });
+
+        var tableOk = false;
+        using var tableCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        tableCts.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            tableOk = await store.ListAsync(tableCts.Token) is not null;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            tableOk = false;
+        }
+        items.Add(new GlobalPreflightItemDto
+        {
+            Name = "Behaviour Table",
+            Ok = tableOk,
+            Detail = tableOk
+                ? "Connected to Azure Table Storage."
+                : "Could not reach the UNITE behaviour table (check Azure sign-in or network).",
+            FixCommand = tableOk
+                ? null
+                : "AZURE_CORE_ENABLE_BROKER_ON_WINDOWS=false az login --tenant \"28e2074a-9756-49cb-9bde-314aba4d2bbe\"",
+        });
+
+        return items;
+    }
 
     private static IResult Unavailable() =>
         Results.Problem("The behaviour table cannot be reached right now, so nothing was saved. Try again in a minute.",
