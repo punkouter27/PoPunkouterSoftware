@@ -621,22 +621,30 @@ public partial class GlobalFactory
 
     private async Task SetProcessQueueAsync(bool enabled)
     {
+        var isCloudMode = _host is { IsLocalPc: false };
         if (enabled)
         {
             await ActAsync(
                 ct => Api.SetFactoryPausedAsync(false, ct),
                 "Process queue on",
-                "The factory is processing your priority queue and checking for work now.");
+                isCloudMode
+                    ? "Saved to cloud; your PC's factory will resume processing your priority queue on its next cycle."
+                    : "The factory is processing your priority queue and checking for work now.");
             return;
         }
 
-        // Turning Process queue off pauses the queue AND immediately stops every active training run.
-        var targets = InProgressRows
-            .Select(StoppableTarget)
-            .Where(t => t is { Length: > 0 })
-            .Cast<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+        // Turning Process queue off pauses the queue AND stops active runs (Colab runs are deferred to the PC in Cloud mode).
+        var stoppable = InProgressRows
+            .Select(r => (Target: StoppableTarget(r), IsColab: IsColabRow(r)))
+            .Where(x => x.Target is { Length: > 0 })
+            .GroupBy(x => x.Target!, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Target: g.Key, IsColab: g.Any(x => x.IsColab)))
             .ToList();
+
+        var deferredColab = isCloudMode ? stoppable.Count(x => x.IsColab) : 0;
+        var targets = isCloudMode
+            ? stoppable.Where(x => !x.IsColab).Select(x => x.Target).ToList()
+            : stoppable.Select(x => x.Target).ToList();
 
         _acting = true;
         try
@@ -663,8 +671,17 @@ public partial class GlobalFactory
 
             if (failures.Count > 0)
             {
+                var colabNote = deferredColab > 0
+                    ? $" {deferredColab} Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle."
+                    : "";
                 Notifications.Notify(NotificationSeverity.Warning, "Process queue off (partial stop)",
-                    $"Stopped {stopped}/{targets.Count} active run(s). {string.Join("; ", failures)}", 9000);
+                    $"Stopped {stopped}/{targets.Count} active run(s). {string.Join("; ", failures)}{colabNote}", 9000);
+            }
+            else if (deferredColab > 0)
+            {
+                var gcpNote = stopped > 0 ? $"Stopped {stopped} cloud run{(stopped == 1 ? "" : "s")}; " : "";
+                Notifications.Notify(NotificationSeverity.Success, "Process queue off",
+                    $"{gcpNote}{deferredColab} active Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle.", 7000);
             }
             else if (stopped > 0)
             {
@@ -674,7 +691,9 @@ public partial class GlobalFactory
             else
             {
                 Notifications.Notify(NotificationSeverity.Success, "Process queue off",
-                    "All training is stopped; nothing will run until Process queue is turned back on.", 6000);
+                    isCloudMode
+                        ? "Saved to cloud; your PC's factory will pause on its next cycle and nothing new will run."
+                        : "All training is stopped; nothing will run until Process queue is turned back on.", 6000);
             }
 
             await LoadAsync();
@@ -688,6 +707,10 @@ public partial class GlobalFactory
             _acting = false;
         }
     }
+
+    private static bool IsColabRow(TrainingNowRow row) =>
+        row.Key.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase)
+        || row.Facts.Any(f => string.Equals(f, "Google Colab GPU", StringComparison.OrdinalIgnoreCase));
 
     private static string? StoppableTarget(TrainingNowRow row) =>
         !string.IsNullOrWhiteSpace(row.BehaviourId) ? row.BehaviourId

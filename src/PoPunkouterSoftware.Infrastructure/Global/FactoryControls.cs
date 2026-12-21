@@ -16,13 +16,35 @@ public static class FactoryControls
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
+    private static readonly (string ValueKey, string TimestampKey)[] TrackedFields =
+    [
+        ("paused", "paused_at"),
+        ("auto_create", "auto_create_at"),
+        ("devices", "devices_at"),
+    ];
+
     private static string Dir(string repoRoot) => Path.Combine(repoRoot, "scripts", "global", ".local", "unite_factory");
 
     public sealed record Snapshot(bool Paused, IReadOnlyDictionary<string, string> Answers, IReadOnlyList<string>? Devices = null, bool AutoCreate = true);
 
-    public static Snapshot Read(string repoRoot)
+    public static JsonObject ParseNode(string? json)
     {
-        var node = Load(repoRoot, FileName);
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        try
+        {
+            return JsonNode.Parse(json) is JsonObject o ? o : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    public static Snapshot Parse(string? json) => Parse(ParseNode(json));
+
+    public static Snapshot Parse(JsonObject node)
+    {
         var answers = new Dictionary<string, string>(StringComparer.Ordinal);
         if (node["answers"] is JsonObject all)
         {
@@ -47,41 +69,147 @@ public static class FactoryControls
         return new Snapshot(paused, answers, devices, autoCreate);
     }
 
-    public static void SetDevices(string repoRoot, IReadOnlyList<string> devices, DateTimeOffset now)
+    public static void ApplyDevices(JsonObject node, IReadOnlyList<string> devices, DateTimeOffset now)
     {
-        var node = Load(repoRoot, FileName);
         var arr = new JsonArray();
         foreach (var d in devices)
             arr.Add(d);
         node["devices"] = arr;
         node["devices_at"] = Stamp(now);
+    }
+
+    public static void ApplyPaused(JsonObject node, bool paused, DateTimeOffset now)
+    {
+        node["paused"] = paused;
+        node["paused_at"] = Stamp(now);
+    }
+
+    public static void ApplyAutoCreate(JsonObject node, bool autoCreate, DateTimeOffset now)
+    {
+        node["auto_create"] = autoCreate;
+        node["auto_create_at"] = Stamp(now);
+    }
+
+    public static void ApplyAnswer(JsonObject node, string requestId, string answer, DateTimeOffset now)
+    {
+        var all = node["answers"] as JsonObject ?? [];
+        all[requestId] = new JsonObject { ["text"] = answer, ["at"] = Stamp(now) };
+        node["answers"] = all;
+    }
+
+    /// <summary>
+    /// Field-wise latest-timestamp-wins merge between two <c>controls.json</c> objects.
+    /// <paramref name="primary"/> wins ties so a local mutation made just before syncing is preserved.
+    /// </summary>
+    public static JsonObject Merge(JsonObject primary, JsonObject incoming)
+    {
+        var merged = new JsonObject();
+
+        foreach (var (valueKey, tsKey) in TrackedFields)
+        {
+            var hasPrimary = primary.TryGetPropertyValue(valueKey, out var pVal) && pVal is not null;
+            var hasIncoming = incoming.TryGetPropertyValue(valueKey, out var iVal) && iVal is not null;
+            if (!hasPrimary && !hasIncoming)
+                continue;
+
+            bool useIncoming;
+            if (!hasPrimary)
+                useIncoming = true;
+            else if (!hasIncoming)
+                useIncoming = false;
+            else
+                useIncoming = ParseTimestamp(incoming[tsKey]) > ParseTimestamp(primary[tsKey]);
+
+            var winner = useIncoming ? incoming : primary;
+            merged[valueKey] = winner[valueKey]?.DeepClone();
+            if (winner.TryGetPropertyValue(tsKey, out var ts) && ts is not null)
+                merged[tsKey] = ts.DeepClone();
+        }
+
+        var primaryAnswers = primary["answers"] as JsonObject;
+        var incomingAnswers = incoming["answers"] as JsonObject;
+        if (primaryAnswers is not null || incomingAnswers is not null)
+        {
+            var mergedAnswers = new JsonObject();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (primaryAnswers is not null)
+            {
+                foreach (var (id, _) in primaryAnswers)
+                    ids.Add(id);
+            }
+            if (incomingAnswers is not null)
+            {
+                foreach (var (id, _) in incomingAnswers)
+                    ids.Add(id);
+            }
+
+            foreach (var id in ids)
+            {
+                var pEntry = primaryAnswers?[id] as JsonObject;
+                var iEntry = incomingAnswers?[id] as JsonObject;
+                if (pEntry is null && iEntry is null)
+                    continue;
+                bool useIncoming;
+                if (pEntry is null)
+                    useIncoming = true;
+                else if (iEntry is null)
+                    useIncoming = false;
+                else
+                    useIncoming = ParseTimestamp(iEntry["at"]) > ParseTimestamp(pEntry["at"]);
+
+                var chosen = useIncoming ? iEntry! : pEntry!;
+                mergedAnswers[id] = chosen.DeepClone();
+            }
+
+            if (mergedAnswers.Count > 0)
+                merged["answers"] = mergedAnswers;
+        }
+
+        return merged;
+    }
+
+    public static string Serialize(JsonObject node) => node.ToJsonString(Indented);
+
+    public static JsonObject ReadNode(string repoRoot) => Load(repoRoot, FileName);
+
+    public static void SaveNode(string repoRoot, JsonObject node) => Save(repoRoot, FileName, node);
+
+    public static Snapshot Read(string repoRoot) => Parse(Load(repoRoot, FileName));
+
+    public static void SetDevices(string repoRoot, IReadOnlyList<string> devices, DateTimeOffset now)
+    {
+        var node = Load(repoRoot, FileName);
+        ApplyDevices(node, devices, now);
         Save(repoRoot, FileName, node);
     }
 
     public static void SetPaused(string repoRoot, bool paused, DateTimeOffset now)
     {
         var node = Load(repoRoot, FileName);
-        node["paused"] = paused;
-        node["paused_at"] = Stamp(now);
+        ApplyPaused(node, paused, now);
         Save(repoRoot, FileName, node);
     }
 
     public static void SetAutoCreate(string repoRoot, bool autoCreate, DateTimeOffset now)
     {
         var node = Load(repoRoot, FileName);
-        node["auto_create"] = autoCreate;
-        node["auto_create_at"] = Stamp(now);
+        ApplyAutoCreate(node, autoCreate, now);
         Save(repoRoot, FileName, node);
     }
 
     public static void SetAnswer(string repoRoot, string requestId, string answer, DateTimeOffset now)
     {
         var node = Load(repoRoot, FileName);
-        var all = node["answers"] as JsonObject ?? [];
-        all[requestId] = new JsonObject { ["text"] = answer, ["at"] = Stamp(now) };
-        node["answers"] = all;
+        ApplyAnswer(node, requestId, answer, now);
         Save(repoRoot, FileName, node);
     }
+
+    private static DateTimeOffset ParseTimestamp(JsonNode? node) =>
+        node is JsonValue v
+        && v.TryGetValue<string>(out var s)
+        && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+            ? parsed
+            : DateTimeOffset.MinValue;
 
     /// <summary>True while a factory cycle holds its lock (the factory drops a lock older than 3 hours).</summary>
     public static bool IsCycleRunning(string repoRoot, DateTimeOffset now)

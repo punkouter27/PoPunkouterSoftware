@@ -519,6 +519,53 @@ class StartPlan(unittest.TestCase):
         self.plan([cheer], lanes_on={"colab_gpu": False, "cloud": True})
         self.assertIsNone(cheer["starts_at"], "a stand skill never starts on Google Cloud")
 
+        merged = F.merge_controls(
+            {
+                "paused": False,
+                "paused_at": "2026-12-15T04:00:00Z",
+                "auto_create": False,
+                "auto_create_at": "2026-12-15T06:00:00Z",
+                "answers": {"q1": {"text": "old", "at": "2026-12-15T03:00:00Z"}},
+            },
+            {
+                "paused": True,
+                "paused_at": "2026-12-15T05:00:00Z",
+                "auto_create": True,
+                "auto_create_at": "2026-12-15T04:00:00Z",
+                "answers": {
+                    "q1": {"text": "new", "at": "2026-12-15T05:00:00Z"},
+                    "q2": {"text": "cloud", "at": "2026-12-15T05:00:00Z"},
+                },
+            },
+        )
+        self.assertTrue(merged["paused"])
+        self.assertFalse(merged["auto_create"])
+        self.assertEqual(merged["answers"]["q1"]["text"], "new")
+        self.assertEqual(merged["answers"]["q2"]["text"], "cloud")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            controls = root / "controls.json"
+            controls.write_text(json.dumps({"paused": True, "paused_at": "2026-12-15T05:00:00Z"}), encoding="utf-8")
+            old_dir = root / "runs" / "colab_old"
+            new_dir = root / "runs" / "colab_new"
+            old_dir.mkdir(parents=True)
+            new_dir.mkdir(parents=True)
+            (old_dir / "colab_status.json").write_text(
+                json.dumps({"run_id": "colab_old", "status": "running", "started_at": "2026-12-15T04:00:00Z"}),
+                encoding="utf-8",
+            )
+            (new_dir / "colab_status.json").write_text(
+                json.dumps({"run_id": "colab_new", "status": "running", "started_at": "2026-12-15T06:00:00Z"}),
+                encoding="utf-8",
+            )
+            with mock.patch.object(F.COLAB, "stop_run") as stop_run:
+                stopped = F.stop_colab_runs_if_paused(controls, root / "runs")
+            self.assertEqual(stopped, 1)
+            stop_run.assert_called_once_with("colab_old")
+            self.assertEqual(json.loads((old_dir / "colab_status.json").read_text(encoding="utf-8"))["status"], "finished")
+            self.assertEqual(json.loads((new_dir / "colab_status.json").read_text(encoding="utf-8"))["status"], "running")
+
 
 class LaunchChoice(unittest.TestCase):
     """Which queued item starts, with every cloud call replaced."""

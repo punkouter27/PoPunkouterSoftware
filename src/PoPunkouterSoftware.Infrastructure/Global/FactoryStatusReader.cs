@@ -425,16 +425,7 @@ public static class FactoryStatusReader
         var controls = FactoryControls.Read(repoRoot);
         status.Factory.Paused = controls.Paused;
         status.Factory.AutoCreate = controls.AutoCreate;
-        if (controls.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
-        {
-            status.Factory.Mode = "paused";
-            status.Factory.Note = "Paused on the website: nothing new starts until you press Resume";
-        }
-        else if (!controls.Paused && status.Factory.Mode == "paused" && status.Factory.Enabled is not false)
-        {
-            status.Factory.Mode = "idle";
-            status.Factory.Note = "Resumed: the factory will check what to train on its next cycle";
-        }
+        ApplyPausedMode(status);
         status.Factory.CycleRunning = FactoryControls.IsCycleRunning(repoRoot, DateTimeOffset.UtcNow);
         OverlayLiveColabProgress(status, repoRoot);
         FactoryCharter.OverlayPending(status, repoRoot);
@@ -489,6 +480,63 @@ public static class FactoryStatusReader
                     ? r.Detail
                     : r.App is { Length: > 0 } app ? $"Needed by {app}" : "Model waiting to be created",
             });
+        }
+
+        ApplyPrioritiesOrder(status, priorityLabels);
+    }
+
+    /// <summary>Overlays cloud-stored <c>controls.json</c> and <c>priorities.json</c> onto a status snapshot read on Azure.</summary>
+    public static FactoryStatusDto ApplyCloudOverlay(
+        FactoryStatusDto status,
+        JsonObject? controlsNode,
+        FactoryPrioritiesDto? priorities,
+        IReadOnlyDictionary<string, string>? priorityLabels)
+    {
+        if (controlsNode is not null)
+        {
+            if (controlsNode["paused"] is JsonValue pv && pv.TryGetValue<bool>(out var paused))
+                status.Factory.Paused = paused;
+            if (controlsNode["auto_create"] is JsonValue acv && acv.TryGetValue<bool>(out var autoCreate))
+                status.Factory.AutoCreate = autoCreate;
+            ApplyPausedMode(status);
+            var answers = FactoryControls.Parse(controlsNode).Answers;
+            foreach (var r in status.Requests)
+            {
+                if (r.IsOpen && r.Id is { } id && answers.TryGetValue(id, out var answer))
+                {
+                    r.Answer = answer;
+                    r.Status = "done";
+                }
+            }
+        }
+
+        if (priorities is not null)
+            status.Priorities = priorities;
+        ApplyPrioritiesOrder(status, priorityLabels ?? new Dictionary<string, string>(StringComparer.Ordinal));
+        return status;
+    }
+
+    private static void ApplyPausedMode(FactoryStatusDto status)
+    {
+        if (status.Factory.Paused && status.Factory.Mode is not ("training" or "off" or "over_budget"))
+        {
+            status.Factory.Mode = "paused";
+            status.Factory.Note = "Paused on the website: nothing new starts until you press Resume";
+        }
+        else if (!status.Factory.Paused && status.Factory.Mode == "paused" && status.Factory.Enabled is not false)
+        {
+            status.Factory.Mode = "idle";
+            status.Factory.Note = "Resumed: the factory will check what to train on its next cycle";
+        }
+    }
+
+    private static void ApplyPrioritiesOrder(FactoryStatusDto status, IReadOnlyDictionary<string, string> priorityLabels)
+    {
+        var knownAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var q in status.Queue)
+        {
+            foreach (var alias in QueueAliases(q))
+                knownAliases.Add(alias);
         }
 
         // The owner's saved order shows at once, sorted the way the factory will (their order first, then the rest).
@@ -635,6 +683,8 @@ public static class FactoryStatusReader
                     Mode = Str(factory, "mode"),
                     Note = Str(factory, "note"),
                     Schedule = Str(factory, "schedule"),
+                    Paused = Bool(factory, "paused") is true,
+                    AutoCreate = Bool(factory, "auto_create") is not false,
                     LastCycleAt = Date(factory, "last_cycle_at"),
                     NextCycleAt = Date(factory, "next_cycle_at"),
                     CoolDownUntil = Date(factory, "cool_down_until"),
