@@ -1780,13 +1780,14 @@ def acquire_cycle_lock(lock: Path, *, max_age_minutes: float = STALE_LOCK_MINUTE
 
 
 def cycle(args) -> int:
-    charter = load_charter()
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock = STATE_DIR / "cycle.lock"
     if not acquire_cycle_lock(lock):
         print("another cycle is running", flush=True)
         return 0
     try:
+        sync_requests_from_azure()
+        charter = load_charter()
         return _cycle(charter)
     finally:
         lock.unlink(missing_ok=True)
@@ -2134,6 +2135,40 @@ def sync_priorities_with_azure(priorities_path: Path = PRIORITIES) -> bool:
     if local_exists and local_data is not None and (remote is None or local_ts > remote_ts):
         return _azure_upload_file("_factory/priorities.json", priorities_path)
     return True
+
+
+def sync_requests_from_azure(charter_path: Path = CHARTER) -> int:
+    """Import any new cloud-submitted requests from unite-runs/_factory/requests.json into unite_factory.json."""
+    ok, remote = _azure_download_json("_factory/requests.json")
+    if not ok or not isinstance(remote, dict):
+        return 0
+    cloud_reqs = remote.get("requests")
+    if not isinstance(cloud_reqs, list) or not cloud_reqs or not charter_path.is_file():
+        return 0
+    try:
+        charter = json.loads(charter_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(charter, dict):
+        return 0
+    reqs = charter.get("requests")
+    if not isinstance(reqs, list):
+        reqs = []
+    seen = {r.get("id") for r in reqs if isinstance(r, dict) and isinstance(r.get("id"), str)}
+    added = 0
+    for entry in cloud_reqs:
+        if not isinstance(entry, dict):
+            continue
+        rid = entry.get("id")
+        if not isinstance(rid, str) or not rid or rid in seen:
+            continue
+        reqs.append(dict(entry))
+        seen.add(rid)
+        added += 1
+    if added > 0:
+        charter["requests"] = reqs
+        _write_json_atomic(charter_path, charter)
+    return added
 
 
 def stop_colab_runs_if_paused(controls_path: Path = CONTROLS, runs_root: Path = CLOUD_RUNS) -> int:

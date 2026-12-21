@@ -145,6 +145,28 @@ public sealed class FactoryControlsTests
             parsedFromStatus.Requests.Single().Answer.Should().Be("go");
             parsedFromStatus.Requests.Single().IsOpen.Should().BeFalse();
             parsedFromStatus.Queue.Select(q => (q.Id, q.OwnerRank)).Should().Equal(("behaviour:b", 1), ("behaviour:a", (int?)null));
+
+            // Cloud requests: BuildRequestEntry validates and produces IDs; ImportRequests merges idempotently; ApplyCloudOverlay surfaces them and check signal.
+            var (_, _, badReqErrors) = FactoryCharter.BuildRequestEntry(new PoPunkouterSoftware.Shared.FactoryAddRequestDto { Kind = "asset", Title = "" }, [], Now);
+            badReqErrors.Should().ContainKey("title");
+            var (builtEntry, builtId, builtErrors) = FactoryCharter.BuildRequestEntry(
+                new PoPunkouterSoftware.Shared.FactoryAddRequestDto { Kind = "asset", Title = "Robot", App = "PoBasketballUnreal" },
+                [],
+                Now);
+            builtErrors.Should().BeEmpty();
+            builtId.Should().Be("mesh-robot");
+            builtEntry.Should().NotBeNull();
+            var cloudReqs = new System.Text.Json.Nodes.JsonArray(builtEntry!.DeepClone());
+            FactoryCharter.ImportRequests(root, cloudReqs).Should().Be(1);
+            FactoryCharter.ImportRequests(root, cloudReqs).Should().Be(0, "importing the same cloud request twice is idempotent");
+
+            var statusWithCloudReq = FactoryStatusReader.Parse("""
+                {"version": 1, "factory": {"mode": "idle", "enabled": true, "last_cycle_at": "2026-12-15T03:00:00Z"}, "queue": [], "requests": []}
+                """);
+            FactoryStatusReader.ApplyCloudOverlay(statusWithCloudReq, null, null, null, cloudReqs, DateTimeOffset.UtcNow);
+            statusWithCloudReq.Requests.Should().Contain(r => r.Id == "mesh-robot" && r.IsOpen);
+            statusWithCloudReq.Queue.Should().Contain(q => q.Id == "request:mesh-robot" && q.Kind == "model");
+            statusWithCloudReq.Factory.CycleRunning.Should().BeTrue("a recent cloud check request marks CycleRunning");
         }
         finally
         {

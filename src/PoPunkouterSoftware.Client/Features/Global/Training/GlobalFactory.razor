@@ -104,6 +104,7 @@
                                 AriaLabel="Dark software factory compute backends"
                                 ShowChips="true"
                                 ShowBenchmarksLink="true"
+                                AllowToggleUnavailable="@(_host is { IsLocalPc: false })"
                                 Disabled="@_acting"
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
 

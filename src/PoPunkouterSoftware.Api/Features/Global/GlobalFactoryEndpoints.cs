@@ -15,7 +15,7 @@ internal static class GlobalFactoryEndpoints
     {
         // A missing or bad status file is an empty state (HasRun = false), never an error.
         // On the owner's PC, reads local status.json and mirrors changes to Azure Blob Storage; on Azure, reads that mirror.
-        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks, CancellationToken ct) =>
+        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 if (local.RepoRoot is { } root)
                 {
@@ -26,7 +26,7 @@ internal static class GlobalFactoryEndpoints
                     {
                         if (status.HasRun)
                             _ = cloud.PublishIfChangedAsync(root, CancellationToken.None);
-                        _ = cloud.SyncFromCloudIfDueAsync(root, CancellationToken.None);
+                        _ = cloud.SyncFromCloudIfDueAsync(root, CancellationToken.None, () => checks.CheckSoon());
                     }
                     return Results.Ok(status);
                 }
@@ -190,12 +190,27 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Centralized requests live in scripts/global/unite_factory.json (PoPunkouterSoftware).
-        app.MapPost("/api/global/factory/requests", (FactoryAddRequestDto body, LocalTrainingService local, TimeProvider clock) =>
+        // Centralized requests live in scripts/global/unite_factory.json (and _factory/requests.json in Azure Blob Storage).
+        app.MapPost("/api/global/factory/requests", async (FactoryAddRequestDto body, LocalTrainingService local,
+                UniteFactoryCloudStore cloud, BenchmarkService benchmarks, TimeProvider clock, CancellationToken ct) =>
             {
+                var now = clock.GetUtcNow();
                 if (local.RepoRoot is not { } root)
-                    return Problem("Requests can only be added when the site runs on your PC.", StatusCodes.Status409Conflict);
-                var (_, errors) = FactoryCharter.AddRequest(root, body, clock.GetUtcNow());
+                {
+                    if (!cloud.IsEnabled)
+                        return Problem("Requests can only be added when the site runs on your PC.", StatusCodes.Status409Conflict);
+                    var existingStatus = await cloud.ReadAsync(ct);
+                    var existingIds = existingStatus?.Requests.Select(r => r.Id).OfType<string>().ToHashSet(StringComparer.Ordinal)
+                        ?? new HashSet<string>(StringComparer.Ordinal);
+                    var (ok, _, validationErrors, updatedRequests, err) = await cloud.AddRequestAsync(body, existingIds, now, ct);
+                    if (validationErrors.Count > 0)
+                        return Results.ValidationProblem(validationErrors);
+                    if (!ok)
+                        return Problem(err ?? "Could not save the request.", StatusCodes.Status503ServiceUnavailable);
+                    return Results.Ok(await BuildCloudStatusAsync(cloud, benchmarks, ct, requestsOverride: updatedRequests));
+                }
+
+                var (_, errors) = FactoryCharter.AddRequest(root, body, now);
                 if (errors.Count > 0)
                     return Results.ValidationProblem(errors);
                 return Results.Ok(FactoryStatusReader.ReadFile(root));
@@ -206,11 +221,21 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // One factory cycle now, like the scheduled task: the same script and the Python it last ran with.
-        app.MapPost("/api/global/factory/check", (LocalTrainingService local, FactoryCheckRunner checks) =>
+        // One factory cycle now, like the scheduled task (or queues a check signal in Azure Blob Storage for the PC).
+        app.MapPost("/api/global/factory/check", async (LocalTrainingService local, UniteFactoryCloudStore cloud,
+                BenchmarkService benchmarks, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
             {
                 if (local.RepoRoot is not { } root)
-                    return Problem("A check can only run when the site runs on your PC.", StatusCodes.Status409Conflict);
+                {
+                    if (!cloud.IsEnabled)
+                        return Problem("A check can only run when the site runs on your PC.", StatusCodes.Status409Conflict);
+                    var now = clock.GetUtcNow();
+                    var (ok, err) = await cloud.RequestCheckAsync(now, ct);
+                    if (!ok)
+                        return Problem(err ?? "Could not request a factory check.", StatusCodes.Status503ServiceUnavailable);
+                    return Results.Ok(await BuildCloudStatusAsync(cloud, benchmarks, ct, checkRequestedAtOverride: now));
+                }
+
                 var (_, problem, code) = checks.Start();
                 if (problem is not null)
                     return Problem(problem, code);
@@ -274,17 +299,26 @@ internal static class GlobalFactoryEndpoints
     }
 
     private static async Task<FactoryStatusDto> BuildCloudStatusAsync(
-        UniteFactoryCloudStore cloud, BenchmarkService benchmarks, CancellationToken ct, JsonObject? controlsOverride = null)
+        UniteFactoryCloudStore cloud,
+        BenchmarkService benchmarks,
+        CancellationToken ct,
+        JsonObject? controlsOverride = null,
+        JsonArray? requestsOverride = null,
+        DateTimeOffset? checkRequestedAtOverride = null)
     {
         var statusTask = cloud.ReadAsync(ct);
         var controlsTask = controlsOverride is not null ? Task.FromResult<JsonObject?>(controlsOverride) : cloud.ReadControlsAsync(ct);
         var prioritiesTask = cloud.ReadPrioritiesAsync(ct);
-        await Task.WhenAll(statusTask, controlsTask, prioritiesTask);
+        var requestsTask = requestsOverride is not null ? Task.FromResult<JsonArray?>(requestsOverride) : cloud.ReadRequestsAsync(ct);
+        var checkTask = checkRequestedAtOverride is not null ? Task.FromResult<DateTimeOffset?>(checkRequestedAtOverride) : cloud.ReadCheckRequestAsync(ct);
+        await Task.WhenAll(statusTask, controlsTask, prioritiesTask, requestsTask, checkTask);
 
         var remote = (await statusTask) ?? FactoryStatusReader.ReadFile(null);
         var controlsNode = await controlsTask;
         var (priorities, labels) = await prioritiesTask;
-        FactoryStatusReader.ApplyCloudOverlay(remote, controlsNode, priorities, labels);
+        var cloudRequests = await requestsTask;
+        var checkRequestedAt = await checkTask;
+        FactoryStatusReader.ApplyCloudOverlay(remote, controlsNode, priorities, labels, cloudRequests, checkRequestedAt);
         remote.ComputeBackends = benchmarks.GetComputeBackends(
             enabledDevicesOverride: controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices);
         remote.ColabUsage = benchmarks.GetColabUsage();

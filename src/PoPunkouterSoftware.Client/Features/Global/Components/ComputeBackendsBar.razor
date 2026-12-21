@@ -33,8 +33,9 @@
                 {
                     var b = backend;
                     var busy = b.Available ? RunningOn(b.Id) : null;
+                    var canToggle = b.Available || AllowToggleUnavailable;
                     var chipClass = !b.Available
-                        ? "is-unavailable"
+                        ? (AllowToggleUnavailable ? (b.Enabled ? null : "is-off") : "is-unavailable")
                         : busy is not null
                             ? "is-busy"
                             : !b.Enabled
@@ -44,17 +45,31 @@
                                     : null;
                     var tip = busy is not null
                         ? $"Training {DescribeRun(busy)} · {b.Reason}"
-                        : b.Available && !b.Enabled
+                        : (b.Available || AllowToggleUnavailable) && !b.Enabled
                             ? $"Turned off · {b.Reason}"
                             : b.Reason;
                     <div class="compute-bar__chip @chipClass" title="@tip">
-                        <RadzenCheckBox TValue="bool" Value="@(b.Available && b.Enabled)" Disabled="@(Disabled || !b.Available)"
+                        <RadzenCheckBox TValue="bool" Value="@(canToggle && b.Enabled)" Disabled="@(Disabled || !canToggle)"
                                         Change="@((bool enabled) => OnToggleBackend.InvokeAsync((b.Id, enabled)))"
-                                        AriaLabel="@(b.Available ? $"Enable {b.Label} for the training factory" : $"{b.Label} is unavailable on this host")" />
+                                        AriaLabel="@(canToggle ? $"Enable {b.Label} for the training factory" : $"{b.Label} is unavailable on this host")" />
                         <span class="compute-bar__name">@b.ShortLabel</span>
                         @if (!b.Available)
                         {
-                            <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                            if (AllowToggleUnavailable)
+                            {
+                                if (b.Enabled)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Info" Text="Enabled (PC)" />
+                                }
+                                else
+                                {
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="Off" />
+                                }
+                            }
+                            else
+                            {
+                                <SeverityBadge Tone="StatusTone.Muted" Text="Unavailable" />
+                            }
                         }
                         else if (busy is not null)
                         {
@@ -102,6 +117,7 @@ else
     [Parameter] public string AriaLabel { get; set; } = "Compute backends";
     [Parameter] public bool ShowChips { get; set; } = true;
     [Parameter] public bool ShowBenchmarksLink { get; set; }
+    [Parameter] public bool AllowToggleUnavailable { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<(string Id, bool Enabled)> OnToggleBackend { get; set; }
 

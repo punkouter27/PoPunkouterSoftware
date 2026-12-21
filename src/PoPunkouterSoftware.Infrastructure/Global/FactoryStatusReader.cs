@@ -455,6 +455,58 @@ public static class FactoryStatusReader
             }
         }
 
+        AddOpenAssetRequestsToQueue(status);
+        ApplyPrioritiesOrder(status, priorityLabels);
+    }
+
+    /// <summary>Overlays cloud-stored <c>controls.json</c>, <c>priorities.json</c>, requests, and check signals onto a status snapshot read on Azure.</summary>
+    public static FactoryStatusDto ApplyCloudOverlay(
+        FactoryStatusDto status,
+        JsonObject? controlsNode,
+        FactoryPrioritiesDto? priorities,
+        IReadOnlyDictionary<string, string>? priorityLabels,
+        JsonArray? cloudRequests = null,
+        DateTimeOffset? checkRequestedAt = null)
+    {
+        FactoryCharter.OverlayCloudRequests(status, cloudRequests);
+
+        if (controlsNode is not null)
+        {
+            if (controlsNode["paused"] is JsonValue pv && pv.TryGetValue<bool>(out var paused))
+                status.Factory.Paused = paused;
+            if (controlsNode["auto_create"] is JsonValue acv && acv.TryGetValue<bool>(out var autoCreate))
+                status.Factory.AutoCreate = autoCreate;
+            ApplyPausedMode(status);
+            var answers = FactoryControls.Parse(controlsNode).Answers;
+            foreach (var r in status.Requests)
+            {
+                if (r.IsOpen && r.Id is { } id && answers.TryGetValue(id, out var answer))
+                {
+                    r.Answer = answer;
+                    r.Status = "done";
+                }
+            }
+        }
+
+        if (checkRequestedAt is { } reqAt
+            && (status.Factory.LastCycleAt is null || reqAt > status.Factory.LastCycleAt)
+            && DateTimeOffset.UtcNow - reqAt < TimeSpan.FromMinutes(30))
+        {
+            status.Factory.CycleRunning = true;
+            if (status.Factory.Mode is "idle" or "paused" or null)
+                status.Factory.Note = "Check requested from Azure: waiting for your PC's factory cycle";
+        }
+
+        AddOpenAssetRequestsToQueue(status);
+
+        if (priorities is not null)
+            status.Priorities = priorities;
+        ApplyPrioritiesOrder(status, priorityLabels ?? new Dictionary<string, string>(StringComparer.Ordinal));
+        return status;
+    }
+
+    private static void AddOpenAssetRequestsToQueue(FactoryStatusDto status)
+    {
         // Open named model requests join the unified Software Factory priority queue so models and behaviors can be ordered together.
         var knownAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var q in status.Queue)
@@ -481,39 +533,6 @@ public static class FactoryStatusReader
                     : r.App is { Length: > 0 } app ? $"Needed by {app}" : "Model waiting to be created",
             });
         }
-
-        ApplyPrioritiesOrder(status, priorityLabels);
-    }
-
-    /// <summary>Overlays cloud-stored <c>controls.json</c> and <c>priorities.json</c> onto a status snapshot read on Azure.</summary>
-    public static FactoryStatusDto ApplyCloudOverlay(
-        FactoryStatusDto status,
-        JsonObject? controlsNode,
-        FactoryPrioritiesDto? priorities,
-        IReadOnlyDictionary<string, string>? priorityLabels)
-    {
-        if (controlsNode is not null)
-        {
-            if (controlsNode["paused"] is JsonValue pv && pv.TryGetValue<bool>(out var paused))
-                status.Factory.Paused = paused;
-            if (controlsNode["auto_create"] is JsonValue acv && acv.TryGetValue<bool>(out var autoCreate))
-                status.Factory.AutoCreate = autoCreate;
-            ApplyPausedMode(status);
-            var answers = FactoryControls.Parse(controlsNode).Answers;
-            foreach (var r in status.Requests)
-            {
-                if (r.IsOpen && r.Id is { } id && answers.TryGetValue(id, out var answer))
-                {
-                    r.Answer = answer;
-                    r.Status = "done";
-                }
-            }
-        }
-
-        if (priorities is not null)
-            status.Priorities = priorities;
-        ApplyPrioritiesOrder(status, priorityLabels ?? new Dictionary<string, string>(StringComparer.Ordinal));
-        return status;
     }
 
     private static void ApplyPausedMode(FactoryStatusDto status)

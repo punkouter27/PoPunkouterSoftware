@@ -568,6 +568,20 @@ class StartPlan(unittest.TestCase):
             self.assertEqual(old_st["status"], "finished")
             self.assertEqual(new_st["status"], "running")
 
+            charter_p = root / "unite_factory.json"
+            charter_p.write_text(json.dumps({"requests": [{"id": "mesh-existing"}]}), encoding="utf-8")
+            cloud_payload = {
+                "requests": [
+                    {"id": "mesh-existing", "kind": "asset", "title": "Existing"},
+                    {"id": "mesh-cloud-new", "kind": "asset", "title": "Cloud Robot"},
+                ]
+            }
+            with mock.patch.object(F, "_azure_download_json", return_value=(True, cloud_payload)):
+                self.assertEqual(F.sync_requests_from_azure(charter_p), 1)
+                self.assertEqual(F.sync_requests_from_azure(charter_p), 0)
+            saved_ids = [r["id"] for r in json.loads(charter_p.read_text(encoding="utf-8"))["requests"]]
+            self.assertEqual(saved_ids, ["mesh-existing", "mesh-cloud-new"])
+
 
 class LaunchChoice(unittest.TestCase):
     """Which queued item starts, with every cloud call replaced."""

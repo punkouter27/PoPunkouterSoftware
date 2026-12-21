@@ -20,6 +20,8 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
     public const string BlobName = "_factory/status.json";
     public const string ControlsBlobName = "_factory/controls.json";
     public const string PrioritiesBlobName = "_factory/priorities.json";
+    public const string RequestsBlobName = "_factory/requests.json";
+    public const string CheckRequestBlobName = "_factory/check_request.json";
 
     private static readonly TimeSpan ReadCacheFor = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ControlCacheFor = TimeSpan.FromSeconds(15);
@@ -32,7 +34,10 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
     private (DateTimeOffset At, FactoryStatusDto? Status) _cached;
     private (DateTimeOffset At, string? RawJson) _controlsCached;
     private (DateTimeOffset At, string? RawJson) _prioritiesCached;
+    private (DateTimeOffset At, string? RawJson) _requestsCached;
+    private (DateTimeOffset At, DateTimeOffset? RequestedAt) _checkCached;
     private DateTimeOffset _lastLocalSyncUtc;
+    private DateTimeOffset _lastHandledCheckUtc;
 
     public bool IsEnabled => Endpoint() is not null;
 
@@ -244,8 +249,139 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         }
     }
 
-    /// <summary>Throttled (30s) bidirectional sync of <c>controls.json</c> and <c>priorities.json</c> when the site runs on the owner's PC.</summary>
-    public async Task SyncFromCloudIfDueAsync(string repoRoot, CancellationToken ct)
+    /// <summary>Reads <c>_factory/requests.json</c> from Azure Blob Storage (15s cache).</summary>
+    public async Task<JsonArray?> ReadRequestsAsync(CancellationToken ct)
+    {
+        if (Container() is not { } container)
+            return null;
+        if (_requestsCached.At != default && DateTimeOffset.UtcNow - _requestsCached.At < ControlCacheFor)
+            return ParseRequestsArray(_requestsCached.RawJson);
+
+        try
+        {
+            var content = (await container.GetBlobClient(RequestsBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
+            _requestsCached = (DateTimeOffset.UtcNow, content);
+            return ParseRequestsArray(content);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            _requestsCached = (DateTimeOffset.UtcNow, null);
+            return null;
+        }
+        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning(ex, "Could not read factory requests from Azure Blob Storage");
+            return ParseRequestsArray(_requestsCached.RawJson);
+        }
+    }
+
+    /// <summary>Appends a validated request to <c>_factory/requests.json</c> in Azure Blob Storage.</summary>
+    public async Task<(bool Ok, string? Id, Dictionary<string, string[]> ValidationErrors, JsonArray? Requests, string? Error)> AddRequestAsync(
+        FactoryAddRequestDto? input, IReadOnlyCollection<string> existingStatusIds, DateTimeOffset now, CancellationToken ct)
+    {
+        if (Container() is not { } container)
+            return (false, null, [], null, "Azure Blob Storage is not configured.");
+
+        await _syncLock.WaitAsync(ct);
+        try
+        {
+            var (readOk, raw) = await DownloadTextAsync(container, RequestsBlobName, ct);
+            if (!readOk)
+                return (false, null, [], null, "Could not reach Azure Blob Storage to load existing requests.");
+
+            var root = raw is null ? new JsonObject() : FactoryControls.ParseNode(raw);
+            var list = root["requests"] as JsonArray ?? [];
+            var existingIds = new HashSet<string>(existingStatusIds, StringComparer.Ordinal);
+            foreach (var item in list.OfType<JsonObject>())
+            {
+                if (item["id"] is JsonValue v && v.TryGetValue<string>(out var existingId) && !string.IsNullOrEmpty(existingId))
+                    existingIds.Add(existingId);
+            }
+
+            var (entry, id, errors) = FactoryCharter.BuildRequestEntry(input, existingIds, now);
+            if (errors.Count > 0 || entry is null)
+                return (false, null, errors, null, null);
+
+            list.Add(entry);
+            root["requests"] = list;
+            var serialized = FactoryControls.Serialize(root);
+
+            await EnsureContainerAsync(container, ct);
+            await container.GetBlobClient(RequestsBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            _requestsCached = (DateTimeOffset.UtcNow, serialized);
+            return (true, id, [], list.DeepClone().AsArray(), null);
+        }
+        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning(ex, "Could not save factory request to Azure Blob Storage");
+            return (false, null, [], null, "Could not save the request to Azure Blob Storage.");
+        }
+        finally
+        {
+            _syncLock.Release();
+        }
+    }
+
+    /// <summary>Reads <c>_factory/check_request.json</c> from Azure Blob Storage (15s cache).</summary>
+    public async Task<DateTimeOffset?> ReadCheckRequestAsync(CancellationToken ct)
+    {
+        if (Container() is not { } container)
+            return null;
+        if (_checkCached.At != default && DateTimeOffset.UtcNow - _checkCached.At < ControlCacheFor)
+            return _checkCached.RequestedAt;
+
+        try
+        {
+            var content = (await container.GetBlobClient(CheckRequestBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
+            var parsed = ParseCheckRequestedAt(content);
+            _checkCached = (DateTimeOffset.UtcNow, parsed);
+            return parsed;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            _checkCached = (DateTimeOffset.UtcNow, null);
+            return null;
+        }
+        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning(ex, "Could not read factory check signal from Azure Blob Storage");
+            return _checkCached.RequestedAt;
+        }
+    }
+
+    /// <summary>Writes a timestamped check signal to <c>_factory/check_request.json</c> for the PC's factory to pick up.</summary>
+    public async Task<(bool Ok, string? Error)> RequestCheckAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        if (Container() is not { } container)
+            return (false, "Azure Blob Storage is not configured.");
+
+        await _syncLock.WaitAsync(ct);
+        try
+        {
+            var payload = new JsonObject
+            {
+                ["requested_at"] = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
+                ["by"] = "owner",
+            };
+            var serialized = FactoryControls.Serialize(payload);
+            await EnsureContainerAsync(container, ct);
+            await container.GetBlobClient(CheckRequestBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            _checkCached = (DateTimeOffset.UtcNow, now);
+            return (true, null);
+        }
+        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning(ex, "Could not write factory check signal to Azure Blob Storage");
+            return (false, "Could not request a factory check in Azure Blob Storage.");
+        }
+        finally
+        {
+            _syncLock.Release();
+        }
+    }
+
+    /// <summary>Throttled (30s) bidirectional sync of <c>controls.json</c>, <c>priorities.json</c>, requests, and check signals when running on the owner's PC.</summary>
+    public async Task SyncFromCloudIfDueAsync(string repoRoot, CancellationToken ct, Action? onCheckRequested = null)
     {
         if (Container() is not { } container)
             return;
@@ -254,6 +390,7 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
             return;
         if (!await _syncLock.WaitAsync(0, ct))
             return;
+        var triggerCheck = false;
         try
         {
             now = DateTimeOffset.UtcNow;
@@ -323,6 +460,31 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
                     _prioritiesCached = (now, localRaw);
                 }
             }
+
+            var (reqOk, remoteReqRaw) = await DownloadTextAsync(container, RequestsBlobName, ct);
+            if (reqOk)
+            {
+                _requestsCached = (now, remoteReqRaw);
+                if (ParseRequestsArray(remoteReqRaw) is { Count: > 0 } cloudReqs)
+                    FactoryCharter.ImportRequests(repoRoot, cloudReqs);
+            }
+
+            if (onCheckRequested is not null)
+            {
+                var (checkOk, checkRaw) = await DownloadTextAsync(container, CheckRequestBlobName, ct);
+                if (checkOk && ParseCheckRequestedAt(checkRaw) is { } requestedAt)
+                {
+                    _checkCached = (now, requestedAt);
+                    var lastCycleAt = FactoryStatusReader.ReadFile(repoRoot).Factory.LastCycleAt;
+                    if (requestedAt > _lastHandledCheckUtc
+                        && (lastCycleAt is null || requestedAt > lastCycleAt)
+                        && now - requestedAt < TimeSpan.FromMinutes(30))
+                    {
+                        _lastHandledCheckUtc = requestedAt;
+                        triggerCheck = true;
+                    }
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
         {
@@ -332,6 +494,31 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         {
             _syncLock.Release();
         }
+
+        if (triggerCheck)
+            onCheckRequested?.Invoke();
+    }
+
+    private static JsonArray? ParseRequestsArray(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        var root = FactoryControls.ParseNode(raw);
+        return root["requests"] is JsonArray arr ? arr.DeepClone().AsArray() : null;
+    }
+
+    private static DateTimeOffset? ParseCheckRequestedAt(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        var root = FactoryControls.ParseNode(raw);
+        return root["requested_at"] is JsonValue v
+            && v.TryGetValue<string>(out var s)
+            && DateTimeOffset.TryParse(s, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                out var parsed)
+            ? parsed
+            : null;
     }
 
     /// <summary>Uploads the local <c>status.json</c> to Azure Blob Storage when it changed since the last upload.</summary>
