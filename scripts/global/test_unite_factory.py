@@ -563,8 +563,10 @@ class StartPlan(unittest.TestCase):
                 stopped = F.stop_colab_runs_if_paused(controls, root / "runs")
             self.assertEqual(stopped, 1)
             stop_run.assert_called_once_with("colab_old")
-            self.assertEqual(json.loads((old_dir / "colab_status.json").read_text(encoding="utf-8"))["status"], "finished")
-            self.assertEqual(json.loads((new_dir / "colab_status.json").read_text(encoding="utf-8"))["status"], "running")
+            old_st = json.loads((old_dir / "colab_status.json").read_text(encoding="utf-8"))
+            new_st = json.loads((new_dir / "colab_status.json").read_text(encoding="utf-8"))
+            self.assertEqual(old_st["status"], "finished")
+            self.assertEqual(new_st["status"], "running")
 
 
 class LaunchChoice(unittest.TestCase):

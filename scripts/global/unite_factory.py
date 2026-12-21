@@ -1963,13 +1963,17 @@ _CONTROLS_FIELDS = (("paused", "paused_at"), ("auto_create", "auto_create_at"), 
 _MIN_UTC = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
 
 
+def _as_utc(t: dt.datetime) -> dt.datetime:
+    return t.replace(tzinfo=dt.timezone.utc) if t.tzinfo is None else t.astimezone(dt.timezone.utc)
+
+
 def _parse_utc_ts(value: object) -> dt.datetime:
     if not isinstance(value, str):
         return _MIN_UTC
     parsed = parse_iso(value)
     if parsed is None:
         return _MIN_UTC
-    return parsed.replace(tzinfo=dt.timezone.utc) if parsed.tzinfo is None else parsed.astimezone(dt.timezone.utc)
+    return _as_utc(parsed)
 
 
 def merge_controls(local: dict, remote: dict) -> dict:
@@ -2027,7 +2031,7 @@ def _find_az() -> str | None:
 
 
 def _azure_download_json(blob_name: str) -> tuple[bool, dict | None]:
-    """Download a JSON object from unite-runs/<blob_name>. Returns (True, None) on 404, (False, None) on transient error."""
+    """Download JSON from unite-runs/<blob_name>: (True, None) on 404, (False, None) on transient error."""
     account = azure_blob_account()
     az = _find_az()
     if not account or not az:
@@ -2079,7 +2083,8 @@ def _azure_upload_file(blob_name: str, local_path: Path) -> bool:
         if p.returncode == 0:
             print(f"[azure] synced {local_path.name} to {account}/unite-runs/{blob_name}", flush=True)
             return True
-        print(f"[azure] {blob_name} upload skipped ({p.returncode}): {(p.stderr or p.stdout).strip()[:160]}", flush=True)
+        msg = (p.stderr or p.stdout).strip()[:160]
+        print(f"[azure] {blob_name} upload skipped ({p.returncode}): {msg}", flush=True)
     except (OSError, subprocess.TimeoutExpired) as e:
         print(f"[azure] {blob_name} upload skipped: {e}", flush=True)
     return False
@@ -2142,7 +2147,7 @@ def stop_colab_runs_if_paused(controls_path: Path = CONTROLS, runs_root: Path = 
     paused_at = parse_iso(data.get("paused_at"))
     if paused_at is None or not runs_root.is_dir():
         return 0
-    paused_utc = paused_at.replace(tzinfo=dt.timezone.utc) if paused_at.tzinfo is None else paused_at.astimezone(dt.timezone.utc)
+    paused_utc = _as_utc(paused_at)
     stopped = 0
     for status_path in sorted(runs_root.glob("*/colab_status.json")):
         try:
@@ -2155,7 +2160,7 @@ def stop_colab_runs_if_paused(controls_path: Path = CONTROLS, runs_root: Path = 
         started = parse_iso(st.get("started_at")) or run_started(run_id)
         if started is None:
             continue
-        started_utc = started.replace(tzinfo=dt.timezone.utc) if started.tzinfo is None else started.astimezone(dt.timezone.utc)
+        started_utc = _as_utc(started)
         if started_utc > paused_utc:
             continue
         try:
