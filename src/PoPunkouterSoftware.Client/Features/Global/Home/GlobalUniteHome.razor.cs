@@ -336,8 +336,9 @@ public partial class GlobalUniteHome
             return false;
         if (!msg.TryGetProperty("kind", out var kindEl) || !string.Equals(kindEl.GetString(), "progress", StringComparison.Ordinal))
             return false;
+        // Pre-iter-1 progress ticks (compiling/starting) have no percentage yet: skip without triggering full reloads.
         if (_data is null || !msg.TryGetProperty("progressPercent", out var pctEl) || pctEl.ValueKind != System.Text.Json.JsonValueKind.Number)
-            return false;
+            return true;
 
         var runId = msg.TryGetProperty("runId", out var rEl) ? rEl.GetString() : null;
         var behId = msg.TryGetProperty("behaviourId", out var bEl) ? bEl.GetString() : null;
@@ -348,19 +349,35 @@ public partial class GlobalUniteHome
         var epSec = msg.TryGetProperty("episodeSeconds", out var epEl) && epEl.ValueKind == System.Text.Json.JsonValueKind.Number ? epEl.GetDouble() : (double?)null;
         var falls = msg.TryGetProperty("fallsPerMinute", out var fEl) && fEl.ValueKind == System.Text.Json.JsonValueKind.Number ? fEl.GetDouble() : (double?)null;
 
+        static void PatchItem(UniteInventoryItemDto item, double pct, long? steps, double? epSec, double? falls)
+        {
+            item.ProgressPercent = pct;
+            if (steps is not null)
+                item.EnvSteps = steps;
+            if (epSec is not null)
+                item.EpisodeSeconds = epSec;
+            if (falls is not null)
+                item.FallsPerMinute = falls;
+            if (item.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase))
+                item.Status = $"Running · {Math.Round(pct):0}%";
+        }
+
         var patched = false;
         foreach (var item in _data.Items)
         {
             if ((!string.IsNullOrWhiteSpace(runId) && string.Equals(item.Id, runId, StringComparison.Ordinal))
                 || (!string.IsNullOrWhiteSpace(behId) && string.Equals(item.BehaviourId, behId, StringComparison.Ordinal)))
             {
-                item.ProgressPercent = pct;
-                if (steps is not null)
-                    item.EnvSteps = steps;
-                if (epSec is not null)
-                    item.EpisodeSeconds = epSec;
-                if (falls is not null)
-                    item.FallsPerMinute = falls;
+                PatchItem(item, pct, steps, epSec, falls);
+                patched = true;
+            }
+        }
+        foreach (var item in _models.SelectMany(m => m.AllBehaviours))
+        {
+            if ((!string.IsNullOrWhiteSpace(runId) && string.Equals(item.Id, runId, StringComparison.Ordinal))
+                || (!string.IsNullOrWhiteSpace(behId) && string.Equals(item.BehaviourId, behId, StringComparison.Ordinal)))
+            {
+                PatchItem(item, pct, steps, epSec, falls);
                 patched = true;
             }
         }
@@ -383,7 +400,7 @@ public partial class GlobalUniteHome
         }
         if (!patched)
             return false;
-        RebuildModels();
+        // Patch in-place without RebuildModels() so RadzenDataGrid preserves row identity and keeps expanded rows open.
         StateHasChanged();
         return true;
     }
@@ -547,6 +564,7 @@ public partial class GlobalUniteHome
         if (_modelsGrid is null || _expandedModelIds.Count == 0)
             return;
         StateHasChanged();
+        await Task.Yield();
         foreach (var row in _models)
         {
             if (_expandedModelIds.Contains(row.Id) && !_modelsGrid.IsRowExpanded(row))

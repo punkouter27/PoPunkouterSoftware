@@ -1435,7 +1435,7 @@ def register_work(work: list, state: State, charter: dict) -> bool:
 
 
 def watch_laptop_training(state: State, behaviours: dict) -> list:
-    """Read live laptop training runs from the local site's inventory endpoint (returns [] if offline or unreachable)."""
+    """Read live laptop training runs from the local site inventory (returns [] if unreachable)."""
     try:
         url = site_runs.site_url()
         if not url:
@@ -1469,18 +1469,20 @@ def watch_laptop_training(state: State, behaviours: dict) -> list:
         elapsed_s = max(0.0, (now - updated).total_seconds()) if updated else 0.0
         pct = item.get("progressPercent")
         iter_val = int(round(pct)) if isinstance(pct, (int, float)) else None
-        out.append({
-            "run_id": run_id,
-            "device": device,
-            "owner": "factory" if run_id in launched else "manual",
-            "creature": item.get("modelId"),
-            "skill": item.get("skill"),
-            "behaviour": item.get("behaviourId"),
-            "elapsed_s": elapsed_s,
-            "iter": iter_val,
-            "iters": 100 if iter_val is not None else None,
-            "last_line": item.get("details") or status,
-        })
+        out.append(
+            {
+                "run_id": run_id,
+                "device": device,
+                "owner": "factory" if run_id in launched else "manual",
+                "creature": item.get("modelId"),
+                "skill": item.get("skill"),
+                "behaviour": item.get("behaviourId"),
+                "elapsed_s": elapsed_s,
+                "iter": iter_val,
+                "iters": 100 if iter_val is not None else None,
+                "last_line": item.get("details") or status,
+            }
+        )
     return out
 
 
