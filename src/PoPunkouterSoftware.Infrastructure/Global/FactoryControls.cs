@@ -206,6 +206,15 @@ public static class FactoryControls
         Save(repoRoot, FileName, node);
     }
 
+    /// <summary>Atomically resumes queue processing and enables auto-creation in one write (GO).</summary>
+    public static void StartGo(string repoRoot, DateTimeOffset now)
+    {
+        var node = Load(repoRoot, FileName);
+        ApplyPaused(node, false, now);
+        ApplyAutoCreate(node, true, now);
+        Save(repoRoot, FileName, node);
+    }
+
     /// <summary>Terminates an active factory cycle process recorded in <c>cycle.lock</c> and clears the lock file.</summary>
     public static bool TryStopCycleProcess(string repoRoot)
     {

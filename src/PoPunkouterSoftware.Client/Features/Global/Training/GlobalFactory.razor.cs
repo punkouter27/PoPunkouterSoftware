@@ -726,6 +726,7 @@ public partial class GlobalFactory
 
     private bool _acting;
     private bool _preparingBatch;
+    private bool _startingGo;
     private bool _stoppingAll;
 
     private double EstimateQueuedHours(IReadOnlyList<FactoryQueueDto> rows)
@@ -761,7 +762,7 @@ public partial class GlobalFactory
             Api.InvalidateGlobal();
             await LoadAsync();
             Notifications.Notify(NotificationSeverity.Success, $"Prepared ~{hours}h batch",
-                "Queue is paused — turn Process queue On when ready to start training.", 7000);
+                "Factory is stopped — click GO when ready to start training.", 7000);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
@@ -773,36 +774,24 @@ public partial class GlobalFactory
         }
     }
 
-    private Task SetAutoCreateAsync(bool enabled) => ActAsync(
-        ct => Api.SetFactoryAutoCreateAsync(enabled, ct),
-        enabled ? "Auto create on" : "Auto create off",
-        enabled
-            ? "The factory may automatically create new models and add planned trainings."
-            : "The factory will not automatically create new models or add new trainings.");
-
-    private async Task SetProcessQueueAsync(bool enabled)
+    private async Task GoFactoryAsync()
     {
+        if (_acting)
+            return;
         var isCloudMode = _host is { IsLocalPc: false };
-        if (enabled)
+        _startingGo = true;
+        try
         {
             await ActAsync(
-                ct => Api.SetFactoryPausedAsync(false, ct),
-                "Process queue on",
+                ct => Api.StartFactoryGoAsync(ct),
+                "Factory GO",
                 isCloudMode
-                    ? "Saved to cloud; your PC's factory will resume processing your priority queue on its next cycle."
-                    : "The factory is processing your priority queue and checking for work now.");
-            return;
+                    ? "Saved to cloud; your PC's factory will run automated model/behavior creation and queue training on its next cycle."
+                    : "Automated model creation, behavior creation, and queue training are running.");
         }
-
-        if (!enabled)
+        finally
         {
-            await ActAsync(
-                ct => Api.SetFactoryPausedAsync(true, ct),
-                "Queue paused",
-                isCloudMode
-                    ? "Saved to cloud; no queued behaviors will start (active runs finish). Use Stop everything to halt active runs too."
-                    : "No queued behaviors will start. Any active run will finish (use Stop everything to halt active runs too).");
-            return;
+            _startingGo = false;
         }
     }
 
@@ -831,7 +820,7 @@ public partial class GlobalFactory
             var (status, problem) = await Api.StopAllFactoryAsync(ct);
             if (status is null)
             {
-                Notifications.Notify(NotificationSeverity.Error, "Could not stop everything", problem ?? "Try again.", 8000);
+                Notifications.Notify(NotificationSeverity.Error, "Could not stop", problem ?? "Try again.", 8000);
                 return;
             }
             _data = status;
@@ -852,25 +841,25 @@ public partial class GlobalFactory
                 var colabNote = deferredColab > 0
                     ? $" {deferredColab} Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle."
                     : "";
-                Notifications.Notify(NotificationSeverity.Warning, "Stopped everything (partial run stop)",
-                    $"Queue paused and Auto create turned off. {string.Join("; ", failures)}{colabNote}", 9000);
+                Notifications.Notify(NotificationSeverity.Warning, "Stopped (partial run stop)",
+                    $"Training and automatic model/behavior creation are off. {string.Join("; ", failures)}{colabNote}", 9000);
             }
             else if (deferredColab > 0)
             {
-                Notifications.Notify(NotificationSeverity.Success, "Stopped everything",
-                    $"Queue paused and Auto create turned off; {deferredColab} active Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle.", 7000);
+                Notifications.Notify(NotificationSeverity.Success, "Stopped",
+                    $"All training and automatic model/behavior creation are off; {deferredColab} active Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle.", 7000);
             }
             else
             {
-                Notifications.Notify(NotificationSeverity.Success, "Stopped everything",
-                    "Active training stopped, queued behaviors paused, and Auto create turned off.", 6000);
+                Notifications.Notify(NotificationSeverity.Success, "Stopped",
+                    "All training and automatic model/behavior creation are stopped.", 6000);
             }
 
             await LoadAsync();
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            Notifications.Notify(NotificationSeverity.Error, "Could not stop everything", ex.Message, 8000);
+            Notifications.Notify(NotificationSeverity.Error, "Could not stop", ex.Message, 8000);
         }
         finally
         {

@@ -50,6 +50,8 @@
                 var f = status.Factory;
                 var b = status.Budget;
                 var effectiveMode = InProgressRows.Count > 0 && !f.Paused ? "training" : f.Mode;
+                var isGo = !f.Paused && f.AutoCreate;
+                var isStopped = f.Paused && !f.AutoCreate;
                 <section class="factory-head" aria-label="Factory state">
                     <SeverityBadge Tone="@ModeTone(effectiveMode)" Text="@(status.HasRun ? ModeLabel(effectiveMode) : InProgressRows.Count > 0 ? "Training" : "Not run yet")" />
                     @if (!status.HasRun && status.Message is { Length: > 0 } message)
@@ -66,42 +68,34 @@
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
                     <div class="factory-actions" role="group" aria-label="Software Factory controls">
-                        <div class="factory-switch" title="Automatically create new models and add new planned trainings to the queue">
-                            <span class="factory-switch__label">Auto create Model/Trainings</span>
-                            <RadzenRadioButtonList TValue="bool" Name="factory-auto-create" Value="@f.AutoCreate" Disabled="@_acting"
-                                                   Orientation="Orientation.Horizontal" Change="@(v => SetAutoCreateAsync(v))">
-                                <Items>
-                                    <RadzenRadioButtonListItem Text="On" Value="true" />
-                                    <RadzenRadioButtonListItem Text="Off" Value="false" />
-                                </Items>
-                            </RadzenRadioButtonList>
-                        </div>
-                        <div class="factory-switch" title="Turn on to start queued behaviors automatically; turn off to pause queued behaviors (active runs finish, nothing new starts)">
-                            <span class="factory-switch__label">Process queue</span>
-                            <RadzenRadioButtonList TValue="bool" Name="factory-process-queue" Value="@(!f.Paused)" Disabled="@_acting"
-                                                   Orientation="Orientation.Horizontal" Change="@(v => SetProcessQueueAsync(v))">
-                                <Items>
-                                    <RadzenRadioButtonListItem Text="On" Value="true" />
-                                    <RadzenRadioButtonListItem Text="Off" Value="false" />
-                                </Items>
-                            </RadzenRadioButtonList>
-                        </div>
-                        <RadzenButton Text="Stop everything" Icon="stop" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                        <RadzenButton Text="GO" Icon="play_arrow"
+                                      ButtonStyle="@(isGo ? ButtonStyle.Success : ButtonStyle.Light)"
+                                      Variant="@(isGo ? Variant.Filled : Variant.Outlined)"
+                                      Size="ButtonSize.Small"
+                                      Click="GoFactoryAsync"
+                                      Disabled="@(_acting || isGo)"
+                                      IsBusy="@_startingGo" BusyText="Starting…"
+                                      title="Start automated model creation, behavior creation, and queue training"
+                                      aria-label="GO — start automated model creation, behavior creation, and queue training"
+                                      aria-pressed="@(isGo ? "true" : "false")" />
+                        <RadzenButton Text="Stop" Icon="stop"
+                                      ButtonStyle="@(isStopped ? ButtonStyle.Danger : ButtonStyle.Light)"
+                                      Variant="@(isStopped ? Variant.Filled : Variant.Outlined)"
+                                      Size="ButtonSize.Small"
                                       Click="StopEverythingAsync"
-                                      Disabled="@(_acting || (f.Paused && !f.AutoCreate && InProgressRows.Count == 0 && !f.CycleRunning))"
+                                      Disabled="@(_acting || (isStopped && InProgressRows.Count == 0 && !f.CycleRunning))"
                                       IsBusy="@_stoppingAll" BusyText="Stopping…"
-                                      title="Stop all active training, pause queued behaviors, and turn off automatic model/behavior creation"
-                                      aria-label="Stop everything" />
+                                      title="Stop all active training, queue processing, and model or behavior creation"
+                                      aria-label="Stop — stop all active training and model or behavior creation"
+                                      aria-pressed="@(isStopped ? "true" : "false")" />
                     </div>
                 </section>
-                @if (f.Paused || !f.AutoCreate)
+                @if (!isGo)
                 {
                     <p class="app-note factory-banner" role="status">
-                        @(f.Paused && !f.AutoCreate
-                            ? "Everything stopped: queued behaviors are paused and Auto create is off — nothing new will be created or trained."
-                            : f.Paused
-                                ? "Queue paused: no queued behaviors will start (active runs finish). Auto create is still On."
-                                : "Auto create is off: the factory will process your queue without creating new models or behaviors.")
+                        @(isStopped
+                            ? "Stopped: all training and automatic model/behavior creation are off. Click GO to resume."
+                            : "Factory is partially paused. Click GO to run automated model/behavior creation and training, or Stop to halt everything.")
                     </p>
                 }
             }

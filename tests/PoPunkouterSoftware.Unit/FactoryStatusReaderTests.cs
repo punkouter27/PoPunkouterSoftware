@@ -113,7 +113,7 @@ public sealed class FactoryStatusReaderTests
         TrainingQueueText.StatusLabel(kneel, byId, isNext: false).Should().Be("Waiting");
         TrainingQueueText.Starts(kick, lanes, byId, now).Should().EndWith("· Google Colab").And.StartWith("about ");
         TrainingQueueText.LaneLabel("laptop_gpu").Should().Be("This laptop (GPU)");
-        TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, lanes, byId, now, paused: true).Should().Be("paused (Process queue off)");
+        TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, lanes, byId, now, paused: true).Should().Be("stopped");
         var onLanes = new[] { new FactoryLaneDto { Id = "colab_gpu", On = true } };
         TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, onLanes, byId, now, nextCycleAt: now.AddMinutes(5)).Should().Be("waiting for next check");
         TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");

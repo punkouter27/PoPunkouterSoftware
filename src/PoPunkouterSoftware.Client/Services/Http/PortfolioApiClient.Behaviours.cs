@@ -46,13 +46,10 @@ public sealed partial class PortfolioApiClient
         return resp.IsSuccessStatusCode ? null : await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).";
     }
 
-    /// <summary>Pauses or resumes queue processing (Process queue switch). Returns the fresh status, or the problem text.</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryPausedAsync(bool paused, CancellationToken ct = default) =>
-        PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { Paused = paused }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
-
-    /// <summary>Toggles automatic creation of new models and trainings (Auto create switch). Returns the fresh status, or the problem text.</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryAutoCreateAsync(bool autoCreate, CancellationToken ct = default) =>
-        PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { AutoCreate = autoCreate }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
+    /// <summary>Starts the factory in GO mode: enables automated model/behavior creation and queue processing.</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> StartFactoryGoAsync(CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/pause",
+            JsonContent.Create(new FactoryPauseRequest { Paused = false, AutoCreate = true }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
 
     /// <summary>Stops everything: pauses queue, disables auto-create, cancels any active cycle, and stops active training.</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> StopAllFactoryAsync(CancellationToken ct = default) =>

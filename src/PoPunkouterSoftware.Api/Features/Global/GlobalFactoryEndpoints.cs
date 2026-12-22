@@ -97,10 +97,17 @@ internal static class GlobalFactoryEndpoints
                     return Results.Ok(await BuildCloudStatusAsync(cloud, benchmarks, ct, updatedNode));
                 }
 
-                if (body?.Paused is { } paused)
-                    FactoryControls.SetPaused(root, paused, now);
-                if (body?.AutoCreate is { } autoCreate)
-                    FactoryControls.SetAutoCreate(root, autoCreate, now);
+                if (body is { Paused: false, AutoCreate: true })
+                {
+                    FactoryControls.StartGo(root, now);
+                }
+                else
+                {
+                    if (body?.Paused is { } paused)
+                        FactoryControls.SetPaused(root, paused, now);
+                    if (body?.AutoCreate is { } autoCreate)
+                        FactoryControls.SetAutoCreate(root, autoCreate, now);
+                }
                 if (body?.Paused == false)
                     _ = checks.Start();
                 if (cloud.IsEnabled)

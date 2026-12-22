@@ -35,6 +35,10 @@ public sealed class FactoryControlsTests
             var stoppedAll = FactoryControls.Read(root);
             stoppedAll.Paused.Should().BeTrue();
             stoppedAll.AutoCreate.Should().BeFalse();
+            FactoryControls.StartGo(root, Now);
+            var startedGo = FactoryControls.Read(root);
+            startedGo.Paused.Should().BeFalse();
+            startedGo.AutoCreate.Should().BeTrue();
             var lockPath = Path.Combine(root, "scripts", "global", ".local", "unite_factory", "cycle.lock");
             Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
             File.WriteAllText(lockPath, "99999999");

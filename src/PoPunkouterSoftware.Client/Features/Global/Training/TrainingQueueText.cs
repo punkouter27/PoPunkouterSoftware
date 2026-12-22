@@ -126,7 +126,7 @@ public static class TrainingQueueText
         if (q.StartsAt is { } at)
             return $"about {Clock(at, now)} · {LaneLabel(q.Lane)}";
         if (paused)
-            return "paused (Process queue off)";
+            return "stopped";
         return nextCycleAt is { } check && check > now && lanes.Any(l => l.On)
             ? "waiting for next check"
             : "no time yet";
