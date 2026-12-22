@@ -87,7 +87,7 @@
                 </div>
             </Template>
         </RadzenDataGridColumn>
-        <RadzenDataGridColumn Title="Actions" Width="120px" TextAlign="TextAlign.Right">
+        <RadzenDataGridColumn Title="Actions" Width="148px" TextAlign="TextAlign.Right">
             <Template Context="q">
                 @{
                     var live = LiveOf(q);
@@ -125,6 +125,16 @@
                             <RadzenButton Text="Retry" Icon="restart_alt" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
                                           Disabled="@Busy" Click="@(() => OnRetry.InvokeAsync(q))"
                                           aria-label="@($"Retry {name}")" title="Reset failed attempts and retry this behavior" />
+                        }
+                        else if (q.Kind == "behaviour"
+                                 && !string.IsNullOrWhiteSpace(q.Behaviour)
+                                 && q.Status != "training"
+                                 && q.Status != "blocked"
+                                 && OnTrain.HasDelegate)
+                        {
+                            <RadzenButton Text="Train" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@Busy" Click="@(() => OnTrain.InvokeAsync(q))"
+                                          aria-label="@($"Train {name}")" title="Start training this behavior now (works even while the factory is stopped)" />
                         }
                         @if (CanRemove(q))
                         {
@@ -174,6 +184,7 @@
     [Parameter] public EventCallback<FactoryQueueDto> OnRemove { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnCreateModel { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnRetry { get; set; }
+    [Parameter] public EventCallback<FactoryQueueDto> OnTrain { get; set; }
     [Parameter] public EventCallback<TrainingNowRow> OnStop { get; set; }
 
     private RadzenDataGrid<FactoryQueueDto>? _grid;

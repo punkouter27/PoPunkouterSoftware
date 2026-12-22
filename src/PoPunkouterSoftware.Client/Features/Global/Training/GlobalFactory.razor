@@ -173,7 +173,7 @@
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync"
-                                       OnRetry="RetryAsync" OnStop="StopRunAsync" />
+                                       OnRetry="RetryAsync" OnTrain="TrainNowAsync" OnStop="StopRunAsync" />
                 }
             </section>
 

@@ -943,6 +943,52 @@ public partial class GlobalFactory
         }
     }
 
+    private async Task TrainNowAsync(FactoryQueueDto row)
+    {
+        if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
+            return;
+
+        var target = _host?.CanTrainLaptop == true
+            ? TrainingTargets.Laptop
+            : _host?.CanTrainCloud == true
+                ? TrainingTargets.Cloud
+                : null;
+        if (target is null)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "Training unavailable",
+                "Starting training requires running on your local PC or having cloud training configured.", 8000);
+            return;
+        }
+
+        _acting = true;
+        try
+        {
+            var resp = await Api.TrainBehaviourAsync(
+                row.Behaviour,
+                new BehaviourTrainRequest { Target = target },
+                _cts?.Token ?? default);
+            var summary = GlobalFormat.FirstLine(resp.Output);
+            Notifications.Notify(
+                resp.Ok ? NotificationSeverity.Success : NotificationSeverity.Error,
+                resp.Ok ? "Training started" : "Could not start training",
+                string.IsNullOrWhiteSpace(summary) ? TrainingQueueText.Name(row) : summary,
+                resp.Ok ? 6000 : 8000);
+            if (resp.Ok)
+            {
+                Api.InvalidateGlobal();
+                await LoadAsync();
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "Could not start training", ex.Message, 8000);
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
+
     private async Task RetryAsync(FactoryQueueDto row)
     {
         if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
