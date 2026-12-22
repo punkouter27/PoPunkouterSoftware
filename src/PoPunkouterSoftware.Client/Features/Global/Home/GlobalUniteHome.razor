@@ -517,7 +517,7 @@
             else if (_drawerMode == DrawerMode.AddBehaviour && _editForm is not null)
             {
                 <div class="app-page global-page app-drawer__body">
-                    <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="true"
+                    <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="true" LockModel="true"
                                        Models="@AvailableModels"
                                        BodyType="@_editBodyType" Skills="@_behavioursList?.Skills"
                                        CanGenerateSkills="@(_behavioursList?.CanGenerateSkills == true)"

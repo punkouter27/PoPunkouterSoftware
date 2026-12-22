@@ -8,7 +8,7 @@
    (owner, 2026-12-16): when saved, the site calls Azure AI to generate, AST-check and (on PC) MuJoCo smoke-test a reward
    plug-in immediately so it is ready for training with no manual coding. *@
 <form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
-    @if (IsNew && Models is { Count: > 0 })
+    @if (IsNew && !LockModel && Models is { Count: > 0 })
     {
         <div class="behaviour-field">
             <RadzenLabel Component="bf-creature" Text="Model" />
@@ -19,19 +19,6 @@
                             Disabled="@_saving" class="global-select"
                             aria-label="Target model" />
             <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Creature)" />
-        </div>
-    }
-
-    @if (IsNew)
-    {
-        <div class="behaviour-field">
-            <RadzenLabel Component="bf-skill" Text="Skill" />
-            <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
-                            TextProperty="@nameof(SkillOption.Label)"
-                            ValueProperty="@nameof(SkillOption.Id)"
-                            Value="@_selectedSkill" Change="@OnSkillChanged"
-                            Disabled="@_saving" class="global-select"
-                            aria-label="Behavior skill" />
         </div>
     }
 
@@ -76,18 +63,34 @@
 
     @if (IsNew)
     {
+        <details class="training-more">
+            <summary>Advanced: @(string.IsNullOrEmpty(_selectedSkill) ? "skill (AI-generated)" : $"built-in skill '{_selectedSkill}'")</summary>
+            <div class="behaviour-field">
+                <RadzenLabel Component="bf-skill" Text="Skill" />
+                <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
+                                TextProperty="@nameof(SkillOption.Label)"
+                                ValueProperty="@nameof(SkillOption.Id)"
+                                Value="@_selectedSkill" Change="@OnSkillChanged"
+                                Disabled="@_saving" class="global-select"
+                                aria-label="Behavior skill" />
+            </div>
+        </details>
+    }
+
+    @if (IsNew)
+    {
         <p class="global-note" role="status">
             @if (!string.IsNullOrEmpty(_selectedSkill))
             {
-                <text>Uses the built-in '@_selectedSkill' trainer skill — ready to train immediately.</text>
+                <text>Uses the built-in '@_selectedSkill' trainer skill.</text>
             }
             else if (CanGenerateSkills)
             {
-                <text>Saving writes the scoring rules for this behaviour with AI and checks them, so it can join the training queue.</text>
+                <text>Generates the reward rules with AI and checks them on save.</text>
             }
             else
             {
-                <text>AI is off on this host, so this saves as a request until its scoring rules are generated.</text>
+                <text>AI is off on this host — saves as a request until scoring rules are generated.</text>
             }
         </p>
     }
@@ -136,6 +139,7 @@
     /// <summary>A copy the form may change; the caller's list is untouched until the save succeeds.</summary>
     [Parameter, EditorRequired] public UniteBehaviourEditRequest Request { get; set; } = new();
     [Parameter] public bool IsNew { get; set; }
+    [Parameter] public bool LockModel { get; set; }
     [Parameter] public bool RequirementsLocked { get; set; }
 
     /// <summary>The model's contract kind (humanoid, quadruped, arachnid, worm, free); empty while unknown. It picks the example words.</summary>
