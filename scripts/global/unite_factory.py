@@ -882,6 +882,8 @@ def adopt_characters(state: State, charter: dict, added: dict, creatures: Path |
         train = v.get("train") is True
         chars[cid] = {"file": v.get("file") or cid, "request": v.get("request"), "app": apps.get(v.get("request")),
                       "at": v.get("at"), "status": "imported", "train": train}  # fmt: skip
+        if train and _focus_cfg(charter)[0]:
+            state.data["focus_model"] = cid
         then = "its stand training is queued" if train else "not trained automatically, as you chose"
         state.event("info", f"character '{cid}' was added on Home; {then}", None, None, True)
 
@@ -1135,6 +1137,241 @@ def skill_has_promoted(state: State, behaviours: dict, creature: str, skill: str
     return False
 
 
+def _focus_cfg(charter: dict) -> tuple[bool, int]:
+    """Return (enabled, target_behaviors_per_model) for the 1:10 model focus loop."""
+    cfg = charter.get("model_focus") or {}
+    enabled = bool(cfg.get("enabled"))
+    try:
+        target = max(1, int(cfg.get("target_behaviors_per_model", 10)))
+    except (TypeError, ValueError):
+        target = 10
+    return enabled, target
+
+
+def published_skills_by_creature(brains_path: Path = REPO / "unite" / "brains.json") -> dict[str, set[str]]:
+    """Map each creature id to the set of published skill ids in unite/brains.json."""
+    try:
+        data = json.loads(brains_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out: dict[str, set[str]] = {}
+    for entry in data.get("brains") or []:
+        if not isinstance(entry, dict):
+            continue
+        creature = str(entry.get("creature") or "").strip()
+        skill = str(entry.get("skill") or "").strip()
+        if creature and skill:
+            out.setdefault(creature, set()).add(skill)
+    return out
+
+
+def creature_kind(creature: str, creatures_dir: Path = CREATURES) -> str:
+    """Return the contract kind (humanoid/quadruped/arachnid/worm/free) for a creature, defaulting to 'free'."""
+    try:
+        data = json.loads((creatures_dir / creature / "contract.json").read_text(encoding="utf-8"))
+        kind = str(data.get("kind") or "").strip().lower()
+        return kind or "free"
+    except (OSError, ValueError):
+        return "free"
+
+
+def complete_behaviour_count(
+    state: State,
+    behaviours: dict,
+    creature: str,
+    *,
+    published: dict[str, set[str]] | None = None,
+) -> int:
+    """Count distinct complete/promoted/published skills for a creature."""
+    skills: set[str] = set((published or {}).get(creature) or ())
+    for b in behaviours.values():
+        if not isinstance(b, dict) or b.get("creature") != creature:
+            continue
+        skill = str(b.get("skill") or "").strip()
+        if not skill:
+            continue
+        best = b.get("best") or {}
+        passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
+        if b.get("status") == "complete" or passing:
+            skills.add(skill)
+    for rec in (state.data.get("runs") or {}).values():
+        res = rec.get("result") or {}
+        plan = rec.get("plan") or trainer_args((rec.get("env") or {}).get("COMMAND", "")) or {}
+        skill = str(res.get("skill") or "").strip()
+        if plan.get("creature") == creature and res.get("verdict") == "promote" and skill:
+            skills.add(skill)
+    return len(skills)
+
+
+def select_focus_model(
+    state: State,
+    charter: dict,
+    behaviours: dict,
+    *,
+    creatures_dir: Path = CREATURES,
+    brains_path: Path = REPO / "unite" / "brains.json",
+) -> tuple[str | None, int, int]:
+    """Select the single model to focus on until it reaches target complete behaviors."""
+    enabled, target = _focus_cfg(charter)
+    if not enabled:
+        return None, 0, target
+    creatures = (
+        sorted(p.name for p in creatures_dir.iterdir() if p.is_dir() and (p / "contract.json").is_file())
+        if creatures_dir.is_dir()
+        else []
+    )
+    published = published_skills_by_creature(brains_path)
+    max_attempts = int(charter.get("max_attempts", 3))
+
+    def exhausted(cid: str) -> bool:
+        gave_up: set[str] = set()
+        for b in behaviours.values():
+            if isinstance(b, dict) and b.get("creature") == cid and b.get("skill"):
+                if attempts_of(state, cid, b["skill"]) >= max_attempts:
+                    gave_up.add(str(b["skill"]))
+        return len(gave_up) >= target + 6
+
+    prev = state.data.get("focus_model")
+    if prev and prev in creatures:
+        done = complete_behaviour_count(state, behaviours, prev, published=published)
+        if done < target and not exhausted(prev):
+            return prev, done, target
+        if done >= target:
+            state.event("info", f"model '{prev}' reached {done}/{target} complete behaviors; advancing focus")
+        state.data["focus_model"] = None
+
+    candidates = []
+    for cid in creatures:
+        done = complete_behaviour_count(state, behaviours, cid, published=published)
+        if done >= target or exhausted(cid):
+            continue
+        beh_count = sum(1 for b in behaviours.values() if isinstance(b, dict) and b.get("creature") == cid)
+        candidates.append((-done, -beh_count, cid, done))
+    if candidates:
+        candidates.sort()
+        _, _, chosen, done = candidates[0]
+        state.data["focus_model"] = chosen
+        return chosen, done, target
+    state.data["focus_model"] = None
+    return None, target, target
+
+
+def next_model_spec(charter: dict, *, creatures_dir: Path = CREATURES) -> dict:
+    """Pick the next unbuilt audience member, catalog model, or synthesized custom model."""
+    for member in (charter.get("audience") or {}).get("members", []):
+        if member.get("id") and not (creatures_dir / member["id"]).is_dir():
+            return dict(member)
+    for spec in (charter.get("model_focus") or {}).get("model_catalog", []):
+        if spec.get("id") and not (creatures_dir / spec["id"]).is_dir():
+            return {**spec, "preset": "custom"}
+    kinds = ("quadruped", "arachnid", "worm", "free")
+    n = 11
+    while (creatures_dir / f"factory_model_{n}").is_dir():
+        n += 1
+    kind = kinds[(n - 11) % len(kinds)]
+    category = "object" if kind == "free" else "creature"
+    return {
+        "id": f"factory_model_{n}",
+        "preset": "custom",
+        "kind": kind,
+        "category": category,
+        "title": f"Factory model {n}",
+        "prompt": f"A playful articulated {kind} {category} #{n} with clear motorized joints ready for MuJoCo physics",
+    }
+
+
+def ensure_focus_model(
+    state: State,
+    charter: dict,
+    behaviours: dict,
+    *,
+    creatures_dir: Path = CREATURES,
+    brains_path: Path = REPO / "unite" / "brains.json",
+) -> tuple[str | None, int, int]:
+    """Ensure a focus model exists; auto-create a new one only after all existing models reach the target."""
+    focus, done, target = select_focus_model(
+        state, charter, behaviours, creatures_dir=creatures_dir, brains_path=brains_path
+    )
+    if focus is not None or not _focus_cfg(charter)[0]:
+        return focus, done, target
+    spec = next_model_spec(charter, creatures_dir=creatures_dir)
+    if build_audience(spec, state):
+        state.data["focus_model"] = spec["id"]
+        state.event("info", f"auto-created new focus model '{spec['id']}' (0/{target} complete behaviors)")
+        return spec["id"], 0, target
+    return None, 0, target
+
+
+def ensure_focus_behaviours(
+    focus_model: str,
+    state: State,
+    charter: dict,
+    behaviours: dict,
+    *,
+    creatures_dir: Path = CREATURES,
+    brains_path: Path = REPO / "unite" / "brains.json",
+) -> bool:
+    """Create missing queued behaviors for focus_model until complete + active pending >= target."""
+    enabled, target = _focus_cfg(charter)
+    if not enabled or not focus_model:
+        return False
+    published = published_skills_by_creature(brains_path)
+    done = complete_behaviour_count(state, behaviours, focus_model, published=published)
+    if done >= target:
+        return False
+    max_attempts = int(charter.get("max_attempts", 3))
+    existing_skills: set[str] = set(published.get(focus_model) or ())
+    active_pending = 0
+    for b in behaviours.values():
+        if not isinstance(b, dict) or b.get("creature") != focus_model:
+            continue
+        skill = str(b.get("skill") or "").strip()
+        if not skill:
+            continue
+        existing_skills.add(skill)
+        best = b.get("best") or {}
+        passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
+        if b.get("status") == "complete" or passing:
+            continue
+        if b.get("queued") is not False and attempts_of(state, focus_model, skill) < max_attempts:
+            active_pending += 1
+    needed = max(0, target - done - active_pending)
+    if needed <= 0:
+        return False
+    kind = creature_kind(focus_model, creatures_dir)
+    templates = list(((charter.get("model_focus") or {}).get("behavior_templates") or {}).get(kind) or [])
+    candidates = [t for t in templates if t.get("skill") and str(t["skill"]) not in existing_skills]
+    n = 1
+    while len(candidates) < needed:
+        sid = f"{focus_model}_skill_{n}"
+        n += 1
+        if sid in existing_skills:
+            continue
+        candidates.append(
+            {
+                "skill": sid,
+                "title": f"Skill {n - 1}",
+                "reason": f"Distinct balanced {kind} movement #{n - 1} for {focus_model}",
+            }
+        )
+    added = False
+    for tpl in candidates[:needed]:
+        item = {
+            "creature": focus_model,
+            "skill": str(tpl["skill"]),
+            "title": str(tpl.get("title") or tpl["skill"]),
+            "importance": 8,
+            "reason": str(tpl.get("reason") or ""),
+        }
+        try:
+            if add_behaviour(item, state):
+                added = True
+        except _SiteDown as e:
+            state.event("info", f"site went unreachable while adding focus behaviours ({e}); will retry next cycle")
+            break
+    return added
+
+
 def work_items(state: State, charter: dict, behaviours: dict, training: list) -> list:
     """Everything the factory could train, in the order it will: the owner's order first, then the score."""
     max_attempts = int(charter.get("max_attempts", 3))
@@ -1168,14 +1405,19 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             b.get("importance", 5), b["id"], reason, blocked)  # fmt: skip
     r1 = charter["creature"]
     auto_create = owner_controls()["auto_create"]
+    focus_model = state.data.get("focus_model") if (auto_create and _focus_cfg(charter)[0]) else None
     if auto_create:
         for pr in charter.get("proposals", []):
+            if focus_model and r1 != focus_model:
+                continue
             if behaviour_key(r1, pr["skill"]) in behaviours:
                 continue
             blocked = None if pr["skill"] in known_skills else f"skill '{pr['skill']}' needs new code first"
             add(f"proposal:{pr['skill']}", "proposal", pr["title"], r1, pr["skill"], pr.get("score", 5), None,
                 pr.get("why", ""), blocked)  # fmt: skip
         for m in (charter.get("audience") or {}).get("members", []):
+            if focus_model and m["id"] != focus_model:
+                continue
             skill = m.get("skill")
             if skill and behaviour_key(m["id"], skill) in behaviours:
                 continue
@@ -1241,7 +1483,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             it["score"], it["importance"] = s["score"], int(round(s["score"]))
             it["reason"] = it["reason"] if it["status"] == "blocked" else f"{s['why']}; {it['reason']}".rstrip("; ")
     for skill, s in scan["skills"].items():
-        if not auto_create or behaviour_key(r1, skill) in have:
+        if not auto_create or (focus_model and r1 != focus_model) or behaviour_key(r1, skill) in have:
             continue
         if s["apps"] >= min_apps and not skill_has_promoted(state, behaviours, r1, skill):
             blocked = None if skill in known_skills else f"skill '{skill}' needs new code first"
@@ -1259,6 +1501,8 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             skill = ev["skill"]
             blocked = None if skill in known_skills else ev.get("blocked") or f"skill '{skill}' needs new code first"
             for creature in sorted(bodies):
+                if focus_model and creature != focus_model:
+                    continue
                 it = have.get(behaviour_key(creature, skill))
                 if it is not None:
                     best = max(it["score"], float(ev["score"]))
@@ -1275,6 +1519,16 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
         aliases = priority_aliases(it, every_skills)
         matched = [rank[a] for a in aliases if a in rank]
         it["owner_rank"] = min(matched) if matched else None
+    if focus_model:
+        return sorted(
+            items,
+            key=lambda it: (
+                it.get("creature") != focus_model,
+                it["owner_rank"] is None,
+                it["owner_rank"] or 0,
+                -it["score"],
+            ),
+        )
     return sorted(items, key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, -it["score"]))
 
 
@@ -1569,7 +1823,13 @@ def build_audience(member: dict, state: State) -> bool:
         prompt = member.get("prompt") or member.get("why") or member["title"]
         preview = site_runs.post(
             "/api/global/models/generate",
-            {"prompt": prompt, "id": member["id"], "category": "object", "kind": "free", "actuated": True},
+            {
+                "prompt": prompt,
+                "id": member["id"],
+                "category": member.get("category") or "object",
+                "kind": member.get("kind") or "free",
+                "actuated": True,
+            },
             timeout=180.0,
         )
         if not (isinstance(preview, dict) and preview.get("ok") and preview.get("mjcf")):
@@ -1701,7 +1961,9 @@ def auto_generate_blocked_skills(work: list, state: State, *, max_per_cycle: int
     return generated > 0
 
 
-def auto_tune_failed_skills(state: State, behaviours: dict, *, max_per_cycle: int = 1) -> bool:
+def auto_tune_failed_skills(
+    state: State, behaviours: dict, *, max_per_cycle: int = 1, focus_model: str | None = None
+) -> bool:
     """Automatically ask AI to tune generated reward code once per give_up run, then grant a retry round."""
     tuned = state.data.setdefault("tuned_runs", [])
     by_id = {str(v.get("id") or ""): v for v in behaviours.values() if isinstance(v, dict)}
@@ -1713,6 +1975,8 @@ def auto_tune_failed_skills(state: State, behaviours: dict, *, max_per_cycle: in
         beh_id = str(res.get("behaviour") or "")
         beh = by_id.get(beh_id) or behaviours.get(beh_id) or {}
         if not beh or not beh.get("isGeneratedSkill") or str(beh.get("status") or "").lower() == "complete":
+            continue
+        if focus_model and beh.get("creature") != focus_model:
             continue
         candidates.append((res.get("finished_at") or run_id, run_id, beh_id, beh, res))
     candidates.sort(key=lambda item: item[0], reverse=True)
@@ -1954,6 +2218,13 @@ def maybe_launch(
     queued = [it for it in work if it["status"] == "queued"]
     if not queued:
         return "nothing is queued"
+    focus_model = (
+        state.data.get("focus_model") if (controls.get("auto_create", True) and _focus_cfg(charter)[0]) else None
+    )
+    if focus_model and any(it.get("creature") == focus_model and it["status"] in ("queued", "blocked") for it in work):
+        queued = [it for it in queued if it.get("creature") == focus_model]
+        if not queued:
+            return f"focus model '{focus_model}' is waiting for skill code generation"
     if "colab_gpu" not in effective_devices:
         colab_ok, colab_why = False, "Colab GPU is switched off"
     elif colab_busy:
@@ -2233,21 +2504,41 @@ def _cycle(charter: dict) -> int:
             state.data["behaviours_cache"] = site
             behaviours = site
     auto_create = owner_controls()["auto_create"]
+    focus_enabled, focus_target = _focus_cfg(charter)
     if site is not None and auto_create:
         refresh_app_scan(state, charter)  # at most every app_scan.every_hours; ranks the work below
+    if site is not None and auto_create and focus_enabled:
+        focus_model, focus_done, focus_target = ensure_focus_model(state, charter, behaviours)
+        if focus_model and ensure_focus_behaviours(focus_model, state, charter, behaviours):
+            site = site_behaviours() or site
+            state.data["behaviours_cache"] = site
+            behaviours = site
+            focus_done = complete_behaviour_count(
+                state, behaviours, focus_model, published=published_skills_by_creature()
+            )
+    else:
+        focus_model = state.data.get("focus_model") if focus_enabled else None
+        focus_done = (
+            complete_behaviour_count(state, behaviours, focus_model, published=published_skills_by_creature())
+            if focus_model
+            else 0
+        )
     budget = spend(state, charter, training)
     work = work_items(state, charter, behaviours, training)
-    if site is not None and auto_create and register_work(work, state, charter):  # planned behaviours on the site
+    focus_work = [it for it in work if it.get("creature") == focus_model] if focus_model else work
+    if site is not None and auto_create and register_work(focus_work, state, charter):  # planned behaviours on the site
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
         work = work_items(state, charter, behaviours, training)
-    if site is not None and auto_create and auto_generate_blocked_skills(work, state):
+        focus_work = [it for it in work if it.get("creature") == focus_model] if focus_model else work
+    if site is not None and auto_create and auto_generate_blocked_skills(focus_work, state):
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
         work = work_items(state, charter, behaviours, training)
-    if site is not None and auto_create and auto_tune_failed_skills(state, behaviours):
+        focus_work = [it for it in work if it.get("creature") == focus_model] if focus_model else work
+    if site is not None and auto_create and auto_tune_failed_skills(state, behaviours, focus_model=focus_model):
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
@@ -2335,6 +2626,9 @@ def _cycle(charter: dict) -> int:
             "schedule": f"every {cycle_minutes(charter)} min",
             "paused": paused,
             "auto_create": auto_create,
+            "focus_model": focus_model,
+            "focus_complete": focus_done,
+            "focus_target": focus_target,
             "python": _console_python(),
             "last_cycle_at": iso(started_at),
             "next_cycle_at": iso(started_at + dt.timedelta(minutes=cycle_minutes(charter))),

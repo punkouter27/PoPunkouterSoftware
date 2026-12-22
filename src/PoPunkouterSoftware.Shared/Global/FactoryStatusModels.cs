@@ -82,6 +82,11 @@ public sealed class FactoryInfoDto
     /// <summary>When true, the factory may automatically create new models and add planned trainings to the queue.</summary>
     public bool AutoCreate { get; set; } = true;
 
+    /// <summary>Model currently focused under the 1:10 model-to-behavior loop, or null when idle/disabled.</summary>
+    public string? FocusModel { get; set; }
+    public int FocusComplete { get; set; }
+    public int FocusTarget { get; set; }
+
     /// <summary>A factory check is running right now.</summary>
     public bool CycleRunning { get; set; }
 

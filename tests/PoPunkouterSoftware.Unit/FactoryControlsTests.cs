@@ -137,13 +137,16 @@ public sealed class FactoryControlsTests
             var parsedFromStatus = FactoryStatusReader.Parse("""
                 {
                   "version": 1,
-                  "factory": { "mode": "idle", "enabled": true, "paused": true, "auto_create": false },
+                  "factory": { "mode": "idle", "enabled": true, "paused": true, "auto_create": false, "focus_model": "grandma", "focus_complete": 3, "focus_target": 10 },
                   "queue": [{ "id": "behaviour:a" }, { "id": "behaviour:b" }],
                   "requests": [{ "id": "decision-y", "kind": "decision", "status": "open" }]
                 }
                 """);
             parsedFromStatus.Factory.Paused.Should().BeTrue();
             parsedFromStatus.Factory.AutoCreate.Should().BeFalse();
+            parsedFromStatus.Factory.FocusModel.Should().Be("grandma");
+            parsedFromStatus.Factory.FocusComplete.Should().Be(3);
+            parsedFromStatus.Factory.FocusTarget.Should().Be(10);
 
             var partialCloud = FactoryControls.ParseNode("""{"auto_create": true}""");
             FactoryStatusReader.ApplyCloudOverlay(parsedFromStatus, partialCloud, null, null);

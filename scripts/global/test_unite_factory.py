@@ -344,6 +344,122 @@ class WorkListAndRecipes(unittest.TestCase):
             finally:
                 F.CREATURES = orig_creatures
 
+        # Verify 1:10 model focus loop: focus one model until 10 complete behaviors, then create the next.
+        with tempfile.TemporaryDirectory() as tmp_f:
+            froot = Path(tmp_f)
+            cdir = froot / "creatures"
+            for cid, kind in (("model_done", "quadruped"), ("model_focus", "quadruped")):
+                (cdir / cid).mkdir(parents=True)
+                (cdir / cid / "contract.json").write_text(json.dumps({"kind": kind}), encoding="utf-8")
+            brains_file = froot / "brains.json"
+            brains_file.write_text(
+                json.dumps(
+                    {
+                        "brains": [{"creature": "model_done", "skill": f"s{i}"} for i in range(10)]
+                        + [{"creature": "model_focus", "skill": "stand"}]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            fstate = F.State(froot / "state")
+            fcharter = {
+                **self.charter,
+                "model_focus": {
+                    **self.charter["model_focus"],
+                    "enabled": True,
+                    "target_behaviors_per_model": 10,
+                },
+            }
+            focus, done, target = F.select_focus_model(
+                fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
+            )
+            self.assertEqual((focus, done, target), ("model_focus", 1, 10))
+            with mock.patch.object(F, "build_audience", return_value=True) as mock_build:
+                focus2, done2, _ = F.ensure_focus_model(
+                    fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
+                )
+                self.assertEqual((focus2, done2), ("model_focus", 1))
+                mock_build.assert_not_called()
+            added_skills = []
+            with mock.patch.object(
+                F, "add_behaviour", side_effect=lambda it, _: added_skills.append(it["skill"]) or it["skill"]
+            ):
+                self.assertTrue(
+                    F.ensure_focus_behaviours(
+                        "model_focus", fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
+                    )
+                )
+            self.assertEqual(len(added_skills), 9, "1 complete + 9 added = 10 target")
+            self.assertNotIn("stand", added_skills)
+            # work_items pins focus_model to the front and suppresses non-focus proposals/audience.
+            fbeh = {
+                "model_focus/hold_centre": {
+                    "id": "model_focus_hold_centre",
+                    "creature": "model_focus",
+                    "skill": "hold_centre",
+                    "importance": 5,
+                    "title": "Hold",
+                },
+                "model_done/extra": {
+                    "id": "model_done_extra",
+                    "creature": "model_done",
+                    "skill": "walk",
+                    "importance": 10,
+                    "title": "Extra",
+                },
+            }
+            fwork = F.work_items(fstate, fcharter, fbeh, [])
+            self.assertEqual(fwork[0]["creature"], "model_focus")
+            self.assertFalse(
+                any(w["kind"] in ("proposal", "audience", "every") and w["creature"] != "model_focus" for w in fwork)
+            )
+            # maybe_launch refuses to launch non-focus queued work when focus_model is blocked on skill gen.
+            blocked_focus_work = [
+                {
+                    "id": "b1",
+                    "creature": "model_focus",
+                    "skill": "sit_down",
+                    "status": "blocked",
+                    "kind": "behaviour",
+                    "title": "Sit",
+                },
+                {
+                    "id": "b2",
+                    "creature": "model_done",
+                    "skill": "walk",
+                    "status": "queued",
+                    "kind": "behaviour",
+                    "title": "Walk",
+                },
+            ]
+            why = F.maybe_launch(
+                None,
+                fstate,
+                fcharter,
+                blocked_focus_work,
+                fbeh,
+                {"day_usd": 0.0, "day_cap_usd": 20.0, "month_usd": 0.0, "month_cap_usd": 30.0},
+                site_up=True,
+            )
+            self.assertIn("model_focus", why or "")
+            # Once every model reaches 10 complete behaviors, ensure_focus_model creates a new one.
+            brains_file.write_text(
+                json.dumps(
+                    {
+                        "brains": [{"creature": "model_done", "skill": f"s{i}"} for i in range(10)]
+                        + [{"creature": "model_focus", "skill": f"s{i}"} for i in range(10)]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch.object(F, "build_audience", return_value=True) as mock_build:
+                next_focus, next_done, next_target = F.ensure_focus_model(
+                    fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
+                )
+                mock_build.assert_called_once()
+                self.assertEqual((next_done, next_target), (0, 10))
+                self.assertEqual(fstate.data["focus_model"], next_focus)
+
     def test_recipes_adjust_after_a_failed_attempt_and_jobs_are_one_brain(self):
         item = {
             "id": "behaviour:x",

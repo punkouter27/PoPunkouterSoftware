@@ -54,6 +54,10 @@
                 var isStopped = f.Paused && !f.AutoCreate;
                 <section class="factory-head" aria-label="Factory state">
                     <SeverityBadge Tone="@ModeTone(effectiveMode)" Text="@(status.HasRun ? ModeLabel(effectiveMode) : InProgressRows.Count > 0 ? "Training" : "Not run yet")" />
+                    @if (f.FocusModel is { Length: > 0 } fm && f.FocusTarget > 0)
+                    {
+                        <SeverityBadge Tone="StatusTone.Info" Text="@($"Focus: {UniteStepper.ModelName(fm)} · {f.FocusComplete}/{f.FocusTarget} complete")" />
+                    }
                     @if (!status.HasRun && status.Message is { Length: > 0 } message)
                     {
                         <span class="factory-note">@message</span>
@@ -69,7 +73,7 @@
                     }
                     <div class="factory-actions" role="group" aria-label="Software Factory controls">
                         <RadzenButton Text="GO" Icon="play_arrow"
-                                      ButtonStyle="@(isGo ? ButtonStyle.Success : ButtonStyle.Light)"
+                                      ButtonStyle="ButtonStyle.Success"
                                       Variant="@(isGo ? Variant.Filled : Variant.Outlined)"
                                       Size="ButtonSize.Small"
                                       Click="GoFactoryAsync"
@@ -79,7 +83,7 @@
                                       aria-label="GO — start automated model creation, behavior creation, and queue training"
                                       aria-pressed="@(isGo ? "true" : "false")" />
                         <RadzenButton Text="Stop" Icon="stop"
-                                      ButtonStyle="@(isStopped ? ButtonStyle.Danger : ButtonStyle.Light)"
+                                      ButtonStyle="ButtonStyle.Danger"
                                       Variant="@(isStopped ? Variant.Filled : Variant.Outlined)"
                                       Size="ButtonSize.Small"
                                       Click="StopEverythingAsync"
@@ -135,7 +139,7 @@
                             <RadzenButton Text="Prepare 10h batch" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                           Click="@(() => PrepareBatchAsync(10))" Disabled="@(_saving || _acting || _preparingBatch)"
                                           IsBusy="@_preparingBatch" BusyText="Preparing…"
-                                          aria-label="Prepare a 10-hour training batch in the priority queue" />
+                                          aria-label="Prepare 10h batch in the priority queue" />
                         }
                         @if (HasHighlight)
                         {
