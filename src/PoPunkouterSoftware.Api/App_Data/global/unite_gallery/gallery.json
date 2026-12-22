@@ -227,52 +227,6 @@
    "contractMajor": 4
   },
   {
-   "id": "matt",
-   "kind": "humanoid",
-   "morphology16": "84a4e4807d4f64fa",
-   "interface16": "c1ed6c777dd6be72",
-   "mujocoVersion": "4.1.0",
-   "gif": "matt.webp",
-   "meshGif": "matt.mesh.webp",
-   "runtime": "runtime/matt.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 4
-  },
-  {
-   "id": "stroller",
-   "kind": "free",
-   "morphology16": "abfd502eb6db3d9d",
-   "interface16": "5e9a3d41b88438c5",
-   "mujocoVersion": "4.1.0",
-   "gif": "stroller.webp",
-   "meshGif": null,
-   "runtime": "runtime/stroller.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": null,
-   "brains": [],
-   "contractMajor": 4
-  },
-  {
    "id": "unitree_r1_a5",
    "kind": "humanoid",
    "morphology16": "e3390c0543a0f42b",
@@ -1541,29 +1495,6 @@
      "contractMajor": 4
     }
    ],
-   "contractMajor": 4
-  },
-  {
-   "id": "zombie",
-   "kind": "free",
-   "morphology16": "d3d21a421bf69325",
-   "interface16": "ac72d73572d0d900",
-   "mujocoVersion": "4.1.0",
-   "gif": "zombie.webp",
-   "meshGif": null,
-   "runtime": "runtime/zombie.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": null,
-   "brains": [],
    "contractMajor": 4
   }
  ],
