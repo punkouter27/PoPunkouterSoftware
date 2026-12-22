@@ -156,6 +156,28 @@
                             <RadzenButton Text="Use the factory's order" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
                                           Click="ResetOrderAsync" Disabled="@_saving" aria-label="Use the factory's order" />
                         }
+                        @if (consolidated.Count > 0 || (_inventory?.Items.Any(i => i.Category == UniteInventoryCategories.Behaviour) == true))
+                        {
+                            @if (_confirmDeleteAllBehaviours)
+                            {
+                                <span class="training-queue__confirm" role="status">
+                                    <span class="app-note">Delete all behaviors &amp; runs?</span>
+                                    <RadzenButton Text="Yes, delete all" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
+                                                  Click="DeleteAllBehavioursAsync" Disabled="@_deletingAllBehaviours" IsBusy="@_deletingAllBehaviours"
+                                                  aria-label="Yes, delete all behaviors and training runs" />
+                                    <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                  Click="@(() => _confirmDeleteAllBehaviours = false)" Disabled="@_deletingAllBehaviours"
+                                                  aria-label="Keep all behaviors" />
+                                </span>
+                            }
+                            else
+                            {
+                                <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                              Size="ButtonSize.ExtraSmall" Click="@(() => _confirmDeleteAllBehaviours = true)"
+                                              Disabled="@(_saving || _acting || _deletingAllBehaviours)"
+                                              aria-label="Delete all behaviors and training runs" />
+                            }
+                        }
                     </span>
                 </div>
                 @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, consolidated, DateTimeOffset.UtcNow, activeCount, liveById.Keys.ToHashSet(StringComparer.Ordinal)) is { } why)

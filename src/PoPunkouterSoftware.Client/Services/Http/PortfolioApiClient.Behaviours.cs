@@ -159,6 +159,13 @@ public sealed partial class PortfolioApiClient
     public Task<(TrainingDeleteResultDto? Result, string? Problem)> RemoveBehaviourAsync(string id, CancellationToken ct = default) =>
         SendDeleteAsync(HttpMethod.Delete, $"/api/global/behaviours/{Uri.EscapeDataString(id)}", body: null, "Deleting the behaviour", ct);
 
+    /// <summary>
+    /// Deletes all behaviours, runs, AI-generated skills, and non-deployed published brains, stops active training,
+    /// puts the factory on Stop, and clears the priority queue while keeping all models intact.
+    /// </summary>
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> RemoveAllBehavioursAsync(CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete, "/api/global/behaviours", body: null, "Deleting all behaviors", ct);
+
     /// <summary>Deletes a model and its behaviours (on the PC; never the Unitree R1).</summary>
     public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeleteModelAsync(string id, bool force = false, CancellationToken ct = default) =>
         SendDeleteAsync(HttpMethod.Delete,

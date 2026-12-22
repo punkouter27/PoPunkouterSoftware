@@ -93,6 +93,23 @@ public sealed class FactoryControlsTests
             FactoryStatusReader.ApplyCloudOverlay(promotedStatus, null, stalePrio, null);
             promotedStatus.Queue.Select(q => q.Id).Should().Equal("behaviour:other_walk");
 
+            // ClearAllBehaviours empties queue & training, clears focus, and leaves factory stopped.
+            File.WriteAllText(status, """
+                {"version": 1, "generated_at": "2026-12-15T03:00:00Z",
+                 "factory": {"mode": "training", "paused": false, "auto_create": true, "focus_model": "grandma", "focus_complete": 2},
+                 "training": [{"run_id": "r1"}], "queue": [{"id": "behaviour:a"}]}
+                """);
+            FactoryControls.StopAll(root, Now);
+            FactoryStatusReader.ClearAllBehaviours(root);
+            var cleared = FactoryStatusReader.ReadFile(root);
+            cleared.Queue.Should().BeEmpty();
+            cleared.Training.Should().BeEmpty();
+            cleared.Factory.FocusModel.Should().BeNull();
+            cleared.Factory.FocusComplete.Should().Be(0);
+            cleared.Factory.Paused.Should().BeTrue();
+            cleared.Factory.AutoCreate.Should().BeFalse();
+            cleared.Factory.Mode.Should().Be("paused");
+
             // Centralized charter additions (requests) persist and overlay onto FactoryStatusReader immediately.
             var charterPath = FactoryCharter.PathIn(root);
             Directory.CreateDirectory(Path.GetDirectoryName(charterPath)!);

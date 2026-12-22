@@ -26,6 +26,28 @@
                     Updated @GlobalFormat.Stamp(d.Generated)@(_hub?.State == HubConnectionState.Connected ? " · live" : "")
                 </span>
             }
+            @if (_models.Any(m => m.AllBehaviours.Count > 0))
+            {
+                @if (_confirmDeleteAllBehaviours)
+                {
+                    <span class="unite-bulk-bar" role="status">
+                        <span class="app-note">Delete all behaviors &amp; runs?</span>
+                        <RadzenButton Text="Yes, delete all" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                      Click="DeleteAllBehavioursAsync" Disabled="@_deletingAllBehaviours" IsBusy="@_deletingAllBehaviours"
+                                      aria-label="Yes, delete all behaviors and training runs" />
+                        <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                      Click="@(() => _confirmDeleteAllBehaviours = false)" Disabled="@_deletingAllBehaviours"
+                                      aria-label="Keep all behaviors" />
+                    </span>
+                }
+                else
+                {
+                    <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                  Size="ButtonSize.Small" Click="@(() => _confirmDeleteAllBehaviours = true)"
+                                  Disabled="@(_loading || _deletingAllBehaviours)"
+                                  aria-label="Delete all behaviors and training runs" />
+                }
+            }
             @if (CanImport)
             {
                 <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"

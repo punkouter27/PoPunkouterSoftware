@@ -41,6 +41,42 @@ public static class FactoryStatusReader
     }
 
     /// <summary>
+    /// Clears all queued/training behaviors and focus state from factory status and state files after Delete all behaviors,
+    /// while keeping the factory paused with auto-creation off.
+    /// </summary>
+    public static void ClearAllBehaviours(string repoRoot)
+    {
+        RewriteJsonFiles(repoRoot, [RelativePath, AlternateRelativePath], root =>
+        {
+            root["queue"] = new JsonArray();
+            root["training"] = new JsonArray();
+            root.Remove("now");
+            if (root["factory"] is not JsonObject factory)
+            {
+                factory = new JsonObject();
+                root["factory"] = factory;
+            }
+            factory["focus_model"] = null;
+            factory["focus_complete"] = 0;
+            factory["paused"] = true;
+            factory["auto_create"] = false;
+            if (string.Equals(NodeStr(factory, "mode"), "training", StringComparison.OrdinalIgnoreCase))
+                factory["mode"] = "paused";
+            return true;
+        });
+
+        RewriteJsonFiles(repoRoot, [StateRelativePath, AlternateStateRelativePath], root =>
+        {
+            root["behaviours_cache"] = new JsonObject();
+            root["focus_model"] = null;
+            root["attempt_resets"] = new JsonObject();
+            root["skill_gen_attempts"] = new JsonObject();
+            root["tuned_runs"] = new JsonArray();
+            return true;
+        });
+    }
+
+    /// <summary>
     /// Resets the factory's attempt counter for (<paramref name="creature"/>, <paramref name="skill"/>) in <c>state.json</c>
     /// by recording the current launched-run count in <c>attempt_resets</c>, so a <c>gave_up</c> behavior re-enters the queue.
     /// </summary>

@@ -173,6 +173,23 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("RemoveGlobalBehaviour")
             .RequireSameOrigin();
 
+        behaviours.MapDelete("/", async (TrainingWiper wiper, FactoryCheckRunner checks, LocalTrainingService local,
+                UniteFactoryCloudStore cloud, TimeProvider clock, CancellationToken ct) =>
+            {
+                checks.CancelRunning();
+                var outcome = await wiper.DeleteAllBehavioursAsync(ct);
+                if (outcome.Result is not null && local.RepoRoot is { } root && cloud.IsEnabled)
+                {
+                    var now = clock.GetUtcNow();
+                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
+                    _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
+                    _ = cloud.PublishIfChangedAsync(root, CancellationToken.None);
+                }
+                return ToResult(outcome);
+            })
+            .WithName("RemoveAllGlobalBehaviours")
+            .RequireSameOrigin();
+
         // Delete ALL training and models (Step 1; owner, 2026-12-08): every behaviour and run, and on the PC every model
         // but the R1. The body must carry the typed phrase (WipeAllRequest), so a stray request deletes nothing.
         app.MapPost("/api/global/wipe-all", async (WipeAllRequest request, IValidator<WipeAllRequest> validator,

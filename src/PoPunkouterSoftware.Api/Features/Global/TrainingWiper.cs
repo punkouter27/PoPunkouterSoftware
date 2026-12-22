@@ -174,6 +174,111 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     }
 
     /// <summary>
+    /// Delete all behaviors: stops active training, pauses the factory with auto-creation off, deletes every behaviour
+    /// (plus its runs, AI-generated skills, and non-deployed published brains), and clears the factory queue/priorities.
+    /// All models in <c>unite/creatures/</c> are kept intact.
+    /// </summary>
+    public async Task<Outcome> DeleteAllBehavioursAsync(CancellationToken ct)
+    {
+        if (await store.ListAsync(ct) is not { } records)
+            return TableUnavailable();
+
+        var now = clock.GetUtcNow();
+        var alreadyStoppedRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (local.RepoRoot is { } root)
+        {
+            FactoryControls.StopAll(root, now);
+            FactoryControls.TryStopCycleProcess(root);
+
+            if (laptop.ActiveRunId() is { } activeLaptop && alreadyStoppedRuns.Add(activeLaptop))
+                laptop.ForceStop(activeLaptop);
+
+            var factoryStatus = FactoryStatusReader.ReadFile(root);
+            foreach (var tr in factoryStatus.Training)
+            {
+                if (string.IsNullOrWhiteSpace(tr.RunId) || !alreadyStoppedRuns.Add(tr.RunId))
+                    continue;
+                if (string.Equals(tr.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+                    || tr.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
+                {
+                    await benchmarks.TryStopColabRunAsync(tr.RunId, ct);
+                }
+                else if (tr.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    laptop.ForceStop(tr.RunId);
+                }
+                else if (cloud.Mode != "unconfigured")
+                {
+                    try { await cloud.RequestStopAsync(tr.RunId, ct); } catch (Exception) { /* best effort */ }
+                }
+            }
+        }
+
+        // Collect all published SHAs and (creature, skill) pairs before deleting rows.
+        var versionShas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var deletedNamePrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var record in records)
+        {
+            deletedNamePrefixes.Add($"{UniteCreatures.OrDefault(record.Creature)}_{record.Skill}");
+            var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
+            foreach (var v in versions)
+            {
+                if (!string.IsNullOrWhiteSpace(v.PolicySha256))
+                    versionShas.Add(v.PolicySha256);
+            }
+        }
+
+        var result = new TrainingDeleteResultDto();
+        if (await DeleteBehavioursAsync(records, result, deleteRows: true, ct, stopRunning: true, alreadyStoppedRuns) is { } refused)
+            return refused;
+
+        // Prevent GET /api/global/behaviours from re-seeding the R1 backlog into the newly emptied table.
+        await store.MarkSeededAsync(ct);
+
+        var (orphans, problems) = laptop.DeleteAllRuns();
+        result.Runs += orphans;
+        result.Notes.AddRange(problems);
+        DeletePulledCloudRuns(result);
+
+        // No behaviors remain referencing AI-generated skills.
+        var skills = await store.ListSkillsAsync(ct) ?? [];
+        if (skills.Count > 0)
+        {
+            await Task.WhenAll(skills.Select(s => store.DeleteSkillAsync(s.SkillId, ct)));
+        }
+
+        if (ModelDeleteUnavailable is null)
+        {
+            var matching = ReadPublishedBrains()
+                .Where(b => versionShas.Contains(b.PolicySha256)
+                    || deletedNamePrefixes.Any(prefix =>
+                        string.Equals(b.Name, prefix, StringComparison.OrdinalIgnoreCase)
+                        || b.Name.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (matching.Count > 0)
+            {
+                await RemovePublishedBrainsAsync(matching, ScanDeployed(), result, ct);
+                if (cloudBrains.IsEnabled)
+                    await cloudBrains.RefreshAsync(ct);
+            }
+        }
+
+        if (local.RepoRoot is { } repoRoot)
+        {
+            FactoryPriorities.Save(repoRoot, [], now);
+            FactoryStatusReader.ClearAllBehaviours(repoRoot);
+        }
+
+        dataStore.InvalidateCache();
+        logger.LogWarning("Delete all behaviors: {Behaviours} behaviours, {Runs} runs, {Brains} brains (models kept)",
+            result.Behaviours.Count, result.Runs, result.Brains.Count);
+        await history.RecordAsync(HistoryKinds.Wipe, "behaviours",
+            $"Deleted all behaviors: {result.Behaviours.Count} behaviour(s), {result.Runs} run(s)", ct,
+            details: DeleteDetails(result));
+        return Outcome.Done(result);
+    }
+
+    /// <summary>
     /// Delete model: stops all in-progress training (Colab, GCP Spot VM, laptop), removes queued/factory entries,
     /// deletes every behaviour of the model (complete, training, or untrained) and unused AI skills, then removes both
     /// cloud and local model/brain traces. Never the Unitree R1; deployed models require <paramref name="force"/>.

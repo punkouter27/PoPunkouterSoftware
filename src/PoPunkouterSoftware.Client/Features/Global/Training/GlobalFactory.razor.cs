@@ -698,6 +698,39 @@ public partial class GlobalFactory
 
     private async Task ResetOrderAsync() => await PostOrderAsync([], "Order reset", "The factory goes back to its own order from its next check.");
 
+    private async Task DeleteAllBehavioursAsync()
+    {
+        if (_deletingAllBehaviours || _acting)
+            return;
+        _deletingAllBehaviours = true;
+        _acting = true;
+        try
+        {
+            var (result, problem) = await Api.RemoveAllBehavioursAsync(_cts?.Token ?? default);
+            _confirmDeleteAllBehaviours = false;
+            if (problem is not null)
+            {
+                Notifications.Notify(NotificationSeverity.Error, "Could not delete all behaviors", problem, 9000);
+                return;
+            }
+            _order = [];
+            Notifications.Notify(NotificationSeverity.Success, "Deleted all behaviors",
+                TrainingDeleteText.Describe(result, "Deleted all behaviors"), 7000);
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _confirmDeleteAllBehaviours = false;
+            Notifications.Notify(NotificationSeverity.Error, "Could not delete all behaviors", ex.Message, 9000);
+        }
+        finally
+        {
+            _deletingAllBehaviours = false;
+            _acting = false;
+        }
+    }
+
     private async Task RemoveAsync(FactoryQueueDto row)
     {
         if (row.Behaviour is not { Length: > 0 } id)
@@ -758,6 +791,8 @@ public partial class GlobalFactory
     private bool _preparingBatch;
     private bool _startingGo;
     private bool _stoppingAll;
+    private bool _confirmDeleteAllBehaviours;
+    private bool _deletingAllBehaviours;
 
     private double EstimateQueuedHours(IReadOnlyList<FactoryQueueDto> rows)
     {

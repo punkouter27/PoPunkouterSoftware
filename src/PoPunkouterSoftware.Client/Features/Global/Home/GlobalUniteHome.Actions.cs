@@ -148,6 +148,48 @@ public partial class GlobalUniteHome
         await LoadAsync();
     }
 
+    private bool _confirmDeleteAllBehaviours;
+    private bool _deletingAllBehaviours;
+
+    private async Task DeleteAllBehavioursAsync()
+    {
+        if (_deletingAllBehaviours)
+            return;
+        _deletingAllBehaviours = true;
+        _problem = null;
+        try
+        {
+            var (result, problem) = await Api.RemoveAllBehavioursAsync();
+            _confirmDeleteAllBehaviours = false;
+            if (_disposed)
+                return;
+            if (problem is not null)
+            {
+                _problem = problem;
+                return;
+            }
+            if (_watchItem is not null)
+            {
+                _watchItem = null;
+                _watchCorner = null;
+                _watchModal?.Close();
+            }
+            StatusMessage = TrainingDeleteText.Describe(result, "Deleted all behaviors");
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _confirmDeleteAllBehaviours = false;
+            _deletingAllBehaviours = false;
+        }
+    }
+
     private async Task OnBehaviourRemovedAsync(string message)
     {
         CloseDrawer();
