@@ -150,6 +150,56 @@ public partial class GlobalUniteHome
 
     private bool _confirmDeleteAllBehaviours;
     private bool _deletingAllBehaviours;
+    private string? _confirmDeleteBehaviourId;
+    private string? _deletingBehaviourId;
+
+    private bool CanDeleteBehaviourRow(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && !string.IsNullOrWhiteSpace(item.BehaviourId)
+        && !UniteHomeTree.IsTraining(item)
+        && UniteHomeTree.LiveTrainingFor(item, _factory) is null;
+
+    private async Task DeleteBehaviourRowAsync(UniteInventoryItemDto item)
+    {
+        if (_deletingBehaviourId is not null || _deletingAllBehaviours || string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        var id = item.BehaviourId;
+        _deletingBehaviourId = id;
+        _problem = null;
+        try
+        {
+            var (result, problem) = await Api.RemoveBehaviourAsync(id);
+            _confirmDeleteBehaviourId = null;
+            if (_disposed)
+                return;
+            if (problem is not null)
+            {
+                _problem = problem;
+                return;
+            }
+            if (_watchItem is not null && string.Equals(_watchItem.BehaviourId, id, StringComparison.Ordinal))
+            {
+                _watchItem = null;
+                _watchCorner = null;
+                _watchModal?.Close();
+            }
+            StatusMessage = TrainingDeleteText.Describe(result, $"Deleted {item.Name}");
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            if (string.Equals(_deletingBehaviourId, id, StringComparison.Ordinal))
+                _deletingBehaviourId = null;
+            if (string.Equals(_confirmDeleteBehaviourId, id, StringComparison.Ordinal))
+                _confirmDeleteBehaviourId = null;
+        }
+    }
 
     private async Task DeleteAllBehavioursAsync()
     {
@@ -186,6 +236,7 @@ public partial class GlobalUniteHome
         finally
         {
             _confirmDeleteAllBehaviours = false;
+            _confirmDeleteBehaviourId = null;
             _deletingAllBehaviours = false;
         }
     }

@@ -168,6 +168,9 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             }
         }
 
+        if (local.RepoRoot is { } root)
+            FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, clock.GetUtcNow());
+
         await history.RecordAsync(HistoryKinds.Delete, $"behaviour:{record.Id}", $"Deleted behaviour “{record.Title}”", ct,
             behaviour: record, details: DeleteDetails(result));
         return Outcome.Done(result);

@@ -324,27 +324,56 @@
                                                         </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>
-                                                <RadzenDataGridColumn Title="Action" Sortable="false" Width="12rem">
+                                                <RadzenDataGridColumn Title="Action" Sortable="false" Width="14rem">
                                                     <Template Context="item">
-                                                        @{ var queuePos = UniteHomeTree.QueuePosition(item, _factory); }
+                                                        @{
+                                                            var queuePos = UniteHomeTree.QueuePosition(item, _factory);
+                                                            var confirmingDelete = !string.IsNullOrWhiteSpace(item.BehaviourId)
+                                                                && string.Equals(_confirmDeleteBehaviourId, item.BehaviourId, StringComparison.Ordinal);
+                                                        }
                                                         <div class="unite-action-buttons" @onclick:stopPropagation="true">
-                                                            @if (CanWatchIn3D(item))
+                                                            @if (confirmingDelete)
                                                             {
-                                                                <RadzenButton Text="View 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
-                                                                              Click="@(() => OpenWatchModalAsync(item))"
-                                                                              aria-label="@($"View 3D: {item.Name}")" />
+                                                                <span class="app-note">Delete?</span>
+                                                                <RadzenButton Text="Yes" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
+                                                                              Disabled="@(_deletingBehaviourId is not null || _deletingAllBehaviours)"
+                                                                              IsBusy="@string.Equals(_deletingBehaviourId, item.BehaviourId, StringComparison.Ordinal)"
+                                                                              Click="@(() => DeleteBehaviourRowAsync(item))"
+                                                                              aria-label="@($"Yes, delete {item.Name}")" />
+                                                                <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                                              class="unite-btn-subtle"
+                                                                              Disabled="@(_deletingBehaviourId is not null || _deletingAllBehaviours)"
+                                                                              Click="@(() => _confirmDeleteBehaviourId = null)"
+                                                                              aria-label="@($"Keep {item.Name}")" />
                                                             }
-                                                            @if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
+                                                            else
                                                             {
-                                                                var label = UniteHomeTree.StartButtonLabel(item);
-                                                                var busy = IsBehaviourActionBusy(item);
-                                                                <RadzenButton Text="@(busy ? "Queueing…" : label)"
-                                                                              Icon="@(label == "Start" ? "play_arrow" : "restart_alt")"
-                                                                              ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
-                                                                              Size="ButtonSize.ExtraSmall"
-                                                                              Disabled="@(_busyBehaviourId is not null)"
-                                                                              Click="@(() => RestartBehaviourRowAsync(item))"
-                                                                              aria-label="@($"{label} {item.Name}")" />
+                                                                @if (CanWatchIn3D(item))
+                                                                {
+                                                                    <RadzenButton Text="View 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
+                                                                                  Click="@(() => OpenWatchModalAsync(item))"
+                                                                                  aria-label="@($"View 3D: {item.Name}")" />
+                                                                }
+                                                                @if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
+                                                                {
+                                                                    var label = UniteHomeTree.StartButtonLabel(item);
+                                                                    var busy = IsBehaviourActionBusy(item);
+                                                                    <RadzenButton Text="@(busy ? "Queueing…" : label)"
+                                                                                  Icon="@(label == "Start" ? "play_arrow" : "restart_alt")"
+                                                                                  ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
+                                                                                  Size="ButtonSize.ExtraSmall"
+                                                                                  Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
+                                                                                  Click="@(() => RestartBehaviourRowAsync(item))"
+                                                                                  aria-label="@($"{label} {item.Name}")" />
+                                                                }
+                                                                @if (CanDeleteBehaviourRow(item))
+                                                                {
+                                                                    <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text"
+                                                                                  Size="ButtonSize.ExtraSmall"
+                                                                                  Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
+                                                                                  Click="@(() => _confirmDeleteBehaviourId = item.BehaviourId)"
+                                                                                  aria-label="@($"Delete {item.Name}")" title="@($"Delete {item.Name}")" />
+                                                                }
                                                             }
                                                         </div>
                                                     </Template>
