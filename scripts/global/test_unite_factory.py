@@ -642,7 +642,7 @@ class LaunchChoice(unittest.TestCase):
 
     def test_a_posture_skill_never_starts_on_a_cpu(self):
         why, colab, gcp = self.launch(colab_busy=True, work=self.work[:1])
-        self.assertIn("Colab GPU only", why)
+        self.assertIn("GPU only", why)
         colab.assert_not_called()
         gcp.assert_not_called()
 

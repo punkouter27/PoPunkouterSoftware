@@ -132,7 +132,7 @@
                     <span class="factory-panel__tools">
                         @if (_host is { IsLocalPc: true })
                         {
-                            <RadzenButton Text="Prepare 10h batch" Icon="playlist_add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                            <RadzenButton Text="Prepare 10h batch" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                           Click="@(() => PrepareBatchAsync(10))" Disabled="@(_saving || _acting || _preparingBatch)"
                                           IsBusy="@_preparingBatch" BusyText="Preparing…"
                                           aria-label="Prepare a 10-hour training batch in the priority queue" />

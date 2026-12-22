@@ -1576,7 +1576,7 @@ def plan_starts(
         it["starts_at"], it["lane"] = None, None
         if not launching or it.get("status") != "queued":
             continue
-        allowed = ["colab_gpu"] if needs_colab(it, charter) else ["laptop_gpu", "colab_gpu", "cloud"]
+        allowed = ["laptop_gpu", "colab_gpu"] if needs_colab(it, charter) else ["laptop_gpu", "colab_gpu", "cloud"]
         if not COLAB.warp_supported_skill(it.get("skill")):
             allowed = ["cloud"]
         best = None
@@ -1644,10 +1644,11 @@ def maybe_launch(
         colab_ok, colab_why = False, "Colab GPU lane already busy"
     else:
         colab_ok, colab_why, _ = COLAB.is_colab_ready()
-    # An item that can only train on Colab waits for it without holding up the Google Cloud lane.
-    item = next((it for it in queued if colab_ok or not needs_colab(it, charter)), None)
+    laptop_gpu_ready_for_gpu = site_up and ("laptop_gpu" in effective_devices) and has_local_nvidia_gpu()
+    # An item that can only train on GPU waits for Laptop GPU or Colab without holding up the Google Cloud lane.
+    item = next((it for it in queued if colab_ok or laptop_gpu_ready_for_gpu or not needs_colab(it, charter)), None)
     if item is None:
-        return f"'{queued[0]['title']}' trains on the Colab GPU only ({colab_why})"
+        return f"'{queued[0]['title']}' trains on GPU only (Laptop GPU / Colab unavailable: {colab_why})"
     if item["kind"] == "audience":
         member = next(m for m in charter["audience"]["members"] if f"audience:{m['id']}" == item["id"])
         if not build_audience(member, state):
