@@ -519,7 +519,7 @@ public partial class GlobalFactory
     {
         "training" => "Training",
         "idle" => "Idle",
-        "paused" => "Paused",
+        "paused" => "Stop",
         "over_budget" => "Over budget",
         "off" => "Off",
         null or "" => "Unknown",
