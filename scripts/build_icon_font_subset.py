@@ -93,10 +93,14 @@ APP_ICONS = [
     "memory",
     "article",
     # TrainingQueueGrid: drag grip, Move to top, Hold / Resume.
+    # GlobalFactory / Watch3D / Home: stop, bolt, delete_forever.
     "drag_indicator",
     "vertical_align_top",
     "pause",
     "play_arrow",
+    "stop",
+    "bolt",
+    "delete_forever",
 ]
 
 # Emitted by Radzen.Blazor's own components. Not greppable from this repo — they live in the
