@@ -52,6 +52,7 @@
                 var effectiveMode = InProgressRows.Count > 0 && !f.Paused ? "training" : f.Mode;
                 var isGo = !f.Paused && f.AutoCreate;
                 var isStopped = f.Paused && !f.AutoCreate;
+                var isFullyStopped = isStopped && InProgressRows.Count == 0 && !f.CycleRunning;
                 <section class="factory-head" aria-label="Factory state">
                     <SeverityBadge Tone="@ModeTone(effectiveMode)" Text="@(status.HasRun ? ModeLabel(effectiveMode) : InProgressRows.Count > 0 ? "Training" : "Not run yet")" />
                     @if (f.FocusModel is { Length: > 0 } fm && f.FocusTarget > 0)
@@ -72,30 +73,24 @@
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
                     <div class="factory-actions" role="group" aria-label="Software Factory controls">
-                        @if (!isGo)
-                        {
-                            <RadzenButton Text="GO" Icon="play_arrow"
-                                          ButtonStyle="ButtonStyle.Success"
-                                          Variant="Variant.Filled"
-                                          Size="ButtonSize.Small"
-                                          Click="GoFactoryAsync"
-                                          Disabled="@_acting"
-                                          IsBusy="@_startingGo" BusyText="Starting…"
-                                          title="Start automated model creation, behavior creation, and queue training"
-                                          aria-label="GO — start automated model creation, behavior creation, and queue training" />
-                        }
-                        @if (!isStopped || InProgressRows.Count > 0 || f.CycleRunning)
-                        {
-                            <RadzenButton Text="Stop" Icon="stop"
-                                          ButtonStyle="ButtonStyle.Danger"
-                                          Variant="Variant.Filled"
-                                          Size="ButtonSize.Small"
-                                          Click="StopEverythingAsync"
-                                          Disabled="@_acting"
-                                          IsBusy="@_stoppingAll" BusyText="Stopping…"
-                                          title="Stop all active training, queue processing, and model or behavior creation"
-                                          aria-label="Stop — stop all active training and model or behavior creation" />
-                        }
+                        <RadzenButton Text="GO" Icon="play_arrow"
+                                      ButtonStyle="ButtonStyle.Success"
+                                      Variant="Variant.Filled"
+                                      Size="ButtonSize.Small"
+                                      Click="GoFactoryAsync"
+                                      Disabled="@(_acting || isGo)"
+                                      IsBusy="@_startingGo" BusyText="Starting…"
+                                      title="@(isGo ? "Factory is already going" : "Start automated model creation, behavior creation, and queue training")"
+                                      aria-label="GO — start automated model creation, behavior creation, and queue training" />
+                        <RadzenButton Text="Stop" Icon="stop"
+                                      ButtonStyle="ButtonStyle.Danger"
+                                      Variant="Variant.Filled"
+                                      Size="ButtonSize.Small"
+                                      Click="StopEverythingAsync"
+                                      Disabled="@(_acting || isFullyStopped)"
+                                      IsBusy="@_stoppingAll" BusyText="Stopping…"
+                                      title="@(isFullyStopped ? "Factory is already stopped" : "Stop all active training, queue processing, and model or behavior creation")"
+                                      aria-label="Stop — stop all active training and model or behavior creation" />
                     </div>
                 </section>
                 @if (!isGo)
