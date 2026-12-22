@@ -20,7 +20,8 @@ internal static partial class GlobalBehaviourEndpoints
         // ── Mark Complete and Improve (slice 6) ──
 
         behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
-                BehaviourPublisher publisher, PlaygroundStore playground, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
+                BehaviourPublisher publisher, PlaygroundStore playground, LocalTrainingService local,
+                UniteFactoryCloudStore cloud, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -54,6 +55,12 @@ internal static partial class GlobalBehaviourEndpoints
                 }
 
                 var saved = await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, ct);
+                if (local.RepoRoot is { } root)
+                {
+                    FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
+                    if (cloud.IsEnabled)
+                        _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
+                }
                 checks.CheckSoon(); // Complete leaves the queue
 
                 // Mark Complete also puts the brain in The Playground (owner, 2026-12-10: it was a second button, and

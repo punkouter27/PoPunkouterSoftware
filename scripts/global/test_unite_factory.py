@@ -459,6 +459,31 @@ class WorkListAndRecipes(unittest.TestCase):
                 mock_build.assert_called_once()
                 self.assertEqual((next_done, next_target), (0, 10))
                 self.assertEqual(fstate.data["focus_model"], next_focus)
+            # prune_completed_priorities drops completed/passing items while keeping incomplete ones.
+            prune_path = froot / "priorities.json"
+            prune_path.write_text(
+                json.dumps(
+                    {
+                        "order": ["behaviour:spider_stand", "behaviour:grandma_box"],
+                        "labels": {"behaviour:spider_stand": "Spider", "behaviour:grandma_box": "Box"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            prune_behaviours = {
+                "spider/stand": {
+                    "id": "spider_stand",
+                    "creature": "spider",
+                    "skill": "stand",
+                    "status": "in-progress",
+                    "best": {"cornersPassed": 5, "cornersTotal": 5},
+                },
+                "grandma/box": {"id": "grandma_box", "creature": "grandma", "skill": "box", "status": "in-progress"},
+            }
+            self.assertTrue(F.prune_completed_priorities(prune_behaviours, prune_path))
+            pruned_data = json.loads(prune_path.read_text(encoding="utf-8"))
+            self.assertEqual(pruned_data["order"], ["behaviour:grandma_box"])
+            self.assertNotIn("behaviour:spider_stand", pruned_data["labels"])
 
     def test_recipes_adjust_after_a_failed_attempt_and_jobs_are_one_brain(self):
         item = {

@@ -563,11 +563,19 @@ public static class FactoryStatusReader
         // unless an alias for that same behaviour (e.g. character:grandma-stand for behaviour:grandma_stand) is already present.
         if (status.Priorities is { Order.Count: > 0 } saved)
         {
+            var promoted = status.Results
+                .Where(r => !string.IsNullOrWhiteSpace(r.Behaviour)
+                    && (r.Accepted == true || string.Equals(r.Verdict, "promote", StringComparison.OrdinalIgnoreCase)))
+                .Select(r => r.Behaviour!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             foreach (var id in saved.Order)
             {
                 if (!id.StartsWith("behaviour:", StringComparison.Ordinal) || !knownAliases.Add(id))
                     continue;
                 var bid = id["behaviour:".Length..];
+                if (promoted.Contains(bid))
+                    continue;
                 var title = priorityLabels.TryGetValue(id, out var lbl) ? lbl : bid.Replace('_', ' ');
                 var synth = new FactoryQueueDto
                 {

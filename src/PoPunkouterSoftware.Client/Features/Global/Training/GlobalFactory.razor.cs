@@ -530,7 +530,7 @@ public partial class GlobalFactory
     {
         "training" => StatusTone.Info,
         "idle" => StatusTone.Good,
-        "paused" => StatusTone.Warn,
+        "paused" => StatusTone.Bad,
         "over_budget" => StatusTone.Bad,
         _ => StatusTone.Muted,
     };
@@ -600,11 +600,41 @@ public partial class GlobalFactory
             liveById[syntheticId] = r;
         }
 
+        var completedBehaviours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var completedCreatureSkills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (_inventory?.Items is { Count: > 0 } invItems)
+        {
+            foreach (var item in invItems)
+            {
+                if (!UniteHomeTree.IsCompleteBehaviour(item) && !UniteHomeTree.IsReadyToComplete(item))
+                    continue;
+                if (!string.IsNullOrWhiteSpace(item.BehaviourId))
+                    completedBehaviours.Add(item.BehaviourId);
+                if (!string.IsNullOrWhiteSpace(item.Id))
+                    completedBehaviours.Add(item.Id);
+                if (!string.IsNullOrWhiteSpace(item.ModelId) && !string.IsNullOrWhiteSpace(item.Skill))
+                    completedCreatureSkills.Add($"{item.ModelId}__{item.Skill}");
+            }
+        }
+
+        bool IsCompleted(FactoryQueueDto q)
+        {
+            if (!string.IsNullOrWhiteSpace(q.Behaviour) && completedBehaviours.Contains(q.Behaviour))
+                return true;
+            if (q.Id is { Length: > 0 } qid && qid.StartsWith("behaviour:", StringComparison.OrdinalIgnoreCase)
+                && completedBehaviours.Contains(qid["behaviour:".Length..]))
+                return true;
+            return !string.IsNullOrWhiteSpace(q.Creature) && !string.IsNullOrWhiteSpace(q.Skill)
+                && completedCreatureSkills.Contains($"{q.Creature}__{q.Skill}");
+        }
+
         var merged = new List<FactoryQueueDto>(pinnedLive.Count + movable.Count);
         var seenBehaviours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenCreatureSkills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in pinnedLive.Concat(movable))
         {
+            if (row.Id?.StartsWith("live:", StringComparison.Ordinal) != true && IsCompleted(row))
+                continue;
             var behKey = !string.IsNullOrWhiteSpace(row.Behaviour) ? row.Behaviour : null;
             var csKey = !string.IsNullOrWhiteSpace(row.Creature) && !string.IsNullOrWhiteSpace(row.Skill)
                 ? $"{row.Creature}__{row.Skill}"

@@ -78,6 +78,20 @@ public sealed class FactoryControlsTests
             queuedView.Queue.First().Id.Should().Be("behaviour:armchair_run");
             queuedView.Queue.First().Title.Should().Be("armchair: run forward");
             queuedView.Queue.First().CanMove.Should().BeTrue();
+            FactoryPriorities.RemoveBehaviour(root, "armchair_run", "armchair", "run", Now)?.Order.Should().Equal("proposal:b");
+
+            // Stale priorities.json entries for already-promoted results are not resurrected into the queue.
+            var promotedStatus = FactoryStatusReader.Parse("""
+                {"version": 1, "factory": {"mode": "idle", "enabled": true}, "queue": [],
+                 "results": [{"run_id": "r1", "behaviour": "spider_stand", "verdict": "promote", "accepted": true}]}
+                """);
+            var stalePrio = new PoPunkouterSoftware.Shared.FactoryPrioritiesDto
+            {
+                Order = ["behaviour:spider_stand", "behaviour:other_walk"],
+                UpdatedAt = Now,
+            };
+            FactoryStatusReader.ApplyCloudOverlay(promotedStatus, null, stalePrio, null);
+            promotedStatus.Queue.Select(q => q.Id).Should().Equal("behaviour:other_walk");
 
             // Centralized charter additions (requests) persist and overlay onto FactoryStatusReader immediately.
             var charterPath = FactoryCharter.PathIn(root);

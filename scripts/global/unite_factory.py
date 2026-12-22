@@ -974,6 +974,45 @@ def owner_order(path: Path = PRIORITIES) -> list[str]:
     return [i for i in order if isinstance(i, str) and WORK_ID.match(i)]
 
 
+def prune_completed_priorities(behaviours: dict, path: Path = PRIORITIES) -> bool:
+    """Drop completed/passing (cornersPassed == cornersTotal) behaviors from priorities.json."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    order = data.get("order")
+    if not isinstance(order, list) or not order:
+        return False
+    drop: set[str] = set()
+    for b in (behaviours or {}).values():
+        if not isinstance(b, dict):
+            continue
+        best = b.get("best") or {}
+        passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
+        if b.get("status") == "complete" or passing:
+            if b.get("id"):
+                drop.add(f"behaviour:{b['id']}")
+            if b.get("creature") and b.get("skill"):
+                drop.add(f"character:{b['creature']}-{b['skill']}")
+                drop.add(f"behaviour:{b['creature']}_{b['skill']}")
+    if not drop:
+        return False
+    kept = [i for i in order if isinstance(i, str) and i.lower() not in {d.lower() for d in drop}]
+    if len(kept) == len(order):
+        return False
+    if not kept:
+        path.unlink(missing_ok=True)
+        return True
+    data["order"] = kept
+    if isinstance(data.get("labels"), dict):
+        data["labels"] = {k: v for k, v in data["labels"].items() if k in kept}
+    data["updated_at"] = iso(now_utc())
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+    return True
+
+
 def trainer_skills() -> set[str]:
     """Skills the trainer runs with no new code: the catalog plus the built-in tasks of unite_eval.SKILL_TASKS."""
     try:
@@ -2454,6 +2493,7 @@ def _cycle(charter: dict) -> int:
         behaviours = site
     else:
         behaviours = state.data.get("behaviours_cache") or {}
+    prune_completed_priorities(behaviours)
     # Models added on Home and owner answers first, so a new character enters the queue and can launch this cycle.
     adopt_characters(state, charter, site_characters())
     reqs = requests(state, charter)
@@ -2503,6 +2543,7 @@ def _cycle(charter: dict) -> int:
             site = site_behaviours() or site
             state.data["behaviours_cache"] = site
             behaviours = site
+            prune_completed_priorities(behaviours)
     auto_create = owner_controls()["auto_create"]
     focus_enabled, focus_target = _focus_cfg(charter)
     if site is not None and auto_create:

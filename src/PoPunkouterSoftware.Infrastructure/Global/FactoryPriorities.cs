@@ -213,4 +213,27 @@ public static partial class FactoryPriorities
             labels.Remove(key);
         return Save(repoRoot, kept, now, labels);
     }
+
+    /// <summary>Removes one completed behaviour and its aliases from <c>priorities.json</c>.</summary>
+    public static FactoryPrioritiesDto? RemoveBehaviour(string repoRoot, string behaviourId, string? creature, string? skill, DateTimeOffset now)
+    {
+        var (current, labels) = ReadWithLabels(repoRoot);
+        if (current is null)
+            return null;
+
+        var drop = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { $"behaviour:{behaviourId}" };
+        if (!string.IsNullOrWhiteSpace(creature) && !string.IsNullOrWhiteSpace(skill))
+        {
+            drop.Add($"character:{creature}-{skill}");
+            drop.Add($"behaviour:{creature}_{skill}");
+        }
+
+        var kept = current.Order.Where(id => !drop.Contains(id)).ToList();
+        if (kept.Count == current.Order.Count)
+            return current;
+
+        foreach (var key in drop)
+            labels.Remove(key);
+        return Save(repoRoot, kept, now, labels);
+    }
 }
