@@ -265,6 +265,47 @@ public sealed partial class UniteBehaviourStore : IDisposable
     }
 
     /// <summary>
+    /// Delete all behaviors and AI-generated skills while keeping <see cref="ModelJobsPartition"/> and <see cref="StatePartition"/>
+    /// intact, then ensures the seed marker is set so the next read does not refill the crawl's backlog.
+    /// </summary>
+    public async Task<int?> DeleteAllBehavioursAndSkillsAsync(CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var keys = _sandboxRows
+                .Where(kv => kv.Value.PartitionKey is not (ModelJobsPartition or StatePartition))
+                .Select(kv => kv.Key)
+                .ToList();
+            foreach (var k in keys)
+                _sandboxRows.TryRemove(k, out _);
+            await MarkSeededAsync(ct);
+            return keys.Count;
+        }
+
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var keys = new List<(string Partition, string Row)>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(select: ["PartitionKey", "RowKey"], cancellationToken: ct))
+            {
+                if (entity.PartitionKey is not (ModelJobsPartition or StatePartition))
+                    keys.Add((entity.PartitionKey, entity.RowKey));
+            }
+            await DeleteKeysInParallelAsync(table, keys, ct);
+            await MarkSeededAsync(table, ct);
+            return keys.Count;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not delete all UNITE behaviours and skills");
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Delete all (owner 2026-12-08): every row of the table (behaviours, their runs, candidates and versions, retired ones
     /// and the AI-generated skills), then the seed marker so the next read does not refill it from the crawl's backlog.
     /// The number of rows deleted, or null when the table cannot be reached.
@@ -355,17 +396,33 @@ public sealed partial class UniteBehaviourStore : IDisposable
         await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, select: ["PartitionKey", "RowKey"], cancellationToken: ct))
             keys.Add((entity.PartitionKey, entity.RowKey));
 
-        foreach (var partition in keys.GroupBy(k => k.Partition))
-        {
-            foreach (var chunk in partition.Chunk(100))
-            {
-                var actions = chunk.Select(k => new TableTransactionAction(TableTransactionActionType.Delete,
-                    new TableEntity(k.Partition, k.Row) { ETag = ETag.All })).ToList();
-                await table.SubmitTransactionAsync(actions, ct);
-            }
-        }
-
+        await DeleteKeysInParallelAsync(table, keys, ct);
         return keys.Count;
+    }
+
+    private static async Task DeleteKeysInParallelAsync(TableClient table, List<(string Partition, string Row)> keys, CancellationToken ct)
+    {
+        if (keys.Count == 0)
+            return;
+        using var gate = new SemaphoreSlim(16, 16);
+        var tasks = keys.GroupBy(k => k.Partition).Select(async partition =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                foreach (var chunk in partition.Chunk(100))
+                {
+                    var actions = chunk.Select(k => new TableTransactionAction(TableTransactionActionType.Delete,
+                        new TableEntity(k.Partition, k.Row) { ETag = ETag.All })).ToList();
+                    await table.SubmitTransactionAsync(actions, ct);
+                }
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
+        await Task.WhenAll(tasks);
     }
 
     private async Task<UniteBehaviourWrite> WriteAsync(Func<TableClient, Task<Response>> write, string id, CancellationToken ct)

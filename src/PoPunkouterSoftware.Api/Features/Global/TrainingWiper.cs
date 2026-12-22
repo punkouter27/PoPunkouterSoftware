@@ -177,17 +177,17 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     }
 
     /// <summary>
-    /// Delete all behaviors: stops active training, pauses the factory with auto-creation off, deletes every behaviour
-    /// (plus its runs, AI-generated skills, and non-deployed published brains), and clears the factory queue/priorities.
-    /// All models in <c>unite/creatures/</c> are kept intact.
+    /// Delete all behaviors: stops active training, pauses the factory with auto-creation off, reads one table snapshot,
+    /// and runs history archiving, bulk table deletion, cloud/local run cleanup, and brain unpublishing in parallel.
+    /// All models in <c>unite/creatures/</c> and <c>_model_jobs</c> rows are kept intact.
     /// </summary>
     public async Task<Outcome> DeleteAllBehavioursAsync(CancellationToken ct)
     {
-        if (await store.ListAsync(ct) is not { } records)
-            return TableUnavailable();
-
+        var snapshotTask = store.ReadSnapshotAsync(ct);
         var now = clock.GetUtcNow();
         var alreadyStoppedRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var stopTasks = new List<Task>();
+
         if (local.RepoRoot is { } root)
         {
             FactoryControls.StopAll(root, now);
@@ -204,7 +204,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
                 if (string.Equals(tr.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
                     || tr.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
                 {
-                    await benchmarks.TryStopColabRunAsync(tr.RunId, ct);
+                    stopTasks.Add(benchmarks.TryStopColabRunAsync(tr.RunId, ct));
                 }
                 else if (tr.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
                 {
@@ -212,59 +212,81 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
                 }
                 else if (cloud.Mode != "unconfigured")
                 {
-                    try { await cloud.RequestStopAsync(tr.RunId, ct); } catch (Exception) { /* best effort */ }
+                    stopTasks.Add(BestEffortStopCloudAsync(tr.RunId, ct));
                 }
             }
         }
 
-        // Collect all published SHAs and (creature, skill) pairs before deleting rows.
-        var versionShas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var deletedNamePrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var record in records)
+        if (await snapshotTask is not { } snapshot)
+            return TableUnavailable();
+
+        foreach (var session in snapshot.Sessions)
         {
-            deletedNamePrefixes.Add($"{UniteCreatures.OrDefault(record.Creature)}_{record.Skill}");
-            var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
-            foreach (var v in versions)
+            if (session.State != SessionStates.Running || !alreadyStoppedRuns.Add(session.RunId))
+                continue;
+            if (session.Target == TrainingTargets.Cloud)
             {
-                if (!string.IsNullOrWhiteSpace(v.PolicySha256))
-                    versionShas.Add(v.PolicySha256);
+                stopTasks.Add(Task.WhenAll(
+                    benchmarks.TryStopColabRunAsync(session.RunId, ct),
+                    cloud.Mode != "unconfigured" ? BestEffortStopCloudAsync(session.RunId, ct) : Task.CompletedTask));
+            }
+            else
+            {
+                laptop.ForceStop(session.RunId);
             }
         }
 
-        var result = new TrainingDeleteResultDto();
-        if (await DeleteBehavioursAsync(records, result, deleteRows: true, ct, stopRunning: true, alreadyStoppedRuns) is { } refused)
-            return refused;
+        if (stopTasks.Count > 0)
+            await Task.WhenAll(stopTasks);
 
-        // Prevent GET /api/global/behaviours from re-seeding the R1 backlog into the newly emptied table.
-        await store.MarkSeededAsync(ct);
+        // Collect all published SHAs and (creature, skill) prefixes from the in-memory snapshot (zero extra table reads).
+        var versionShas = snapshot.Versions
+            .Select(v => v.Version.PolicySha256)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var deletedNamePrefixes = snapshot.Records
+            .Select(r => $"{UniteCreatures.OrDefault(r.Creature)}_{r.Skill}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var (orphans, problems) = laptop.DeleteAllRuns();
-        result.Runs += orphans;
-        result.Notes.AddRange(problems);
-        DeletePulledCloudRuns(result);
-
-        // No behaviors remain referencing AI-generated skills.
-        var skills = await store.ListSkillsAsync(ct) ?? [];
-        if (skills.Count > 0)
+        var archiveSnapshot = new UniteTableSnapshot
         {
-            await Task.WhenAll(skills.Select(s => store.DeleteSkillAsync(s.SkillId, ct)));
-        }
+            Records = snapshot.Records,
+            Sessions = snapshot.Sessions,
+            Versions = snapshot.Versions,
+            Candidates = snapshot.Candidates,
+            Skills = snapshot.Skills,
+        };
+        var archiveTask = history.ArchiveSnapshotAsync(archiveSnapshot, ct);
+        var tableDeleteTask = store.DeleteAllBehavioursAndSkillsAsync(ct);
 
-        if (ModelDeleteUnavailable is null)
+        var cloudSessions = snapshot.Sessions.Where(s => s.Target == TrainingTargets.Cloud).ToList();
+        var cloudFilesTask = DeleteCloudRunFilesInParallelAsync(cloudSessions, ct);
+
+        var localFilesTask = Task.Run(() =>
         {
-            var matching = ReadPublishedBrains()
-                .Where(b => versionShas.Contains(b.PolicySha256)
-                    || deletedNamePrefixes.Any(prefix =>
-                        string.Equals(b.Name, prefix, StringComparison.OrdinalIgnoreCase)
-                        || b.Name.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)))
-                .ToList();
-            if (matching.Count > 0)
-            {
-                await RemovePublishedBrainsAsync(matching, ScanDeployed(), result, ct);
-                if (cloudBrains.IsEnabled)
-                    await cloudBrains.RefreshAsync(ct);
-            }
-        }
+            var (deleted, problems) = laptop.DeleteAllRuns();
+            var pulledNotes = new TrainingDeleteResultDto();
+            DeletePulledCloudRuns(pulledNotes);
+            return (deleted, notes: problems.Concat(pulledNotes.Notes).ToList());
+        }, ct);
+
+        var brainsTask = RemoveMatchingBrainsAsync(versionShas, deletedNamePrefixes, ct);
+
+        await Task.WhenAll(archiveTask, tableDeleteTask, cloudFilesTask, localFilesTask, brainsTask);
+
+        if (tableDeleteTask.Result is null)
+            return TableUnavailable();
+
+        var localSessionsCount = snapshot.Sessions.Count(s => s.Target != TrainingTargets.Cloud);
+        var result = new TrainingDeleteResultDto
+        {
+            Behaviours = [.. snapshot.Records.Select(r => r.Title)],
+            Runs = cloudSessions.Count + Math.Max(localFilesTask.Result.deleted, localSessionsCount),
+        };
+        result.Brains.AddRange(brainsTask.Result.Brains);
+        result.Notes.AddRange(cloudFilesTask.Result);
+        result.Notes.AddRange(localFilesTask.Result.notes);
+        result.Notes.AddRange(brainsTask.Result.Notes);
 
         if (local.RepoRoot is { } repoRoot)
         {
@@ -279,6 +301,59 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             $"Deleted all behaviors: {result.Behaviours.Count} behaviour(s), {result.Runs} run(s)", ct,
             details: DeleteDetails(result));
         return Outcome.Done(result);
+    }
+
+    private async Task BestEffortStopCloudAsync(string runId, CancellationToken ct)
+    {
+        try
+        {
+            await cloud.RequestStopAsync(runId, ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            // Best effort: stopping runs should never block wiping behaviors.
+        }
+    }
+
+    private async Task<List<string>> DeleteCloudRunFilesInParallelAsync(List<UniteBehaviourSession> cloudSessions, CancellationToken ct)
+    {
+        if (cloudSessions.Count == 0)
+            return [];
+        using var gate = new SemaphoreSlim(16, 16);
+        var notes = await Task.WhenAll(cloudSessions.Select(async session =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                return await cloud.DeleteRunFilesAsync(session.RunId, ct);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }));
+        return [.. notes.OfType<string>()];
+    }
+
+    private async Task<TrainingDeleteResultDto> RemoveMatchingBrainsAsync(
+        HashSet<string> versionShas, HashSet<string> deletedNamePrefixes, CancellationToken ct)
+    {
+        var brainsResult = new TrainingDeleteResultDto();
+        if (ModelDeleteUnavailable is not null)
+            return brainsResult;
+        var matching = ReadPublishedBrains()
+            .Where(b => versionShas.Contains(b.PolicySha256)
+                || deletedNamePrefixes.Any(prefix =>
+                    string.Equals(b.Name, prefix, StringComparison.OrdinalIgnoreCase)
+                    || b.Name.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (matching.Count > 0)
+        {
+            await RemovePublishedBrainsAsync(matching, ScanDeployed(), brainsResult, ct);
+            if (cloudBrains.IsEnabled)
+                await cloudBrains.RefreshAsync(ct);
+        }
+        return brainsResult;
     }
 
     /// <summary>

@@ -81,6 +81,14 @@ public sealed class UniteHistoryService(UniteBehaviourStore store, UniteEventLog
         await log.RecordManyAsync(UniteHistoryBuilder.FromSnapshot(snapshot, now), ct);
     }
 
+    /// <summary>Copies a preloaded snapshot (e.g. before Delete all behaviors) into the history log in one batched write.</summary>
+    public async Task ArchiveSnapshotAsync(UniteTableSnapshot snapshot, CancellationToken ct)
+    {
+        var entries = UniteHistoryBuilder.FromSnapshot(snapshot, clock.GetUtcNow());
+        if (entries.Count > 0)
+            await log.RecordManyAsync(entries, ct);
+    }
+
     /// <summary>Copies the AI skills and model builds into the log before Delete ALL empties the table.</summary>
     public async Task ArchiveSharedRowsAsync(CancellationToken ct)
     {
