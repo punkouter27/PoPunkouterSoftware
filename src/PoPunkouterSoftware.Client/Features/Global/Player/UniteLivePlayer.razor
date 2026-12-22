@@ -71,6 +71,15 @@
                     }
                 </div>
 
+                @if (_showPhysics && IsLegacyHumanoidRig)
+                {
+                    <p class="global-note" role="status">
+                        <strong>Legacy v1 humanoid rig (@_creatureMeta!.Joints joints):</strong>
+                        re-import the source rigged mesh via <a href="@($"/global/home?add={UniteStepper.AddMesh}")">Add model → Upload a rigged mesh</a>
+                        with id <code>@_creatureId</code> to upgrade to the v2 19-body / 39-joint rig with connected bone capsules.
+                    </p>
+                }
+
                 @if (_ready && _error is not null)
                 {
                     <p class="global-note ul-error" role="alert">@_error</p>

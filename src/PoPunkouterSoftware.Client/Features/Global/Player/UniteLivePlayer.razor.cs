@@ -74,7 +74,14 @@ public partial class UniteLivePlayer
     private bool? _skinLoaded;
     private bool _showSkin = true;
     private bool _showPhysics;
+    private GlobalCreatureDto? _creatureMeta;
     private Dictionary<string, bool> _candidateCorners = new(StringComparer.Ordinal);
+
+    private bool IsLegacyHumanoidRig =>
+        !IsPhysicalRobot
+        && _creatureMeta is { Hardware: false, Joints: > 0 and < 34 }
+        && string.Equals(_creatureMeta.Kind, "humanoid", StringComparison.OrdinalIgnoreCase)
+        && _creatureMeta.Skinned.Count > 0;
 
     private GlobalUniteGalleryCreatureDto? Creature => _gallery?.Creatures.FirstOrDefault(c => c.Id == _creatureId);
 
@@ -206,6 +213,15 @@ public partial class UniteLivePlayer
             }
             _gallery = gallery;
             _conditions = ConditionsFor(Corner);
+            try
+            {
+                var unite = await Api.GetGlobalUniteAsync(ct);
+                _creatureMeta = unite?.Creatures.FirstOrDefault(c => string.Equals(c.Id, _creatureId, StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                _creatureMeta = null;
+            }
             if (Creature is not { } body)
             {
                 _refused = $"The model {_creatureId} has no 3D build yet: run scripts/global/build_global_data.py --only gallery.";
