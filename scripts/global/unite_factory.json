@@ -2,7 +2,7 @@
   "_readme": "The UNITE factory\u0027s charter (owner 2026-12-14): what it watches, what it may spend, and what it asks the owner for. Read by scripts/global/unite_factory.py every cycle; edit this file to change its goals. With \u0027launching\u0027 false the factory only watches, tests finished brains and reports.",
   "enabled": true,
   "launching": true,
-  "_launching": "owner 2026-12-16: always use the fastest available backend (laptop NVIDIA GPU \u003E Colab GPU \u003E GCP Spot GPU \u003E GCP Spot CPU \u003E laptop CPU), automatically skipping unavailable ones (e.g. no NVIDIA GPU on a Surface laptop).",
+  "_launching": "owner 2026-12-16: always use the fastest available backend (laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > laptop CPU), automatically skipping unavailable ones (e.g. no NVIDIA GPU on a Surface laptop).",
   "devices": [
     "laptop_gpu",
     "colab_gpu",
@@ -74,7 +74,7 @@
     "gpu_usd_per_hour": 0.35
   },
   "accept": {
-    "_comment": "Every finished cloud brain is pulled and run through PoRobotTrain\u0027s acceptance (twin \u002B the robot\u0027s own loop, stage by stage, on the calibrated twin) before it can be promoted.",
+    "_comment": "Every finished cloud brain is pulled and run through PoRobotTrain\u0027s acceptance (twin + the robot\u0027s own loop, stage by stage, on the calibrated twin) before it can be promoted.",
     "script": "PoRobotTrain/Scripts/accept_brain.ps1",
     "seconds": 20
   },
@@ -219,7 +219,7 @@
           "--doors",
           "2"
         ],
-        "skill": null,
+        "skill": "clap",
         "title": "Audience: cabinet that claps its doors",
         "score": 4.5,
         "why": "3 motors (two doors and a drawer); needs a small new \u0027clap\u0027 skill (a reward plug-in)."
@@ -228,10 +228,11 @@
         "id": "audience_lamp",
         "preset": "custom",
         "args": [],
-        "skill": null,
+        "skill": "clap",
         "title": "Audience: desk lamp that nods",
         "score": 4.0,
-        "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same \u0027clap\u0027-style rhythm skill."
+        "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same \u0027clap\u0027-style rhythm skill.",
+        "prompt": "A cheerful hinged desk lamp with a heavy weighted base, two motorized arm joints, and a nodding head shade"
       }
     ]
   },

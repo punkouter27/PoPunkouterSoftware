@@ -273,6 +273,51 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(ranked["audience:audience_worm3"]["score"], 2.5, "a creature idea in 1/2 apps")
         self.assertEqual(ranked["every:audience_worm3-get_up"]["status"], "blocked")
 
+        # Verify auto_generate_blocked_skills, auto_tune_failed_skills, and custom AI build_audience.
+        with mock.patch.object(F.site_runs, "post", return_value={"ok": True}) as post:
+            blocked = [{"status": "blocked", "behaviour": "grandma_get_up", "skill": "get_up"}]
+            self.assertTrue(F.auto_generate_blocked_skills(blocked, self.state))
+            self.assertEqual(post.call_args.args[0], "/api/global/behaviours/grandma_get_up/generate-skill")
+        self.state.data["runs"]["run_fail_1"] = {
+            "result": {
+                "run_id": "run_fail_1",
+                "behaviour": "grandma_box",
+                "skill": "box",
+                "verdict": "give_up",
+                "failing": ["nominal"],
+                "summary": "0/5 conditions",
+                "not_ready_reasons": ["task_guard low"],
+            }
+        }
+        behs = {"grandma/box": {"id": "grandma_box", "creature": "grandma", "skill": "box", "isGeneratedSkill": True}}
+        with mock.patch.object(F.site_runs, "post", return_value={"ok": True}) as post:
+            self.assertTrue(F.auto_tune_failed_skills(self.state, behs))
+            self.assertIn("nominal", post.call_args.args[1]["feedback"])
+            self.assertEqual(self.state.data["attempt_resets"]["grandma__box"], 1)
+            self.assertFalse(F.auto_tune_failed_skills(self.state, behs), "tunes once per give_up run")
+        with tempfile.TemporaryDirectory() as tmp_c:
+            orig_creatures = F.CREATURES
+            try:
+                F.CREATURES = Path(tmp_c)
+                with (
+                    mock.patch.object(
+                        F.site_runs,
+                        "post",
+                        side_effect=[
+                            {"ok": True, "mjcf": "<mujoco/>", "kind": "free", "category": "object"},
+                            {"id": "job1"},
+                        ],
+                    ),
+                    mock.patch.object(
+                        F, "_poll_model_import", side_effect=lambda _: (F.CREATURES / "lamp_test").mkdir()
+                    ),
+                ):
+                    self.assertTrue(
+                        F.build_audience({"id": "lamp_test", "preset": "custom", "title": "Lamp"}, self.state)
+                    )
+            finally:
+                F.CREATURES = orig_creatures
+
     def test_recipes_adjust_after_a_failed_attempt_and_jobs_are_one_brain(self):
         item = {
             "id": "behaviour:x",
@@ -759,6 +804,48 @@ class ColabCliBridgeTests(unittest.TestCase):
             self.assertTrue((root / "seeds" / "kim__stand" / "latest.pt").is_file())
             bud = F.spend(st, charter, [], now=F.parse_iso("2026-12-16T15:15:00Z"))
             self.assertEqual(bud["day_usd"], 0.0, "Colab GPU runs never bill GCP dollars")
+
+            # Verify judge_finished_laptop promotes a 5/5 local run and rejects an exit_code=1 run.
+            lruns = root / "behaviour_runs"
+            lrid = "audience_spider8_stand_20261222_161901"
+            l_dir = lruns / lrid
+            l_dir.mkdir(parents=True)
+            (l_dir / "eval.json").write_text(json.dumps({"flat": {"pass": True}}), encoding="utf-8")
+            (l_dir / "policy.json").write_text(
+                json.dumps(
+                    {
+                        "creature": "audience_spider8",
+                        "skill": "stand",
+                        "ready": True,
+                        "policy_sha256": "abc123",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (l_dir / "latest.pt").write_bytes(b"ckpt-l")
+            (l_dir / "exit_code.txt").write_text("0", encoding="utf-8")
+            f_rid = "grandma_kneel_20261222_014904"
+            f_dir = lruns / f_rid
+            f_dir.mkdir(parents=True)
+            (f_dir / "launch.txt").write_text("unite_train.py --creature grandma --skill kneel", encoding="utf-8")
+            (f_dir / "exit_code.txt").write_text("1", encoding="utf-8")
+            try:
+                F.SEEDS = root / "seeds"
+                F.judge_finished_laptop(
+                    st,
+                    charter,
+                    {"audience_spider8/stand": {"id": "audience_spider8_stand"}},
+                    F.parse_iso("2026-12-20T00:00:00Z"),
+                    runs_root=lruns,
+                )
+            finally:
+                F.SEEDS = orig_seeds
+            l_res = st.data["runs"][lrid]["result"]
+            self.assertEqual(l_res["verdict"], "promote")
+            self.assertEqual(l_res["policy_sha256"], "abc123")
+            self.assertTrue((root / "seeds" / "audience_spider8__stand" / "latest.pt").is_file())
+            self.assertTrue(st.data["pending_adopt"])
+            self.assertEqual(st.data["runs"][f_rid]["result"]["verdict"], "retry")
 
     def test_colab_allocation_refusal_does_not_burn_retry_attempt(self):
         with tempfile.TemporaryDirectory() as d:

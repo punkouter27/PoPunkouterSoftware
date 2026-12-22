@@ -372,6 +372,10 @@ def resolve_image_family(s):
         if out.strip():
             print(f"[vm] image family {family} ({out.strip()})", flush=True)
             return family
+    if not DRY_RUN:
+        acct = gcloud("auth", "list", "--filter=status:ACTIVE", "--format=value(account)", check=False).strip()
+        if not acct:
+            raise Failed("gcloud is not signed in (run gcloud.cmd auth login)")
     raise Failed(f"none of {s.image_families} exist in {s.image_project}")
 
 

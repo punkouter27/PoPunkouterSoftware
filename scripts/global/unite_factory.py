@@ -39,6 +39,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -49,6 +50,7 @@ WORKSPACE = REPO.parent  # the sibling Po repos
 CHARTER = HERE / "unite_factory.json"
 STATE_DIR = HERE / ".local" / "unite_factory"
 CLOUD_RUNS = REPO / "unite" / "cloud_runs"
+LAPTOP_RUNS = REPO / "unite" / "behaviour_runs"
 TASK_NAME = "PoPunkouterSoftware UNITE factory"
 REQUEST_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_RECENT, MAX_RESULTS = 50, 20
@@ -130,6 +132,14 @@ class Cloud:
         args = argparse.Namespace(project=None, bucket=None, sync_seconds=None, device="cpu", instance=None, zone=None,
                                   machine_type=None)  # fmt: skip
         self.s = Q.Settings(args, Q.load_jobs())
+        self._auth_ok: bool | None = None
+
+    def is_authenticated(self) -> bool:
+        """True when gcloud CLI has an active signed-in account (cached per cycle)."""
+        if self._auth_ok is None:
+            out = Q.gcloud("auth", "list", "--filter=status:ACTIVE", "--format=value(account)", check=False)
+            self._auth_ok = bool(out.strip())
+        return self._auth_ok
 
     def ls(self, pattern: str) -> list[str]:
         out = Q.gcloud("storage", "ls", pattern, check=False)
@@ -638,6 +648,142 @@ def judge_finished_colab(
         state.data["pending_adopt"] = True
 
 
+def judge_finished_laptop(
+    state: State,
+    charter: dict,
+    behaviours: dict,
+    baseline: dt.datetime,
+    *,
+    runs_root: Path = LAPTOP_RUNS,
+    active_run_ids: set[str] | None = None,
+) -> None:
+    """Evaluate finished local laptop runs (GPU/CPU), update seeds, and queue auto-publish."""
+    if not runs_root.is_dir():
+        return
+    launched = set(state.data.get("launched", []))
+    active = active_run_ids or set()
+    max_attempts = int(charter.get("max_attempts", 3))
+    for run_dir in sorted(p for p in runs_root.iterdir() if p.is_dir()):
+        run_id = run_dir.name
+        if run_id in active:
+            continue
+        existing = state.data["runs"].get(run_id) or {}
+        if existing.get("result") or existing.get("skip"):
+            continue
+        pol_path = run_dir / "policy.json"
+        ev_path = run_dir / "eval.json"
+        exit_path = run_dir / "exit_code.txt"
+        if not pol_path.is_file() and not exit_path.is_file():
+            continue
+        started = run_started(run_id)
+        if run_id not in launched and started is not None and started < baseline:
+            continue
+        try:
+            pol = json.loads(pol_path.read_text(encoding="utf-8")) if pol_path.is_file() else {}
+        except (OSError, ValueError):
+            pol = {}
+        try:
+            ev = json.loads(ev_path.read_text(encoding="utf-8")) if ev_path.is_file() else {}
+        except (OSError, ValueError):
+            ev = {}
+        exit_code: int | str | None = 0 if pol else None
+        if exit_path.is_file():
+            raw_exit = exit_path.read_text(encoding="utf-8", errors="ignore").strip()
+            if raw_exit:
+                exit_code = int(raw_exit) if raw_exit.lstrip("-").isdigit() else raw_exit
+        plan = existing.get("plan") or {}
+        if not plan and (run_dir / "launch.txt").is_file():
+            try:
+                plan = trainer_args((run_dir / "launch.txt").read_text(encoding="utf-8", errors="ignore")) or {}
+            except OSError:
+                plan = {}
+        creature = plan.get("creature") or pol.get("creature") or ""
+        skill = plan.get("skill") or pol.get("skill") or ""
+        if not creature or not skill:
+            continue
+        rec = state.data["runs"].setdefault(run_id, {})
+        rec.setdefault("device", "laptop_gpu")
+        rec.setdefault("plan", {k: plan.get(k) for k in ("creature", "skill", "notes", "hours") if k in plan})
+        beh = behaviours.get(behaviour_key(creature, skill), {}).get("id")
+        if not beh and existing.get("behaviour"):
+            beh = existing.get("behaviour")
+        marker = pol_path if pol_path.is_file() else exit_path
+        ended = dt.datetime.fromtimestamp(marker.stat().st_mtime, dt.timezone.utc)
+        tries = attempts_of(state, creature, skill)
+        if exit_code not in (None, 0, "0") or not pol:
+            verdict = verdict_of(None, None, False, False, tries, max_attempts)
+            rec["result"] = {
+                "run_id": run_id,
+                "behaviour": beh,
+                "skill": skill,
+                "finished_at": iso(ended),
+                "corners_passed": None,
+                "corners_total": None,
+                "failing": [],
+                "accepted": False,
+                "rehearsal": {},
+                "verdict": verdict,
+                "summary": f"Laptop run failed (exit {exit_code})",
+            }
+            state.event("rejected", f"{skill}: Laptop training run failed (exit {exit_code})", beh, run_id, False)
+            state.data["pending_adopt"] = True
+            continue
+        passed = sum(1 for c in ev.values() if isinstance(c, dict) and c.get("pass"))
+        failing = [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")]
+        state.event(
+            "finished",
+            f"{skill}: {passed}/{len(ev)} test conditions passed (Laptop)",
+            beh,
+            run_id,
+            bool(ev) and passed == len(ev),
+        )
+        r1 = creature == charter["creature"]
+        rehearsal = accept_brain(charter, run_dir) if r1 else None
+        accepted = bool(rehearsal and rehearsal.get("accepted")) if r1 else bool(pol.get("ready"))
+        if (run_dir / "latest.pt").is_file():
+            seed = SEEDS / f"{creature}__{skill}"
+            if should_update_seed(state, creature, skill, accepted, passed, seed / "latest.pt"):
+                seed.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(run_dir / "latest.pt", seed / "latest.pt")
+        chips = rehearsal_chips(rehearsal)
+        stage_fails = [s for s, v in chips.items() if v != "pass"]
+        summary = (
+            f"{passed}/{len(ev)} conditions"
+            + (f"; failing {', '.join(failing)}" if failing else "")
+            + (
+                "; robot rehearsal passed"
+                if chips and not stage_fails
+                else f"; robot rehearsal failed at {', '.join(stage_fails)}"
+                if stage_fails
+                else "; not rehearsed"
+                if r1 and (not rehearsal or rehearsal.get("error"))
+                else ""
+            )
+        )
+        final_verdict = verdict_of(passed, len(ev), pol.get("ready"), accepted, tries, max_attempts)
+        rel_brain = str(run_dir.relative_to(REPO)).replace("\\", "/") if REPO in run_dir.parents else str(run_dir)
+        rec["result"] = {
+            "run_id": run_id,
+            "behaviour": beh,
+            "skill": skill,
+            "finished_at": iso(ended),
+            "corners_passed": passed,
+            "corners_total": len(ev),
+            "failing": failing,
+            "accepted": accepted,
+            "rehearsal": chips,
+            "verdict": final_verdict,
+            "summary": summary,
+            "brain_dir": rel_brain,
+            "policy_sha256": pol.get("policy_sha256"),
+            "not_ready_reasons": pol.get("not_ready_reasons") or [],
+        }
+        kind = "accepted" if final_verdict == "promote" else "rejected"
+        said = "ready for your review (mark it Complete on the site)" if kind == "accepted" else summary
+        state.event(kind, f"{skill}: {said}", beh, run_id, kind == "accepted")
+        state.data["pending_adopt"] = True
+
+
 def auto_publish_promoted(state: State, behaviours: dict) -> None:
     """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the site's /complete endpoint."""
     by_id = {str(v.get("id") or ""): v for v in behaviours.values() if isinstance(v, dict)}
@@ -653,7 +799,7 @@ def auto_publish_promoted(state: State, behaviours: dict) -> None:
             res["auto_published"] = True
             continue
         rel_dir = res.get("brain_dir")
-        sha = str(beh.get("policySha256") or "")
+        sha = str(beh.get("policySha256") or res.get("policy_sha256") or "")
         if rel_dir:
             pol_path = REPO / rel_dir / "policy.json"
             if pol_path.is_file():
@@ -1031,9 +1177,15 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             skill = m.get("skill")
             if skill and behaviour_key(m["id"], skill) in behaviours:
                 continue
-            blocked = (None if skill and skill in known_skills and m.get("preset") != "custom" else
-                       "a still prop: nothing to train" if not skill and m.get("preset") == "chair" else
-                       "needs a custom shape and a new skill first")  # fmt: skip
+            blocked = (
+                None
+                if skill and skill in known_skills
+                else "a still prop: nothing to train"
+                if not skill and m.get("preset") == "chair"
+                else f"skill '{skill}' needs new code first"
+                if skill
+                else "needs a skill first"
+            )
             add(f"audience:{m['id']}", "audience", m["title"], m["id"], skill, m.get("score", 3), None,
                 m.get("why", ""), blocked)  # fmt: skip
 
@@ -1367,12 +1519,91 @@ def job_for(item: dict, plan: dict, charter: dict) -> dict:
             "hours": plan["hours"], "max_tarball_mb": 60}  # fmt: skip
 
 
+def _local_python() -> Path:
+    """Preferred Python for local UNITE tools (robottrain venv, tools/.venv, or current interpreter)."""
+    rel_paths = (
+        ("scripts/global/.local/envs/robottrain/Scripts/python.exe", "unite/tools/.venv/Scripts/python.exe")
+        if os.name == "nt"
+        else ("scripts/global/.local/envs/robottrain/bin/python", "unite/tools/.venv/bin/python")
+    )
+    for rel in rel_paths:
+        cand = REPO / rel
+        if cand.is_file():
+            return cand
+    return Path(sys.executable)
+
+
+def _poll_model_import(job_id: str, timeout_s: float = 60.0) -> tuple[bool, str]:
+    url = site_runs.site_url()
+    if not url:
+        return False, "local site URL unavailable"
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"{url}/api/global/models/import/{job_id}", timeout=15) as r:
+                job = json.loads(r.read().decode("utf-8"))
+        except (OSError, ValueError) as exc:
+            return False, str(exc)
+        st = str(job.get("state") or "")
+        if st and st != "running":
+            return st == "done", str(job.get("error") or st)
+        time.sleep(2.0)
+    return False, f"timed out waiting for import job {job_id}"
+
+
 def build_audience(member: dict, state: State) -> bool:
-    """Make an audience creature from code (local, free) with the trainer's own tool."""
+    """Make an audience creature from code (preset) or AI MJCF generation (custom)."""
     if (CREATURES / member["id"]).is_dir():
         return True
+    if member.get("preset") == "custom":
+        attempts = state.data.setdefault("model_gen_attempts", {})
+        rec = attempts.get(member["id"]) or {}
+        count = int(rec.get("count") or 0)
+        last_at = parse_iso(rec.get("last_at"))
+        if count >= 2:
+            return False
+        if last_at is not None and now_utc() - last_at < dt.timedelta(minutes=60):
+            return False
+        prompt = member.get("prompt") or member.get("why") or member["title"]
+        preview = site_runs.post(
+            "/api/global/models/generate",
+            {"prompt": prompt, "id": member["id"], "category": "object", "kind": "free", "actuated": True},
+            timeout=180.0,
+        )
+        if not (isinstance(preview, dict) and preview.get("ok") and preview.get("mjcf")):
+            attempts[member["id"]] = {"count": count + 1, "last_at": iso(now_utc())}
+            detail = str(preview.get("error") or "empty preview") if isinstance(preview, dict) else "site unavailable"
+            state.event("error", f"could not AI-generate {member['id']}: {detail[:180]}")
+            return False
+        job = site_runs.post(
+            "/api/global/models/custom",
+            {
+                "id": member["id"],
+                "kind": preview.get("kind") or "free",
+                "category": preview.get("category") or "object",
+                "description": preview.get("description") or member.get("why") or member["title"],
+                "mjcf": preview["mjcf"],
+                "aiModel": preview.get("model"),
+            },
+            timeout=180.0,
+        )
+        if not isinstance(job, dict):
+            attempts[member["id"]] = {"count": count + 1, "last_at": iso(now_utc())}
+            state.event("error", f"could not save AI model {member['id']}: site refused custom model")
+            return False
+        job_id = str(job.get("id") or "")
+        if job_id:
+            _poll_model_import(job_id)
+        ok = (CREATURES / member["id"]).is_dir()
+        if ok:
+            attempts.pop(member["id"], None)
+            state.event("info", f"AI-built the custom audience creature {member['id']}")
+        else:
+            attempts[member["id"]] = {"count": count + 1, "last_at": iso(now_utc())}
+            state.event("error", f"could not finish custom model {member['id']}")
+        return ok
     tools = REPO / "unite" / "tools"
-    py = tools / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    py = _local_python()
     p = subprocess.run([str(py), "unite_primitive.py", member["preset"], "--id", member["id"], *member.get("args", []),
                         "--json"], cwd=tools, capture_output=True, text=True, timeout=1800,
                        creationflags=NO_WINDOW)  # fmt: skip
@@ -1418,7 +1649,7 @@ def register_work(work: list, state: State, charter: dict) -> bool:
             continue
         if it["kind"] == "audience":
             member = next((m for m in charter["audience"]["members"] if f"audience:{m['id']}" == it["id"]), None)
-            if member is None or member.get("preset") == "custom" or not build_audience(member, state):
+            if member is None or not build_audience(member, state):
                 continue
         if not (CREATURES / it["creature"]).is_dir():
             continue
@@ -1429,6 +1660,82 @@ def register_work(work: list, state: State, charter: dict) -> bool:
             state.event("info", f"site went unreachable while registering behaviours ({e}); will retry next cycle")
             break
     return added
+
+
+def auto_generate_blocked_skills(work: list, state: State, *, max_per_cycle: int = 1) -> bool:
+    """Call /generate-skill for blocked behaviours (max_per_cycle per cycle, capped at 2 attempts / 60 min cooldown)."""
+    attempts = state.data.setdefault("skill_gen_attempts", {})
+    generated = 0
+    for it in work:
+        if generated >= max_per_cycle:
+            break
+        if it.get("status") != "blocked" or not it.get("behaviour") or not it.get("skill"):
+            continue
+        skill = str(it["skill"])
+        beh_id = str(it["behaviour"])
+        rec = attempts.get(skill) or {}
+        count = int(rec.get("count") or 0)
+        last_at = parse_iso(rec.get("last_at"))
+        if count >= 2:
+            continue
+        if last_at is not None and now_utc() - last_at < dt.timedelta(minutes=60):
+            continue
+        ans = site_runs.post(f"/api/global/behaviours/{beh_id}/generate-skill", {}, timeout=180.0)
+        if isinstance(ans, dict) and ans.get("ok"):
+            attempts.pop(skill, None)
+            state.event("info", f"auto-generated AI skill '{skill}' for {beh_id}", beh_id, ok=True)
+            generated += 1
+        else:
+            attempts[skill] = {"count": count + 1, "last_at": iso(now_utc())}
+            msg = str(ans.get("message") or "generation failed") if isinstance(ans, dict) else "site unavailable"
+            state.event("error", f"auto-generate skill '{skill}' failed for {beh_id}: {msg[:180]}", beh_id, ok=False)
+    return generated > 0
+
+
+def auto_tune_failed_skills(state: State, behaviours: dict, *, max_per_cycle: int = 1) -> bool:
+    """Automatically ask AI to tune generated reward code once per give_up run, then grant a retry round."""
+    tuned = state.data.setdefault("tuned_runs", [])
+    by_id = {str(v.get("id") or ""): v for v in behaviours.values() if isinstance(v, dict)}
+    candidates = []
+    for run_id, rec in (state.data.get("runs") or {}).items():
+        res = rec.get("result") or {}
+        if res.get("verdict") != "give_up" or run_id in tuned:
+            continue
+        beh_id = str(res.get("behaviour") or "")
+        beh = by_id.get(beh_id) or behaviours.get(beh_id) or {}
+        if not beh or not beh.get("isGeneratedSkill") or str(beh.get("status") or "").lower() == "complete":
+            continue
+        candidates.append((res.get("finished_at") or run_id, run_id, beh_id, beh, res))
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    done = 0
+    for _, run_id, beh_id, beh, res in candidates:
+        if done >= max_per_cycle:
+            break
+        parts = [str(res.get("summary") or "")]
+        if res.get("failing"):
+            parts.append("Failing conditions: " + ", ".join(str(x) for x in res["failing"]))
+        if res.get("not_ready_reasons"):
+            parts.append("Not-ready reasons: " + "; ".join(str(x) for x in res["not_ready_reasons"][:5]))
+        feedback = (
+            " | ".join(p for p in parts if p).strip() or "Failed evaluation checks; improve stability and task reward."
+        )
+        ans = site_runs.post(f"/api/global/behaviours/{beh_id}/generate-skill", {"feedback": feedback}, timeout=180.0)
+        tuned.append(run_id)
+        if isinstance(ans, dict) and ans.get("ok"):
+            creature = str(beh.get("creature") or "")
+            skill = str(beh.get("skill") or res.get("skill") or "")
+            if creature and skill:
+                resets = state.data.setdefault("attempt_resets", {})
+                key = f"{creature}__{skill}"
+                resets[key] = int(resets.get(key) or 0) + 1
+            state.event(
+                "info", f"auto-tuned AI skill '{res.get('skill') or beh_id}' after {run_id}", beh_id, run_id, True
+            )
+            done += 1
+        else:
+            msg = str(ans.get("message") or "tuning failed") if isinstance(ans, dict) else "site unavailable"
+            state.event("error", f"auto-tune failed for {beh_id} ({run_id}): {msg[:180]}", beh_id, run_id, False)
+    return done > 0
 
 
 # --------------------------------------------------------------------------- when each item should start
@@ -1874,10 +2181,13 @@ def _cycle(charter: dict) -> int:
     if charter.get("enabled", True):
         try:
             cloud = Cloud()
-            run_ids = cloud.run_ids()
-            finished = cloud.finished_ids()
-            training = watch_training(cloud, state, charter, run_ids, finished, behaviours)
-            judge_finished(cloud, state, charter, finished, behaviours, baseline)
+            if not cloud.is_authenticated():
+                cloud = None
+            else:
+                run_ids = cloud.run_ids()
+                finished = cloud.finished_ids()
+                training = watch_training(cloud, state, charter, run_ids, finished, behaviours)
+                judge_finished(cloud, state, charter, finished, behaviours, baseline)
         except Q.Failed as e:
             cloud = None
             error = str(e)
@@ -1886,9 +2196,23 @@ def _cycle(charter: dict) -> int:
         colab_training = watch_colab_training(state, charter, behaviours)
         judge_finished_colab(state, charter, behaviours, baseline)
         laptop_training = watch_laptop_training(state, behaviours) if site is not None else []
+        judge_finished_laptop(
+            state,
+            charter,
+            behaviours,
+            baseline,
+            active_run_ids={str(t.get("run_id")) for t in laptop_training if t.get("run_id")},
+        )
         training = training + colab_training + laptop_training
     elif site is not None:
         training = watch_laptop_training(state, behaviours)
+        judge_finished_laptop(
+            state,
+            charter,
+            behaviours,
+            baseline,
+            active_run_ids={str(t.get("run_id")) for t in training if t.get("run_id")},
+        )
     if site is not None and state.data.get("pending_adopt"):
         if site_runs.post("/api/global/training/adopt", {}, timeout=300.0) is not None:
             state.data["pending_adopt"] = False
@@ -1905,6 +2229,16 @@ def _cycle(charter: dict) -> int:
     budget = spend(state, charter, training)
     work = work_items(state, charter, behaviours, training)
     if site is not None and auto_create and register_work(work, state, charter):  # planned behaviours on the site
+        site = site_behaviours() or site
+        state.data["behaviours_cache"] = site
+        behaviours = site
+        work = work_items(state, charter, behaviours, training)
+    if site is not None and auto_create and auto_generate_blocked_skills(work, state):
+        site = site_behaviours() or site
+        state.data["behaviours_cache"] = site
+        behaviours = site
+        work = work_items(state, charter, behaviours, training)
+    if site is not None and auto_create and auto_tune_failed_skills(state, behaviours):
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
