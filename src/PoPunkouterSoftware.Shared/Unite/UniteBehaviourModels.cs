@@ -62,6 +62,9 @@ public sealed class UniteBehaviourDto
     /// <summary>What the version being trained must do; frozen into each version when it is marked Complete.</summary>
     public string Requirements { get; set; } = "";
 
+    /// <summary>Optional minimum training hours floor (0.25–12 h) used to scale planned iterations and queue estimates.</summary>
+    public double? MinTrainingHours { get; set; }
+
     /// <summary>
     /// Described on Step 2 with a skill that does not exist in the catalog or generated skill store yet.
     /// </summary>
@@ -170,6 +173,12 @@ public sealed class GenerateSkillRequest
 
     /// <summary>Optional compact JPEG data URL captured from the Step 5 3D canvas for multimodal rollout critique.</summary>
     public string? KeyframeDataUrl { get; set; }
+}
+
+/// <summary>Body of <c>PUT /api/global/behaviours/{id}/skill-code</c>.</summary>
+public sealed class UpdateSkillCodeRequest
+{
+    public string Code { get; set; } = "";
 }
 
 /// <summary>Response of <c>POST /api/global/behaviours/{id}/generate-skill</c>.</summary>
@@ -298,6 +307,9 @@ public sealed class UniteBehaviourEditRequest
 
     /// <summary>What this version must do. Frozen into the version when it is marked Complete.</summary>
     public string Requirements { get; set; } = "";
+
+    /// <summary>Optional minimum training hours floor (0.25–12 h) used to scale planned iterations and queue estimates.</summary>
+    public double? MinTrainingHours { get; set; }
 }
 
 /// <summary>The same rules in the form (inline messages) and the endpoint (400), so the two cannot drift.</summary>
@@ -328,5 +340,9 @@ public sealed class UniteBehaviourEditRequestValidator : AbstractValidator<Unite
         RuleFor(x => x.Requirements)
             .Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Say what this behaviour must do: it is what you judge it against.")
             .MaximumLength(MaxRequirements).WithMessage($"Keep the requirements to {MaxRequirements} characters.");
+        When(x => x.MinTrainingHours.HasValue, () =>
+            RuleFor(x => x.MinTrainingHours!.Value)
+                .InclusiveBetween(0.25, 12.0)
+                .WithMessage("Minimum training hours must be between 0.25 and 12 (or leave blank for default)."));
     }
 }

@@ -325,6 +325,198 @@ internal static class GlobalFactoryEndpoints
             .WithName("RestartGlobalFactoryBehaviour")
             .RequireAuthorization()
             .RequireSameOrigin();
+
+        app.MapPost("/api/global/factory/register-scheduler", async (LocalTrainingService local, CancellationToken ct) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("Registering the factory scheduler requires running on your PC.", StatusCodes.Status409Conflict);
+                if (!OperatingSystem.IsWindows())
+                    return Problem("Windows Scheduled Tasks are only supported on Windows.", StatusCodes.Status409Conflict);
+                var py = UniteToolRunner.FindLocalRobottrainPython(root) ?? "python";
+                var script = Path.Combine(root, "scripts", "global", "unite_factory.py");
+                var res = await ProcessRunner.RunAsync(py, [script, "register"], workingDirectory: root, timeout: TimeSpan.FromSeconds(15), ct: ct);
+                GlobalBehaviourEndpoints.InvalidateLocalHostPreflightCache();
+                var text = string.IsNullOrWhiteSpace(res.Stdout) ? res.Stderr : res.Stdout;
+                return Results.Ok(new TrainActionResponse
+                {
+                    Ok = res.Succeeded,
+                    Mode = "preflight",
+                    Output = string.IsNullOrWhiteSpace(text)
+                        ? (res.Succeeded ? "Registered 'PoPunkouterSoftware UNITE factory' scheduled task." : "Could not register scheduled task.")
+                        : text.Trim(),
+                });
+            })
+            .WithTags("Global")
+            .WithName("RegisterGlobalFactoryScheduler")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapPost("/api/global/factory/disable-ac-sleep", async (LocalTrainingService local, CancellationToken ct) =>
+            {
+                if (local.RepoRoot is null)
+                    return Problem("Changing Windows power settings requires running on your PC.", StatusCodes.Status409Conflict);
+                if (!OperatingSystem.IsWindows())
+                    return Problem("AC sleep guard is only supported on Windows.", StatusCodes.Status409Conflict);
+                var res = await ProcessRunner.RunAsync("powercfg", ["/change", "standby-timeout-ac", "0"], timeout: TimeSpan.FromSeconds(10), ct: ct);
+                GlobalBehaviourEndpoints.InvalidateLocalHostPreflightCache();
+                var text = string.IsNullOrWhiteSpace(res.Stdout) ? res.Stderr : res.Stdout;
+                return Results.Ok(new TrainActionResponse
+                {
+                    Ok = res.Succeeded,
+                    Mode = "preflight",
+                    Output = string.IsNullOrWhiteSpace(text)
+                        ? (res.Succeeded ? "Disabled Windows AC sleep (set standby-timeout-ac to Never)." : "Could not update AC sleep setting.")
+                        : text.Trim(),
+                });
+            })
+            .WithTags("Global")
+            .WithName("DisableGlobalFactoryAcSleep")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapPost("/api/global/factory/prepare-batch", async (FactoryBatchRequest? body, GlobalDataStore data,
+                UniteBehaviourStore store, BehaviourLaptopTrainer laptop, LocalTrainingService local,
+                UniteFactoryCloudStore cloud, BenchmarkService benchmarks, FactoryCheckRunner checks,
+                TimeProvider clock, CancellationToken ct) =>
+            {
+                if (local.RepoRoot is not { } root)
+                    return Problem("Preparing a training batch requires running on your PC.", StatusCodes.Status409Conflict);
+
+                var targetHours = Math.Clamp(body?.Hours ?? 10, 1, 24);
+                var now = clock.GetUtcNow();
+                var existingRecords = await store.ListAsync(ct);
+                if (existingRecords is null)
+                    return Problem("Could not reach the behaviour store.", StatusCodes.Status503ServiceUnavailable);
+
+                var dynamicSkills = (await store.ListSkillsAsync(ct) ?? []).Select(s => s.ToSkillDto()).ToList();
+                var creatureKinds = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                foreach (var c in data.LoadUnite().Creatures)
+                {
+                    if (BehaviourIds.IsValid(c.Id))
+                        creatureKinds.TryAdd(c.Id, string.IsNullOrWhiteSpace(c.Kind) ? null : c.Kind);
+                }
+                var creaturesRoot = UnitePaths.CreaturesRoot(Path.Combine(root, "src", "PoPunkouterSoftware.Api"));
+                if (creaturesRoot is not null && Directory.Exists(creaturesRoot))
+                {
+                    foreach (var dir in Directory.EnumerateDirectories(creaturesRoot))
+                    {
+                        var id = Path.GetFileName(dir);
+                        var contract = Path.Combine(dir, "contract.json");
+                        if (!BehaviourIds.IsValid(id) || !File.Exists(contract))
+                            continue;
+                        string? kind = null;
+                        try
+                        {
+                            using var doc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(contract, ct));
+                            if (doc.RootElement.TryGetProperty("kind", out var kEl) && kEl.ValueKind == System.Text.Json.JsonValueKind.String)
+                                kind = kEl.GetString();
+                        }
+                        catch (System.Text.Json.JsonException)
+                        {
+                            // Keep null kind.
+                        }
+                        creatureKinds[id] = kind;
+                    }
+                }
+
+                var nonRetired = existingRecords.Where(r => !r.Retired).ToList();
+                var existingPairs = nonRetired
+                    .Select(r => (Creature: UniteCreatures.OrDefault(r.Creature), Skill: r.Skill))
+                    .ToHashSet();
+                var takenIds = nonRetired.Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var runnable = nonRetired
+                    .Where(r => r.Status != BehaviourStatuses.Complete && !BehaviourSkills.NeedsCode(r.Skill, dynamicSkills))
+                    .ToList();
+
+                double ItemHours(UniteBehaviourRecord r) =>
+                    TrainingSchedule.EstimateRunHours(laptop.UsesGpu(r.Skill, dynamicSkills), quick: false, r.Skill, minTrainingHours: r.MinTrainingHours) + 0.15;
+
+                var estimatedHours = runnable.Sum(ItemHours);
+                string[] candidateSkills = ["stand", "walk", "walk_slow", "footwork", "hold_centre"];
+                foreach (var skill in candidateSkills)
+                {
+                    if (estimatedHours >= targetHours)
+                        break;
+                    var skillMeta = BehaviourSkills.Find(skill, dynamicSkills);
+                    if (skillMeta is null)
+                        continue;
+                    foreach (var (creature, kind) in creatureKinds.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                    {
+                        if (estimatedHours >= targetHours)
+                            break;
+                        if (existingPairs.Contains((creature, skill)) || !BehaviourSkills.Fits(skill, kind, dynamicSkills))
+                            continue;
+                        var bid = BehaviourSkills.MakeId(creature, skill);
+                        if (takenIds.Contains(bid))
+                            continue;
+                        var title = skill.Replace('_', ' ');
+                        if (title.Length > 0)
+                            title = char.ToUpperInvariant(title[0]) + title[1..];
+                        var record = new UniteBehaviourRecord
+                        {
+                            Id = bid,
+                            Title = title,
+                            Creature = creature,
+                            Skill = skill,
+                            Description = "Added by Prepare batch.",
+                            Importance = 5,
+                            Status = BehaviourStatuses.NotTrained,
+                            Requirements = skillMeta.Label,
+                            UpdatedAt = now,
+                        };
+                        var write = await store.AddAsync(record, ct);
+                        if (write != UniteBehaviourWrite.Ok)
+                            continue;
+                        takenIds.Add(bid);
+                        existingPairs.Add((creature, skill));
+                        runnable.Add(record);
+                        estimatedHours += ItemHours(record);
+                    }
+                }
+
+                static int SkillOrder(string skill) => skill switch
+                {
+                    "stand" => 0,
+                    "walk" or "walk_slow" or "footwork" or "crawl" or "crawl_patrol" or "trot" or "run" or "scuttle" => 1,
+                    "hold_centre" => 3,
+                    _ => 2,
+                };
+
+                var ordered = runnable
+                    .OrderByDescending(r => laptop.UsesGpu(r.Skill, dynamicSkills))
+                    .ThenBy(r => SkillOrder(r.Skill))
+                    .ThenByDescending(r => r.Importance)
+                    .ThenBy(r => r.Creature, StringComparer.Ordinal)
+                    .ThenBy(r => r.Skill, StringComparer.Ordinal)
+                    .ToList();
+
+                foreach (var r in ordered)
+                    FactoryStatusReader.ResetBehaviourAttempts(root, UniteCreatures.OrDefault(r.Creature), r.Skill);
+
+                var orderedIds = ordered.Select(r => $"behaviour:{r.Id}").ToList();
+                var labels = ordered.ToDictionary(
+                    r => $"behaviour:{r.Id}",
+                    r => $"{UniteCreatures.OrDefault(r.Creature)}: {r.Title}",
+                    StringComparer.Ordinal);
+                FactoryPriorities.Save(root, orderedIds, now, labels);
+                FactoryControls.SetPaused(root, true, now);
+                FactoryControls.SetAutoCreate(root, false, now);
+                if (cloud.IsEnabled)
+                {
+                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
+                    _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
+                }
+                checks.CheckSoon();
+
+                var status = FactoryStatusReader.ReadFile(root);
+                status.ComputeBackends = benchmarks.GetComputeBackends();
+                status.ColabUsage = benchmarks.GetColabUsage();
+                return Results.Ok(status);
+            })
+            .WithTags("Global")
+            .WithName("PrepareGlobalFactoryBatch")
+            .RequireAuthorization()
+            .RequireSameOrigin();
         return app;
     }
 

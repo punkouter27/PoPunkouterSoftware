@@ -71,6 +71,8 @@ public static class TrainingSchedule
     public const int GpuQuickIterations = 25;
     public const int GpuNumEnvs = 4096;
     public const int GpuStepsPerEnv = 24;
+    public const double DefaultGpuStepsPerSecond = 32_000.0;
+    public const double DefaultCpuStepsPerSecond = 2_000.0;
 
     public const string GpuSummary = "500 iterations × 4096 worlds × 24 steps = 49.2M steps on the laptop GPU (release tier)";
     public const string GpuQuickSummary = "25 iterations × 4096 worlds × 24 steps = 2.5M steps on the laptop GPU (quick test, dev tier: under a minute of training)";
@@ -89,6 +91,30 @@ public static class TrainingSchedule
         gpu
             ? (quick ? GpuQuickIterations : IsLocomotionSkill(skill) ? GpuLocomotionIterations : GpuIterations)
             : (quick ? QuickIterations : Iterations);
+
+    /// <summary>The iterations a new run trains, scaled up when <paramref name="minTrainingHours"/> sets a floor.</summary>
+    public static int PlannedIterations(bool gpu, bool quick, string? skill, double? minTrainingHours, double? stepsPerSecond = null)
+    {
+        var baseIters = PlannedIterations(gpu, quick, skill);
+        if (quick || minTrainingHours is not > 0 || !double.IsFinite(minTrainingHours.Value))
+            return baseIters;
+        var rate = stepsPerSecond is > 0 && double.IsFinite(stepsPerSecond.Value)
+            ? stepsPerSecond.Value
+            : (gpu ? DefaultGpuStepsPerSecond : DefaultCpuStepsPerSecond);
+        var targetHours = Math.Clamp(minTrainingHours.Value, 0.25, 12.0);
+        var minIters = (int)Math.Ceiling(targetHours * 3600.0 * rate / StepsPerIteration(gpu));
+        return Math.Clamp(Math.Max(baseIters, minIters), baseIters, gpu ? 20_000 : 60_000);
+    }
+
+    /// <summary>Estimated wall-clock training hours for a new run based on throughput and optional minimum hours.</summary>
+    public static double EstimateRunHours(bool gpu, bool quick, string? skill, double? stepsPerSecond = null, double? minTrainingHours = null)
+    {
+        var rate = stepsPerSecond is > 0 && double.IsFinite(stepsPerSecond.Value)
+            ? stepsPerSecond.Value
+            : (gpu ? DefaultGpuStepsPerSecond : DefaultCpuStepsPerSecond);
+        var iters = PlannedIterations(gpu, quick, skill, minTrainingHours, rate);
+        return iters * StepsPerIteration(gpu) / rate / 3600.0;
+    }
 
     /// <summary>Env steps of one iteration on that backend.</summary>
     public static long StepsPerIteration(bool gpu) => gpu ? (long)GpuNumEnvs * GpuStepsPerEnv : (long)NumEnvs * StepsPerEnv;

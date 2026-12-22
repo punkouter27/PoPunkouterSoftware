@@ -238,6 +238,53 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin()
             .RequireRateLimiting(RateLimits.AiRewrite);
 
+        behaviours.MapPut("/{id}/skill-code", async (string id, UpdateSkillCodeRequest request, GlobalDataStore data,
+                UniteBehaviourStore store, BehaviourSkillGenerator generator, GcpTrainingService cloud,
+                BehaviourLaptopTrainer laptop, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
+            {
+                var (found, record, _) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+                if (!BehaviourSkills.NeedsCode(record.Skill))
+                    return Results.Problem($"'{record.Skill}' is a built-in catalog skill and cannot be edited here.", statusCode: StatusCodes.Status409Conflict);
+
+                var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
+                if (sessions.Any(s => s.State == SessionStates.Running))
+                    return Results.Problem("Stop the running training session before editing this behaviour's reward code.", statusCode: StatusCodes.Status409Conflict);
+
+                var (_, existingSkill) = await store.GetSkillAsync(record.Skill, ct);
+                if (existingSkill is null)
+                    return Results.Problem($"No generated reward code exists yet for '{record.Skill}'. Generate it first.", statusCode: StatusCodes.Status404NotFound);
+
+                var (validated, message) = await generator.ValidateEditedCodeAsync(record, existingSkill, request?.Code ?? "", ct);
+                if (validated is null)
+                {
+                    return Results.Ok(new GenerateSkillResponse
+                    {
+                        Ok = false,
+                        Message = message ?? "Validation failed.",
+                    });
+                }
+
+                var write = await store.SaveSkillAsync(validated, ct);
+                if (write != UniteBehaviourWrite.Ok)
+                    return Unavailable();
+                checks.CheckSoon();
+
+                var skillDto = validated.ToSkillDto();
+                return Results.Ok(new GenerateSkillResponse
+                {
+                    Ok = true,
+                    Message = message,
+                    Skill = validated.ToSummaryDto(),
+                    Behaviour = Project(record, data, [skillDto]),
+                });
+            })
+            .WithName("UpdateBehaviourSkillCode")
+            .RequireSameOrigin();
+
         MapTrainingRoutes(app, behaviours);
         MapResultsAndExportRoutes(app, behaviours);
 
@@ -463,11 +510,32 @@ internal static partial class GlobalBehaviourEndpoints
     internal static IResult ToResult(TrainingWiper.Outcome outcome) =>
         outcome.Result is { } result ? Results.Ok(result) : Results.Problem(outcome.Problem, statusCode: outcome.Status);
 
+    private static readonly Lock PreflightCacheLock = new();
+    private static List<GlobalPreflightItemDto>? _preflightCache;
+    private static DateTimeOffset _preflightCacheAt;
+    private static readonly TimeSpan PreflightCacheTtl = TimeSpan.FromSeconds(60);
+
+    /// <summary>Clears the cached local preflight checks so 1-click fixes show immediately on the next read.</summary>
+    internal static void InvalidateLocalHostPreflightCache()
+    {
+        lock (PreflightCacheLock)
+        {
+            _preflightCache = null;
+            _preflightCacheAt = DateTimeOffset.MinValue;
+        }
+    }
+
     /// <summary>Fast local environment checks surfaced by the global preflight strip when running on this PC.</summary>
     private static async Task<List<GlobalPreflightItemDto>> BuildLocalPreflightAsync(
         string repoRoot, BehaviourLaptopTrainer laptop, AiTriageService ai, UniteBehaviourStore store, CancellationToken ct)
     {
-        var items = new List<GlobalPreflightItemDto>(4);
+        lock (PreflightCacheLock)
+        {
+            if (_preflightCache is not null && DateTimeOffset.UtcNow - _preflightCacheAt < PreflightCacheTtl)
+                return _preflightCache;
+        }
+
+        var items = new List<GlobalPreflightItemDto>(6);
 
         var localPy = UniteToolRunner.FindLocalRobottrainPython(repoRoot);
         if (localPy is not null)
@@ -533,6 +601,77 @@ internal static partial class GlobalBehaviourEndpoints
                 : "AZURE_CORE_ENABLE_BROKER_ON_WINDOWS=false az login --tenant \"28e2074a-9756-49cb-9bde-314aba4d2bbe\"",
         });
 
+        if (OperatingSystem.IsWindows())
+        {
+            var schedulerOk = false;
+            try
+            {
+                var sched = await ProcessRunner.RunAsync(
+                    "schtasks",
+                    ["/query", "/tn", "PoPunkouterSoftware UNITE factory", "/fo", "LIST"],
+                    timeout: TimeSpan.FromSeconds(3),
+                    ct: ct);
+                schedulerOk = sched.Succeeded;
+            }
+            catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or OperationCanceledException)
+            {
+                schedulerOk = false;
+            }
+            items.Add(new GlobalPreflightItemDto
+            {
+                Name = "Factory Scheduler",
+                Ok = schedulerOk,
+                Detail = schedulerOk
+                    ? "Scheduled task 'PoPunkouterSoftware UNITE factory' is registered."
+                    : "Scheduled task 'PoPunkouterSoftware UNITE factory' is not registered (unattended cycles won't run automatically).",
+                FixCommand = schedulerOk ? null : "python scripts/global/unite_factory.py register",
+                ActionEndpoint = schedulerOk ? null : "/api/global/factory/register-scheduler",
+                ActionLabel = schedulerOk ? null : "Register task",
+            });
+
+            var acSleepDisabled = false;
+            try
+            {
+                var pwr = await ProcessRunner.RunAsync(
+                    "powercfg",
+                    ["/q", "SCHEME_CURRENT", "SUB_SLEEP", "STANDBYIDLE"],
+                    timeout: TimeSpan.FromSeconds(3),
+                    ct: ct);
+                if (pwr.Succeeded)
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(
+                        pwr.Stdout,
+                        @"Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (match.Success
+                        && int.TryParse(match.Groups[1].Value, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+                    {
+                        acSleepDisabled = seconds == 0;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or OperationCanceledException)
+            {
+                acSleepDisabled = false;
+            }
+            items.Add(new GlobalPreflightItemDto
+            {
+                Name = "AC Sleep Guard",
+                Ok = acSleepDisabled,
+                Detail = acSleepDisabled
+                    ? "Windows AC sleep is set to Never."
+                    : "Windows is set to sleep on AC power, which interrupts multi-hour overnight training.",
+                FixCommand = acSleepDisabled ? null : "powercfg /change standby-timeout-ac 0",
+                ActionEndpoint = acSleepDisabled ? null : "/api/global/factory/disable-ac-sleep",
+                ActionLabel = acSleepDisabled ? null : "Disable AC sleep",
+            });
+        }
+
+        lock (PreflightCacheLock)
+        {
+            _preflightCache = items;
+            _preflightCacheAt = DateTimeOffset.UtcNow;
+        }
         return items;
     }
 

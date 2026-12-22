@@ -16,6 +16,7 @@ public sealed record UniteBehaviourRecord
     public int Importance { get; init; }
     public string Status { get; init; } = BehaviourStatuses.NotTrained;
     public string Requirements { get; init; } = "";
+    public double? MinTrainingHours { get; init; }
     public int? LatestVersion { get; init; }
 
     /// <summary>Set by Improve: the Complete version the next one starts from (its checkpoint); cleared at Complete.</summary>

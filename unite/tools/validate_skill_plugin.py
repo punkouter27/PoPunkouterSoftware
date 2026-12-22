@@ -153,6 +153,58 @@ def smoke_test(creature: str, skill: str, spec_path: Path, steps: int = 20) -> d
         if term or trunc:
             env.reset()
 
+    reward_torch = fn.__globals__.get("reward_torch")
+    if callable(reward_torch):
+        try:
+            import torch
+        except ImportError:
+            torch = None
+        if torch is not None:
+            try:
+                state = {
+                    "qpos": torch.as_tensor(env.d.qpos, dtype=torch.float32).unsqueeze(0).repeat(4, 1),
+                    "qvel": torch.as_tensor(env.d.qvel, dtype=torch.float32).unsqueeze(0).repeat(4, 1),
+                    "cmd": torch.as_tensor(env.cmd, dtype=torch.float32).unsqueeze(0).repeat(4, 1),
+                    "gait_phase": torch.full((4,), float(env.gait_phase), dtype=torch.float32),
+                    "home_z": float(env.home_z),
+                    "jm": env.jm,
+                    "torch": torch,
+                }
+                gpu_terms = reward_torch(state)
+                if not isinstance(gpu_terms, dict) or not gpu_terms:
+                    return {
+                        "ok": False,
+                        "error": (
+                            "reward_torch(state) GPU smoke check failed: must return a non-empty dict of (N,) tensors."
+                        ),
+                    }
+                for k, v in gpu_terms.items():
+                    if not isinstance(v, torch.Tensor) or tuple(v.shape) != (4,):
+                        return {
+                            "ok": False,
+                            "error": (
+                                "reward_torch(state) GPU smoke check failed: "
+                                f"term '{k}' must be a torch.Tensor of shape (4,)."
+                            ),
+                        }
+                    if not bool(torch.isfinite(v).all()):
+                        return {
+                            "ok": False,
+                            "error": f"reward_torch(state) GPU smoke check failed: non-finite values in term '{k}'.",
+                        }
+                    if float(v.abs().max()) > MAX_ABS_TERM:
+                        return {
+                            "ok": False,
+                            "error": (
+                                f"reward_torch(state) GPU smoke check failed: term '{k}' exceeds ±{MAX_ABS_TERM:g}."
+                            ),
+                        }
+            except Exception as ex:  # noqa: BLE001 - report exact GPU reward error back to caller
+                return {
+                    "ok": False,
+                    "error": f"reward_torch(state) GPU smoke check failed: {type(ex).__name__}: {ex}",
+                }
+
     return {"ok": True, "terms": sorted(last_terms), "sample": last_terms}
 
 

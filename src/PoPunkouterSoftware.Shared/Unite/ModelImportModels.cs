@@ -166,6 +166,8 @@ public sealed class GlobalPreflightItemDto
     public bool Ok { get; set; }
     public string Detail { get; set; } = "";
     public string? FixCommand { get; set; }
+    public string? ActionEndpoint { get; set; }
+    public string? ActionLabel { get; set; }
 }
 
 /// <summary>What the current host can do (<c>GET /api/global/host</c>).</summary>

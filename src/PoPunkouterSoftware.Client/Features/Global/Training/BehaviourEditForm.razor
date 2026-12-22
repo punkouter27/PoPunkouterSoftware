@@ -55,6 +55,25 @@
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Requirements)" />
     </div>
 
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-min-hours" Text="Minimum training hours (optional)" />
+        <RadzenNumeric TValue="double?" Name="bf-min-hours" @bind-Value="Request.MinTrainingHours"
+                       Min="0.25m" Max="12m" Step="0.25" Format="0.##" Placeholder="Auto"
+                       Disabled="@_saving" class="global-num" AriaLabel="Minimum training hours" />
+        <span class="global-note">Leave blank for the standard schedule, or set a floor (0.25–12 h) to scale training iterations.</span>
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.MinTrainingHours)" />
+    </div>
+
+    @{
+        var est = TrainingEstimate;
+    }
+    <div class="behaviour-estimate" role="status" aria-live="polite">
+        <div><strong>Estimated time to train:</strong> ~@SpeedFormat.Duration(est.Hours)</div>
+        <div class="global-note">
+            @est.Iters.ToString("N0") iters · @SpeedFormat.Steps(est.Steps) steps · @(est.UsesGpu ? "Laptop GPU" : "CPU") · @est.Basis@(est.Scaled ? $" · scaled to {Request.MinTrainingHours:0.##} h minimum" : "")
+        </div>
+    </div>
+
     @if (IsNew)
     {
         <p class="global-note" role="status">
@@ -146,6 +165,55 @@
     private string _selectedSkill = "";
     private string? _autoFilledTitle;
     private string? _autoFilledReq;
+    private GlobalHostCapabilitiesDto? _host;
+    private GlobalSpeedDto? _speed;
+
+    private sealed record EstimateInfo(double Hours, int Iters, long Steps, bool UsesGpu, string Basis, bool Scaled);
+
+    private string? EffectiveSkill =>
+        IsNew ? (string.IsNullOrEmpty(_selectedSkill) ? null : _selectedSkill) : Request.Skill;
+
+    private EstimateInfo TrainingEstimate
+    {
+        get
+        {
+            var skill = EffectiveSkill;
+            var usesGpu = _host?.HasLaptopGpu == true && (skill is null || TrainingSchedule.GpuSupports(skill, Skills));
+            var backend = usesGpu ? "warp" : "cpu";
+            double? rate = null;
+            var basis = usesGpu ? "typical GPU speed" : "typical CPU speed";
+            if (_speed is not null)
+            {
+                var kinds = _speed.Places.GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Kind);
+                var own = _speed.Runs
+                    .Where(r => r.Creature == Model && r.Backend == backend && r.StepsPerS > 0 && kinds.GetValueOrDefault(r.Place) is "laptop" or "pc")
+                    .Select(r => r.StepsPerS)
+                    .Order()
+                    .ToList();
+                if (own.Count > 0)
+                {
+                    rate = own[own.Count / 2];
+                    basis = $"recorded {Model} speed ({SpeedFormat.Rate(rate.Value)})";
+                }
+                else
+                {
+                    var place = _speed.Places
+                        .Where(p => p.Backend == backend && p.MedianStepsPerS > 0 && (usesGpu || p.Kind is "laptop" or "pc"))
+                        .MaxBy(p => p.MedianStepsPerS);
+                    if (place is not null)
+                    {
+                        rate = place.MedianStepsPerS;
+                        basis = $"{place.Name} median ({SpeedFormat.Rate(rate.Value)})";
+                    }
+                }
+            }
+            var baseIters = TrainingSchedule.PlannedIterations(usesGpu, quick: false, skill);
+            var iters = TrainingSchedule.PlannedIterations(usesGpu, quick: false, skill, Request.MinTrainingHours, rate);
+            var hours = TrainingSchedule.EstimateRunHours(usesGpu, quick: false, skill, rate, Request.MinTrainingHours);
+            var steps = iters * TrainingSchedule.StepsPerIteration(usesGpu);
+            return new EstimateInfo(hours, iters, steps, usesGpu, basis, iters > baseIters);
+        }
+    }
 
     private string? EffectiveBodyType =>
         Models?.FirstOrDefault(m => string.Equals(m.Id, Request.Creature, StringComparison.Ordinal))?.BodyType
@@ -250,6 +318,21 @@
     {
         if (string.IsNullOrEmpty(Request.Creature))
             Request.Creature = GlobalBrainStore.DefaultCreature;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var hostTask = Api.GetGlobalHostAsync();
+            var speedTask = Api.GetGlobalSpeedAsync();
+            _host = await hostTask;
+            _speed = await speedTask;
+        }
+        catch (Exception)
+        {
+            // Non-fatal: estimator falls back to default rates.
+        }
     }
 
     private string SubmitText => !IsNew

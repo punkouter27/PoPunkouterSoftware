@@ -300,12 +300,19 @@ public sealed class TrainingServicesTests
         BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_c", null, python: BehaviourTrainingPlan.WindowsArm64Python)
             .Should().StartWith("uv run --no-project --python cpython-3.12-windows-x86_64-none --with mujoco==4.1.0");
 
-        // The laptop GPU (MuJoCo Warp): CUDA torch from the cu130 index, 500 × 4096 × 24 = 49M steps (102 = 10M did not
-        // teach the R1 to stand, 2026-12-03), no CPU workers.
+        // The laptop GPU (MuJoCo Warp): CUDA torch from the cu130 index, 500 iters for posture / 1200 for locomotion
+        // (4096 × 24 steps/iter), no CPU workers.
         var gpu = BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_g", null, gpu: true);
         gpu.Should().Contain("--with mujoco-warp==4.1.0").And.Contain("torch==2.14.1+cu130").And.Contain("download.pytorch.org/whl/cu130")
-            .And.Contain("--backend warp").And.Contain("--iters 500 --num-envs 4096 --steps 24").And.NotContain("--cpu").And.NotContain("--curriculum");
+            .And.Contain("--backend warp").And.Contain("--iters 1200 --num-envs 4096 --steps 24").And.NotContain("--cpu").And.NotContain("--curriculum");
         TrainingSchedule.PlannedIterations(gpu: true, quick: false).Should().Be(500);
+        TrainingSchedule.PlannedIterations(gpu: true, quick: false, skill: "walk").Should().Be(TrainingSchedule.GpuLocomotionIterations);
+        TrainingSchedule.PlannedIterations(gpu: true, quick: false, skill: "stand", minTrainingHours: 2.0).Should().BeGreaterThan(TrainingSchedule.GpuIterations);
+        TrainingSchedule.PlannedIterations(gpu: true, quick: true, skill: "walk", minTrainingHours: 2.0).Should().Be(TrainingSchedule.GpuQuickIterations);
+        TrainingSchedule.EstimateRunHours(gpu: true, quick: false, skill: "stand").Should().BeGreaterThan(0.3).And.BeLessThan(0.6);
+        TrainingSchedule.EstimateRunHours(gpu: true, quick: false, skill: "walk").Should().BeGreaterThan(0.8).And.BeLessThan(1.3);
+        TrainingSchedule.EstimateRunHours(gpu: true, quick: false, skill: "stand", minTrainingHours: 2.5).Should().BeGreaterThanOrEqualTo(2.5);
+        TrainingSchedule.EstimateRunHours(gpu: false, quick: false, skill: "stand").Should().BeGreaterThan(1.0);
         TrainingSchedule.PlannedIterations(gpu: false, quick: true).Should().Be(TrainingSchedule.QuickIterations);
         ((long)TrainingSchedule.GpuIterations * TrainingSchedule.GpuNumEnvs * TrainingSchedule.GpuStepsPerEnv).Should().BeGreaterThanOrEqualTo(10_000_000);
         BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_g", null, quick: true, gpu: true).Should().Contain("--iters 25 ");

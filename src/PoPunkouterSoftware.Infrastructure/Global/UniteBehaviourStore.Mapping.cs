@@ -58,20 +58,26 @@ public sealed partial class UniteBehaviourStore
         };
     }
 
-    public static TableEntity ToEntity(UniteBehaviourRecord r) => new(r.Id, MetaRow)
+    public static TableEntity ToEntity(UniteBehaviourRecord r)
     {
-        ["Title"] = r.Title,
-        ["Creature"] = r.Creature,
-        ["Skill"] = r.Skill,
-        ["Description"] = r.Description,
-        ["Importance"] = r.Importance,
-        ["Status"] = r.Status,
-        ["Requirements"] = r.Requirements,
-        ["LatestVersion"] = r.LatestVersion,
-        ["BasedOnVersion"] = r.BasedOnVersion,
-        ["Retired"] = r.Retired,
-        ["UpdatedAt"] = r.UpdatedAt,
-    };
+        var entity = new TableEntity(r.Id, MetaRow)
+        {
+            ["Title"] = r.Title,
+            ["Creature"] = r.Creature,
+            ["Skill"] = r.Skill,
+            ["Description"] = r.Description,
+            ["Importance"] = r.Importance,
+            ["Status"] = r.Status,
+            ["Requirements"] = r.Requirements,
+            ["LatestVersion"] = r.LatestVersion,
+            ["BasedOnVersion"] = r.BasedOnVersion,
+            ["Retired"] = r.Retired,
+            ["UpdatedAt"] = r.UpdatedAt,
+        };
+        if (r.MinTrainingHours is > 0 and var minHours)
+            entity["MinTrainingHours"] = minHours;
+        return entity;
+    }
 
     /// <summary>The record in a row, or null when the row lacks a title, creature or skill.</summary>
     public static UniteBehaviourRecord? FromEntity(TableEntity e)
@@ -92,6 +98,7 @@ public sealed partial class UniteBehaviourStore
             Importance = e.GetInt32("Importance") ?? 0,
             Status = UniteBehaviourCatalog.Normalise(e.GetString("Status")),
             Requirements = e.GetString("Requirements") ?? "",
+            MinTrainingHours = e.GetDouble("MinTrainingHours") is > 0 and var mh ? mh : null,
             LatestVersion = e.GetInt32("LatestVersion"),
             BasedOnVersion = e.GetInt32("BasedOnVersion"),
             Retired = e.GetBoolean("Retired") ?? false,

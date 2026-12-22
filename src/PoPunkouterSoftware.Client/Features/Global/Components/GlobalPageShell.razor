@@ -43,8 +43,21 @@
                     <ul class="global-preflight__list">
                         @foreach (var item in failing)
                         {
-                            <li>
-                                <strong>@item.Name:</strong> @item.Detail
+                            <li class="global-preflight__item">
+                                <div class="global-preflight__row">
+                                    <span><strong>@item.Name:</strong> @item.Detail</span>
+                                    @if (!string.IsNullOrWhiteSpace(item.ActionEndpoint))
+                                    {
+                                        <RadzenButton Text="@(item.ActionLabel ?? "Fix now")"
+                                                      ButtonStyle="ButtonStyle.Primary"
+                                                      Variant="Variant.Outlined"
+                                                      Size="ButtonSize.ExtraSmall"
+                                                      Disabled="@(_fixingEndpoint is not null)"
+                                                      IsBusy="@(_fixingEndpoint == item.ActionEndpoint)"
+                                                      Click="@(() => RunPreflightFixAsync(item))"
+                                                      aria-label="@($"{item.ActionLabel ?? "Fix"}: {item.Name}")" />
+                                    }
+                                </div>
                                 @if (!string.IsNullOrWhiteSpace(item.FixCommand))
                                 {
                                     <code class="global-preflight__cmd">@item.FixCommand</code>
@@ -52,6 +65,10 @@
                             </li>
                         }
                     </ul>
+                    @if (!string.IsNullOrWhiteSpace(_preflightNote))
+                    {
+                        <p class="global-note" role="status">@_preflightNote</p>
+                    }
                 </details>
             }
         }
@@ -78,6 +95,8 @@
     [Parameter] public EventCallback<GlobalHostCapabilitiesDto> OnHostLoaded { get; set; }
 
     private GlobalHostCapabilitiesDto? _host;
+    private string? _fixingEndpoint;
+    private string? _preflightNote;
 
     protected override async Task OnInitializedAsync()
     {
@@ -91,6 +110,31 @@
         catch (Exception)
         {
             // Non-fatal: pages still enforce their own endpoint capability flags.
+        }
+    }
+
+    private async Task RunPreflightFixAsync(GlobalPreflightItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.ActionEndpoint) || _fixingEndpoint is not null)
+            return;
+        _fixingEndpoint = item.ActionEndpoint;
+        _preflightNote = null;
+        try
+        {
+            var resp = await Api.PostPreflightActionAsync(item.ActionEndpoint);
+            _preflightNote = BehaviourTrainingPanel.FirstLine(resp.Output);
+            Api.InvalidateGlobal();
+            _host = await Api.GetGlobalHostAsync();
+            if (_host is not null && OnHostLoaded.HasDelegate)
+                await OnHostLoaded.InvokeAsync(_host);
+        }
+        catch (Exception ex)
+        {
+            _preflightNote = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _fixingEndpoint = null;
         }
     }
 }

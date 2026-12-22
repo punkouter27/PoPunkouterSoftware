@@ -214,6 +214,18 @@ public sealed class GlobalBrainsTests : IDisposable
         UniteBehaviourEditRequest Valid() => new() { Id = "r1_wave", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave the right arm." };
 
         validator.Validate(Valid()).IsValid.Should().BeTrue();
+        foreach (var okHours in new double?[] { null, 0.25, 2.5, 12.0 })
+        {
+            var r = Valid();
+            r.MinTrainingHours = okHours;
+            validator.Validate(r).IsValid.Should().BeTrue();
+        }
+        foreach (var badHours in new double[] { 0.1, 15.0 })
+        {
+            var r = Valid();
+            r.MinTrainingHours = badHours;
+            validator.Validate(r).IsValid.Should().BeFalse();
+        }
         foreach (var (bad, field) in new (Action<UniteBehaviourEditRequest>, string)[]
                  {
                      (r => r.Id = "R1 Wave", nameof(UniteBehaviourEditRequest.Id)),

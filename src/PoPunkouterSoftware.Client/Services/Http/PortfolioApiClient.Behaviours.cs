@@ -306,6 +306,36 @@ public sealed partial class PortfolioApiClient
         return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainingDeleteResultDto, ct) ?? new TrainingDeleteResultDto(), null);
     }
 
+    /// <summary>Runs a local preflight 1-click fix endpoint (must be under <c>/api/global/</c>).</summary>
+    public async Task<TrainActionResponse> PostPreflightActionAsync(string endpoint, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint) || !endpoint.StartsWith("/api/global/", StringComparison.Ordinal))
+            return new TrainActionResponse { Ok = false, Mode = "preflight", Output = "Invalid preflight action endpoint." };
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync(endpoint, content, ct);
+        return await ReadTrainingResponseAsync(resp, "Preflight", ct);
+    }
+
+    /// <summary>Prepares a paused multi-hour training batch in the factory priority queue.</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> PrepareFactoryBatchAsync(int hours = 10, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/prepare-batch",
+            JsonContent.Create(new FactoryBatchRequest { Hours = hours }, GlobalJsonContext.Default.FactoryBatchRequest), ct);
+
+    /// <summary>Validates and saves owner-edited Python code for an existing AI-generated reward plug-in.</summary>
+    public async Task<GenerateSkillResponse> UpdateBehaviourSkillCodeAsync(string id, string code, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new UpdateSkillCodeRequest { Code = code }, GlobalJsonContext.Default.UpdateSkillCodeRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PutAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/skill-code", content, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not save reward code ({(int)resp.StatusCode}).";
+            return new GenerateSkillResponse { Ok = false, Message = detail };
+        }
+        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.GenerateSkillResponse, ct)
+            ?? new GenerateSkillResponse { Ok = false, Message = "Empty response from skill validator." };
+    }
+
     /// <summary>Generates (or tunes with <paramref name="feedback"/> and optional Step 5 rollout diagnostics) an AI reward plug-in.</summary>
     public async Task<GenerateSkillResponse> GenerateBehaviourSkillAsync(
         string id, string? feedback = null, string? telemetrySummary = null, string? keyframeDataUrl = null,

@@ -217,6 +217,12 @@ public sealed class FactoryPrioritiesRequest
     public List<string> Order { get; set; } = [];
 }
 
+/// <summary>Body of <c>POST /api/global/factory/prepare-batch</c>: fills the paused queue to roughly <see cref="Hours"/> of training.</summary>
+public sealed class FactoryBatchRequest
+{
+    public int Hours { get; set; } = 10;
+}
+
 /// <summary><c>POST /api/global/factory/restart</c> body: resets retry attempts, puts the behavior at #1, and triggers a factory check.</summary>
 public sealed class FactoryRestartRequest
 {

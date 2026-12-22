@@ -1,0 +1,96 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* Inline viewer/editor for an AI-generated Python reward plug-in: validates AST safety and runs MuJoCo + GPU reward_torch smoke checks on save. *@
+@if (Skill is { } gs)
+{
+    <details class="training-ai-skill" open="@_editing">
+        <summary>
+            <strong>AI-generated reward</strong> · base <code>@gs.Base</code> · @(gs.SmokeVerified ? "MuJoCo verified" : "AST checked") · <code>@gs.CodeSha256[..Math.Min(10, gs.CodeSha256.Length)]</code>
+        </summary>
+        <p class="global-note">
+            Generated with <code>@gs.Model</code>@if (gs.SmokeTerms.Count > 0) { <span> · terms: <code>@string.Join(", ", gs.SmokeTerms)</code></span> }.
+        </p>
+
+        @if (_editing)
+        {
+            <RadzenTextArea @bind-Value="_draft" Rows="14" class="skill-editor__textarea" Disabled="@_saving"
+                            aria-label="Python reward code" />
+            <div class="behaviour-actions">
+                <RadzenButton Text="Validate &amp; save" Icon="check" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                              Click="SaveAsync" Disabled="@(_saving || string.IsNullOrWhiteSpace(_draft))" IsBusy="@_saving"
+                              BusyText="Validating…" aria-label="Validate and save Python reward code" />
+                <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                              Click="CancelEdit" Disabled="@_saving" aria-label="Cancel editing Python reward code" />
+            </div>
+        }
+        else
+        {
+            <pre class="global-code" tabindex="0"><code>@gs.Code</code></pre>
+            <div class="behaviour-actions">
+                <RadzenButton Text="Edit Python" Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                              Click="StartEdit" Disabled="@Disabled" aria-label="Edit Python reward code" />
+            </div>
+        }
+
+        @if (_result is { } res)
+        {
+            <ActionResult Ok="@res.Ok" Summary="@BehaviourTrainingPanel.FirstLine(res.Message)" Details="@res.Message" OpenDetails="@(!res.Ok)" />
+        }
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public string BehaviourId { get; set; } = "";
+    [Parameter, EditorRequired] public GeneratedSkillSummaryDto? Skill { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<GeneratedSkillSummaryDto> OnSaved { get; set; }
+
+    private bool _editing;
+    private bool _saving;
+    private string _draft = "";
+    private GenerateSkillResponse? _result;
+
+    private void StartEdit()
+    {
+        if (Skill is null || Disabled)
+            return;
+        _draft = Skill.Code;
+        _result = null;
+        _editing = true;
+    }
+
+    private void CancelEdit()
+    {
+        _editing = false;
+        _result = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving || string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(_draft))
+            return;
+        _saving = true;
+        _result = null;
+        try
+        {
+            var resp = await Api.UpdateBehaviourSkillCodeAsync(BehaviourId, _draft);
+            _result = resp;
+            if (resp.Ok && resp.Skill is not null)
+            {
+                _editing = false;
+                if (OnSaved.HasDelegate)
+                    await OnSaved.InvokeAsync(resp.Skill);
+            }
+        }
+        catch (Exception ex)
+        {
+            _result = new GenerateSkillResponse { Ok = false, Message = FriendlyError.Describe(ex) };
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

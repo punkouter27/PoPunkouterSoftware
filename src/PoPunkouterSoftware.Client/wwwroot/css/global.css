@@ -334,7 +334,11 @@ main .rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accen
 .global-preflight { border: 1px solid var(--po-border); border-left: 3px solid var(--po-danger); border-radius: var(--po-radius-sm); padding: 6px var(--po-space-2); margin: var(--po-space-1) 0; font-size: var(--po-text-xs); }
 .global-preflight__summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-2); cursor: pointer; list-style: none; }
 .global-preflight__list { margin: var(--po-space-2) 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 6px; }
+.global-preflight__item { display: flex; flex-direction: column; gap: 4px; }
+.global-preflight__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--po-space-2); }
 .global-preflight__cmd { display: block; margin-top: 4px; padding: 4px 6px; border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); overflow-x: auto; user-select: all; }
+.behaviour-estimate { display: flex; flex-direction: column; gap: 2px; padding: 8px var(--po-space-3); border: 1px solid var(--po-border); border-left: 3px solid var(--po-accent); border-radius: var(--po-radius-sm); background: var(--po-surface-2); font-size: var(--po-text-sm); }
+.skill-editor__textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--po-text-xs); }
 .uwm-failures { border: 1px solid var(--po-border); border-left: 3px solid var(--po-danger); border-radius: var(--po-radius-sm); padding: 8px var(--po-space-2); margin: 0 0 var(--po-space-2); font-size: var(--po-text-xs); }
 .uwm-failures__list { margin: 4px 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 2px; }
 

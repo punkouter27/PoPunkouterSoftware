@@ -702,6 +702,52 @@ public partial class GlobalFactory
     }
 
     private bool _acting;
+    private bool _preparingBatch;
+
+    private double EstimateQueuedHours(IReadOnlyList<FactoryQueueDto> rows)
+    {
+        var hasGpu = _host?.HasLaptopGpu == true;
+        var hours = 0.0;
+        foreach (var q in rows)
+        {
+            if (TrainingQueueText.IsModel(q) || q.Status is "building" or "training" or "blocked" or "gave_up")
+                continue;
+            var usesGpu = hasGpu && TrainingSchedule.GpuSupports(q.Skill);
+            hours += TrainingSchedule.EstimateRunHours(usesGpu, quick: false, q.Skill) + 0.15;
+        }
+        return hours;
+    }
+
+    private async Task PrepareBatchAsync(int hours)
+    {
+        if (_preparingBatch || _acting)
+            return;
+        _preparingBatch = true;
+        try
+        {
+            var (status, problem) = await Api.PrepareFactoryBatchAsync(hours, _cts?.Token ?? default);
+            if (status is null)
+            {
+                Notifications.Notify(NotificationSeverity.Error, "Could not prepare batch", problem ?? "Try again.", 8000);
+                return;
+            }
+            _data = status;
+            if (!_dirty)
+                _order = [.. status.Queue];
+            Api.InvalidateGlobal();
+            await LoadAsync();
+            Notifications.Notify(NotificationSeverity.Success, $"Prepared ~{hours}h batch",
+                "Queue is paused — turn Process queue On when ready to start training.", 7000);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "Could not prepare batch", ex.Message, 8000);
+        }
+        finally
+        {
+            _preparingBatch = false;
+        }
+    }
 
     private Task SetAutoCreateAsync(bool enabled) => ActAsync(
         ct => Api.SetFactoryAutoCreateAsync(enabled, ct),

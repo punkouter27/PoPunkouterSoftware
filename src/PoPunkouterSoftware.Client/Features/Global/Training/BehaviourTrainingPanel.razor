@@ -31,15 +31,8 @@ else if (_detail is { } d)
 
         @if (d.GeneratedSkill is { } gs)
         {
-            <details class="training-ai-skill">
-                <summary>
-                    <strong>AI-generated reward</strong> · base <code>@gs.Base</code> · @(gs.SmokeVerified ? "MuJoCo verified" : "AST checked") · <code>@gs.CodeSha256[..Math.Min(10, gs.CodeSha256.Length)]</code>
-                </summary>
-                <p class="global-note">
-                    Generated with <code>@gs.Model</code>@if (gs.SmokeTerms.Count > 0) { <span> · terms: <code>@string.Join(", ", gs.SmokeTerms)</code></span> }.
-                </p>
-                <pre class="global-code" tabindex="0"><code>@gs.Code</code></pre>
-            </details>
+            <GeneratedSkillEditor BehaviourId="@BehaviourId" Skill="@gs" Disabled="@(running is not null || _busy)"
+                                  OnSaved="OnSkillCodeSavedAsync" />
         }
 
         @if (running is not null)

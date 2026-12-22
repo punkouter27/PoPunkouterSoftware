@@ -77,6 +77,12 @@
             </section>
         }
 
+        @if (_detail?.GeneratedSkill is { } gs)
+        {
+            <GeneratedSkillEditor BehaviourId="@BehaviourId" Skill="@gs" Disabled="@(_completing || _trainingBusy)"
+                                  OnSaved="OnSkillSavedAsync" />
+        }
+
         @if (!string.IsNullOrWhiteSpace(PolicySha256))
         {
             <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}")"
@@ -220,6 +226,13 @@
         {
             _trainingBusy = false;
         }
+    }
+
+    private Task OnSkillSavedAsync(GeneratedSkillSummaryDto updated)
+    {
+        if (_detail is not null)
+            _detail.GeneratedSkill = updated;
+        return Task.CompletedTask;
     }
 
     private static StatusTone ParseTone(string tone) => tone switch

@@ -114,6 +114,45 @@ public sealed class BehaviourSkillGenerator(
         return (null, $"Could not produce a valid reward after {MaxAttempts} attempts: {lastError ?? "unknown error"}");
     }
 
+    /// <summary>Validates and MuJoCo/GPU smoke-tests owner-edited Python code for an existing AI-generated skill.</summary>
+    public async Task<(UniteGeneratedSkillRecord? Skill, string? Message)> ValidateEditedCodeAsync(
+        UniteBehaviourRecord behaviour,
+        UniteGeneratedSkillRecord existing,
+        string rawCode,
+        CancellationToken ct = default)
+    {
+        var code = rawCode.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+        if (code.Length > 0)
+            code += "\n";
+        if (SkillPluginValidator.ValidateCode(code) is { } validationError)
+            return (null, validationError);
+
+        var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(code))).ToLowerInvariant();
+        var candidate = existing with
+        {
+            Code = code,
+            CodeSha256 = sha,
+            SmokeVerified = false,
+            SmokeTerms = [],
+            UpdatedAt = clock.GetUtcNow(),
+        };
+
+        var creature = UniteCreatures.OrDefault(behaviour.Creature);
+        var (smokeRan, smokeOk, smokeTerms, smokeError) = await TrySmokeTestAsync(creature, candidate, ct);
+        if (smokeRan && !smokeOk)
+            return (null, smokeError ?? "MuJoCo smoke check failed.");
+
+        var finalRecord = candidate with
+        {
+            SmokeVerified = smokeRan && smokeOk,
+            SmokeTerms = smokeTerms,
+        };
+        var note = finalRecord.SmokeVerified
+            ? $"Saved '{finalRecord.SkillId}' — verified in MuJoCo (and reward_torch when present) on {creature} ({string.Join(", ", smokeTerms)})."
+            : $"Saved '{finalRecord.SkillId}' — AST safety checks passed (MuJoCo smoke check runs at training start).";
+        return (finalRecord, note);
+    }
+
     private async Task<string> ReadContractSummaryAsync(string creature, string? creatureKind, CancellationToken ct)
     {
         var root = UnitePaths.CreaturesRoot(env.ContentRootPath);

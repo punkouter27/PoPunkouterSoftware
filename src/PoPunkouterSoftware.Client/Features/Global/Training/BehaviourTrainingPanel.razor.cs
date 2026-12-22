@@ -47,7 +47,7 @@ public partial class BehaviourTrainingPanel
 
     private string? Model => _detail?.Behaviour.Creature is { Length: > 0 } c ? c : _detail is null ? null : GlobalBrainStore.DefaultCreature;
 
-    private int ScheduleIterations => TrainingSchedule.PlannedIterations(OnGpu, _request.Quick);
+    private int ScheduleIterations => TrainingSchedule.PlannedIterations(OnGpu, _request.Quick, _detail?.Behaviour.Skill, _detail?.Behaviour.MinTrainingHours);
 
     private long ScheduleSteps => ScheduleIterations * TrainingSchedule.StepsPerIteration(OnGpu);
 
@@ -59,9 +59,25 @@ public partial class BehaviourTrainingPanel
         (_request.Target == TrainingTargets.Laptop && _detail is not { LaptopAvailable: true })
         || (_request.Target == TrainingTargets.Cloud && _detail?.CloudMode == "unconfigured");
 
-    private string ScheduleText => OnGpu
-        ? (_request.Quick ? TrainingSchedule.GpuQuickSummary : TrainingSchedule.GpuSummary)
-        : (_request.Quick ? TrainingSchedule.QuickSummary : TrainingSchedule.Summary);
+    private string ScheduleText
+    {
+        get
+        {
+            if (OnGpu)
+            {
+                if (_request.Quick)
+                    return TrainingSchedule.GpuQuickSummary;
+                return ScheduleIterations == TrainingSchedule.GpuIterations
+                    ? TrainingSchedule.GpuSummary
+                    : $"{ScheduleIterations:N0} iterations × {TrainingSchedule.GpuNumEnvs} worlds × {TrainingSchedule.GpuStepsPerEnv} steps = {SpeedFormat.Steps(ScheduleSteps)} steps on the laptop GPU (release tier)";
+            }
+            if (_request.Quick)
+                return TrainingSchedule.QuickSummary;
+            return ScheduleIterations == TrainingSchedule.Iterations
+                ? TrainingSchedule.Summary
+                : $"{ScheduleIterations:N0} iterations × {TrainingSchedule.NumEnvs} envs × {TrainingSchedule.StepsPerEnv} steps = {SpeedFormat.Steps(ScheduleSteps)} steps (release tier)";
+        }
+    }
 
     private GlobalSpeedPlaceDto? CloudPlace => Best(p => p.Kind == "cloud" && p.Backend == "cpu");
 
@@ -292,6 +308,12 @@ public partial class BehaviourTrainingPanel
         {
             _busy = false;
         }
+    }
+
+    private async Task OnSkillCodeSavedAsync(GeneratedSkillSummaryDto _)
+    {
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
     }
 
     private async Task ExportAsync()

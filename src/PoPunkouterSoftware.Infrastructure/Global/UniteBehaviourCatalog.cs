@@ -71,6 +71,7 @@ public static class UniteBehaviourCatalog
                     Importance = r.Importance,
                     Status = Normalise(r.Status),
                     Requirements = r.Requirements,
+                    MinTrainingHours = r.MinTrainingHours,
                     NeedsCode = found is null,
                     IsGeneratedSkill = found?.Generated == true,
                     SkillVerified = found?.SmokeVerified == true,
@@ -105,6 +106,7 @@ public static class UniteBehaviourCatalog
         Importance = request.Importance,
         Status = BehaviourStatuses.NotTrained,
         Requirements = request.Requirements.Trim(),
+        MinTrainingHours = request.MinTrainingHours,
         UpdatedAt = now,
     };
 
@@ -134,6 +136,7 @@ public static class UniteBehaviourCatalog
             Description = request.Description.Trim(),
             Importance = request.Importance,
             Requirements = requirements,
+            MinTrainingHours = request.MinTrainingHours,
             UpdatedAt = now,
         }, null);
     }

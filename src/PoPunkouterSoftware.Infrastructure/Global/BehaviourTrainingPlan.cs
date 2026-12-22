@@ -49,9 +49,9 @@ public static class BehaviourTrainingPlan
         bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null) =>
         (gpu
             ? $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE " +
-              $"--iters {TrainingSchedule.PlannedIterations(true, quick, b.Skill)} " +
+              $"--iters {TrainingSchedule.PlannedIterations(true, quick, b.Skill, b.MinTrainingHours)} " +
               $"--num-envs {TrainingSchedule.GpuNumEnvs} --steps {TrainingSchedule.GpuStepsPerEnv} --out {outDir}"
-            : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {TrainingSchedule.PlannedIterations(false, quick, b.Skill)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
+            : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {TrainingSchedule.PlannedIterations(false, quick, b.Skill, b.MinTrainingHours)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
               $"--cpu --workers {Workers} --out {outDir}")
         + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")
@@ -189,7 +189,7 @@ public static class BehaviourTrainingPlan
             Cwd = TrainerDir,
             Setup = $"uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python {Packages} --torch-backend=cpu",
             Command = $"mkdir -p ../cloud_runs && {skillSetup}{fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg)}",
-            Hours = quick ? MinHours : ClampHours(hours),
+            Hours = quick ? MinHours : ClampHours(Math.Max(hours, b.MinTrainingHours ?? 0)),
             TimeoutGraceMinutes = 10,
             SelfLimiting = true,
             Artifacts = [CloudRunsDir],

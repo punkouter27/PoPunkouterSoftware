@@ -143,6 +143,74 @@ class PluginRunTests(unittest.TestCase):
                             if term or trunc:
                                 env.reset()
 
+        # Verify GPU reward_torch smoke validation catches Python-float home_z passed to torch.clamp.
+        if importlib.util.find_spec("torch") is not None:
+            import validate_skill_plugin as VSP
+
+            creature = creatures_of("humanoid")[0]
+            with tempfile.TemporaryDirectory() as tmp:
+                bad_py = Path(tmp) / "bad_gpu_skill.py"
+                bad_py.write_text(
+                    "def reward(env):\n"
+                    "    return {'h': max(float(env.home_z), 0.5) * 0.0 + 0.5}\n"
+                    "def reward_torch(state):\n"
+                    "    t = state['torch']\n"
+                    "    z = t.clamp(state['home_z'], min=0.5)\n"
+                    "    return {'h': state['qpos'][:, 0] * 0.0 + z}\n",
+                    encoding="utf-8",
+                )
+                bad_spec = Path(tmp) / "bad_gpu_skill.json"
+                bad_spec.write_text(
+                    json.dumps(
+                        {
+                            "id": "bad_gpu_skill_test",
+                            "label": "bad gpu skill",
+                            "base": "stand",
+                            "body_types": ["humanoid"],
+                            "words": ["bad"],
+                            "reward": "bad_gpu_skill.py:reward",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                try:
+                    bad_res = VSP.smoke_test(creature, "bad_gpu_skill_test", bad_spec, steps=2)
+                    self.assertFalse(bad_res["ok"])
+                    self.assertIn("reward_torch", bad_res["error"])
+                finally:
+                    E.SKILL_TASKS.pop("bad_gpu_skill_test", None)
+                    E._DYNAMIC_SPECS.pop("bad_gpu_skill_test", None)
+
+                good_py = Path(tmp) / "good_gpu_skill.py"
+                good_py.write_text(
+                    "def reward(env):\n"
+                    "    return {'h': max(float(env.home_z), 0.5) * 0.0 + 0.5}\n"
+                    "def reward_torch(state):\n"
+                    "    z = max(float(state['home_z']), 0.5)\n"
+                    "    return {'h': state['qpos'][:, 0] * 0.0 + z}\n",
+                    encoding="utf-8",
+                )
+                good_spec = Path(tmp) / "good_gpu_skill.json"
+                good_spec.write_text(
+                    json.dumps(
+                        {
+                            "id": "good_gpu_skill_test",
+                            "label": "good gpu skill",
+                            "base": "stand",
+                            "body_types": ["humanoid"],
+                            "words": ["good"],
+                            "reward": "good_gpu_skill.py:reward",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                try:
+                    good_res = VSP.smoke_test(creature, "good_gpu_skill_test", good_spec, steps=2)
+                    self.assertTrue(good_res["ok"], good_res.get("error"))
+                finally:
+                    E.SKILL_TASKS.pop("good_gpu_skill_test", None)
+                    E._DYNAMIC_SPECS.pop("good_gpu_skill_test", None)
+
 
 if __name__ == "__main__":
     unittest.main()
