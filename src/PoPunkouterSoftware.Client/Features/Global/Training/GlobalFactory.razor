@@ -72,26 +72,30 @@
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
                     <div class="factory-actions" role="group" aria-label="Software Factory controls">
-                        <RadzenButton Text="GO" Icon="play_arrow"
-                                      ButtonStyle="ButtonStyle.Success"
-                                      Variant="@(isGo ? Variant.Filled : Variant.Outlined)"
-                                      Size="ButtonSize.Small"
-                                      Click="GoFactoryAsync"
-                                      Disabled="@(_acting || isGo)"
-                                      IsBusy="@_startingGo" BusyText="Starting…"
-                                      title="Start automated model creation, behavior creation, and queue training"
-                                      aria-label="GO — start automated model creation, behavior creation, and queue training"
-                                      aria-pressed="@(isGo ? "true" : "false")" />
-                        <RadzenButton Text="Stop" Icon="stop"
-                                      ButtonStyle="ButtonStyle.Danger"
-                                      Variant="@(isStopped ? Variant.Filled : Variant.Outlined)"
-                                      Size="ButtonSize.Small"
-                                      Click="StopEverythingAsync"
-                                      Disabled="@(_acting || (isStopped && InProgressRows.Count == 0 && !f.CycleRunning))"
-                                      IsBusy="@_stoppingAll" BusyText="Stopping…"
-                                      title="Stop all active training, queue processing, and model or behavior creation"
-                                      aria-label="Stop — stop all active training and model or behavior creation"
-                                      aria-pressed="@(isStopped ? "true" : "false")" />
+                        @if (!isGo)
+                        {
+                            <RadzenButton Text="GO" Icon="play_arrow"
+                                          ButtonStyle="ButtonStyle.Success"
+                                          Variant="Variant.Filled"
+                                          Size="ButtonSize.Small"
+                                          Click="GoFactoryAsync"
+                                          Disabled="@_acting"
+                                          IsBusy="@_startingGo" BusyText="Starting…"
+                                          title="Start automated model creation, behavior creation, and queue training"
+                                          aria-label="GO — start automated model creation, behavior creation, and queue training" />
+                        }
+                        @if (!isStopped || InProgressRows.Count > 0 || f.CycleRunning)
+                        {
+                            <RadzenButton Text="Stop" Icon="stop"
+                                          ButtonStyle="ButtonStyle.Danger"
+                                          Variant="Variant.Filled"
+                                          Size="ButtonSize.Small"
+                                          Click="StopEverythingAsync"
+                                          Disabled="@_acting"
+                                          IsBusy="@_stoppingAll" BusyText="Stopping…"
+                                          title="Stop all active training, queue processing, and model or behavior creation"
+                                          aria-label="Stop — stop all active training and model or behavior creation" />
+                        }
                     </div>
                 </section>
                 @if (!isGo)
