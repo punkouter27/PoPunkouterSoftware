@@ -115,6 +115,75 @@ internal static class GlobalFactoryEndpoints
             .RequireAuthorization()
             .RequireSameOrigin();
 
+        app.MapPost("/api/global/factory/stop-all", async (LocalTrainingService local, UniteFactoryCloudStore cloud,
+                BehaviourLaptopTrainer laptop, GcpTrainingService gcp, BenchmarkService benchmarks,
+                FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+            {
+                var now = clock.GetUtcNow();
+                if (local.RepoRoot is not { } root)
+                {
+                    if (!cloud.IsEnabled)
+                        return Problem("Stopping everything requires Azure Blob Storage or running the site on your PC.", StatusCodes.Status409Conflict);
+                    var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(node =>
+                    {
+                        FactoryControls.ApplyPaused(node, true, now);
+                        FactoryControls.ApplyAutoCreate(node, false, now);
+                    }, ct);
+                    if (!ok)
+                        return Problem(err ?? "Could not save factory switches.", StatusCodes.Status503ServiceUnavailable);
+                    var cloudStatus = await BuildCloudStatusAsync(cloud, benchmarks, ct, updatedNode);
+                    foreach (var run in cloudStatus.Training)
+                    {
+                        if (string.IsNullOrWhiteSpace(run.RunId)
+                            || string.Equals(run.Device, "colab_gpu", StringComparison.OrdinalIgnoreCase)
+                            || run.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
+                        {
+                            continue;
+                        }
+                        try { await gcp.RequestStopAsync(run.RunId, ct); } catch (Exception) { /* best effort */ }
+                    }
+                    return Results.Ok(cloudStatus);
+                }
+
+                FactoryControls.StopAll(root, now);
+                if (cloud.IsEnabled)
+                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
+                checks.CancelRunning();
+
+                if (laptop.ActiveRunId() is { } activeLaptopRun)
+                    laptop.RequestStop(activeLaptopRun);
+
+                var current = FactoryStatusReader.ReadFile(root);
+                foreach (var run in current.Training)
+                {
+                    if (string.IsNullOrWhiteSpace(run.RunId))
+                        continue;
+                    if (run.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(run.Device, "colab_gpu", StringComparison.OrdinalIgnoreCase))
+                    {
+                        benchmarks.TryStopColabRun(run.RunId);
+                    }
+                    else if (run.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        laptop.RequestStop(run.RunId);
+                    }
+                    else
+                    {
+                        try { await gcp.RequestStopAsync(run.RunId, ct); } catch (Exception) { /* best effort */ }
+                    }
+                }
+
+                var status = FactoryStatusReader.ReadFile(root);
+                status.Factory.CycleRunning = false;
+                status.ComputeBackends = benchmarks.GetComputeBackends();
+                status.ColabUsage = benchmarks.GetColabUsage();
+                return Results.Ok(status);
+            })
+            .WithTags("Global")
+            .WithName("StopAllGlobalFactory")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
         app.MapPost("/api/global/factory/devices", async (FactoryDevicesRequest body, LocalTrainingService local,
                 UniteFactoryCloudStore cloud, BenchmarkService benchmarks, TimeProvider clock, CancellationToken ct) =>
             {

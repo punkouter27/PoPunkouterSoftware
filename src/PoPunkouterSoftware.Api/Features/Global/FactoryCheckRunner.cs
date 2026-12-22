@@ -45,6 +45,10 @@ public sealed class FactoryCheckRunner
     public bool IsBusy() =>
         _local.RepoRoot is { } root && (_running is { IsCompleted: false } || FactoryControls.IsCycleRunning(root, _clock.GetUtcNow()));
 
+    /// <summary>Stops any running factory cycle process holding <c>cycle.lock</c>.</summary>
+    public bool CancelRunning() =>
+        _local.RepoRoot is { } root && FactoryControls.TryStopCycleProcess(root);
+
     /// <summary>Starts a check now: its task, or the reason (and HTTP status) it could not start.</summary>
     public (Task? Run, string? Problem, int Status) Start()
     {

@@ -76,7 +76,7 @@
                                 </Items>
                             </RadzenRadioButtonList>
                         </div>
-                        <div class="factory-switch" title="Turn on to run the priority queue; turn off to stop all active training immediately">
+                        <div class="factory-switch" title="Turn on to start queued behaviors automatically; turn off to pause queued behaviors (active runs finish, nothing new starts)">
                             <span class="factory-switch__label">Process queue</span>
                             <RadzenRadioButtonList TValue="bool" Name="factory-process-queue" Value="@(!f.Paused)" Disabled="@_acting"
                                                    Orientation="Orientation.Horizontal" Change="@(v => SetProcessQueueAsync(v))">
@@ -86,16 +86,22 @@
                                 </Items>
                             </RadzenRadioButtonList>
                         </div>
+                        <RadzenButton Text="Stop everything" Icon="stop" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                      Click="StopEverythingAsync"
+                                      Disabled="@(_acting || (f.Paused && !f.AutoCreate && InProgressRows.Count == 0 && !f.CycleRunning))"
+                                      IsBusy="@_stoppingAll" BusyText="Stopping…"
+                                      title="Stop all active training, pause queued behaviors, and turn off automatic model/behavior creation"
+                                      aria-label="Stop everything" />
                     </div>
                 </section>
                 @if (f.Paused || !f.AutoCreate)
                 {
                     <p class="app-note factory-banner" role="status">
                         @(f.Paused && !f.AutoCreate
-                            ? "Auto create and Process queue are off: all training is stopped and nothing new will be created or run."
+                            ? "Everything stopped: queued behaviors are paused and Auto create is off — nothing new will be created or trained."
                             : f.Paused
-                                ? "Process queue is off: all training is stopped until you turn Process queue back on."
-                                : "Auto create is off: the factory will process your queue without automatically creating new models or trainings.")
+                                ? "Queue paused: no queued behaviors will start (active runs finish). Auto create is still On."
+                                : "Auto create is off: the factory will process your queue without creating new models or behaviors.")
                     </p>
                 }
             }

@@ -30,6 +30,17 @@ public sealed class FactoryControlsTests
             FactoryControls.Read(root).Answers.Should().ContainKey("decision-x", "pausing never drops an answer");
             FactoryControls.IsCycleRunning(root, Now).Should().BeFalse();
 
+            // StopAll atomically pauses queue and disables AutoCreate; TryStopCycleProcess cleans a stale lock.
+            FactoryControls.StopAll(root, Now);
+            var stoppedAll = FactoryControls.Read(root);
+            stoppedAll.Paused.Should().BeTrue();
+            stoppedAll.AutoCreate.Should().BeFalse();
+            var lockPath = Path.Combine(root, "scripts", "global", ".local", "unite_factory", "cycle.lock");
+            Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
+            File.WriteAllText(lockPath, "99999999");
+            FactoryControls.TryStopCycleProcess(root).Should().BeFalse();
+            File.Exists(lockPath).Should().BeFalse();
+
             var status = Path.Combine(root, FactoryStatusReader.RelativePath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(status)!);
             File.WriteAllText(status, """

@@ -54,6 +54,10 @@ public sealed partial class PortfolioApiClient
     public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryAutoCreateAsync(bool autoCreate, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/pause", JsonContent.Create(new FactoryPauseRequest { AutoCreate = autoCreate }, GlobalJsonContext.Default.FactoryPauseRequest), ct);
 
+    /// <summary>Stops everything: pauses queue, disables auto-create, cancels any active cycle, and stops active training.</summary>
+    public Task<(FactoryStatusDto? Status, string? Problem)> StopAllFactoryAsync(CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/stop-all", new StringContent("{}", Encoding.UTF8, "application/json"), ct);
+
     /// <summary>Saves the enabled compute backends for the Dark Software Factory (fastest available is chosen automatically).</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> SetFactoryDevicesAsync(IReadOnlyList<string> devices, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/devices", JsonContent.Create(new FactoryDevicesRequest { Devices = [.. devices] }, GlobalJsonContext.Default.FactoryDevicesRequest), ct);

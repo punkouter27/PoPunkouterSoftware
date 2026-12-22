@@ -197,6 +197,51 @@ public static class FactoryControls
         Save(repoRoot, FileName, node);
     }
 
+    /// <summary>Atomically pauses the queue and disables auto-creation in one write.</summary>
+    public static void StopAll(string repoRoot, DateTimeOffset now)
+    {
+        var node = Load(repoRoot, FileName);
+        ApplyPaused(node, true, now);
+        ApplyAutoCreate(node, false, now);
+        Save(repoRoot, FileName, node);
+    }
+
+    /// <summary>Terminates an active factory cycle process recorded in <c>cycle.lock</c> and clears the lock file.</summary>
+    public static bool TryStopCycleProcess(string repoRoot)
+    {
+        var lockPath = Path.Combine(Dir(repoRoot), "cycle.lock");
+        if (!File.Exists(lockPath))
+            return false;
+        var killed = false;
+        try
+        {
+            var rawPid = File.ReadAllText(lockPath).Trim();
+            if (int.TryParse(rawPid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) && pid > 0)
+            {
+                using var proc = System.Diagnostics.Process.GetProcessById(pid);
+                if (!proc.HasExited)
+                {
+                    proc.Kill(entireProcessTree: true);
+                    proc.WaitForExit(3000);
+                    killed = true;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            // Lock holder already exited or lock disappeared.
+        }
+        try
+        {
+            File.Delete(lockPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Best-effort cleanup.
+        }
+        return killed;
+    }
+
     public static void SetAnswer(string repoRoot, string requestId, string answer, DateTimeOffset now)
     {
         var node = Load(repoRoot, FileName);

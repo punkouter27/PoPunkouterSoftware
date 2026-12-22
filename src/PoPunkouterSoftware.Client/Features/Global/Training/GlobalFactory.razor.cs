@@ -724,6 +724,7 @@ public partial class GlobalFactory
 
     private bool _acting;
     private bool _preparingBatch;
+    private bool _stoppingAll;
 
     private double EstimateQueuedHours(IReadOnlyList<FactoryQueueDto> rows)
     {
@@ -791,7 +792,23 @@ public partial class GlobalFactory
             return;
         }
 
-        // Turning Process queue off pauses the queue AND stops active runs (Colab runs are deferred to the PC in Cloud mode).
+        if (!enabled)
+        {
+            await ActAsync(
+                ct => Api.SetFactoryPausedAsync(true, ct),
+                "Queue paused",
+                isCloudMode
+                    ? "Saved to cloud; no queued behaviors will start (active runs finish). Use Stop everything to halt active runs too."
+                    : "No queued behaviors will start. Any active run will finish (use Stop everything to halt active runs too).");
+            return;
+        }
+    }
+
+    private async Task StopEverythingAsync()
+    {
+        if (_acting)
+            return;
+        var isCloudMode = _host is { IsLocalPc: false };
         var stoppable = InProgressRows
             .Select(r => (Target: StoppableTarget(r), IsColab: IsColabRow(r)))
             .Where(x => x.Target is { Length: > 0 })
@@ -805,26 +822,27 @@ public partial class GlobalFactory
             : stoppable.Select(x => x.Target).ToList();
 
         _acting = true;
+        _stoppingAll = true;
         try
         {
             var ct = _cts?.Token ?? default;
-            var (status, problem) = await Api.SetFactoryPausedAsync(true, ct);
+            var (status, problem) = await Api.StopAllFactoryAsync(ct);
             if (status is null)
             {
-                Notifications.Notify(NotificationSeverity.Error, "Could not turn off Process queue", problem ?? "Try again.", 8000);
+                Notifications.Notify(NotificationSeverity.Error, "Could not stop everything", problem ?? "Try again.", 8000);
                 return;
             }
             _data = status;
 
-            var stopped = 0;
             var failures = new List<string>();
             foreach (var target in targets)
             {
                 var resp = await Api.StopBehaviourAsync(target, ct);
-                if (resp.Ok)
-                    stopped++;
-                else
+                if (!resp.Ok && !resp.Output.Contains("Nothing is training", StringComparison.OrdinalIgnoreCase)
+                    && !resp.Output.Contains("already exited", StringComparison.OrdinalIgnoreCase))
+                {
                     failures.Add($"{target}: {resp.Output}");
+                }
             }
 
             if (failures.Count > 0)
@@ -832,36 +850,29 @@ public partial class GlobalFactory
                 var colabNote = deferredColab > 0
                     ? $" {deferredColab} Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle."
                     : "";
-                Notifications.Notify(NotificationSeverity.Warning, "Process queue off (partial stop)",
-                    $"Stopped {stopped}/{targets.Count} active run(s). {string.Join("; ", failures)}{colabNote}", 9000);
+                Notifications.Notify(NotificationSeverity.Warning, "Stopped everything (partial run stop)",
+                    $"Queue paused and Auto create turned off. {string.Join("; ", failures)}{colabNote}", 9000);
             }
             else if (deferredColab > 0)
             {
-                var gcpNote = stopped > 0 ? $"Stopped {stopped} cloud run{(stopped == 1 ? "" : "s")}; " : "";
-                Notifications.Notify(NotificationSeverity.Success, "Process queue off",
-                    $"{gcpNote}{deferredColab} active Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle.", 7000);
-            }
-            else if (stopped > 0)
-            {
-                Notifications.Notify(NotificationSeverity.Success, "Process queue off",
-                    $"Stopped all {stopped} active training job{(stopped == 1 ? "" : "s")}; nothing will run until Process queue is turned back on.", 6000);
+                Notifications.Notify(NotificationSeverity.Success, "Stopped everything",
+                    $"Queue paused and Auto create turned off; {deferredColab} active Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle.", 7000);
             }
             else
             {
-                Notifications.Notify(NotificationSeverity.Success, "Process queue off",
-                    isCloudMode
-                        ? "Saved to cloud; your PC's factory will pause on its next cycle and nothing new will run."
-                        : "All training is stopped; nothing will run until Process queue is turned back on.", 6000);
+                Notifications.Notify(NotificationSeverity.Success, "Stopped everything",
+                    "Active training stopped, queued behaviors paused, and Auto create turned off.", 6000);
             }
 
             await LoadAsync();
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            Notifications.Notify(NotificationSeverity.Error, "Could not stop training", ex.Message, 8000);
+            Notifications.Notify(NotificationSeverity.Error, "Could not stop everything", ex.Message, 8000);
         }
         finally
         {
+            _stoppingAll = false;
             _acting = false;
         }
     }
