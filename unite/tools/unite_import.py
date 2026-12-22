@@ -24,16 +24,20 @@ What it does, in order (every assumption is recorded in creatures/<id>/import/im
      glTF Y-up -> MuJoCo Z-up; metres (an obviously centimetre file is scaled by 0.01, --height-m rescales);
      the creature is turned to face +X with its left on +Y, its soles on z = 0 and its root above the origin.
   2. Maps bones to UNITE canonical roles. Mixamo (mixamorig:*) and the UE5 Mannequin (pelvis, spine_01, thigh_l ...)
-     use a name template; anything else (generic) is inferred from the geometry: chains that reach the floor are
-     legs, two lateral chains off the spine are arms, the top chain is the head. Fingers, toes beyond the first,
-     twist/share/IK/end/face bones and bones that carry almost no skin are merged into their kept parent.
-     A quadruped's legs fill the go2 positional slots; anything that cannot be inferred stays unmapped (R5).
-  3. Bodies: one per kept bone, framed world-aligned at the bind pose. Collision: a capsule (a box for feet) fitted
-     by PCA to the vertices whose dominant weight is that body. Mass = geom volume x 1000 kg/m^3, scaled so the total
-     is --mass-kg (default: 22 kg/m^2 x height^2 for a humanoid, the volume itself otherwise). Joints: hinges per
-     role from a range-of-motion table (hip 3, knee 1, ankle 2, toe 1, waist 3, shoulder 3, elbow 1, wrist 1,
-     head 2), limb axes from the bind-pose bone direction. Position servos whose kp, kd and force limit scale with
-     the load the joint carries (body weight share for legs, distal mass x lever otherwise). Home = bind pose.
+     use a name template producing a standard 20-body / 37-joint human agent rig (pelvis, lumbar torso, thoracic
+     chest, neck, head, 3-DoF hips/shoulders, knees, 2-DoF ankles, toes, elbows + forearm twist, 2-DoF wrists);
+     anything else (generic) is inferred from the geometry: chains that reach the floor are legs, two lateral chains
+     off the spine are arms, the top chain is the head. Fingers, toes beyond the first, twist/share/IK/end/face bones
+     and bones that carry almost no skin are merged into their kept parent. A quadruped's legs fill the go2 positional
+     slots; anything that cannot be inferred stays unmapped (R5).
+  3. Bodies: one per kept bone, framed world-aligned at the bind pose. Collision: connected bone-to-bone capsules
+     along each bone segment (a hip-to-hip pelvis capsule, vertical torso/chest/neck/head capsules, and a single
+     socket-to-socket capsule per limb; a box for feet) — never split by merged twist bones. Mass = geom volume x
+     1000 kg/m^3, scaled so the total is --mass-kg (default: 22 kg/m^2 x height^2 for a humanoid, the volume itself
+     otherwise). Joints: hinges per role from a range-of-motion table (waist 3, chest 3, neck 2, head 3, shoulder 3,
+     elbow 1, forearm twist 1, wrist 2, hip 3, knee 1, ankle 2, toe 1), mapping all 28/28 canonical humanoid roles.
+     Position servos whose kp, kd and force limit scale with the load the joint carries (body weight share for legs,
+     distal mass x lever otherwise). Home = bind pose.
   4. Emits creature.xml, scene.xml, role_map.json and contract.json through tools/build_creatures.py (which finds
      every creatures/*/import/import.json and rebuilds it like any other source), the golden observations, and
      skin.glb = THE INPUT MESH, re-bound to one bone per MuJoCo body (R47). Merged bones' weights are folded onto
@@ -63,7 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
 import unite_rig_io as RIO  # noqa: E402
 
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "2.0.0"
 DENSITY = 1000.0  # kg/m^3, a human body is 985-1010
 BMI = 22.0  # default humanoid mass = BMI x height^2
 SAG_RAD = 0.15  # a servo deflects this far under its reference load (sets kp; action_scale = 0.75 x this)
@@ -85,7 +89,9 @@ TEMPLATES = {
     "mixamo": {
         "pelvis": ["Hips"],
         "torso": ["Spine"],
-        "head": ["Neck", "Head"],
+        "chest": ["Spine2", "Spine1"],
+        "neck": ["Neck"],
+        "head": ["Head"],
         **{
             f"{p}_{s}": [f"{S}{b}"]
             for s, S, _ in SIDES
@@ -103,7 +109,9 @@ TEMPLATES = {
     "ue5": {
         "pelvis": ["pelvis"],
         "torso": ["spine_01"],
-        "head": ["neck_01", "head"],
+        "chest": ["spine_03", "spine_02", "spine_04"],
+        "neck": ["neck_01"],
+        "head": ["head"],
         **{
             f"{p}_{s}": [f"{b}{x}"]
             for s, _, x in SIDES
@@ -137,15 +145,23 @@ ROM = {
     "waist_yaw": (-0.6, 0.6),
     "waist_roll": (-0.3, 0.3),
     "waist_pitch": (-0.3, 0.7),
+    "chest_yaw": (-0.5, 0.5),
+    "chest_roll": (-0.25, 0.25),
+    "chest_pitch": (-0.25, 0.55),
+    "neck_yaw": (-0.5, 0.5),
+    "neck_pitch": (-0.35, 0.45),
     "shoulder_pitch": (-2.6, 0.8),
     "shoulder_roll": (-0.4, 2.2),
     "shoulder_yaw": (-1.2, 1.2),
     "elbow": (-2.4, 0.0),
-    "wrist": (-0.8, 0.8),
+    "forearm_twist": (-1.3, 1.3),
+    "wrist": (-1.0, 1.0),
+    "wrist_yaw": (-0.45, 0.55),
     "head_yaw": (-1.0, 1.0),
     "head_pitch": (-0.6, 0.8),
+    "head_roll": (-0.4, 0.4),
 }
-MIRROR = {"hip_roll", "hip_yaw", "shoulder_roll", "shoulder_yaw"}
+MIRROR = {"hip_roll", "hip_yaw", "shoulder_roll", "shoulder_yaw", "forearm_twist", "wrist_yaw"}
 # part -> [(role stem or None, axis kind, joint-name stem)]
 PART_JOINTS = {
     "torso": [
@@ -153,7 +169,20 @@ PART_JOINTS = {
         ("waist_roll", "roll_x", "waist_roll"),
         (None, "pitch_y", "waist_pitch"),
     ],
-    "head": [("head_yaw", "yaw_z", "head_yaw"), ("head_pitch", "pitch_y", "head_pitch")],
+    "chest": [
+        (None, "yaw_z", "chest_yaw"),
+        (None, "roll_x", "chest_roll"),
+        (None, "pitch_y", "chest_pitch"),
+    ],
+    "neck": [
+        (None, "yaw_z", "neck_yaw"),
+        (None, "pitch_y", "neck_pitch"),
+    ],
+    "head": [
+        ("head_yaw", "yaw_z", "head_yaw"),
+        ("head_pitch", "pitch_y", "head_pitch"),
+        (None, "roll_x", "head_roll"),
+    ],
     "thigh": [("hip_pitch", "pitch", "hip_pitch"), ("hip_roll", "roll", "hip_roll"), ("hip_yaw", "yaw", "hip_yaw")],
     "shin": [("knee", "pitch", "knee")],
     "foot": [("ankle_pitch", "pitch_y", "ankle_pitch"), ("ankle_roll", "roll_x", "ankle_roll")],
@@ -163,8 +192,8 @@ PART_JOINTS = {
         ("shoulder_roll", "roll", "shoulder_roll"),
         ("shoulder_yaw", "yaw", "shoulder_yaw"),
     ],
-    "forearm": [("elbow", "pitch", "elbow")],
-    "hand": [("wrist", "roll", "wrist")],
+    "forearm": [("elbow", "pitch", "elbow"), (None, "yaw", "forearm_twist")],
+    "hand": [("wrist", "pitch", "wrist"), (None, "roll", "wrist_yaw")],
 }
 SIDED = {"thigh", "shin", "foot", "toe", "upperarm", "forearm", "hand"}
 LEG_PARTS = ("thigh", "shin", "foot", "toe")
@@ -255,12 +284,15 @@ def _own_counts(tree: Tree, owner: np.ndarray) -> np.ndarray:
 def assign_template(tree: Tree, convention: str):
     """Mixamo / UE5: parts by name. Returns (part_of_bone {bone: part}, root bone)."""
     by = {_strip(n).lower(): i for i, n in enumerate(tree.rig.bone_names)}
+    raw_counts = np.bincount(tree.dominant, minlength=tree.n)
     parts = {}
     for part, cands in TEMPLATES[convention].items():
-        for c in cands:
-            if c.lower() in by:
-                parts[by[c.lower()]] = part
-                break
+        present = [by[c.lower()] for c in cands if c.lower() in by]
+        if not present:
+            continue
+        # Prefer the first candidate carrying skin vertices so unweighted extra bones (e.g. Spine2) don't win.
+        picked = next((idx for idx in present if raw_counts[idx] > 0), present[0])
+        parts[picked] = part
     if "pelvis" not in parts.values():
         raise RIO.BadInput(
             f"{convention} rig without its pelvis bone ({TEMPLATES[convention]['pelvis']}): "
@@ -275,6 +307,10 @@ def assign_template(tree: Tree, convention: str):
         if b != root and counts[b] < min_n:
             print(f"  note: {tree.rig.bone_names[b]} ({parts[b]}) carries {counts[b]} vertices; merged into its parent")
             del parts[b]
+    # Guarantee canonical head roles stay mapped if head was dropped or missing while neck survived.
+    if "head" not in parts.values() and "neck" in parts.values():
+        neck_b = next(b for b, p in parts.items() if p == "neck")
+        parts[neck_b] = "head"
     return parts, root
 
 
@@ -402,11 +438,20 @@ def assign_generic(tree: Tree):
         branches.sort(reverse=True)
         arms = branches[:2] if len(branches) >= 2 else []
         attach = max((spine.index(s) for _, s, _ in arms), default=0)
-        for i, b in enumerate(spine[1:], start=1):
-            if i == 1 and i <= attach:
-                parts[b] = "torso"
-            elif i == attach + 1:
-                parts[b] = "head"
+        if len(spine) >= 4 and attach >= 2:
+            parts[spine[1]] = "torso"
+            parts[spine[attach]] = "chest"
+            if attach + 2 < len(spine):
+                parts[spine[attach + 1]] = "neck"
+                parts[spine[-1]] = "head"
+            elif attach + 1 < len(spine):
+                parts[spine[attach + 1]] = "head"
+        else:
+            for i, b in enumerate(spine[1:], start=1):
+                if i == 1 and i <= attach:
+                    parts[b] = "torso"
+                elif i == attach + 1:
+                    parts[b] = "head"
         if len(spine) > 1 and "torso" not in parts.values() and "head" not in parts.values():
             parts[spine[1]] = "head"
         for chain in legs:
@@ -510,20 +555,91 @@ def fit_box(P: np.ndarray):
     return ("box", centre, yaw, half)
 
 
+def fit_bone_capsule(
+    P: np.ndarray,
+    a_pt: np.ndarray,
+    b_pt: np.ndarray,
+    *,
+    min_r: float = 0.012,
+    max_r: float | None = None,
+    max_r_frac: float = 0.45,
+    pct_r: float = 65.0,
+):
+    """Fit one connected capsule along bone segment a_pt -> b_pt using vertex perpendicular spread."""
+    seg = np.asarray(b_pt, dtype=np.float64) - np.asarray(a_pt, dtype=np.float64)
+    length = float(np.linalg.norm(seg))
+    if length < 0.015 or len(P) < 4:
+        return fit_capsule(P)
+    u = seg / length
+    rel = P - a_pt
+    t = rel @ u
+    perp = np.linalg.norm(rel - np.outer(t, u), axis=1)
+    r_raw = float(np.percentile(perp, pct_r))
+    r_cap = max_r if max_r is not None else max(min_r, max_r_frac * length)
+    if length > 0.06 and max_r is None:
+        r_cap = min(r_cap, max_r_frac * length)
+    r = float(np.clip(r_raw, min_r, max(min_r, r_cap)))
+    inset = min(r * 0.5, 0.25 * length) if length > 2.0 * r else 0.0
+    p0 = a_pt + u * inset
+    p1 = b_pt - u * inset
+    if float(np.linalg.norm(p1 - p0)) <= 0.15 * r:
+        return ("sphere", 0.5 * (a_pt + b_pt), None, r)
+    return ("capsule", p0, p1, r)
+
+
 def _fit_body(P: np.ndarray, src: np.ndarray, foot_like: bool):
-    """One box for a foot; otherwise one capsule per merged source bone that carries a real share of the body's skin
-    (a torso made of Spine/Spine1/Spine2, a head merged into its neck), small groups joining the nearest one."""
+    """One box for a foot; otherwise one PCA capsule (never split by merged twist bones)."""
     if foot_like:
         return [fit_box(P)]
-    ids, counts = np.unique(src, return_counts=True)
-    big = [i for i, c in zip(ids, counts, strict=False) if c >= max(12, 0.15 * len(P))] or [ids[int(np.argmax(counts))]]
-    cent = {i: P[src == i].mean(axis=0) for i in big}
-    group = src.copy()
-    for i in ids:
-        if i not in big:
-            c = P[src == i].mean(axis=0)
-            group[src == i] = min(big, key=lambda j: float(np.linalg.norm(cent[j] - c)))
-    return [fit_capsule(P[group == i]) for i in big]
+    return [fit_capsule(P)]
+
+
+def _fit_humanoid_or_limb_body(
+    P: np.ndarray,
+    base: str,
+    b: int,
+    head: np.ndarray,
+    distal: np.ndarray,
+    kids_b: list[int],
+    parts: dict,
+    tree: Tree,
+    foot_like: bool,
+):
+    """Fit one clean connected anatomical geom per body so capsules never float apart."""
+    if foot_like:
+        return [fit_box(P)]
+    if base == "pelvis":
+        thighs = [k for k in kids_b if parts.get(k, "").startswith("thigh_")]
+        if len(thighs) == 2:
+            z_pelvis = float(0.5 * (tree.head[thighs[0]][2] + tree.head[thighs[1]][2]))
+            a_pt = np.array([tree.head[thighs[0]][0], tree.head[thighs[0]][1], z_pelvis])
+            b_pt = np.array([tree.head[thighs[1]][0], tree.head[thighs[1]][1], z_pelvis])
+            return [fit_bone_capsule(P, a_pt, b_pt, min_r=0.045, max_r=0.14, pct_r=70.0)]
+    if base == "torso":
+        child = next((k for k in kids_b if parts.get(k) in ("chest", "neck", "head")), None)
+        if child is not None:
+            return [fit_bone_capsule(P, head, tree.head[child], min_r=0.06, max_r=0.16, pct_r=65.0)]
+    if base == "chest":
+        top_child = next((k for k in kids_b if parts.get(k) in ("neck", "head")), None)
+        if top_child is not None:
+            target = tree.head[top_child].copy()
+            arms = [tree.head[k][2] for k in kids_b if parts.get(k, "").startswith("upperarm_")]
+            if arms:
+                target[2] = max(target[2], float(np.mean(arms)))
+            return [fit_bone_capsule(P, head, target, min_r=0.07, max_r=0.18, pct_r=65.0)]
+    if base == "neck":
+        head_child = next((k for k in kids_b if parts.get(k) == "head"), None)
+        if head_child is not None:
+            return [fit_bone_capsule(P, head, tree.head[head_child], min_r=0.025, max_r=0.065, pct_r=60.0)]
+    if base == "head":
+        cx, cy = float(P[:, 0].mean()), float(P[:, 1].mean())
+        z_top = float(np.percentile(P[:, 2], 98))
+        a_pt = np.array([cx, cy, float(head[2])])
+        b_pt = np.array([cx, cy, max(float(head[2]) + 0.04, z_top)])
+        return [fit_bone_capsule(P, a_pt, b_pt, min_r=0.05, max_r=0.12, pct_r=70.0)]
+    if float(np.linalg.norm(distal - head)) >= 0.02:
+        return [fit_bone_capsule(P, head, distal)]
+    return [fit_capsule(P)]
 
 
 def geom_volume(g) -> float:
@@ -805,11 +921,12 @@ def build_model(
         foot_like = base in ("foot", "toe") or (
             part.startswith("qleg") and any(b == c[min(len(c), 3) - 1] for c in legs)
         )
+        distal = distal_point(b)
         if len(P) >= 4:
-            geoms = _fit_body(P, tree.dominant[vbody == b], foot_like)
+            geoms = _fit_humanoid_or_limb_body(P, base, b, tree.head[b], distal, kids[b], parts, tree, foot_like)
         else:
             geoms = [("sphere", tree.head[b].copy(), None, 0.02)]
-        d = _unit(distal_point(b) - tree.head[b])
+        d = _unit(distal - tree.head[b])
         joints = [] if b == root else _joint_specs(base, side, d, names[b])
         bodies[b] = {
             "name": names[b],
@@ -1501,30 +1618,41 @@ def selftest() -> int:
         fake.mkdir()
         L.CREATURES = fake
         try:
+            import xml.etree.ElementTree as ET
+
             cases = [
-                ("mixamo", "selftest_mixamo", lambda p: RIO.synthetic_humanoid(p, "mixamo"), "humanoid", 26),
-                ("ue5", "selftest_ue5", lambda p: RIO.synthetic_humanoid(p, "ue5"), "humanoid", 26),
+                ("mixamo", "selftest_mixamo", lambda p: RIO.synthetic_humanoid(p, "mixamo"), "humanoid", 28),
+                ("ue5", "selftest_ue5", lambda p: RIO.synthetic_humanoid(p, "ue5"), "humanoid", 28),
                 ("generic", "selftest_quad", RIO.synthetic_quadruped, "quadruped", 12),
             ]
             for conv, cid, make, want_kind, min_roles in cases:
                 glb = make(tmp / f"{cid}.glb")
                 r = import_rig(glb, cid, convention="auto", quiet=True)
                 errs = verify(cid)
+                root_el = ET.fromstring((fake / cid / "creature.xml").read_text(encoding="utf-8"))
+                max_geoms = max((len(el.findall("geom")) for el in root_el.iter("body")), default=0)
+                humanoid_ok = want_kind != "humanoid" or (r["bodies"] >= 19 and r["joints"] >= 34)
                 good = (
                     not errs
                     and r["convention"] == conv
                     and r["kind"] == want_kind
                     and r["roles_mapped"] >= min_roles
                     and r["zero_action"]["finite"]
+                    and humanoid_ok
+                    and max_geoms <= 1
                 )
                 ok &= good
                 print(
                     f"{'OK  ' if good else 'FAIL'} {cid}: {r['convention']} {r['kind']} bodies={r['bodies']} "
-                    f"joints={r['joints']} roles={r['roles_mapped']}/28 mass={r['mass_kg']} kg "
+                    f"joints={r['joints']} roles={r['roles_mapped']}/28 max_geoms={max_geoms} mass={r['mass_kg']} kg "
                     f"zero-action fell_at={r['zero_action']['fell_at_s']}"
                 )
                 for e in errs:
                     print(f"       {e}")
+                if not humanoid_ok:
+                    print(f"       expected humanoid bodies>=19 joints>=34, got {r['bodies']}/{r['joints']}")
+                if max_geoms > 1:
+                    print(f"       expected <=1 geom per body (no split floating capsules), got {max_geoms}")
             # the generic path must read a Mixamo-shaped rig with no names the same way
             glb = RIO.synthetic_humanoid(tmp / "anon.glb", "mixamo")
             rig = RIO.read_glb(glb)
@@ -1532,7 +1660,11 @@ def selftest() -> int:
             rig_n, _ = normalise(rig, None)
             _, _, parts, _, kind, conv, legs, _ = plan(rig_n, "auto", "auto")
             got = sorted(p for p in parts.values())
-            good = kind == "humanoid" and conv == "generic" and {"thigh_l", "shin_r", "hand_l", "head"} <= set(got)
+            good = (
+                kind == "humanoid"
+                and conv == "generic"
+                and {"thigh_l", "shin_r", "hand_l", "chest", "head"} <= set(got)
+            )
             ok &= good
             print(f"{'OK  ' if good else 'FAIL'} generic humanoid inference on unnamed bones: {got}")
             # a bare mesh is refused
