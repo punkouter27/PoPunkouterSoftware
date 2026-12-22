@@ -109,7 +109,7 @@ internal static partial class GlobalBehaviourEndpoints
 
                 var record = UniteBehaviourCatalog.Create(request, clock.GetUtcNow());
                 var added = await store.AddAsync(record, ct);
-                if (added == UniteBehaviourWrite.Ok)
+                if (added == UniteBehaviourWrite.Ok && record.Queued)
                     checks.CheckSoon();
                 return added switch
                 {
@@ -223,7 +223,8 @@ internal static partial class GlobalBehaviourEndpoints
                 var write = await store.SaveSkillAsync(generated, ct);
                 if (write != UniteBehaviourWrite.Ok)
                     return Unavailable();
-                checks.CheckSoon(); // its reward exists now: the factory can queue it
+                if (record.Queued)
+                    checks.CheckSoon(); // its reward exists now: the factory can queue it
 
                 var skillDto = generated.ToSkillDto();
                 return Results.Ok(new GenerateSkillResponse

@@ -241,6 +241,32 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(get_up["status"], "blocked", "get_up needs new skill code before it can train")
         busy = F.work_items(self.state, self.charter, behaviours, [{"creature": "unitree_r1_a5", "skill": "walk_slow"}])
         self.assertEqual(next(w for w in busy if w["skill"] == "walk_slow")["status"], "training")
+        # Legacy rows without "queued" stay queued; manual rows with "queued": False stay out until Start (or active).
+        manual_behaviours = {
+            "unitree_r1_a5/walk_slow": {
+                "id": "unitree_r1_a5_walk_slow",
+                "creature": "unitree_r1_a5",
+                "skill": "walk_slow",
+                "importance": 8,
+                "title": "Walk slowly",
+                "queued": False,
+            },
+            "unitree_r1_a5/footwork": {
+                "id": "unitree_r1_a5_footwork",
+                "creature": "unitree_r1_a5",
+                "skill": "footwork",
+                "importance": 7,
+                "title": "Footwork",
+                "queued": True,
+            },
+        }
+        manual_work = F.work_items(self.state, self.charter, manual_behaviours, [])
+        self.assertIsNone(next((w for w in manual_work if w["id"] == "behaviour:unitree_r1_a5_walk_slow"), None))
+        self.assertIsNotNone(next((w for w in manual_work if w["id"] == "behaviour:unitree_r1_a5_footwork"), None))
+        manual_busy = F.work_items(
+            self.state, self.charter, manual_behaviours, [{"creature": "unitree_r1_a5", "skill": "walk_slow"}]
+        )
+        self.assertEqual(next(w for w in manual_busy if w["skill"] == "walk_slow")["status"], "training")
         # Owner 2026-12-15: the app scan ranks the work; skills two apps need join it; every creature gets get_up.
         scan = Path(self.d.name) / "app_scan.json"
         scan.write_text(

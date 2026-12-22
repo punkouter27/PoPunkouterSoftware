@@ -153,6 +153,10 @@ public sealed class GlobalBrainsTests : IDisposable
         row.PartitionKey.Should().Be(done.Id);
         row.RowKey.Should().Be(UniteBehaviourStore.MetaRow);
         UniteBehaviourStore.FromEntity(row).Should().Be(done);
+        row.Remove("Queued");
+        UniteBehaviourStore.FromEntity(row)!.Queued.Should().BeTrue("legacy rows without Queued stay queued");
+        row["Queued"] = false;
+        UniteBehaviourStore.FromEntity(row)!.Queued.Should().BeFalse();
         row["Status"] = "approved-by-magic";
         UniteBehaviourStore.FromEntity(row)!.Status.Should().Be(BehaviourStatuses.NotTrained, "an unknown status never reads as Complete");
         row.Remove("Title");
@@ -208,6 +212,12 @@ public sealed class GlobalBrainsTests : IDisposable
         created.Status.Should().Be(BehaviourStatuses.NotTrained);
         created.Creature.Should().Be(UniteBehaviourCatalog.R1);
         created.Title.Should().Be("Wave", "input is trimmed");
+        created.Queued.Should().BeFalse("manually added behaviours stay off the queue until Start is clicked");
+
+        var queuedReq = Valid();
+        queuedReq.Queued = true;
+        var queuedCreated = UniteBehaviourCatalog.Create(queuedReq, now);
+        queuedCreated.Queued.Should().BeTrue("factory and batch requests opt into the queue");
 
         // Every UNITE model can be trained: a new behaviour takes the request's model, and keeps it for good.
         var forG1 = Valid();
@@ -218,6 +228,10 @@ public sealed class GlobalBrainsTests : IDisposable
         var renamed = Valid();
         renamed.Title = "Wave hello";
         renamed.Skill = "wave_hello";
+        renamed.Queued = true;
+        UniteBehaviourCatalog.Edit(created, renamed, now).Record!.Queued.Should().BeFalse("edit preserves queued state");
+        renamed.Queued = false;
+        UniteBehaviourCatalog.Edit(queuedCreated, renamed, now).Record!.Queued.Should().BeTrue("edit preserves queued state");
         UniteBehaviourCatalog.Edit(created, renamed, now).Record!.Skill.Should().Be("wave_hello", "nothing is trained yet");
 
         var training = created with { Status = BehaviourStatuses.InProgress };

@@ -66,6 +66,12 @@ public sealed class UniteBehaviourDto
     public double? MinTrainingHours { get; set; }
 
     /// <summary>
+    /// True once the owner clicks Start (or the factory/batch creates it). Manually added behaviours stay false
+    /// until Start is clicked so they never jump onto the priority queue automatically.
+    /// </summary>
+    public bool Queued { get; set; } = true;
+
+    /// <summary>
     /// Described on Step 2 with a skill that does not exist in the catalog or generated skill store yet.
     /// </summary>
     public bool NeedsCode { get; set; }
@@ -310,6 +316,12 @@ public sealed class UniteBehaviourEditRequest
 
     /// <summary>Optional minimum training hours floor (0.25–12 h) used to scale planned iterations and queue estimates.</summary>
     public double? MinTrainingHours { get; set; }
+
+    /// <summary>
+    /// When creating a behaviour: false (default) keeps it off the Software Factory queue until the owner clicks Start.
+    /// Factory auto-create and Prepare batch pass true.
+    /// </summary>
+    public bool Queued { get; set; }
 }
 
 /// <summary>The same rules in the form (inline messages) and the endpoint (400), so the two cannot drift.</summary>

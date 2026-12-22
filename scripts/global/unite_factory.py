@@ -1153,6 +1153,8 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
                       "status": status, "reason": blocked or reason, "waiting_for": waiting_for})  # fmt: skip
 
     for b in behaviours.values():
+        if b.get("queued") is False and behaviour_key(b.get("creature"), b.get("skill")) not in busy:
+            continue
         best = b.get("best") or {}
         passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
         if b.get("status") == "complete" or passing:
@@ -1620,9 +1622,16 @@ class _SiteDown(Exception):
 def add_behaviour(item: dict, state: State) -> str | None:
     """The site behaviour a new item trains under (one per creature + skill), so its runs are recorded."""
     bid = re.sub(r"[^a-z0-9_]", "_", f"{item['creature']}_{item['skill']}")[:60]
-    body = {"id": bid, "creature": item["creature"], "skill": item["skill"], "title": item["title"][:80],
-            "description": "Added by the UNITE factory.", "importance": max(1, min(10, item["importance"])),
-            "requirements": item.get("reason") or ""}  # fmt: skip
+    body = {
+        "id": bid,
+        "creature": item["creature"],
+        "skill": item["skill"],
+        "title": item["title"][:80],
+        "description": "Added by the UNITE factory.",
+        "importance": max(1, min(10, item["importance"])),
+        "requirements": item.get("reason") or "",
+        "queued": True,
+    }
     url = site_runs.site_url()
     if not url:
         return None

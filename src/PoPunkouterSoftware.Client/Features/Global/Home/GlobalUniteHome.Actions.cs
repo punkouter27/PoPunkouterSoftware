@@ -142,8 +142,8 @@ public partial class GlobalUniteHome
     {
         CloseDrawer();
         StatusMessage = string.IsNullOrWhiteSpace(saved.Note)
-            ? $"Saved {saved.Behaviour.Title}. Track progress in Software Factory."
-            : $"Saved {saved.Behaviour.Title}. {saved.Note}";
+            ? $"Saved {saved.Behaviour.Title}. Click Start when you're ready to add it to the training queue."
+            : $"Saved {saved.Behaviour.Title}. {saved.Note} Click Start when you're ready to add it to the training queue.";
         Api.InvalidateGlobal();
         await LoadAsync();
     }

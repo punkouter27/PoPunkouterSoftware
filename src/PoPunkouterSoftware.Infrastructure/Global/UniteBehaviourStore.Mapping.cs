@@ -72,6 +72,7 @@ public sealed partial class UniteBehaviourStore
             ["LatestVersion"] = r.LatestVersion,
             ["BasedOnVersion"] = r.BasedOnVersion,
             ["Retired"] = r.Retired,
+            ["Queued"] = r.Queued,
             ["UpdatedAt"] = r.UpdatedAt,
         };
         if (r.MinTrainingHours is > 0 and var minHours)
@@ -102,6 +103,7 @@ public sealed partial class UniteBehaviourStore
             LatestVersion = e.GetInt32("LatestVersion"),
             BasedOnVersion = e.GetInt32("BasedOnVersion"),
             Retired = e.GetBoolean("Retired") ?? false,
+            Queued = e.GetBoolean("Queued") ?? true,
             UpdatedAt = e.GetDateTimeOffset("UpdatedAt") ?? DateTimeOffset.MinValue,
         };
     }

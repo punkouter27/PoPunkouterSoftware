@@ -217,7 +217,7 @@ public static class UniteHomeTree
             return $"Last run finished · needs retry ({score})";
 
         return string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
-            ? "Not trained yet"
+            ? "Click Start to queue"
             : null;
     }
 

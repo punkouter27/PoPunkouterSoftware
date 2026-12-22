@@ -356,13 +356,19 @@ internal static class GlobalFactoryEndpoints
                 var id = body?.BehaviourId?.Trim() ?? "";
                 if (!BehaviourIds.IsValid(id))
                     return Problem("That behavior id is not valid.", StatusCodes.Status400BadRequest);
-                var (found, record, _) = await store.GetAsync(id, ct);
+                var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
                     return Problem($"There is no behavior '{id}'.", StatusCodes.Status404NotFound);
                 if (record is null)
                     return Problem("Could not reach the behavior store.", StatusCodes.Status503ServiceUnavailable);
                 if (record.Status == BehaviourStatuses.Complete)
                     return Problem($"'{record.Title}' is already Complete.", StatusCodes.Status409Conflict);
+                if (!record.Queued)
+                {
+                    var queued = await store.ReplaceAsync(record with { Queued = true, UpdatedAt = clock.GetUtcNow() }, etag, ct);
+                    if (queued != UniteBehaviourWrite.Ok)
+                        return Problem("Could not update the behavior queue state. Try again.", StatusCodes.Status503ServiceUnavailable);
+                }
 
                 var creature = UniteCreatures.OrDefault(record.Creature);
                 FactoryStatusReader.ResetBehaviourAttempts(root, creature, record.Skill);
@@ -531,6 +537,7 @@ internal static class GlobalFactoryEndpoints
                             Importance = 5,
                             Status = BehaviourStatuses.NotTrained,
                             Requirements = skillMeta.Label,
+                            Queued = true,
                             UpdatedAt = now,
                         };
                         var write = await store.AddAsync(record, ct);
@@ -560,7 +567,15 @@ internal static class GlobalFactoryEndpoints
                     .ToList();
 
                 foreach (var r in ordered)
+                {
+                    if (!r.Queued)
+                    {
+                        var (foundExisting, current, etag) = await store.GetAsync(r.Id, ct);
+                        if (foundExisting == UniteBehaviourWrite.Ok && current is not null && !current.Queued)
+                            await store.ReplaceAsync(current with { Queued = true, UpdatedAt = now }, etag, ct);
+                    }
                     FactoryStatusReader.ResetBehaviourAttempts(root, UniteCreatures.OrDefault(r.Creature), r.Skill);
+                }
 
                 var orderedIds = ordered.Select(r => $"behaviour:{r.Id}").ToList();
                 var labels = ordered.ToDictionary(

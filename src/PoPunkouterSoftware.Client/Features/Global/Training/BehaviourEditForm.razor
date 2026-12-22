@@ -82,11 +82,11 @@
         <p class="global-note" role="status">
             @if (!string.IsNullOrEmpty(_selectedSkill))
             {
-                <text>Uses the built-in '@_selectedSkill' trainer skill.</text>
+                <text>Uses the built-in '@_selectedSkill' trainer skill. Click Start when you're ready to queue it.</text>
             }
             else if (CanGenerateSkills)
             {
-                <text>Generates the reward rules with AI and checks them on save.</text>
+                <text>Generates the reward rules with AI and checks them on save. Click Start when you're ready to queue it.</text>
             }
             else
             {
