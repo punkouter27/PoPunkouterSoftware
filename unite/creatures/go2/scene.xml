@@ -37,4 +37,9 @@
     <geom name="floor" type="plane" size="0 0 0.05" material="groundplane" priority="1"
       friction="0.6" condim="3" contype="1" conaffinity="0"/>
   </worldbody>
+  <keyframe>
+    <key name="home"
+      qpos="0 0 0.27 1 0 0 0 0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8"
+      ctrl="0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8"/>
+  </keyframe>
 </mujoco>

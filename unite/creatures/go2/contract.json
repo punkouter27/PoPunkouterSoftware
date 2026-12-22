@@ -8,7 +8,7 @@
     "tool": "pocontract",
     "tool_version": "4.0.0",
     "source": "PoPunkouterSoftware/unite/creatures/go2/import/source.xml",
-    "written_at": "2026-12-19T17:01:30Z",
+    "written_at": "2026-12-22T23:22:31Z",
     "source_sha256": "55c57847f7ad9f042b7d0f8f460e22caa2b7e8ec6f3dada1ee86d4fa522612f7"
   },
   "physics": {
@@ -109,7 +109,7 @@
           -1.5708,
           3.4907
         ],
-        "default": 0.0,
+        "default": 0.9,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -130,7 +130,7 @@
           -2.7227,
           -0.83776
         ],
-        "default": 0.0,
+        "default": -1.8,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -172,7 +172,7 @@
           -1.5708,
           3.4907
         ],
-        "default": 0.0,
+        "default": 0.9,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -193,7 +193,7 @@
           -2.7227,
           -0.83776
         ],
-        "default": 0.0,
+        "default": -1.8,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -235,7 +235,7 @@
           -1.5708,
           3.4907
         ],
-        "default": 0.0,
+        "default": 0.9,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -256,7 +256,7 @@
           -2.7227,
           -0.83776
         ],
-        "default": 0.0,
+        "default": -1.8,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -298,7 +298,7 @@
           -1.5708,
           3.4907
         ],
-        "default": 0.0,
+        "default": 0.9,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -319,7 +319,7 @@
           -2.7227,
           -0.83776
         ],
-        "default": 0.0,
+        "default": -1.8,
         "kp": 35.0,
         "kd": 0.5,
         "effort": 24.0,
@@ -1151,8 +1151,8 @@
     ],
     "morphology_desc": [
       0.30413,
-      0.445,
-      0.213,
+      0.27,
+      0.1324,
       0.142,
       0.155,
       1.0,
@@ -1255,12 +1255,12 @@
   "locomotion": {
     "default_skill": "stand",
     "body_mass_kg": 15.206408,
-    "body_scale_m": 0.445
+    "body_scale_m": 0.27
   },
   "hashes": {
-    "morphology_sha256": "a3267a9eef01f86f88e6077461fc964c551fc88ade7290b03eb3f97b1f5f4ba6",
-    "interface_sha256": "e00de34a5b74db26bfd7a796ea37036c4fe36016c43b15d8beb3c00337266e77",
+    "morphology_sha256": "ccea7b99b84592697804986c470d96dc0759007812ffd699d642cd3cb0b65c3c",
+    "interface_sha256": "c2983d90877a34a165624fdd444a2a8e46d923f6c36677e26de138be0e0605fe",
     "physics_sha256": "9736a404c19337c790372378c354385f7507e892cda6ad5032c12c8bbcbc9ed4",
-    "interface_sha256_16": "e00de34a5b74db26"
+    "interface_sha256_16": "c2983d90877a34a1"
   }
 }
