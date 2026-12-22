@@ -221,7 +221,9 @@ def build_one(cid, spec, out_root):
     if meshes:
         mesh_out.mkdir(parents=True, exist_ok=True)
     for el, path, _f in meshes:
-        shutil.copy2(path, mesh_out / path.name)
+        dst = mesh_out / path.name
+        if path.resolve() != dst.resolve():
+            shutil.copy2(path, dst)
         el.set("file", f"meshes/{path.name}")
 
     # ---- anything that referenced a dropped name (floor, stand, pooled props) is scene-level:

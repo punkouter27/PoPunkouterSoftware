@@ -8,7 +8,7 @@ A personal **Azure portfolio / ops dashboard** and **UNITE RL platform**: a .NET
 
 Active routes (every `@page` must also be listed in `tests/routes.json`):
 - **Public:** `/` (app stack matrix; owner also sees the Fleet health section at `/#fleet`), `/diag` (allow-listed system status), `/signin`, `/not-found`.
-- **Owner-only:** `/azure` (ops dashboard), `/users` (cross-app sign-in roster), `/global/home` (UNITE model/behaviour workshop + 3D player + export), `/global/factory` (training queue, active runs, Colab/GCP compute backends, verdicts), `/global/benchmarks` (backend throughput & hardware benchmarks), `/playground` (interactive 3D sandbox).
+- **Owner-only:** `/azure` (ops dashboard), `/users` (cross-app sign-in roster), `/global/home` (UNITE model/behaviour workshop + 3D player + export), `/global/factory` (training queue, active runs, Colab/GCP compute backends, benchmarks drawer, verdicts), `/playground` (interactive 3D sandbox).
 
 Update this file in the same change whenever you cross an architectural boundary.
 
@@ -51,7 +51,7 @@ src/PoPunkouterSoftware.Api/App_Data/global/     (under ContentRootPath, never s
         ▼
 PortfolioApiClient   (session-cached per path; Invalidated on mutations)
         ▼
-Client/Features/Global/*  (/global/home, /global/factory, /global/benchmarks, /playground)
+Client/Features/Global/*  (/global/home, /global/factory, /playground)
 ```
 
 - **Two JSON contexts:** `GlobalCrawlerJsonContext` (`snake_case`, files written by Python crawlers) and `GlobalJsonContext` (`camelCase`, wire API) keep AOT/trimming reflection-free. `GlobalDataStore.Normalize` fills null sections once.
@@ -69,17 +69,15 @@ Client/Features/Global/*  (/global/home, /global/factory, /global/benchmarks, /p
 
 - **UNITE tools service (`ca-unite-tools`):** Azure Container App (Consumption, scales to zero) running `scripts/unite-tools-service/` (MuJoCo + PyTorch + ONNX Runtime). Handles cloud model previews/builds, reward plug-in smoke tests, Mark Complete publishing (`brains.py publish`), and cloud model deletion. Authenticated via `X-Unite-Key`.
 - **Browser 3D live player:** `wwwroot/js/unite/unite-sim.js` reimplements `RealEarthEnv.step` at `dr_scale = 0`. `unite-worker.js` runs MuJoCo WASM 4.1.0 + `onnxruntime-web` inside a dedicated worker (only `/js/unite/unite-worker.js` carries `'unsafe-eval'` in CSP so the page CSP stays strict). `unite-live.js` renders three.js + `skin.glb` via `GLTFLoader`. `UniteConditionsPanel` drives the 10 real-Earth eval corners.
-- **Training targets & Factory:** Behaviours train on Laptop (`BehaviourLaptopTrainer`), Google Colab Pro+ GPU (`scripts/gcp/colab_cli_bridge.py`), or Google Cloud Spot CPU (`GcpTrainingService` / `scripts/gcp/gcp_queue.py`). `/global/factory` renders `TrainingQueueGrid` (drag/reorder/hold via `priorities.json` + `FactoryCheckRunner`), active runs, and the shared `ComputeBackendsBar` (also used on `/global/benchmarks`).
+- **Training targets & Factory:** Behaviours train on Laptop (`BehaviourLaptopTrainer`), Google Colab Pro+ GPU (`scripts/gcp/colab_cli_bridge.py`), or Google Cloud Spot CPU (`GcpTrainingService` / `scripts/gcp/gcp_queue.py`). `/global/factory` renders `TrainingQueueGrid` (drag/reorder/hold via `priorities.json` + `FactoryCheckRunner`), active runs, and the shared `ComputeBackendsBar` (which opens `BenchmarksPanel` in a drawer; `/global/benchmarks` redirects to `/global/factory?benchmarks=1`).
 - **Mark Complete (U1–U11):** `CandidateEvaluator` verifies contract hashes, ONNX/sidecar parity, real-Earth envelope training, and 10-corner eval (`eval.json`). Mark Complete publishes to `stpobrains` and copies to the Playground blob.
 - **AI reward plug-ins:** Adding a behaviour on `/global/home` generates a reward plug-in via Azure AI Foundry (`RateLimits.AiRewrite`, 20/h), validates AST safety + 20-step MuJoCo smoke test, and saves it in `UniteBehaviours`.
 
 ## Scripts (`wwwroot/js`)
 
 All scripts are external files (CSP forbids inline `<script>`):
-- `helpers.js` — topbar scroll state, clipboard, file download, `appRevealFocus`, and `appRepairRadzenA11y` (`MutationObserver` that adds `aria-hidden` to Radzen `<i class="rzi">` ligatures and repairs chart legend `aria-disabled`).
+- `helpers.js` — topbar scroll state, clipboard, `appRevealFocus`, and `appRepairRadzenA11y` (`MutationObserver` that adds `aria-hidden` to Radzen `<i class="rzi">` ligatures and repairs chart legend `aria-disabled`).
 - `app-boot.js`, `blazor-hooks.js` — pre-Blazor splash dismissal, nav progress bar, enhanced navigation callbacks.
-- `command-palette.js` — `Ctrl+K` / `Cmd+K` navigation, developer window, app launcher, and Rescan trigger.
-- `po-devwindow.js`, `po-dev.js` — developer diagnostics window (`/po-dev.html`).
 - `visit.js` — daily anonymous visit ping (`POST /api/visit`).
 - `unite/mesh-upload.js`, `unite/unite-sim.js`, `unite/unite-worker.js`, `unite/unite-live.js`, `unite/unite-preview.js`, `unite/unite-gantry-stand.js`, `unite/unite-playground.js`, `unite/unite-playground-terrain.js`, `unite/unite-playground-worker.js` — direct mesh upload, model preview, gantry stand view, browser MuJoCo 3D player, and the interactive Playground sandbox.
 

@@ -183,7 +183,7 @@
         {
             var resp = await Api.CompleteBehaviourAsync(BehaviourId, PolicySha256);
             _actionResult = resp;
-            _actionSummary = BehaviourTrainingPanel.FirstLine(resp.Output);
+            _actionSummary = GlobalFormat.FirstLine(resp.Output);
             if (resp.Ok && OnCompleted.HasDelegate)
                 await OnCompleted.InvokeAsync(resp);
         }
@@ -214,7 +214,7 @@
                 Quick = quick,
             });
             _actionResult = resp;
-            _actionSummary = BehaviourTrainingPanel.FirstLine(resp.Output);
+            _actionSummary = GlobalFormat.FirstLine(resp.Output);
         }
         catch (Exception ex)
         {

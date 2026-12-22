@@ -233,6 +233,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
                      ("/global/rl", "/global/home"),
                      ("/global/rl?view=history", "/global/factory"),
                      ("/global/history", "/global/factory"),
+                     ("/global/benchmarks", "/global/factory?benchmarks=1"),
                  })
         {
             var moved = await signedIn.GetAsync(old);

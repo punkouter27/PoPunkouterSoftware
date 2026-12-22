@@ -33,38 +33,14 @@ public sealed class UniteHomeTreeTests
     [Fact]
     public void UniteHomeTreeTests_Group01()
     {
-        Step.Run(nameof(OrderChildren_AndBuildHomeModels), OrderChildren_AndBuildHomeModels);
-        Step.Run(nameof(DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget), DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget);
+        Step.Run(nameof(BuildHomeModels_DeduplicatesAndOrders), BuildHomeModels_DeduplicatesAndOrders);
+        Step.Run(nameof(ItemLine_AndTrainingNowRow), ItemLine_AndTrainingNowRow);
         Step.Run(nameof(RunStatusResolve_MarksZeroPassFinishedRunsAsWarningNoPass), RunStatusResolve_MarksZeroPassFinishedRunsAsWarningNoPass);
     }
 
-    private static void OrderChildren_AndBuildHomeModels()
+    private static void BuildHomeModels_DeduplicatesAndOrders()
     {
         var beh = Behaviour("b1", "Glute Bridge");
-        var finished = Run("r_win", "b1", "Finished", new(2026, 12, 9, 23, 53, 12, TimeSpan.Zero));
-        var noPass = Run("r_zero", "b1", "No pass", new(2026, 12, 9, 23, 29, 14, TimeSpan.Zero));
-        var failed = Run("r_fail", "b1", "Failed", new(2026, 12, 9, 22, 15, 0, TimeSpan.Zero));
-        var running = Run("r_live", "b1", "Running · 40%", new(2026, 12, 9, 23, 59, 0, TimeSpan.Zero));
-        var orphan = Run("r_orphan", "", "Orphan folder", new(2026, 12, 9, 21, 0, 0, TimeSpan.Zero));
-
-        var collapsed = UniteHomeTree.OrderChildren([beh, finished, noPass, failed, orphan], "all", "", new HashSet<string>());
-        collapsed.Select(i => i.Id).Should().Equal("b1", "r_orphan");
-
-        // Nested behaviour runs stay hidden in the default tree even while active (the behaviour row + Training now strip show live status).
-        var withActive = UniteHomeTree.OrderChildren([beh, finished, running, failed], "all", "", new HashSet<string>());
-        withActive.Select(i => i.Id).Should().Equal("b1");
-
-        var expanded = UniteHomeTree.OrderChildren([beh, finished, noPass, failed], "all", "", new HashSet<string> { "b1" });
-        expanded.Select(i => i.Id).Should().Equal("b1", "r_win", "r_zero", "r_fail");
-
-        var trainingFilter = UniteHomeTree.OrderChildren([beh, finished, failed], UniteInventoryCategories.Training, "", new HashSet<string>());
-        trainingFilter.Select(i => i.Id).Should().Equal("b1", "r_win", "r_fail");
-
-        var searched = UniteHomeTree.OrderChildren([beh, finished, failed], "all", "fail", new HashSet<string>());
-        searched.Select(i => i.Id).Should().Equal("b1", "r_win", "r_fail");
-
-        var pinned = UniteHomeTree.OrderChildren([beh, finished, failed], "all", "", new HashSet<string>(), pinnedRunId: "r_fail");
-        pinned.Select(i => i.Id).Should().Equal("b1", "r_fail");
 
         // BuildHomeModels: keeps every created model (including newly imported/idle models with 0 complete behaviors
         // and 0 active runs); child list under each model contains complete behaviors only (deduplicated against matching store brains).
@@ -214,20 +190,12 @@ public sealed class UniteHomeTreeTests
         UniteHomeTree.StatusDetailLine(passingUnpublished).Should().Be("Trained 100% · 5/5 checks passed");
     }
 
-    private static void DisplayNameAndItemLine_ShortenNestedRunsWithoutRepeatingTarget()
+    private static void ItemLine_AndTrainingNowRow()
     {
         var run = Run("unitree_r1_a5_glute_bridge_20261209_235312", "b1", "Finished",
             new(2026, 12, 9, 23, 53, 12, TimeSpan.Zero), where: "Laptop");
 
-        UniteHomeTree.DisplayName(run, isNestedRun: true, TimeZoneInfo.Utc).Should().Be("Dec 9, 23:53 · Laptop");
-        UniteHomeTree.DisplayName(run, isNestedRun: false, TimeZoneInfo.Utc).Should().Be("Glute Bridge (unitree_r1_a5_glute_bridge_20261209_235312)");
         UniteHomeTree.ItemLine(run, isNestedRun: true).Should().Be("Stopped after 2 rounds.");
-
-        // Brains lists what belongs to no model in the inventory; Home only counts it.
-        var model = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "unitree_r1_a5" };
-        var gone = new UniteInventoryItemDto { Category = UniteInventoryCategories.Brain, Id = "old", ModelId = "deleted_model" };
-        var orphan = new UniteInventoryItemDto { Category = UniteInventoryCategories.Training, Id = "loose" };
-        UniteHomeTree.Unlinked([model, run, gone, orphan]).Select(i => i.Id).Should().Equal("old", "loose");
 
         // The shared "Training now" row says the same things from the inventory and from the factory's status file.
         var home = TrainingNowRow.From(new UniteInventoryItemDto
@@ -259,10 +227,6 @@ public sealed class UniteHomeTreeTests
         factory.Facts.Should().Equal("Google Colab GPU", "step 500/2,000", "10 min of 4h", "ep 12.4s", "2.5 falls/min");
         factory.BehaviourId.Should().Be("walk");
         UniteHomeTree.ItemLine(run, isNestedRun: false).Should().Be("Stopped after 2 rounds. · Laptop");
-
-        var runWithoutDate = Run("unitree_r1_a5_glute_bridge_20261209_221500", "b1", "Failed", default, where: "Laptop");
-        runWithoutDate.UpdatedAt = null;
-        UniteHomeTree.DisplayName(runWithoutDate, isNestedRun: true, TimeZoneInfo.Utc).Should().Be("Dec 9, 22:15 · Laptop");
 
         // Software Factory unified In progress strip: active model build jobs map cleanly to TrainingNowRow with Kind="model".
         var buildJob = new ModelImportJobDto

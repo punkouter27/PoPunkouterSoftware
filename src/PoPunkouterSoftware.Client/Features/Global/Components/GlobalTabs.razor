@@ -4,7 +4,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* Top navigation bar for /global and /playground pages: three flat tabs (Home, The Playground, Training).
+@* Top navigation bar for /global and /playground pages: three flat tabs (Home, The Playground, Software Factory).
    Fleet health is a section of the home page now (2026-12-16), so every page that renders this is a UNITE page. *@
 <nav class="global-views unite-nav" aria-label="UNITE pages">
     @foreach (var (path, label, title) in UnitePages)
@@ -20,7 +20,6 @@
         (UniteStepper.HomePath, "Home", UniteSections.Home),
         ("/playground", "The Playground", UniteSections.Playground),
         ("/global/factory", "Software Factory", UniteSections.Training),
-        ("/global/benchmarks", "Benchmarks", UniteSections.Benchmarks),
     ];
 
     private bool _scrollPending = true;

@@ -34,18 +34,6 @@ public sealed partial class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Complete", ct);
     }
 
-    public async Task<TrainActionResponse> ImproveBehaviourAsync(string id, string requirements, CancellationToken ct = default)
-    {
-        var payload = JsonSerializer.Serialize(new BehaviourImproveRequest { Requirements = requirements }, GlobalJsonContext.Default.BehaviourImproveRequest);
-        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/improve", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Improve", ct);
-    }
-
-    /// <summary>Every behaviour run with where its log says it is, newest first (the training progress grid).</summary>
-    public Task<BehaviourProgressDto?> GetTrainingProgressAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto, ct);
-
     /// <summary>What the training factory is doing now and did recently (Factory page).</summary>
     public Task<FactoryStatusDto?> GetFactoryAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/factory", GlobalJsonContext.Default.FactoryStatusDto, ct);
@@ -105,19 +93,6 @@ public sealed partial class PortfolioApiClient
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Clear failed ({(int)resp.StatusCode}).");
     }
 
-    /// <summary>Answers one of the factory's questions (Factory page).</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> AnswerFactoryRequestAsync(string requestId, string answer, CancellationToken ct = default) =>
-        PostFactoryAsync($"/api/global/factory/requests/{Uri.EscapeDataString(requestId)}/answer",
-            JsonContent.Create(new FactoryAnswerRequest { Answer = answer }, GlobalJsonContext.Default.FactoryAnswerRequest), ct);
-
-    /// <summary>Runs one factory check now instead of waiting for the schedule (Factory page).</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> CheckFactoryNowAsync(CancellationToken ct = default) =>
-        PostFactoryAsync("/api/global/factory/check", null, ct);
-
-    /// <summary>Adds a centralized request (a mesh or a decision) to unite_factory.json (Factory page).</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> AddFactoryRequestAsync(FactoryAddRequestDto request, CancellationToken ct = default) =>
-        PostFactoryAsync("/api/global/factory/requests", JsonContent.Create(request, GlobalJsonContext.Default.FactoryAddRequestDto), ct);
-
     private async Task<(FactoryStatusDto? Status, string? Problem)> PostFactoryAsync(string path, HttpContent? body, CancellationToken ct)
     {
         using var resp = await _http.PostAsync(path, body, ct);
@@ -129,22 +104,6 @@ public sealed partial class PortfolioApiClient
     /// <summary>Every finished brain across the behaviours, newest first (the Results page).</summary>
     public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);
-
-    /// <summary>Export to repo: adopt creature (if missing) + <c>brains.py fetch</c> + UE5 presets + optional accept check.</summary>
-    public async Task<TrainActionResponse> ExportBrainToRepoAsync(string brainName, string repo,
-        bool adoptCreature = true, bool runAccept = true, bool includeUe5Presets = true, CancellationToken ct = default)
-    {
-        var payload = JsonSerializer.Serialize(new BrainExportRequest
-        {
-            Repo = repo,
-            AdoptCreature = adoptCreature,
-            RunAccept = runAccept,
-            IncludeUe5Presets = includeUe5Presets,
-        }, GlobalJsonContext.Default.BrainExportRequest);
-        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/export-to-repo", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Copy to apps", ct);
-    }
 
     /// <summary>Copies a model and its brains into a registered Unreal app's GitHub repo (clone, deploy, commit and push).</summary>
     public async Task<TrainActionResponse> CopyModelPackToGitHubAsync(string modelId, IReadOnlyList<string> brains, string repo,
@@ -163,84 +122,12 @@ public sealed partial class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Copy pack to GitHub", ct);
     }
 
-    /// <summary>The last acceptance check of <paramref name="brainName"/> for <paramref name="repo"/>, or null when none ran.</summary>
-    public async Task<BrainAcceptanceDto?> GetBrainAcceptanceAsync(string brainName, string repo, CancellationToken ct = default)
-    {
-        using var resp = await _http.GetAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance?repo={Uri.EscapeDataString(repo)}", ct);
-        return resp.IsSuccessStatusCode && resp.StatusCode != System.Net.HttpStatusCode.NoContent
-            ? await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BrainAcceptanceDto, ct)
-            : null; // 204: no acceptance check ran yet
-    }
-
     /// <summary>THE PLAYGROUND's standalone manifest of finished models and brains.</summary>
     public async Task<PlaygroundManifestDto?> GetPlaygroundAsync(CancellationToken ct = default)
     {
         using var resp = await _http.GetAsync("/api/global/playground", ct);
         resp.EnsureSuccessStatusCode();
         return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundManifestDto, ct);
-    }
-
-    /// <summary>Syncs all finished published models and brains into THE PLAYGROUND's standalone copy.</summary>
-    public async Task<PlaygroundSyncResponseDto> SyncPlaygroundAsync(CancellationToken ct = default)
-    {
-        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync("/api/global/playground/sync", content, ct);
-        if (!resp.IsSuccessStatusCode)
-        {
-            return new PlaygroundSyncResponseDto
-            {
-                Ok = false,
-                Message = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Sync failed ({(int)resp.StatusCode}).",
-            };
-        }
-        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundSyncResponseDto, ct)
-            ?? new PlaygroundSyncResponseDto { Ok = false, Message = "Empty sync response." };
-    }
-
-    /// <summary>Export to Playground: copies one published brain and its model into THE PLAYGROUND's own store.</summary>
-    public async Task<PlaygroundSyncResponseDto> ExportToPlaygroundAsync(string brainName, CancellationToken ct = default)
-    {
-        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync($"/api/global/playground/export/{Uri.EscapeDataString(brainName)}", content, ct);
-        if (!resp.IsSuccessStatusCode)
-        {
-            return new PlaygroundSyncResponseDto
-            {
-                Ok = false,
-                Message = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Export failed ({(int)resp.StatusCode}).",
-            };
-        }
-        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundSyncResponseDto, ct)
-            ?? new PlaygroundSyncResponseDto { Ok = false, Message = "Empty export response." };
-    }
-
-    /// <summary>Remove from THE PLAYGROUND: drops one brain's copy (and its model's, when no other copied brain uses it).</summary>
-    public async Task<PlaygroundSyncResponseDto> RemoveFromPlaygroundAsync(string brainName, CancellationToken ct = default)
-    {
-        using var resp = await _http.DeleteAsync($"/api/global/playground/brains/{Uri.EscapeDataString(brainName)}", ct);
-        if (!resp.IsSuccessStatusCode)
-        {
-            return new PlaygroundSyncResponseDto
-            {
-                Ok = false,
-                Message = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Remove failed ({(int)resp.StatusCode}).",
-            };
-        }
-        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundSyncResponseDto, ct)
-            ?? new PlaygroundSyncResponseDto { Ok = false, Message = "Empty remove response." };
-    }
-
-    /// <summary>The URL of the filmed acceptance rollout (an &lt;img&gt; source; <paramref name="stamp"/> busts the cache).</summary>
-    public static string BrainAcceptanceClipUrl(string brainName, string repo, DateTimeOffset stamp) =>
-        $"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance/clip?repo={Uri.EscapeDataString(repo)}&v={stamp.ToUnixTimeSeconds()}";
-
-    /// <summary>Export now: the stopped laptop run's checkpoint becomes a brain; refusals come back as Ok = false.</summary>
-    public async Task<TrainActionResponse> ExportBehaviourAsync(string id, CancellationToken ct = default)
-    {
-        var payload = JsonSerializer.Serialize(new BehaviourExportRequest(), GlobalJsonContext.Default.BehaviourExportRequest);
-        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/export", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Export", ct);
     }
 
     public async Task<TrainActionResponse> StopBehaviourAsync(string id, CancellationToken ct = default)
@@ -276,23 +163,6 @@ public sealed partial class PortfolioApiClient
         SendDeleteAsync(HttpMethod.Delete,
             $"/api/global/models/{Uri.EscapeDataString(id)}{(force ? "?force=true" : "")}",
             body: null, "Deleting the model", ct);
-
-    /// <summary>Deletes one non-deployed published brain from the brain store (by SHA-256 or name).</summary>
-    public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeletePublishedBrainAsync(string key, CancellationToken ct = default) =>
-        SendDeleteAsync(HttpMethod.Delete,
-            $"/api/global/brains/{Uri.EscapeDataString(key)}",
-            body: null, "Deleting the brain", ct);
-
-    /// <summary>Deletes every non-deployed published brain whose model no longer exists.</summary>
-    public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeleteOrphanBrainsAsync(CancellationToken ct = default) =>
-        SendDeleteAsync(HttpMethod.Delete,
-            "/api/global/brains/orphans",
-            body: null, "Deleting brains without a local model", ct);
-
-    /// <summary>Delete ALL training and models; <paramref name="confirm"/> must be <see cref="WipeAllRequest.Phrase"/>.</summary>
-    public Task<(TrainingDeleteResultDto? Result, string? Problem)> WipeAllAsync(string confirm, CancellationToken ct = default) =>
-        SendDeleteAsync(HttpMethod.Post, "/api/global/wipe-all",
-            JsonSerializer.Serialize(new WipeAllRequest { Confirm = confirm }, GlobalJsonContext.Default.WipeAllRequest), "Delete ALL", ct);
 
     private async Task<(TrainingDeleteResultDto? Result, string? Problem)> SendDeleteAsync(HttpMethod method, string url, string? body,
         string what, CancellationToken ct)

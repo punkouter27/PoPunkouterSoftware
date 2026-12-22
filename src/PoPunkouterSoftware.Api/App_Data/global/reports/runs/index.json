@@ -75,21 +75,6 @@
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
-    },
-    {
-      "slug": "unite-run",
-      "title": "UNITE: crawl on e2e_twin_cloud",
-      "brain": "run",
-      "app": "UNITE",
-      "creature": "e2e_twin_cloud",
-      "skill": "crawl",
-      "date": "2026-12-11",
-      "unite": false,
-      "portable": false,
-      "passed": 0,
-      "conditions": 10,
-      "verdict": "Not UNITE-ready yet: only this app can use it.",
-      "before": null
     }
   ]
 }

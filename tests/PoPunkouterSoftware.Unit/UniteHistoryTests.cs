@@ -156,13 +156,6 @@ public sealed class UniteHistoryTests
         UniteHistoryBuilder.SpeedSeries(speed, Now.AddDays(-7)).Should().ContainSingle()
             .Which.Points.Should().ContainSingle(p => p.RunId == "a-261209-100000");
 
-        UniteHistoryCsv.Cell("=HYPERLINK(\"x\")").Should().Be("\"'=HYPERLINK(\"\"x\"\")\"");
-        UniteHistoryCsv.Cell("-12.5").Should().Be("-12.5", "a negative number is a number, not a formula");
-        UniteHistoryCsv.Cell("a,b").Should().Be("\"a,b\"");
-        var csv = UniteHistoryCsv.Build([new UniteHistoryEntryDto { Key = "k", At = Now, Action = "Trained", Details = ["one", "two"], Hours = 1.5 }]);
-        csv.Split("\r\n")[0].Should().StartWith("When (UTC),Ended (UTC),Type,Action");
-        csv.Should().Contain("2026-12-10 12:00:00,,Training,Trained").And.Contain("1.5").And.Contain("one | two");
-
         var entry = new UniteHistoryEntryDto
         {
             Key = "training:r1_walk:run-a",

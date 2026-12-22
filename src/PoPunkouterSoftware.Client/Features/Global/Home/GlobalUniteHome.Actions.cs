@@ -52,7 +52,7 @@ public partial class GlobalUniteHome
 
     private async Task OnBehaviourCompletedAsync(TrainActionResponse resp)
     {
-        StatusMessage = BehaviourTrainingPanel.FirstLine(resp.Output);
+        StatusMessage = GlobalFormat.FirstLine(resp.Output);
         Api.InvalidateGlobal();
         await LoadAsync();
     }

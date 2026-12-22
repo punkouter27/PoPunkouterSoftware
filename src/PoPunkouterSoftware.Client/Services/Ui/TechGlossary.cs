@@ -1,10 +1,7 @@
 namespace PoPunkouterSoftware.Client;
 
 /// <summary>
-/// The home page matrix's hints. A column or Tech stack line gets a sentence saying what it
-/// holds (<see cref="Sections"/>). A technology's hint says ONLY how that one app uses it â€” its
-/// <c>stack.details</c> note in apps.json â€” never what the technology is in general (owner's
-/// call, 2026-11-19: the generic "what it is" glossary of ~100 terms was deleted).
+/// Section hints for the home page matrix. Each column or Tech stack line gets a sentence saying what it holds.
 /// </summary>
 public static class TechGlossary
 {
@@ -26,13 +23,4 @@ public static class TechGlossary
         ["physics"] = "What simulates the bodies, so they move, collide and fall like real objects.",
         ["training"] = "How the game's AI players learned, by reinforcement learning: thousands of practice matches, rewarded for winning.",
     };
-
-    /// <summary>A value's hint: how THIS app uses it (its <c>stack.details</c> note or an AI
-    /// service's <c>use</c>), or null when there is no note or it only repeats the label.</summary>
-    public static string? Hint(string value, string? note)
-    {
-        if (string.IsNullOrWhiteSpace(note) || note == value) return null;
-        note = note.Trim();
-        return ".!?)".Contains(note[^1]) ? note : note + ".";
-    }
 }

@@ -29,6 +29,10 @@ internal static class LegacyRedirects
             Results.Redirect("/global/factory", permanent: false))
             .RequireAuthorization()
             .ExcludeFromDescription();
+        app.MapGet("/global/benchmarks", () =>
+            Results.Redirect("/global/factory?benchmarks=1", permanent: false))
+            .RequireAuthorization()
+            .ExcludeFromDescription();
         // Fleet health is a section of the home page (owner, 2026-12-16); ?filter= carries over as ?fleet=.
         app.MapGet("/global/fleet", (string? filter) =>
             Results.Redirect(PoPunkouterSoftware.Client.FleetHealthSection.FilterHref(string.IsNullOrWhiteSpace(filter) ? "all" : filter), permanent: false))

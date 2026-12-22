@@ -1,23 +1,3 @@
-/**
- * Trigger a browser file download with the given text content.
- * @param {string} filename  - suggested filename
- * @param {string} content   - file content (JSON string)
- * @param {string} mimeType  - MIME type (default: application/json)
- * Used by /global/history's CSV export.
- */
-window.downloadTextFile = function (filename, content, mimeType) {
-    mimeType = mimeType || 'application/json';
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-};
-
 /* ═════════════════════════════════════════════════════════════════════════════
    Topbar behaviour.
 
@@ -116,36 +96,14 @@ window.appRevealFocus = function (selector) {
  * Scroll active step and view chips into view inside horizontally scrollable mobile nav strips.
  */
 window.appScrollActiveNav = function () {
-    const items = document.querySelectorAll('.global-steps .global-step.is-active, .global-views .global-chip.is-on');
+    const items = document.querySelectorAll('.global-views .global-chip.is-on');
     for (let i = 0; i < items.length; i++) {
         const el = items[i];
-        const scroller = el.closest('.global-steps, .global-views');
+        const scroller = el.closest('.global-views');
         if (scroller && scroller.scrollWidth > scroller.clientWidth + 2) {
             el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
         }
     }
-};
-
-/**
- * Expand any ancestor <details> (e.g. collapsed contract checks) and scroll to the target id: to the middle of the
- * window for a rule, or with block "start" to the top for a whole section.
- */
-window.appScrollToRule = function (id, block) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    let parent = el.parentElement;
-    while (parent) {
-        if (parent.tagName === 'DETAILS' && !parent.open) parent.open = true;
-        parent = parent.parentElement;
-    }
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => {
-        el.scrollIntoView({ block: block || 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
-        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
-        // Focus moves there for keyboard and screen-reader users; a ring round a whole section only looks like an error.
-        if (block === 'start') el.style.outline = 'none';
-        el.focus({ preventScroll: true });
-    });
 };
 
 /* ═════════════════════════════════════════════════════════════════════════════

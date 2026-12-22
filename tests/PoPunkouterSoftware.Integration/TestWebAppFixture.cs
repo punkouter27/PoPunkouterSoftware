@@ -40,6 +40,7 @@ public class TestWebApp : WebApplicationFactory<Program>
                 ["AzureKeyVaultUri"] = "",
                 ["ApplicationInsights:ConnectionString"] = "",
                 ["AzureTableStorage:ConnectionString"] = "",
+                ["UniteBehaviours:Endpoint"] = "",
                 // appsettings.json now carries a real blob endpoint so production can serve
                 // the nightly screenshots. Blank it here or every /api/portfolio call in this
                 // tier tries to reach live Azure storage on a credential it does not have.

@@ -6,7 +6,7 @@ Status: **active (updated 2026-12-17)** · implementation-agnostic (no stack or 
 **Owner decisions:**
 - The UNITE platform covers **multiple creatures**: the physical Unitree R1 (`unitree_r1_a5`), imported rigged skinned meshes (e.g., `grandma`, `kim`), and programmatic creatures (e.g., `audience_worm3`, `audience_spider8`).
 - Every behaviour created here **must follow UNITE and be usable across apps** (Unreal apps and `PoRobotTrain`). Existing trainers in non-UNITE repos (Unity apps, etc.) stay outside the workshop.
-- Training runs across **Laptop GPU/CPU**, **Google Colab Pro+ GPU**, and **Google Cloud Spot CPU** via UNITE Home (`/global/home`) and the autonomous Factory queue (`/global/factory`), with backend throughput tracked on `/global/benchmarks` and interactive 3D playback on `/playground`.
+- Training runs across **Laptop GPU/CPU**, **Google Colab Pro+ GPU**, and **Google Cloud Spot CPU** via UNITE Home (`/global/home`) and the autonomous Factory queue (`/global/factory`, with the Benchmarks drawer), and interactive 3D playback on `/playground`.
 - UNITE's automatic tiers (dev / release / portable / robot-ready) stay visible as **badges** beside the owner's status.
 
 ## 1. Executive summary & vision
@@ -18,8 +18,7 @@ Status: **active (updated 2026-12-17)** · implementation-agnostic (no stack or 
 - **Public front door.** Anyone can browse the owner's apps on `/`: what each one is, how it is built, and public links, plus system status on `/diag`.
 - **Private home base** (owner only). Fleet management for apps and Azure resources (`/azure`, `/users`, `/#fleet`), plus the **UNITE platform**:
   - **UNITE Home (`/global/home`)**: create or import models and behaviours, launch training, watch results in 3D across environment variations, mark versions Complete, and export complete packages into target UNITE apps.
-  - **Factory (`/global/factory`)**: prioritize and monitor the autonomous training queue across Laptop, Colab GPU, and GCP Spot CPU, plus view compute backend availability and factory verdicts.
-  - **Benchmarks (`/global/benchmarks`)**: compare throughput (steps/s, cost, hardware) across training backends.
+  - **Factory (`/global/factory`)**: prioritize and monitor the autonomous training queue across Laptop, Colab GPU, and GCP Spot CPU, view compute backend availability and factory verdicts, and compare backend throughput in the Benchmarks drawer.
   - **The Playground (`/playground`)**: interactive 3D sandbox to test trained brains and creatures together.
 
 **Value.** Behaviours *originate here*. One place trains, stress-tests, approves, versions, and ships them so every Unreal app and the physical R1 always get verified brains.
@@ -53,7 +52,7 @@ Priority: **P0** = MVP, **P1** = soon after, **P2** = later.
 - **C1 (P0)** As the owner, I want to start training from `/global/home` or let the Factory (`/global/factory`) schedule queued behaviours across **Laptop**, **Google Colab GPU**, and **Google Cloud Spot CPU**.
   - *AC:* starting moves *Not trained* to *In progress* and uses the real-Earth environment envelope (Epic E).
 - **C2 (P0)** As the owner, I want to stop training and later continue from saved checkpoints without losing progress, and reorder or hold queued items on `/global/factory`.
-- **C3 (P1)** As the owner, I want to compare training speed and hardware efficiency across Laptop, Colab, and GCP on `/global/benchmarks`.
+- **C3 (P1)** As the owner, I want to compare training speed and hardware efficiency across Laptop, Colab, and GCP in the Software Factory Benchmarks drawer.
 
 ### Epic D — Watch, test in 3D & approve
 

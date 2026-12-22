@@ -3,7 +3,7 @@ namespace PoPunkouterSoftware.Client;
 /// <summary>Links into The Playground (<c>/playground</c>).</summary>
 public static class PlaygroundLinks
 {
-    public const string Path = "/playground";
+    private const string Path = "/playground";
 
     /// <summary>Opens The Playground with <paramref name="brainName"/> spawned, selected and followed.</summary>
     public static string For(string brainName) => $"{Path}?brain={Uri.EscapeDataString(brainName)}";

@@ -90,29 +90,32 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE Home", new() { Timeout = 40_000 });
 
-        // Four flat UNITE tabs: Home, The Playground, Training, and Benchmarks.
+        // Three flat UNITE tabs: Home, The Playground, and Software Factory (Benchmarks opens as a drawer inside Software Factory).
         var navLinks = page.Locator("nav.unite-nav a");
         await Assertions.Expect(navLinks.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Training", "Benchmarks");
+        (await navLinks.AllInnerTextsAsync()).Should().Equal("Home", "The Playground", "Software Factory");
         await Assertions.Expect(navLinks.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "page");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
         await CaptureAsync(page, "global-step-home.png");
 
-        // Training is a single streamlined page with no sub-tabs.
-        await page.Locator("nav.unite-nav a", new() { HasText = "Training" }).ClickAsync();
+        // Software Factory is a single streamlined page with no sub-tabs.
+        await page.Locator("nav.unite-nav a", new() { HasText = "Software Factory" }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory$"), new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Training");
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Software Factory");
         await Assertions.Expect(page.Locator("nav.training-views")).ToHaveCountAsync(0);
 
-        // Legacy Brains and Gallery URLs consolidate onto Home; legacy History redirects to Training.
+        // Legacy Brains and Gallery URLs consolidate onto Home; legacy History and Benchmarks redirect to Software Factory.
         await page.GotoAsync($"{BaseUrl}/global/brains", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/home$"), new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Home");
 
         await page.GotoAsync($"{BaseUrl}/global/history", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory$"), new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Training");
+        await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Software Factory");
+
+        await page.GotoAsync($"{BaseUrl}/global/benchmarks", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory\?benchmarks=1$"), new() { Timeout = 40_000 });
 
         // The old Fleet page lands on the home page's unified fleet filter bar, with no Unite bar.
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });

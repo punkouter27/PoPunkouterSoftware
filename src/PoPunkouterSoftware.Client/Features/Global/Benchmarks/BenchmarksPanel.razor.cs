@@ -5,7 +5,7 @@ using Radzen.Blazor;
 
 namespace PoPunkouterSoftware.Client;
 
-public partial class GlobalBenchmarks
+public partial class BenchmarksPanel
 {
     private sealed record ModelOption(string Id, string Label);
     private sealed record BehaviourOption(string Key, string BehaviourId, string Title, string Skill, string Label);

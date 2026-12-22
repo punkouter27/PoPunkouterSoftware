@@ -79,8 +79,7 @@ APP_ICONS = [
     "trending_down",
     "shield",
     "sync_alt",
-    # js/command-palette.js (set as textContent at runtime): its search glyph, the settings
-    # entry, and the per-app launcher rows. "settings" is also the MainLayout header link.
+    # Dynamic / runtime icon glyphs:
     "search",
     "settings",
     "my_location",
@@ -90,7 +89,7 @@ APP_ICONS = [
     "restart_alt",
     "bug_report",
     "local_fire_department",
-    # js/command-palette.js: Brains library and UNITE Rules.
+    # Additional runtime glyphs:
     "memory",
     "article",
     # TrainingQueueGrid: drag grip, Move to top, Hold / Resume.

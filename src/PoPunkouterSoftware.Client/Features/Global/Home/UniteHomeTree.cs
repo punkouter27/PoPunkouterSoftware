@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
@@ -28,11 +27,19 @@ public sealed record BehaviourModelOption(string Id, string Name, string? BodyTy
 /// child rows under each model list in-progress trainings first, followed by complete behaviors
 /// (consolidating Complete behaviours and published store brains).
 /// </summary>
-public static partial class UniteHomeTree
+public static class UniteHomeTree
 {
+    /// <summary>True when a brain of this row is in the shared brain store.</summary>
+    public static bool HasPublished(UniteInventoryItemDto item) => item.InStore || item.PublishedBrain.Length > 0;
+
+    /// <summary>True when this inventory row represents an active training run.</summary>
+    public static bool IsTraining(UniteInventoryItemDto item) =>
+        item.Status.StartsWith("Training", StringComparison.OrdinalIgnoreCase)
+        || item.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase);
+
     public static bool IsCompleteBehaviour(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Behaviour
-        && (UniteStages.HasPublished(item)
+        && (HasPublished(item)
             || string.Equals(item.Status, "Complete", StringComparison.OrdinalIgnoreCase));
 
     public static bool IsPublishedStoreBrain(UniteInventoryItemDto item) =>
@@ -41,9 +48,9 @@ public static partial class UniteHomeTree
         && !item.Status.StartsWith("Legacy", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsInProgressItem(UniteInventoryItemDto item) =>
-        (item.Category == UniteInventoryCategories.Training && UniteStages.IsTraining(item))
+        (item.Category == UniteInventoryCategories.Training && IsTraining(item))
         || (item.Category == UniteInventoryCategories.Behaviour
-            && (UniteStages.IsTraining(item)
+            && (IsTraining(item)
                 || string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
                 || item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase)));
@@ -53,14 +60,14 @@ public static partial class UniteHomeTree
         IsCompleteBehaviour(item)
         || IsPublishedStoreBrain(item)
         || (item.Category == UniteInventoryCategories.Behaviour
-            && !UniteStages.IsTraining(item)
+            && !IsTraining(item)
             && !string.IsNullOrWhiteSpace(PlayablePolicySha256(item)));
 
     /// <summary>True when the behavior passed all evaluated corners (100%) and has a candidate ready to mark Complete.</summary>
     public static bool IsReadyToComplete(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Behaviour
         && !IsCompleteBehaviour(item)
-        && !UniteStages.IsTraining(item)
+        && !IsTraining(item)
         && item.Corners.Count > 0
         && item.Corners.Values.All(pass => pass)
         && !string.IsNullOrWhiteSpace(item.PolicySha256)
@@ -75,7 +82,7 @@ public static partial class UniteHomeTree
         if (factory is null
             || item.Category != UniteInventoryCategories.Behaviour
             || IsCompleteBehaviour(item)
-            || UniteStages.IsTraining(item)
+            || IsTraining(item)
             || IsReadyToComplete(item))
         {
             return null;
@@ -123,7 +130,7 @@ public static partial class UniteHomeTree
     public static bool CanStartOrRestart(UniteInventoryItemDto item, int? queuePosition = null) =>
         item.Category == UniteInventoryCategories.Behaviour
         && !IsCompleteBehaviour(item)
-        && !UniteStages.IsTraining(item)
+        && !IsTraining(item)
         && !IsReadyToComplete(item)
         && queuePosition != 1
         && !string.Equals(item.Status, "Retired", StringComparison.OrdinalIgnoreCase)
@@ -135,7 +142,7 @@ public static partial class UniteHomeTree
     /// </summary>
     public static string? FactoryLink(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null)
     {
-        if (queuePosition is null && !UniteStages.IsTraining(item) && LiveTrainingFor(item, factory) is null)
+        if (queuePosition is null && !IsTraining(item) && LiveTrainingFor(item, factory) is null)
             return null;
         var parts = new List<string>(3);
         if (!string.IsNullOrWhiteSpace(item.BehaviourId))
@@ -200,7 +207,7 @@ public static partial class UniteHomeTree
             return score is not null ? $"{step} · retrying ({score})" : step;
         }
 
-        if (UniteStages.IsTraining(item))
+        if (IsTraining(item))
             return score is not null ? $"Retrying ({score})" : "Training now";
 
         if (queuePosition is > 0)
@@ -241,7 +248,7 @@ public static partial class UniteHomeTree
             var pct = (int)Math.Clamp(Math.Round(100.0 * iter / total), 0, 100);
             return string.Create(CultureInfo.InvariantCulture, $"Training · {pct}%");
         }
-        if (UniteStages.IsTraining(item))
+        if (IsTraining(item))
         {
             if (item.ProgressPercent is { } p && !double.IsNaN(p) && !double.IsInfinity(p))
             {
@@ -371,7 +378,7 @@ public static partial class UniteHomeTree
             var inProgress = new List<UniteInventoryItemDto>();
 
             foreach (var run in own
-                .Where(i => i.Category == UniteInventoryCategories.Training && UniteStages.IsTraining(i))
+                .Where(i => i.Category == UniteInventoryCategories.Training && IsTraining(i))
                 .OrderByDescending(i => i.UpdatedAt)
                 .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
             {
@@ -427,73 +434,9 @@ public static partial class UniteHomeTree
         };
     }
 
-    public static bool ForcesRunsOpen(string filter, string? search) =>
-        string.Equals(filter, UniteInventoryCategories.Training, StringComparison.Ordinal)
-        || !string.IsNullOrWhiteSpace(search);
-
     public static bool IsActiveRun(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Training
         && item.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase);
-
-    public static List<UniteInventoryItemDto> OrderChildren(
-        IReadOnlyList<UniteInventoryItemDto> items,
-        string filter,
-        string? search,
-        IReadOnlySet<string> expandedBehaviours,
-        string? pinnedRunId = null)
-    {
-        var ordered = new List<UniteInventoryItemDto>(items.Count);
-        var behaviours = items.Where(i => i.Category == UniteInventoryCategories.Behaviour)
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var runsByBehaviour = items.Where(i => i.Category == UniteInventoryCategories.Training && !string.IsNullOrWhiteSpace(i.BehaviourId))
-            .GroupBy(i => i.BehaviourId, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.UpdatedAt).ToList(), StringComparer.Ordinal);
-        var placedRuns = new HashSet<string>(StringComparer.Ordinal);
-        var showRuns = ForcesRunsOpen(filter, search);
-
-        foreach (var b in behaviours)
-        {
-            ordered.Add(b);
-            if (runsByBehaviour.TryGetValue(b.BehaviourId, out var runs))
-            {
-                var showAll = showRuns || expandedBehaviours.Contains(b.BehaviourId);
-                foreach (var r in runs)
-                {
-                    placedRuns.Add(r.Id);
-                    if (showAll || string.Equals(r.Id, pinnedRunId, StringComparison.Ordinal))
-                        ordered.Add(r);
-                }
-            }
-        }
-
-        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Training && !placedRuns.Contains(i.Id))
-            .OrderByDescending(i => i.UpdatedAt));
-        ordered.AddRange(items.Where(i => i.Category == UniteInventoryCategories.Brain)
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase));
-        ordered.AddRange(items.Where(i => i.Category is not (UniteInventoryCategories.Behaviour or UniteInventoryCategories.Training or UniteInventoryCategories.Brain)));
-        return ordered;
-    }
-
-    public static string DisplayName(UniteInventoryItemDto item, bool isNestedRun, TimeZoneInfo? timeZone = null)
-    {
-        if (!isNestedRun)
-            return item.Name;
-
-        var stamp = FormatRunTimestamp(item, timeZone);
-        if (stamp is null)
-            return item.Id.Length > 0 ? item.Id : item.Name;
-
-        return string.IsNullOrWhiteSpace(item.Where)
-            ? stamp
-            : $"{stamp} · {item.Where}";
-    }
-
-    /// <summary>The items that belong to no model in the inventory: deployed brains whose model is gone, orphan runs, AI skills.</summary>
-    public static List<UniteInventoryItemDto> Unlinked(IReadOnlyCollection<UniteInventoryItemDto> items)
-    {
-        var models = items.Where(IsModel).Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
-        return [.. items.Where(i => !IsModel(i) && (string.IsNullOrWhiteSpace(i.ModelId) || !models.Contains(i.ModelId)))];
-    }
 
     private static bool IsModel(UniteInventoryItemDto item) =>
         item.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject;
@@ -505,25 +448,4 @@ public static partial class UniteHomeTree
             : (isNestedRun || !includeWhere) ? "" : item.Where;
         return string.Join(" · ", new[] { item.Details, where }.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
-
-    private static string? FormatRunTimestamp(UniteInventoryItemDto item, TimeZoneInfo? timeZone)
-    {
-        if (item.UpdatedAt is { } when)
-        {
-            var local = TimeZoneInfo.ConvertTime(when, timeZone ?? TimeZoneInfo.Local);
-            return local.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
-        }
-
-        var match = RunIdTimestampRegex().Match(item.Id);
-        if (match.Success && DateTime.TryParseExact(
-                match.Groups[1].Value, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
-        {
-            return parsed.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
-        }
-
-        return null;
-    }
-
-    [GeneratedRegex(@"_(\d{8}_\d{6})$")]
-    private static partial Regex RunIdTimestampRegex();
 }

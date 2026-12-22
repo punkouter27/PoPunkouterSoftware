@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Client;
 
 public partial class GlobalFactory
 {
-    private enum DrawerMode { None, AddModel, AddBehaviour }
+    private enum DrawerMode { None, AddModel, AddBehaviour, Benchmarks }
 
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(10);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
@@ -17,6 +17,9 @@ public partial class GlobalFactory
     [SupplyParameterFromQuery(Name = "behaviour")] public string? HighlightBehaviour { get; set; }
     [SupplyParameterFromQuery(Name = "model")] public string? HighlightModel { get; set; }
     [SupplyParameterFromQuery(Name = "skill")] public string? HighlightSkill { get; set; }
+    [SupplyParameterFromQuery(Name = "benchmarks")] public string? OpenBenchmarksQuery { get; set; }
+
+    private bool _benchmarksAutoOpened;
 
     private bool HasHighlight =>
         !string.IsNullOrWhiteSpace(HighlightBehaviour)
@@ -144,6 +147,24 @@ public partial class GlobalFactory
         _timer = new PeriodicTimer(RefreshEvery);
         _ = RefreshLoopAsync(_timer, _cts.Token);
         await StartSignalRAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_benchmarksAutoOpened && !string.IsNullOrWhiteSpace(OpenBenchmarksQuery) && _drawer is not null)
+        {
+            _benchmarksAutoOpened = true;
+            await OpenBenchmarksDrawerAsync();
+        }
+    }
+
+    private async Task OpenBenchmarksDrawerAsync()
+    {
+        _drawerMode = DrawerMode.Benchmarks;
+        _drawerTitle = "Compute benchmarks";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
     }
 
     private async Task StartSignalRAsync()

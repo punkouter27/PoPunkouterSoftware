@@ -36,7 +36,7 @@
 
         @if (_result is { } res)
         {
-            <ActionResult Ok="@res.Ok" Summary="@BehaviourTrainingPanel.FirstLine(res.Message)" Details="@res.Message" OpenDetails="@(!res.Ok)" />
+            <ActionResult Ok="@res.Ok" Summary="@GlobalFormat.FirstLine(res.Message)" Details="@res.Message" OpenDetails="@(!res.Ok)" />
         }
     </details>
 }

@@ -14,13 +14,5 @@ public static class SpeedFormat
     public static string Duration(double hours) =>
         hours >= 1 ? Inv($"{hours:0.#} h") : hours * 60 >= 1 ? Inv($"{hours * 60:0} min") : Inv($"{Math.Max(1, Math.Round(hours * 3600)):0} s");
 
-    public static string DurationMinutes(double? minutes) => minutes switch
-    {
-        null => "—",
-        < 0.5 => "under 1 min",
-        < 60 => Inv($"{minutes.Value:0} min"),
-        _ => Inv($"{minutes.Value / 60:0.0} h"),
-    };
-
     private static string Inv(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
 }

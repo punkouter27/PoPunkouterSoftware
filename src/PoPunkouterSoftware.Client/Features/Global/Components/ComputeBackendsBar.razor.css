@@ -22,13 +22,6 @@
     font-weight: 600;
 }
 
-.compute-bar__caption {
-    margin: 0;
-    font-size: var(--po-text-xs);
-    color: var(--po-text-muted);
-    line-height: 1.4;
-}
-
 .compute-bar__bench {
     margin-left: auto;
     font-size: var(--po-text-xs);

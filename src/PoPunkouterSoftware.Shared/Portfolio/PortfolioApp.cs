@@ -8,8 +8,7 @@ namespace PoPunkouterSoftware.Shared;
 /// <see cref="Status"/>, which the API contract tests pin, and <see cref="Category"/>.
 /// <c>InventoryGeneratedAt</c> and <c>Technologies</c> were serialised onto every card in
 /// the response and read by nothing after the design pass stripped the card down to
-/// screenshot + name + description + link. They stay in apps.json as catalog metadata.
-/// <see cref="GithubRepo"/> came back on 2026-10-30 with a reader: the Ctrl+K palette.</para>
+/// screenshot + name + description + link. They stay in apps.json as catalog metadata.</para>
 /// </summary>
 public record PortfolioApp
 {
@@ -23,7 +22,7 @@ public record PortfolioApp
     public string Description { get; init; } = "";
     public string Url { get; init; } = "";
     public string Status { get; init; } = "unknown";
-    /// <summary>"owner/repo" from the catalog — the Ctrl+K palette's repo and Actions links. Null when the catalog names none.</summary>
+    /// <summary>"owner/repo" from the catalog. Null when the catalog names none.</summary>
     public string? GithubRepo { get; init; }
     /// <summary>github.com link to the app's source; null when the catalog names no repo or the
     /// scan found it private (an anonymous visitor would get a 404).</summary>

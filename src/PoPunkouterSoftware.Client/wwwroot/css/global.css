@@ -282,11 +282,11 @@ main .rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accen
 .model-import__textarea { width: 100%; font-family: inherit; }
 .model-import__examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .model-import__modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--po-space-2); }
-.model-import__advanced, .training-more { border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); padding: 6px var(--po-space-3); background: var(--po-surface); }
-.model-import__advanced > summary, .training-more > summary { cursor: pointer; font-size: var(--po-text-sm); font-weight: 600; color: var(--po-text-muted); }
-.model-import__advanced[open] > summary, .training-more[open] > summary { margin-bottom: var(--po-space-2); color: var(--po-text); }
+.model-import__advanced { border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); padding: 6px var(--po-space-3); background: var(--po-surface); }
+.model-import__advanced > summary { cursor: pointer; font-size: var(--po-text-sm); font-weight: 600; color: var(--po-text-muted); }
+.model-import__advanced[open] > summary { margin-bottom: var(--po-space-2); color: var(--po-text); }
 .model-import__advanced > summary code { font-weight: 400; }
-.model-import__advanced[open], .training-more[open] { display: flex; flex-direction: column; gap: var(--po-space-2); }
+.model-import__advanced[open] { display: flex; flex-direction: column; gap: var(--po-space-2); }
 .model-import__next { margin: var(--po-space-1) 0 0; font-size: var(--po-text-sm); }
 
 /* What a button did, under that button (ActionResult): one line, and the full output folded under "Details". */
@@ -299,7 +299,6 @@ main .rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accen
 .action-result__details > summary { cursor: pointer; font-size: var(--po-text-xs); color: var(--po-text-muted); }
 .action-result__details pre { margin: 4px 0 0; max-height: 16rem; overflow: auto; }
 
-.training-plan { display: flex; flex-direction: column; gap: 2px; font-size: var(--po-text-sm); }
 .model-preview { display: flex; flex-direction: column; gap: var(--po-space-2); margin-top: var(--po-space-3); padding: var(--po-space-3);
     border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); background: var(--po-surface); }
 .model-preview__stage { width: 100%; aspect-ratio: 3 / 2; border-radius: var(--po-radius-sm); overflow: hidden;
@@ -327,7 +326,6 @@ main .rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accen
 .field-error { color: var(--po-danger); font-size: 0.85em; }
 .behaviour-problem { color: var(--po-danger); border-left: 3px solid var(--po-danger); padding-left: 8px; margin: 0; }
 .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.brains-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 
 /* Host badge (Local PC vs Azure cloud mode) at the end of the tab line. */
 .global-hostbar { display: inline-flex; align-items: center; margin-left: auto; font-size: var(--po-text-xs); line-height: 1.4; }

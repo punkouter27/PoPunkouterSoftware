@@ -1,29 +1,14 @@
-@page "/global/benchmarks"
 @namespace PoPunkouterSoftware.Client
-@attribute [Authorize]
-@rendermode WasmRenderModes.Interactive
 @using System.Globalization
 @using PoPunkouterSoftware.Shared
 @implements IDisposable
 @inject PortfolioApiClient Api
 @inject NotificationService Notifications
 
-@* Benchmarks: one consolidated master-detail RadzenDataGrid combining backend selection/availability,
-   latest measured throughput bars, projected full-training time/cost, and expandable per-backend probe history. *@
-<GlobalPageShell Title="Benchmarks" CssClass="bench-page">
-    <Header>
-        <div>
-            <h1>Benchmarks</h1>
-            <p class="app-note">@UniteSections.Benchmarks</p>
-        </div>
-        <div class="bench-head-actions">
-            <RadzenButton Text="Refresh probes" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
-                          Size="ButtonSize.Small" Click="@(() => LoadAsync(forceProbe: true))" Disabled="@_loading"
-                          aria-label="Refresh probes and benchmark history" />
-        </div>
-    </Header>
-
-    <ChildContent>
+@* Benchmarks panel (opened inside a Software Factory drawer): consolidated master-detail RadzenDataGrid combining
+   backend selection/availability, latest measured throughput bars, projected full-training time/cost, and expandable probe history. *@
+<div class="bench-page">
+    <p class="app-note">Run short throughput probes across laptop, Google Colab, and Google Cloud to compare speed and cost per behavior.</p>
         @if (_loading && _suite is null)
         {
             <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading compute benchmarks" />
@@ -55,10 +40,15 @@
                             </p>
                         }
                     </div>
-                    <ComputeBackendsBar Backends="@suite.Backends"
-                                        ColabUsage="@suite.ColabUsage"
-                                        ActivePrefix="Fastest available"
-                                        ShowChips="false" />
+                    <div class="bench-head-actions">
+                        <ComputeBackendsBar Backends="@suite.Backends"
+                                            ColabUsage="@suite.ColabUsage"
+                                            ActivePrefix="Fastest available"
+                                            ShowChips="false" />
+                        <RadzenButton Text="Refresh probes" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                      Size="ButtonSize.ExtraSmall" Click="@(() => LoadAsync(forceProbe: true))" Disabled="@_loading"
+                                      aria-label="Refresh probes and benchmark history" />
+                    </div>
                 </div>
 
                 <div class="bench-controls">
@@ -324,5 +314,4 @@
                 </div>
             </section>
         }
-    </ChildContent>
-</GlobalPageShell>
+</div>

@@ -1,4 +1,4 @@
-/* Benchmarks (/global/benchmarks): single consolidated master-detail RadzenDataGrid.
+/* Benchmarks panel (drawer in /global/factory): single consolidated master-detail RadzenDataGrid.
    Every colour uses --po-* tokens (no hardcoded hex literals). */
 
 .bench-head-actions {

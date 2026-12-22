@@ -1,7 +1,7 @@
 @namespace PoPunkouterSoftware.Client
 
-@* The one CI badge on the /global pages: tone from GlobalFormat.CiTone (one failing rule, GlobalCi),
-   text "CI <conclusion>". Ship board, Showroom, Fleet and New idea each drew this differently before. *@
+@* CI status badge used by the Portfolio fleet health table: tone from GlobalFormat.CiTone (one failing rule, GlobalCi),
+   text "CI <conclusion>". *@
 <SeverityBadge Tone="@GlobalFormat.CiTone(Conclusion)" Text="@Label" Class="@Class" title="@Title" />
 
 @code {

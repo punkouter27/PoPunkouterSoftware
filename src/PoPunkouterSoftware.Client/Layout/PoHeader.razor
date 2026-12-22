@@ -35,20 +35,6 @@
                 }
             </NotAuthorized>
         </AuthorizeView>
-        @if (!Nav.ToBaseRelativePath(Nav.Uri).StartsWith("signin", StringComparison.OrdinalIgnoreCase))
-        {
-            <details class="po-header__settings-menu" style="position:relative;">
-                <summary class="po-header__settings" aria-label="Settings" title="Settings" style="list-style:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;cursor:pointer;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                </summary>
-                <div class="po-header__settings-panel" style="position:absolute;right:0;top:calc(100% + 6px);min-width:220px;padding:12px;border-radius:10px;border:1px solid var(--po-border);background:var(--po-surface);box-shadow:0 8px 24px rgba(0,0,0,0.22);z-index:100;display:grid;gap:8px;font-size:0.85rem;">
-                    <div style="font-weight:700;">Settings</div>
-                    <div><span style="opacity:0.75;">Theme:</span> Follows device</div>
-                    <div><span style="opacity:0.75;">UNITE training:</span> <a href="/global/home">UNITE Home</a></div>
-                    <div><span style="opacity:0.75;">System status:</span> <a href="/diag">Diagnostics (/diag)</a></div>
-                </div>
-            </details>
-        }
     </div>
 </nav>
 

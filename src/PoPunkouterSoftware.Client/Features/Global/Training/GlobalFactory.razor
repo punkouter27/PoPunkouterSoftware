@@ -105,7 +105,7 @@
                                 ActiveTraining="@_data?.Training"
                                 AriaLabel="Dark software factory compute backends"
                                 ShowChips="true"
-                                ShowBenchmarksLink="true"
+                                OnOpenBenchmarks="OpenBenchmarksDrawerAsync"
                                 AllowToggleUnavailable="@(_host is { IsLocalPc: false })"
                                 Disabled="@_acting"
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
@@ -160,7 +160,6 @@
                 }
                 else
                 {
-                    <p class="app-note factory-queue-help">Live builds and training runs appear with progress inline. Drag any queued row by its handle to reprioritize.</p>
                     <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById"
                                        CompletionById="@completionById" BestScoreById="@bestScoreById"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
@@ -195,6 +194,12 @@
                                        RequirementsLocked="false"
                                        OnCreatureSelected="OnEditCreatureSelected"
                                        OnSaved="OnBehaviourSavedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
+                </div>
+            }
+            else if (_drawerMode == DrawerMode.Benchmarks)
+            {
+                <div class="app-page global-page app-drawer__body">
+                    <BenchmarksPanel @key="_drawerKey" />
                 </div>
             }
         </AppDrawer>

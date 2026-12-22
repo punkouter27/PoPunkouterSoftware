@@ -5,7 +5,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Client;
 
 /// <summary>
-/// One line of the unified "In progress" strip (<c>TrainingNowStrip</c>) on Software Factory and UNITE Home:
+/// One line of live in-progress work on Software Factory and UNITE Home:
 /// covers both active model creation/import jobs (<see cref="Kind"/> = <c>"model"</c>) and live behavior training runs
 /// (<see cref="Kind"/> = <c>"behavior"</c>). <see cref="BehaviourId"/> is what Stop acts on.
 /// </summary>

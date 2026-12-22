@@ -33,10 +33,6 @@ public sealed class GlobalBrainsTests : IDisposable
         return new GlobalDataStore(dir);
     }
 
-    private static GlobalStoreBrainDto Brain(string name, string creature = GlobalBrainStore.DefaultCreature, bool portable = false,
-        string status = "dev", string? published = "2026-11-29") =>
-        new() { Name = name, Creature = creature, Portable = portable, Status = status, Published = published, PolicySha256 = new string('a', 64) };
-
     private static void CommittedSnapshot_ReadsTheStoreAndTheR1Backlog()
     {
         var brains = new GlobalDataStore(SnapshotDir()).LoadBrains();
@@ -116,43 +112,6 @@ public sealed class GlobalBrainsTests : IDisposable
         brains.TargetRepos.Should().Equal("PoAlpha", "PoZed");
     }
 
-    private static void Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest()
-    {
-        var all = new[]
-        {
-            Brain("old", published: "2026-11-01"),
-            Brain("new", published: "2026-11-29"),
-            Brain("port", portable: true, status: "release", published: "2026-10-01"),
-            Brain("legacy", status: "legacy", published: "2026-12-01"),
-            Brain("dog", creature: "go2"),
-        };
-
-        GlobalBrainStore.Filter(all, GlobalBrainStore.DefaultCreature, portableOnly: false).Select(b => b.Name)
-            .Should().Equal("port", "new", "old", "legacy");
-        GlobalBrainStore.Filter(all, GlobalBrainStore.DefaultCreature, portableOnly: true).Select(b => b.Name).Should().Equal("port");
-        GlobalBrainStore.Filter(all, "", portableOnly: false).Should().HaveCount(5);
-    }
-
-    private static void CornersTone_ByShareOfCornersPassed(int? passed, int? total, StatusTone tone) =>
-        GlobalBrainStore.CornersTone(passed, total).Should().Be(tone);
-
-    private static void SkillTone_ByStatus(string? status, StatusTone tone) => GlobalBrainStore.SkillTone(status).Should().Be(tone);
-
-    private static void CopyRules_AndTheFetchCommand()
-    {
-        var sha = new string('f', 64);
-        GlobalBrainStore.CanCopy(Brain("x")).Should().BeTrue();
-        GlobalBrainStore.CanCopy(Brain("x", status: "legacy")).Should().BeFalse("loaders refuse legacy brains");
-        GlobalBrainStore.CanCopy(new GlobalStoreBrainDto { Name = "short", PolicySha256 = "abc" }).Should().BeFalse();
-
-        GlobalBrainStore.FetchCommand(sha, "PoBoxUnreal").Should().Be($"python unite\\tools\\brains.py fetch {sha} --out ..\\PoBoxUnreal\\unite/brains");
-        GlobalBrainStore.FetchCommand(sha, null).Should().Contain("<TargetRepo>");
-        TextFormat.ShortSha(sha).Should().HaveLength(12);
-        TextFormat.ShortSha(null).Should().Be("–");
-        GlobalBrainStore.Corners(7, 10).Should().Be("7/10");
-        GlobalBrainStore.Corners(null, null).Should().BeNull();
-    }
-
     // The behaviour workshop (docs/architecture.md, R1 behaviour workshop): the seed from the committed R1 backlog, the status order, and the
     // table row round-trip. Nothing is ever seeded or read back as Complete: only the owner says that.
     private static void Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow()
@@ -202,8 +161,6 @@ public sealed class GlobalBrainsTests : IDisposable
         UniteBehaviourCatalog.IsValidId("r1_walk").Should().BeTrue();
         UniteBehaviourCatalog.IsValidId("r1/walk").Should().BeFalse();
         UniteBehaviourCatalog.IsValidId("").Should().BeFalse();
-        GlobalBrainStore.BehaviourTone(BehaviourStatuses.Complete).Should().Be(StatusTone.Good);
-        GlobalBrainStore.BehaviourTone(BehaviourStatuses.NotTrained).Should().Be(StatusTone.Muted);
     }
 
     // Slice 2: the add / edit rules. The form and the endpoint share the validator; the catalog decides what an
@@ -405,24 +362,13 @@ public sealed class GlobalBrainsTests : IDisposable
     public void GlobalBrainsTests_Group02()
     {
         Step.Run("TargetRepos_AreThePoGitReposOfTheFleetCrawl", () => TargetRepos_AreThePoGitReposOfTheFleetCrawl());
-        Step.Run("Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest", () => Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest());
-    }
-
-    [Fact]
-    public void GlobalBrainsTests_Group03()
-    {
-        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(10, 10, StatusTone.Good));
-        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(7, 10, StatusTone.Warn));
-        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(2, 10, StatusTone.Bad));
-        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(null, 10, StatusTone.Muted));
-        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(3, 0, StatusTone.Muted));
-        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("robot-ready", StatusTone.Good));
-        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("portable", StatusTone.Good));
-        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("release", StatusTone.Info));
-        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("dev", StatusTone.Warn));
-        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("none", StatusTone.Bad));
-        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus(null, StatusTone.Bad));
-        Step.Run("CopyRules_AndTheFetchCommand", () => CopyRules_AndTheFetchCommand());
+        Step.Run("GlobalBrainStore_LabelsAndUrls", () =>
+        {
+            GlobalBrainStore.CornerLabel("friction_lo").Should().Be("Slippery");
+            GlobalBrainStore.CornerLabel("slope", GlobalBrainStore.DefaultCreature).Should().Be("8° slope");
+            GlobalBrainStore.CornerLabel("slope", "go2").Should().Be("5° slope");
+            GlobalBrainStore.GalleryUrl("go2.webp").Should().Be("/api/global/unite/gallery/go2.webp");
+        });
     }
 
 }

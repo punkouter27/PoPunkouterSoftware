@@ -5,7 +5,7 @@
    PoBuildStamp in Directory.Build.props and read through Services/Ui/BuildStamp.cs, so this
    stamp (server-rendered) and /diag (WASM) show the same value. On a phone it rides above the
    bottom nav (--po-stamp-lift, BottomNav.razor.css). It links to /diag (System status), the one
-   visible way there besides Ctrl+K; main keeps a stamp-high gap at its foot, so it never sits on a tap target. *@
+   visible way to System status; main keeps a stamp-high gap at its foot, so it never sits on a tap target. *@
 <footer class="app-build-version" aria-label="Application build version">
     <a class="po-version" href="/diag" title="Build @BuildStamp.Value · System status">v@(BuildStamp.Value)</a>
 </footer>

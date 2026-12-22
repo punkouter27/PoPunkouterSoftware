@@ -182,7 +182,3 @@
     margin: 0 0 var(--po-space-2);
     font-size: var(--po-text-sm);
 }
-
-.factory-queue-help {
-    margin: 0 0 var(--po-space-1);
-}
