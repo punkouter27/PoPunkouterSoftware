@@ -123,9 +123,18 @@
 }
 
 .bench-backend-cell__meta,
-.bench-backend-cell__reason {
+.bench-backend-cell__reason,
+.bench-child-note {
     font-size: var(--po-text-xs);
     line-height: 1.35;
+}
+
+.bench-backend-cell__reason,
+.bench-child-note {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .bench-speed-cell {
@@ -133,6 +142,10 @@
     flex-direction: column;
     gap: 4px;
     font-size: var(--po-text-sm);
+}
+
+.bench-speed-cell .app-note {
+    font-size: var(--po-text-xs);
 }
 
 .bench-bar-track {
@@ -195,17 +208,42 @@
     .bench-phone-meta {
         display: block;
     }
-}
 
-@media (min-width: 641px) {
-    ::deep .bench-master-grid .rz-grid-table {
-        table-layout: fixed;
+    ::deep .bench-master-grid col {
+        width: auto !important;
+        min-width: 0 !important;
+    }
+
+    ::deep .bench-master-grid td,
+    ::deep .bench-master-grid th {
+        min-width: 0 !important;
     }
 }
 
-::deep .bench-master-grid .rz-cell-data {
+@media (min-width: 641px) {
+    ::deep .bench-master-grid .rz-grid-table,
+    ::deep .bench-child-grid .rz-grid-table {
+        table-layout: fixed;
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
+::deep .bench-master-grid thead th:last-child,
+::deep .bench-master-grid tbody td:last-child {
+    padding-right: var(--po-space-2);
+}
+
+::deep .bench-master-grid thead th:last-child .rz-column-title {
+    padding-right: 0;
+    overflow: visible;
+}
+
+::deep .bench-master-grid .rz-cell-data,
+::deep .bench-child-grid .rz-cell-data {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
 }

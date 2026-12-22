@@ -151,7 +151,7 @@
                                     class="global-datagrid bench-master-grid"
                                     AriaLabel="Compute backends, speed comparison, and saved benchmark runs">
                         <Columns>
-                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="" Width="44px" TextAlign="TextAlign.Center">
+                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="" Width="38px" TextAlign="TextAlign.Center">
                                 <Template Context="row">
                                     <span @onclick:stopPropagation="true">
                                         <RadzenCheckBox TValue="bool" Value="@_selectedMethods.Contains(row.Backend.Id)"
@@ -188,7 +188,7 @@
                                         </div>
                                         @if (!string.IsNullOrWhiteSpace(row.Backend.Reason))
                                         {
-                                            <div class="app-note bench-backend-cell__reason">@row.Backend.Reason</div>
+                                            <div class="app-note bench-backend-cell__reason" title="@row.Backend.Reason">@row.Backend.Reason</div>
                                         }
                                         <span class="is-phone-only bench-phone-meta">
                                             @(row.Latest is { StepsPerSecond: > 0 } m ? $"{FormatSps(m.StepsPerSecond)} · {FormatDuration(m.ProjectedFullMinutes)} · {FormatCostWithCu(m)}" : "Not benchmarked yet")
@@ -196,7 +196,7 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="Speed (steps/s)" Width="185px"
+                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="Speed &amp; est." Width="148px"
                                                   CssClass="is-secondary" HeaderCssClass="is-secondary">
                                 <Template Context="row">
                                     @if (row.Latest is { StepsPerSecond: > 0 } measured)
@@ -207,6 +207,10 @@
                                                 <div class="bench-bar-fill @(row.IsFastestMeasured ? "is-fastest" : null)"
                                                      style="@($"width: {row.BarPercent.ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
                                             </div>
+                                            @if (measured.ProjectedFullMinutes > 0)
+                                            {
+                                                <span class="app-note">@FormatDuration(measured.ProjectedFullMinutes) · 10M</span>
+                                            }
                                         </div>
                                     }
                                     else
@@ -215,20 +219,7 @@
                                     }
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="Est. full (10M)" Width="115px"
-                                                  CssClass="is-secondary" HeaderCssClass="is-secondary">
-                                <Template Context="row">
-                                    @if (row.Latest is { ProjectedFullMinutes: > 0 } measured)
-                                    {
-                                        <strong>@FormatDuration(measured.ProjectedFullMinutes)</strong>
-                                    }
-                                    else
-                                    {
-                                        <span class="app-note">—</span>
-                                    }
-                                </Template>
-                            </RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="Est. cost" Width="135px"
+                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="Est. cost" Width="112px"
                                                   CssClass="is-secondary" HeaderCssClass="is-secondary">
                                 <Template Context="row">
                                     @if (row.Latest is { StepsPerSecond: > 0 } measured)
@@ -241,7 +232,7 @@
                                     }
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="History" Width="96px" TextAlign="TextAlign.Right"
+                            <RadzenDataGridColumn TItem="BackendBenchmarkRow" Title="History" Width="84px" TextAlign="TextAlign.Right"
                                                   CssClass="is-secondary" HeaderCssClass="is-secondary">
                                 <Template Context="row">
                                     <div class="bench-runs-cell">
@@ -268,21 +259,25 @@
                                                     class="global-datagrid bench-child-grid"
                                                     AriaLabel="@($"Saved benchmark history for {row.Backend.Label}")">
                                         <Columns>
-                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="RecordedAt" Title="When" Width="95px">
+                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="RecordedAt" Title="When" Width="80px">
                                                 <Template Context="r">
                                                     <span title="@r.RecordedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)">@GlobalFormat.Ago(r.RecordedAt)</span>
                                                 </Template>
                                             </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="BehaviourTitle" Title="Model &amp; behavior" Width="180px">
+                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="BehaviourTitle" Title="Model &amp; behavior">
                                                 <Template Context="r">
                                                     <strong>@r.ModelName</strong> · @r.BehaviourTitle
                                                     @if (!string.IsNullOrWhiteSpace(r.Hardware))
                                                     {
                                                         <div class="app-note">@r.Hardware</div>
                                                     }
+                                                    @if (!string.IsNullOrWhiteSpace(r.Note))
+                                                    {
+                                                        <div class="app-note bench-child-note" title="@r.Note">@r.Note</div>
+                                                    }
                                                 </Template>
                                             </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="Status" Title="Status" Width="96px">
+                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="Status" Title="Status" Width="84px">
                                                 <Template Context="r">
                                                     <SeverityBadge Tone="@StatusToneFor(r.Status)" Text="@StatusLabel(r.Status)" />
                                                 </Template>
@@ -293,12 +288,7 @@
                                                     <div class="app-note">@FormatDuration(r.ProjectedFullMinutes) · @FormatCostWithCu(r)</div>
                                                 </Template>
                                             </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Property="Note" Title="Details" Sortable="false">
-                                                <Template Context="r">
-                                                    <span class="app-note">@(r.Note ?? "—")</span>
-                                                </Template>
-                                            </RadzenDataGridColumn>
-                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Title="" Sortable="false" Width="44px" TextAlign="TextAlign.Right">
+                                            <RadzenDataGridColumn TItem="BenchmarkResultDto" Title="" Sortable="false" Width="40px" TextAlign="TextAlign.Right">
                                                 <Template Context="r">
                                                     <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
                                                                   Click="@(() => DeleteResultAsync(r.Id))" Disabled="@_submitting"
