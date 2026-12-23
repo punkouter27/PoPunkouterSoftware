@@ -77,6 +77,21 @@
             </section>
         }
 
+        @if (Item.BonusCorners.Count > 0)
+        {
+            var bonusPassed = Item.BonusCorners.Count(kv => kv.Value);
+            <section class="uwm-bonus" aria-label="Bonus hardening checks">
+                <strong>Bonus hardening: @bonusPassed/@Item.BonusCorners.Count</strong>
+                <div class="uwm-bonus__list">
+                    @foreach (var kv in UniteHomeTree.OrderedBonusCorners(Item.BonusCorners))
+                    {
+                        <SeverityBadge Tone="@(kv.Value ? StatusTone.Good : StatusTone.Muted)"
+                                       Text="@($"{GlobalBrainStore.CornerLabel(kv.Key, ModelId)} {(kv.Value ? "✓" : "—")}")" />
+                    }
+                </div>
+            </section>
+        }
+
         @if (_detail?.GeneratedSkill is { } gs)
         {
             <GeneratedSkillEditor BehaviourId="@BehaviourId" Skill="@gs" Disabled="@(_completing || _trainingBusy)"

@@ -100,7 +100,7 @@ public sealed partial class BehaviourLaptopTrainer(IWebHostEnvironment env, Loca
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
     public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
         string? improveFrom = null, bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null,
-        bool pipeline = false)
+        bool pipeline = false, double? stepsPerSecond = null)
     {
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
@@ -127,7 +127,7 @@ public sealed partial class BehaviourLaptopTrainer(IWebHostEnvironment env, Loca
         var command = usePipeline
             ? BehaviourTrainingPlan.LaptopPipelineCommand(behaviour, runId, effectiveImprove, useGpu, fullCurriculum, skillSpecArg, localPy)
             : BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, effectiveImprove, BehaviourTrainingPlan.LaptopPython(), quick,
-                gpu: useGpu, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg, localPython: localPy, sandbox: sandbox);
+                gpu: useGpu, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg, localPython: localPy, sandbox: sandbox, stepsPerSecond: stepsPerSecond);
         var workingDir = usePipeline ? local.RepoRoot! : TrainerDir!;
         if (dry)
         {

@@ -319,6 +319,8 @@ def _apply_corner(
 
     latency_ms = 0.0
     push_mps = 0.0
+    push_interval_s = 5.0
+    push_ang_rad_s = 0.0
     noise_on = False
     gyro_bias = np.zeros(3, dtype=np.float64)
     rough_m = 0.0
@@ -342,6 +344,10 @@ def _apply_corner(
             latency_ms = float(v)
         elif k == "push_max_mps":
             push_mps = float(v)
+        elif k == "push_interval_s":
+            push_interval_s = max(0.2, float(v))
+        elif k == "push_ang_rad_s":
+            push_ang_rad_s = max(0.0, float(v))
         elif k == "terrain_slope_max_deg":
             # Equivalent tilted gravity for a flat plane sloped at deg in a random heading
             rad = math.radians(float(v))
@@ -363,6 +369,8 @@ def _apply_corner(
     return {
         "latency_ms": latency_ms,
         "push_mps": push_mps,
+        "push_interval_s": push_interval_s,
+        "push_ang_rad_s": push_ang_rad_s,
         "noise_on": noise_on,
         "gyro_bias": gyro_bias,
         "rough_m": rough_m,
@@ -441,9 +449,37 @@ def _joint_maps(m, c):
     }
 
 
-def evaluate_policy(
+BONUS_CORNER_KEYS = ("shove_hard", "shove_rapid", "tip_knock", "slip_shove", "rough_slope_shove")
+
+
+def bonus_hardening_corners(creature: str, contract: dict | None = None) -> dict[str, dict]:
+    """Non-blocking Bonus 5 hardening gauntlet (extra training hours): scaled by creature class."""
+    kind = ""
+    if isinstance(contract, dict):
+        kind = str(contract.get("kind") or "").lower()
+    elif creature:
+        cp = L.CREATURES / str(creature) / "contract.json"
+        if cp.is_file():
+            try:
+                kind = str(json.loads(cp.read_text(encoding="utf-8")).get("kind") or "").lower()
+            except (OSError, ValueError):
+                kind = ""
+    small = kind != "humanoid" and str(creature) != "unitree_r1_a5"
+    hard_push = 0.8 if small else 1.2
+    mid_push = 0.55 if small else 0.9
+    return {
+        "shove_hard": {"push_max_mps": hard_push},
+        "shove_rapid": {"push_max_mps": mid_push, "push_interval_s": 2.0},
+        "tip_knock": {"push_max_mps": mid_push, "push_ang_rad_s": 0.5},
+        "slip_shove": {"floor_friction": 0.3, "push_max_mps": mid_push},
+        "rough_slope_shove": {"terrain_slope_max_deg": 8.0, "terrain_rough_max_m": 0.03, "push_max_mps": mid_push},
+    }
+
+
+def _evaluate_corners(
     policy: Path,
     creature: str,
+    corners_spec: dict[str, dict],
     *,
     episodes: int = 20,
     episode_s: float = 10.0,
@@ -454,12 +490,6 @@ def evaluate_policy(
     import mujoco
     import onnxruntime as ort
 
-    if skill_task(command_mode).get("kind") == "posture":  # (R50) the posture's corners and pass rule
-        import unite_posture as P  # noqa: PLC0415
-
-        return P.evaluate_posture_policy(
-            policy, creature, command_mode, episodes=episodes, episode_s=episode_s, seed=seed, smoke=smoke
-        )
     env_def = T.load_envelope()
     if not smoke and episodes < int(env_def["eval"]["episodes_min"]):
         raise SystemExit(
@@ -507,7 +537,7 @@ def evaluate_policy(
     fall_h = float(term["fall_height_frac"]) * home_z
     fall_gz = float(term["fall_upright_min"])
     noise_std = env_def["obs_noise_min_std"]
-    corners_spec, passing, _, _ = T.eval_profile(env_def, creature, c)
+    _, passing, _, _ = T.eval_profile(env_def, creature, c)
     progress_min = skill_task(command_mode).get("progress_frac_min")
 
     sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
@@ -518,7 +548,7 @@ def evaluate_policy(
     for corner_name, spec in corners_spec.items():
         cfg = _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng)
         delay_steps = int(round(cfg["latency_ms"] / (control_dt * 1000.0)))
-        push_every = max(1, int(round(5.0 / control_dt)))
+        push_every = max(1, int(round(cfg["push_interval_s"] / control_dt)))
 
         falls = 0
         limit_hits = 0
@@ -606,11 +636,15 @@ def evaluate_policy(
                     guard_last = q_star
                 d.ctrl[g_ai] = np.where(g_on, q_star, jm["default"][g_ri])
 
-                # Periodic velocity push for push corner
+                # Periodic velocity push (plus optional roll/pitch tipping knock for bonus corners)
                 if cfg["push_mps"] > 0.0 and step > 0 and step % push_every == 0 and m.nv >= 2:
                     ang = float(rng.uniform(-math.pi, math.pi))
                     d.qvel[0] += cfg["push_mps"] * math.cos(ang)
                     d.qvel[1] += cfg["push_mps"] * math.sin(ang)
+                    if cfg["push_ang_rad_s"] > 0.0 and m.nv >= 6:
+                        tang = float(rng.uniform(-math.pi, math.pi))
+                        d.qvel[3] += cfg["push_ang_rad_s"] * math.cos(tang)
+                        d.qvel[4] += cfg["push_ang_rad_s"] * math.sin(tang)
 
                 for _ in range(decimation):
                     mujoco.mj_step(m, d)
@@ -722,6 +756,67 @@ def evaluate_policy(
     return results
 
 
+def evaluate_policy(
+    policy: Path,
+    creature: str,
+    *,
+    episodes: int = 20,
+    episode_s: float = 10.0,
+    command_mode: str = "stand",
+    seed: int = 100,
+    smoke: bool = False,
+) -> dict:
+    if skill_task(command_mode).get("kind") == "posture":  # (R50) the posture's corners and pass rule
+        import unite_posture as P  # noqa: PLC0415
+
+        return P.evaluate_posture_policy(
+            policy, creature, command_mode, episodes=episodes, episode_s=episode_s, seed=seed, smoke=smoke
+        )
+    env_def = T.load_envelope()
+    c_path = L.CREATURES / str(creature) / "contract.json"
+    contract = json.loads(c_path.read_text(encoding="utf-8")) if c_path.is_file() else None
+    corners_spec, _, _, _ = T.eval_profile(env_def, creature, contract)
+    return _evaluate_corners(
+        policy,
+        creature,
+        corners_spec,
+        episodes=episodes,
+        episode_s=episode_s,
+        command_mode=command_mode,
+        seed=seed,
+        smoke=smoke,
+    )
+
+
+def evaluate_bonus_corners(
+    policy: Path,
+    creature: str,
+    *,
+    episodes: int = 20,
+    episode_s: float = 10.0,
+    command_mode: str = "stand",
+    seed: int = 200,
+    smoke: bool = False,
+) -> dict:
+    """Evaluate the non-blocking Bonus 5 hardening gauntlet (never changes required corner pass/fail)."""
+    if skill_task(command_mode).get("kind") == "posture":
+        return {}
+    c_path = L.CREATURES / str(creature) / "contract.json"
+    contract = json.loads(c_path.read_text(encoding="utf-8")) if c_path.is_file() else None
+    bonus_spec = bonus_hardening_corners(creature, contract)
+    print("[UNITE] bonus hardening checks (5):", flush=True)
+    return _evaluate_corners(
+        policy,
+        creature,
+        bonus_spec,
+        episodes=episodes,
+        episode_s=episode_s,
+        command_mode=command_mode,
+        seed=seed,
+        smoke=smoke,
+    )
+
+
 def _zero_policy(creature: str, out: Path) -> Path:
     """A plain-MLP ONNX of the creature's current interface that always outputs 0 (hold the default pose): exercises
     the evaluator without depending on a trained brain."""
@@ -774,6 +869,11 @@ def main() -> int:
     ap.add_argument("--smoke", action="store_true", help="fast 2 ep x 2 s per corner (not portable certification)")
     ap.add_argument("--out", type=Path, help="write eval.json here (default: beside policy)")
     ap.add_argument(
+        "--bonus",
+        action="store_true",
+        help="also run the non-blocking Bonus 5 hardening checks (writes bonus_eval.json; does not affect exit code)",
+    )
+    ap.add_argument(
         "--stamp-card",
         action="store_true",
         help="update <policy>.training.json eval block & re-run verify_policy --write",
@@ -802,13 +902,33 @@ def main() -> int:
     all_pass = all(r["pass"] for r in res.values())
     print(f"WROTE {out}  all_corners_pass={all_pass}")
 
+    bonus_res = None
+    if a.bonus:
+        bonus_res = evaluate_bonus_corners(
+            a.policy,
+            a.creature,
+            episodes=eps,
+            episode_s=ep_s,
+            command_mode=a.command_mode,
+            seed=a.seed + 100,
+            smoke=a.smoke,
+        )
+        if bonus_res:
+            bonus_out = out.parent / "bonus_eval.json"
+            bonus_out.write_text(json.dumps(bonus_res, indent=2) + "\n", encoding="utf-8")
+            bonus_pass = sum(1 for r in bonus_res.values() if r["pass"])
+            print(f"WROTE {bonus_out}  bonus_pass={bonus_pass}/{len(bonus_res)}")
+
     if a.stamp_card:
         card_p = T.card_path_for(a.policy)
         if not card_p.is_file():
             print(f"FAIL: --stamp-card requested but {card_p} does not exist", file=sys.stderr)
             return 2
         card = json.loads(card_p.read_text(encoding="utf-8"))
-        card["eval"] = {"episodes": eps, "corners": res, "rules_sha256": rules_sha256(a.command_mode, a.creature)}
+        ev_block = {"episodes": eps, "corners": res, "rules_sha256": rules_sha256(a.command_mode, a.creature)}
+        if bonus_res:
+            ev_block["bonus_corners"] = bonus_res
+        card["eval"] = ev_block
         card_p.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
         vp = L.UNITE / "tools" / "verify_policy.py"
         r = subprocess.run(

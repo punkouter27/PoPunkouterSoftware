@@ -62,5 +62,25 @@ public class TrainingClientTests
         PlaygroundLinks.Behaviour("r1_walk").Should().BeNull("not a Mark Complete name");
         PlaygroundLinks.Behaviour("_v2").Should().BeNull();
         GlobalFormat.FirstLine(string.Join(Environment.NewLine, "", "Saved v2.", "It is in The Playground too.")).Should().Be("Saved v2.");
+
+        // Bonus 5 hardening check labels and UNITE Home formatting.
+        GlobalBrainStore.CornerLabel("shove_hard", "audience_spider8").Should().Be("Heavy shove");
+        GlobalBrainStore.CornerLabel("shove_rapid", "audience_spider8").Should().Be("Rapid shoves");
+        GlobalBrainStore.CornerLabel("tip_knock", "audience_spider8").Should().Be("Tipping knock");
+        GlobalBrainStore.CornerLabel("slip_shove", "audience_spider8").Should().Be("Slippery shove");
+        GlobalBrainStore.CornerLabel("rough_slope_shove", "audience_spider8").Should().Be("Slope + rock shove");
+
+        var hardened = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            ModelId = "audience_spider8",
+            Status = "Complete",
+            Corners = new Dictionary<string, bool> { ["nominal"] = true, ["friction_lo"] = true, ["push"] = true, ["slope"] = true, ["rough"] = true },
+            BonusCorners = new Dictionary<string, bool> { ["rough_slope_shove"] = false, ["shove_hard"] = true, ["shove_rapid"] = true, ["slip_shove"] = true, ["tip_knock"] = true },
+        };
+        UniteHomeTree.BonusScoreText(hardened).Should().Be("+4/5 bonus");
+        UniteHomeTree.StatusDetailLine(hardened).Should().Be("Trained 100% · 5/5 checks passed · +4/5 bonus");
+        UniteHomeTree.OrderedBonusCorners(hardened.BonusCorners).Select(kv => kv.Key)
+            .Should().Equal("shove_hard", "shove_rapid", "tip_knock", "slip_shove", "rough_slope_shove");
     }
 }

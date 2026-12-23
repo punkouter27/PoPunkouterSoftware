@@ -72,6 +72,7 @@ public static class UniteBehaviourCatalog
                     Status = Normalise(r.Status),
                     Requirements = r.Requirements,
                     MinTrainingHours = r.MinTrainingHours,
+                    HardenExtraTime = r.HardenExtraTime,
                     Queued = r.Queued,
                     NeedsCode = found is null,
                     IsGeneratedSkill = found?.Generated == true,
@@ -108,6 +109,7 @@ public static class UniteBehaviourCatalog
         Status = BehaviourStatuses.NotTrained,
         Requirements = request.Requirements.Trim(),
         MinTrainingHours = request.MinTrainingHours,
+        HardenExtraTime = request.HardenExtraTime,
         Queued = request.Queued,
         UpdatedAt = now,
     };
@@ -139,6 +141,7 @@ public static class UniteBehaviourCatalog
             Importance = request.Importance,
             Requirements = requirements,
             MinTrainingHours = request.MinTrainingHours,
+            HardenExtraTime = request.HardenExtraTime,
             Queued = current.Queued,
             UpdatedAt = now,
         }, null);

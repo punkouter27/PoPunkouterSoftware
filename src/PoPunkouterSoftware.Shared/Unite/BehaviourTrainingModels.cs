@@ -82,9 +82,59 @@ public static class TrainingSchedule
         "crawl", "crawl_patrol", "walk", "walk_slow", "trot", "run", "scuttle", "footwork",
     };
 
+    private static readonly HashSet<string> PostureExactSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "leg_swing", "arm_wave", "head_look", "waist_twist", "arm_reach",
+        "cheer", "elbow_curl", "wrist_turn", "ankle_flex",
+    };
+
     /// <summary>True for locomotion skills that need more GPU iterations than posture/stand skills to pass progress checks.</summary>
     public static bool IsLocomotionSkill(string? skill) =>
         !string.IsNullOrWhiteSpace(skill) && LocomotionSkills.Contains(skill.Trim());
+
+    /// <summary>True for gantry or supine posture skills where pushes, slopes, and roughness are disabled.</summary>
+    public static bool IsPostureSkill(string? skill)
+    {
+        if (string.IsNullOrWhiteSpace(skill))
+            return false;
+        var id = skill.Trim();
+        if (id.StartsWith("supine_", StringComparison.OrdinalIgnoreCase)
+            || id.StartsWith("air_", StringComparison.OrdinalIgnoreCase)
+            || id.StartsWith("gantry_", StringComparison.OrdinalIgnoreCase)
+            || PostureExactSkills.Contains(id))
+            return true;
+        var label = BehaviourSkills.Find(id)?.Label;
+        return !string.IsNullOrEmpty(label)
+               && (label.Contains("on the stand", StringComparison.OrdinalIgnoreCase)
+                   || label.Contains("lying on the back", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Resolves the best recorded local training throughput (steps/s) for <paramref name="creature"/> on the selected backend.
+    /// Prefers the median of recorded laptop/PC runs for the same creature, then the fastest matching place median.
+    /// </summary>
+    public static (double? Rate, string? SourceLabel) ResolveLocalRate(GlobalSpeedDto? speed, string? creature, bool gpu)
+    {
+        if (speed is null)
+            return (null, null);
+        var backend = gpu ? "warp" : "cpu";
+        var model = string.IsNullOrWhiteSpace(creature) ? "" : creature.Trim();
+        var kinds = speed.Places.GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Kind);
+        var own = speed.Runs
+            .Where(r => r.Creature == model && r.Backend == backend && r.StepsPerS > 0 && kinds.GetValueOrDefault(r.Place) is "laptop" or "pc")
+            .Select(r => r.StepsPerS)
+            .Order()
+            .ToList();
+        if (own.Count > 0)
+            return (own[own.Count / 2], $"recorded {model} speed");
+
+        var place = speed.Places
+            .Where(p => p.Backend == backend && p.MedianStepsPerS > 0 && (gpu || p.Kind is "laptop" or "pc"))
+            .MaxBy(p => p.MedianStepsPerS);
+        return place is not null
+            ? (place.MedianStepsPerS, $"{place.Name} median")
+            : (null, null);
+    }
 
     /// <summary>The iterations a new run trains (a Continue keeps its checkpoint's own schedule instead).</summary>
     public static int PlannedIterations(bool gpu, bool quick, string? skill = null) =>

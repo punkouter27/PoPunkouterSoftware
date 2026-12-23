@@ -59,6 +59,26 @@
         <div class="global-note">
             @est.Iters.ToString("N0") iters · @SpeedFormat.Steps(est.Steps) steps · @(est.UsesGpu ? "Laptop GPU" : "CPU") · @est.Basis@(est.Scaled ? $" · scaled to {Request.MinTrainingHours:0.##} h minimum" : "")
         </div>
+        @if (est.CanHarden)
+        {
+            <div class="behaviour-harden">
+                <span class="tp-quick">
+                    <RadzenCheckBox TValue="bool" Name="bf-harden-extra" @bind-Value="Request.HardenExtraTime"
+                                    Disabled="@_saving" AriaLabel="Use extra hours for push and shove hardening" />
+                    <RadzenLabel Component="bf-harden-extra" Text="Use extra hours for push & shove hardening" />
+                </span>
+                <div class="global-note">
+                    @if (Request.HardenExtraTime)
+                    {
+                        <text>Learns the base skill in the first ~@SpeedFormat.Duration(est.BaseHours) (@est.BaseIters.ToString("N0") iters), then uses the remaining ~@SpeedFormat.Duration(est.ExtraHours) to adaptively harden and test <strong>5 bonus challenges</strong> (Heavy shove, Rapid shoves, Tipping knock, Slippery shove, Slope + rock shove) without blocking the required contract checks.</text>
+                    }
+                    else
+                    {
+                        <text>Spreads the standard curriculum evenly across all ~@SpeedFormat.Duration(est.Hours) without extra push hardening.</text>
+                    }
+                </div>
+            </div>
+        }
     </div>
 
     @if (IsNew)
@@ -172,7 +192,7 @@
     private GlobalHostCapabilitiesDto? _host;
     private GlobalSpeedDto? _speed;
 
-    private sealed record EstimateInfo(double Hours, int Iters, long Steps, bool UsesGpu, string Basis, bool Scaled);
+    private sealed record EstimateInfo(double Hours, int Iters, long Steps, bool UsesGpu, string Basis, bool Scaled, int BaseIters, double BaseHours, double ExtraHours, bool CanHarden);
 
     private string? EffectiveSkill =>
         IsNew ? (string.IsNullOrEmpty(_selectedSkill) ? null : _selectedSkill) : Request.Skill;
@@ -183,39 +203,18 @@
         {
             var skill = EffectiveSkill;
             var usesGpu = _host?.HasLaptopGpu == true && (skill is null || TrainingSchedule.GpuSupports(skill, Skills));
-            var backend = usesGpu ? "warp" : "cpu";
-            double? rate = null;
-            var basis = usesGpu ? "typical GPU speed" : "typical CPU speed";
-            if (_speed is not null)
-            {
-                var kinds = _speed.Places.GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Kind);
-                var own = _speed.Runs
-                    .Where(r => r.Creature == Model && r.Backend == backend && r.StepsPerS > 0 && kinds.GetValueOrDefault(r.Place) is "laptop" or "pc")
-                    .Select(r => r.StepsPerS)
-                    .Order()
-                    .ToList();
-                if (own.Count > 0)
-                {
-                    rate = own[own.Count / 2];
-                    basis = $"recorded {Model} speed ({SpeedFormat.Rate(rate.Value)})";
-                }
-                else
-                {
-                    var place = _speed.Places
-                        .Where(p => p.Backend == backend && p.MedianStepsPerS > 0 && (usesGpu || p.Kind is "laptop" or "pc"))
-                        .MaxBy(p => p.MedianStepsPerS);
-                    if (place is not null)
-                    {
-                        rate = place.MedianStepsPerS;
-                        basis = $"{place.Name} median ({SpeedFormat.Rate(rate.Value)})";
-                    }
-                }
-            }
+            var (rate, sourceLabel) = TrainingSchedule.ResolveLocalRate(_speed, Model, usesGpu);
+            var basis = rate is > 0 && sourceLabel is not null
+                ? $"{sourceLabel} ({SpeedFormat.Rate(rate.Value)})"
+                : (usesGpu ? "typical GPU speed" : "typical CPU speed");
             var baseIters = TrainingSchedule.PlannedIterations(usesGpu, quick: false, skill);
+            var baseHours = TrainingSchedule.EstimateRunHours(usesGpu, quick: false, skill, rate, minTrainingHours: null);
             var iters = TrainingSchedule.PlannedIterations(usesGpu, quick: false, skill, Request.MinTrainingHours, rate);
             var hours = TrainingSchedule.EstimateRunHours(usesGpu, quick: false, skill, rate, Request.MinTrainingHours);
+            var extraHours = Math.Max(0.0, hours - baseHours);
             var steps = iters * TrainingSchedule.StepsPerIteration(usesGpu);
-            return new EstimateInfo(hours, iters, steps, usesGpu, basis, iters > baseIters);
+            var canHarden = iters > baseIters && !TrainingSchedule.IsPostureSkill(skill);
+            return new EstimateInfo(hours, iters, steps, usesGpu, basis, iters > baseIters, baseIters, baseHours, extraHours, canHarden);
         }
     }
 

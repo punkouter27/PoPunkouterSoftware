@@ -53,6 +53,7 @@ public static class CandidateEvaluator
         var card = Parse(cardJson);
         var evalNode = Parse(evalJson) ?? card?["eval"]?["corners"];
         var corners = ReadCorners(evalNode);
+        var bonusCorners = ReadCorners(card?["eval"]?["bonus_corners"]);
         var minEpisodes = evalNode is JsonObject eo && eo.Count > 0
             ? eo.Select(kv => kv.Value?["episodes"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : 0).Min()
             : 0;
@@ -134,6 +135,7 @@ public static class CandidateEvaluator
             RobotReady = Bool(sc, "robot_ready"),
             EnvSteps = steps,
             Corners = corners,
+            BonusCorners = bonusCorners,
             Checks = checks,
             MeetsContract = checks.All(c => c.State != ContractChecks.Fail),
             ContractMajor = UniteContractMajors.FromSidecar(Int(sc, "contract_version"), Str(sc, "mujoco")),
@@ -149,7 +151,9 @@ public static class CandidateEvaluator
     public static bool SameVerdict(BehaviourCandidateDto a, BehaviourCandidateDto b) =>
         a.Tier == b.Tier && a.Portable == b.Portable && a.Scope == b.Scope && a.Ready == b.Ready && a.RobotReady == b.RobotReady && a.MeetsContract == b.MeetsContract
         && a.Corners.Count == b.Corners.Count
-        && a.Corners.All(kv => b.Corners.TryGetValue(kv.Key, out var held) && held == kv.Value);
+        && a.Corners.All(kv => b.Corners.TryGetValue(kv.Key, out var held) && held == kv.Value)
+        && a.BonusCorners.Count == b.BonusCorners.Count
+        && a.BonusCorners.All(kv => b.BonusCorners.TryGetValue(kv.Key, out var held) && held == kv.Value);
 
     /// <summary>eval.json / card.eval.corners: <c>{corner: {pass: bool, ...}}</c> → <c>{corner: held up}</c>.</summary>
     private static Dictionary<string, bool> ReadCorners(JsonNode? node) =>

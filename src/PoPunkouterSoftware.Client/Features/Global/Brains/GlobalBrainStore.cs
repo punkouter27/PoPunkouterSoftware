@@ -25,6 +25,11 @@ public static class GlobalBrainStore
         "push" => "Side push",
         "rough" => "Rough floor",
         "obs_noise" or "sensor_noise" => "Sensor noise",
+        "shove_hard" => "Heavy shove",
+        "shove_rapid" => "Rapid shoves",
+        "tip_knock" => "Tipping knock",
+        "slip_shove" => "Slippery shove",
+        "rough_slope_shove" => "Slope + rock shove",
         _ => corner.Length > 0 ? char.ToUpperInvariant(corner[0]) + corner[1..].Replace('_', ' ') : corner,
     };
 }

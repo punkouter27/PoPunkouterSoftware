@@ -126,29 +126,47 @@ FACTOR_MIN_STRENGTH = 0.3
 # value: 0.8 m/s push, 8 deg slope, 25 ms latency) this often; uniform [0.3, 1] strengths left the corners in the tail.
 FACTOR_CORNER_PROB = 0.50
 
+# Adaptive post-base hardening (--harden --harden-after N): after the normal curriculum finishes, extra iterations
+# ratchet disturbance difficulty up when rolling falls/min stay low and back off when falls spike.
+HARDEN_PUSH_SCALE_MAX = 1.75  # ramps push_max_mps from 1.0x to 1.75x (0.8 -> 1.4 m/s)
+HARDEN_PUSH_PROB_MAX = 0.95  # push episode share up to 95%
+HARDEN_SLOPE_PROB_MAX = 0.90  # slope episode share up to 90%
+HARDEN_FACTOR_PROB_MAX = 0.85  # combo adversity factor share up to 85%
+HARDEN_INTERVAL_LO_MIN = 1.5  # push interval lower bound 4.0 -> 1.5 s
+HARDEN_INTERVAL_HI_MIN = 4.0  # push interval upper bound 10.0 -> 4.0 s
+HARDEN_ANG_PUSH_MAX = 0.6  # rad/s random roll/pitch knock when shoved
+HARDEN_RESET_TILT_MAX = 0.08  # rad random reset roll/pitch tilt (<= 0.1 envelope cap)
+HARDEN_UP_FALL_MAX = 0.6  # ratchet up when rolling falls/min <= 0.6
+HARDEN_DOWN_FALL_MIN = 2.5  # back off when rolling falls/min >= 2.5
+HARDEN_STEP_UP = 0.04
+HARDEN_STEP_DOWN = 0.06
+
 RESET_JOINT_STD = 0.03  # rad, N(0, .) on every joint at reset (the card declares this value)
 HOLD_CENTRE_WEIGHT = -1.0  # hold_centre: x (metres off the spawn spot, capped at 1)^2
 
 
-def declared_reset(warp: bool) -> dict:
+def declared_reset(warp: bool, harden_max_level: float = 0.0, posture: str = P.STANDING) -> dict:
     """The card's env.reset: what the env really does (keyframe stance, N(0, RESET_JOINT_STD) joints, random yaw on
-    the CPU env, no base position or roll/pitch noise)."""
+    the CPU env, no base position noise, and small roll/pitch tilt only when --harden runs)."""
     import unite_warp_env as W  # noqa: PLC0415 - only for its NOT_RANDOMISED / RESET_YAW declarations
 
     yaw = (not warp) or W.RESET_YAW
+    h = max(0.0, min(1.0, float(harden_max_level))) if posture == P.STANDING else 0.0
     return {
         "yaw_rad": [-3.141593, 3.141593] if yaw else [0.0, 0.0],
-        "roll_pitch_max_rad": 0.0,
+        "roll_pitch_max_rad": round(HARDEN_RESET_TILT_MAX * h, 4) if h > 0.0 else 0.0,
         "joint_std_rad": RESET_JOINT_STD,
         "base_pos_std_m": 0.0,
     }
 
 
-def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING) -> dict:
+def declared_randomisation(
+    env_def: dict, warp: bool, posture: str = P.STANDING, harden_max_level: float = 0.0
+) -> dict:
     """The card's randomisation: the R37 ranges the env draws from; on warp the factors it does not draw yet are
     declared at their nominal value (so check_training flags them instead of the card claiming them). A posture
     (R49) declares the factors that do not apply to it (postures.json not_applicable: push, slope, roughness) at their
-    nominal 0: the env draws them and then zeroes them."""
+    nominal 0: the env draws them and then zeroes them. Hardening widens push_max_mps and push_interval_s above R37."""
     import unite_warp_env as W  # noqa: PLC0415
 
     nominal = {
@@ -168,6 +186,15 @@ def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING)
             out[k] = [n, n]
         else:
             out[k] = list(v)
+    h = max(0.0, min(1.0, float(harden_max_level))) if posture == P.STANDING else 0.0
+    if h > 0.0:
+        if "push_max_mps" in out:
+            out["push_max_mps"][1] = round(
+                float(out["push_max_mps"][1]) * (1.0 + (HARDEN_PUSH_SCALE_MAX - 1.0) * h), 4
+            )
+        if "push_interval_s" in out:
+            lo = float(out["push_interval_s"][0])
+            out["push_interval_s"][0] = round(lo - (lo - HARDEN_INTERVAL_LO_MIN) * h, 4)
     return out
 
 
@@ -320,7 +347,15 @@ class RealEarthEnv:
         self.cmd_timer = 0
         self.push_timer = 0
         self.push_mps = 0.0
+        self.harden_level = 0.0
         self.gyro_bias = np.zeros(3, dtype=np.float64)
+
+    def _push_interval_bounds(self) -> tuple[float, float]:
+        lo, hi = (float(x) for x in self.env_def["randomisation_min"]["push_interval_s"])
+        h = 0.0 if self.posture_on else float(self.harden_level)
+        if h <= 0.0:
+            return lo, hi
+        return lo - (lo - HARDEN_INTERVAL_LO_MIN) * h, hi - (hi - HARDEN_INTERVAL_HI_MIN) * h
 
     def _sample_cmd(self, latch: bool = False):
         new = E.sample_command(self.skill, self.rng)  # the skill's task (unite_eval.SKILL_TASKS)
@@ -350,9 +385,32 @@ class RealEarthEnv:
         self.joint_offset[:] = 0.0
         rough_m = 0.0
 
+        h = 0.0 if self.posture_on else float(self.harden_level)
         if self.dr_scale > 0.0:
+            base_p = (
+                FACTOR_ON_PROB
+                if h <= 0.0
+                else min(HARDEN_FACTOR_PROB_MAX, FACTOR_ON_PROB + (HARDEN_FACTOR_PROB_MAX - FACTOR_ON_PROB) * h)
+            )
+            push_p = (
+                self.push_on_prob
+                if h <= 0.0
+                else min(
+                    HARDEN_PUSH_PROB_MAX,
+                    max(self.push_on_prob, FACTOR_ON_PROB + (HARDEN_PUSH_PROB_MAX - FACTOR_ON_PROB) * h),
+                )
+            )
+            slope_p = (
+                self.slope_on_prob
+                if h <= 0.0
+                else min(
+                    HARDEN_SLOPE_PROB_MAX,
+                    max(self.slope_on_prob, FACTOR_ON_PROB + (HARDEN_SLOPE_PROB_MAX - FACTOR_ON_PROB) * h),
+                )
+            )
+            push_mult = 1.0 + (HARDEN_PUSH_SCALE_MAX - 1.0) * h
 
-            def strength(on_prob: float = FACTOR_ON_PROB) -> float:
+            def strength(on_prob: float = base_p) -> float:
                 """0 (factor off this episode), or a stage-scaled strength: the envelope edge itself (the eval corner)
                 with FACTOR_CORNER_PROB, else uniform in [FACTOR_MIN_STRENGTH, 1]."""
                 if self.rng.random() >= on_prob:
@@ -378,7 +436,7 @@ class RealEarthEnv:
                     payload = two_sided("base_payload_kg", 0.0)
                 self.m.body_mass[1] = max(0.05 * float(self.base_mass[1]), float(self.m.body_mass[1]) + payload)
             self.m.actuator_forcerange[:] = self.base_forcerange * two_sided("motor_strength_scale", 1.0)
-            slope_deg = dr["terrain_slope_max_deg"][1] * strength(self.slope_on_prob)
+            slope_deg = dr["terrain_slope_max_deg"][1] * strength(slope_p)
             if slope_deg > 0.0:
                 rad = math.radians(slope_deg)
                 hdg = float(self.rng.uniform(-math.pi, math.pi))
@@ -390,7 +448,7 @@ class RealEarthEnv:
                 ]
             lat_ms = dr["action_latency_ms"][1] * strength()
             delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))
-            self.push_mps = dr["push_max_mps"][1] * strength(self.push_on_prob)
+            self.push_mps = dr["push_max_mps"][1] * push_mult * strength(push_p)
             gb = dr["imu_gyro_bias_rad_s"][1] * strength()
             self.gyro_bias = self.rng.uniform(-gb, gb, size=3)
             # Position servos: kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
@@ -433,6 +491,23 @@ class RealEarthEnv:
                 w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
                 w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
             ]
+            if h > 0.0:
+                tilt_lim = HARDEN_RESET_TILT_MAX * h
+                roll = float(self.rng.uniform(-tilt_lim, tilt_lim))
+                pitch = float(self.rng.uniform(-tilt_lim, tilt_lim))
+                cr, sr = math.cos(roll / 2), math.sin(roll / 2)
+                cp, sp = math.cos(pitch / 2), math.sin(pitch / 2)
+                t_w, t_x, t_y, t_z = cp * cr, cp * sr, sp * cr, -sp * sr
+                w2, x2, y2, z2 = self.d.qpos[3:7]
+                qt = np.array(
+                    [
+                        w2 * t_w - x2 * t_x - y2 * t_y - z2 * t_z,
+                        w2 * t_x + x2 * t_w + y2 * t_z - z2 * t_y,
+                        w2 * t_y - x2 * t_z + y2 * t_w + z2 * t_x,
+                        w2 * t_z + x2 * t_y - y2 * t_x + z2 * t_w,
+                    ]
+                )
+                self.d.qpos[3:7] = qt / max(1e-12, float(np.linalg.norm(qt)))
         self.spawn_xy = (float(self.d.qpos[0]), float(self.d.qpos[1])) if self.m.nq >= 2 else (0.0, 0.0)
         # R37 roughness: the rocky terrain risen rough_m through the floor at a random shift, parked when 0, and the
         # creature lifted clear of it (unite_terrain.py; the same placement as the eval's rough corner and the GPU env)
@@ -452,7 +527,8 @@ class RealEarthEnv:
         self.act_queue = deque([self.prev_act.copy() for _ in range(delay_steps + 1)], maxlen=delay_steps + 1)
         self.guard_last = self.d.qpos[self._act_qadr].copy()  # the guard's first reference: where the joints are
         self._sample_cmd()
-        self.push_timer = int(round(self.rng.uniform(4.0, 10.0) / self.control_dt))
+        plo, phi = self._push_interval_bounds()
+        self.push_timer = int(round(self.rng.uniform(plo, phi) / self.control_dt))
         return self._obs()
 
     def privileged(self) -> np.ndarray:
@@ -538,7 +614,14 @@ class RealEarthEnv:
                 ang = yaw + math.pi + 0.5 * ang  # into the rear half: facing + 180 deg +- 90 deg
             self.d.qvel[0] += self.push_mps * math.cos(ang)
             self.d.qvel[1] += self.push_mps * math.sin(ang)
-            self.push_timer = int(round(self.rng.uniform(4.0, 10.0) / self.control_dt))
+            if self.harden_level > 0.0 and not self.posture_on and self.m.nv >= 6:
+                ref_max = max(1e-6, float(self.env_def["randomisation_min"]["push_max_mps"][1]))
+                ang_mag = HARDEN_ANG_PUSH_MAX * float(self.harden_level) * min(1.0, self.push_mps / ref_max)
+                tang = float(self.rng.uniform(-math.pi, math.pi))
+                self.d.qvel[3] += ang_mag * math.cos(tang)
+                self.d.qvel[4] += ang_mag * math.sin(tang)
+            plo, phi = self._push_interval_bounds()
+            self.push_timer = int(round(self.rng.uniform(plo, phi) / self.control_dt))
 
         for _ in range(self.decimation):
             mujoco.mj_step(self.m, self.d)
@@ -747,6 +830,11 @@ def _env_worker(
                 conn.send(np.stack([np.concatenate([e.reset(payload), e.privileged()]) for e in envs]))
             elif cmd == "step":
                 conn.send(_step_envs(envs, ep_ret, ep_len, payload[0], payload[1]))
+            elif cmd == "harden":
+                lvl = float(payload)
+                for e in envs:
+                    e.harden_level = lvl
+                conn.send(True)
             else:
                 break
     finally:
@@ -828,6 +916,17 @@ class _EnvPool:
             [x for p in parts for x in p[6]],
             np.concatenate([p[7] for p in parts]),
         )
+
+    def set_harden(self, level: float) -> None:
+        lvl = float(min(1.0, max(0.0, level)))
+        if self.workers == 1:
+            for e in self.envs:
+                e.harden_level = lvl
+            return
+        for conn in self.conns:
+            conn.send(("harden", lvl))
+        for conn in self.conns:
+            conn.recv()
 
     def close(self) -> None:
         if self.workers == 1:
@@ -1261,7 +1360,30 @@ def _build_env_pool(args, c: dict, backend: str):
             W.FACTOR_CORNER_PROB,
             W.EPISODE_S,
             W.TASK_WEIGHTS,
-        ) == (N_PRIV, FACTOR_ON_PROB, FACTOR_MIN_STRENGTH, FACTOR_CORNER_PROB, RealEarthEnv.episode_s, TASK_WEIGHTS)
+            W.HARDEN_PUSH_SCALE_MAX,
+            W.HARDEN_PUSH_PROB_MAX,
+            W.HARDEN_SLOPE_PROB_MAX,
+            W.HARDEN_FACTOR_PROB_MAX,
+            W.HARDEN_INTERVAL_LO_MIN,
+            W.HARDEN_INTERVAL_HI_MIN,
+            W.HARDEN_ANG_PUSH_MAX,
+            W.HARDEN_RESET_TILT_MAX,
+        ) == (
+            N_PRIV,
+            FACTOR_ON_PROB,
+            FACTOR_MIN_STRENGTH,
+            FACTOR_CORNER_PROB,
+            RealEarthEnv.episode_s,
+            TASK_WEIGHTS,
+            HARDEN_PUSH_SCALE_MAX,
+            HARDEN_PUSH_PROB_MAX,
+            HARDEN_SLOPE_PROB_MAX,
+            HARDEN_FACTOR_PROB_MAX,
+            HARDEN_INTERVAL_LO_MIN,
+            HARDEN_INTERVAL_HI_MIN,
+            HARDEN_ANG_PUSH_MAX,
+            HARDEN_RESET_TILT_MAX,
+        )
         if args.skill == "hold_centre":
             raise SystemExit("hold_centre's centre-hold term is CPU only for now: use --backend cpu")
         # postures (R49): the same unite_posture code on both backends; the per-episode draws must agree too
@@ -1356,6 +1478,9 @@ def _save_training_checkpoint(
     residual_meta: dict | None,
     t0: float,
     torch,
+    harden_after: int = 0,
+    harden_level: float = 0.0,
+    max_harden_level: float = 0.0,
 ) -> Path:
     """Write checkpoint.pt atomically via a temp file so a kill mid-write preserves the previous checkpoint."""
     path = out / "checkpoint.pt"
@@ -1374,6 +1499,10 @@ def _save_training_checkpoint(
         "lr": lr,
         "parent_sha256": parent_sha,
         "curriculum_stage": last_stage,
+        "harden": bool(harden_after > 0),
+        "harden_after": int(harden_after),
+        "harden_level": float(harden_level),
+        "max_harden_level": float(max_harden_level),
         "num_envs": args.num_envs,
         "steps_per_env": steps_per_env,
         "backend": {
@@ -1388,14 +1517,29 @@ def _save_training_checkpoint(
     return path
 
 
-def _resolve_curriculum_stage(args, it: int, iters: int) -> tuple[str, float]:
+def _resolve_harden_after(args, iters: int, gpu: bool) -> int:
+    """Return the iteration after which adaptive push/shove hardening begins, or 0 when disabled."""
+    if not getattr(args, "harden", False):
+        return 0
+    if P.posture_of(args.skill) != P.STANDING:
+        return 0
+    after = int(getattr(args, "harden_after", 0) or 0)
+    if after <= 0:
+        after = min(iters // 2, 1200 if gpu else 3910)
+    return after if 0 < after < iters else 0
+
+
+def _resolve_curriculum_stage(args, it: int, iters: int, harden_after: int = 0) -> tuple[str, float]:
     """Return (stage_name, dr_scale) for iteration `it` of `iters`."""
+    if harden_after > 0 and it > harden_after:
+        return "harden", 1.0
+    denom = harden_after if harden_after > 0 else iters
     start_stage = getattr(args, "start_stage", "nominal") or "nominal"
     if getattr(args, "curriculum", "staged") == "full" or start_stage == "full_earth":
         return "full_earth", 1.0  # a fine-tune / resumed chunk: the whole envelope from iter 1
     if start_stage == "mild_dr":
-        return _stage_for_progress(0.45 + 0.55 * (it / max(1, iters)))
-    return _stage_for_progress(it / max(1, iters))
+        return _stage_for_progress(0.45 + 0.55 * (it / max(1, denom)))
+    return _stage_for_progress(it / max(1, denom))
 
 
 def _alloc_gpu_rollout_buffers(steps_per_env: int, num_envs: int, n_obs: int, n_act: int, device, torch) -> dict:
@@ -1794,6 +1938,8 @@ def train(args) -> int:
     if export_only:
         last_stage = cont_ckpt.get("curriculum_stage") or "nominal"
         args.backend_info = cont_ckpt.get("backend") or {"name": "cpu"}
+        args.harden_after_resolved = int(cont_ckpt.get("harden_after", 0) or 0)
+        args.harden_max_level = float(cont_ckpt.get("max_harden_level", 0.0) or 0.0)
         return _finish(
             args,
             c,
@@ -1818,6 +1964,25 @@ def train(args) -> int:
     iters = schedule_iters or (3 if args.smoke else args.iters)
     if start_iter >= iters:
         raise SystemExit(f"--continue-from is already at iter {start_iter} of {iters}: nothing left to train")
+    if cont_ckpt is not None and cont_ckpt.get("harden_after"):
+        harden_after = int(cont_ckpt["harden_after"])
+        if harden_after >= iters:
+            harden_after = 0
+    else:
+        harden_after = _resolve_harden_after(args, iters, backend == "warp")
+    harden_level = float(cont_ckpt.get("harden_level", 0.0) or 0.0) if cont_ckpt is not None else 0.0
+    max_harden_level = (
+        float(cont_ckpt.get("max_harden_level", harden_level) or 0.0) if cont_ckpt is not None else harden_level
+    )
+    harden_falls: deque[float] = deque(maxlen=5)
+    args.harden_after_resolved = harden_after
+    args.harden_max_level = max_harden_level
+    if harden_after > 0:
+        print(
+            f"[UNITE] adaptive push hardening enabled: base curriculum iters 1..{harden_after}, "
+            f"harden iters {harden_after + 1}..{iters} (level={harden_level:.2f})",
+            flush=True,
+        )
     steps_per_env = 32 if args.smoke else args.steps
     core_terms = list(env_def["reward"]["core_terms"].keys())
 
@@ -1872,8 +2037,9 @@ def train(args) -> int:
         last_ep = None
         last_print_wall = -1e9
         for it in range(start_iter + 1, iters + 1):
-            stage, dr_scale = _resolve_curriculum_stage(args, it, iters)
+            stage, dr_scale = _resolve_curriculum_stage(args, it, iters, harden_after)
             last_stage = stage
+            pool.set_harden(harden_level if stage == "harden" else 0.0)
 
             if use_gpu_rollout:
                 obs_t_cur, batch, stats = _collect_gpu_rollout(
@@ -1951,10 +2117,22 @@ def train(args) -> int:
             writer.writerow(row)
             fh.flush()
 
+            if stage == "harden":
+                harden_falls.append(float(row["fall_rate"]))
+                if len(harden_falls) >= 3:
+                    avg_f = sum(harden_falls) / len(harden_falls)
+                    if avg_f <= HARDEN_UP_FALL_MAX:
+                        harden_level = min(1.0, round(harden_level + HARDEN_STEP_UP, 4))
+                    elif avg_f >= HARDEN_DOWN_FALL_MIN:
+                        harden_level = max(0.0, round(harden_level - HARDEN_STEP_DOWN, 4))
+                max_harden_level = max(max_harden_level, harden_level)
+                args.harden_max_level = max_harden_level
+
             if it == 1 or it == iters or it % max(1, iters // 100) == 0 or (wall_s - last_print_wall) >= 15.0:
                 last_print_wall = wall_s
+                stage_label = f"harden {harden_level:.2f}" if stage == "harden" else f"{stage:10s}"
                 print(
-                    f"  iter {it:4d}/{iters} [{stage:10s}] steps={total_env_steps} "
+                    f"  iter {it:4d}/{iters} [{stage_label}] steps={total_env_steps} "
                     f"ret={row['mean_return']:.2f} ep={row['mean_ep_len_s']:.2f}s falls/min={row['fall_rate']:.1f} "
                     f"lr={lr:.1e} std={row['action_std']:.2f} wall={wall_s:.1f}s",
                     flush=True,
@@ -1984,6 +2162,9 @@ def train(args) -> int:
                     residual_meta=residual_meta,
                     t0=t0,
                     torch=torch,
+                    harden_after=harden_after,
+                    harden_level=harden_level,
+                    max_harden_level=max_harden_level,
                 )
                 stopped_at = it
                 break
@@ -2005,6 +2186,9 @@ def train(args) -> int:
                     residual_meta=residual_meta,
                     t0=t0,
                     torch=torch,
+                    harden_after=harden_after,
+                    harden_level=harden_level,
+                    max_harden_level=max_harden_level,
                 )
 
     pool.close()
@@ -2056,9 +2240,12 @@ def _build_training_card(
     max_diff: float,
     eval_eps: int,
     eval_res: dict,
+    bonus_eval_res: dict | None = None,
 ) -> dict:
     """Build the R39 training card payload (and optional R50/R53 blocks)."""
     rw = T.reward_weights(env_def)
+    harden_after = int(getattr(args, "harden_after_resolved", 0) or 0)
+    harden_max_level = float(getattr(args, "harden_max_level", 0.0) or 0.0)
     card = {
         "card_version": 1,
         "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it
@@ -2084,11 +2271,11 @@ def _build_training_card(
         "env": {
             "episode_s": RealEarthEnv.episode_s,
             "termination": P.termination(posture) if posture != P.STANDING else dict(env_def["env"]["termination"]),
-            "reset": declared_reset(warp),
+            "reset": declared_reset(warp, harden_max_level, posture),
             "command_resample_s": list(env_def["env"]["command_resample_s"]),
             "terrain": TR.describe(float(env_def["randomisation_min"]["terrain_rough_max_m"][1])),
         },
-        "randomisation": declared_randomisation(env_def, warp, posture),
+        "randomisation": declared_randomisation(env_def, warp, posture, harden_max_level),
         "obs_noise_std": {k: v for k, v in env_def["obs_noise_min_std"].items() if not k.startswith("_")},
         "reward": {
             "terms": {**{k: float(rw[k]) for k in core_terms}, **task_terms},
@@ -2112,6 +2299,9 @@ def _build_training_card(
                 "lam": LAM,
                 "clip": CLIP,
                 "curriculum": getattr(args, "curriculum", "staged"),
+                "harden": bool(harden_after > 0),
+                "harden_after": harden_after,
+                "harden_max_level": round(harden_max_level, 3),
                 "push_on_prob": _push_on_prob(args),
                 "push_back_frac": _push_back_frac(args),
                 "slope_on_prob": _slope_on_prob(args),
@@ -2135,6 +2325,7 @@ def _build_training_card(
             "episodes": eval_eps,
             "corners": eval_res,
             "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk", args.creature),
+            **({"bonus_corners": bonus_eval_res} if bonus_eval_res else {}),
         },
         "benchmark": {"steps_per_s": round(total_env_steps / wall_total, 1)},
     }
@@ -2213,6 +2404,25 @@ def _finish(
     )
     (out / "eval.json").write_text(json.dumps(eval_res, indent=2) + "\n", encoding="utf-8")
 
+    # Non-blocking Bonus 5 hardening gauntlet (runs when --harden is active on standing/locomotion skills)
+    bonus_eval_res = None
+    run_bonus = posture == P.STANDING and (
+        bool(getattr(args, "harden", False))
+        or int(getattr(args, "harden_after_resolved", 0) or 0) > 0
+        or float(getattr(args, "harden_max_level", 0.0) or 0.0) > 0.0
+    )
+    if run_bonus:
+        bonus_eval_res = E.evaluate_bonus_corners(
+            onnx_path,
+            args.creature,
+            episodes=eval_eps,
+            episode_s=eval_ep_s,
+            command_mode=args.skill if args.skill in E.SKILL_TASKS else "walk",
+            smoke=args.smoke,
+        )
+        if bonus_eval_res:
+            (out / "bonus_eval.json").write_text(json.dumps(bonus_eval_res, indent=2) + "\n", encoding="utf-8")
+
     # Determine tier
     if total_env_steps >= 10_000_000:
         tier = "release"
@@ -2243,6 +2453,7 @@ def _finish(
         max_diff=max_diff,
         eval_eps=eval_eps,
         eval_res=eval_res,
+        bonus_eval_res=bonus_eval_res,
     )
     card_path = T.card_path_for(onnx_path)
     card_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
@@ -2361,6 +2572,19 @@ def selftest() -> int:
         assert card3["trainer"]["hyperparameters"]["iters"] == 1, card3["trainer"]["hyperparameters"]
         assert (part / "policy.onnx").is_file() and (part / "policy.json").is_file() and (part / "eval.json").is_file()
         assert (part / "train_log.csv").read_bytes() == log_before
+
+        # Adaptive push/shove hardening (non-posture): finishes cleanly and writes a valid R37/R39 card
+        h_out = out / "harden"
+        rc_h = train(argparse.Namespace(**{**vars(ns), "out": str(h_out), "harden": True, "harden_after": 1}))
+        if rc_h != 0:
+            return rc_h
+        hc = json.loads((h_out / "policy.training.json").read_text(encoding="utf-8"))
+        assert hc["trainer"]["hyperparameters"]["harden"] is True, hc["trainer"]["hyperparameters"]
+        assert hc["trainer"]["hyperparameters"]["harden_after"] == 1, hc["trainer"]["hyperparameters"]
+        assert (h_out / "bonus_eval.json").is_file(), "bonus_eval.json missing after --harden run"
+        assert set(hc["eval"].get("bonus_corners", {}).keys()) == set(E.BONUS_CORNER_KEYS), hc["eval"]
+        _, h_errs, _hn, _hr = T.check_card_file(h_out / "policy.training.json")
+        assert not h_errs, h_errs
 
         # UNITE postures (R49-R51): a gantry and a supine skill through the same pipeline; the card records the
         # posture, declares push/slope/roughness nominal, carries the posture task terms and the posture's corners
@@ -2575,6 +2799,17 @@ def main() -> int:
         help="staged: nominal -> mild -> full envelope over the run (a fresh run); full: the whole "
         "envelope from the first iteration (fine-tunes and resumed chunks, which would otherwise "
         "restart at nominal every chunk)",
+    )
+    ap.add_argument(
+        "--harden",
+        action="store_true",
+        help="after the base curriculum finishes, use remaining iterations for adaptive push/shove hardening",
+    )
+    ap.add_argument(
+        "--harden-after",
+        type=int,
+        default=0,
+        help="iteration after which adaptive push/shove hardening starts (0 = auto: min(iters//2, base schedule))",
     )
     ap.add_argument(
         "--push-on-prob",

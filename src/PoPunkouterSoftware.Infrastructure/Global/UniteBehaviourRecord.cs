@@ -17,6 +17,7 @@ public sealed record UniteBehaviourRecord
     public string Status { get; init; } = BehaviourStatuses.NotTrained;
     public string Requirements { get; init; } = "";
     public double? MinTrainingHours { get; init; }
+    public bool HardenExtraTime { get; init; }
     public bool Queued { get; init; } = true;
     public int? LatestVersion { get; init; }
 

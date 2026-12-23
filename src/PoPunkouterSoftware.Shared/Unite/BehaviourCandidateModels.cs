@@ -65,6 +65,9 @@ public sealed class BehaviourCandidateDto
 
     /// <summary>Each of the 10 environments: true = held up (passed), false = failed.</summary>
     public Dictionary<string, bool> Corners { get; set; } = [];
+
+    /// <summary>Optional non-blocking bonus hardening checks (e.g. heavy/rapid shoves, tipping knocks, combo terrain).</summary>
+    public Dictionary<string, bool> BonusCorners { get; set; } = [];
     public List<ContractCheckDto> Checks { get; set; } = [];
 
     /// <summary>True when every check that must pass before Complete (U1–U9) passed.</summary>

@@ -167,6 +167,27 @@ public static class UniteHomeTree
             ? string.Create(CultureInfo.InvariantCulture, $"{item.Corners.Count(kv => kv.Value)}/{item.Corners.Count}")
             : null;
 
+    /// <summary>Bonus hardening check score string (e.g. "+4/5 bonus"), or null when no bonus checks exist.</summary>
+    public static string? BonusScoreText(UniteInventoryItemDto item) =>
+        item.BonusCorners.Count > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"+{item.BonusCorners.Count(kv => kv.Value)}/{item.BonusCorners.Count} bonus")
+            : null;
+
+    /// <summary>Canonical display order for the 5 bonus hardening checks.</summary>
+    public static IReadOnlyList<string> BonusCornerOrder { get; } =
+        ["shove_hard", "shove_rapid", "tip_knock", "slip_shove", "rough_slope_shove"];
+
+    public static IEnumerable<KeyValuePair<string, bool>> OrderedBonusCorners(IReadOnlyDictionary<string, bool> bonus) =>
+        bonus.OrderBy(kv =>
+        {
+            for (var i = 0; i < BonusCornerOrder.Count; i++)
+            {
+                if (string.Equals(BonusCornerOrder[i], kv.Key, StringComparison.Ordinal))
+                    return i;
+            }
+            return BonusCornerOrder.Count;
+        }).ThenBy(kv => kv.Key, StringComparer.Ordinal);
+
     /// <summary>Short summary of failed checks next to corner dots (e.g. "failed: Slippery" or "3 failed").</summary>
     public static string? FailedChecksSummary(UniteInventoryItemDto item)
     {
@@ -196,7 +217,12 @@ public static class UniteHomeTree
 
         var score = CornerScoreText(item);
         if (IsCompleteBehaviour(item) || IsReadyToComplete(item))
-            return score is not null ? $"Trained 100% · {score} checks passed" : "Trained 100% · complete";
+        {
+            var bonus = BonusScoreText(item);
+            if (score is not null)
+                return bonus is not null ? $"Trained 100% · {score} checks passed · {bonus}" : $"Trained 100% · {score} checks passed";
+            return bonus is not null ? $"Trained 100% · complete · {bonus}" : "Trained 100% · complete";
+        }
 
         var live = LiveTrainingFor(item, factory);
         if (live is not null)

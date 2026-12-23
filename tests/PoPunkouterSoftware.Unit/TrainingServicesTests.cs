@@ -770,4 +770,164 @@ public sealed class TrainingServicesTests
         SkillPluginValidator.ValidateCode("def reward(env):\n    return {'x': env.__class__}\n").Should().Contain("Dunder");
         SkillPluginValidator.ValidateCode("def other(env):\n    return {'x': 1.0}\n").Should().Contain("def reward");
     }
+
+    [Fact]
+    public void HardenExtraTime_Schedule_Catalog_Store_And_TrainerArgs()
+    {
+        // IsPostureSkill distinguishes posture (stand/supine) from standing/locomotion/custom skills.
+        TrainingSchedule.IsPostureSkill("air_step").Should().BeTrue();
+        TrainingSchedule.IsPostureSkill("supine_leg_cycle").Should().BeTrue();
+        TrainingSchedule.IsPostureSkill("arm_wave").Should().BeTrue();
+        TrainingSchedule.IsPostureSkill("walk").Should().BeFalse();
+        TrainingSchedule.IsPostureSkill("stand").Should().BeFalse();
+        TrainingSchedule.IsPostureSkill("hold_centre").Should().BeFalse();
+        TrainingSchedule.IsPostureSkill("custom_spider_walk").Should().BeFalse();
+
+        // ResolveLocalRate prefers matching creature runs median, then fastest place median, else null.
+        var speed = new GlobalSpeedDto
+        {
+            Places =
+            [
+                new() { Name = "laptop", Backend = "warp", Kind = "laptop", MedianStepsPerS = 68_000 },
+                new() { Name = "cloud", Backend = "cpu", Kind = "cloud", MedianStepsPerS = 5_000 },
+                new() { Name = "pc", Backend = "cpu", Kind = "pc", MedianStepsPerS = 3_200 },
+            ],
+            Runs =
+            [
+                new() { Place = "laptop", Backend = "warp", Creature = "audience_spider8", StepsPerS = 50_000 },
+                new() { Place = "laptop", Backend = "warp", Creature = "audience_spider8", StepsPerS = 60_000 },
+                new() { Place = "laptop", Backend = "warp", Creature = "audience_spider8", StepsPerS = 70_000 },
+            ],
+        };
+        var (spiderRate, spiderSrc) = TrainingSchedule.ResolveLocalRate(speed, "audience_spider8", gpu: true);
+        spiderRate.Should().Be(60_000);
+        spiderSrc.Should().Be("recorded audience_spider8 speed");
+
+        var (otherGpuRate, otherGpuSrc) = TrainingSchedule.ResolveLocalRate(speed, "other_bot", gpu: true);
+        otherGpuRate.Should().Be(68_000);
+        otherGpuSrc.Should().Be("laptop median");
+
+        var (cpuRate, cpuSrc) = TrainingSchedule.ResolveLocalRate(speed, "other_bot", gpu: false);
+        cpuRate.Should().Be(3_200);
+        cpuSrc.Should().Be("pc median");
+
+        TrainingSchedule.ResolveLocalRate(null, "audience_spider8", gpu: true).Should().Be((null, null));
+
+        // Round-trip through Catalog (Create / Edit / Project) and Table Storage mapping (ToEntity / FromEntity).
+        var now = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+        var req = new UniteBehaviourEditRequest
+        {
+            Id = "spider_walk_hard",
+            Creature = "audience_spider8",
+            Skill = "walk",
+            Title = "Walk",
+            Requirements = "Walk forward without falling",
+            MinTrainingHours = 4.0,
+        };
+        req.HardenExtraTime.Should().BeTrue("new requests default to hardening extra hours");
+
+        var created = UniteBehaviourCatalog.Create(req, now);
+        created.HardenExtraTime.Should().BeTrue();
+        UniteBehaviourCatalog.Project([created], []).Single().HardenExtraTime.Should().BeTrue();
+
+        var entityTrue = UniteBehaviourStore.ToEntity(created);
+        UniteBehaviourStore.FromEntity(entityTrue)!.HardenExtraTime.Should().BeTrue();
+
+        req.HardenExtraTime = false;
+        var (edited, editProblem) = UniteBehaviourCatalog.Edit(created, req, now.AddMinutes(1));
+        editProblem.Should().BeNull();
+        edited!.HardenExtraTime.Should().BeFalse();
+        var entityFalse = UniteBehaviourStore.ToEntity(edited);
+        UniteBehaviourStore.FromEntity(entityFalse)!.HardenExtraTime.Should().BeFalse();
+
+        entityFalse.Remove("HardenExtraTime");
+        UniteBehaviourStore.FromEntity(entityFalse)!.HardenExtraTime.Should().BeFalse("missing column defaults to false");
+
+        // TrainerArgs / LaptopCommand / CloudJob emit --harden --harden-after only when enabled, scaled, non-quick, non-posture.
+        var hardenWalk = created with { MinTrainingHours = 4.0, HardenExtraTime = true };
+        var gpuArgs = BehaviourTrainingPlan.TrainerArgs(hardenWalk, "../out", null, gpu: true, stepsPerSecond: 60_000);
+        gpuArgs.Should().Contain("--harden --harden-after 1200");
+        BehaviourTrainingPlan.LaptopCommand(hardenWalk, "run1", null, gpu: true, stepsPerSecond: 60_000)
+            .Should().Contain("--harden --harden-after 1200");
+
+        var cloudJob = BehaviourTrainingPlan.CloudJob(hardenWalk with { MinTrainingHours = 6.0 }, null, 6.0, stepsPerSecond: 2_000);
+        cloudJob.Command.Should().Contain("--harden --harden-after 3910");
+
+        BehaviourTrainingPlan.TrainerArgs(hardenWalk with { HardenExtraTime = false }, "../out", null, gpu: true, stepsPerSecond: 60_000)
+            .Should().NotContain("--harden");
+        BehaviourTrainingPlan.TrainerArgs(hardenWalk with { MinTrainingHours = null }, "../out", null, gpu: true, stepsPerSecond: 60_000)
+            .Should().NotContain("--harden");
+        BehaviourTrainingPlan.TrainerArgs(hardenWalk, "../out", null, quick: true, gpu: true, stepsPerSecond: 60_000)
+            .Should().NotContain("--harden");
+        BehaviourTrainingPlan.TrainerArgs(hardenWalk with { Skill = "air_step" }, "../out", null, gpu: true, stepsPerSecond: 60_000)
+            .Should().NotContain("--harden");
+    }
+
+    [Fact]
+    public void CandidateEvaluator_ReadsBonusCorners_WithoutBlockingContract()
+    {
+        var session = new UniteBehaviourSession
+        {
+            BehaviourId = "spider_walk",
+            RunId = "spider_walk_r1",
+            Target = TrainingTargets.Laptop,
+            State = SessionStates.Finished,
+            StartedAt = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero),
+            Checkpoint = "gs://x/checkpoint.pt",
+        };
+        var contract = new CandidateEvaluator.ContractFacts("abcd1234", 107, 24, 6, 4);
+        var sidecar = """
+            {
+              "policy_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "creature": "audience_spider8",
+              "interface_sha256": "abcd1234",
+              "n_obs": 107,
+              "n_action": 24,
+              "opset": 17,
+              "mujoco": "4.1.0",
+              "status": "conforming",
+              "scope": "portable",
+              "ready": true,
+              "portable": true,
+              "tier": "release",
+              "envelope_version": 6,
+              "training_card": "policy.training.json"
+            }
+            """;
+        string Card(bool tipKnockPass) => $$"""
+            {
+              "tier": "release",
+              "trainer": { "env_steps": 12000000, "ort_vs_torch_max_abs_diff": 1e-7 },
+              "eval": {
+                "bonus_corners": {
+                  "shove_hard": { "episodes": 20, "pass": true },
+                  "shove_rapid": { "episodes": 20, "pass": true },
+                  "tip_knock": { "episodes": 20, "pass": {{(tipKnockPass ? "true" : "false")}} },
+                  "slip_shove": { "episodes": 20, "pass": false },
+                  "rough_slope_shove": { "episodes": 20, "pass": false }
+                }
+              }
+            }
+            """;
+        var evalJson = """
+            {
+              "nominal": { "episodes": 20, "pass": true },
+              "friction_lo": { "episodes": 20, "pass": true },
+              "push": { "episodes": 20, "pass": true },
+              "slope": { "episodes": 20, "pass": true },
+              "rough": { "episodes": 20, "pass": true }
+            }
+            """;
+
+        var cand = CandidateEvaluator.Evaluate(session, session.StartedAt, sidecar, Card(tipKnockPass: false), evalJson, contract, "audience_spider8")!;
+        cand.MeetsContract.Should().BeTrue("failing bonus checks must never block required 5/5 contract pass");
+        cand.Checks.Single(c => c.Id == "U8").State.Should().Be(ContractChecks.Pass);
+        cand.BonusCorners.Should().HaveCount(5);
+        cand.BonusCorners["shove_hard"].Should().BeTrue();
+        cand.BonusCorners["tip_knock"].Should().BeFalse();
+
+        var candImproved = CandidateEvaluator.Evaluate(session, session.StartedAt, sidecar, Card(tipKnockPass: true), evalJson, contract, "audience_spider8")!;
+        CandidateEvaluator.SameVerdict(cand, candImproved).Should().BeFalse("bonus corner flips must be detected");
+        CandidateEvaluator.SameVerdict(cand, cand).Should().BeTrue();
+    }
 }

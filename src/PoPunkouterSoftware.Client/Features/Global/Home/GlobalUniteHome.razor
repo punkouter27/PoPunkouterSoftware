@@ -287,6 +287,31 @@
                                                                     <span class="unite-cdot-count">Not evaluated yet</span>
                                                                 </div>
                                                             }
+                                                            @if (item.BonusCorners.Count > 0)
+                                                            {
+                                                                var bonusPassed = item.BonusCorners.Count(kv => kv.Value);
+                                                                <div class="unite-corner-dots unite-bonus-dots" aria-label="@($"{bonusPassed} of {item.BonusCorners.Count} bonus hardening checks passed")">
+                                                                    @foreach (var kv in UniteHomeTree.OrderedBonusCorners(item.BonusCorners))
+                                                                    {
+                                                                        var cKey = kv.Key;
+                                                                        var pass = kv.Value;
+                                                                        <span class="@($"unite-cdot-static {(pass ? "is-bonus-pass" : "is-bonus-fail")}")"
+                                                                              title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} (bonus): {(pass ? "passed" : "failed")}")"
+                                                                              aria-hidden="true"></span>
+                                                                    }
+                                                                    <span class="unite-cdot-count unite-bonus-count">Bonus +@bonusPassed/@item.BonusCorners.Count</span>
+                                                                </div>
+                                                            }
+                                                            else if (item.HardenExtraTime && item.Category == UniteInventoryCategories.Behaviour && !TrainingSchedule.IsPostureSkill(item.Skill))
+                                                            {
+                                                                <div class="unite-corner-dots unite-bonus-dots" aria-label="5 bonus hardening checks pending">
+                                                                    @for (var dot = 0; dot < 5; dot++)
+                                                                    {
+                                                                        <span class="unite-cdot-static is-pending" title="Bonus hardening check runs with extra hours" aria-hidden="true"></span>
+                                                                    }
+                                                                    <span class="unite-cdot-count">Bonus 0/5 (hardening enabled)</span>
+                                                                </div>
+                                                            }
                                                         </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>

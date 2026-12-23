@@ -73,6 +73,7 @@ public sealed partial class UniteBehaviourStore
             ["BasedOnVersion"] = r.BasedOnVersion,
             ["Retired"] = r.Retired,
             ["Queued"] = r.Queued,
+            ["HardenExtraTime"] = r.HardenExtraTime,
             ["UpdatedAt"] = r.UpdatedAt,
         };
         if (r.MinTrainingHours is > 0 and var minHours)
@@ -100,6 +101,7 @@ public sealed partial class UniteBehaviourStore
             Status = UniteBehaviourCatalog.Normalise(e.GetString("Status")),
             Requirements = e.GetString("Requirements") ?? "",
             MinTrainingHours = e.GetDouble("MinTrainingHours") is > 0 and var mh ? mh : null,
+            HardenExtraTime = e.GetBoolean("HardenExtraTime") ?? false,
             LatestVersion = e.GetInt32("LatestVersion"),
             BasedOnVersion = e.GetInt32("BasedOnVersion"),
             Retired = e.GetBoolean("Retired") ?? false,

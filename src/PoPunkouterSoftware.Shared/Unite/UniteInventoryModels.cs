@@ -77,6 +77,12 @@ public sealed class UniteInventoryItemDto
     /// <summary>10-corner eval pass/fail map when available (for inline corner dots and corner-targeted 3D playback).</summary>
     public Dictionary<string, bool> Corners { get; set; } = [];
 
+    /// <summary>Optional non-blocking bonus hardening check pass/fail map when evaluated.</summary>
+    public Dictionary<string, bool> BonusCorners { get; set; } = [];
+
+    /// <summary>True when this behaviour is configured to use extra training hours for push &amp; shove hardening.</summary>
+    public bool HardenExtraTime { get; set; }
+
     /// <summary>Live training metrics for active/recent runs.</summary>
     public string TrainingTarget { get; set; } = "";
     public double? ProgressPercent { get; set; }

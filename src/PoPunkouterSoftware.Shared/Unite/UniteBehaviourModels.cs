@@ -66,6 +66,12 @@ public sealed class UniteBehaviourDto
     public double? MinTrainingHours { get; set; }
 
     /// <summary>
+    /// When true and <see cref="MinTrainingHours"/> scales iterations beyond the standard base schedule (on non-posture skills),
+    /// the extra time runs adaptive push &amp; shove hardening after the base curriculum finishes.
+    /// </summary>
+    public bool HardenExtraTime { get; set; }
+
+    /// <summary>
     /// True once the owner clicks Start (or the factory/batch creates it). Manually added behaviours stay false
     /// until Start is clicked so they never jump onto the priority queue automatically.
     /// </summary>
@@ -316,6 +322,12 @@ public sealed class UniteBehaviourEditRequest
 
     /// <summary>Optional minimum training hours floor (0.25–12 h) used to scale planned iterations and queue estimates.</summary>
     public double? MinTrainingHours { get; set; }
+
+    /// <summary>
+    /// When true and <see cref="MinTrainingHours"/> scales iterations beyond the standard base schedule (on non-posture skills),
+    /// the extra time runs adaptive push &amp; shove hardening after the base curriculum finishes.
+    /// </summary>
+    public bool HardenExtraTime { get; set; } = true;
 
     /// <summary>
     /// When creating a behaviour: false (default) keeps it off the Software Factory queue until the owner clicks Start.

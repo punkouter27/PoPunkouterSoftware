@@ -191,8 +191,10 @@ internal static partial class GlobalBehaviourEndpoints
                 }
                 else
                 {
-                    planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill, dynamicSkills), quick, record.Skill, record.MinTrainingHours);
-                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, request.Pipeline);
+                    var usesGpu = laptop.UsesGpu(record.Skill, dynamicSkills);
+                    var (localRate, _) = TrainingSchedule.ResolveLocalRate(data.LoadSpeed(), UniteCreatures.OrDefault(record.Creature), usesGpu);
+                    planned = TrainingSchedule.PlannedIterations(usesGpu, quick, record.Skill, record.MinTrainingHours, localRate);
+                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, request.Pipeline, stepsPerSecond: localRate);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";
                 }

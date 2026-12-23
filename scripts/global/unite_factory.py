@@ -1418,7 +1418,20 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
     busy = {behaviour_key(t.get("creature"), t.get("skill")) for t in training}
     items = []
 
-    def add(item_id, kind, title, creature, skill, score, behaviour=None, reason="", blocked=None, waiting_for=None):
+    def add(
+        item_id,
+        kind,
+        title,
+        creature,
+        skill,
+        score,
+        behaviour=None,
+        reason="",
+        blocked=None,
+        waiting_for=None,
+        min_training_hours=None,
+        harden_extra_time=False,
+    ):
         key = behaviour_key(creature, skill)
         attempts = attempts_of(state, creature, skill) if skill else 0
         status = ("training" if key in busy else "blocked" if blocked else
@@ -1426,7 +1439,8 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
         items.append({"id": item_id, "title": title, "kind": kind, "behaviour": behaviour, "skill": skill,
                       "creature": creature, "score": round(float(score), 2), "owner_rank": None,
                       "importance": int(round(float(score))), "attempts": attempts, "max_attempts": max_attempts,
-                      "status": status, "reason": blocked or reason, "waiting_for": waiting_for})  # fmt: skip
+                      "status": status, "reason": blocked or reason, "waiting_for": waiting_for,
+                      "min_training_hours": min_training_hours, "harden_extra_time": harden_extra_time})  # fmt: skip
 
     for b in behaviours.values():
         if b.get("queued") is False and behaviour_key(b.get("creature"), b.get("skill")) not in busy:
@@ -1441,7 +1455,9 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             None if b["skill"] in known_skills else f"skill '{b['skill']}' needs new code (generate it on the site)"
         )
         add(f"behaviour:{b['id']}", "behaviour", b.get("title") or b["id"], b.get("creature"), b["skill"],
-            b.get("importance", 5), b["id"], reason, blocked)  # fmt: skip
+            b.get("importance", 5), b["id"], reason, blocked,
+            min_training_hours=b.get("minTrainingHours"),
+            harden_extra_time=bool(b.get("hardenExtraTime")))  # fmt: skip
     r1 = charter["creature"]
     auto_create = owner_controls()["auto_create"]
     focus_model = state.data.get("focus_model") if (auto_create and _focus_cfg(charter)[0]) else None
@@ -1770,6 +1786,29 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         flags += ["--resume-from", "../" + str(chosen_seed.relative_to(REPO / "unite")).replace("\\", "/"),
                   "--reset-optimizer"]  # fmt: skip
         notes.append(f"warm start from {chosen_seed.parent.name}")
+    min_hours = item.get("min_training_hours")
+    if item.get("harden_extra_time") and isinstance(min_hours, (int, float)) and min_hours > 0:
+        is_posture = skill.startswith(("supine_", "air_", "gantry_")) or skill in (
+            "leg_swing",
+            "arm_wave",
+            "head_look",
+            "waist_twist",
+            "arm_reach",
+            "cheer",
+            "elbow_curl",
+            "wrist_turn",
+            "ankle_flex",
+        )
+        if not is_posture and "--iters" in flags:
+            base_iters = int(flags[flags.index("--iters") + 1])
+            target_h = min(12.0, max(0.25, float(min_hours)))
+            cpu_rate = 2000.0
+            scaled_iters = min(60000, int(round(target_h * 3600.0 * cpu_rate / (128 * 64))))
+            if scaled_iters > base_iters:
+                flags[flags.index("--iters") + 1] = str(scaled_iters)
+                flags += ["--harden", "--harden-after", str(base_iters)]
+                hours = max(float(hours), target_h)
+                notes.append(f"push hardening after {base_iters} iters")
     return {"flags": flags, "hours": hours, "notes": notes, "creature": creature, "skill": skill, "seed": chosen_seed}
 
 

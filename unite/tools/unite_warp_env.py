@@ -80,6 +80,15 @@ GAIT_PERIOD_S = 0.8  # RealEarthEnv: gait_phase advances control_dt / 0.8 per st
 FACTOR_ON_PROB = 0.6  # == unite_train.FACTOR_ON_PROB (asserted by the trainer when it builds this pool)
 FACTOR_MIN_STRENGTH = 0.3
 FACTOR_CORNER_PROB = 0.50  # == unite_train.FACTOR_CORNER_PROB: an "on" factor sits at its envelope edge this often
+# Adaptive post-base hardening constants (== unite_train.HARDEN_*; asserted by the trainer)
+HARDEN_PUSH_SCALE_MAX = 1.75
+HARDEN_PUSH_PROB_MAX = 0.95
+HARDEN_SLOPE_PROB_MAX = 0.90
+HARDEN_FACTOR_PROB_MAX = 0.85
+HARDEN_INTERVAL_LO_MIN = 1.5
+HARDEN_INTERVAL_HI_MIN = 4.0
+HARDEN_ANG_PUSH_MAX = 0.6
+HARDEN_RESET_TILT_MAX = 0.08
 # R37 factors and reset terms this GPU env does NOT draw yet (RealEarthEnv does). The card declares them nominal, so a
 # warp-trained card fails the R37 check until they are ported: it never claims randomisation that did not happen.
 NOT_RANDOMISED: tuple[str, ...] = ()  # (2026-12-02: all of R37 is drawn here too, as in RealEarthEnv)
@@ -134,6 +143,17 @@ class WarpEnvPool:
     push_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.push_on_prob; the trainer sets it from --push-on-prob
     push_back_frac = None  # == RealEarthEnv.push_back_frac; the trainer sets it from --push-back-frac
     slope_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.slope_on_prob; the trainer sets it from --slope-on-prob
+    harden_level = 0.0  # == RealEarthEnv.harden_level; the trainer sets it during --harden
+
+    def set_harden(self, level: float) -> None:
+        self.harden_level = float(min(1.0, max(0.0, level)))
+
+    def _push_interval_bounds(self) -> tuple[float, float]:
+        lo, hi = (float(x) for x in self.env_def["randomisation_min"]["push_interval_s"])
+        h = 0.0 if self.posture_on else float(self.harden_level)
+        if h <= 0.0:
+            return lo, hi
+        return lo - (lo - HARDEN_INTERVAL_LO_MIN) * h, hi - (hi - HARDEN_INTERVAL_HI_MIN) * h
 
     def __init__(
         self,
@@ -430,7 +450,31 @@ class WarpEnvPool:
         dev = self.dev
         self.dr[ids] = dr_scale
 
-        def strength(on_prob=FACTOR_ON_PROB):
+        h = 0.0 if self.posture_on else float(self.harden_level)
+        base_p = (
+            FACTOR_ON_PROB
+            if h <= 0.0
+            else min(HARDEN_FACTOR_PROB_MAX, FACTOR_ON_PROB + (HARDEN_FACTOR_PROB_MAX - FACTOR_ON_PROB) * h)
+        )
+        push_p = (
+            self.push_on_prob
+            if h <= 0.0
+            else min(
+                HARDEN_PUSH_PROB_MAX,
+                max(self.push_on_prob, FACTOR_ON_PROB + (HARDEN_PUSH_PROB_MAX - FACTOR_ON_PROB) * h),
+            )
+        )
+        slope_p = (
+            self.slope_on_prob
+            if h <= 0.0
+            else min(
+                HARDEN_SLOPE_PROB_MAX,
+                max(self.slope_on_prob, FACTOR_ON_PROB + (HARDEN_SLOPE_PROB_MAX - FACTOR_ON_PROB) * h),
+            )
+        )
+        push_mult = 1.0 + (HARDEN_PUSH_SCALE_MAX - 1.0) * h
+
+        def strength(on_prob=base_p):
             """Per world: 0 (factor off this episode) or a stage-scaled strength in [FACTOR_MIN_STRENGTH, 1]."""
             on = torch_rand(self, k) < on_prob
             s = self._u(FACTOR_MIN_STRENGTH, 1.0, k) * dr_scale
@@ -463,7 +507,7 @@ class WarpEnvPool:
             min_root_mass = max(0.05 * float(self.base_mass[1]), 1e-3)
             mass[:, 1] = torch.clamp(mass[:, 1].double() + payload, min=min_root_mass).to(mass.dtype)
             frange = frange * two_sided("motor_strength_scale", 1.0)[:, None, None].to(frange.dtype)
-            slope = torch.deg2rad(float(dr["terrain_slope_max_deg"][1]) * strength(self.slope_on_prob))
+            slope = torch.deg2rad(float(dr["terrain_slope_max_deg"][1]) * strength(slope_p))
             hdg = self._u(-math.pi, math.pi, k)
             g = abs(float(self.base_grav[2]))
             tilted = torch.stack(
@@ -473,7 +517,7 @@ class WarpEnvPool:
             grav = torch.where((slope > 0.0)[:, None], tilted, grav)
             lat_ms = float(dr["action_latency_ms"][1]) * strength()
             delay = torch.round(lat_ms / (self.control_dt * 1000.0)).long().clamp(0, self.max_delay)
-            push = float(dr["push_max_mps"][1]) * strength(self.push_on_prob)
+            push = float(dr["push_max_mps"][1]) * push_mult * strength(push_p)
             gb = float(dr["imu_gyro_bias_rad_s"][1]) * strength()
             gyro = (2.0 * torch_rand(self, k, 3) - 1.0) * gb[:, None]
             # the rest of R37, as RealEarthEnv.reset: position servos kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
@@ -521,6 +565,25 @@ class WarpEnvPool:
             qp[:, 3:7] = torch.stack(
                 [w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2], -1
             ).to(qp.dtype)
+            if h > 0.0:
+                tilt_lim = HARDEN_RESET_TILT_MAX * h
+                roll = self._u(-tilt_lim, tilt_lim, k)
+                pitch = self._u(-tilt_lim, tilt_lim, k)
+                cr, sr = torch.cos(0.5 * roll), torch.sin(0.5 * roll)
+                cp, sp = torch.cos(0.5 * pitch), torch.sin(0.5 * pitch)
+                tw, tx, ty, tz = cp * cr, cp * sr, sp * cr, -sp * sr
+                w2, x2, y2, z2 = (qp[:, 3 + i].double() for i in range(4))
+                qt = torch.stack(
+                    [
+                        w2 * tw - x2 * tx - y2 * ty - z2 * tz,
+                        w2 * tx + x2 * tw + y2 * tz - z2 * ty,
+                        w2 * ty - x2 * tz + y2 * tw + z2 * tx,
+                        w2 * tz + x2 * ty - y2 * tx + z2 * tw,
+                    ],
+                    -1,
+                )
+                qt = qt / qt.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+                qp[:, 3:7] = qt.to(qp.dtype)
         # R37 roughness: the rocky terrain (unite_terrain.placement, batched) risen `rough` through the floor at a
         # random shift, parked when 0; the creature lifted clear of it
         on = rough > 0.0
@@ -562,7 +625,8 @@ class WarpEnvPool:
         self._sample_cmd(ids)
         if self.start_in_cycle > 0.0 and self.posture == "gantry":
             self._start_in_cycle(ids)
-        self.push_timer[ids] = torch.round(self._u(4.0, 10.0, k) / self.control_dt).long()
+        plo, phi = self._push_interval_bounds()
+        self.push_timer[ids] = torch.round(self._u(plo, phi, k) / self.control_dt).long()
         self.ep_ret[ids] = 0.0
         self.ep_len[ids] = 0
 
@@ -780,7 +844,14 @@ class WarpEnvPool:
         p = self.push_mps[ids]
         self.qvel[ids, 0] += (p * torch.cos(ang)).to(self.qvel.dtype)
         self.qvel[ids, 1] += (p * torch.sin(ang)).to(self.qvel.dtype)
-        self.push_timer[ids] = torch.round(self._u(4.0, 10.0, k) / self.control_dt).long()
+        if self.harden_level > 0.0 and not self.posture_on and self.qvel.shape[1] >= 6:
+            ref_max = max(1e-6, float(self.env_def["randomisation_min"]["push_max_mps"][1]))
+            ang_mag = (HARDEN_ANG_PUSH_MAX * float(self.harden_level)) * (p / ref_max).clamp(max=1.0)
+            tang = self._u(-math.pi, math.pi, k)
+            self.qvel[ids, 3] += (ang_mag * torch.cos(tang)).to(self.qvel.dtype)
+            self.qvel[ids, 4] += (ang_mag * torch.sin(tang)).to(self.qvel.dtype)
+        plo, phi = self._push_interval_bounds()
+        self.push_timer[ids] = torch.round(self._u(plo, phi, k) / self.control_dt).long()
 
     def outcome(self, act, prev):
         """R36 terminated/truncated and the R38 terms (dict of (N,) float64), from the state after the physics."""
