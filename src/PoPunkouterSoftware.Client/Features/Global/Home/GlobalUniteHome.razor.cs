@@ -69,8 +69,6 @@ public partial class GlobalUniteHome
     private AppModal? _exportModal;
     private HomeModelRow? _exportModel;
     private List<string> _packSelectedRepos = [];
-    private bool _packDryRun;
-    private bool _packAccept;
     private bool _packBusy;
     private string? _packProgress;
     private (string ModelId, bool Ok, string Summary, string Details)? _packResult;

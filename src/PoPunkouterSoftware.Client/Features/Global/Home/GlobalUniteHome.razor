@@ -469,23 +469,13 @@
                                             class="global-select unite-pack__select"
                                             aria-label="Target UNITE app repositories" />
                             <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="upload"
-                                          Text="@(_packSelectedRepos.Count > 0 ? (_packDryRun ? $"Dry-run export ({Plural(_packSelectedRepos.Count, "repo")})" : $"Export ({Plural(_packSelectedRepos.Count, "repo")})") : (_packDryRun ? "Dry-run export" : "Export"))"
+                                          Text="@(_packSelectedRepos.Count > 0 ? $"Export ({Plural(_packSelectedRepos.Count, "repo")})" : "Export")"
                                           Click="@(() => CopyPackAsync(exp.Id))"
                                           Disabled="@(_packBusy || _packSelectedRepos.Count == 0)"
-                                          IsBusy="@_packBusy" BusyText="@(_packDryRun ? "Verifying…" : "Exporting…")" />
+                                          IsBusy="@_packBusy" BusyText="Exporting…" />
                             <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Close" class="unite-btn-subtle"
                                           Click="@(() => _exportModal?.Close())" Disabled="@_packBusy" />
                         </div>
-                        <span class="tp-quick">
-                            <RadzenCheckBox TValue="bool" Name="@($"pack-dry-{exp.Id}")" @bind-Value="_packDryRun" Disabled="@_packBusy"
-                                            AriaLabel="Dry run: verify pack and presets without pushing to GitHub" />
-                            <RadzenLabel Component="@($"pack-dry-{exp.Id}")" Text="Dry run (verify pack &amp; presets without pushing to GitHub)" />
-                        </span>
-                        <span class="tp-quick">
-                            <RadzenCheckBox TValue="bool" Name="@($"pack-accept-{exp.Id}")" @bind-Value="_packAccept" Disabled="@_packBusy"
-                                            AriaLabel="Check that each brain works in the app before pushing (slower)" />
-                            <RadzenLabel Component="@($"pack-accept-{exp.Id}")" Text="Check that each brain works in the app before pushing (slower)" />
-                        </span>
                     }
                     @if (_packProgress is { } progress)
                     {

@@ -271,15 +271,11 @@ public partial class GlobalUniteHome
     private async Task CopyPackAsync(string modelId)
     {
         var brains = PackBrains(modelId);
-        var readyToPublish = _packDryRun ? [] : UnpublishedReadyBehaviours(modelId);
+        var readyToPublish = UnpublishedReadyBehaviours(modelId);
         var allowed = ExportTargetRepos.ToHashSet(StringComparer.Ordinal);
         var repos = _packSelectedRepos.Where(r => allowed.Contains(r)).ToList();
         if ((brains.Count == 0 && readyToPublish.Count == 0) || repos.Count == 0)
-        {
-            if (_packDryRun && brains.Count == 0 && UnpublishedReadyBehaviours(modelId).Count > 0)
-                _packResult = (modelId, false, "Dry run only checks already-published brains. Uncheck Dry run to auto-publish passing behaviors.", "");
             return;
-        }
         var name = UniteStepper.ModelName(modelId);
         _packBusy = true;
         _packResult = null;
@@ -323,29 +319,22 @@ public partial class GlobalUniteHome
 
             foreach (var repo in repos)
             {
-                _packProgress = _packDryRun
-                    ? $"Dry-run verifying {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo}…"
-                    : $"Exporting {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
+                _packProgress = $"Exporting {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
                 StateHasChanged();
-                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: _packAccept, includeUe5Presets: true, dryRun: _packDryRun);
+                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: false, includeUe5Presets: true, dryRun: false);
                 done++;
-                log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {name} → {repo} ({(_packDryRun ? "Dry run" : "GitHub")}): {(resp.Ok ? "OK" : "FAILED")} ===");
+                log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {name} → {repo} (GitHub): {(resp.Ok ? "OK" : "FAILED")} ===");
                 log.AppendLine(resp.Output);
                 log.AppendLine();
                 if (!resp.Ok)
                     failed.Add(repo);
             }
             var summary = failed.Count == 0
-                ? (_packDryRun
-                    ? $"Dry-run verified {name} and {Plural(brains.Count, "brain")} for {string.Join(", ", repos)} (nothing pushed)."
-                    : $"Exported {name} and {Plural(brains.Count, "brain")} to GitHub: {string.Join(", ", repos)}{(_packAccept ? " (acceptance passed)" : "")}.")
-                : $"{failed.Count} of {repos.Count} {(_packDryRun ? "dry-run verification(s)" : "GitHub repo export(s)")} failed ({string.Join(", ", failed)}). See Details.";
+                ? $"Exported {name} and {Plural(brains.Count, "brain")} to GitHub: {string.Join(", ", repos)}."
+                : $"{failed.Count} of {repos.Count} GitHub repo export(s) failed ({string.Join(", ", failed)}). See Details.";
             _packResult = (modelId, failed.Count == 0, summary, log.ToString().Trim());
-            if (!_packDryRun)
-            {
-                Api.InvalidateGlobal();
-                await LoadAsync();
-            }
+            Api.InvalidateGlobal();
+            await LoadAsync();
         }
         catch (Exception ex)
         {
