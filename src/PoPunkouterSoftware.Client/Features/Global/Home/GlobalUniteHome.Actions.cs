@@ -256,9 +256,9 @@ public partial class GlobalUniteHome
     private List<UniteInventoryItemDto> UnpublishedReadyBehaviours(string modelId) =>
         UniteModelPack.UnpublishedReadyBehaviours(_data?.Items ?? [], modelId);
 
-    private void OnPackReposChanged(object? value)
+    private void OnPackReposChanged(object? value, string modelId)
     {
-        var allowed = ExportTargetRepos.ToHashSet(StringComparer.Ordinal);
+        var allowed = ExportTargetReposFor(modelId).ToHashSet(StringComparer.Ordinal);
         _packSelectedRepos = value is IEnumerable<string> list
             ? [.. list.Where(r => allowed.Contains(r)).Distinct(StringComparer.Ordinal)]
             : [];
@@ -272,7 +272,7 @@ public partial class GlobalUniteHome
     {
         var brains = PackBrains(modelId);
         var readyToPublish = UnpublishedReadyBehaviours(modelId);
-        var allowed = ExportTargetRepos.ToHashSet(StringComparer.Ordinal);
+        var allowed = ExportTargetReposFor(modelId).ToHashSet(StringComparer.Ordinal);
         var repos = _packSelectedRepos.Where(r => allowed.Contains(r)).ToList();
         if ((brains.Count == 0 && readyToPublish.Count == 0) || repos.Count == 0)
             return;

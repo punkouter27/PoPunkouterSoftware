@@ -36,7 +36,17 @@ public partial class GlobalUniteHome
     private UniteBehaviourListDto? _behavioursList;
     private BehaviourResultsDto? _resultsData;
     private FactoryStatusDto? _factory;
-    private List<string> _exportRepos = [.. BrainExportTargets.All.Select(t => t.Repo)];
+    private List<BrainExportTargetDto> _exportTargets =
+    [
+        .. BrainExportTargets.All.Select(t => new BrainExportTargetDto
+        {
+            Repo = t.Repo,
+            Folder = t.Folder,
+            HasAcceptScript = !string.IsNullOrEmpty(t.AcceptScript),
+            EngineTestCreatures = string.IsNullOrEmpty(t.AcceptScript) ? [] : t.AcceptCreatures?.ToList(),
+            AllowedCreatures = t.AllowedCreatures?.ToList(),
+        }),
+    ];
 
     private List<HomeModelRow> _models = [];
     private RadzenDataGrid<HomeModelRow>? _modelsGrid;
@@ -103,7 +113,14 @@ public partial class GlobalUniteHome
     private bool CanExport => _host is { CanExportToRepos: true };
     private bool CanComplete => _host is { CanPublish: true } || _resultsData is { CanComplete: true };
     private bool CanQueueTraining => _data?.IsLocalPc == true;
-    private List<string> ExportTargetRepos => [.. _exportRepos];
+    private List<string> ExportTargetReposFor(string modelId) =>
+    [
+        .. _exportTargets
+            .Where(t => (t.Repo != "PoRobotTrain" || string.Equals(modelId, UniteCreatures.R1, StringComparison.Ordinal))
+                && (t.AllowedCreatures is not { Count: > 0 } allowed
+                    || allowed.Any(c => string.Equals(c, "*", StringComparison.Ordinal) || string.Equals(c, modelId, StringComparison.Ordinal))))
+            .Select(t => t.Repo),
+    ];
 
     private string? StatusMessage
     {
@@ -458,7 +475,7 @@ public partial class GlobalUniteHome
             _resultsData = results;
             _factory = factory;
             if (_resultsData is { Targets.Count: > 0 } res)
-                _exportRepos = [.. res.Targets.Select(t => t.Repo)];
+                _exportTargets = [.. res.Targets];
 
             RebuildModels();
             await RestoreExpandedRowsAsync();
@@ -682,6 +699,8 @@ public partial class GlobalUniteHome
         if (!CanOpenExport(model))
             return;
         _exportModel = model;
+        var allowed = ExportTargetReposFor(model.Id).ToHashSet(StringComparer.Ordinal);
+        _packSelectedRepos = [.. _packSelectedRepos.Where(r => allowed.Contains(r))];
         _packProgress = null;
         if (_packResult?.ModelId != model.Id)
             _packResult = null;

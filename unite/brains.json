@@ -36,22 +36,22 @@
       }
     },
     {
-      "name": "grandma_stand_v1",
+      "name": "go2_walk_v1",
       "app": "UNITE",
-      "creature": "grandma",
-      "skill": "stand",
+      "creature": "go2",
+      "skill": "walk",
       "status": "release",
       "scope": "portable",
       "ready": true,
       "portable": true,
       "robot_ready": false,
-      "policy_sha256": "4417d3a69b23d8ee8b42d7fa48122a1b55b09fe1748c891369eadc2b72abd812",
+      "policy_sha256": "a5ccfa7ac38115a8ef8af578f0c8c4ecdb109cc130267e047395e78f3a7a8d19",
       "contract_version": 4,
-      "interface_sha256_16": "3232edcc949064f6",
-      "morphology_sha256_16": "9976c7a54e700a75",
-      "physics_sha256_16": "04910ad7bdb703e5",
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
       "envelope_version": 6,
-      "blob": "stpobrains/brains/grandma/4417d3a69b23d8ee8b42d7fa48122a1b55b09fe1748c891369eadc2b72abd812/",
+      "blob": "stpobrains/brains/go2/a5ccfa7ac38115a8ef8af578f0c8c4ecdb109cc130267e047395e78f3a7a8d19/",
       "files": [
         "policy.onnx",
         "policy.json",
@@ -59,14 +59,14 @@
         "train_log.csv",
         "latest.pt"
       ],
-      "published": "2026-12-18",
+      "published": "2026-12-22",
       "checkpoint": "latest.pt",
-      "checkpoint_sha256": "f42e94ad213ccb473a041e0c2c7d3cd7892747db99a183cbf2d976816534a288",
-      "note": "Grandma: stand v1 (behaviour grandma_stand, run factory_grandma_stand_20261218_173859)",
+      "checkpoint_sha256": "e2b83ad64aa2ca60eecb7231988b1256bfb82158847b75493841c5ddf833e44b",
+      "note": "Walk v1 (behaviour go2_walk, run go2_walk_20261222_232314)",
       "model": {
-        "sha256": "cc7b47fb723642a42da19bd082e2847922518e16f2eb9282e96024ade401e581",
-        "blob": "stpobrains/brains/_models/grandma/cc7b47fb723642a42da19bd082e2847922518e16f2eb9282e96024ade401e581/",
-        "files": 8
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
       }
     },
     {

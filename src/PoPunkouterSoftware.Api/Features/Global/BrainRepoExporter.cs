@@ -75,6 +75,8 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             return Fail($"{target.Repo} is not a UNITE app: only the Unreal apps (with a .uproject) and PoRobotTrain receive brains (RULES.md R52).");
         if (BrainExportTargets.ResolveFolder(workspace, target.Repo, targets) is not { } folder)
             return Fail($"{target.Repo} is not an app Copy to apps can write to.");
+        if (BrainExportTargets.CreatureNotAllowedReason(target, brain.Creature) is { } disallowed)
+            return Fail(disallowed);
 
         var log = new StringBuilder();
         var ok = await ExportOneIntoRepoAsync(brain, target, root, workspace, repoDir, folder, targets, adoptCreature, runAccept, includeUe5Presets, log, ct);
@@ -99,6 +101,8 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         if (!target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
             && !string.Equals(target.Repo, "PoRobotTrain", StringComparison.Ordinal))
             return Fail($"{target.Repo} is not a registered UNITE app repo.");
+        if (BrainExportTargets.CreatureNotAllowedReason(target, modelId) is { } disallowed)
+            return Fail(disallowed);
         if (brains.Count == 0)
             return Fail($"No brains selected to copy for '{modelId}'.");
 
@@ -129,6 +133,8 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             var effectiveTarget = BrainExportTargets.Find(target.Repo, discovered) ?? target;
             if (BrainExportTargets.ResolveFolder(tempRoot, effectiveTarget.Repo, discovered) is not { } folder)
                 return Fail(log.AppendLine(inv, $"Could not resolve UNITE brains folder inside {slug}.").ToString().TrimEnd());
+            if (BrainExportTargets.CreatureNotAllowedReason(effectiveTarget, modelId) is { } effectiveDisallowed)
+                return Fail(log.AppendLine(effectiveDisallowed).ToString().TrimEnd());
 
             foreach (var brain in brains)
             {

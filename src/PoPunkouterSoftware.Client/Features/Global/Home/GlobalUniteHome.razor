@@ -426,7 +426,7 @@
                 var packBrains = PackBrains(exp.Id);
                 var readyUnpublished = UnpublishedReadyBehaviours(exp.Id);
                 var totalPackCount = packBrains.Count + readyUnpublished.Count;
-                var targetRepos = ExportTargetRepos;
+                var targetRepos = ExportTargetReposFor(exp.Id);
                 <div class="app-page global-page app-modal__body unite-export-modal">
                     <p>
                         Export <strong>@exp.Name</strong> and all passing behavior brains directly to the selected
@@ -461,7 +461,7 @@
                             <RadzenDropDown TValue="IEnumerable<string>" Name="@($"pack-repos-{exp.Id}")"
                                             Data="@targetRepos"
                                             Value="@_packSelectedRepos"
-                                            Change="@(v => OnPackReposChanged(v))"
+                                            Change="@(v => OnPackReposChanged(v, exp.Id))"
                                             Multiple="true" AllowClear="true" Chips="true"
                                             SelectAllText="Select all"
                                             Placeholder="Select target repo(s)…"

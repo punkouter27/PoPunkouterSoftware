@@ -419,7 +419,8 @@ number.
 
 - **R52.** **A brain reaches an app as one package, in one folder, and only a UNITE app may receive it.**
   - **Who may receive:** only the Unreal apps (a repo whose name ends in `Unreal` and holds a `.uproject`) and
-    PoRobotTrain. Step 6 "Export to repo" lists and accepts no other repo, whatever `unite.app.json` a sibling repo
+    PoRobotTrain. PoRobotTrain accepts only `unitree_r1_a5` (Unitree R1) models and behaviors; all other models export
+    only to Unreal apps. Step 6 "Export to repo" lists and accepts no other repo, whatever `unite.app.json` a sibling repo
     carries; Unity and other Po apps never get a UNITE brain.
   - **Where:** every receiving repo keeps its UNITE brains in `unite/brains/<brain>/`, committed, and its
     `unite.app.json` says `"brains_dir": "unite/brains"`. Its `.gitattributes` has `unite/brains/** -text` so git

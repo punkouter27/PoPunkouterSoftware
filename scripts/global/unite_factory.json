@@ -2,7 +2,7 @@
   "_readme": "The UNITE factory\u0027s charter (owner 2026-12-14): what it watches, what it may spend, and what it asks the owner for. Read by scripts/global/unite_factory.py every cycle; edit this file to change its goals. With \u0027launching\u0027 false the factory only watches, tests finished brains and reports.",
   "enabled": true,
   "launching": true,
-  "_launching": "owner 2026-12-16: always use the fastest available backend (laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > laptop CPU), automatically skipping unavailable ones (e.g. no NVIDIA GPU on a Surface laptop).",
+  "_launching": "owner 2026-12-16: always use the fastest available backend (laptop NVIDIA GPU \u003E Colab GPU \u003E GCP Spot GPU \u003E GCP Spot CPU \u003E laptop CPU), automatically skipping unavailable ones (e.g. no NVIDIA GPU on a Surface laptop).",
   "devices": [
     "laptop_gpu",
     "colab_gpu",
@@ -25,25 +25,7 @@
       }
     ],
     "per_character": {
-      "_comment": "Owner 2026-12-14: Grandma is PoBoxUnreal\u0027s single character; she must learn to balance, then box.",
-      "grandma": {
-        "app": "PoBoxUnreal",
-        "why": "the boxer: balance first, then box",
-        "skills": [
-          {
-            "skill": "stand",
-            "score": 7.5
-          },
-          {
-            "skill": "hold_centre",
-            "score": 7.0
-          },
-          {
-            "skill": "box",
-            "score": 6.5
-          }
-        ]
-      }
+      "_comment": "Owner 2026-12-14: Grandma is PoBoxUnreal\u0027s single character; she must learn to balance, then box."
     }
   },
   "every_creature": {
@@ -74,7 +56,7 @@
     "gpu_usd_per_hour": 0.35
   },
   "accept": {
-    "_comment": "Every finished cloud brain is pulled and run through PoRobotTrain\u0027s acceptance (twin + the robot\u0027s own loop, stage by stage, on the calibrated twin) before it can be promoted.",
+    "_comment": "Every finished cloud brain is pulled and run through PoRobotTrain\u0027s acceptance (twin \u002B the robot\u0027s own loop, stage by stage, on the calibrated twin) before it can be promoted.",
     "script": "PoRobotTrain/Scripts/accept_brain.ps1",
     "seconds": 20
   },
@@ -110,17 +92,6 @@
       "app": "PoBoxUnreal",
       "blocks": [
         "PoBoxUnreal blue-corner character"
-      ]
-    },
-    {
-      "id": "mesh-olympic-grandma",
-      "character": "grandma",
-      "kind": "asset",
-      "title": "Human skinned mesh: Grandma (Olympic athlete)",
-      "detail": "PoOlympicUnreal\u0027s roster has Grandma but the repo has no mesh for her. PoRaceUnreal has a grandma.fbx that could be reused; submit a new one here if you have a better one.",
-      "app": "PoOlympicUnreal",
-      "blocks": [
-        "Olympic athlete Grandma"
       ]
     },
     {
@@ -241,87 +212,397 @@
     "target_behaviors_per_model": 10,
     "behavior_templates": {
       "humanoid": [
-        { "skill": "stand", "title": "Stand upright", "reason": "Stay upright and balanced from rest" },
-        { "skill": "hold_centre", "title": "Hold balance when pushed", "reason": "Resist side pushes and recover balance on the spot" },
-        { "skill": "walk", "title": "Walk forward", "reason": "Walk steadily to commanded speeds" },
-        { "skill": "walk_slow", "title": "Walk slowly", "reason": "Walk slowly and stop smoothly on command" },
-        { "skill": "footwork", "title": "Footwork shuffle", "reason": "Shuffle and pivot cleanly in place" },
-        { "skill": "get_up", "title": "Get up from the ground", "reason": "Recover from a fall back to standing" },
-        { "skill": "cheer", "title": "Cheer", "reason": "Raise both arms and wave them excitedly" },
-        { "skill": "arm_wave", "title": "Arm wave", "reason": "Raise one arm and wave smoothly" },
-        { "skill": "waist_twist", "title": "Waist twist", "reason": "Twist the upper body left and right with balance" },
-        { "skill": "kneel", "title": "Kneel", "reason": "Lower down smoothly into a balanced kneel" },
-        { "skill": "box", "title": "Shadow box", "reason": "Throw balanced jabs and guard upright" },
-        { "skill": "head_look", "title": "Look around", "reason": "Nod and turn the head left and right smoothly" }
+        {
+          "skill": "stand",
+          "title": "Stand upright",
+          "reason": "Stay upright and balanced from rest"
+        },
+        {
+          "skill": "hold_centre",
+          "title": "Hold balance when pushed",
+          "reason": "Resist side pushes and recover balance on the spot"
+        },
+        {
+          "skill": "walk",
+          "title": "Walk forward",
+          "reason": "Walk steadily to commanded speeds"
+        },
+        {
+          "skill": "walk_slow",
+          "title": "Walk slowly",
+          "reason": "Walk slowly and stop smoothly on command"
+        },
+        {
+          "skill": "footwork",
+          "title": "Footwork shuffle",
+          "reason": "Shuffle and pivot cleanly in place"
+        },
+        {
+          "skill": "get_up",
+          "title": "Get up from the ground",
+          "reason": "Recover from a fall back to standing"
+        },
+        {
+          "skill": "cheer",
+          "title": "Cheer",
+          "reason": "Raise both arms and wave them excitedly"
+        },
+        {
+          "skill": "arm_wave",
+          "title": "Arm wave",
+          "reason": "Raise one arm and wave smoothly"
+        },
+        {
+          "skill": "waist_twist",
+          "title": "Waist twist",
+          "reason": "Twist the upper body left and right with balance"
+        },
+        {
+          "skill": "kneel",
+          "title": "Kneel",
+          "reason": "Lower down smoothly into a balanced kneel"
+        },
+        {
+          "skill": "box",
+          "title": "Shadow box",
+          "reason": "Throw balanced jabs and guard upright"
+        },
+        {
+          "skill": "head_look",
+          "title": "Look around",
+          "reason": "Nod and turn the head left and right smoothly"
+        }
       ],
       "quadruped": [
-        { "skill": "stand", "title": "Stand upright", "reason": "Stand steady on all four legs" },
-        { "skill": "hold_centre", "title": "Hold balance when pushed", "reason": "Stay planted on four legs under side pushes" },
-        { "skill": "walk", "title": "Walk forward", "reason": "Walk smoothly on four legs to commanded speeds" },
-        { "skill": "get_up", "title": "Get up from the ground", "reason": "Push back up onto all four legs after a fall" },
-        { "skill": "sit_down", "title": "Sit down", "reason": "Lower the hindquarters into a calm sitting pose" },
-        { "skill": "bow_play", "title": "Play bow", "reason": "Lower the front legs while keeping hips raised" },
-        { "skill": "hop_in_place", "title": "Hop in place", "reason": "Small energetic hop landing cleanly on four legs" },
-        { "skill": "turn_spin", "title": "Turn in place", "reason": "Rotate smoothly in place without tipping" },
-        { "skill": "trotting_pace", "title": "Trot forward", "reason": "Brisk diagonal trot keeping torso level" },
-        { "skill": "paw_wave", "title": "Wave a paw", "reason": "Shift weight back and lift one front paw" },
-        { "skill": "crouch_low", "title": "Crouch low", "reason": "Lower torso smoothly and hold close to the floor" },
-        { "skill": "sway_side", "title": "Sway side to side", "reason": "Shift weight smoothly left and right on all four legs" }
+        {
+          "skill": "stand",
+          "title": "Stand upright",
+          "reason": "Stand steady on all four legs"
+        },
+        {
+          "skill": "hold_centre",
+          "title": "Hold balance when pushed",
+          "reason": "Stay planted on four legs under side pushes"
+        },
+        {
+          "skill": "walk",
+          "title": "Walk forward",
+          "reason": "Walk smoothly on four legs to commanded speeds"
+        },
+        {
+          "skill": "get_up",
+          "title": "Get up from the ground",
+          "reason": "Push back up onto all four legs after a fall"
+        },
+        {
+          "skill": "sit_down",
+          "title": "Sit down",
+          "reason": "Lower the hindquarters into a calm sitting pose"
+        },
+        {
+          "skill": "bow_play",
+          "title": "Play bow",
+          "reason": "Lower the front legs while keeping hips raised"
+        },
+        {
+          "skill": "hop_in_place",
+          "title": "Hop in place",
+          "reason": "Small energetic hop landing cleanly on four legs"
+        },
+        {
+          "skill": "turn_spin",
+          "title": "Turn in place",
+          "reason": "Rotate smoothly in place without tipping"
+        },
+        {
+          "skill": "trotting_pace",
+          "title": "Trot forward",
+          "reason": "Brisk diagonal trot keeping torso level"
+        },
+        {
+          "skill": "paw_wave",
+          "title": "Wave a paw",
+          "reason": "Shift weight back and lift one front paw"
+        },
+        {
+          "skill": "crouch_low",
+          "title": "Crouch low",
+          "reason": "Lower torso smoothly and hold close to the floor"
+        },
+        {
+          "skill": "sway_side",
+          "title": "Sway side to side",
+          "reason": "Shift weight smoothly left and right on all four legs"
+        }
       ],
       "arachnid": [
-        { "skill": "stand", "title": "Stand upright", "reason": "Support body evenly across all legs" },
-        { "skill": "hold_centre", "title": "Hold balance when pushed", "reason": "Resist sideways pushes without flipping" },
-        { "skill": "walk", "title": "Scuttle forward", "reason": "Walk smoothly forward on all legs" },
-        { "skill": "get_up", "title": "Get up from the ground", "reason": "Right itself back onto its legs after tipping" },
-        { "skill": "bob_dance", "title": "Bob dance", "reason": "Rhythmic up-and-down bobbing on its legs" },
-        { "skill": "leg_wave", "title": "Leg wave", "reason": "Lift and wave front legs while staying balanced" },
-        { "skill": "crouch_hide", "title": "Crouch low", "reason": "Tuck legs tightly and lower body near the ground" },
-        { "skill": "spin_around", "title": "Spin in place", "reason": "Turn smoothly around in a tight circle" },
-        { "skill": "side_scuttle", "title": "Side scuttle", "reason": "Step laterally left and right evenly" },
-        { "skill": "stretch_tall", "title": "Stretch tall", "reason": "Extend all legs to raise the torso high" },
-        { "skill": "bounce_cheer", "title": "Bounce cheer", "reason": "Playful rhythmic bounce keeping legs grounded" },
-        { "skill": "tip_lean", "title": "Lean side to side", "reason": "Tilt body smoothly side to side in control" }
+        {
+          "skill": "stand",
+          "title": "Stand upright",
+          "reason": "Support body evenly across all legs"
+        },
+        {
+          "skill": "hold_centre",
+          "title": "Hold balance when pushed",
+          "reason": "Resist sideways pushes without flipping"
+        },
+        {
+          "skill": "walk",
+          "title": "Scuttle forward",
+          "reason": "Walk smoothly forward on all legs"
+        },
+        {
+          "skill": "get_up",
+          "title": "Get up from the ground",
+          "reason": "Right itself back onto its legs after tipping"
+        },
+        {
+          "skill": "bob_dance",
+          "title": "Bob dance",
+          "reason": "Rhythmic up-and-down bobbing on its legs"
+        },
+        {
+          "skill": "leg_wave",
+          "title": "Leg wave",
+          "reason": "Lift and wave front legs while staying balanced"
+        },
+        {
+          "skill": "crouch_hide",
+          "title": "Crouch low",
+          "reason": "Tuck legs tightly and lower body near the ground"
+        },
+        {
+          "skill": "spin_around",
+          "title": "Spin in place",
+          "reason": "Turn smoothly around in a tight circle"
+        },
+        {
+          "skill": "side_scuttle",
+          "title": "Side scuttle",
+          "reason": "Step laterally left and right evenly"
+        },
+        {
+          "skill": "stretch_tall",
+          "title": "Stretch tall",
+          "reason": "Extend all legs to raise the torso high"
+        },
+        {
+          "skill": "bounce_cheer",
+          "title": "Bounce cheer",
+          "reason": "Playful rhythmic bounce keeping legs grounded"
+        },
+        {
+          "skill": "tip_lean",
+          "title": "Lean side to side",
+          "reason": "Tilt body smoothly side to side in control"
+        }
       ],
       "worm": [
-        { "skill": "crawl", "title": "Crawl forward", "reason": "Inch smoothly forward along the floor" },
-        { "skill": "crawl_patrol", "title": "Patrol back and forth", "reason": "Crawl forward and back along a straight line" },
-        { "skill": "get_up", "title": "Right itself", "reason": "Recover upright orientation after flipping or rolling" },
-        { "skill": "wiggle_wave", "title": "Wiggle wave", "reason": "Create a cheerful side-to-side sinusoidal wiggle" },
-        { "skill": "curl_coil", "title": "Curl up", "reason": "Bend body segments inward into a neat curve" },
-        { "skill": "inch_inchworm", "title": "Inchworm arch", "reason": "Arch middle segments up and flatten rhythmically" },
-        { "skill": "head_lift", "title": "Lift head", "reason": "Raise the front segment up and hold steadily" },
-        { "skill": "tail_wag", "title": "Wag tail", "reason": "Swing the rear segment smoothly side to side" },
-        { "skill": "spin_curl", "title": "Turn in a curve", "reason": "Steer body gradually into a curved turn" },
-        { "skill": "bounce_ripple", "title": "Ripple bounce", "reason": "Send gentle vertical waves down the segments" },
-        { "skill": "slow_creep", "title": "Slow creep", "reason": "Move forward very slowly and stop cleanly" },
-        { "skill": "sway_look", "title": "Sway head", "reason": "Sweep the front segment slowly left and right" }
+        {
+          "skill": "crawl",
+          "title": "Crawl forward",
+          "reason": "Inch smoothly forward along the floor"
+        },
+        {
+          "skill": "crawl_patrol",
+          "title": "Patrol back and forth",
+          "reason": "Crawl forward and back along a straight line"
+        },
+        {
+          "skill": "get_up",
+          "title": "Right itself",
+          "reason": "Recover upright orientation after flipping or rolling"
+        },
+        {
+          "skill": "wiggle_wave",
+          "title": "Wiggle wave",
+          "reason": "Create a cheerful side-to-side sinusoidal wiggle"
+        },
+        {
+          "skill": "curl_coil",
+          "title": "Curl up",
+          "reason": "Bend body segments inward into a neat curve"
+        },
+        {
+          "skill": "inch_inchworm",
+          "title": "Inchworm arch",
+          "reason": "Arch middle segments up and flatten rhythmically"
+        },
+        {
+          "skill": "head_lift",
+          "title": "Lift head",
+          "reason": "Raise the front segment up and hold steadily"
+        },
+        {
+          "skill": "tail_wag",
+          "title": "Wag tail",
+          "reason": "Swing the rear segment smoothly side to side"
+        },
+        {
+          "skill": "spin_curl",
+          "title": "Turn in a curve",
+          "reason": "Steer body gradually into a curved turn"
+        },
+        {
+          "skill": "bounce_ripple",
+          "title": "Ripple bounce",
+          "reason": "Send gentle vertical waves down the segments"
+        },
+        {
+          "skill": "slow_creep",
+          "title": "Slow creep",
+          "reason": "Move forward very slowly and stop cleanly"
+        },
+        {
+          "skill": "sway_look",
+          "title": "Sway head",
+          "reason": "Sweep the front segment slowly left and right"
+        }
       ],
       "free": [
-        { "skill": "stand", "title": "Hold upright", "reason": "Stay upright and stable at rest" },
-        { "skill": "hold_centre", "title": "Hold balance when pushed", "reason": "Return to neutral pose after disturbances" },
-        { "skill": "walk", "title": "Move forward", "reason": "Advance smoothly using motorized joints" },
-        { "skill": "get_up", "title": "Get up from the ground", "reason": "Return upright after tipping over" },
-        { "skill": "clap", "title": "Clap rhythm", "reason": "Move hinged limbs or doors in a cheerful clapping rhythm" },
-        { "skill": "nod_greet", "title": "Nod greet", "reason": "Repeat a smooth nodding greeting motion" },
-        { "skill": "sway_dance", "title": "Sway dance", "reason": "Oscillate smoothly left and right in rhythm" },
-        { "skill": "open_wide", "title": "Open and close", "reason": "Cycle joints smoothly between open and closed poses" },
-        { "skill": "hop_bob", "title": "Bob up and down", "reason": "Gentle rhythmic vertical bobbing motion" },
-        { "skill": "cheer_shake", "title": "Cheer shake", "reason": "Energetic controlled celebration wiggle" },
-        { "skill": "lean_bow", "title": "Bow forward", "reason": "Lean forward smoothly and return upright" },
-        { "skill": "spin_pivot", "title": "Pivot twist", "reason": "Twist back and forth smoothly around center" }
+        {
+          "skill": "stand",
+          "title": "Hold upright",
+          "reason": "Stay upright and stable at rest"
+        },
+        {
+          "skill": "hold_centre",
+          "title": "Hold balance when pushed",
+          "reason": "Return to neutral pose after disturbances"
+        },
+        {
+          "skill": "walk",
+          "title": "Move forward",
+          "reason": "Advance smoothly using motorized joints"
+        },
+        {
+          "skill": "get_up",
+          "title": "Get up from the ground",
+          "reason": "Return upright after tipping over"
+        },
+        {
+          "skill": "clap",
+          "title": "Clap rhythm",
+          "reason": "Move hinged limbs or doors in a cheerful clapping rhythm"
+        },
+        {
+          "skill": "nod_greet",
+          "title": "Nod greet",
+          "reason": "Repeat a smooth nodding greeting motion"
+        },
+        {
+          "skill": "sway_dance",
+          "title": "Sway dance",
+          "reason": "Oscillate smoothly left and right in rhythm"
+        },
+        {
+          "skill": "open_wide",
+          "title": "Open and close",
+          "reason": "Cycle joints smoothly between open and closed poses"
+        },
+        {
+          "skill": "hop_bob",
+          "title": "Bob up and down",
+          "reason": "Gentle rhythmic vertical bobbing motion"
+        },
+        {
+          "skill": "cheer_shake",
+          "title": "Cheer shake",
+          "reason": "Energetic controlled celebration wiggle"
+        },
+        {
+          "skill": "lean_bow",
+          "title": "Bow forward",
+          "reason": "Lean forward smoothly and return upright"
+        },
+        {
+          "skill": "spin_pivot",
+          "title": "Pivot twist",
+          "reason": "Twist back and forth smoothly around center"
+        }
       ]
     },
     "model_catalog": [
-      { "id": "factory_crab", "preset": "custom", "kind": "arachnid", "category": "creature", "title": "Factory crab", "prompt": "A sturdy 6-legged articulated crab robot with motorized hip and knee hinges and a flat shell body" },
-      { "id": "factory_puppy", "preset": "custom", "kind": "quadruped", "category": "creature", "title": "Factory puppy", "prompt": "A small four-legged robotic puppy with hinged hip, knee, and tail joints" },
-      { "id": "factory_stool", "preset": "custom", "kind": "free", "category": "object", "title": "Factory stool", "prompt": "A playful hinged wooden stool with four articulated legs that can bob and lean" },
-      { "id": "factory_caterpillar", "preset": "custom", "kind": "worm", "category": "creature", "title": "Factory caterpillar", "prompt": "A cheerful 4-segment articulated caterpillar with hinged body joints" },
-      { "id": "factory_toaster", "preset": "custom", "kind": "free", "category": "object", "title": "Factory toaster", "prompt": "A cartoon toaster character with a heavy base, hinged side flaps, and a bobbing top lever" },
-      { "id": "factory_beetle", "preset": "custom", "kind": "arachnid", "category": "creature", "title": "Factory beetle", "prompt": "A compact 6-legged mechanical beetle with articulated legs and a domed shell" },
-      { "id": "factory_foxhound", "preset": "custom", "kind": "quadruped", "category": "creature", "title": "Factory foxhound", "prompt": "A sleek medium four-legged robot dog with articulated legs and a balancing torso" },
-      { "id": "factory_fan", "preset": "custom", "kind": "free", "category": "object", "title": "Factory desk fan", "prompt": "A weighted-base oscillating desk fan character with hinged neck and nodding head" },
-      { "id": "factory_serpent", "preset": "custom", "kind": "worm", "category": "creature", "title": "Factory serpent", "prompt": "A 5-segment articulated robotic snake with yaw and pitch hinges between segments" },
-      { "id": "factory_armchair", "preset": "custom", "kind": "free", "category": "object", "title": "Factory armchair", "prompt": "A chunky animated armchair with hinged backrest, armrests, and four sturdy legs" }
+      {
+        "id": "factory_crab",
+        "preset": "custom",
+        "kind": "arachnid",
+        "category": "creature",
+        "title": "Factory crab",
+        "prompt": "A sturdy 6-legged articulated crab robot with motorized hip and knee hinges and a flat shell body"
+      },
+      {
+        "id": "factory_puppy",
+        "preset": "custom",
+        "kind": "quadruped",
+        "category": "creature",
+        "title": "Factory puppy",
+        "prompt": "A small four-legged robotic puppy with hinged hip, knee, and tail joints"
+      },
+      {
+        "id": "factory_stool",
+        "preset": "custom",
+        "kind": "free",
+        "category": "object",
+        "title": "Factory stool",
+        "prompt": "A playful hinged wooden stool with four articulated legs that can bob and lean"
+      },
+      {
+        "id": "factory_caterpillar",
+        "preset": "custom",
+        "kind": "worm",
+        "category": "creature",
+        "title": "Factory caterpillar",
+        "prompt": "A cheerful 4-segment articulated caterpillar with hinged body joints"
+      },
+      {
+        "id": "factory_toaster",
+        "preset": "custom",
+        "kind": "free",
+        "category": "object",
+        "title": "Factory toaster",
+        "prompt": "A cartoon toaster character with a heavy base, hinged side flaps, and a bobbing top lever"
+      },
+      {
+        "id": "factory_beetle",
+        "preset": "custom",
+        "kind": "arachnid",
+        "category": "creature",
+        "title": "Factory beetle",
+        "prompt": "A compact 6-legged mechanical beetle with articulated legs and a domed shell"
+      },
+      {
+        "id": "factory_foxhound",
+        "preset": "custom",
+        "kind": "quadruped",
+        "category": "creature",
+        "title": "Factory foxhound",
+        "prompt": "A sleek medium four-legged robot dog with articulated legs and a balancing torso"
+      },
+      {
+        "id": "factory_fan",
+        "preset": "custom",
+        "kind": "free",
+        "category": "object",
+        "title": "Factory desk fan",
+        "prompt": "A weighted-base oscillating desk fan character with hinged neck and nodding head"
+      },
+      {
+        "id": "factory_serpent",
+        "preset": "custom",
+        "kind": "worm",
+        "category": "creature",
+        "title": "Factory serpent",
+        "prompt": "A 5-segment articulated robotic snake with yaw and pitch hinges between segments"
+      },
+      {
+        "id": "factory_armchair",
+        "preset": "custom",
+        "kind": "free",
+        "category": "object",
+        "title": "Factory armchair",
+        "prompt": "A chunky animated armchair with hinged backrest, armrests, and four sturdy legs"
+      }
     ]
   },
   "scout": {

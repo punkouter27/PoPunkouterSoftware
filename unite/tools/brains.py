@@ -277,6 +277,16 @@ def _matches_exclude(rel: str, patterns: Sequence[str] | None) -> bool:
     return bool(patterns) and any(fnmatch.fnmatch(rel, pat) for pat in patterns)
 
 
+def _check_allowed_creature(app_cfg: dict | None, repo_name: str, creature: str) -> str | None:
+    """Enforce per-repo creature export rules (PoRobotTrain accepts unitree_r1_a5 only)."""
+    if repo_name == "PoRobotTrain" and creature != "unitree_r1_a5":
+        return f"PoRobotTrain only accepts unitree_r1_a5 (Unitree R1) models and behaviors; '{creature}' is not allowed"
+    allowed = (app_cfg or {}).get("allowed_creatures")
+    if isinstance(allowed, list) and allowed and "*" not in allowed and creature not in allowed:
+        return f"{repo_name} only accepts {allowed}; '{creature}' is not allowed"
+    return None
+
+
 def _find_app_config(start: Path) -> dict | None:
     """Walk up from start looking for a target repo's unite.app.json."""
     cur = start if start.is_dir() else start.parent
@@ -620,6 +630,10 @@ def cmd_fetch(a) -> int:
     onnx_name = next(f for f in b["files"] if f.endswith(".onnx"))
     sidecar_name = Path(onnx_name).with_suffix(".json").name
     app_cfg = _find_app_config(out_root)
+    repo_name = next((d.name for d in (out_root, *out_root.parents) if (d / "unite.app.json").is_file()), out_root.name)
+    if err := _check_allowed_creature(app_cfg, repo_name, b["creature"]):
+        print(f"REFUSED: {err}", file=sys.stderr)
+        return 1
     brain_excludes = [str(p) for p in ((app_cfg or {}).get("brain_deploy_exclude") or []) if p]
     want_files = [
         f
@@ -716,6 +730,9 @@ def cmd_deploy_model(a) -> int:
         print(f"REFUSED: {repo} has no unite.app.json: only a UNITE app receives a model (R52)", file=sys.stderr)
         return 1
     app = json.loads(app_json.read_text(encoding="utf-8"))
+    if err := _check_allowed_creature(app, repo.name, creature):
+        print(f"REFUSED: {err}", file=sys.stderr)
+        return 1
     src = UNITE / "creatures" / creature
     if not (src / "contract.json").is_file():
         print(f"REFUSED: creatures/{creature}/contract.json is missing (restore-model first)", file=sys.stderr)

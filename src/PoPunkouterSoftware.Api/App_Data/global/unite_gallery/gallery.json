@@ -1,7 +1,53 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-20T07:06:09-05:00",
+ "generated": "2026-12-22T12:30:14-05:00",
  "creatures": [
+  {
+   "id": "audience_cabinet2",
+   "kind": "free",
+   "morphology16": "b1641a3e1790fa2c",
+   "interface16": "22620af996bbce35",
+   "mujocoVersion": "4.1.0",
+   "gif": "audience_cabinet2.webp",
+   "meshGif": null,
+   "runtime": "runtime/audience_cabinet2.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "audience_lamp",
+   "kind": "free",
+   "morphology16": "35b8e41c140eeb6d",
+   "interface16": "95fa26a9832face6",
+   "mujocoVersion": "4.1.0",
+   "gif": "audience_lamp.webp",
+   "meshGif": null,
+   "runtime": "runtime/audience_lamp.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
   {
    "id": "audience_spider8",
    "kind": "arachnid",
@@ -22,7 +68,65 @@
     "contract.json"
    ],
    "skin": null,
-   "brains": [],
+   "brains": [
+    {
+     "name": "audience_spider8_stand_v1",
+     "app": "UNITE",
+     "skill": "stand",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-22",
+     "policySha256": "54096ec9f9f7f012419a2725da137ec662b3227c5f5e7d7b62087907d6949a04",
+     "gif": "audience_spider8/54096ec9f9f7f012.webp",
+     "ref": "audience_spider8/54096ec9f9f7f012.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 1.8,
+       "linVelErr": 0.0065,
+       "peakTorqueFrac": 0.8078,
+       "limitHitsPerMin": 0.3
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 2.4,
+       "linVelErr": 0.0028,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.9
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 1.5,
+       "linVelErr": 0.0078,
+       "peakTorqueFrac": 0.994,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.3,
+       "linVelErr": 0.0077,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 1.2,
+       "linVelErr": 0.0068,
+       "peakTorqueFrac": 0.8593,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/audience_spider8/54096ec9f9f7f012419a2725da137ec662b3227c5f5e7d7b62087907d6949a04/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    }
+   ],
    "contractMajor": 4
   },
   {
@@ -143,87 +247,6 @@
    ],
    "skin": null,
    "brains": [],
-   "contractMajor": 4
-  },
-  {
-   "id": "grandma",
-   "kind": "humanoid",
-   "morphology16": "9976c7a54e700a75",
-   "interface16": "3232edcc949064f6",
-   "mujocoVersion": "4.1.0",
-   "gif": "grandma.webp",
-   "meshGif": "grandma.mesh.webp",
-   "runtime": "runtime/grandma.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [
-    {
-     "name": "grandma_stand_v1",
-     "app": "UNITE",
-     "skill": "stand",
-     "status": "release",
-     "portable": true,
-     "scope": "portable",
-     "ready": true,
-     "published": "2026-12-18",
-     "policySha256": "4417d3a69b23d8ee8b42d7fa48122a1b55b09fe1748c891369eadc2b72abd812",
-     "gif": "grandma/4417d3a69b23d8ee.webp",
-     "ref": "grandma/4417d3a69b23d8ee.ref.json",
-     "fellAtSeconds": null,
-     "problem": null,
-     "corners": {
-      "nominal": {
-       "pass": true,
-       "fallsPerMin": 0.0,
-       "linVelErr": 0.0032,
-       "peakTorqueFrac": 0.4874,
-       "limitHitsPerMin": 0.0
-      },
-      "friction_lo": {
-       "pass": true,
-       "fallsPerMin": 0.0,
-       "linVelErr": 0.0032,
-       "peakTorqueFrac": 0.5467,
-       "limitHitsPerMin": 0.0
-      },
-      "push": {
-       "pass": true,
-       "fallsPerMin": 1.8,
-       "linVelErr": 0.0729,
-       "peakTorqueFrac": 1.0,
-       "limitHitsPerMin": 0.0
-      },
-      "slope": {
-       "pass": true,
-       "fallsPerMin": 0.0,
-       "linVelErr": 0.0081,
-       "peakTorqueFrac": 0.7226,
-       "limitHitsPerMin": 0.0
-      },
-      "rough": {
-       "pass": true,
-       "fallsPerMin": 0.0,
-       "linVelErr": 0.0027,
-       "peakTorqueFrac": 0.5773,
-       "limitHitsPerMin": 0.0
-      }
-     },
-     "cornersSource": "card",
-     "blob": "stpobrains/brains/grandma/4417d3a69b23d8ee8b42d7fa48122a1b55b09fe1748c891369eadc2b72abd812/",
-     "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json",
-     "contractMajor": 4
-    }
-   ],
    "contractMajor": 4
   },
   {

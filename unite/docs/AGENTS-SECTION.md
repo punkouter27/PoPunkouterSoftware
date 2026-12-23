@@ -1,7 +1,7 @@
 # Shared UNITE guidance for all Po repositories
 
 > **Scope (owner rule, 2026-12-01):** UNITE comes from PoPunkouterSoftware, and all UNITE training is done there. UNITE
-> is used only by the Unreal apps and by PoRobotTrain (which runs the brains on the virtual and real Unitree R1). Unity
+> is used only by the Unreal apps and by PoRobotTrain (which runs only `unitree_r1_a5` / Unitree R1 brains on the virtual and real robot — never export other models to `PoRobotTrain`). Unity
 > apps do not use it, and neither do the other Po apps. A repo with a `.uproject` uses
 > UNITE for its RL training; every other repo except PoRobotTrain keeps its own training and ignores this guidance. UNITE training runs
 > from the tools in `PoPunkouterSoftware/unite/tools`, never inside the app's own repo (including

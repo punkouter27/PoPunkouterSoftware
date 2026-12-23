@@ -267,6 +267,7 @@ internal static partial class GlobalBehaviourEndpoints
                     {
                         Repo = t.Repo, Folder = t.Folder, HasAcceptScript = !string.IsNullOrEmpty(t.AcceptScript),
                         EngineTestCreatures = string.IsNullOrEmpty(t.AcceptScript) ? [] : t.AcceptCreatures?.ToList(),
+                        AllowedCreatures = t.AllowedCreatures?.ToList(),
                     })],
                 };
                 var records = await store.ListAsync(ct);
@@ -345,6 +346,8 @@ internal static partial class GlobalBehaviourEndpoints
                     return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
 
                 var brain = BrainStoreIndex.Find(index, name)!;
+                if (BrainExportTargets.CreatureNotAllowedReason(target, brain.Creature) is { } disallowed)
+                    return Results.Problem(disallowed, statusCode: StatusCodes.Status400BadRequest);
                 var exported = await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, request.IncludeUe5Presets, ct);
                 await history.RecordAsync(HistoryKinds.Export, $"repo:{target.Repo}:{brain.Name}", $"Copied {brain.Name} to {target.Repo}", ct,
                     outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: brain.Creature,
@@ -368,6 +371,8 @@ internal static partial class GlobalBehaviourEndpoints
                         $"'{request.Repo}' is not a registered UNITE app repo. Choose one of: {string.Join(", ", targets.Select(t => t.Repo))}.",
                         statusCode: StatusCodes.Status400BadRequest);
                 }
+                if (BrainExportTargets.CreatureNotAllowedReason(target, modelId) is { } disallowed)
+                    return Results.Problem(disallowed, statusCode: StatusCodes.Status400BadRequest);
                 if (request.Brains.Count == 0)
                     return Results.Problem("Select at least one brain to copy in the pack.", statusCode: StatusCodes.Status400BadRequest);
                 if (!exporter.IsAvailable)

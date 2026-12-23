@@ -1,0 +1,25 @@
+{
+  "_comment": "unite_primitive.py provenance for this non-skinned model; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_primitive.py",
+  "tool_version": "2.0.0",
+  "primitive": true,
+  "category": "object",
+  "params": {
+    "kind": "cabinet",
+    "doors": 2,
+    "actuated": true
+  },
+  "convention": "primitive",
+  "kind": "free",
+  "root_body": "cabinet_body",
+  "morphology_id": 1,
+  "height_m": 0.9,
+  "length_m": 0.528,
+  "width_m": 0.78,
+  "mass_kg": 29.2,
+  "assumptions": [
+    "frame: MuJoCo Z-up, metres, resting on z = 0 under real-Earth gravity",
+    "no rig and no skinned mesh: the MuJoCo shapes are its only visuals (owner, 2026-12-05)"
+  ],
+  "notes": "Made by tools/unite_primitive.py (object, free): 4 bodies, 3 joints, 3 actuators, 29.20 kg, 0.53x0.78x0.90 m. No skin.glb: its MuJoCo shapes are its only visuals."
+}

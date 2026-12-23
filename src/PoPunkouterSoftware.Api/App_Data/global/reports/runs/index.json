@@ -2,6 +2,36 @@
   "_comment": "Written by unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-go2-walk-20261222-232314",
+      "title": "UNITE: walk on go2",
+      "brain": "go2_walk_20261222_232314",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "walk",
+      "date": "2026-12-22",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-audience-spider8-stand-20261222-161901",
+      "title": "UNITE: stand on audience_spider8",
+      "brain": "audience_spider8_stand_20261222_161901",
+      "app": "UNITE",
+      "creature": "audience_spider8",
+      "skill": "stand",
+      "date": "2026-12-22",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-factory-unitree-r1-a5-walk-slow-20261215-184436",
       "title": "UNITE: walk_slow on unitree_r1_a5",
       "brain": "factory_unitree_r1_a5_walk_slow_20261215_184436",
