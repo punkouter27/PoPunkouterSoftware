@@ -5,25 +5,23 @@ using Microsoft.Extensions.Configuration;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Loads all enabled Key Vault secrets and maps names that use "--"
-/// into standard .NET configuration key delimiters.
+/// Loads only enabled <c>PoPunkouterSoftware--*</c> secrets from Key Vault and maps names
+/// that use "--" into standard .NET configuration key delimiters.
 ///
-/// Secrets prefixed with "PoPunkouterSoftware--" have the prefix stripped so
-/// they resolve to the expected configuration section paths.
+/// Filtering by prefix stops every boot from pulling 100+ unrelated secrets belonging to other
+/// apps in the shared vault (<c>kv-poshared2</c>) and prevents foreign-key collisions.
 ///
-/// Examples:
+/// Example:
 ///   KV secret "PoPunkouterSoftware--AzureTableStorage--Endpoint"
 ///   → config key "AzureTableStorage:Endpoint"
-///
-///   KV secret "AzureAd--ClientSecret"
-///   → config key "AzureAd:ClientSecret"
 /// </summary>
 public sealed class AppKeyVaultSecretManager : KeyVaultSecretManager
 {
     private const string AppPrefix = "PoPunkouterSoftware--";
 
     public override bool Load(SecretProperties secret) =>
-        secret.Enabled ?? true;
+        (secret.Enabled ?? true)
+        && secret.Name.StartsWith(AppPrefix, StringComparison.OrdinalIgnoreCase);
 
     public override string GetKey(KeyVaultSecret secret)
     {
