@@ -1,0 +1,16 @@
+{
+  "_comment": "Approved PoRace v4 migration source. MJCF geometry is the authoritative visual while a skinned visual package remains an explicit future decision.",
+  "tool": "porace_v4_migration",
+  "tool_version": "1.0.0",
+  "primitive": true,
+  "input": {
+    "name": "go2_porace.xml",
+    "sha256": "55c57847f7ad9f042b7d0f8f460e22caa2b7e8ec6f3dda1ee86d4fa522612f7",
+    "bytes": 13733,
+    "label": "PoRaceUnreal/data/assets/go2/go2_porace.xml"
+  },
+  "convention": "porace",
+  "kind": "quadruped",
+  "root_body": "base",
+  "notes": "PoRace Go2 body adopted for v4 training. Uses the quadruped 67/12 role interface. Legacy 48/12 policies are reference-only and are not warm-start compatible."
+}
