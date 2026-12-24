@@ -1,0 +1,52 @@
+{
+  "_readme": "What PoRobotTrain needs from UNITE to retire its 13 legacy non-UNITE ONNX files under RobotControl/models/.",
+  "app": "PoRobotTrain",
+  "confirmed": true,
+  "confirmed_on": "2026-12-24",
+  "app_scene": "porobottrain_head_skills",
+  "summary": "PoRobotTrain drives the real Unitree R1 A5 on the gantry stand and in simulation. 18/18 brains under unite/brains/ already conform to UNITE v4; 13 legacy ONNX policies remain under RobotControl/models/ for commanded head skills (look_at, nod_yes, shake_no, glance_around) and r1_level0_upperbody.",
+  "characters": ["unitree_r1_a5 (real robot & twin on gantry stand)"],
+  "moves": [
+    {
+      "skill": "look_at",
+      "title": "track commanded yaw/pitch head target",
+      "importance": 10,
+      "known": false,
+      "evidence": "RobotControl/behaviours/head_skills.py: legacy obs [q-default, dq, last_action, yaw_target_rad, pitch_target_rad, 0]",
+      "stand_in": "RobotControl/models/head_skills/look_at/{policy.onnx, versions/v1/policy.onnx, versions/v2/policy.onnx}"
+    },
+    {
+      "skill": "nod_yes",
+      "title": "oscillating pitch nod gesture",
+      "importance": 8,
+      "known": false,
+      "evidence": "RobotControl/behaviours/head_skills.py: legacy phase command [sin(2pi*t/T), cos(2pi*t/T), amplitude_frac]",
+      "stand_in": "RobotControl/models/head_skills/nod_yes/{policy.onnx, versions/v1/policy.onnx, versions/v2/policy.onnx}"
+    },
+    {
+      "skill": "shake_no",
+      "title": "oscillating yaw shake gesture",
+      "importance": 8,
+      "known": false,
+      "evidence": "RobotControl/behaviours/head_skills.py: legacy phase command [sin(2pi*t/T), cos(2pi*t/T), amplitude_frac]",
+      "stand_in": "RobotControl/models/head_skills/shake_no/{policy.onnx, versions/v1/policy.onnx, versions/v2/policy.onnx}"
+    },
+    {
+      "skill": "glance_around",
+      "title": "smooth multi-axis glance sweep",
+      "importance": 7,
+      "known": false,
+      "evidence": "RobotControl/behaviours/head_skills.py: legacy phase command [sin(2pi*t/T), cos(2pi*t/T), amplitude_frac]",
+      "stand_in": "RobotControl/models/head_skills/glance_around/{policy.onnx, versions/v1/policy.onnx, versions/v2/policy.onnx}"
+    },
+    {
+      "skill": "gantry_upperbody_hold",
+      "title": "baseline gantry upper-body policy",
+      "importance": 6,
+      "known": true,
+      "evidence": "RobotControl/behaviours/console.py & ops.py reference r1_level0_upperbody; replaceable by r1_gantry_hold_q1206 + r1_head_look_q1206b",
+      "stand_in": "RobotControl/models/r1_level0_upperbody/policy.onnx"
+    }
+  ],
+  "creatures": []
+}

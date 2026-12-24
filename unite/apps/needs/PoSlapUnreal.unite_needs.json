@@ -1,8 +1,10 @@
 {
   "_readme": "What this app needs from UNITE. DRAFT written from PoPunkouterSoftware's app scan (unite/apps/app_scan.json); correct it, fill stand_in (what the game uses today: an animation, ragdoll, nothing), then set confirmed to true. Not read by the factory yet: once confirmed and copied into the app repo, the scan will be checked against it.",
   "app": "PoSlapUnreal",
-  "confirmed": false,
+  "confirmed": true,
+  "app_scene": "poslapunreal_slap",
   "drafted_from_scan": "2026-12-16T02:53:58.5829899+00:00",
+  "confirmed_on": "2026-12-24",
   "summary": "PoSlap Unreal is a competitive Power Slap simulation in Unreal where MuJoCo-driven humanoid athletes face off in autonomous matches, with the player influencing strike power/accuracy and defender brace timing. Players watch or present slap bouts between characters like Grandpa and Kim in an arena with commentary, cameras, and tournament-style presentation.",
   "characters": [
     "the slap athlete / striker",
@@ -26,7 +28,7 @@
       "importance": 10,
       "known": false,
       "evidence": "README.md: 'Power Slap biomechanics simulation'; 'Striker (+1)' role; Grandpa has '12.8 m/s palm strikes' and Kim '11.6 m/s'; docs/BRAIN_IO.md includes 'strike command' and opponent last strike stats.",
-      "stand_in": null
+      "stand_in": "Legacy cooked .uasset slap brains in PoSlapUnreal/Content/Project/RL_Policies/Brains/ (grandpa_*, kim_*, matt_*, mom_L0_candidate, tong_L0_candidate, random_brain — 18 files total)"
     },
     {
       "skill": "brace_defence",
@@ -34,7 +36,7 @@
       "importance": 10,
       "known": false,
       "evidence": "docs/BRAIN_IO.md: Defender role (-1) and input 141 is 'defence command: player brace timing (+1 brace now)'.",
-      "stand_in": null
+      "stand_in": "Legacy cooked .uasset slap brains (same 18 files; defender role = -1)"
     },
     {
       "skill": "arm_reach",
@@ -58,7 +60,7 @@
       "importance": 8,
       "known": true,
       "evidence": "docs/reward_config.md penalizes 'foot_slip' in both envs and docs/BRAIN_IO.md defines heel/toe world contacts, showing deliberate foot placement matters during slap bouts.",
-      "stand_in": null
+      "stand_in": "Legacy walk-in brains grandpa_S2.uasset, kim_S2.uasset, matt_S2.uasset (replaceable by unitree_r1_a5_walk_slow_v1 / unitree_r1_a5_footwork_v1)"
     },
     {
       "skill": "waist_twist",

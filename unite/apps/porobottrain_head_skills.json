@@ -1,0 +1,54 @@
+{
+  "_readme": "UNITE posture/app scene migration spec (RULES.md R50/R53) for PoRobotTrain commanded head skills. Extends the gantry-held unitree_r1_a5 observation with a 5-float head command block so look_at, nod_yes, shake_no, and glance_around can be trained as conforming UNITE brains and replace the 13 legacy ONNX files in RobotControl/models/.",
+  "id": "porobottrain_head_skills",
+  "app": "PoRobotTrain",
+  "creatures": ["unitree_r1_a5"],
+  "posture": "gantry_stand",
+  "safety": {
+    "powered_joints": ["head_pitch_joint", "head_yaw_joint"],
+    "max_joint_speed_rad_s": 2.5,
+    "max_torque_frac": 0.5,
+    "soft_limit_factor": 0.9,
+    "policy_hz": 50
+  },
+  "task": {
+    "skills": ["look_at", "nod_yes", "shake_no", "glance_around"],
+    "resume_from": "r1_gantry_hold_q1206",
+    "upperbody_replacement": "r1_gantry_hold_q1206",
+    "yaw_range_rad": [-0.8, 0.8],
+    "pitch_range_rad": [-0.35, 0.35],
+    "osc_period_s": [0.8, 2.5]
+  },
+  "reward": {
+    "target_tracking": 3.0,
+    "non_head_stillness": 1.5,
+    "joint_velocity_penalty": -0.1,
+    "torque_penalty": -0.05,
+    "action_smoothness": -0.05
+  },
+  "obs": {
+    "n_extra": 5,
+    "names": [
+      "head_target_yaw_rad",
+      "head_target_pitch_rad",
+      "osc_sin",
+      "osc_cos",
+      "amplitude_frac"
+    ]
+  },
+  "legacy_replacements": [
+    "RobotControl/models/head_skills/glance_around/policy.onnx",
+    "RobotControl/models/head_skills/glance_around/versions/v1/policy.onnx",
+    "RobotControl/models/head_skills/glance_around/versions/v2/policy.onnx",
+    "RobotControl/models/head_skills/look_at/policy.onnx",
+    "RobotControl/models/head_skills/look_at/versions/v1/policy.onnx",
+    "RobotControl/models/head_skills/look_at/versions/v2/policy.onnx",
+    "RobotControl/models/head_skills/nod_yes/policy.onnx",
+    "RobotControl/models/head_skills/nod_yes/versions/v1/policy.onnx",
+    "RobotControl/models/head_skills/nod_yes/versions/v2/policy.onnx",
+    "RobotControl/models/head_skills/shake_no/policy.onnx",
+    "RobotControl/models/head_skills/shake_no/versions/v1/policy.onnx",
+    "RobotControl/models/head_skills/shake_no/versions/v2/policy.onnx",
+    "RobotControl/models/r1_level0_upperbody/policy.onnx"
+  ]
+}

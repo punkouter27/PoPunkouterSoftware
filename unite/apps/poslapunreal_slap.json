@@ -1,0 +1,63 @@
+{
+  "_readme": "UNITE app scene migration spec (RULES.md R53) for PoSlapUnreal. Replaces the 18 legacy non-UNITE .uasset brains in PoSlapUnreal/Content/Project/RL_Policies/Brains/ once trained and promoted.",
+  "id": "poslapunreal_slap",
+  "app": "PoSlapUnreal",
+  "creatures": ["unitree_r1_a5"],
+  "floor_geom": "floor",
+  "arena": {
+    "podium_geom": "podium",
+    "podium_height_m": 0.0,
+    "opponent_spacing_m": 0.95,
+    "roles": {"guard": 0, "striker": 1, "defender": -1}
+  },
+  "task": {
+    "skills": ["throw_slap", "brace_defence"],
+    "resume_from": "r1_stand_v5_portable",
+    "walk_in_replacement": "unitree_r1_a5_walk_slow_v1",
+    "strike_target_body": "head_yaw_link",
+    "strike_hand": "right",
+    "brace_window_s": 0.6,
+    "max_episode_s": 8.0
+  },
+  "reward": {
+    "upright": 1.0,
+    "foot_slip": -0.5,
+    "palm_speed_on_target": 4.0,
+    "head_accuracy": 2.5,
+    "brace_stability": 3.0,
+    "post_slap_recovery": 2.0,
+    "fall": -5.0,
+    "action_smoothness": -0.05
+  },
+  "obs": {
+    "n_extra": 12,
+    "names": [
+      "role_id",
+      "strike_command",
+      "defence_brace_command",
+      "opp_head_rel_x", "opp_head_rel_y", "opp_head_rel_z",
+      "own_palm_rel_x", "own_palm_rel_y", "own_palm_rel_z",
+      "own_palm_normal_x", "own_palm_normal_y", "own_palm_normal_z"
+    ]
+  },
+  "legacy_replacements": [
+    "grandpa_challenger_vs_kim.uasset",
+    "grandpa_final.uasset",
+    "grandpa_final_vs_kim.uasset",
+    "grandpa_L0.uasset",
+    "grandpa_L2.uasset",
+    "grandpa_L4.uasset",
+    "grandpa_L4_vs_kim_v4.uasset",
+    "grandpa_S2.uasset",
+    "kim_final.uasset",
+    "kim_final_vs_grandpa.uasset",
+    "kim_L4.uasset",
+    "kim_L4_vs_grandpa_v4_candidate.uasset",
+    "kim_S2.uasset",
+    "matt_final.uasset",
+    "matt_S2.uasset",
+    "mom_L0_candidate.uasset",
+    "random_brain.uasset",
+    "tong_L0_candidate.uasset"
+  ]
+}

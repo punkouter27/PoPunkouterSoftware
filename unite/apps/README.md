@@ -15,6 +15,8 @@ other brain, on the same creature contract, but never portable (sidecar `scope: 
 | Scene | App | Creature | Skill | Extra inputs |
 |---|---|---|---|---|
 | [pobasketballunreal_dribble](pobasketballunreal_dribble.json) | PoBasketballUnreal | unitree_r1_a5 | `dribble` | 17 |
+| [poslapunreal_slap](poslapunreal_slap.json) | PoSlapUnreal | unitree_r1_a5 | `throw_slap`, `brace_defence` | 12 |
+| [porobottrain_head_skills](porobottrain_head_skills.json) | PoRobotTrain | unitree_r1_a5 | `look_at`, `nod_yes`, `shake_no`, `glance_around` | 5 |
 
 ## Train
 
