@@ -706,8 +706,6 @@ public partial class GlobalFactory
         await PostOrderAsync([.. rows.Where(q => q.Id is not null).Select(q => q.Id!)], null, null);
     }
 
-    private async Task ResetOrderAsync() => await PostOrderAsync([], "Order reset", "The factory goes back to its own order from its next check.");
-
     private async Task DeleteAllBehavioursAsync()
     {
         if (_deletingAllBehaviours || _acting)

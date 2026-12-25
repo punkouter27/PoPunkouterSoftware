@@ -146,11 +146,6 @@
                             <RadzenButton Text="Clear" Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
                                           Click="ClearHighlight" aria-label="Clear highlight" />
                         }
-                        @if (_data?.Priorities is not null)
-                        {
-                            <RadzenButton Text="Use the factory's order" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Click="ResetOrderAsync" Disabled="@_saving" aria-label="Use the factory's order" />
-                        }
                         @if (consolidated.Count > 0 || (_inventory?.Items.Any(i => i.Category == UniteInventoryCategories.Behaviour) == true))
                         {
                             @if (_confirmDeleteAllBehaviours)
