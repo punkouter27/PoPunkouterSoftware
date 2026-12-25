@@ -64,7 +64,14 @@
                                     }
                                     <RadzenProgressBar Value="@pct" Mode="@(warmingUp ? ProgressBarMode.Indeterminate : ProgressBarMode.Determinate)"
                                                        ShowValue="false" Style="height:6px" AriaLabel="@($"{live.Title} {pct:0.#}% done")" />
-                                    <span class="global-mono">@(warmingUp ? "starting" : $"{pct:0}%")</span>
+                                    @if (warmingUp)
+                                    {
+                                        <span class="global-mono">starting</span>
+                                    }
+                                    else if (live.IsModel)
+                                    {
+                                        <span class="global-mono">@($"{pct:0}%")</span>
+                                    }
                                 </div>
                             }
                             @if (live.Facts.Count > 0)

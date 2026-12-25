@@ -37,7 +37,7 @@
             {
                 <details class="global-preflight" role="status" aria-label="Local environment preflight checks">
                     <summary class="global-preflight__summary">
-                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"{failing.Count} local check{(failing.Count == 1 ? "" : "s")} need attention")" />
+                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"{failing.Count} local {(failing.Count == 1 ? "check needs" : "checks need")} attention")" />
                         <span class="global-note">@string.Join(" · ", failing.Select(p => p.Name))</span>
                     </summary>
                     <ul class="global-preflight__list">
