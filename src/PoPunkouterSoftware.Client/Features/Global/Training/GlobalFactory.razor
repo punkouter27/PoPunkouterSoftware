@@ -67,7 +67,7 @@
                     {
                         <span class="factory-note">@note</span>
                     }
-                    <span class="app-note factory-meta" title="@BudgetText(b)">next check @NextText(f.NextCycleAt)</span>
+                    <span class="app-note factory-meta" title="@($"Factory cycle (every 15 min): syncs Azure switches/queue, judges finished runs, and launches queued work. Live training % updates every 10s. · Budget: {BudgetText(b)}")">next factory check @NextText(f.NextCycleAt)</span>
                     @if (NearCap(b))
                     {
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />

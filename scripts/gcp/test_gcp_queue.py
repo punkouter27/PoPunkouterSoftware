@@ -193,7 +193,7 @@ class EnvFileTest(unittest.TestCase):
 
     def test_gpu_jobs_wait_for_gpu_quota(self):
         cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
-        self.assertFalse(cfg["defaults"]["gpu_enabled"], "the project has no GPU quota (checked 2026-11-28)")
+        self.assertTrue(cfg["defaults"]["gpu_enabled"], "GPUS_ALL_REGIONS=1 approved 2026-12-25")
         settings = gcp_queue.Settings(_args(), cfg)
         settings.use_device("gpu")
         self.assertIn("--metadata=install-nvidia-driver=True", gcp_queue.create_args(settings, "z", "f"))

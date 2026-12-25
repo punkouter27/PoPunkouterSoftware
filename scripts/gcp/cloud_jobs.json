@@ -1,12 +1,12 @@
 {
   "_readme": "UNITE v3 training jobs that run on a Google Cloud Spot VM from this repo (unite/tools/unite_train.py). `device` picks the VM profile in `defaults.profiles` (cpu or gpu); `defaults.gpu_enabled` stays false while GPU quota is 0. Non-UNITE and zero-quota GPU jobs were pruned during the 2026-12-02 audit; Unity and other Po apps keep their own training (AGENTS.md). Runbook: docs/gcp-training.md.",
   "defaults": {
-    "_comment": "Project po-rl-training-7106 (paid account, credit to 2027-01-29). Quota checked 2026-11-28: CPUS_ALL_REGIONS 12, GPUS_ALL_REGIONS 0, so one 8-vCPU CPU VM at a time and no GPU VMs. Set gpu_enabled true only after GPU quota is granted.",
+    "_comment": "Project po-rl-training-7106 (paid account, credit to 2027-01-29). Quota checked 2026-12-25: CPUS_ALL_REGIONS 32, GPUS_ALL_REGIONS 1 (approved 2026-12-25; us-central1 L4/T4 quota 1).",
     "project": "po-rl-training-7106",
     "bucket": "po-rl-training-7106-jobs",
     "bucket_location": "us-central1",
-    "gpu_enabled": false,
-    "gpu_note": "GPU quota is 0 on po-rl-training-7106 (requests denied 2026-11-28); train GPU jobs on the PC.",
+    "gpu_enabled": true,
+    "gpu_note": "Spot NVIDIA L4 GPU enabled on po-rl-training-7106 (GPUS_ALL_REGIONS=1, us-central1 L4=1 approved 2026-12-25).",
     "max_run_duration_hours": 24,
     "sync_seconds": 300,
     "boot_disk_type": "pd-balanced",
