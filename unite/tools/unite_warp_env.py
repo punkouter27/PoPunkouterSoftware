@@ -98,6 +98,17 @@ EPISODE_S = 15.0
 TASK_WEIGHTS = {"task_torque_sat": -4.0, "task_joint_stop": -4.0}
 TORQUE_SOFT_FRAC = 0.70
 STOP_MARGIN_RAD = 0.04
+# Opt-in A/B reward shaping (--r1-shaping, default OFF) from unitree_rl_mjlab velocity config.
+# == unite_train.R1_SHAPING_WEIGHTS / thresholds (asserted by the trainer when it builds this pool)
+R1_SHAPING_WEIGHTS = {
+    "task_foot_slip": -0.25,  # unitree_rl_mjlab rewards.feet_slip weight (-0.25)
+    "task_torque_rate": -2e-5,  # smoothness penalty on d(tau)^2 (scaled alongside torque_l2=-1e-5)
+    "task_air_time": 0.5,  # swing air-time reward on touchdown (unitree_rl_mjlab gait scale 0.5)
+}
+FOOT_CONTACT_Z_M = 0.025  # left_foot/right_foot site height threshold above local ground (site is at sole bottom z=0)
+AIR_TIME_MIN_S = 0.15  # minimum swing time before touchdown bonus starts
+AIR_TIME_CAP_S = 0.35  # cap on (air_time - AIR_TIME_MIN_S)
+SHAPING_CMD_THRESH = 0.1  # active when ||cmd_xy|| + |cmd_wz| > 0.1 (matches unitree_rl_mjlab)
 
 
 def quat_to_mat(q):
@@ -166,6 +177,7 @@ class WarpEnvPool:
         nconmax: int = NCONMAX_PER_WORLD,
         njmax: int = NJMAX_PER_WORLD,
         task_reward_fn=None,
+        r1_shaping: bool = False,
     ):
         import mujoco
         import mujoco_warp as mjw
@@ -347,6 +359,10 @@ class WarpEnvPool:
         self.base_ipos = self.f_ipos[0].clone()
         self.nconmax, self.njmax = eff_nconmax, eff_njmax
         self.xpos, self.xquat = tt(self.dw.xpos), tt(self.dw.xquat)  # (N, nbody, 3) / (N, nbody, 4)
+        self.site_xpos = tt(self.dw.site_xpos) if m.nsite > 0 and hasattr(self.dw, "site_xpos") else None
+        self.r1_shaping = bool(r1_shaping)
+        foot_ids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s) for s in ("left_foot", "right_foot")]
+        self.foot_sids = i64(foot_ids) if all(i >= 0 for i in foot_ids) else None
 
         with wp.ScopedCapture(device=wdev) as cap:
             mjw.step(self.mw, self.dw)
@@ -375,6 +391,12 @@ class WarpEnvPool:
         self.joint_offset = z(N, len(self.obs_qadr))  # per-world encoder offset (R37 joint_offset_rad)
         self.ep_ret = z(N)
         self.ep_len = z(N, dt=torch.long)
+        if self.r1_shaping:
+            self.rough_m = z(N)
+            self.prev_act_force = z(N, m.nu)
+            self.prev_foot_xy = z(N, 2, 2)
+            self.foot_in_contact = torch.ones(N, 2, dtype=torch.bool, device=dev)
+            self.foot_air_time = z(N, 2)
         if self.app is not None:  # R53 per-world app state (unite_app.AppScene.reset's keys)
             self.app_st = {
                 k: z(N, 2) if k in ("spot", "spawn") else z(N)
@@ -629,6 +651,11 @@ class WarpEnvPool:
         self.push_timer[ids] = torch.round(self._u(plo, phi, k) / self.control_dt).long()
         self.ep_ret[ids] = 0.0
         self.ep_len[ids] = 0
+        if self.r1_shaping:
+            self.rough_m[ids] = rough
+            self.prev_act_force[ids] = 0.0
+            self.foot_air_time[ids] = 0.0
+            self.foot_in_contact[ids] = True
 
     def _start_in_cycle(self, ids) -> None:
         """Training only (unite_train.py sets start_in_cycle): put a share of the reset worlds at a random point of
@@ -776,16 +803,24 @@ class WarpEnvPool:
         return self.torch.cat([obs, self.privileged()], -1)
 
     # ------------------------------------------------------------------------------------------------ pool API
+    def _sync_shaping_feet(self, ids) -> None:
+        if self.r1_shaping and self.foot_sids is not None and self.site_xpos is not None and ids.numel():
+            fpos = self.site_xpos[ids][:, self.foot_sids, :].double()
+            self.prev_foot_xy[ids] = fpos[:, :, :2]
+            self.foot_in_contact[ids] = fpos[:, :, 2] <= (FOOT_CONTACT_Z_M + self.rough_m[ids, None])
+
     def reset_tensor(self, dr_scale: float):
         """Zero-copy GPU reset returning the (N, 131 + N_PRIV) float32 observation tensor on self.dev."""
         torch = self.torch
-        self._reset(torch.arange(self.N, device=self.dev), dr_scale)
+        all_ids = torch.arange(self.N, device=self.dev)
+        self._reset(all_ids, dr_scale)
         self._kinematics()
+        self._sync_shaping_feet(all_ids)
         return self._full_obs()
 
     def _kinematics(self) -> None:
         """R53: body poses from the current qpos (the app's hand-to-ball inputs read them), as CpuApp does."""
-        if self.app is not None:
+        if self.app is not None or (self.r1_shaping and self.foot_sids is not None):
             self.mjw.kinematics(self.mw, self.dw)
 
     def reset(self, dr_scale: float) -> np.ndarray:
@@ -906,6 +941,31 @@ class WarpEnvPool:
         stop = ((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD).clamp_min(0.0)
         terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * (sat * sat).sum(-1)
         terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * (stop * stop).sum(-1)
+        if self.r1_shaping:
+            has_prev = (self.step_count > 1).double()
+            dtau = force - self.prev_act_force
+            terms["task_torque_rate"] = R1_SHAPING_WEIGHTS["task_torque_rate"] * (dtau * dtau).sum(-1) * has_prev
+            self.prev_act_force = force.detach().clone()
+            if self.foot_sids is not None and self.site_xpos is not None and not self.posture_on:
+                moving = ((self.cmd[:, :2].norm(dim=-1) + self.cmd[:, 2].abs()) > SHAPING_CMD_THRESH).double()
+                fpos = self.site_xpos[:, self.foot_sids, :].double()
+                in_contact = fpos[:, :, 2] <= (FOOT_CONTACT_Z_M + self.rough_m[:, None])
+                foot_vel_xy = (fpos[:, :, :2] - self.prev_foot_xy) / self.control_dt
+                slip_sq = (foot_vel_xy * foot_vel_xy).sum(-1)
+                terms["task_foot_slip"] = (
+                    R1_SHAPING_WEIGHTS["task_foot_slip"] * (slip_sq * in_contact.double()).sum(-1) * moving * has_prev
+                )
+                first_contact = in_contact & ~self.foot_in_contact
+                air_bonus = (self.foot_air_time - AIR_TIME_MIN_S).clamp(0.0, AIR_TIME_CAP_S) * first_contact.double()
+                terms["task_air_time"] = R1_SHAPING_WEIGHTS["task_air_time"] * air_bonus.sum(-1) * moving
+                self.foot_air_time = torch.where(
+                    in_contact, torch.zeros_like(self.foot_air_time), self.foot_air_time + self.control_dt
+                )
+                self.foot_in_contact = in_contact
+                self.prev_foot_xy = fpos[:, :, :2].detach().clone()
+            else:
+                terms["task_foot_slip"] = torch.zeros(self.N, dtype=torch.float64, device=self.dev)
+                terms["task_air_time"] = torch.zeros(self.N, dtype=torch.float64, device=self.dev)
         if self.posture_on:  # R49 posture task terms (unite_posture.task_terms, as RealEarthEnv)
             t_ri = self.t_ri
             q_ref = torch.clamp(
@@ -986,6 +1046,7 @@ class WarpEnvPool:
         self._reset(ids, dr_scale)
         if ids.numel():
             self._kinematics()
+            self._sync_shaping_feet(ids)
         obs = self._full_obs()
         sums_t = stacked.sum(0)
         self.wall_physics += time.perf_counter() - t0

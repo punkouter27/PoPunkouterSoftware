@@ -889,7 +889,7 @@ def selftest_measured():
             == (tmp / "none" / cid / "creature.xml").read_bytes()
         )
         say("empty measured.json: nothing changes (hashes, creature.xml)", same and "measured" not in e["generated"])
-        meas = {
+        meas_joints = {
             "measured_version": 1,
             "creature": cid,
             "provenance": {
@@ -907,8 +907,18 @@ def selftest_measured():
                 },
                 "left_knee_joint": {"damping": 0.25},
             },
-            "mass": {"total_kg": 29.5},
+            "mass": {"total_kg": None},
         }
+        (tmp / "m_joints.json").write_text(json.dumps(meas_joints), encoding="utf-8")
+        bj = build_one(cid, {**base_spec, "measured_path": tmp / "m_joints.json"}, tmp / "meas_joints")
+        gj = bj["generated"].get("measured") or {}
+        say(
+            "joints-only measured.json: physics hash changes, interface hash does not",
+            bj["hashes"]["physics_sha256"] != a["hashes"]["physics_sha256"]
+            and bj["physics"].get("measured_sha256") == gj.get("sha256")
+            and bj["hashes"]["interface_sha256"] == a["hashes"]["interface_sha256"],
+        )
+        meas = {**meas_joints, "mass": {"total_kg": 29.5}}
         (tmp / "m.json").write_text(json.dumps(meas), encoding="utf-8")
         b = build_one(cid, {**base_spec, "measured_path": tmp / "m.json"}, tmp / "meas")
         xml = (tmp / "meas" / cid / "creature.xml").read_text(encoding="utf-8")
@@ -929,10 +939,11 @@ def selftest_measured():
             and g.get("total_kg") == 29.5,
         )
         say(
-            "physics hash changes (measured_sha256 in physics), interface hash does not",
+            "mass change updates physics, morphology, and interface hashes (morphology_desc[0])",
             b["hashes"]["physics_sha256"] != a["hashes"]["physics_sha256"]
             and b["physics"].get("measured_sha256") == g.get("sha256")
-            and b["hashes"]["interface_sha256"] == a["hashes"]["interface_sha256"],
+            and b["hashes"]["morphology_sha256"] != a["hashes"]["morphology_sha256"]
+            and b["hashes"]["interface_sha256"] != a["hashes"]["interface_sha256"],
         )
         mj = __import__("mujoco")
         m = mj.MjModel.from_xml_path(str(tmp / "meas" / cid / "scene.xml"))

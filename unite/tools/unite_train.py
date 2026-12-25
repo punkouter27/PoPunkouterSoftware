@@ -94,6 +94,16 @@ GAMMA, LAM, CLIP, VALUE_COEF = 0.99, 0.95, 0.2, 1.0
 TASK_WEIGHTS = {"task_torque_sat": -4.0, "task_joint_stop": -4.0}
 TORQUE_SOFT_FRAC = 0.70  # |force| / limit above this is penalised (quadratic; leaves headroom for motor_weak 0.8x)
 STOP_MARGIN_RAD = 0.04  # closer than this to a hard joint stop is penalised (quadratic)
+# Opt-in A/B reward shaping (--r1-shaping, default OFF) from unitree_rl_mjlab velocity config.
+R1_SHAPING_WEIGHTS = {
+    "task_foot_slip": -0.25,  # unitree_rl_mjlab rewards.feet_slip weight (-0.25)
+    "task_torque_rate": -2e-5,  # smoothness penalty on d(tau)^2 (scaled alongside torque_l2=-1e-5)
+    "task_air_time": 0.5,  # swing air-time reward on touchdown (unitree_rl_mjlab gait scale 0.5)
+}
+FOOT_CONTACT_Z_M = 0.025  # left_foot/right_foot site height threshold above local ground (site is at sole bottom z=0)
+AIR_TIME_MIN_S = 0.15  # minimum swing time before touchdown bonus starts
+AIR_TIME_CAP_S = 0.35  # cap on (air_time - AIR_TIME_MIN_S)
+SHAPING_CMD_THRESH = 0.1  # active when ||cmd_xy|| + |cmd_wz| > 0.1 (matches unitree_rl_mjlab)
 N_PRIV = 11  # critic-only extras appended to each observation by the env pool (see RealEarthEnv.privileged)
 
 CURRICULUM_STAGES = (  # (stage, R37 envelope fraction reached at the stage's end, end as fraction of iters)
@@ -160,9 +170,7 @@ def declared_reset(warp: bool, harden_max_level: float = 0.0, posture: str = P.S
     }
 
 
-def declared_randomisation(
-    env_def: dict, warp: bool, posture: str = P.STANDING, harden_max_level: float = 0.0
-) -> dict:
+def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING, harden_max_level: float = 0.0) -> dict:
     """The card's randomisation: the R37 ranges the env draws from; on warp the factors it does not draw yet are
     declared at their nominal value (so check_training flags them instead of the card claiming them). A posture
     (R49) declares the factors that do not apply to it (postures.json not_applicable: push, slope, roughness) at their
@@ -189,9 +197,7 @@ def declared_randomisation(
     h = max(0.0, min(1.0, float(harden_max_level))) if posture == P.STANDING else 0.0
     if h > 0.0:
         if "push_max_mps" in out:
-            out["push_max_mps"][1] = round(
-                float(out["push_max_mps"][1]) * (1.0 + (HARDEN_PUSH_SCALE_MAX - 1.0) * h), 4
-            )
+            out["push_max_mps"][1] = round(float(out["push_max_mps"][1]) * (1.0 + (HARDEN_PUSH_SCALE_MAX - 1.0) * h), 4)
         if "push_interval_s" in out:
             lo = float(out["push_interval_s"][0])
             out["push_interval_s"][0] = round(lo - (lo - HARDEN_INTERVAL_LO_MIN) * h, 4)
@@ -262,7 +268,7 @@ class RealEarthEnv:
     # 90..270 deg from facing); the rest stay uniform. None = uniform, the original draw (no extra random numbers).
     push_back_frac = None
 
-    def __init__(self, creature: str, skill: str, seed: int = 0, task_reward_fn=None):
+    def __init__(self, creature: str, skill: str, seed: int = 0, task_reward_fn=None, r1_shaping: bool = False):
         import mujoco
 
         self.creature = creature
@@ -349,6 +355,14 @@ class RealEarthEnv:
         self.push_mps = 0.0
         self.harden_level = 0.0
         self.gyro_bias = np.zeros(3, dtype=np.float64)
+        self.r1_shaping = bool(r1_shaping)
+        foot_ids = [mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, s) for s in ("left_foot", "right_foot")]
+        self._foot_sids = tuple(foot_ids) if all(i >= 0 for i in foot_ids) else None
+        self.rough_m = 0.0
+        self.prev_act_force = np.zeros(self.m.nu, dtype=np.float64)
+        self.prev_foot_xy = np.zeros((2, 2), dtype=np.float64)
+        self.foot_in_contact = np.ones(2, dtype=bool)
+        self.foot_air_time = np.zeros(2, dtype=np.float64)
 
     def _push_interval_bounds(self) -> tuple[float, float]:
         lo, hi = (float(x) for x in self.env_def["randomisation_min"]["push_interval_s"])
@@ -526,6 +540,17 @@ class RealEarthEnv:
         self.prev_act = np.zeros(len(self.jm["roles"]), dtype=np.float32)
         self.act_queue = deque([self.prev_act.copy() for _ in range(delay_steps + 1)], maxlen=delay_steps + 1)
         self.guard_last = self.d.qpos[self._act_qadr].copy()  # the guard's first reference: where the joints are
+        if self.r1_shaping:
+            self.rough_m = float(rough_m)
+            self.prev_act_force = np.zeros(self.m.nu, dtype=np.float64)
+            self.foot_air_time = np.zeros(2, dtype=np.float64)
+            if self._foot_sids is not None:
+                fpos = self.d.site_xpos[list(self._foot_sids)]
+                self.prev_foot_xy = fpos[:, :2].copy()
+                self.foot_in_contact = fpos[:, 2] <= (FOOT_CONTACT_Z_M + self.rough_m)
+            else:
+                self.prev_foot_xy = np.zeros((2, 2), dtype=np.float64)
+                self.foot_in_contact = np.ones(2, dtype=bool)
         self._sample_cmd()
         plo, phi = self._push_interval_bounds()
         self.push_timer = int(round(self.rng.uniform(plo, phi) / self.control_dt))
@@ -697,6 +722,35 @@ class RealEarthEnv:
         stop = np.clip((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD, 0.0, None)
         terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * float(np.sum(sat * sat))
         terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * float(np.sum(stop * stop))
+        if self.r1_shaping:
+            has_prev = 1.0 if self.step_count > 1 else 0.0
+            dtau = self.d.actuator_force - self.prev_act_force
+            terms["task_torque_rate"] = R1_SHAPING_WEIGHTS["task_torque_rate"] * float(np.sum(dtau * dtau)) * has_prev
+            self.prev_act_force = self.d.actuator_force.copy()
+            if self._foot_sids is not None and not self.posture_on:
+                cmd_speed = float(np.hypot(self.cmd[0], self.cmd[1])) + abs(float(self.cmd[2]))
+                moving = 1.0 if cmd_speed > SHAPING_CMD_THRESH else 0.0
+                fpos = self.d.site_xpos[list(self._foot_sids)]
+                in_contact = fpos[:, 2] <= (FOOT_CONTACT_Z_M + self.rough_m)
+                foot_vel_xy = (fpos[:, :2] - self.prev_foot_xy) / self.control_dt
+                slip_sq = np.sum(foot_vel_xy * foot_vel_xy, axis=-1)
+                terms["task_foot_slip"] = (
+                    R1_SHAPING_WEIGHTS["task_foot_slip"]
+                    * float(np.sum(slip_sq * in_contact.astype(np.float64)))
+                    * moving
+                    * has_prev
+                )
+                first_contact = in_contact & ~self.foot_in_contact
+                air_bonus = np.clip(self.foot_air_time - AIR_TIME_MIN_S, 0.0, AIR_TIME_CAP_S) * first_contact.astype(
+                    np.float64
+                )
+                terms["task_air_time"] = R1_SHAPING_WEIGHTS["task_air_time"] * float(np.sum(air_bonus)) * moving
+                self.foot_air_time = np.where(in_contact, 0.0, self.foot_air_time + self.control_dt)
+                self.foot_in_contact = in_contact.copy()
+                self.prev_foot_xy = fpos[:, :2].copy()
+            else:
+                terms["task_foot_slip"] = 0.0
+                terms["task_air_time"] = 0.0
         if self.skill == "hold_centre" and self.m.nq >= 2:  # stay on the spawn spot (pushes move it away)
             off = float(np.hypot(self.d.qpos[0] - self.spawn_xy[0], self.d.qpos[1] - self.spawn_xy[1]))
             terms["task_hold_centre"] = HOLD_CENTRE_WEIGHT * min(off, 1.0) ** 2
@@ -812,13 +866,14 @@ def _env_worker(
     push_on_prob: float = FACTOR_ON_PROB,
     push_back_frac: float | None = None,
     slope_on_prob: float = FACTOR_ON_PROB,
+    r1_shaping: bool = False,
 ) -> None:
     """One worker process: owns the envs for `seeds` and steps them on request (see _EnvPool)."""
     # Ctrl+C reaches every process of the console; only the trainer decides when to stop (after an iteration,
     # with a checkpoint), so a worker must not die under it mid-step.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     task_fn = _load_task_reward(task_reward)
-    envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
+    envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn, r1_shaping=r1_shaping) for s in seeds]
     for e in envs:
         e.push_on_prob, e.push_back_frac, e.slope_on_prob = push_on_prob, push_back_frac, slope_on_prob
     ep_ret = np.zeros(len(envs), dtype=np.float64)
@@ -860,12 +915,15 @@ class _EnvPool:
         push_on_prob=FACTOR_ON_PROB,
         push_back_frac=None,
         slope_on_prob=FACTOR_ON_PROB,
+        r1_shaping=False,
     ):
         self.workers = max(1, min(int(workers), int(num_envs)))
         seeds = [seed + i for i in range(num_envs)]
         if self.workers == 1:
             task_fn = _load_task_reward(task_reward)
-            self.envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
+            self.envs = [
+                RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn, r1_shaping=r1_shaping) for s in seeds
+            ]
             for e in self.envs:
                 e.push_on_prob, e.push_back_frac, e.slope_on_prob = push_on_prob, push_back_frac, slope_on_prob
             self.ep_ret = np.zeros(num_envs, dtype=np.float64)
@@ -880,7 +938,17 @@ class _EnvPool:
             parent, child = ctx.Pipe()
             proc = ctx.Process(
                 target=_env_worker,
-                args=(child, creature, skill, seeds[lo:hi], task_reward, push_on_prob, push_back_frac, slope_on_prob),
+                args=(
+                    child,
+                    creature,
+                    skill,
+                    seeds[lo:hi],
+                    task_reward,
+                    push_on_prob,
+                    push_back_frac,
+                    slope_on_prob,
+                    r1_shaping,
+                ),
                 daemon=True,
             )
             proc.start()
@@ -1389,6 +1457,19 @@ def _build_env_pool(args, c: dict, backend: str):
         # postures (R49): the same unite_posture code on both backends; the per-episode draws must agree too
         assert W.P is P
         assert (W.TORQUE_SOFT_FRAC, W.STOP_MARGIN_RAD) == (TORQUE_SOFT_FRAC, STOP_MARGIN_RAD)
+        assert (
+            W.R1_SHAPING_WEIGHTS,
+            W.FOOT_CONTACT_Z_M,
+            W.AIR_TIME_MIN_S,
+            W.AIR_TIME_CAP_S,
+            W.SHAPING_CMD_THRESH,
+        ) == (
+            R1_SHAPING_WEIGHTS,
+            FOOT_CONTACT_Z_M,
+            AIR_TIME_MIN_S,
+            AIR_TIME_CAP_S,
+            SHAPING_CMD_THRESH,
+        )
         task_reward_torch = _load_task_reward_torch(args.task_reward) if args.task_reward else None
         pool = W.WarpEnvPool(
             args.creature,
@@ -1399,6 +1480,7 @@ def _build_env_pool(args, c: dict, backend: str):
             nconmax=args.warp_nconmax,
             njmax=args.warp_njmax,
             task_reward_fn=task_reward_torch,
+            r1_shaping=bool(getattr(args, "r1_shaping", False)),
         )
         pool.push_on_prob = _push_on_prob(args)
         pool.push_back_frac = _push_back_frac(args)
@@ -1424,6 +1506,7 @@ def _build_env_pool(args, c: dict, backend: str):
         push_on_prob=_push_on_prob(args),
         push_back_frac=_push_back_frac(args),
         slope_on_prob=_slope_on_prob(args),
+        r1_shaping=bool(getattr(args, "r1_shaping", False)),
     )
     args.backend_info = {"name": "cpu", "mujoco": c["physics"]["mujoco"], "workers": pool.workers}
     if pool.workers > 1:
@@ -2360,6 +2443,8 @@ def _finish(
     core_terms = list(env_def["reward"]["core_terms"].keys())
     warp = (getattr(args, "backend_info", None) or {}).get("name", getattr(args, "backend", "cpu")) == "warp"
     task_terms = {**TASK_WEIGHTS, **({"task_hold_centre": HOLD_CENTRE_WEIGHT} if args.skill == "hold_centre" else {})}
+    if getattr(args, "r1_shaping", False):
+        task_terms.update(R1_SHAPING_WEIGHTS)
     posture = P.posture_of(args.skill)
     if posture != P.STANDING:
         task_terms.update(P.task_weights())
@@ -2840,6 +2925,11 @@ def main() -> int:
     )
     ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
+    ap.add_argument(
+        "--r1-shaping",
+        action="store_true",
+        help="A/B experiment: add mjlab-validated task_foot_slip, task_torque_rate, task_air_time terms",
+    )
     ap.add_argument("--skill-spec", type=Path, help="optional dynamic skill spec JSON (AI-generated plug-in)")
     ap.add_argument("--eval-episodes", type=int, default=20)
     ap.add_argument("--smoke", action="store_true")
