@@ -74,6 +74,22 @@
    "words": ["nod", "look around", "look left", "look right", "head"]
   },
   {
+   "id": "head_skills",
+   "label": "nod, shake, or glance around on the stand (PoRobotTrain head skills)",
+   "body_types": ["humanoid"],
+   "words": ["head skills", "nod", "shake", "glance", "look at"]
+  },
+  {
+   "id": "slap_strike",
+   "label": "throw a standing right-hand slap or brace for impact (PoSlapUnreal)",
+   "body_types": ["humanoid"],
+   "words": ["slap", "strike", "brace", "contest", "palm"],
+   "base": "stand",
+   "command": {"vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [-0.25, 0.25], "still_prob": 0.3},
+   "reward": "slap_strike.py:reward",
+   "supports_gpu": true
+  },
+  {
    "id": "waist_twist",
    "label": "twist or lean the upper body on the stand",
    "body_types": ["humanoid"],

@@ -352,6 +352,40 @@
       }
     },
     {
+      "name": "r1_head_skills_v1",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "head_skills",
+      "status": "release",
+      "scope": "posture",
+      "ready": true,
+      "portable": false,
+      "robot_ready": false,
+      "policy_sha256": "c52d98072e3d230bf01f1f0f15296847c95c97870129f87b46cd36b283e38341",
+      "contract_version": 4,
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
+      "physics_sha256_16": "04910ad7bdb703e5",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/unitree_r1_a5/c52d98072e3d230bf01f1f0f15296847c95c97870129f87b46cd36b283e38341/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-24",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "7c6d09fdf39c58fd1bf5aa4f25f032e08f3754c1685afd0c5e362c1ecdde1fff",
+      "note": "UNITE v4 gantry head_skills for PoRobotTrain (5/5 corners, ready=true, track 0.018-0.060 rad, torque<=0.62, speed<=1.14, 0 limit hits, iter 300)",
+      "model": {
+        "sha256": "1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb/",
+        "files": 40
+      }
+    },
+    {
       "name": "r1_leg_swing_v1",
       "app": "UNITE",
       "creature": "unitree_r1_a5",
@@ -382,6 +416,42 @@
       "model": {
         "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
         "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
+    },
+    {
+      "name": "r1_slap_strike_v1",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "slap_strike",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "bda4e30612dea6ed00ecdd428fcb351fc3384daab76084e3c534c57e58781daf",
+      "contract_version": 4,
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
+      "physics_sha256_16": "04910ad7bdb703e5",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/unitree_r1_a5/bda4e30612dea6ed00ecdd428fcb351fc3384daab76084e3c534c57e58781daf/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-24",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "92b658084e246554f23bfdd058fbf8ce431a66893c746871604aefcb3f9fb598",
+      "parent_sha256": "effa1edd71771c16d4608bc8ed1f90ccfa121035eccf0bc1e61986f3ff16c5cb",
+      "curriculum_stage": "full_earth",
+      "note": "UNITE v4 portable slap_strike for PoSlapUnreal (10/10 corners, ready=true, push=0.90 falls/min torque<=0.79, warm-started from r1_stand_v5_portable)",
+      "model": {
+        "sha256": "1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb/",
         "files": 40
       }
     },

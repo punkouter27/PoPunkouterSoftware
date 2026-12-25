@@ -135,6 +135,23 @@
       "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.65},
       "pass": {"track_rms_rad_max": 0.1}
     },
+    "head_skills": {
+      "posture": "gantry",
+      "label": "Move the head on the stand across all four head skills: nod, shake, glance, or hold rest pose",
+      "why": "Replaces legacy PoRobotTrain head_skills (nod_yes, shake_no, glance_around, look_at) with one UNITE v4 gantry brain within the head-yaw motor torque cap.",
+      "command": {"vx": [0.08, 0.16], "vy": [0.4, 1.0], "wz": [-1.0, 1.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz", "vy": "amplitude fraction (0..1)", "wz": "mode: wz <= -0.33 nod (head pitch), |wz| < 0.33 shake (head yaw), wz >= 0.33 glance (yaw + pitch sweep)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": {"cmd": 2, "min": -1.01, "max": -0.33}, "terms": {
+          "head_pitch": [["sine", 0.35, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": -0.33, "max": 0.33}, "terms": {
+          "head_yaw": [["sine", 0.45, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": 0.33, "max": 1.01}, "terms": {
+          "head_yaw": [["sine", 0.45, 0.0, 1.0]], "head_pitch": [["bump", 0.25, 0.15, 0.85]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.65},
+      "pass": {"track_rms_rad_max": 0.1}
+    },
     "waist_twist": {
       "posture": "gantry",
       "label": "Twist the upper body left and right on the stand (waist yaw), or lean it side to side (waist roll)",
