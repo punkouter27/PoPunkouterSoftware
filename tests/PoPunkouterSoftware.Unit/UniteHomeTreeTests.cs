@@ -210,6 +210,7 @@ public sealed class UniteHomeTreeTests
         });
         home.Title.Should().Be("Unitree R1 · Walk");
         home.Facts.Should().Equal("Laptop", "2.5M steps", "ETA 2.0h");
+        var fixedNow = new DateTimeOffset(2026, 12, 25, 19, 0, 0, TimeSpan.Zero);
         var factory = TrainingNowRow.From(new FactoryTrainingDto
         {
             Skill = "walk_slow",
@@ -221,10 +222,11 @@ public sealed class UniteHomeTreeTests
             ElapsedS = 600,
             HoursBudget = 4,
             LastLine = "iter  500/2000 [mild_dr   ] steps=58982400 ret=2855.69 ep=12.37s falls/min=2.5 lr=3.4e-05",
-        });
+        }, fixedNow);
         factory.Title.Should().Be("walk slow on R1");
         factory.Percent.Should().Be(25);
-        factory.Facts.Should().Equal("Google Colab GPU", "step 500/2,000", "10 min of 4h", "ep 12.4s", "2.5 falls/min");
+        factory.Facts.Should().Equal("Google Colab GPU", "step 500/2,000", "10 min of 4h", "~30m left", "ep 12.4s", "2.5 falls/min");
+        factory.EstimatedEnd.Should().Be(fixedNow.AddMinutes(30));
         factory.BehaviourId.Should().Be("walk");
         UniteHomeTree.ItemLine(run, isNestedRun: false).Should().Be("Stopped after 2 rounds. · Laptop");
 

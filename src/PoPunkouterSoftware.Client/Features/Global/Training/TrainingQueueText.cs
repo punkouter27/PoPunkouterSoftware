@@ -106,7 +106,7 @@ public static class TrainingQueueText
 
     /// <summary>The Starts column: when and where, or why there is no time.</summary>
     public static string Starts(FactoryQueueDto q, IReadOnlyList<FactoryLaneDto> lanes, IReadOnlyDictionary<string, FactoryQueueDto> byId,
-        DateTimeOffset now, bool paused = false, DateTimeOffset? nextCycleAt = null)
+        DateTimeOffset now, bool paused = false, DateTimeOffset? nextCycleAt = null, DateTimeOffset? estimatedEnd = null)
     {
         if (q.Status == "building")
             return "building now";
@@ -114,12 +114,12 @@ public static class TrainingQueueText
             return "create model";
         if (q.Status == "training")
         {
-            var lane = lanes.FirstOrDefault(l => l.Creature == q.Creature && l.Skill == q.Skill && l.BusyUntil is not null);
-            if (lane?.BusyUntil is not { } end)
+            var end = estimatedEnd ?? lanes.FirstOrDefault(l => l.Creature == q.Creature && l.Skill == q.Skill && l.BusyUntil is not null)?.BusyUntil;
+            if (end is not { } finish)
                 return "running";
-            if (end > now)
-                return $"ends about {Clock(end, now)}";
-            return now - end <= TimeSpan.FromMinutes(10) ? "finishing soon" : "checking status";
+            if (finish > now)
+                return $"ends about {Clock(finish, now)}";
+            return now - finish <= TimeSpan.FromMinutes(10) ? "finishing soon" : "checking status";
         }
         if (q.WaitingFor is { } parent)
             return byId.TryGetValue(parent, out var p) ? $"after {Behaviour(p)} passes" : "after the item it needs passes";

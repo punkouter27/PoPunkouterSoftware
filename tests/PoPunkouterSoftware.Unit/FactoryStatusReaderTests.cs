@@ -117,6 +117,7 @@ public sealed class FactoryStatusReaderTests
         var onLanes = new[] { new FactoryLaneDto { Id = "colab_gpu", On = true } };
         TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, onLanes, byId, now, nextCycleAt: now.AddMinutes(5)).Should().Be("waiting for next check");
         TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");
+        TrainingQueueText.Starts(stand, [], byId, now, estimatedEnd: now.AddMinutes(28)).Should().StartWith("ends about ");
         TrainingQueueText.Starts(stand, lanes, byId, now.AddMinutes(25)).Should().Be("finishing soon");
         TrainingQueueText.Starts(stand, lanes, byId, now.AddMinutes(40)).Should().Be("checking status");
         TrainingQueueText.Starts(walk, lanes, byId, now).Should().Be("after Stand passes");

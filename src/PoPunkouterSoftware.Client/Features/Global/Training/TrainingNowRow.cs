@@ -18,7 +18,8 @@ public sealed partial record TrainingNowRow(
     string? Tooltip = null,
     string? ModelId = null,
     bool IsRunning = true,
-    string Kind = "behavior")
+    string Kind = "behavior",
+    DateTimeOffset? EstimatedEnd = null)
 {
     public bool IsModel => string.Equals(Kind, "model", StringComparison.OrdinalIgnoreCase);
 
@@ -63,10 +64,11 @@ public sealed partial record TrainingNowRow(
             facts.Add(string.Create(CultureInfo.InvariantCulture, $"{sec:0.0}s up"));
         if (run.EtaMinutes is { } eta)
             facts.Add(eta < 90 ? string.Create(CultureInfo.InvariantCulture, $"ETA {eta:0}m") : string.Create(CultureInfo.InvariantCulture, $"ETA {eta / 60:0.0}h"));
-        return new(run.Id, $"{UniteStepper.ModelName(run.ModelId)} · {run.Name}", run.ProgressPercent, facts, run.BehaviourId, ModelId: run.ModelId, IsRunning: true, Kind: "behavior");
+        DateTimeOffset? estimatedEnd = run.EtaMinutes is > 0 and var etaMin ? DateTimeOffset.UtcNow.AddMinutes(etaMin) : null;
+        return new(run.Id, $"{UniteStepper.ModelName(run.ModelId)} · {run.Name}", run.ProgressPercent, facts, run.BehaviourId, ModelId: run.ModelId, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd);
     }
 
-    public static TrainingNowRow From(FactoryTrainingDto run)
+    public static TrainingNowRow From(FactoryTrainingDto run, DateTimeOffset? now = null)
     {
         var facts = new List<string>(4);
         var backend = run.Device?.ToLowerInvariant() switch
@@ -91,6 +93,32 @@ public sealed partial record TrainingNowRow(
             var budget = run.HoursBudget is { } hours ? string.Create(CultureInfo.InvariantCulture, $" of {hours:0.#}h") : "";
             facts.Add(GlobalFormat.Elapsed(TimeSpan.FromSeconds(elapsed)) + budget);
         }
+        DateTimeOffset? estimatedEnd = null;
+        if (run.Iter is > 0 and var doneIter && run.Iters is > 0 and var totalIter && doneIter < totalIter)
+        {
+            double? paceSec = null;
+            if (!string.IsNullOrWhiteSpace(run.LastLine)
+                && WallSecRegex().Match(run.LastLine) is { Success: true } wallMatch
+                && double.TryParse(wallMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var wallSec)
+                && wallSec > 0)
+            {
+                paceSec = wallSec;
+            }
+            else if (run.ElapsedS is > 0 and var elSec)
+            {
+                paceSec = elSec;
+            }
+
+            if (paceSec is > 0 and var sec)
+            {
+                var remainingSec = sec * (totalIter - doneIter) / doneIter;
+                estimatedEnd = (now ?? DateTimeOffset.UtcNow).AddSeconds(remainingSec);
+                var rem = TimeSpan.FromSeconds(remainingSec);
+                facts.Add(rem.TotalMinutes < 90
+                    ? string.Create(CultureInfo.InvariantCulture, $"~{Math.Max(1, Math.Round(rem.TotalMinutes)):0}m left")
+                    : string.Create(CultureInfo.InvariantCulture, $"~{rem.TotalHours:0.0}h left"));
+            }
+        }
         // Show live setup phase (e.g. cloning/compiling) before iter 1 starts so 0% never looks stuck.
         if ((run.Iter is null or 0) && !string.IsNullOrWhiteSpace(run.LastLine) && !run.LastLine.TrimStart().StartsWith("iter ", StringComparison.OrdinalIgnoreCase))
         {
@@ -105,8 +133,11 @@ public sealed partial record TrainingNowRow(
                 && double.TryParse(fallsMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var falls))
                 facts.Add(string.Create(CultureInfo.InvariantCulture, $"{falls:0.0} falls/min"));
         }
-        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior");
+        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd);
     }
+
+    [GeneratedRegex(@"\bwall=([0-9]+(?:\.[0-9]+)?)s\b", RegexOptions.CultureInvariant)]
+    private static partial Regex WallSecRegex();
 
     [GeneratedRegex(@"\bep=([0-9]+(?:\.[0-9]+)?)s\b", RegexOptions.CultureInvariant)]
     private static partial Regex EpLenRegex();

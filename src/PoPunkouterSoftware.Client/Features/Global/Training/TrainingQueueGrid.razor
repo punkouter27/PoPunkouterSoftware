@@ -74,7 +74,7 @@
                         </div>
                     }
                     <span class="is-phone-only training-queue__phone">
-                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt)
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: live?.EstimatedEnd)
                     </span>
                 </div>
             </Template>
@@ -83,7 +83,7 @@
             <Template Context="q">
                 <div class="training-queue__status-cell">
                     <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q))" />
-                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt)</span>
+                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: LiveOf(q)?.EstimatedEnd)</span>
                 </div>
             </Template>
         </RadzenDataGridColumn>

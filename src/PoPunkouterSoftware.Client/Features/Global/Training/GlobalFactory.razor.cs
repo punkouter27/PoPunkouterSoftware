@@ -564,27 +564,37 @@ public partial class GlobalFactory
         var liveRows = InProgressRows;
         var liveById = new Dictionary<string, TrainingNowRow>(StringComparer.Ordinal);
         var matchedLiveKeys = new HashSet<string>(StringComparer.Ordinal);
+        var matchedBehaviours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var q in movable)
         {
             if (q.Id is not { Length: > 0 } qid)
                 continue;
-            var match = liveRows.FirstOrDefault(r =>
-                !r.IsModel
-                && ((!string.IsNullOrWhiteSpace(q.Behaviour) && string.Equals(r.BehaviourId, q.Behaviour, StringComparison.OrdinalIgnoreCase))
-                    || (!string.IsNullOrWhiteSpace(q.Creature) && string.Equals(r.ModelId, q.Creature, StringComparison.OrdinalIgnoreCase) && q.Status == "training")));
+            var match = liveRows
+                .Where(r =>
+                    !r.IsModel
+                    && ((!string.IsNullOrWhiteSpace(q.Behaviour) && string.Equals(r.BehaviourId, q.Behaviour, StringComparison.OrdinalIgnoreCase))
+                        || (!string.IsNullOrWhiteSpace(q.Creature) && string.Equals(r.ModelId, q.Creature, StringComparison.OrdinalIgnoreCase) && q.Status == "training")))
+                .OrderByDescending(r => r.Percent.HasValue)
+                .ThenByDescending(r => r.EstimatedEnd.HasValue)
+                .FirstOrDefault();
             if (match is not null)
             {
                 liveById[qid] = match;
                 matchedLiveKeys.Add(match.Key);
+                if (!string.IsNullOrWhiteSpace(match.BehaviourId))
+                    matchedBehaviours.Add(match.BehaviourId);
             }
         }
 
         var pinnedLive = new List<FactoryQueueDto>();
         foreach (var r in liveRows)
         {
-            if (matchedLiveKeys.Contains(r.Key))
+            if (matchedLiveKeys.Contains(r.Key)
+                || (!r.IsModel && !string.IsNullOrWhiteSpace(r.BehaviourId) && matchedBehaviours.Contains(r.BehaviourId)))
+            {
                 continue;
+            }
             var syntheticId = $"live:{r.Key}";
             var dto = new FactoryQueueDto
             {
