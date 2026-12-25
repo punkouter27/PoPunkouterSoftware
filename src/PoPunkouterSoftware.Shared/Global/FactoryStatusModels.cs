@@ -232,6 +232,7 @@ public sealed class FactoryBatchRequest
 public sealed class FactoryRestartRequest
 {
     public string BehaviourId { get; set; } = "";
+    public bool LaunchNow { get; set; }
 }
 
 /// <summary>A finished run. <see cref="Verdict"/> is <c>promote | retry | give_up</c>.</summary>

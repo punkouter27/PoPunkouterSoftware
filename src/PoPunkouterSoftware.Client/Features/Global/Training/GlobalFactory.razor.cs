@@ -1013,11 +1013,60 @@ public partial class GlobalFactory
         if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
             return;
 
-        var target = _host?.CanTrainLaptop == true
-            ? TrainingTargets.Laptop
-            : _host?.CanTrainCloud == true
-                ? TrainingTargets.Cloud
-                : null;
+        string? target;
+        if (_data?.ComputeBackends is { Count: > 0 } backends)
+        {
+            var selected = backends.FirstOrDefault(b => b.Selected);
+            if (selected is null)
+            {
+                Notifications.Notify(NotificationSeverity.Error, "Training unavailable",
+                    "No enabled compute backend is available.", 8000);
+                return;
+            }
+
+            if (string.Equals(selected.Id, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase))
+            {
+                _acting = true;
+                try
+                {
+                    var (status, problem) = await Api.RestartFactoryBehaviourAsync(row.Behaviour, launchNow: true, ct: _cts?.Token ?? default);
+                    if (status is null)
+                    {
+                        Notifications.Notify(NotificationSeverity.Error, "Could not start training", problem ?? "Try again.", 8000);
+                        return;
+                    }
+
+                    _data = status;
+                    if (!_dirty)
+                        _order = [.. status.Queue];
+                    Api.InvalidateGlobal();
+                    Notifications.Notify(NotificationSeverity.Success, "Launching on Google Colab (GPU)",
+                        $"{TrainingQueueText.Name(row)} queued at #1 — starting on {selected.Label}.", 6000);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+                {
+                    Notifications.Notify(NotificationSeverity.Error, "Could not start training", ex.Message, 8000);
+                }
+                finally
+                {
+                    _acting = false;
+                }
+                return;
+            }
+
+            target = selected.Id is ComputeBackendIds.LaptopGpu or ComputeBackendIds.LaptopCpu
+                ? TrainingTargets.Laptop
+                : TrainingTargets.Cloud;
+        }
+        else
+        {
+            target = _host?.CanTrainLaptop == true
+                ? TrainingTargets.Laptop
+                : _host?.CanTrainCloud == true
+                    ? TrainingTargets.Cloud
+                    : null;
+        }
+
         if (target is null)
         {
             Notifications.Notify(NotificationSeverity.Error, "Training unavailable",
@@ -1062,7 +1111,7 @@ public partial class GlobalFactory
         _acting = true;
         try
         {
-            var (status, problem) = await Api.RestartFactoryBehaviourAsync(row.Behaviour, _cts?.Token ?? default);
+            var (status, problem) = await Api.RestartFactoryBehaviourAsync(row.Behaviour, ct: _cts?.Token ?? default);
             if (status is null)
             {
                 Notifications.Notify(NotificationSeverity.Error, "Could not retry behavior", problem ?? "Try again.", 8000);

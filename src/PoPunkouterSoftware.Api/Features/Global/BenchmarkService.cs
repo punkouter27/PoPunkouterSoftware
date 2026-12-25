@@ -506,10 +506,21 @@ public sealed class BenchmarkService(
         [
             new ComputeBackendStatusDto
             {
+                Id = ComputeBackendIds.ColabGpu,
+                Label = ComputeBackendIds.Label(ComputeBackendIds.ColabGpu),
+                ShortLabel = ComputeBackendIds.ShortLabel(ComputeBackendIds.ColabGpu),
+                SpeedRank = 1,
+                Available = colabReady,
+                Hardware = "Google Colab Ultra GPU (A100 / L4)",
+                Reason = colabReason,
+                CostPerHourUsd = 0.0,
+            },
+            new ComputeBackendStatusDto
+            {
                 Id = ComputeBackendIds.LaptopGpu,
                 Label = ComputeBackendIds.Label(ComputeBackendIds.LaptopGpu),
                 ShortLabel = ComputeBackendIds.ShortLabel(ComputeBackendIds.LaptopGpu),
-                SpeedRank = 1,
+                SpeedRank = 2,
                 Available = hasGpu,
                 Hardware = hasGpu ? "Local NVIDIA GPU (MuJoCo Warp)" : $"{arch} · no NVIDIA GPU",
                 Reason = hasGpu
@@ -517,17 +528,6 @@ public sealed class BenchmarkService(
                     : isLocal
                         ? $"Not available on this {arch} laptop (no NVIDIA GPU detected)."
                         : "Requires running locally on a PC with an NVIDIA GPU.",
-                CostPerHourUsd = 0.0,
-            },
-            new ComputeBackendStatusDto
-            {
-                Id = ComputeBackendIds.ColabGpu,
-                Label = ComputeBackendIds.Label(ComputeBackendIds.ColabGpu),
-                ShortLabel = ComputeBackendIds.ShortLabel(ComputeBackendIds.ColabGpu),
-                SpeedRank = 2,
-                Available = colabReady,
-                Hardware = "Google Colab Ultra GPU (A100 / L4)",
-                Reason = colabReason,
                 CostPerHourUsd = 0.0,
             },
             new ComputeBackendStatusDto

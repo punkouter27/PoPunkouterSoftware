@@ -31,7 +31,7 @@
                 }
             </div>
             <div class="compute-bar__list">
-                @foreach (var backend in list)
+                @foreach (var backend in list.OrderByDescending(x => x.Available).ThenBy(x => x.SpeedRank))
                 {
                     var b = backend;
                     var busy = b.Available ? RunningOn(b.Id) : null;

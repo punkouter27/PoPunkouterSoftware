@@ -2,10 +2,10 @@
   "_readme": "The UNITE factory\u0027s charter (owner 2026-12-14): what it watches, what it may spend, and what it asks the owner for. Read by scripts/global/unite_factory.py every cycle; edit this file to change its goals. With \u0027launching\u0027 false the factory only watches, tests finished brains and reports.",
   "enabled": true,
   "launching": true,
-  "_launching": "owner 2026-12-16: always use the fastest available backend (laptop NVIDIA GPU \u003E Colab GPU \u003E GCP Spot GPU \u003E GCP Spot CPU \u003E laptop CPU), automatically skipping unavailable ones (e.g. no NVIDIA GPU on a Surface laptop).",
+  "_launching": "owner 2026-12-25: always use the fastest available backend by measured benchmark speed (Colab GPU \u003E laptop NVIDIA GPU \u003E GCP Spot GPU \u003E GCP Spot CPU \u003E laptop CPU), automatically skipping unavailable ones (e.g. no NVIDIA GPU on a Surface laptop).",
   "devices": [
-    "laptop_gpu",
     "colab_gpu",
+    "laptop_gpu",
     "gpu",
     "cpu",
     "laptop_cpu"

@@ -10,7 +10,7 @@ public static class ComputeBackendIds
     public const string LaptopCpu = "laptop_cpu";
 
     /// <summary>Fastest-first priority order used by the Dark Software Factory and Benchmarks.</summary>
-    public static readonly string[] Ordered = [LaptopGpu, ColabGpu, GcpGpu, GcpCpu, LaptopCpu];
+    public static readonly string[] Ordered = [ColabGpu, LaptopGpu, GcpGpu, GcpCpu, LaptopCpu];
 
     public static string Label(string id) => id switch
     {

@@ -60,8 +60,8 @@ public sealed partial class PortfolioApiClient
         PostFactoryAsync("/api/global/factory/devices", JsonContent.Create(new FactoryDevicesRequest { Devices = [.. devices] }, GlobalJsonContext.Default.FactoryDevicesRequest), ct);
 
     /// <summary>Resets retries, places a stopped/failed behavior at #1 in the Software Factory queue, and triggers a check.</summary>
-    public Task<(FactoryStatusDto? Status, string? Problem)> RestartFactoryBehaviourAsync(string behaviourId, CancellationToken ct = default) =>
-        PostFactoryAsync("/api/global/factory/restart", JsonContent.Create(new FactoryRestartRequest { BehaviourId = behaviourId }, GlobalJsonContext.Default.FactoryRestartRequest), ct);
+    public Task<(FactoryStatusDto? Status, string? Problem)> RestartFactoryBehaviourAsync(string behaviourId, bool launchNow = false, CancellationToken ct = default) =>
+        PostFactoryAsync("/api/global/factory/restart", JsonContent.Create(new FactoryRestartRequest { BehaviourId = behaviourId, LaunchNow = launchNow }, GlobalJsonContext.Default.FactoryRestartRequest), ct);
 
     /// <summary>Loads compute backend availability and persisted throughput benchmark history.</summary>
     public Task<BenchmarkSuiteDto?> GetBenchmarksAsync(bool refresh = false, CancellationToken ct = default) =>

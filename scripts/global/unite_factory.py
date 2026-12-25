@@ -2144,7 +2144,7 @@ def watch_laptop_training(state: State, behaviours: dict) -> list:
     return out
 
 
-LANES = (("laptop_gpu", "This laptop (GPU)"), ("colab_gpu", "Google Colab"), ("cloud", "Google Cloud"))
+LANES = (("colab_gpu", "Google Colab"), ("laptop_gpu", "This laptop (GPU)"), ("cloud", "Google Cloud"))
 TYPICAL_MIN = {"laptop_gpu": 25.0, "colab_gpu": 40.0, "cloud": 90.0}  # until there is history
 MANUAL_COOL_DOWN = dt.timedelta(minutes=15)  # maybe_launch waits this long after a run started by hand ends
 
@@ -2234,7 +2234,7 @@ def plan_starts(
         it["starts_at"], it["lane"] = None, None
         if not launching or it.get("status") != "queued":
             continue
-        allowed = ["laptop_gpu", "colab_gpu"] if needs_colab(it, charter) else ["laptop_gpu", "colab_gpu", "cloud"]
+        allowed = ["colab_gpu", "laptop_gpu"] if needs_colab(it, charter) else ["colab_gpu", "laptop_gpu", "cloud"]
         if not COLAB.warp_supported_skill(it.get("skill")):
             allowed = ["cloud"]
         best = None
@@ -2334,7 +2334,7 @@ def maybe_launch(
                 return f"could not fetch the AI-generated '{item['skill']}' skill from the site"
         plan["flags"] += ["--skill-spec", spec]
         plan["notes"].append(f"AI-generated skill ({spec})")
-    # Choose the fastest available backend (Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU).
+    # Choose the fastest available backend (Colab GPU > Laptop NVIDIA GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU).
     # Colab GPU and Google Cloud are independent lanes so 1 Colab GPU job can run in parallel with 1 GCP job.
     gcp_gpu_enabled = bool(Q.load_jobs().get("defaults", {}).get("gpu_enabled", False))
     if colab_ok and not COLAB.warp_supported_skill(item.get("skill")):

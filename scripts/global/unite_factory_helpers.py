@@ -15,8 +15,8 @@ RUN_ID = re.compile(r"^(?P<job>.+)_(?P<stamp>\d{8}_\d{6})$")
 ITER_LINE = re.compile(r"iter\s+(\d+)/(\d+)")
 
 # Speed rank of UNITE backends (fastest first):
-# Laptop NVIDIA GPU > Colab Ultra GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
-DEVICE_SPEED_ORDER = ("laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu")
+# Colab Ultra GPU > Laptop NVIDIA GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
+DEVICE_SPEED_ORDER = ("colab_gpu", "laptop_gpu", "gpu", "cpu", "laptop_cpu")
 
 
 def now_utc() -> dt.datetime:

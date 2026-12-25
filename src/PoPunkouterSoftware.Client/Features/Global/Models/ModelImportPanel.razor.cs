@@ -421,7 +421,7 @@ public partial class ModelImportPanel
             }
             if (CanHandOver)
             {
-                var (_, queueProblem) = await Api.RestartFactoryBehaviourAsync(saved.Id, _stop.Token);
+                var (_, queueProblem) = await Api.RestartFactoryBehaviourAsync(saved.Id, ct: _stop.Token);
                 _starterStatus = queueProblem is null
                     ? $"Created and queued {saved.Title} at #1 in"
                     : $"Created {saved.Title} (queue warning: {queueProblem}). Track it in";

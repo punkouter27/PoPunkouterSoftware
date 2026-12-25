@@ -60,20 +60,20 @@ class FactoryHelpers(unittest.TestCase):
         self.assertEqual(F.run_cost(3600, "laptop_cpu", budget), 0.0)
         self.assertEqual(F.run_cost(-5, "cpu", budget), 0.0)
 
-        # Fastest-first selection: Laptop NVIDIA GPU > Colab GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
-        ch = {"devices": ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"], "budget": budget}
+        # Fastest-first selection: Colab GPU > Laptop NVIDIA GPU > GCP Spot GPU > GCP Spot CPU > Laptop CPU.
+        ch = {"devices": ["colab_gpu", "laptop_gpu", "gpu", "cpu", "laptop_cpu"], "budget": budget}
         bud = {"day_usd": 0.0, "day_cap_usd": 20.0, "month_usd": 0.0, "month_cap_usd": 30.0}
         self.assertEqual(
             F.pick_fastest_device(
                 ch, bud, 2.0, laptop_gpu_ready=True, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True
             )[0],
-            "laptop_gpu",
+            "colab_gpu",
         )
         self.assertEqual(
             F.pick_fastest_device(
-                ch, bud, 2.0, laptop_gpu_ready=False, colab_ready=True, gcp_gpu_ready=True, gcp_cpu_ready=True
+                ch, bud, 2.0, laptop_gpu_ready=True, colab_ready=False, gcp_gpu_ready=True, gcp_cpu_ready=True
             )[0],
-            "colab_gpu",
+            "laptop_gpu",
         )
         self.assertEqual(
             F.pick_fastest_device(
@@ -177,8 +177,8 @@ class FactoryHelpers(unittest.TestCase):
         c = F.load_charter()
         self.assertEqual(
             c["devices"],
-            ["laptop_gpu", "colab_gpu", "gpu", "cpu", "laptop_cpu"],
-            "fastest-first backend order (2026-12-16)",
+            ["colab_gpu", "laptop_gpu", "gpu", "cpu", "laptop_cpu"],
+            "fastest-first backend order by measured benchmark speed (2026-12-25)",
         )
         ids = [r["id"] for r in c["requests"]]
         self.assertEqual(len(ids), len(set(ids)))

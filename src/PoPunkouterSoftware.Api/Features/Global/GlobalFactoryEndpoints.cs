@@ -356,10 +356,11 @@ internal static class GlobalFactoryEndpoints
 
         // Start or restart a stopped/failed behavior through the Software Factory (resets retries, puts at #1, triggers check).
         app.MapPost("/api/global/factory/restart", async (FactoryRestartRequest body, UniteBehaviourStore store,
-                LocalTrainingService local, BenchmarkService benchmarks, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+                LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
             {
                 if (local.RepoRoot is not { } root)
                     return Problem("Training can only be started or restarted when the site runs on your PC.", StatusCodes.Status409Conflict);
+                var now = clock.GetUtcNow();
                 var id = body?.BehaviourId?.Trim() ?? "";
                 if (!BehaviourIds.IsValid(id))
                     return Problem("That behavior id is not valid.", StatusCodes.Status400BadRequest);
@@ -372,7 +373,7 @@ internal static class GlobalFactoryEndpoints
                     return Problem($"'{record.Title}' is already Complete.", StatusCodes.Status409Conflict);
                 if (!record.Queued)
                 {
-                    var queued = await store.ReplaceAsync(record with { Queued = true, UpdatedAt = clock.GetUtcNow() }, etag, ct);
+                    var queued = await store.ReplaceAsync(record with { Queued = true, UpdatedAt = now }, etag, ct);
                     if (queued != UniteBehaviourWrite.Ok)
                         return Problem("Could not update the behavior queue state. Try again.", StatusCodes.Status503ServiceUnavailable);
                 }
@@ -395,8 +396,23 @@ internal static class GlobalFactoryEndpoints
                 };
                 if (existing is not null)
                     aliases.AddRange(FactoryStatusReader.QueueAliases(existing));
-                FactoryPriorities.EnqueueFront(root, canonicalId, clock.GetUtcNow(), record.Title, aliases);
-                checks.CheckSoon();
+                FactoryPriorities.EnqueueFront(root, canonicalId, now, record.Title, aliases);
+                if (body?.LaunchNow == true)
+                {
+                    if (FactoryControls.Read(root).Paused)
+                    {
+                        FactoryControls.SetPaused(root, false, now);
+                        if (cloud.IsEnabled)
+                            _ = cloud.PublishControlsAsync(root, CancellationToken.None);
+                    }
+                    var (_, startProblem, _) = checks.Start();
+                    if (startProblem is not null)
+                        checks.CheckSoon();
+                }
+                else
+                {
+                    checks.CheckSoon();
+                }
 
                 var status = FactoryStatusReader.ReadFile(root);
                 status.ComputeBackends = benchmarks.GetComputeBackends();
