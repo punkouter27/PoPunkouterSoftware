@@ -659,6 +659,7 @@ def _poll_detached_colab(
     silence_timeout_s: float = EXEC_SILENCE_TIMEOUT_S,
     max_consecutive_failures: int = MAX_CONSECUTIVE_POLL_FAILURES,
     max_wall_s: float = MAX_DETACHED_WALL_S,
+    initial_offset: int = 0,
     sleep_fn=time.sleep,
 ) -> tuple[int, bool]:
     """Poll a detached `/content/colab_runner.py` until completion, surviving transient websocket drops.
@@ -667,7 +668,7 @@ def _poll_detached_colab(
     or raises / returns `None` on transient connection errors.
     Returns `(exit_code, stalled)`.
     """
-    offset = 0
+    offset = max(0, int(initial_offset))
     pending_buf = ""
     start_t = time.monotonic()
     last_activity = start_t
@@ -1089,6 +1090,7 @@ def supervise_run(meta_path: Path) -> int:
         if remote_pid <= 0:
             raise RuntimeError("Could not launch detached Colab runner after 3 attempts.")
 
+        status["remote_pid"] = remote_pid
         status["last_line"] = f"Running MuJoCo Warp training on {status['gpu']}..."
         _write_status(status_path, status)
 
@@ -1164,6 +1166,213 @@ def supervise_run(meta_path: Path) -> int:
     return exit_code
 
 
+def _spawn_detached(argv: list[str]) -> int:
+    """Spawn a detached local supervisor that survives parent process-tree kills (e.g. `run-dev.ps1 -Stop`)."""
+    if os.name == "nt":
+        # Break the Windows ParentProcessId chain AND try CREATE_BREAKAWAY_FROM_JOB so closing/killing
+        # the dev server's job object cannot terminate a live Colab GPU supervisor.
+        trampoline = (
+            "import json, subprocess, sys; "
+            "argv = json.loads(sys.argv[1]); cwd = sys.argv[2]; "
+            "base = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW; "
+            "breakaway = 0x01000000; "
+            "kw = dict(cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True); "
+            "p = None\n"
+            "try:\n"
+            "    p = subprocess.Popen(argv, creationflags=base | breakaway, **kw)\n"
+            "except OSError:\n"
+            "    p = subprocess.Popen(argv, creationflags=base, **kw)\n"
+            "print(p.pid)"
+        )
+        res = subprocess.run(
+            [sys.executable, "-c", trampoline, json.dumps(argv), str(REPO)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=NO_WINDOW,
+        )
+        if res.returncode != 0 or not (res.stdout or "").strip().splitlines():
+            raise RuntimeError(f"Could not spawn detached Colab supervisor: {(res.stderr or res.stdout)[-200:]}")
+        return int(res.stdout.strip().splitlines()[-1])
+    proc = subprocess.Popen(
+        argv,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        cwd=str(REPO),
+        start_new_session=True,
+    )
+    return proc.pid
+
+
+def _read_poller_state(run_dir: Path) -> tuple[int, int]:
+    """Recover `(offset, remote_pid)` saved in `colab_poller.py`, or `(0, 0)` when absent."""
+    poller_path = run_dir / "colab_poller.py"
+    if not poller_path.is_file():
+        return 0, 0
+    try:
+        src = poller_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return 0, 0
+    m_off = re.search(r"^offset\s*=\s*(\d+)", src, re.M)
+    m_pid = re.search(r"^pid\s*=\s*(\d+)", src, re.M)
+    return (int(m_off.group(1)) if m_off else 0, int(m_pid.group(1)) if m_pid else 0)
+
+
+def resume_run(run_id: str) -> int:
+    """Re-attach to an already-running remote Colab GPU session, finish polling, download artifacts, and stop the VM."""
+    run_dir = CLOUD_RUNS / run_id
+    meta_path = run_dir / "colab_meta.json"
+    status_path = run_dir / "colab_status.json"
+    if not meta_path.is_file() or not status_path.is_file():
+        return 2
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    slug = str(meta.get("slug") or status.get("slug") or "run")
+    log_path = run_dir / f"{slug}.log"
+    poller_path = run_dir / "colab_poller.py"
+    session_name = str(status.get("session") or "")
+    started_raw = status.get("started_at")
+    try:
+        started = (
+            dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", str(started_raw).replace("Z", "+00:00")))
+            if started_raw
+            else now_utc()
+        )
+    except ValueError:
+        started = now_utc()
+    poller_offset, poller_pid = _read_poller_state(run_dir)
+    remote_pid = int(status.get("remote_pid") or poller_pid or 0)
+    cmd = find_colab_cmd()
+    auth_mode = detect_auth_mode()
+    if not cmd or not auth_mode or not session_name or remote_pid <= 0:
+        return 2
+
+    status["pid"] = os.getpid()
+    status["remote_pid"] = remote_pid
+    status["status"] = "running"
+    _write_status(status_path, status)
+
+    base = [*cmd, "--auth", auth_mode]
+    tail: list[str] = []
+    exit_code = 1
+
+    def log_line(line: str) -> None:
+        clean = line.rstrip("\r\n")
+        tail.append(clean)
+        if len(tail) > 120:
+            del tail[:40]
+        with log_path.open("a", encoding="utf-8", errors="replace") as lf:
+            lf.write(clean + "\n")
+
+    def _poll_once(offset: int, pid: int) -> dict | None:
+        poller_path.write_text(build_poll_snippet_py(offset, pid), encoding="utf-8")
+        prc, pout = _run_short_colab_exec(base, session_name, poller_path, timeout_s=POLL_CMD_TIMEOUT_S)
+        m_json = _POLL_JSON_RE.search(pout)
+        if not m_json:
+            snippet = (pout.strip().splitlines() or [f"rc={prc}"])[-1]
+            raise RuntimeError(snippet)
+        return json.loads(m_json.group(1))
+
+    try:
+        log_line(f"[colab] Re-attached supervisor PID {os.getpid()} to remote PID {remote_pid} at offset {poller_offset}.")
+        exit_code, stalled = _poll_detached_colab(
+            _poll_once,
+            remote_pid=remote_pid,
+            meta=meta,
+            status=status,
+            status_path=status_path,
+            log_line=log_line,
+            initial_offset=poller_offset,
+        )
+        if stalled:
+            raise RuntimeError(f"Colab session stalled with no output for {int(EXEC_SILENCE_TIMEOUT_S // 60)} min.")
+
+        local_zip = run_dir / f"{run_id}.zip"
+        status["last_line"] = "Downloading trained brain and eval artifacts..."
+        _write_status(status_path, status)
+        dl = subprocess.run(
+            [*base, "download", "-s", session_name, f"/content/{run_id}.zip", str(local_zip)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            creationflags=NO_WINDOW,
+        )
+        if dl.returncode == 0 and local_zip.is_file():
+            with zipfile.ZipFile(local_zip, "r") as zf:
+                zf.extractall(run_dir)
+            log_line(f"[colab] Downloaded and extracted {local_zip.name} ({local_zip.stat().st_size:,} bytes).")
+        else:
+            log_line(f"[colab] Download failed: {(dl.stderr or dl.stdout)[-200:]}")
+            if exit_code == 0:
+                exit_code = 3
+    except Exception as exc:  # noqa: BLE001
+        log_line(f"[colab] ERROR: {exc}")
+        status["last_line"] = f"Error: {str(exc)[:180]}"
+        exit_code = 1
+    finally:
+        try:
+            subprocess.run(
+                [*base, "stop", "-s", session_name],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                creationflags=NO_WINDOW,
+            )
+            log_line(f"[colab] Stopped session '{session_name}' cleanly.")
+        except (OSError, subprocess.SubprocessError) as exc:
+            log_line(f"[colab] Warning: stop failed for '{session_name}': {exc}")
+        ended = now_utc()
+        status["status"] = "finished"
+        status["exit_code"] = exit_code
+        status["ended_at"] = iso(ended)
+        if exit_code == 0:
+            status["last_line"] = f"Finished on {status.get('gpu') or 'Colab GPU'}"
+        _write_status(status_path, status)
+        _write_summary(run_dir, meta, exit_code, started, ended, tail)
+        get_usage(timeout=15.0)
+    return exit_code
+
+
+def reattach_detached_run(run_id: str) -> dict | None:
+    """Probe a remote Colab session whose local supervisor died; spawn a `resume` supervisor if still alive/done."""
+    run_dir = CLOUD_RUNS / run_id
+    meta_path = run_dir / "colab_meta.json"
+    status_path = run_dir / "colab_status.json"
+    if not meta_path.is_file() or not status_path.is_file():
+        return None
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    session = str(status.get("session") or "")
+    poller_offset, poller_pid = _read_poller_state(run_dir)
+    remote_pid = int(status.get("remote_pid") or poller_pid or 0)
+    cmd = find_colab_cmd()
+    auth_mode = detect_auth_mode()
+    if not cmd or not auth_mode or not session or remote_pid <= 0:
+        return None
+
+    poller_path = run_dir / "colab_poller.py"
+    if not poller_path.is_file():
+        poller_path.write_text(build_poll_snippet_py(poller_offset, remote_pid), encoding="utf-8")
+    base = [*cmd, "--auth", auth_mode]
+    prc, pout = _run_short_colab_exec(base, session, poller_path, timeout_s=POLL_CMD_TIMEOUT_S)
+    m_json = _POLL_JSON_RE.search(pout)
+    if prc != 0 or not m_json:
+        return None
+    snap = json.loads(m_json.group(1))
+    if not (snap.get("alive") or snap.get("done")):
+        return None
+
+    resume_cmd = [sys.executable, str(Path(__file__).resolve()), "resume", "--run-id", run_id]
+    sup_pid = _spawn_detached(resume_cmd)
+    status["pid"] = sup_pid
+    status["remote_pid"] = remote_pid
+    _write_status(status_path, status)
+    return {"run_id": run_id, "pid": sup_pid, "session": session}
+
+
 def launch_detached_run(
     *,
     run_id: str,
@@ -1209,39 +1418,8 @@ def launch_detached_run(
 
     # Pre-create initial running status so an immediate UI poll sees it right away.
     status_path = run_dir / "colab_status.json"
-    # Break the Windows ParentProcessId chain via a short-lived trampoline so `taskkill /T`
-    # (e.g. `run-dev.ps1 -Stop`) cannot kill a live Colab GPU supervisor along with the dev server.
     supervise_cmd = [sys.executable, str(Path(__file__).resolve()), "supervise", "--meta", str(meta_path)]
-    if os.name == "nt":
-        trampoline = (
-            "import json, subprocess, sys; "
-            "argv = json.loads(sys.argv[1]); cwd = sys.argv[2]; "
-            "flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW; "
-            "p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, "
-            "stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True); "
-            "print(p.pid)"
-        )
-        res = subprocess.run(
-            [sys.executable, "-c", trampoline, json.dumps(supervise_cmd), str(REPO)],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=15,
-            creationflags=NO_WINDOW,
-        )
-        if res.returncode != 0 or not (res.stdout or "").strip().splitlines():
-            raise RuntimeError(f"Could not spawn detached Colab supervisor: {(res.stderr or res.stdout)[-200:]}")
-        sup_pid = int(res.stdout.strip().splitlines()[-1])
-    else:
-        proc = subprocess.Popen(
-            supervise_cmd,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            cwd=str(REPO),
-            start_new_session=True,
-        )
-        sup_pid = proc.pid
+    sup_pid = _spawn_detached(supervise_cmd)
     _write_status(
         status_path,
         {
@@ -1460,6 +1638,9 @@ def main(argv: list[str] | None = None) -> int:
     p_stop = sub.add_parser("stop", help="Stop a running Colab factory job")
     p_stop.add_argument("--run-id", required=True)
 
+    p_resume = sub.add_parser("resume", help="Re-attach supervisor to a running Colab GPU session")
+    p_resume.add_argument("--run-id", required=True)
+
     p_probe = sub.add_parser("probe", help="Run a short headless Colab GPU benchmark probe")
     p_probe.add_argument("--model", required=True)
     p_probe.add_argument("--skill", required=True)
@@ -1485,6 +1666,8 @@ def main(argv: list[str] | None = None) -> int:
         res = stop_run(args.run_id)
         print(json.dumps(res))
         return 0 if res.get("ok") else 1
+    if args.cmd == "resume":
+        return resume_run(args.run_id)
     if args.cmd == "probe":
         print(json.dumps(run_benchmark_probe(args.model, args.skill, args.seconds)))
         return 0

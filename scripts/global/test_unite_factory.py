@@ -1213,6 +1213,46 @@ class ColabCliBridgeTests(unittest.TestCase):
             finally:
                 F.COLAB._pid_alive, F.COLAB._kill_process_tree = orig_alive, orig_kill
 
+    def test_watch_colab_reattaches_instead_of_stopping_live_session(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run_dir = root / "factory_colab_demo_20261225_120000"
+            run_dir.mkdir()
+            (run_dir / "colab_status.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": run_dir.name,
+                        "creature": "audience_spider8",
+                        "skill": "walk",
+                        "behaviour": "audience_spider8_walk_forward",
+                        "status": "running",
+                        "pid": 999999,
+                        "started_at": "2026-12-25T12:00:00Z",
+                        "iter": 320,
+                        "iters": 2000,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            st = F.State(root / "state")
+            stopped, reattached = [], []
+            orig_alive = F.COLAB._pid_alive
+            orig_stop = F.COLAB.stop_run
+            orig_reattach = F.COLAB.reattach_detached_run
+            try:
+                F.COLAB._pid_alive = lambda _pid: False
+                F.COLAB.stop_run = stopped.append
+                F.COLAB.reattach_detached_run = lambda rid: (reattached.append(rid) or {"pid": 4242})
+                active = F.watch_colab_training(st, {}, {}, runs_root=root)
+            finally:
+                F.COLAB._pid_alive = orig_alive
+                F.COLAB.stop_run = orig_stop
+                F.COLAB.reattach_detached_run = orig_reattach
+            self.assertEqual(reattached, [run_dir.name])
+            self.assertEqual(stopped, [])
+            self.assertEqual(len(active), 1)
+            self.assertEqual(active[0]["iter"], 320)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -48,6 +48,25 @@ class PostureDefaultsTest(unittest.TestCase):
         for name, cmd in js.items():
             self.assertEqual(cmd, [float(x) for x in ug._default_cmd(name)], name)
 
+    def test_locomotion_default_cmd_stays_inside_trained_ranges(self):
+        import tempfile
+
+        vx_patrol = float(ug._default_cmd("crawl_patrol")[0])
+        self.assertTrue(0.08 <= vx_patrol <= 0.15, f"crawl_patrol vx={vx_patrol}")
+        vx_crawl = float(ug._default_cmd("crawl")[0])
+        self.assertTrue(0.08 <= vx_crawl <= 0.15, f"crawl vx={vx_crawl}")
+        self.assertEqual(ug._default_cmd("hold_centre"), ["0", "0", "0"])
+        self.assertEqual(ug._default_cmd("walk"), ["0.5", "0", "0"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            onnx = Path(tmp) / "policy.onnx"
+            onnx.write_bytes(b"")
+            (Path(tmp) / "policy.training.json").write_text(
+                json.dumps({"skill": {"command_ranges": {"vx": [-0.2, 0.2], "vy": [0.0, 0.0], "wz": [0.0, 0.0]}}}),
+                encoding="utf-8",
+            )
+            self.assertEqual(ug._default_cmd("custom_crawl", onnx), ["0.15", "0", "0"])
+
 
 class ReferenceStalenessTest(unittest.TestCase):
     CONTRACT = {"hashes": {"interface_sha256": "i" * 64, "physics_sha256": "p" * 64}}

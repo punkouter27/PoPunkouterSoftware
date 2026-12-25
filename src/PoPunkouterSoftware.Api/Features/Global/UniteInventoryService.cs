@@ -538,7 +538,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             }
         }
 
-        return creature is not null && creature.Skinned.Count == 0;
+        return creature is not null && creature.Skinned.Count == 0 && creature.Meshes == 0;
     }
 
     private static string BuildModelDetails(GlobalCreatureDto? c, bool hasContract)

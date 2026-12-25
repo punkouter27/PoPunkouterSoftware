@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-25T13:34:02-05:00",
+ "generated": "2026-12-25T13:57:17-05:00",
  "creatures": [
   {
    "id": "audience_cabinet2",
@@ -104,7 +104,7 @@
      "policySha256": "da35cde50b9acedd614148c97d04e60e530cd8f361f064f4b8e15563101600ce",
      "gif": "audience_worm3/da35cde50b9acedd.webp",
      "ref": "audience_worm3/da35cde50b9acedd.ref.json",
-     "fellAtSeconds": 0.42,
+     "fellAtSeconds": null,
      "problem": null,
      "corners": {
       "nominal": {

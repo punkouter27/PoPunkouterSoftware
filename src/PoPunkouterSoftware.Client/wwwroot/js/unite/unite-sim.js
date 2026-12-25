@@ -108,6 +108,15 @@ export const POSTURE_COMMANDS = Object.freeze({
       { label: "Still", cmd: [0.0, 0.0, 0.0] },
     ],
   },
+  head_skills: {
+    default: [0.12, 0.7, 0.0],
+    presets: [
+      { label: "Shake", cmd: [0.12, 0.7, 0.0] },
+      { label: "Nod", cmd: [0.12, 0.7, -0.7] },
+      { label: "Glance", cmd: [0.12, 0.7, 0.7] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
   waist_twist: {
     default: [0.3, 0.7, 0.0],
     presets: [

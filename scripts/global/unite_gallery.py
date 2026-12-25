@@ -145,10 +145,56 @@ def _posture_defaults() -> dict[str, list[str]]:
 _POSTURE_DEFAULT_CMD = _posture_defaults()
 
 
-def _default_cmd(skill: str | None) -> list[str]:
+def locomotion_default_cmd(command_ranges: dict, fallback_vx: float = 0.5) -> list[float]:
+    """A safe default forward command inside a locomotion skill's trained `command_ranges`."""
+    vx = command_ranges.get("vx") or [0.0, 0.0]
+    lo, hi = float(vx[0]), float(vx[1])
+    if lo == 0.0 and hi == 0.0:
+        v = 0.0
+    elif lo < 0.0 < hi:
+        v = round(min(fallback_vx, hi * 0.75), 4)
+    else:
+        v = round((lo + hi) / 2.0, 4)
+    return [v, 0.0, 0.0]
+
+
+def _skill_command_ranges() -> dict[str, dict]:
+    """Known locomotion command ranges from unite_eval.SKILL_TASKS plus any `command` block in catalog.json."""
+    ranges: dict[str, dict] = {
+        "stand": {"vx": [0.0, 0.0]},
+        "hold_centre": {"vx": [0.0, 0.0]},
+        "walk": {"vx": [-0.4, 0.8]},
+        "walk_slow": {"vx": [-0.1, 0.3]},
+        "crawl": {"vx": [0.08, 0.15]},
+        "crawl_patrol": {"vx": [-0.15, 0.15]},
+        "footwork": {"vx": [-0.3, 0.3]},
+    }
+    catalog_path = UNITE / "skills" / "catalog.json"
+    if catalog_path.is_file():
+        for spec in json.loads(catalog_path.read_text(encoding="utf-8")).get("skills", []):
+            if isinstance(spec.get("id"), str) and isinstance(spec.get("command"), dict):
+                ranges.setdefault(spec["id"], spec["command"])
+    return ranges
+
+
+_SKILL_COMMAND_RANGES = _skill_command_ranges()
+
+
+def _default_cmd(skill: str | None, onnx: Path | None = None) -> list[str]:
     if skill in _POSTURE_DEFAULT_CMD:
         return _POSTURE_DEFAULT_CMD[skill]
-    return ["0", "0", "0"] if skill in (None, "stand") else ["0.5", "0", "0"]
+    if onnx is not None:
+        for card_path in sorted(onnx.parent.glob("*.training.json")):
+            try:
+                card = json.loads(card_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            card_ranges = (card.get("skill") or {}).get("command_ranges")
+            if isinstance(card_ranges, dict):
+                return [f"{v:g}" for v in locomotion_default_cmd(card_ranges)]
+    if skill in _SKILL_COMMAND_RANGES:
+        return [f"{v:g}" for v in locomotion_default_cmd(_SKILL_COMMAND_RANGES[skill])]
+    return ["0", "0", "0"] if skill in (None, "stand", "hold_centre") else ["0.5", "0", "0"]
 
 
 def ref_is_stale(ref_path: Path, contract: dict) -> bool:
@@ -289,7 +335,7 @@ def main() -> int:
                     entry["problem"] = "could not fetch from the brain store (az login?)"
                 else:
                     sk = b.get("skill")
-                    cmd = _default_cmd(sk)
+                    cmd = _default_cmd(sk, onnx)
                     extra = ["--skill", sk] if sk else []
                     r = _run(
                         py,

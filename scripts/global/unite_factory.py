@@ -436,49 +436,64 @@ def watch_colab_training(state: State, charter: dict, behaviours: dict, runs_roo
         started = parse_iso(st.get("started_at")) or run_started(run_id) or now_utc()
         elapsed_s = max(0, int((now_utc() - started).total_seconds()))
         pid = st.get("pid")
-        # If the local supervisor exited unexpectedly (e.g. PC reboot), stop the remote VM and expire cleanly.
+        # If the local supervisor exited unexpectedly (e.g. dev server restart), try re-attaching first
+        # before stopping the remote VM so a healthy live Colab training run is never killed.
         if not COLAB._pid_alive(pid) and elapsed_s > 60:
+            reattached = None
             try:
-                COLAB.stop_run(run_id)
+                reattached = COLAB.reattach_detached_run(run_id)
             except Exception:  # noqa: BLE001
-                pass
-            st.update(
-                {
-                    "status": "finished",
-                    "exit_code": 1,
-                    "ended_at": iso(now_utc()),
-                    "last_line": "Supervisor process exited unexpectedly",
-                }
-            )
-            try:
-                status_path.write_text(json.dumps(st, indent=2), encoding="utf-8")
-            except OSError:
-                pass
-            rec = state.data["runs"].setdefault(run_id, {})
-            if "result" not in rec:
-                rec["device"] = "colab_gpu"
-                rec["result"] = {
-                    "run_id": run_id,
-                    "behaviour": beh_id,
-                    "skill": skill or run_id,
-                    "finished_at": iso(now_utc()),
-                    "corners_passed": None,
-                    "corners_total": None,
-                    "failing": [],
-                    "accepted": False,
-                    "rehearsal": {},
-                    "verdict": "retry",
-                    "infra_fail": True,
-                    "summary": "Colab supervisor exited unexpectedly",
-                }
+                reattached = None
+            if reattached:
+                st["pid"] = reattached.get("pid")
                 state.event(
-                    "skipped",
-                    f"{skill or run_id}: Colab supervisor exited unexpectedly (VM stopped; retry unaffected)",
+                    "info",
+                    f"{skill or run_id}: re-attached Colab supervisor (PID {reattached.get('pid')})",
                     beh_id,
                     run_id,
-                    False,
                 )
-            continue
+            else:
+                try:
+                    COLAB.stop_run(run_id)
+                except Exception:  # noqa: BLE001
+                    pass
+                st.update(
+                    {
+                        "status": "finished",
+                        "exit_code": 1,
+                        "ended_at": iso(now_utc()),
+                        "last_line": "Supervisor process exited unexpectedly",
+                    }
+                )
+                try:
+                    status_path.write_text(json.dumps(st, indent=2), encoding="utf-8")
+                except OSError:
+                    pass
+                rec = state.data["runs"].setdefault(run_id, {})
+                if "result" not in rec:
+                    rec["device"] = "colab_gpu"
+                    rec["result"] = {
+                        "run_id": run_id,
+                        "behaviour": beh_id,
+                        "skill": skill or run_id,
+                        "finished_at": iso(now_utc()),
+                        "corners_passed": None,
+                        "corners_total": None,
+                        "failing": [],
+                        "accepted": False,
+                        "rehearsal": {},
+                        "verdict": "retry",
+                        "infra_fail": True,
+                        "summary": "Colab supervisor exited unexpectedly",
+                    }
+                    state.event(
+                        "skipped",
+                        f"{skill or run_id}: Colab supervisor exited unexpectedly (VM stopped; retry unaffected)",
+                        beh_id,
+                        run_id,
+                        False,
+                    )
+                continue
         training.append(
             {
                 "run_id": run_id,
