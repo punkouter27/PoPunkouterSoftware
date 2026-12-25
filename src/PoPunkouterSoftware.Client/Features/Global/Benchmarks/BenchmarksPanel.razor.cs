@@ -416,11 +416,19 @@ public partial class BenchmarksPanel
 
         var latestByMethod = (active.Items ?? [])
             .GroupBy(r => r.MethodId, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.RecordedAt).First(), StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(r => r.StepsPerSecond).ThenByDescending(r => r.RecordedAt).First(),
+                StringComparer.OrdinalIgnoreCase);
 
         var maxSps = latestByMethod.Count > 0 ? latestByMethod.Values.Max(r => r.StepsPerSecond) : 0;
         var minSps = latestByMethod.Count > 0 ? latestByMethod.Values.Min(r => r.StepsPerSecond) : 0;
-        var fastestId = latestByMethod.OrderByDescending(kv => kv.Value.StepsPerSecond).FirstOrDefault().Key;
+        var availableIds = suite.Backends.Where(b => b.Available).Select(b => b.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fastestId = latestByMethod
+            .Where(kv => availableIds.Contains(kv.Key))
+            .OrderByDescending(kv => kv.Value.StepsPerSecond)
+            .FirstOrDefault().Key
+            ?? latestByMethod.OrderByDescending(kv => kv.Value.StepsPerSecond).FirstOrDefault().Key;
 
         var historyByMethod = allHistory
             .GroupBy(r => r.MethodId, StringComparer.OrdinalIgnoreCase)
@@ -440,9 +448,10 @@ public partial class BenchmarksPanel
                     : 0;
                 return new BackendBenchmarkRow(b, latest, isFastest, mult, pct, hist ?? []);
             })
-            .OrderByDescending(r => r.Latest is not null)
+            .OrderByDescending(r => r.Backend.Available)
+            .ThenByDescending(r => r.Latest is not null)
             .ThenByDescending(r => r.Latest?.StepsPerSecond ?? 0)
-            .ThenByDescending(r => r.Backend.Available)
+            .ThenBy(r => r.Backend.SpeedRank)
             .ToList();
 
         return new ConsolidatedBoard(active.Key ?? "", active.Label ?? "", rows, groupOptions);

@@ -22,6 +22,28 @@
     "note": "Headless Colab CLI (T4, 2048 envs) MuJoCo Warp probe \u2014 0 browser tabs, auto-stopped."
   },
   {
+    "id": "r1_laptop_gpu_5070ti",
+    "recordedAt": "2026-12-03T17:19:51Z",
+    "modelId": "unitree_r1_a5",
+    "modelName": "Unitree R1",
+    "behaviourId": "unitree_r1_a5_stand",
+    "behaviourTitle": "Stand",
+    "skill": "stand",
+    "methodId": "laptop_gpu",
+    "methodLabel": "This laptop (NVIDIA GPU)",
+    "hardware": "NVIDIA GeForce RTX 5070 Ti Laptop GPU (WIN-C2ANEVBHN6Q)",
+    "status": "ok",
+    "durationSeconds": 1211.9,
+    "stepsCompleted": 49152000,
+    "stepsPerSecond": 40556.8,
+    "iterationsCompleted": 500,
+    "projectedFullSteps": 10000000,
+    "projectedFullMinutes": 4.1,
+    "costPerHourUsd": 0.0,
+    "projectedFullCostUsd": 0.0,
+    "note": "Measured from RTX 5070 Ti Warp run r1_stand_v4 (4096 envs x 24 steps, 49.2M steps; 68.8k median across all 60 RTX 5070 Ti runs including posture skills)"
+  },
+  {
     "id": "r1_colab_a100",
     "recordedAt": "2026-12-16T16:30:50Z",
     "modelId": "unitree_r1_a5",

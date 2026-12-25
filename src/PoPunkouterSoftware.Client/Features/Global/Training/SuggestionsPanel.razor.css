@@ -21,7 +21,7 @@
 }
 
 .suggestions summary::before {
-    content: "▸";
+    content: "\25B8";
     font-size: var(--po-text-sm);
     color: var(--po-text-muted);
     transition: transform 0.15s ease;
