@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-22T12:30:14-05:00",
+ "generated": "2026-12-25T13:34:02-05:00",
  "creatures": [
   {
    "id": "audience_cabinet2",
@@ -68,60 +68,180 @@
     "contract.json"
    ],
    "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "audience_worm3",
+   "kind": "worm",
+   "morphology16": "7fb6ef69ac439de0",
+   "interface16": "ed66b813010c41c6",
+   "mujocoVersion": "4.1.0",
+   "gif": "audience_worm3.webp",
+   "meshGif": null,
+   "runtime": "runtime/audience_worm3.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.0,
+    "fallUprightMin": 0.0
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
    "brains": [
     {
-     "name": "audience_spider8_stand_v1",
+     "name": "audience_worm3_crawl_patrol_v1",
      "app": "UNITE",
-     "skill": "stand",
+     "skill": "crawl_patrol",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-18",
+     "policySha256": "da35cde50b9acedd614148c97d04e60e530cd8f361f064f4b8e15563101600ce",
+     "gif": "audience_worm3/da35cde50b9acedd.webp",
+     "ref": "audience_worm3/da35cde50b9acedd.ref.json",
+     "fellAtSeconds": 0.42,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0829,
+       "peakTorqueFrac": 0.8217,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0719,
+       "peakTorqueFrac": 0.7564,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0837,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.084,
+       "peakTorqueFrac": 0.7869,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0863,
+       "peakTorqueFrac": 0.8652,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/audience_worm3/da35cde50b9acedd614148c97d04e60e530cd8f361f064f4b8e15563101600ce/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    }
+   ],
+   "contractMajor": 4
+  },
+  {
+   "id": "go2",
+   "kind": "quadruped",
+   "morphology16": "ccea7b99b8459269",
+   "interface16": "c2983d90877a34a1",
+   "mujocoVersion": "4.1.0",
+   "gif": "go2.webp",
+   "meshGif": null,
+   "runtime": "runtime/go2.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json",
+    "meshes/base_0.obj",
+    "meshes/base_1.obj",
+    "meshes/base_2.obj",
+    "meshes/base_3.obj",
+    "meshes/base_4.obj",
+    "meshes/calf_0.obj",
+    "meshes/calf_1.obj",
+    "meshes/calf_mirror_0.obj",
+    "meshes/calf_mirror_1.obj",
+    "meshes/foot.obj",
+    "meshes/hip_0.obj",
+    "meshes/hip_1.obj",
+    "meshes/thigh_0.obj",
+    "meshes/thigh_1.obj",
+    "meshes/thigh_mirror_0.obj",
+    "meshes/thigh_mirror_1.obj"
+   ],
+   "skin": null,
+   "brains": [
+    {
+     "name": "go2_walk_v1",
+     "app": "UNITE",
+     "skill": "walk",
      "status": "release",
      "portable": true,
      "scope": "portable",
      "ready": true,
      "published": "2026-12-22",
-     "policySha256": "54096ec9f9f7f012419a2725da137ec662b3227c5f5e7d7b62087907d6949a04",
-     "gif": "audience_spider8/54096ec9f9f7f012.webp",
-     "ref": "audience_spider8/54096ec9f9f7f012.ref.json",
+     "policySha256": "a5ccfa7ac38115a8ef8af578f0c8c4ecdb109cc130267e047395e78f3a7a8d19",
+     "gif": "go2/a5ccfa7ac38115a8.webp",
+     "ref": "go2/a5ccfa7ac38115a8.ref.json",
      "fellAtSeconds": null,
      "problem": null,
      "corners": {
       "nominal": {
        "pass": true,
-       "fallsPerMin": 1.8,
-       "linVelErr": 0.0065,
-       "peakTorqueFrac": 0.8078,
-       "limitHitsPerMin": 0.3
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1605,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
       },
       "friction_lo": {
        "pass": true,
-       "fallsPerMin": 2.4,
-       "linVelErr": 0.0028,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1974,
        "peakTorqueFrac": 1.0,
-       "limitHitsPerMin": 0.9
+       "limitHitsPerMin": 0.0
       },
       "push": {
        "pass": true,
-       "fallsPerMin": 1.5,
-       "linVelErr": 0.0078,
-       "peakTorqueFrac": 0.994,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1416,
+       "peakTorqueFrac": 0.9877,
        "limitHitsPerMin": 0.0
       },
       "slope": {
        "pass": true,
-       "fallsPerMin": 0.3,
-       "linVelErr": 0.0077,
-       "peakTorqueFrac": 1.0,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1894,
+       "peakTorqueFrac": 0.8499,
        "limitHitsPerMin": 0.0
       },
       "rough": {
        "pass": true,
-       "fallsPerMin": 1.2,
-       "linVelErr": 0.0068,
-       "peakTorqueFrac": 0.8593,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.2013,
+       "peakTorqueFrac": 1.0,
        "limitHitsPerMin": 0.0
       }
      },
      "cornersSource": "card",
-     "blob": "stpobrains/brains/audience_spider8/54096ec9f9f7f012419a2725da137ec662b3227c5f5e7d7b62087907d6949a04/",
+     "blob": "stpobrains/brains/go2/a5ccfa7ac38115a8ef8af578f0c8c4ecdb109cc130267e047395e78f3a7a8d19/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
      "contractMajor": 4
@@ -696,6 +816,63 @@
      "contractMajor": 4
     },
     {
+     "name": "r1_head_skills_v1",
+     "app": "UNITE",
+     "skill": "head_skills",
+     "status": "release",
+     "portable": false,
+     "scope": "posture",
+     "ready": true,
+     "published": "2026-12-24",
+     "policySha256": "c52d98072e3d230bf01f1f0f15296847c95c97870129f87b46cd36b283e38341",
+     "gif": "unitree_r1_a5/c52d98072e3d230b.webp",
+     "ref": "unitree_r1_a5/c52d98072e3d230b.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.5,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4939,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6165,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.5555,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.5425,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/c52d98072e3d230bf01f1f0f15296847c95c97870129f87b46cd36b283e38341/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
      "name": "r1_leg_swing_v1",
      "app": "UNITE",
      "skill": "leg_swing",
@@ -748,6 +925,98 @@
      },
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "r1_slap_strike_v1",
+     "app": "UNITE",
+     "skill": "slap_strike",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-24",
+     "policySha256": "bda4e30612dea6ed00ecdd428fcb351fc3384daab76084e3c534c57e58781daf",
+     "gif": "unitree_r1_a5/bda4e30612dea6ed.webp",
+     "ref": "unitree_r1_a5/bda4e30612dea6ed.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0038,
+       "peakTorqueFrac": 0.7459,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0033,
+       "peakTorqueFrac": 0.6409,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0039,
+       "peakTorqueFrac": 0.5581,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0044,
+       "peakTorqueFrac": 0.6398,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0021,
+       "peakTorqueFrac": 0.7704,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0042,
+       "peakTorqueFrac": 0.6446,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.9,
+       "linVelErr": 0.0737,
+       "peakTorqueFrac": 0.7859,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0075,
+       "peakTorqueFrac": 0.7174,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0026,
+       "peakTorqueFrac": 0.589,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0556,
+       "peakTorqueFrac": 0.68,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/bda4e30612dea6ed00ecdd428fcb351fc3384daab76084e3c534c57e58781daf/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
      "contractMajor": 4
