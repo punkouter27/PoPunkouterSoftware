@@ -794,6 +794,19 @@ class StartPlan(unittest.TestCase):
             saved_ids = [r["id"] for r in json.loads(charter_p.read_text(encoding="utf-8"))["requests"]]
             self.assertEqual(saved_ids, ["mesh-existing", "mesh-cloud-new"])
 
+        runner_src = F.COLAB.build_remote_runner_py(
+            "factory_colab_test_1",
+            "audience_spider8_walk",
+            ["--creature", "audience_spider8", "--skill", "walk"],
+            status_template={"run_id": "factory_colab_test_1", "creature": "audience_spider8", "skill": "walk"},
+        )
+        compile(runner_src, "colab_runner.py", "exec")
+        self.assertIn("x-ms-blob-type", runner_src)
+        self.assertIn("colab_status.json", runner_src)
+        self.assertIn("policy.training.json", runner_src)
+        self.assertIn("AZURE_CFG_PATH.unlink()", runner_src)
+        self.assertIn("runtime.unassign()", runner_src)
+
 
 class LaunchChoice(unittest.TestCase):
     """Which queued item starts, with every cloud call replaced."""

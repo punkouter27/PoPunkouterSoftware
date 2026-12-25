@@ -39,6 +39,7 @@ public sealed partial class GcpTrainingService
     private readonly IWebHostEnvironment _env;
     private readonly GlobalDataStore _store;
     private readonly ILogger<GcpTrainingService> _logger;
+    private readonly UniteRunArchive? _runArchive;
     private readonly Lazy<string?> _gcloud;
 
     public GcpTrainingService(
@@ -46,13 +47,15 @@ public sealed partial class GcpTrainingService
         IConfiguration config,
         IWebHostEnvironment env,
         GlobalDataStore store,
-        ILogger<GcpTrainingService> logger)
+        ILogger<GcpTrainingService> logger,
+        UniteRunArchive? runArchive = null)
     {
         _httpFactory = httpFactory;
         _config = config;
         _env = env;
         _store = store;
         _logger = logger;
+        _runArchive = runArchive;
         _gcloud = new Lazy<string?>(FindGcloud);
         _repoRoot = new Lazy<string?>(() => LocalTrainingService.FindRepoRoot(env.ContentRootPath));
     }
@@ -102,7 +105,13 @@ public sealed partial class GcpTrainingService
         var runId = $"{job.Id}_{now:yyyyMMdd_HHmmss}";
         var bucketUri = $"gs://{Bucket}/jobs/{runId}";
         var instance = TrainingPayloadBuilder.InstanceName(job, now);
-        var script = TrainingPayloadBuilder.BuildGcpStartupScript(job, runId, hours, bucketUri, files);
+        TrainingPayloadBuilder.AzureUploadTarget? azureUpload = null;
+        if (!dry && _runArchive?.IsEnabled == true
+            && await _runArchive.GenerateUploadSasAsync(TimeSpan.FromHours(hours + 2), ct) is { } uploadSas)
+        {
+            azureUpload = new TrainingPayloadBuilder.AzureUploadTarget(uploadSas.ContainerUrl, uploadSas.SasQuery);
+        }
+        var script = TrainingPayloadBuilder.BuildGcpStartupScript(job, runId, hours, bucketUri, files, azureUpload);
         var maxSeconds = (int)Math.Ceiling((hours + 0.75) * 3600);
         var gpuBlocked = gpu && !settings.GpuEnabled;
 
@@ -119,6 +128,8 @@ public sealed partial class GcpTrainingService
             if (profile.ApproxUsdPerHour is { } usd)
                 preview.AppendLine(CultureInfo.InvariantCulture, $"Cost    : ~${usd * hours:0.00} ({usd:0.00} $/h, Billing → Reports is the truth)");
             preview.AppendLine(CultureInfo.InvariantCulture, $"Bucket  : {bucketUri}");
+            if (_runArchive?.IsEnabled == true)
+                preview.AppendLine(CultureInfo.InvariantCulture, $"Azure   : unite-runs/{runId}/ (direct cloud upload on sync & completion)");
             preview.AppendLine();
             preview.AppendLine("--- VM startup-script ---");
             preview.Append(script);

@@ -555,6 +555,7 @@ SITE_RUNS = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "
 RUN_FILES = ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv", "eval.json", "latest.pt")
 NEEDED_FILES = ("policy.onnx", "policy.json", "policy.training.json")
 GCS = "https://storage.googleapis.com/"
+AZURE_RUNS = "https://stpopunkoutersoftware2.blob.core.windows.net/unite-runs/"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 BRAIN_RE = re.compile(r"^[a-z][a-z0-9_-]{0,79}_v[0-9]{1,4}$")
 MAX_RUN_FILE = 512 * 1024 * 1024
@@ -574,14 +575,19 @@ def read_blob(c, name: str) -> bytes | None:
         return None
 
 
+def _allowed_run_url(url: str) -> bool:
+    return url.startswith(GCS) or url.startswith(AZURE_RUNS)
+
+
 def fetch_gcs(url: str, token: str, target: Path) -> bool:
-    """One run file from the bucket with the site's short-lived read token; False when it is not there."""
+    """One run file from GCS (with bearer token) or Azure Blob SAS link; False when it is not there."""
     import urllib.error
     import urllib.request
 
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    headers = {"Authorization": f"Bearer {token}"} if url.startswith(GCS) else {}
+    req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=300) as resp, target.open("wb") as out:  # noqa: S310 - https GCS only
+        with urllib.request.urlopen(req, timeout=300) as resp, target.open("wb") as out:  # noqa: S310 - https GCS/Azure only
             total = 0
             while chunk := resp.read(1 << 20):
                 total += len(chunk)
@@ -600,14 +606,15 @@ def publish_problem(body: dict) -> str | None:
     files = body.get("files")
     if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
         return "files must map run file names to bucket links"
-    if any(k not in RUN_FILES or not v.startswith(GCS) for k, v in files.items()):
-        return "files may only name run files, linked from storage.googleapis.com"
+    if any(k not in RUN_FILES or not _allowed_run_url(v) for k, v in files.items()):
+        return "files may only name run files, linked from storage.googleapis.com or unite-runs Azure Blob Storage"
     if any(k not in files for k in NEEDED_FILES):
         return "files must include policy.onnx, policy.json and policy.training.json"
     before = body.get("before")
-    if before is not None and (not isinstance(before, str) or not before.startswith(GCS)):
-        return "before must be a storage.googleapis.com link"
-    if not isinstance(body.get("token"), str) or not body["token"]:
+    if before is not None and (not isinstance(before, str) or not _allowed_run_url(before)):
+        return "before must be a storage.googleapis.com or unite-runs Azure Blob Storage link"
+    needs_gcs_token = any(v.startswith(GCS) for v in files.values()) or (isinstance(before, str) and before.startswith(GCS))
+    if needs_gcs_token and (not isinstance(body.get("token"), str) or not body["token"]):
         return "token is required"
     if not SHA_RE.match(str(body.get("sha") or "")):
         return "sha must be the brain's sha256"

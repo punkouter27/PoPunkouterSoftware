@@ -332,7 +332,9 @@ internal static partial class GlobalBehaviourEndpoints
             var stoppedOnLaptop = session.Target == TrainingTargets.Laptop && session.State is SessionStates.Stopped or SessionStates.Failed;
             var pulledOnPc = session.Target == TrainingTargets.Cloud && session.State is SessionStates.Stopped or SessionStates.Failed
                 && cloud.PulledRunDir(session.RunId) is not null;
-            if (session.State != SessionStates.Running && !stoppedOnLaptop && !pulledOnPc)
+            var colabRetry = session.Target == TrainingTargets.Cloud && session.State is SessionStates.Stopped or SessionStates.Failed
+                && session.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase);
+            if (session.State != SessionStates.Running && !stoppedOnLaptop && !pulledOnPc && !colabRetry)
                 return session;
 
             var probe = session.Target == TrainingTargets.Cloud

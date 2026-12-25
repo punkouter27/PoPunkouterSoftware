@@ -14,19 +14,35 @@ public static class TrainingPayloadBuilder
 {
     public const string GitHubOwner = "punkouter27";
 
+    /// <summary>Optional direct Azure Blob upload target (<c>unite-runs/&lt;runId&gt;/</c>) using a short-lived HTTPS container SAS.</summary>
+    public sealed record AzureUploadTarget(string ContainerUrl, string SasQuery);
+
     /// <summary>
     /// Builds the self-contained Linux startup script a training VM runs once at boot: (GPU only) waits for the
     /// NVIDIA driver, installs EGL + uv, clones the job's public GitHub repo plus its <c>extra_repos</c> side by
     /// side, runs setup then the trainer under a hard time limit, rsyncs the artifact folders to Cloud Storage every
-    /// 5 minutes, writes SUMMARY.txt, and deletes its own VM (falling back to a shutdown).
+    /// 5 minutes, optionally uploads finished run files straight to Azure Blob Storage, writes SUMMARY.txt, and
+    /// deletes its own VM (falling back to a shutdown).
     /// </summary>
     /// <param name="files">
     /// Files the VM downloads into its clone before setup: the package of a model kept in the cloud model store (never
     /// in git), each as a path under the repo and a signed, read-only, short-lived link. A failed download ends the run.
     /// </param>
     public static string BuildGcpStartupScript(GlobalCloudJobDto job, string runId, double hours, string bucketUri,
-        IReadOnlyList<VmFile>? files = null)
+        IReadOnlyList<VmFile>? files = null, AzureUploadTarget? azureUpload = null)
     {
+        if (azureUpload is not null)
+        {
+            if (string.IsNullOrWhiteSpace(azureUpload.ContainerUrl)
+                || !azureUpload.ContainerUrl.StartsWith("https://", StringComparison.Ordinal)
+                || azureUpload.ContainerUrl.Any(char.IsWhiteSpace))
+            {
+                throw new ArgumentException("Azure upload container URL must be https:// with no whitespace.", nameof(azureUpload));
+            }
+            if (string.IsNullOrWhiteSpace(azureUpload.SasQuery) || azureUpload.SasQuery.Any(char.IsWhiteSpace))
+                throw new ArgumentException("Azure upload SAS query must be non-empty with no whitespace.", nameof(azureUpload));
+        }
+
         var repo = RepoName(job);
         var gpu = IsGpu(job);
         var device = gpu ? "gpu" : "cpu";
@@ -77,6 +93,10 @@ public static class TrainingPayloadBuilder
 
             log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$PROGRESS"; }
 
+            sync_azure_once() {
+            {{BuildAzureSyncBody(repo, runId, azureUpload)}}
+            }
+
             sync_once() {
               for rel in {{artifacts}}; do
                 [ -e "$WORKDIR/{{repo}}/$rel" ] || continue
@@ -84,6 +104,7 @@ public static class TrainingPayloadBuilder
               done
               gcloud storage cp --quiet "$PROGRESS" "$BUCKET_URI/progress.log" >/dev/null 2>&1 || true
               [ -f "$LOG" ] && gcloud storage cp --quiet "$LOG" "$BUCKET_URI/train.log" >/dev/null 2>&1 || true
+              sync_azure_once
             }
 
             self_delete() {
@@ -108,6 +129,7 @@ public static class TrainingPayloadBuilder
                 echo "bucket    : $BUCKET_URI"
               } > "$WORKDIR/SUMMARY.txt"
               gcloud storage cp --quiet "$WORKDIR/SUMMARY.txt" "$BUCKET_URI/SUMMARY.txt" >/dev/null 2>&1 || true
+              sync_azure_once
               self_delete
               exit "$rc"
             }
@@ -178,6 +200,34 @@ public static class TrainingPayloadBuilder
 
     /// <summary>A file a training VM downloads into its clone: <paramref name="RepoPath"/> under the repo, from <paramref name="Url"/>.</summary>
     public sealed record VmFile(string RepoPath, string Url);
+
+    /// <summary>Shell body for uploading finished run artifacts directly to Azure Blob Storage without echoing the SAS.</summary>
+    private static string BuildAzureSyncBody(string repo, string runId, AzureUploadTarget? target)
+    {
+        if (target is null)
+            return "  :";
+        var runUrl = $"{target.ContainerUrl.TrimEnd('/')}/{runId}";
+        var sas = target.SasQuery.TrimStart('?');
+        var sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture, $"  local AZURE_RUN_URL={ShellQuote(runUrl)}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"  local AZURE_SAS={ShellQuote(sas)}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"  local AZURE_ROOT=\"$WORKDIR/{repo}/unite/cloud_runs/{runId}\"\n");
+        sb.Append("  local name src\n");
+        sb.Append("  for name in policy.onnx policy.json policy.training.json eval.json train_log.csv stopped.json; do\n");
+        sb.Append("    src=\"\"\n");
+        sb.Append("    if [ -f \"$AZURE_ROOT/$name\" ]; then\n");
+        sb.Append("      src=\"$AZURE_ROOT/$name\"\n");
+        sb.Append("    elif [ -d \"$AZURE_ROOT\" ]; then\n");
+        sb.Append("      src=$(find \"$AZURE_ROOT\" -maxdepth 2 -type f -name \"$name\" 2>/dev/null | head -n1)\n");
+        sb.Append("    fi\n");
+        sb.Append("    [ -n \"$src\" ] && [ -f \"$src\" ] || continue\n");
+        sb.Append("    curl -fsS --retry 3 --retry-delay 2 -X PUT -H 'x-ms-blob-type: BlockBlob' --data-binary \"@$src\" \"$AZURE_RUN_URL/$name?$AZURE_SAS\" >/dev/null 2>&1 || true\n");
+        sb.Append("  done\n");
+        sb.Append("  if [ -f \"$WORKDIR/SUMMARY.txt\" ]; then\n");
+        sb.Append("    curl -fsS --retry 3 --retry-delay 2 -X PUT -H 'x-ms-blob-type: BlockBlob' --data-binary \"@$WORKDIR/SUMMARY.txt\" \"$AZURE_RUN_URL/SUMMARY.txt?$AZURE_SAS\" >/dev/null 2>&1 || true\n");
+        sb.Append("  fi");
+        return sb.ToString();
+    }
 
     /// <summary>Downloads <paramref name="files"/> into the clone; the run ends (exit 94) when one cannot be fetched.</summary>
     private static string DownloadFiles(string repo, IReadOnlyList<VmFile>? files)

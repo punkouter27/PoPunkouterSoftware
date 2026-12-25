@@ -357,17 +357,71 @@ def is_colab_ready(*, min_cu: float = MIN_CU_BALANCE, runs_root: Path = CLOUD_RU
     return True, f"Google Colab GPU ready ({bal:.2f} CU left)" if bal is not None else "Google Colab GPU ready", u
 
 
+def _generate_azure_run_sas(valid_hours: float = 6.0) -> tuple[str, str] | None:
+    """Generate a short-lived HTTPS container SAS (acw) for direct Colab -> Azure Blob uploads.
+
+    Uses the owner's `az` login (`--as-user --auth-mode login`). Never logs or prints the SAS token.
+    """
+    if os.environ.get("UNITE_SANDBOX"):
+        return None
+    az = shutil.which("az") or shutil.which("az.cmd")
+    if not az:
+        return None
+    account = os.environ.get("AZURE_BLOB_ACCOUNT", "stpopunkoutersoftware2").strip()
+    container = os.environ.get("UNITE_RUNS_CONTAINER", "unite-runs").strip()
+    if not account or not container:
+        return None
+    expiry = (now_utc() + dt.timedelta(hours=valid_hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        res = subprocess.run(
+            [
+                az,
+                "storage",
+                "container",
+                "generate-sas",
+                "--account-name",
+                account,
+                "--name",
+                container,
+                "--permissions",
+                "acw",
+                "--expiry",
+                expiry,
+                "--as-user",
+                "--auth-mode",
+                "login",
+                "-o",
+                "tsv",
+                "--only-show-errors",
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=NO_WINDOW,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    sas = (res.stdout or "").strip().lstrip("?")
+    if res.returncode != 0 or "sig=" not in sas:
+        return None
+    return (f"https://{account}.blob.core.windows.net/{container}", sas)
+
+
 def build_remote_runner_py(
     run_id: str,
     slug: str,
     warp_flags: list[str],
     tool_files: list[str] | None = None,
+    status_template: dict | None = None,
+    self_unassign_grace_s: int = 60,
 ) -> str:
     """Build the self-contained Python script executed on the remote Colab GPU VM. `tool_files`: names of trainer
     files uploaded to /content/tool_<name>, which replace the cloned ones (a missing one stops the run)."""
     out_rel = f"../cloud_runs/{run_id}/{slug}"
     flags_json = json.dumps(warp_flags)
-    return f'''import json, os, shlex, shutil, subprocess, sys, traceback, zipfile
+    tmpl_json = json.dumps(status_template or {})
+    return f'''import datetime as _dt, json, os, re, shlex, shutil, subprocess, sys, time, traceback, urllib.request, zipfile
 from pathlib import Path
 
 RUN_ID = {json.dumps(run_id)}
@@ -376,14 +430,68 @@ OUT_REL = {json.dumps(out_rel)}
 REPO_DIR = Path("/content/PoPunkouterSoftware")
 WARP_FLAGS = {flags_json}
 TOOL_FILES = {json.dumps(tool_files or [])}
+STATUS_TEMPLATE = {tmpl_json}
+SELF_UNASSIGN_GRACE_S = {int(self_unassign_grace_s)}
 DONE_PATH = Path("/content/colab_done.json")
+AZURE_CFG_PATH = Path("/content/azure_upload.json")
+SUMMARY_PATH = Path("/content/SUMMARY.txt")
+_ITER_RE = re.compile(r"^\\s*iter\\s+(\\d+)\\s*/\\s*(\\d+)\\b")
+_UPLOAD_FILES = ("policy.onnx", "policy.json", "policy.training.json", "eval.json", "train_log.csv", "stopped.json")
+
+def _now_iso():
+    return _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+def _load_azure_cfg():
+    if not AZURE_CFG_PATH.is_file():
+        return None
+    try:
+        cfg = json.loads(AZURE_CFG_PATH.read_text(encoding="utf-8"))
+        url = str(cfg.get("container_url") or "").rstrip("/")
+        sas = str(cfg.get("sas") or "").lstrip("?")
+        if url.startswith("https://") and sas:
+            return url, sas
+    except Exception:
+        pass
+    return None
+
+def _azure_put_bytes(cfg, name, data, content_type="application/octet-stream"):
+    if not cfg:
+        return False
+    url = f"{{cfg[0]}}/{{RUN_ID}}/{{name}}?{{cfg[1]}}"
+    headers = {{"x-ms-blob-type": "BlockBlob", "Content-Type": content_type}}
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers, method="PUT")
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                if 200 <= resp.status < 300:
+                    return True
+        except Exception as exc:
+            if attempt == 2:
+                print(f"COLAB_AZURE_UPLOAD_FAIL: {{name}} ({{type(exc).__name__}})", flush=True)
+            time.sleep(2 ** attempt)
+    return False
+
+def _azure_put_file(cfg, name, path):
+    if not cfg or not Path(path).is_file():
+        return False
+    try:
+        return _azure_put_bytes(cfg, name, Path(path).read_bytes())
+    except OSError:
+        return False
+
+def _upload_status(cfg, state):
+    if not cfg:
+        return False
+    body = dict(STATUS_TEMPLATE)
+    body.update(state)
+    return _azure_put_bytes(cfg, "colab_status.json", json.dumps(body, indent=2).encode("utf-8"), "application/json")
 
 def _write_done(rc, err=None):
     tmp = DONE_PATH.with_suffix(".json.tmp")
     tmp.write_text(json.dumps({{"done": True, "exit_code": int(rc), "error": err}}), encoding="utf-8")
     os.replace(tmp, DONE_PATH)
 
-def sh(cmd, cwd=None, check=True):
+def sh(cmd, cwd=None, check=True, on_line=None):
     print(f"$ {{cmd}}", flush=True)
     # Stream child stdout/stderr through Python's sys.stdout so both direct `colab exec` and
     # detached `/content/colab_run.log` capture every training iteration line live.
@@ -403,18 +511,27 @@ def sh(cmd, cwd=None, check=True):
     assert proc.stdout is not None
     for line in proc.stdout:
         print(line, end="", flush=True)
+        if on_line is not None:
+            try:
+                on_line(line)
+            except Exception:
+                pass
     rc = proc.wait()
     if check and rc != 0:
         raise subprocess.CalledProcessError(rc, cmd)
     return subprocess.CompletedProcess(cmd, rc)
 
-def main():
+def main(state, azure_cfg):
     gpu_res = subprocess.run(
         "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader",
         shell=True, capture_output=True, text=True,
     )
     gpu_line = (gpu_res.stdout or "").strip().splitlines()[0] if (gpu_res.stdout or "").strip() else "NVIDIA GPU"
+    state["gpu"] = gpu_line
     print(f"COLAB_GPU: {{gpu_line}}", flush=True)
+    if azure_cfg:
+        state["last_line"] = f"Setting up trainer on {{gpu_line}}..."
+        _upload_status(azure_cfg, state)
 
     if not REPO_DIR.is_dir():
         print("COLAB_PHASE: Cloning repository on Colab VM...", flush=True)
@@ -430,6 +547,7 @@ def main():
     tools = REPO_DIR / "unite" / "tools"
     out_dir = (tools / OUT_REL).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
+    state["out_dir"] = str(out_dir)
 
     # Copy uploaded generated skill files if present in /content/generated_skill/
     gen_in = Path("/content/generated_skill")
@@ -450,7 +568,22 @@ def main():
         f"python -u unite_train.py {{flag_str}} --out {{shlex.quote(OUT_REL)}}"
     )
     print("COLAB_PHASE: Launching MuJoCo Warp trainer...", flush=True)
-    res = sh(train_cmd, cwd=tools, check=False)
+    last_sync = [0.0]
+
+    def _on_train_line(line):
+        s = line.strip()
+        m = _ITER_RE.match(s)
+        if m:
+            state["iter"] = int(m.group(1))
+            state["iters"] = int(m.group(2))
+            state["last_line"] = s[:200]
+            now = time.monotonic()
+            if azure_cfg and now - last_sync[0] >= 60.0:
+                last_sync[0] = now
+                _upload_status(azure_cfg, state)
+                _azure_put_file(azure_cfg, "train_log.csv", out_dir / "train_log.csv")
+
+    res = sh(train_cmd, cwd=tools, check=False, on_line=_on_train_line)
     print(f"COLAB_EXIT_CODE: {{res.returncode}}", flush=True)
 
     print("COLAB_PHASE: Packaging trained artifacts...", flush=True)
@@ -465,14 +598,78 @@ def main():
 if __name__ == "__main__":
     rc = 1
     err = None
+    azure_cfg = _load_azure_cfg()
+    state = {{
+        "run_id": RUN_ID,
+        "slug": SLUG,
+        "device": "colab_gpu",
+        "status": "running",
+        "started_at": _now_iso(),
+        "ended_at": None,
+        "exit_code": None,
+        "gpu": None,
+        "iter": 0,
+        "iters": int(STATUS_TEMPLATE.get("iters") or 1200),
+        "last_line": "Running on Google Colab GPU...",
+    }}
+    cloud_uploaded = False
     try:
-        rc = main()
+        rc = main(state, azure_cfg)
     except BaseException as exc:
         err = f"{{type(exc).__name__}}: {{exc}}"
+        state["last_line"] = f"Error: {{err[:180]}}"
         traceback.print_exc()
         sys.stdout.flush()
     finally:
+        ended = _now_iso()
+        summary = "\\n".join([
+            f"run       : {{RUN_ID}}",
+            f"device    : colab_gpu ({{state.get('gpu') or 'unknown'}})",
+            f"exit code : {{rc}}",
+            f"started   : {{state.get('started_at')}}",
+            f"ended     : {{ended}}",
+            f"iter      : {{state.get('iter')}}/{{state.get('iters')}}",
+            f"error     : {{err or ''}}",
+        ]) + "\\n"
+        SUMMARY_PATH.write_text(summary, encoding="utf-8")
+        if azure_cfg:
+            print("COLAB_PHASE: Uploading results to Azure Blob Storage...", flush=True)
+            out_dir = Path(state["out_dir"]) if state.get("out_dir") else None
+            uploaded_any = False
+            if out_dir and out_dir.is_dir():
+                for fname in _UPLOAD_FILES:
+                    fpath = out_dir / fname
+                    if fpath.is_file() and _azure_put_file(azure_cfg, fname, fpath):
+                        uploaded_any = True
+            sum_ok = _azure_put_file(azure_cfg, "SUMMARY.txt", SUMMARY_PATH)
+            final_state = {{
+                k: v for k, v in state.items() if k != "out_dir"
+            }}
+            final_state.update({{
+                "status": "finished",
+                "exit_code": int(rc),
+                "ended_at": ended,
+                "cloud_uploaded": bool(uploaded_any or sum_ok),
+            }})
+            if rc == 0 and not err:
+                final_state["last_line"] = f"Finished on {{state.get('gpu') or 'Colab GPU'}} (saved to Azure)"
+            st_ok = _upload_status(azure_cfg, final_state)
+            cloud_uploaded = bool(st_ok and (uploaded_any or sum_ok))
+            if cloud_uploaded:
+                print("COLAB_AZURE_UPLOADED: true", flush=True)
+        try:
+            AZURE_CFG_PATH.unlink()
+        except OSError:
+            pass
         _write_done(rc, err)
+        if cloud_uploaded and SELF_UNASSIGN_GRACE_S > 0:
+            print(f"COLAB_PHASE: Uploaded to Azure; waiting {{SELF_UNASSIGN_GRACE_S}}s before self-unassign...", flush=True)
+            time.sleep(SELF_UNASSIGN_GRACE_S)
+            try:
+                from google.colab import runtime
+                runtime.unassign()
+            except Exception as exc:
+                print(f"COLAB_SELF_UNASSIGN_SKIP: {{type(exc).__name__}}", flush=True)
     sys.exit(rc)
 '''
 
@@ -1042,6 +1239,38 @@ def supervise_run(meta_path: Path) -> int:
             if up.returncode != 0:
                 raise RuntimeError(f"Could not upload {f.name}: {(up.stderr or up.stdout)[-160:]}")
 
+        # 2b. Upload short-lived Azure Blob SAS so Colab can publish results even if the laptop shuts down.
+        azure_cfg_tmp: Path | None = None
+        azure_sas = _generate_azure_run_sas(valid_hours=6.0)
+        if azure_sas is not None:
+            container_url, sas_query = azure_sas
+            try:
+                fd, tmp_name = tempfile.mkstemp(prefix="colab_az_", suffix=".json")
+                os.close(fd)
+                azure_cfg_tmp = Path(tmp_name)
+                azure_cfg_tmp.write_text(
+                    json.dumps({"container_url": container_url, "sas": sas_query, "run_id": run_id}),
+                    encoding="utf-8",
+                )
+                up_az = subprocess.run(
+                    [*base, "upload", "-s", session_name, str(azure_cfg_tmp), "/content/azure_upload.json"],
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    creationflags=NO_WINDOW,
+                )
+                if up_az.returncode == 0:
+                    log_line("[colab] Direct Azure Blob upload enabled (laptop may sleep or power off once training starts).")
+                else:
+                    log_line("[colab] Azure upload config could not be uploaded; laptop will download results.")
+            finally:
+                if azure_cfg_tmp is not None:
+                    try:
+                        azure_cfg_tmp.unlink()
+                    except OSError:
+                        pass
+
         # 3. Upload runner script, launch detached from Jupyter's websocket, and poll with short heartbeats.
         req_envs = int(meta.get("num_envs") or 4096)
         if allocated_gpu == "T4" and req_envs > 2048:
@@ -1055,8 +1284,22 @@ def supervise_run(meta_path: Path) -> int:
             remote_skill_spec=remote_skill_spec,
         )
         meta["warp_flags"] = warp_flags
+        status_template = {
+            "run_id": run_id,
+            "slug": slug,
+            "session": session_name,
+            "creature": meta.get("creature"),
+            "skill": meta.get("skill"),
+            "behaviour": meta.get("behaviour"),
+            "title": status["title"],
+            "device": "colab_gpu",
+            "iters": int(meta.get("warp_iters") or 1200),
+            "out": status["out"],
+        }
         runner_path = run_dir / "colab_runner.py"
-        runner_src = build_remote_runner_py(run_id, slug, warp_flags, [f.name for f in tool_files])
+        runner_src = build_remote_runner_py(
+            run_id, slug, warp_flags, [f.name for f in tool_files], status_template=status_template
+        )
         runner_path.write_text(runner_src, encoding="utf-8")
 
         up_runner = subprocess.run(

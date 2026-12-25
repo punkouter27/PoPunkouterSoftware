@@ -165,10 +165,36 @@ public sealed class TrainingServicesTests
         name.Should().MatchRegex("^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$");
     }
 
+    private static void BuildStartupScript_AzureUpload_AndArchiveFiles()
+    {
+        const string sas = "sv=2024-11-04&ss=b&sp=cw&sig=testtoken123";
+        var target = new TrainingPayloadBuilder.AzureUploadTarget("https://stpopunkoutersoftware2.blob.core.windows.net/unite-runs", sas);
+        var script = TrainingPayloadBuilder.BuildGcpStartupScript(
+            SampleCpuJob, "r_az_1", 1, "gs://demo-jobs/jobs/r_az_1", azureUpload: target);
+
+        script.Should().Contain("sync_azure_once()");
+        script.Should().Contain("x-ms-blob-type: BlockBlob");
+        script.Should().Contain("https://stpopunkoutersoftware2.blob.core.windows.net/unite-runs/r_az_1");
+        script.Should().NotContain($"log \"{sas}", "SAS token must never be logged");
+        script.Should().NotContain($"echo \"{sas}", "SAS token must never be echoed");
+
+        var badUrl = () => TrainingPayloadBuilder.BuildGcpStartupScript(
+            SampleCpuJob, "r_az_1", 1, "gs://demo-jobs/jobs/r_az_1",
+            azureUpload: new TrainingPayloadBuilder.AzureUploadTarget("http://insecure.example/c", sas));
+        badUrl.Should().Throw<ArgumentException>();
+        var badSas = () => TrainingPayloadBuilder.BuildGcpStartupScript(
+            SampleCpuJob, "r_az_1", 1, "gs://demo-jobs/jobs/r_az_1",
+            azureUpload: new TrainingPayloadBuilder.AzureUploadTarget("https://example.com/c", "sp=cw sig=bad"));
+        badSas.Should().Throw<ArgumentException>();
+
+        UniteRunArchive.ReadableFiles.Should().Contain(["colab_status.json", "SUMMARY.txt", "stopped.json"]);
+    }
+
     [Fact]
     public void TrainingServicesTests_Group01()
     {
         Step.Run("BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken", () => BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken());
+        Step.Run("BuildStartupScript_AzureUpload_AndArchiveFiles", () => BuildStartupScript_AzureUpload_AndArchiveFiles());
     }
 
     // Slice 6: Mark Complete only for a result that meets the contract; versions count up and freeze the requirements;

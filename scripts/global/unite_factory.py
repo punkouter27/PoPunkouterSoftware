@@ -2429,6 +2429,20 @@ def maybe_launch(
             item.get("behaviour"),
             run_id,
         )
+        if not site_up or site_runs.post(
+            "/api/global/training/runs",
+            {
+                "runId": run_id,
+                "target": "cloud",
+                "creature": plan["creature"],
+                "skill": plan["skill"],
+                "state": "running",
+                "subfolder": slug,
+                "iterations": int(warp_iters),
+                "source": "Google Colab GPU",
+            },
+        ) is None:
+            state.data["pending_adopt"] = True
         state.save()
         return None
     job = job_for(item, plan, charter)

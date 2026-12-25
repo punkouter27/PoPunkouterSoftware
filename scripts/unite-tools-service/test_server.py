@@ -64,6 +64,18 @@ class InputChecks(unittest.TestCase):
             {"token": ""},
         ):
             self.assertIsNotNone(server.publish_problem({**pub, **bad}), bad)
+        az_url = server.AZURE_RUNS + "factory_colab_demo/policy.onnx?sv=x&sig=y"
+        az_pub = {
+            "name": "spider_walk_v3",
+            "sha": "b" * 64,
+            "creature": "spider6",
+            "token": "",
+            "files": {f: az_url for f in server.NEEDED_FILES},
+        }
+        self.assertIsNone(server.publish_problem(az_pub))
+        self.assertIsNotNone(
+            server.publish_problem({**az_pub, "files": {**az_pub["files"], "policy.onnx": "https://evil.example/x"}})
+        )
         # Delete model unpublishes only a cloud model's brains: never a built-in model's, never a bad id.
         for bad in ({"creature": "unitree_r1_a5"}, {"creature": "../x"}, {"creature": ""}, {}):
             self.assertEqual(server.remove_brains(bad)[0], 400, bad)

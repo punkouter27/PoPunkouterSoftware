@@ -34,6 +34,9 @@ public sealed partial class GcpTrainingService
             }
         }
 
+        if (_runArchive?.IsEnabled == true && !await _runArchive.DeleteAsync(runId, ct))
+            problem ??= $"The Azure Blob archive of {runId} could not be deleted.";
+
         if (Mode == "unconfigured")
             return problem ?? $"Google Cloud is not set up here, so the bucket files of {runId} were left in place.";
 
@@ -100,6 +103,13 @@ public sealed partial class GcpTrainingService
         if (ProbeLocalColab(runId) is { } colab)
             return colab;
 
+        if (await ProbeArchiveAsync(runId, ct) is { } archived)
+            return archived;
+
+        // Colab runs never execute on GCP Spot VMs: if neither local nor Azure Blob has status yet, leave the session as-is.
+        if (runId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
+            return null;
+
         if (Mode == "unconfigured")
             return null;
 
@@ -156,6 +166,9 @@ public sealed partial class GcpTrainingService
                 return await File.ReadAllBytesAsync(local, ct);
         }
 
+        if (_runArchive?.IsEnabled == true && await _runArchive.ReadAsync(runId, fileName, ct) is { } archived)
+            return archived;
+
         if (Mode == "unconfigured")
             return null;
 
@@ -181,22 +194,42 @@ public sealed partial class GcpTrainingService
     /// </summary>
     public async Task<(Dictionary<string, string> Links, string Token)?> RunFileLinksAsync(string runId, IEnumerable<string> files, CancellationToken ct)
     {
-        if (!BehaviourRunAdoption.IsRunId(runId) || Mode == "unconfigured")
+        if (!BehaviourRunAdoption.IsRunId(runId))
             return null;
-        try
+        var fileList = files as IReadOnlyCollection<string> ?? [.. files];
+        var isColabRun = runId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase);
+
+        if (isColabRun && _runArchive?.IsEnabled == true
+            && await _runArchive.GetReadLinksAsync(runId, fileList, TimeSpan.FromHours(1), ct) is { } colabLinks
+            && colabLinks.ContainsKey("policy.onnx"))
         {
-            var dir = await RunDirAsync(await GetAccessTokenAsync(ct), runId, ct);
-            var links = files.ToDictionary(f => f, f => ObjectMediaUrl($"{dir}/{f}"), StringComparer.Ordinal);
-            var token = string.IsNullOrWhiteSpace(ServiceAccountJson)
-                ? await GetGcloudTokenAsync(ct)
-                : await GetServiceAccountTokenAsync(ReadOnlyStorageScope, ct);
-            return (links, token);
+            return (colabLinks, "");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+
+        if (Mode != "unconfigured")
         {
-            _logger.LogWarning(ex, "Could not prepare the files of cloud run {RunId} for publishing", runId);
-            return null;
+            try
+            {
+                var dir = await RunDirAsync(await GetAccessTokenAsync(ct), runId, ct);
+                var links = fileList.ToDictionary(f => f, f => ObjectMediaUrl($"{dir}/{f}"), StringComparer.Ordinal);
+                var token = string.IsNullOrWhiteSpace(ServiceAccountJson)
+                    ? await GetGcloudTokenAsync(ct)
+                    : await GetServiceAccountTokenAsync(ReadOnlyStorageScope, ct);
+                return (links, token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Could not prepare the files of cloud run {RunId} for publishing", runId);
+            }
         }
+
+        if (_runArchive?.IsEnabled == true
+            && await _runArchive.GetReadLinksAsync(runId, fileList, TimeSpan.FromHours(1), ct) is { } archiveLinks
+            && archiveLinks.ContainsKey("policy.onnx"))
+        {
+            return (archiveLinks, "");
+        }
+        return null;
     }
 
     /// <summary>A run's file in the bucket as a download link (the path the VM syncs it to).</summary>
@@ -295,6 +328,28 @@ public sealed partial class GcpTrainingService
         var hasCkpt = pulled is not null && File.Exists(Path.Combine(pulled, "checkpoint.pt"));
         var info = BehaviourRunAdoption.ReadColabRun(meta, status, hasCard);
         return info is null ? null : new CloudRunProbe(info.State, hasCkpt, info.Note, info.Ended);
+    }
+
+    /// <summary>Probes a cloud run archived in Azure Blob Storage (<c>unite-runs/&lt;runId&gt;/</c>), or null if absent/disabled.</summary>
+    private async Task<CloudRunProbe?> ProbeArchiveAsync(string runId, CancellationToken ct)
+    {
+        if (_runArchive is not { IsEnabled: true })
+            return null;
+        if (await _runArchive.GetLastModifiedAsync(runId, "policy.training.json", ct) is { } finishedAt)
+        {
+            return new CloudRunProbe(SessionStates.Finished, false,
+                "Finished in the cloud: brain, card, and eval results are in Azure Blob Storage.", finishedAt);
+        }
+        if (await _runArchive.ReadAsync(runId, "colab_status.json", ct) is { } statusBytes
+            && BehaviourRunAdoption.ReadColabRun(null, Encoding.UTF8.GetString(statusBytes), hasCard: false) is { } colabInfo)
+        {
+            return new CloudRunProbe(colabInfo.State, false, colabInfo.Note, colabInfo.Ended);
+        }
+        if (await _runArchive.GetLastModifiedAsync(runId, "stopped.json", ct) is { } stoppedAt)
+            return new CloudRunProbe(SessionStates.Stopped, false, "Stopped with results archived in Azure Blob Storage.", stoppedAt);
+        if (await _runArchive.GetLastModifiedAsync(runId, "SUMMARY.txt", ct) is { } failedAt)
+            return new CloudRunProbe(SessionStates.Failed, false, "Ended in the cloud without producing a brain (see SUMMARY.txt in Azure Blob Storage).", failedAt);
+        return null;
     }
 
     /// <summary>When the object was last written, or null when it does not exist.</summary>
