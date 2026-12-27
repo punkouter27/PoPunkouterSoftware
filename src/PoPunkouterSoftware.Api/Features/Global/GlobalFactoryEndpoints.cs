@@ -15,11 +15,14 @@ internal static class GlobalFactoryEndpoints
     {
         // A missing or bad status file is an empty state (HasRun = false), never an error.
         // On the owner's PC, reads local status.json and mirrors changes to Azure Blob Storage; on Azure, reads that mirror.
-        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks, FactoryCheckRunner checks, CancellationToken ct) =>
+        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks,
+                FactoryCheckRunner checks, UniteBehaviourStore store, UniteRunArchive runArchive, TimeProvider clock, CancellationToken ct) =>
             {
                 if (local.RepoRoot is { } root)
                 {
                     var status = FactoryStatusReader.ReadFile(root);
+                    await PruneStaleBehavioursAsync(status, store, root, cloud, clock.GetUtcNow(), ct);
+                    await OverlayCloudColabProgressAsync(status, runArchive, clock.GetUtcNow(), ct);
                     status.ComputeBackends = benchmarks.GetComputeBackends();
                     status.ColabUsage = benchmarks.GetColabUsage();
                     if (cloud.IsEnabled)
@@ -31,7 +34,10 @@ internal static class GlobalFactoryEndpoints
                     return Results.Ok(status);
                 }
 
-                return Results.Ok(await BuildCloudStatusAsync(cloud, benchmarks, ct));
+                var cloudStatus = await BuildCloudStatusAsync(cloud, benchmarks, ct);
+                await PruneStaleBehavioursAsync(cloudStatus, store, null, cloud, clock.GetUtcNow(), ct);
+                await OverlayCloudColabProgressAsync(cloudStatus, runArchive, clock.GetUtcNow(), ct);
+                return Results.Ok(cloudStatus);
             })
             .WithTags("Global")
             .WithName("GetGlobalFactory")
@@ -652,6 +658,104 @@ internal static class GlobalFactoryEndpoints
             enabledDevicesOverride: controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices);
         remote.ColabUsage = benchmarks.GetColabUsage();
         return remote;
+    }
+
+    private static async Task PruneStaleBehavioursAsync(
+        FactoryStatusDto status,
+        UniteBehaviourStore store,
+        string? repoRoot,
+        UniteFactoryCloudStore cloud,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var records = await store.ListAsync(ct);
+        if (records is null)
+            return;
+
+        var liveIds = records.Where(r => !r.Retired).Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var activeBehaviours = status.Training
+            .Select(t => t.Behaviour)
+            .Where(b => !string.IsNullOrWhiteSpace(b))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        bool IsStale(string? id)
+        {
+            if (string.IsNullOrWhiteSpace(id) || !id.StartsWith("behaviour:", StringComparison.OrdinalIgnoreCase))
+                return false;
+            var behId = id["behaviour:".Length..];
+            return !liveIds.Contains(behId) && !activeBehaviours.Contains(behId);
+        }
+
+        status.Queue.RemoveAll(q => IsStale(q.Id) || (!string.IsNullOrWhiteSpace(q.Behaviour) && !liveIds.Contains(q.Behaviour) && !activeBehaviours.Contains(q.Behaviour)));
+
+        if (status.Priorities is { Order.Count: > 0 } priorities && priorities.Order.Any(IsStale))
+        {
+            var cleaned = priorities.Order.Where(id => !IsStale(id)).ToList();
+            priorities.Order = cleaned;
+            priorities.UpdatedAt = now;
+            if (repoRoot is not null)
+            {
+                FactoryPriorities.Save(repoRoot, cleaned, now);
+                if (cloud.IsEnabled)
+                    _ = cloud.PublishPrioritiesAsync(repoRoot, now, CancellationToken.None);
+            }
+            else if (cloud.IsEnabled)
+            {
+                _ = cloud.SavePrioritiesAsync(cleaned, now, null, CancellationToken.None);
+            }
+        }
+    }
+
+    private static async Task OverlayCloudColabProgressAsync(
+        FactoryStatusDto status,
+        UniteRunArchive runArchive,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (!runArchive.IsEnabled || status.Training.Count == 0)
+            return;
+
+        var colabRuns = status.Training
+            .Where(t => string.Equals(t.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(t.RunId))
+            .ToList();
+        if (colabRuns.Count == 0)
+            return;
+
+        var ttl = TimeSpan.FromSeconds(10);
+        await Task.WhenAll(colabRuns.Select(async t =>
+        {
+            var bytes = await runArchive.ReadAsync(t.RunId!, "colab_status.json", ct, maxAge: ttl);
+            if (bytes is null || bytes.Length == 0)
+                return;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(bytes);
+                var root = doc.RootElement;
+                if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    return;
+
+                var cloudIter = root.TryGetProperty("iter", out var iEl) && iEl.TryGetInt64(out var iv) ? iv : (long?)null;
+                var cloudIters = root.TryGetProperty("iters", out var itEl) && itEl.TryGetInt64(out var itv) ? itv : (long?)null;
+                var cloudLine = root.TryGetProperty("last_line", out var lEl) && lEl.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? lEl.GetString() : null;
+
+                if (cloudIter is { } ci && ci >= (t.Iter ?? 0))
+                {
+                    t.Iter = ci;
+                    if (cloudIters is { } cis && cis > 0)
+                        t.Iters = cis;
+                    if (!string.IsNullOrWhiteSpace(cloudLine))
+                        t.LastLine = cloudLine;
+                    if (t.StartedAt is { } started)
+                        t.ElapsedS = Math.Max(0, (now - started).TotalSeconds);
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Ignore transient malformed status blob.
+            }
+        }));
     }
 
     private static IResult Problem(string detail, int status) => Results.Problem(detail, statusCode: status);
