@@ -132,7 +132,7 @@
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
 
             var (consolidated, liveById) = BuildConsolidatedQueue();
-            var (completionById, bestScoreById) = BuildEvalProgressByRowId(consolidated);
+            var (completionById, bestScoreById, cornersById) = BuildEvalProgressByRowId(consolidated);
             var activeCount = InProgressRows.Count;
             var queuedHours = EstimateQueuedHours(consolidated);
             var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
@@ -199,7 +199,7 @@
                 else
                 {
                     <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById"
-                                       CompletionById="@completionById" BestScoreById="@bestScoreById"
+                                       CompletionById="@completionById" BestScoreById="@bestScoreById" CornersById="@cornersById"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync"

@@ -664,37 +664,57 @@ public partial class GlobalFactory
         return (merged, liveById);
     }
 
-    private (Dictionary<string, int> PercentById, Dictionary<string, string> BestScoreById) BuildEvalProgressByRowId(IReadOnlyList<FactoryQueueDto> rows)
+    private (Dictionary<string, int> PercentById, Dictionary<string, string> BestScoreById, Dictionary<string, Dictionary<string, bool>> CornersById) BuildEvalProgressByRowId(IReadOnlyList<FactoryQueueDto> rows)
     {
         var pctMap = new Dictionary<string, int>(StringComparer.Ordinal);
         var scoreMap = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (_inventory is null || rows.Count == 0)
-            return (pctMap, scoreMap);
+        var cornersMap = new Dictionary<string, Dictionary<string, bool>>(StringComparer.Ordinal);
+        if (rows.Count == 0)
+            return (pctMap, scoreMap, cornersMap);
 
-        var behaviours = _inventory.Items
+        var behaviours = _inventory?.Items
             .Where(i => i.Category == UniteInventoryCategories.Behaviour && i.Corners.Count > 0)
-            .ToList();
-        if (behaviours.Count == 0)
-            return (pctMap, scoreMap);
+            .ToList() ?? [];
+        var results = _data?.Results ?? [];
 
         foreach (var q in rows)
         {
             if (TrainingQueueText.IsModel(q) || q.Id is not { Length: > 0 } qid)
                 continue;
-            var match = behaviours.FirstOrDefault(b =>
-                (!string.IsNullOrWhiteSpace(q.Behaviour) && string.Equals(b.BehaviourId, q.Behaviour, StringComparison.OrdinalIgnoreCase))
-                || (!string.IsNullOrWhiteSpace(b.BehaviourId) && string.Equals(qid, $"behaviour:{b.BehaviourId}", StringComparison.OrdinalIgnoreCase))
-                || (!string.IsNullOrWhiteSpace(q.Creature) && !string.IsNullOrWhiteSpace(q.Skill)
-                    && string.Equals(b.ModelId, q.Creature, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(b.Skill, q.Skill, StringComparison.OrdinalIgnoreCase)));
-            if (match is null)
+
+            Dictionary<string, bool>? corners = q.Corners.Count > 0 ? q.Corners : null;
+            if (corners is null && behaviours.Count > 0)
+            {
+                var match = behaviours.FirstOrDefault(b =>
+                    (!string.IsNullOrWhiteSpace(q.Behaviour) && string.Equals(b.BehaviourId, q.Behaviour, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(b.BehaviourId) && string.Equals(qid, $"behaviour:{b.BehaviourId}", StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(q.Creature) && !string.IsNullOrWhiteSpace(q.Skill)
+                        && string.Equals(b.ModelId, q.Creature, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(b.Skill, q.Skill, StringComparison.OrdinalIgnoreCase)));
+                if (match is { Corners.Count: > 0 })
+                    corners = match.Corners;
+            }
+
+            if (corners is { Count: > 0 })
+            {
+                cornersMap[qid] = corners;
+                var passed = corners.Count(kv => kv.Value);
+                scoreMap[qid] = $"{passed}/{corners.Count}";
+                pctMap[qid] = (int)Math.Round(100.0 * passed / corners.Count);
                 continue;
-            var passed = match.Corners.Count(kv => kv.Value);
-            scoreMap[qid] = $"{passed}/{match.Corners.Count}";
-            if (UniteHomeTree.CompletionPercent(match) is { } pct)
-                pctMap[qid] = pct;
+            }
+
+            var latestResult = results.FirstOrDefault(r =>
+                r.CornersTotal is > 0
+                && ((!string.IsNullOrWhiteSpace(q.Behaviour) && string.Equals(r.Behaviour, q.Behaviour, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(q.Skill) && string.Equals(r.Skill, q.Skill, StringComparison.OrdinalIgnoreCase))));
+            if (latestResult is { CornersTotal: > 0 and var total, CornersPassed: { } resPassed })
+            {
+                scoreMap[qid] = $"{resPassed}/{total}";
+                pctMap[qid] = (int)Math.Round(100.0 * resPassed / total);
+            }
         }
-        return (pctMap, scoreMap);
+        return (pctMap, scoreMap, cornersMap);
     }
 
     /// <summary>A drag or an arrow: the grid's rows in their new order, saved at once (owner, 2026-12-16: no Save button).</summary>

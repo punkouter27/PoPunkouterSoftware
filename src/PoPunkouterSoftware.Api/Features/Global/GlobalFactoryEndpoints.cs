@@ -740,6 +740,12 @@ internal static class GlobalFactoryEndpoints
             return;
 
         var ttl = TimeSpan.FromSeconds(10);
+        var finishedRuns = new System.Collections.Concurrent.ConcurrentBag<(
+            FactoryTrainingDto Run,
+            Dictionary<string, bool>? Corners,
+            DateTimeOffset? EndedAt,
+            int? ExitCode)>();
+
         await Task.WhenAll(colabRuns.Select(async t =>
         {
             var bytes = await runArchive.ReadAsync(t.RunId!, "colab_status.json", ct, maxAge: ttl);
@@ -751,6 +757,55 @@ internal static class GlobalFactoryEndpoints
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
                     return;
+
+                var cloudStatus = root.TryGetProperty("status", out var sEl) && sEl.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? sEl.GetString() : null;
+                if (cloudStatus is not null
+                    && (string.Equals(cloudStatus, "finished", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cloudStatus, "failed", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cloudStatus, "stopped", StringComparison.OrdinalIgnoreCase)))
+                {
+                    DateTimeOffset? endedAt = null;
+                    if (root.TryGetProperty("ended_at", out var eEl) && eEl.ValueKind == System.Text.Json.JsonValueKind.String
+                        && DateTimeOffset.TryParse(eEl.GetString(), System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                            out var parsedEnd))
+                    {
+                        endedAt = parsedEnd;
+                    }
+                    int? exitCode = root.TryGetProperty("exit_code", out var ecEl) && ecEl.TryGetInt32(out var ec) ? ec : null;
+                    Dictionary<string, bool>? corners = null;
+                    var evalBytes = await runArchive.ReadAsync(t.RunId!, "eval.json", ct, maxAge: ttl);
+                    if (evalBytes is { Length: > 0 })
+                    {
+                        try
+                        {
+                            using var evalDoc = System.Text.Json.JsonDocument.Parse(evalBytes);
+                            if (evalDoc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+                            {
+                                var parsed = new Dictionary<string, bool>(StringComparer.Ordinal);
+                                foreach (var prop in evalDoc.RootElement.EnumerateObject())
+                                {
+                                    if (prop.Value.ValueKind == System.Text.Json.JsonValueKind.Object
+                                        && prop.Value.TryGetProperty("pass", out var pEl)
+                                        && (pEl.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False))
+                                    {
+                                        parsed[prop.Name] = pEl.GetBoolean();
+                                    }
+                                }
+                                if (parsed.Count > 0)
+                                    corners = parsed;
+                            }
+                        }
+                        catch (System.Text.Json.JsonException)
+                        {
+                            // Ignore transient malformed eval blob.
+                        }
+                    }
+
+                    finishedRuns.Add((t, corners, endedAt, exitCode));
+                    return;
+                }
 
                 var cloudIter = root.TryGetProperty("iter", out var iEl) && iEl.TryGetInt64(out var iv) ? iv : (long?)null;
                 var cloudIters = root.TryGetProperty("iters", out var itEl) && itEl.TryGetInt64(out var itv) ? itv : (long?)null;
@@ -773,6 +828,59 @@ internal static class GlobalFactoryEndpoints
                 // Ignore transient malformed status blob.
             }
         }));
+
+        if (finishedRuns.IsEmpty)
+            return;
+
+        foreach (var (run, corners, endedAt, _) in finishedRuns)
+        {
+            status.Training.Remove(run);
+            foreach (var q in status.Queue)
+            {
+                var matches = (!string.IsNullOrWhiteSpace(run.Behaviour) && !string.IsNullOrWhiteSpace(q.Behaviour)
+                        && string.Equals(q.Behaviour, run.Behaviour, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(run.Creature) && !string.IsNullOrWhiteSpace(run.Skill)
+                        && string.Equals(q.Creature, run.Creature, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(q.Skill, run.Skill, StringComparison.OrdinalIgnoreCase));
+                if (!matches)
+                    continue;
+                if (string.Equals(q.Status, "training", StringComparison.OrdinalIgnoreCase))
+                    q.Status = "queued";
+                if (corners is { Count: > 0 })
+                    q.Corners = corners;
+            }
+
+            if (corners is { Count: > 0 }
+                && !status.Results.Any(r => string.Equals(r.RunId, run.RunId, StringComparison.OrdinalIgnoreCase)))
+            {
+                var passed = corners.Count(kv => kv.Value);
+                var total = corners.Count;
+                var failing = corners.Where(kv => !kv.Value)
+                    .Select(kv => kv.Key)
+                    .OrderBy(k => k, StringComparer.Ordinal)
+                    .ToList();
+                status.Results.Insert(0, new FactoryResultDto
+                {
+                    RunId = run.RunId,
+                    Behaviour = run.Behaviour,
+                    Skill = run.Skill,
+                    FinishedAt = endedAt ?? now,
+                    CornersPassed = passed,
+                    CornersTotal = total,
+                    Failing = failing,
+                    Verdict = passed == total ? "promote" : "retry",
+                    Summary = failing.Count == 0
+                        ? $"{passed}/{total} conditions passed"
+                        : $"{passed}/{total} conditions; failing {string.Join(", ", failing)}",
+                });
+            }
+        }
+
+        if (status.Training.Count == 0
+            && string.Equals(status.Factory.Mode, "training", StringComparison.OrdinalIgnoreCase))
+        {
+            status.Factory.Mode = status.Factory.Paused ? "paused" : "idle";
+        }
     }
 
     private static IResult Problem(string detail, int status) => Results.Problem(detail, statusCode: status);
