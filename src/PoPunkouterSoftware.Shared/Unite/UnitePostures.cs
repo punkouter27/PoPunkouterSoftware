@@ -14,7 +14,7 @@ public static class UnitePostures
     private static readonly HashSet<string> GantrySkills = new(StringComparer.OrdinalIgnoreCase)
     {
         "air_kick", "air_march", "air_squat", "air_step", "ankle_flex", "arm_reach", "arm_wave",
-        "cheer", "elbow_curl", "gantry_hold", "head_look", "leg_swing", "waist_twist", "wrist_turn",
+        "cheer", "elbow_curl", "gantry_hold", "head_look", "head_skills", "leg_swing", "waist_twist", "wrist_turn",
     };
 
     private static readonly HashSet<string> SupineSkills = new(StringComparer.OrdinalIgnoreCase)

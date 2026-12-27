@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using PoPunkouterSoftware.Api;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -169,6 +170,32 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
             offPc.Status.Should().Be(HttpStatusCode.Conflict);
             offPc.Body.Should().Contain("runs on the PC");
         }
+
+        // Lockfile v1/v2 detection and pip-to-module mapping used by Step 6 export & acceptance.
+        var tmp = Path.Combine(Path.GetTempPath(), "po-lock-test-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            Directory.CreateDirectory(tmp);
+            File.WriteAllText(Path.Combine(tmp, "contracts.lock.json"), """{"creature":"unitree_r1_a5"}""");
+            BrainRepoExporter.IsCreatureLocked(tmp, "unitree_r1_a5").Should().BeTrue();
+            BrainRepoExporter.IsCreatureLocked(tmp, "go2").Should().BeFalse();
+
+            File.WriteAllText(Path.Combine(tmp, "contracts.lock.json"), """{"lock_version":2,"creatures":[{"id":"unitree_r1_a5"}]}""");
+            BrainRepoExporter.IsCreatureLocked(tmp, "unitree_r1_a5").Should().BeTrue();
+            BrainRepoExporter.IsCreatureLocked(tmp, "go2").Should().BeFalse();
+
+            File.Delete(Path.Combine(tmp, "contracts.lock.json"));
+            BrainRepoExporter.IsCreatureLocked(tmp, "unitree_r1_a5").Should().BeFalse();
+        }
+        finally
+        {
+            if (Directory.Exists(tmp))
+                Directory.Delete(tmp, recursive: true);
+        }
+
+        UniteToolRunner.PackageModuleDir("pillow==13.0.0").Should().Be("PIL");
+        UniteToolRunner.PackageModuleDir("pyyaml==6.0.2").Should().Be("yaml");
+        UniteToolRunner.PackageModuleDir("onnx==1.23.2").Should().Be("onnx");
     }
 
     private async Task Unite_ListsTheSixCreatures()

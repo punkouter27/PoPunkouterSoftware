@@ -55,14 +55,17 @@ def _check(name: str, ok: bool, detail: str) -> dict:
 
 
 def check_lock(repo: Path, sidecar: dict, *, allow_dev: bool = False) -> dict:
-    """The app's loader test (R14, R41): its lock lists the creature with the brain's hashes, and the brain is
-    portable."""
+    """The app's loader test (R14, R41, R50): its lock (v1 single-creature or v2 creatures[]) lists the creature with
+    the brain's hashes, and the brain is portable or a ready posture brain."""
     creature = sidecar.get("creature", "")
     lock_path = repo / AC.LOCK
     if not lock_path.is_file():
         return _check("lock", False, f"{AC.LOCK} is missing in {repo.name}: the app cannot load any UNITE brain")
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
-    entry = next((c for c in lock.get("creatures", []) if c.get("id") == creature), None)
+    if lock.get("creature") == creature:
+        entry = lock
+    else:
+        entry = next((c for c in lock.get("creatures", []) if c.get("id") == creature), None)
     if entry is None:
         return _check("lock", False, f"{repo.name}/{AC.LOCK} does not list '{creature}' (adopt the model first)")
     hashes = entry.get("hashes", {})
@@ -70,23 +73,55 @@ def check_lock(repo: Path, sidecar: dict, *, allow_dev: bool = False) -> dict:
     if wrong:
         return _check("lock", False, f"the brain was trained on another '{creature}': {', '.join(wrong)} differ")
     portable = sidecar.get("scope") == "portable" and sidecar.get("ready") is True and sidecar.get("portable") is True
-    if not portable and not allow_dev:
+    posture = (
+        sidecar.get("scope") == "posture"
+        and sidecar.get("ready") is True
+        and sidecar.get("posture") in ("gantry", "supine")
+    )
+    if not (portable or posture) and not allow_dev:
         why = (
-            f"its scope is {sidecar.get('scope')!r}, not 'portable'"
-            if sidecar.get("scope") != "portable"
+            f"its scope is {sidecar.get('scope')!r}, not 'portable' or 'posture'"
+            if sidecar.get("scope") not in ("portable", "posture")
             else "it is not ready"
         )
         return _check(
             "lock",
             False,
-            f"the brain is not portable (R41, v4 scope/ready: {why}), so an app other than its trainer refuses it",
+            f"the brain is not portable/posture-ready (R41/R50, v4 scope/ready: {why}), "
+            "so an app other than its trainer refuses it",
         )
-    note = "portable" if portable else "dev/sandbox (--allow-dev)"
+    if portable:
+        note = "portable"
+    elif posture:
+        note = f"posture ({sidecar.get('posture')})"
+    else:
+        note = "dev/sandbox (--allow-dev)"
     return _check("lock", True, f"{repo.name} lists '{creature}' with this brain's three hashes; {note}")
 
 
-def check_runtime(runtime_dir: Path | None, creature: str) -> tuple[dict, Path | None]:
-    """Every generated runtime for the creature is current; returns (check, the .py runtime to drive with or None)."""
+def check_runtime(runtime_dir: Path | None, creature: str, repo: Path | None = None) -> tuple[dict, Path | None]:
+    """Every generated runtime for the creature is current; returns (check, the .py runtime to drive with or None).
+    When runtime_dir is None and repo is given, verifies the deployed native contract copy under unite/models/."""
+    if runtime_dir is None and repo is not None:
+        deployed = repo / "unite" / "models" / creature / "contract.json"
+        if not deployed.is_file():
+            return _check(
+                "runtime",
+                False,
+                f"no {deployed.relative_to(repo)} and no --runtime-dir: deploy the model into the app",
+            ), None
+        want = EC.load_contract(creature)["hashes"]
+        got = json.loads(deployed.read_text(encoding="utf-8")).get("hashes", {})
+        wrong = [k for k in ("interface_sha256", "morphology_sha256", "physics_sha256") if got.get(k) != want.get(k)]
+        if wrong:
+            return _check(
+                "runtime",
+                False,
+                f"unite/models/{creature}/contract.json differs from the contract ({', '.join(wrong)})",
+            ), None
+        return _check(
+            "runtime", True, f"unite/models/{creature}/contract.json matches the contract (native runtime)"
+        ), None
     if runtime_dir is None or not runtime_dir.is_dir():
         return _check("runtime", False, f"no runtime folder ({runtime_dir}): adopt the model into the app"), None
     contract = EC.load_contract(creature)
@@ -143,8 +178,16 @@ def drive(
     skill = str((card.get("skill") or {}).get("name") or sidecar.get("skill") or "stand")
     task = E.skill_task(skill)
     posture = P.posture_of(skill)
-    mid = [0.5 * (task[k][0] + task[k][1]) for k in ("vx", "vy", "wz")]
-    cmd = np.array(mid if task.get("kind") == "locomotion" and posture == P.STANDING else [0.0, 0.0, 0.0])
+    if posture != P.STANDING:
+        sd = P.skill_def(skill) or {}
+        scmd = sd.get("command") or {}
+        cmd = np.array(
+            [0.5 * (float(scmd[k][0]) + float(scmd[k][1])) if k in scmd else 0.0 for k in ("vx", "vy", "wz")],
+            dtype=np.float64,
+        )
+    else:
+        mid = [0.5 * (task[k][0] + task[k][1]) for k in ("vx", "vy", "wz")]
+        cmd = np.array(mid if task.get("kind") == "locomotion" else [0.0, 0.0, 0.0])
 
     env = U.RealEarthEnv(creature, skill, seed=0)
 
@@ -189,11 +232,19 @@ def drive(
         worst_obs = max(worst_obs, float(np.max(np.abs(app_obs - obs))))
         act = sess.run(None, {in_name: app_obs.reshape(1, -1)})[0].reshape(-1).astype(np.float32)
         targets = runtime.map_action(act.tolist())
+        q_before = env.d.qpos[env._act_qadr].copy()
+        last_before = env.guard_last.copy() if env.guard_last is not None else q_before.copy()
         obs, _r, term, _trunc, _info = env.step(act)
-        for ri, ai in jm["act"].items():  # the app's joint targets are the ones the trainer's servos got
-            jn = names.get(ri)
-            if jn in targets:
-                worst_ctrl = max(worst_ctrl, abs(float(env.d.ctrl[ai]) - targets[jn]))
+        exp_ctrl = np.array(
+            [
+                targets.get(names[int(ri)], float(env.d.ctrl[ai]))
+                for ri, ai in zip(env._act_ri, env._act_ai, strict=True)
+            ],
+            dtype=np.float64,
+        )
+        if env.guard is not None:
+            exp_ctrl = env.guard.apply(exp_ctrl, last_before, q_before)
+        worst_ctrl = max(worst_ctrl, float(np.max(np.abs(env.d.ctrl[env._act_ai] - exp_ctrl))))
         prev_act = act
         if term and fell_at is None:
             fell_at = round((t + 1) * env.control_dt, 2)
@@ -244,7 +295,7 @@ def accept(
     print(f"Acceptance check of {brain_dir.name} ({creature}) for {repo.name}, outside the app's engine:")
 
     checks = [check_lock(repo, sidecar, allow_dev=allow_dev)]
-    runtime_check, py = check_runtime(runtime_dir, creature)
+    runtime_check, py = check_runtime(runtime_dir, creature, repo=repo)
     checks.append(runtime_check)
     numbers: dict = {}
     refused = next((c["detail"] for c in checks if not c["ok"]), None)
@@ -304,6 +355,18 @@ def selftest() -> int:
         (brain / "policy.json").write_text(json.dumps(sidecar), encoding="utf-8")
         v = accept(repo, brain, repo / "unite", root / "out", 1.0)
         assert not v["accepted"] and "not portable" in v["refused"], v
+
+        # v1 single-creature lock + native deployed contract.json (no --runtime-dir)
+        v1_repo = root / "NativeApp"
+        model_dir = v1_repo / "unite" / "models" / creature
+        model_dir.mkdir(parents=True)
+        (v1_repo / AC.LOCK).write_text(json.dumps({"creature": creature, "hashes": c["hashes"]}), encoding="utf-8")
+        (model_dir / "contract.json").write_text(json.dumps({"hashes": c["hashes"]}), encoding="utf-8")
+        posture_sc = dict(sidecar, scope="posture", posture="gantry", ready=True, portable=False)
+        assert check_lock(v1_repo, posture_sc)["ok"], posture_sc
+        rt_chk, rt_py = check_runtime(None, creature, repo=v1_repo)
+        assert rt_chk["ok"] and rt_py is None, rt_chk
+        assert not check_lock(v1_repo, dict(posture_sc, ready=False))["ok"]
     print("accept_app selftest: OK")
     return 0
 

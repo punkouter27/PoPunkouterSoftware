@@ -784,7 +784,7 @@ def cmd_deploy_model(a) -> int:
         else:
             entries = list(creatures or [])
         for e in entries:
-            name = e.get("creature") or e.get("name")
+            name = e.get("id") or e.get("creature") or e.get("name")
             h = e.get("hashes") or {}
             pinned = h.get("interface_sha256")
             if name == creature and pinned and pinned[:16] != manifest["interface_sha256_16"]:

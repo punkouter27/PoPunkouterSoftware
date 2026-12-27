@@ -77,9 +77,21 @@ public sealed class BenchmarkService(
                 enabledSet = new HashSet<string>(saved, StringComparer.OrdinalIgnoreCase);
         }
 
+        var sandboxed = UniteSandbox.IsEnabled;
         var selectedAssigned = false;
         foreach (var b in raw)
         {
+            if (sandboxed
+                && !string.Equals(b.Id, ComputeBackendIds.LaptopGpu, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(b.Id, ComputeBackendIds.LaptopCpu, StringComparison.OrdinalIgnoreCase))
+            {
+                b.Available = false;
+                b.Enabled = false;
+                b.Selected = false;
+                b.Reason = "Disabled in hermetic local sandbox (UNITE_SANDBOX=1)";
+                continue;
+            }
+
             b.Enabled = enabledSet is null || enabledSet.Contains(b.Id);
             if (!selectedAssigned && b.Enabled && b.Available)
             {

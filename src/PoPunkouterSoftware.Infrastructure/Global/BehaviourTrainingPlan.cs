@@ -223,19 +223,29 @@ public static class BehaviourTrainingPlan
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
         var spec = skillSpecPath is null ? null : Quote(skillSpecPath);
+        var sandboxGpuIters = sandbox && gpu ? UniteSandbox.SandboxGpuReleaseIters : null;
         var trainerArgs = sandbox
-            ? SandboxTrainerArgs(b, Quote($"../behaviour_runs/{runId}"), improve, spec)
+            ? (sandboxGpuIters is { } gpuIters
+                ? SandboxGpuReleaseArgs(b, Quote($"../behaviour_runs/{runId}"), gpuIters, improve, spec)
+                : SandboxTrainerArgs(b, Quote($"../behaviour_runs/{runId}"), improve, spec))
             : TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec, stepsPerSecond);
         if (!string.IsNullOrWhiteSpace(localPython))
             return $"& {Quote(localPython)} -u unite_train.py {trainerArgs}";
-        var with = string.Join(' ', (gpu && !sandbox ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}"))
-                   + (gpu && !sandbox ? $" {GpuIndex}" : "");
+        var with = string.Join(' ', (gpu && (!sandbox || sandboxGpuIters is not null) ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}"))
+                   + (gpu && (!sandbox || sandboxGpuIters is not null) ? $" {GpuIndex}" : "");
         return $"uv run --no-project --python {python} {with} python -u unite_train.py {trainerArgs}";
     }
 
     /// <summary>Fast hermetic sandbox training schedule (~10–15 s, real ONNX export + real smoke 10-corner eval).</summary>
     public static string SandboxTrainerArgs(UniteBehaviourRecord b, string outDir, string? improveFrom = null, string? skillSpecPath = null) =>
         $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters 3 --num-envs 8 --steps 32 --cpu --workers 4 --smoke --out {outDir}"
+        + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
+        + (improveFrom is not null ? $" --resume-from {improveFrom} --curriculum full" : "");
+
+    /// <summary>Opt-in GPU release-tier sandbox training schedule (e.g. 300 iters = 33.4M steps with 40 warmup iters) so posture brains earn ready=true inside the sandbox.</summary>
+    public static string SandboxGpuReleaseArgs(UniteBehaviourRecord b, string outDir, int iters, string? improveFrom = null, string? skillSpecPath = null) =>
+        $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE --iters {iters} --num-envs {TrainingSchedule.GpuNumEnvs} --steps {TrainingSchedule.GpuStepsPerEnv} --out {outDir}"
+        + (improveFrom is null && TrainingSchedule.IsPostureSkill(b.Skill) ? " --reference-warmup 150 --init-std 0.2 --curriculum full --lr 0.0002 --entropy-coef 0.001" : "")
         + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
         + (improveFrom is not null ? $" --resume-from {improveFrom} --curriculum full" : "");
 

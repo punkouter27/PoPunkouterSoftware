@@ -586,7 +586,13 @@ def selftest() -> int:
     import mujoco
 
     ok = True
+    tested = 0
     for p in sorted(APPS.glob("*.json")):
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        if not raw.get("id") or not ("ball" in raw and "hands" in raw):
+            print(f"SKIP {p.name}: not a ball-dribble app scene")
+            continue
+        tested += 1
         app = load(p.stem)
         signs = reward_weights_signs()
         for k, v in app["reward"].items():
@@ -639,6 +645,9 @@ def selftest() -> int:
             f"{'OK  ' if good else 'FAIL'} {p.stem}: obs {o_np.shape}, numpy-vs-torch max diff {diff:.2e}, "
             f"lost agree {same_lost}"
         )
+    if tested == 0:
+        print("FAIL: no ball-dribble app scenes found to test")
+        return 1
     return 0 if ok else 1
 
 

@@ -108,11 +108,69 @@ internal static class UniteToolRunner
         return (true, result.ExitCode, jsonLine, stdout, stderr, false);
     }
 
+    /// <summary>Maps a pip package spec (e.g. <c>pillow==13.0.0</c>) to its importable site-packages folder name.</summary>
+    internal static string PackageModuleDir(string spec)
+    {
+        var end = spec.IndexOfAny(['=', '<', '>', '!', '~', ';', '[']);
+        var name = (end >= 0 ? spec[..end] : spec).Trim().ToLowerInvariant();
+        return name switch
+        {
+            "pillow" => "PIL",
+            "pyyaml" => "yaml",
+            _ => name.Replace('-', '_'),
+        };
+    }
+
+    /// <summary>True when the venv containing <paramref name="venvPython"/> has every <c>--with</c> package in <paramref name="uvArgs"/>.</summary>
+    internal static bool HasRequiredPackages(string venvPython, IEnumerable<string> uvArgs)
+    {
+        var bin = Path.GetDirectoryName(venvPython);
+        if (bin is null || Path.GetDirectoryName(bin) is not { } venv)
+            return false;
+
+        var required = new List<string>();
+        var takeNext = false;
+        foreach (var arg in uvArgs)
+        {
+            if (takeNext)
+            {
+                required.Add(PackageModuleDir(arg));
+                takeNext = false;
+            }
+            else if (string.Equals(arg, "--with", StringComparison.Ordinal))
+            {
+                takeNext = true;
+            }
+        }
+
+        if (required.Count == 0)
+            return true;
+
+        var sitePackagesDirs = new List<string>();
+        var winSite = Path.Combine(venv, "Lib", "site-packages");
+        if (Directory.Exists(winSite))
+            sitePackagesDirs.Add(winSite);
+        var unixLib = Path.Combine(venv, "lib");
+        if (Directory.Exists(unixLib))
+        {
+            foreach (var py in Directory.EnumerateDirectories(unixLib, "python*"))
+            {
+                var sp = Path.Combine(py, "site-packages");
+                if (Directory.Exists(sp))
+                    sitePackagesDirs.Add(sp);
+            }
+        }
+
+        return required.All(mod => sitePackagesDirs.Any(sp => Directory.Exists(Path.Combine(sp, mod))));
+    }
+
     /// <summary>Runs the tool via local <c>robottrain</c> Python when available, else <c>uv</c>; returns (exit code 0, stdout + stderr).</summary>
     internal static async Task<(bool Ok, string Output)> RunAsync(string workingDirectory, IEnumerable<string> uvArgs, IEnumerable<string> args,
         ILogger logger, CancellationToken ct)
     {
+        var uvArgList = uvArgs as IReadOnlyCollection<string> ?? uvArgs.ToList();
         var localPy = FindLocalRobottrainPython(workingDirectory);
+        var useLocal = localPy is not null && HasRequiredPackages(localPy, uvArgList);
         var env = new Dictionary<string, string>();
         if (UniteSandbox.IsEnabled)
         {
@@ -121,14 +179,14 @@ internal static class UniteToolRunner
             env["UNITE_BRAINS_CACHE"] = UniteSandbox.BrainsCacheDir;
             env["UNITE_LOCAL_STORE"] = "1";
         }
-        var argList = localPy is not null
+        var argList = useLocal
             ? new List<string> { "-u" }.Concat(args).ToList()
-            : uvArgs.Concat(args).ToList();
+            : uvArgList.Concat(args).ToList();
 
         try
         {
             var result = await ProcessRunner.RunAsync(
-                localPy ?? "uv",
+                useLocal ? localPy! : "uv",
                 argList,
                 workingDirectory: workingDirectory,
                 timeout: TimeSpan.FromMinutes(10),

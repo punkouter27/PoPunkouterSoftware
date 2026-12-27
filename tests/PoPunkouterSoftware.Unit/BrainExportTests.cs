@@ -34,6 +34,12 @@ public sealed class BrainExportTests
         BrainExportTargets.ResolveFolder(Workspace, "../Windows").Should().BeNull();
         BrainExportTargets.ResolveFolder(Workspace, "PoHillKing").Should().BeNull("only UNITE consumer repos are targets");
         BrainExportTargets.ResolveFolder("", "PoBoxUnreal").Should().BeNull("off the PC there is no workspace");
+
+        var robotTrain = BrainExportTargets.Find("PoRobotTrain")!;
+        robotTrain.OutDir.Should().BeNull("PoRobotTrain loads contract.json natively via role_interface.py");
+        robotTrain.RuntimeLang.Should().BeNull("PoRobotTrain does not use generated .gen.py runtimes");
+        robotTrain.AcceptScript.Should().Be("scripts/accept_brain.ps1");
+        robotTrain.AllowedCreatures.Should().Equal("unitree_r1_a5");
     }
 
     private static void StoreIndex_ParsesEntries_AndOnlyAStoredNonLegacyBrainExports()

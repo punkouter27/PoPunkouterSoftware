@@ -13,9 +13,22 @@ public static class UniteSandbox
     public const string DirEnv = "UNITE_SANDBOX_DIR";
     public const string LocalStoreFlag = "UNITE_LOCAL_STORE";
     public const string SkipUeAcceptFlag = "UNITE_SKIP_UE_ACCEPT";
+    public const string GpuReleaseItersEnv = "UNITE_SANDBOX_GPU_RELEASE_ITERS";
 
     /// <summary>True when <c>UNITE_SANDBOX=1</c> is set in the current process environment.</summary>
     public static bool IsEnabled => string.Equals(Environment.GetEnvironmentVariable(EnvFlag), "1", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Optional GPU release-tier iteration override for hermetic sandbox runs (e.g. 300 iters on RTX GPU so a posture
+    /// brain earns <c>ready: true</c> while staying strictly inside the sandbox). Returns null unless <c>UNITE_SANDBOX=1</c>
+    /// and the value parses as an integer &gt;= 102; clamped to 600.
+    /// </summary>
+    public static int? SandboxGpuReleaseIters =>
+        IsEnabled
+        && int.TryParse(Environment.GetEnvironmentVariable(GpuReleaseItersEnv), out var iters)
+        && iters >= 102
+            ? Math.Min(iters, 600)
+            : null;
 
     /// <summary>True when local-only brain storage is active (either explicitly via <c>UNITE_LOCAL_STORE=1</c> or via sandbox mode).</summary>
     public static bool IsLocalOnlyStore =>

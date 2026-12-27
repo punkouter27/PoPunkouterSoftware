@@ -80,6 +80,8 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
         var log = new StringBuilder();
         var ok = await ExportOneIntoRepoAsync(brain, target, root, workspace, repoDir, folder, targets, adoptCreature, runAccept, includeUe5Presets, log, ct);
+        if (ok && target.Index is null)
+            ok &= await RefreshAgentRegistryAsync(repoDir, log, ct);
         return new TrainActionResponse
         {
             Ok = ok,
@@ -117,7 +119,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         try
         {
             Directory.CreateDirectory(tempRoot);
-            var (cloned, cloneOut) = await CloneFromGitHubAsync(slug, remoteUrl, tempRoot, repoDir, ct);
+            var (cloned, cloneOut) = await CloneFromGitHubAsync(target.Repo, slug, remoteUrl, tempRoot, repoDir, ct);
             log.AppendLine(inv, $"[Clone {slug}] {(cloned ? "OK" : "FAILED")}");
             if (!string.IsNullOrWhiteSpace(cloneOut))
                 log.AppendLine(cloneOut.Trim());
@@ -144,6 +146,17 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                 log.AppendLine();
                 if (!ok)
                     return Fail(log.AppendLine(inv, $"Stopped before pushing to {slug}: exporting '{brain.Name}' failed.").ToString().TrimEnd());
+            }
+
+            if (effectiveTarget.Index is null && File.Exists(Path.Combine(repoDir, "scripts", "agent_registry.py")))
+            {
+                // Stage newly fetched brains first so scripts/agent_registry.py (which uses git ls-files) includes them too.
+                var (preAddOk, preAddOut) = await RunProcessAsync("git", repoDir, ["add", "-A"], TimeSpan.FromMinutes(1), ct);
+                if (!preAddOk)
+                    return Fail(log.AppendLine(inv, $"git add failed before registry refresh: {preAddOut}").ToString().TrimEnd());
+                if (!await RefreshAgentRegistryAsync(repoDir, log, ct))
+                    return Fail(log.AppendLine(inv, $"Stopped before pushing to {slug}: refreshing agents/registry.json failed.").ToString().TrimEnd());
+                log.AppendLine();
             }
 
             var (statusOk, statusOut) = await RunProcessAsync("git", repoDir, ["status", "--porcelain"], TimeSpan.FromMinutes(1), ct);
@@ -305,11 +318,11 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         //    app's lock and generated runtime drive the brain in the contract physics, filmed), then the app's own in-engine
         //    self-test when it plays this creature (PoBoxUnreal's ring has two R1s: any other model gets the first check only).
         if (runAccept)
-            ok &= await AcceptAsync(brain, target, workspace, repoDir, brainDir, tools, root, log, ct);
+            ok &= await AcceptAsync(brain, target, workspace, repoDir, brainDir, tools, root, targets, log, ct);
         return ok;
     }
 
-    private static async Task<(bool Ok, string Output)> CloneFromGitHubAsync(string slug, string remoteUrl, string workDir, string repoDir, CancellationToken ct)
+    private static async Task<(bool Ok, string Output)> CloneFromGitHubAsync(string repo, string slug, string remoteUrl, string workDir, string repoDir, CancellationToken ct)
     {
         var log = new StringBuilder();
         // Blobless shallow sparse clone: skips multi-GB Unreal Content/ .uasset and Git LFS files (~5-10s instead of minutes).
@@ -321,13 +334,19 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         if (!cloned)
             return (false, log.ToString().Trim());
 
+        var sparsePaths = new List<string>
+        {
+            "/unite.app.json", "/contracts.lock.json",
+            "/unite/**", "/agents/**", "/Source/**", "/sim/**", "/Scripts/**", "/scripts/**",
+            "*.uproject",
+        };
+        if (string.Equals(repo, "PoRobotTrain", StringComparison.Ordinal))
+        {
+            sparsePaths.Add("/RobotControl/**");
+            sparsePaths.Add("/mjcf/**");
+        }
         var (sparseOk, sparseOut) = await RunProcessAsync("git", repoDir,
-            [
-                "sparse-checkout", "set", "--no-cone",
-                "/unite.app.json", "/contracts.lock.json",
-                "/unite/**", "/agents/**", "/Source/**", "/sim/**", "/Scripts/**", "/scripts/**",
-                "*.uproject",
-            ],
+            ["sparse-checkout", "set", "--no-cone", .. sparsePaths],
             TimeSpan.FromMinutes(2), ct);
         if (!string.IsNullOrWhiteSpace(sparseOut))
             log.AppendLine(sparseOut);
@@ -370,16 +389,18 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         UniteToolRunner.UvArgs("mujoco==4.1.0", "onnx==1.23.2", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow==13.0.0");
 
     private async Task<bool> AcceptAsync(BrainStoreIndex.Entry brain, BrainExportTargets.Target target, string workspace, string repoDir,
-        string brainDir, string tools, string root, StringBuilder log, CancellationToken ct)
+        string brainDir, string tools, string root, IReadOnlyList<BrainExportTargets.Target> targets, StringBuilder log, CancellationToken ct)
     {
         var inv = CultureInfo.InvariantCulture;
         var outDir = AcceptanceFolder(root, target.Repo, brain.Name);
         if (Directory.Exists(outDir))
             Directory.Delete(outDir, recursive: true); // never show an older run's clip or verdict as this one's
-        var runtimeDir = target.OutDir is { Length: > 0 } o
-            ? BrainExportTargets.ResolveInside(workspace, target.Repo, o) ?? Path.Combine(repoDir, "unite")
-            : Path.Combine(repoDir, "unite");
-        var args = new List<string> { "accept_app.py", "--repo", repoDir, "--brain-dir", brainDir, "--runtime-dir", runtimeDir, "--out", outDir };
+        var args = new List<string> { "accept_app.py", "--repo", repoDir, "--brain-dir", brainDir, "--out", outDir };
+        if (target.OutDir is { Length: > 0 } o)
+        {
+            var runtimeDir = BrainExportTargets.ResolveInside(workspace, target.Repo, o) ?? Path.Combine(repoDir, "unite");
+            args.AddRange(["--runtime-dir", runtimeDir]);
+        }
         if (UniteSandbox.IsEnabled)
             args.Add("--allow-dev");
         var (accepted, output) = await UniteToolRunner.RunAsync(tools, AcceptPython, args, logger, ct);
@@ -390,13 +411,13 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                 && !l.StartsWith("Installed ", StringComparison.Ordinal))));
 
         bool? engine = null;
-        var script = BrainExportTargets.ResolveAcceptScript(workspace, target.Repo, Targets);
+        var script = BrainExportTargets.ResolveAcceptScript(workspace, target.Repo, targets);
         if (!UniteSandbox.SkipUeAccept && script is not null && File.Exists(script) && BrainExportTargets.EngineTestCovers(target, brain.Creature))
         {
             var onnx = Directory.EnumerateFiles(brainDir, "*.onnx").Order(StringComparer.Ordinal).FirstOrDefault();
             if (onnx is not null)
             {
-                var (engineOk, engineOut) = await RunAcceptScriptAsync(repoDir, script, onnx, ct);
+                var (engineOk, engineOut) = await RunAcceptScriptAsync(repoDir, script, onnx, WorkspaceRoot, ct);
                 engine = engineOk;
                 log.AppendLine();
                 log.AppendLine(inv, $"[In-game self-test: {target.Repo}] {(engineOk ? "ACCEPTED" : "REFUSED / FAILED")}");
@@ -444,36 +465,99 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         return BrainStoreIndex.Find(ReadIndex(), brainName) is { } brain ? AcceptanceFolder(root, target.Repo, brain.Name) : null;
     }
 
-    private static bool IsCreatureLocked(string repoDir, string creature)
+    internal static bool IsCreatureLocked(string repoDir, string creature)
     {
         var lockPath = Path.Combine(repoDir, "contracts.lock.json");
         if (!File.Exists(lockPath))
             return false;
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(lockPath));
-            if (doc.RootElement.TryGetProperty("creatures", out var list) && list.ValueKind == JsonValueKind.Array)
-            {
-                return list.EnumerateArray().Any(e =>
-                    e.ValueKind == JsonValueKind.Object
-                    && e.TryGetProperty("id", out var id)
-                    && string.Equals(id.GetString(), creature, StringComparison.Ordinal));
-            }
+            return DeployedUniteAssets.ParseLockCreatures(File.ReadAllText(lockPath))
+                .Contains(creature, StringComparer.Ordinal);
         }
-        catch (Exception ex) when (ex is IOException or JsonException)
+        catch (IOException)
         {
             // Treat unreadable lock as not locked so adopt_creature reports cleanly.
+            return false;
         }
-        return false;
     }
 
-    private static async Task<(bool Ok, string Output)> RunAcceptScriptAsync(string repoDir, string scriptPath, string onnxPath, CancellationToken ct)
+    private async Task<bool> RefreshAgentRegistryAsync(string repoDir, StringBuilder log, CancellationToken ct)
     {
+        var scriptPath = Path.Combine(repoDir, "scripts", "agent_registry.py");
+        if (!File.Exists(scriptPath))
+            return true;
+
+        var inv = CultureInfo.InvariantCulture;
+        string? venvPy = FindVenvPython(repoDir);
+        if (venvPy is null && WorkspaceRoot is { } ws)
+            venvPy = FindVenvPython(Path.Combine(ws, "PoRobotTrain"));
+
+        bool ok;
+        string output;
+        if (venvPy is not null)
+        {
+            var result = await ProcessRunner.RunAsync(
+                venvPy,
+                ["scripts/agent_registry.py"],
+                workingDirectory: repoDir,
+                timeout: TimeSpan.FromMinutes(2),
+                ct: ct);
+            if (!result.Started)
+            {
+                ok = false;
+                output = $"{venvPy} did not start.";
+            }
+            else if (result.TimedOut)
+            {
+                ok = false;
+                output = "scripts/agent_registry.py timed out after 2 minutes.";
+            }
+            else
+            {
+                ok = result.ExitCode == 0;
+                output = (result.Stdout + "\n" + result.Stderr).Trim();
+            }
+        }
+        else
+        {
+            var uvArgs = UniteToolRunner.UvArgs(UniteToolRunner.Onnx, UniteToolRunner.Numpy, "pyyaml==6.0.2");
+            (ok, output) = await UniteToolRunner.RunAsync(repoDir, uvArgs, ["scripts/agent_registry.py"], logger, ct);
+        }
+
+        log.AppendLine();
+        log.AppendLine(inv, $"[Registry agents/registry.json] {(ok ? "OK" : "FAILED")}");
+        if (!string.IsNullOrWhiteSpace(output))
+            log.AppendLine(output.Trim());
+        return ok;
+    }
+
+    private static string? FindVenvPython(string repoDir)
+    {
+        var win = Path.Combine(repoDir, ".venv", "Scripts", "python.exe");
+        if (File.Exists(win))
+            return win;
+        var unix = Path.Combine(repoDir, ".venv", "bin", "python");
+        return File.Exists(unix) ? unix : null;
+    }
+
+    private static async Task<(bool Ok, string Output)> RunAcceptScriptAsync(string repoDir, string scriptPath, string onnxPath,
+        string? localWorkspaceRoot, CancellationToken ct)
+    {
+        Dictionary<string, string>? env = null;
+        if (FindVenvPython(repoDir) is null && localWorkspaceRoot is not null
+            && FindVenvPython(Path.Combine(localWorkspaceRoot, "PoRobotTrain")) is { } localVenvPy)
+        {
+            env = new Dictionary<string, string> { ["POROBOT_PYTHON"] = localVenvPy };
+        }
+
         var result = await ProcessRunner.RunAsync(
             "powershell",
             ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath, "-Brain", onnxPath],
             workingDirectory: repoDir,
             timeout: TimeSpan.FromMinutes(6),
+            environment: env,
+            removeEnvironment: ["PSModulePath"],
             ct: ct);
         if (!result.Started)
             throw new InvalidOperationException("powershell did not start.");

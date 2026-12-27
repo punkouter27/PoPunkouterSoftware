@@ -28,9 +28,10 @@ public static class ProcessRunner
         TimeSpan? timeout = null,
         IReadOnlyDictionary<string, string>? environment = null,
         bool closeStdin = false,
+        IReadOnlyCollection<string>? removeEnvironment = null,
         CancellationToken ct = default)
     {
-        var psi = BuildStartInfo(fileName, args, workingDirectory, environment, closeStdin);
+        var psi = BuildStartInfo(fileName, args, workingDirectory, environment, closeStdin, removeEnvironment);
         using var proc = Process.Start(psi);
         if (proc is null)
             return new ProcessResult(Started: false, ExitCode: -1, "", "", TimedOut: false);
@@ -69,9 +70,10 @@ public static class ProcessRunner
         string? workingDirectory = null,
         TimeSpan? timeout = null,
         IReadOnlyDictionary<string, string>? environment = null,
+        IReadOnlyCollection<string>? removeEnvironment = null,
         CancellationToken ct = default)
     {
-        var psi = BuildStartInfo(fileName, args, workingDirectory, environment, closeStdin: false);
+        var psi = BuildStartInfo(fileName, args, workingDirectory, environment, closeStdin: false, removeEnvironment);
         using var proc = Process.Start(psi);
         if (proc is null)
             return new ProcessResult(Started: false, ExitCode: -1, "", "", TimedOut: false);
@@ -111,7 +113,8 @@ public static class ProcessRunner
         IReadOnlyList<string> args,
         string? workingDirectory,
         IReadOnlyDictionary<string, string>? environment,
-        bool closeStdin)
+        bool closeStdin,
+        IReadOnlyCollection<string>? removeEnvironment = null)
     {
         var psi = new ProcessStartInfo(fileName)
         {
@@ -124,6 +127,18 @@ public static class ProcessRunner
         };
         foreach (var arg in args)
             psi.ArgumentList.Add(arg);
+        if (removeEnvironment is not null)
+        {
+            foreach (var name in removeEnvironment)
+            {
+                foreach (var existingKey in psi.Environment.Keys
+                    .Where(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase))
+                    .ToList())
+                {
+                    psi.Environment.Remove(existingKey);
+                }
+            }
+        }
         if (environment is not null)
         {
             foreach (var (key, value) in environment)

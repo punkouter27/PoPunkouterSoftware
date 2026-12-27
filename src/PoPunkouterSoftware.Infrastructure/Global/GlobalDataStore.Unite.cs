@@ -92,35 +92,39 @@ public sealed partial class GlobalDataStore
 
     // The crawl's own brain list for the cached brains.json: LoadBrains rebuilds Brains from it on every call, because a
     // canonical cloud index can hide crawl entries and the cached object must not lose them for good.
+    private readonly Lock _crawlBrainsLock = new();
     private (GlobalBrainsDto Dto, List<GlobalStoreBrainDto> Crawl)? _crawlBrains;
 
     public GlobalBrainsDto LoadBrains()
     {
         var brains = Load("brains.json", GlobalCrawlerJsonContext.Default.GlobalBrainsDto, static () => new GlobalBrainsDto());
-        var saved = _crawlBrains;
         List<GlobalStoreBrainDto> crawl;
-        if (saved is { } s && ReferenceEquals(s.Dto, brains))
+        lock (_crawlBrainsLock)
         {
-            crawl = s.Crawl;
+            if (_crawlBrains is { } s && ReferenceEquals(s.Dto, brains))
+            {
+                crawl = s.Crawl;
+            }
+            else
+            {
+                crawl = (brains.Brains ?? []).Where(b => b is not null && !string.IsNullOrEmpty(b.PolicySha256) && !b.Cloud).ToList();
+                _crawlBrains = (brains, crawl);
+            }
         }
-        else
-        {
-            crawl = (brains.Brains ?? []).Where(b => b is not null && !string.IsNullOrEmpty(b.PolicySha256) && !b.Cloud).ToList();
-            _crawlBrains = (brains, crawl);
-        }
-        brains.Brains = [.. crawl];
+
+        List<GlobalStoreBrainDto> list = [.. crawl];
 
         // The cloud index is the one list of published brains (UniteCloudBrains): once canonical it decides which exist
         // (the crawl adds only details), and the brains it has that the deployed crawl lacks are added either way.
         if (CloudBrains is { } cloud)
         {
             var snapshot = cloud.Current;
-            brains.Brains = [.. UniteCloudBrains.Existing(snapshot, brains.Brains, b => b.PolicySha256)];
-            var known = brains.Brains.Select(b => b.PolicySha256).ToHashSet(StringComparer.Ordinal);
-            brains.Brains.AddRange(snapshot.Brains.Where(b => !known.Contains(b.PolicySha256)));
+            var existing = UniteCloudBrains.Existing(snapshot, list, b => b.PolicySha256).ToList();
+            var known = existing.Select(b => b.PolicySha256).ToHashSet(StringComparer.Ordinal);
+            list = [.. existing, .. snapshot.Brains.Where(b => !known.Contains(b.PolicySha256))];
         }
 
-        foreach (var brain in brains.Brains)
+        foreach (var brain in list)
         {
             brain.Name ??= "";
             brain.App ??= "";
@@ -130,8 +134,8 @@ public sealed partial class GlobalDataStore
             brain.FailingCorners ??= [];
         }
 
-        brains.Runs = (brains.Runs ?? []).Where(r => r is not null && !string.IsNullOrEmpty(r.PolicySha256)).ToList();
-        foreach (var run in brains.Runs)
+        var runs = (brains.Runs ?? []).Where(r => r is not null && !string.IsNullOrEmpty(r.PolicySha256)).ToList();
+        foreach (var run in runs)
         {
             run.Path ??= "";
             run.Repo ??= "";
@@ -141,8 +145,8 @@ public sealed partial class GlobalDataStore
             run.FailingCorners ??= [];
         }
 
-        brains.Skills = (brains.Skills ?? []).Where(s => s is not null && !string.IsNullOrEmpty(s.Id)).ToList();
-        foreach (var skill in brains.Skills)
+        var skills = (brains.Skills ?? []).Where(s => s is not null && !string.IsNullOrEmpty(s.Id)).ToList();
+        foreach (var skill in skills)
         {
             skill.Creature ??= "";
             skill.Skill ??= "";
@@ -154,6 +158,10 @@ public sealed partial class GlobalDataStore
             if (skill.Best is { } best)
                 best.FailingCorners ??= [];
         }
+
+        brains.Brains = list;
+        brains.Runs = runs;
+        brains.Skills = skills;
 
         brains.TargetRepos = LoadFleet().Repos
             .Where(kv => kv.Value.Git.IsGit && kv.Key.StartsWith("Po", StringComparison.Ordinal))
