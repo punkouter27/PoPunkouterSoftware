@@ -110,6 +110,44 @@
     font-size: var(--po-text-xs);
 }
 
+.training-queue__contracts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.training-queue__cdot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1px solid var(--po-border);
+    flex-shrink: 0;
+}
+
+.training-queue__cdot.is-pass {
+    background: var(--po-success);
+    border-color: var(--po-success);
+}
+
+.training-queue__cdot.is-fail {
+    background: var(--po-danger);
+    border-color: var(--po-danger);
+}
+
+.training-queue__cdot.is-pending {
+    background: var(--po-border);
+    border-color: var(--po-border);
+    opacity: 0.65;
+}
+
+.training-queue__cdot-count {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    margin-left: 2px;
+}
+
 .training-queue__status-cell {
     display: flex;
     flex-direction: column;

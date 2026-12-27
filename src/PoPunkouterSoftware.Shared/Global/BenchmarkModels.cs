@@ -121,6 +121,8 @@ public sealed class ColabUsageDto
 public sealed class BenchmarkSuiteDto
 {
     public bool LocalAvailable { get; set; }
+    public bool CloudQueueAvailable { get; set; }
+    public bool QueuedForPc { get; set; }
     public bool Running { get; set; }
     public string? ActiveSummary { get; set; }
     public DateTimeOffset? ProbedAt { get; set; }

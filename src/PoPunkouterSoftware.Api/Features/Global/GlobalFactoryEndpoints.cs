@@ -15,11 +15,14 @@ internal static class GlobalFactoryEndpoints
     {
         // A missing or bad status file is an empty state (HasRun = false), never an error.
         // On the owner's PC, reads local status.json and mirrors changes to Azure Blob Storage; on Azure, reads that mirror.
-        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks, FactoryCheckRunner checks, CancellationToken ct) =>
+        app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks,
+                FactoryCheckRunner checks, UniteBehaviourStore store, UniteRunArchive runArchive, TimeProvider clock, CancellationToken ct) =>
             {
                 if (local.RepoRoot is { } root)
                 {
                     var status = FactoryStatusReader.ReadFile(root);
+                    await PruneStaleBehavioursAsync(status, store, root, cloud, clock.GetUtcNow(), ct);
+                    await OverlayCloudColabProgressAsync(status, runArchive, clock.GetUtcNow(), ct);
                     status.ComputeBackends = benchmarks.GetComputeBackends();
                     status.ColabUsage = benchmarks.GetColabUsage();
                     if (cloud.IsEnabled)
@@ -31,7 +34,10 @@ internal static class GlobalFactoryEndpoints
                     return Results.Ok(status);
                 }
 
-                return Results.Ok(await BuildCloudStatusAsync(cloud, benchmarks, ct));
+                var cloudStatus = await BuildCloudStatusAsync(cloud, benchmarks, ct);
+                await PruneStaleBehavioursAsync(cloudStatus, store, null, cloud, clock.GetUtcNow(), ct);
+                await OverlayCloudColabProgressAsync(cloudStatus, runArchive, clock.GetUtcNow(), ct);
+                return Results.Ok(cloudStatus);
             })
             .WithTags("Global")
             .WithName("GetGlobalFactory")
@@ -526,25 +532,49 @@ internal static class GlobalFactoryEndpoints
                     .Where(r => r.Status != BehaviourStatuses.Complete && !BehaviourSkills.NeedsCode(r.Skill, dynamicSkills))
                     .ToList();
 
+                const int maxBatchBehaviours = 5;
+                static int SkillOrder(string skill) => skill switch
+                {
+                    "stand" => 0,
+                    "walk" or "walk_slow" or "footwork" or "crawl" or "crawl_patrol" or "trot" or "run" or "scuttle" => 1,
+                    "hold_centre" => 3,
+                    _ => 2,
+                };
+
+                string[] candidateSkills = ["stand", "walk", "walk_slow", "footwork", "hold_centre"];
+                var targetCreature = runnable
+                    .OrderByDescending(r => laptop.UsesGpu(r.Skill, dynamicSkills))
+                    .ThenBy(r => SkillOrder(r.Skill))
+                    .ThenByDescending(r => r.Importance)
+                    .ThenBy(r => UniteCreatures.OrDefault(r.Creature), StringComparer.Ordinal)
+                    .Select(r => UniteCreatures.OrDefault(r.Creature))
+                    .FirstOrDefault()
+                    ?? creatureKinds
+                        .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                        .Where(kv => candidateSkills.Any(s => BehaviourSkills.Find(s, dynamicSkills) is not null && BehaviourSkills.Fits(s, kv.Value, dynamicSkills)))
+                        .Select(kv => kv.Key)
+                        .FirstOrDefault();
+
+                if (targetCreature is not null)
+                    runnable = runnable.Where(r => string.Equals(UniteCreatures.OrDefault(r.Creature), targetCreature, StringComparison.OrdinalIgnoreCase)).ToList();
+
                 double ItemHours(UniteBehaviourRecord r) =>
                     TrainingSchedule.EstimateRunHours(laptop.UsesGpu(r.Skill, dynamicSkills), quick: false, r.Skill, minTrainingHours: r.MinTrainingHours) + 0.15;
 
                 var estimatedHours = runnable.Sum(ItemHours);
-                string[] candidateSkills = ["stand", "walk", "walk_slow", "footwork", "hold_centre"];
-                foreach (var skill in candidateSkills)
+                if (targetCreature is not null)
                 {
-                    if (estimatedHours >= targetHours)
-                        break;
-                    var skillMeta = BehaviourSkills.Find(skill, dynamicSkills);
-                    if (skillMeta is null)
-                        continue;
-                    foreach (var (creature, kind) in creatureKinds.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                    var kind = creatureKinds.GetValueOrDefault(targetCreature);
+                    foreach (var skill in candidateSkills)
                     {
-                        if (estimatedHours >= targetHours)
+                        if (runnable.Count >= maxBatchBehaviours || estimatedHours >= targetHours)
                             break;
-                        if (existingPairs.Contains((creature, skill)) || !BehaviourSkills.Fits(skill, kind, dynamicSkills))
+                        var skillMeta = BehaviourSkills.Find(skill, dynamicSkills);
+                        if (skillMeta is null)
                             continue;
-                        var bid = BehaviourSkills.MakeId(creature, skill);
+                        if (existingPairs.Contains((targetCreature, skill)) || !BehaviourSkills.Fits(skill, kind, dynamicSkills))
+                            continue;
+                        var bid = BehaviourSkills.MakeId(targetCreature, skill);
                         if (takenIds.Contains(bid))
                             continue;
                         var title = skill.Replace('_', ' ');
@@ -554,7 +584,7 @@ internal static class GlobalFactoryEndpoints
                         {
                             Id = bid,
                             Title = title,
-                            Creature = creature,
+                            Creature = targetCreature,
                             Skill = skill,
                             Description = "Added by Prepare batch.",
                             Importance = 5,
@@ -567,19 +597,11 @@ internal static class GlobalFactoryEndpoints
                         if (write != UniteBehaviourWrite.Ok)
                             continue;
                         takenIds.Add(bid);
-                        existingPairs.Add((creature, skill));
+                        existingPairs.Add((targetCreature, skill));
                         runnable.Add(record);
                         estimatedHours += ItemHours(record);
                     }
                 }
-
-                static int SkillOrder(string skill) => skill switch
-                {
-                    "stand" => 0,
-                    "walk" or "walk_slow" or "footwork" or "crawl" or "crawl_patrol" or "trot" or "run" or "scuttle" => 1,
-                    "hold_centre" => 3,
-                    _ => 2,
-                };
 
                 var ordered = runnable
                     .OrderByDescending(r => laptop.UsesGpu(r.Skill, dynamicSkills))
@@ -587,6 +609,7 @@ internal static class GlobalFactoryEndpoints
                     .ThenByDescending(r => r.Importance)
                     .ThenBy(r => r.Creature, StringComparer.Ordinal)
                     .ThenBy(r => r.Skill, StringComparer.Ordinal)
+                    .Take(maxBatchBehaviours)
                     .ToList();
 
                 foreach (var r in ordered)
@@ -652,6 +675,212 @@ internal static class GlobalFactoryEndpoints
             enabledDevicesOverride: controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices);
         remote.ColabUsage = benchmarks.GetColabUsage();
         return remote;
+    }
+
+    private static async Task PruneStaleBehavioursAsync(
+        FactoryStatusDto status,
+        UniteBehaviourStore store,
+        string? repoRoot,
+        UniteFactoryCloudStore cloud,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var records = await store.ListAsync(ct);
+        if (records is null)
+            return;
+
+        var liveIds = records.Where(r => !r.Retired).Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var activeBehaviours = status.Training
+            .Select(t => t.Behaviour)
+            .Where(b => !string.IsNullOrWhiteSpace(b))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        bool IsStale(string? id)
+        {
+            if (string.IsNullOrWhiteSpace(id) || !id.StartsWith("behaviour:", StringComparison.OrdinalIgnoreCase))
+                return false;
+            var behId = id["behaviour:".Length..];
+            return !liveIds.Contains(behId) && !activeBehaviours.Contains(behId);
+        }
+
+        status.Queue.RemoveAll(q => IsStale(q.Id) || (!string.IsNullOrWhiteSpace(q.Behaviour) && !liveIds.Contains(q.Behaviour) && !activeBehaviours.Contains(q.Behaviour)));
+
+        if (status.Priorities is { Order.Count: > 0 } priorities && priorities.Order.Any(IsStale))
+        {
+            var cleaned = priorities.Order.Where(id => !IsStale(id)).ToList();
+            priorities.Order = cleaned;
+            priorities.UpdatedAt = now;
+            if (repoRoot is not null)
+            {
+                FactoryPriorities.Save(repoRoot, cleaned, now);
+                if (cloud.IsEnabled)
+                    _ = cloud.PublishPrioritiesAsync(repoRoot, now, CancellationToken.None);
+            }
+            else if (cloud.IsEnabled)
+            {
+                _ = cloud.SavePrioritiesAsync(cleaned, now, null, CancellationToken.None);
+            }
+        }
+    }
+
+    private static async Task OverlayCloudColabProgressAsync(
+        FactoryStatusDto status,
+        UniteRunArchive runArchive,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (!runArchive.IsEnabled || status.Training.Count == 0)
+            return;
+
+        var colabRuns = status.Training
+            .Where(t => string.Equals(t.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(t.RunId))
+            .ToList();
+        if (colabRuns.Count == 0)
+            return;
+
+        var ttl = TimeSpan.FromSeconds(10);
+        var finishedRuns = new System.Collections.Concurrent.ConcurrentBag<(
+            FactoryTrainingDto Run,
+            Dictionary<string, bool>? Corners,
+            DateTimeOffset? EndedAt,
+            int? ExitCode)>();
+
+        await Task.WhenAll(colabRuns.Select(async t =>
+        {
+            var bytes = await runArchive.ReadAsync(t.RunId!, "colab_status.json", ct, maxAge: ttl);
+            if (bytes is null || bytes.Length == 0)
+                return;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(bytes);
+                var root = doc.RootElement;
+                if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    return;
+
+                var cloudStatus = root.TryGetProperty("status", out var sEl) && sEl.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? sEl.GetString() : null;
+                if (cloudStatus is not null
+                    && (string.Equals(cloudStatus, "finished", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cloudStatus, "failed", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cloudStatus, "stopped", StringComparison.OrdinalIgnoreCase)))
+                {
+                    DateTimeOffset? endedAt = null;
+                    if (root.TryGetProperty("ended_at", out var eEl) && eEl.ValueKind == System.Text.Json.JsonValueKind.String
+                        && DateTimeOffset.TryParse(eEl.GetString(), System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                            out var parsedEnd))
+                    {
+                        endedAt = parsedEnd;
+                    }
+                    int? exitCode = root.TryGetProperty("exit_code", out var ecEl) && ecEl.TryGetInt32(out var ec) ? ec : null;
+                    Dictionary<string, bool>? corners = null;
+                    var evalBytes = await runArchive.ReadAsync(t.RunId!, "eval.json", ct, maxAge: ttl);
+                    if (evalBytes is { Length: > 0 })
+                    {
+                        try
+                        {
+                            using var evalDoc = System.Text.Json.JsonDocument.Parse(evalBytes);
+                            if (evalDoc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+                            {
+                                var parsed = new Dictionary<string, bool>(StringComparer.Ordinal);
+                                foreach (var prop in evalDoc.RootElement.EnumerateObject())
+                                {
+                                    if (prop.Value.ValueKind == System.Text.Json.JsonValueKind.Object
+                                        && prop.Value.TryGetProperty("pass", out var pEl)
+                                        && (pEl.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False))
+                                    {
+                                        parsed[prop.Name] = pEl.GetBoolean();
+                                    }
+                                }
+                                if (parsed.Count > 0)
+                                    corners = parsed;
+                            }
+                        }
+                        catch (System.Text.Json.JsonException)
+                        {
+                            // Ignore transient malformed eval blob.
+                        }
+                    }
+
+                    finishedRuns.Add((t, corners, endedAt, exitCode));
+                    return;
+                }
+
+                var cloudIter = root.TryGetProperty("iter", out var iEl) && iEl.TryGetInt64(out var iv) ? iv : (long?)null;
+                var cloudIters = root.TryGetProperty("iters", out var itEl) && itEl.TryGetInt64(out var itv) ? itv : (long?)null;
+                var cloudLine = root.TryGetProperty("last_line", out var lEl) && lEl.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? lEl.GetString() : null;
+
+                if (cloudIter is { } ci && ci >= (t.Iter ?? 0))
+                {
+                    t.Iter = ci;
+                    if (cloudIters is { } cis && cis > 0)
+                        t.Iters = cis;
+                    if (!string.IsNullOrWhiteSpace(cloudLine))
+                        t.LastLine = cloudLine;
+                    if (t.StartedAt is { } started)
+                        t.ElapsedS = Math.Max(0, (now - started).TotalSeconds);
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Ignore transient malformed status blob.
+            }
+        }));
+
+        if (finishedRuns.IsEmpty)
+            return;
+
+        foreach (var (run, corners, endedAt, _) in finishedRuns)
+        {
+            status.Training.Remove(run);
+            foreach (var q in status.Queue)
+            {
+                var matches = (!string.IsNullOrWhiteSpace(run.Behaviour) && !string.IsNullOrWhiteSpace(q.Behaviour)
+                        && string.Equals(q.Behaviour, run.Behaviour, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(run.Creature) && !string.IsNullOrWhiteSpace(run.Skill)
+                        && string.Equals(q.Creature, run.Creature, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(q.Skill, run.Skill, StringComparison.OrdinalIgnoreCase));
+                if (!matches)
+                    continue;
+                if (string.Equals(q.Status, "training", StringComparison.OrdinalIgnoreCase))
+                    q.Status = "queued";
+                if (corners is { Count: > 0 })
+                    q.Corners = corners;
+            }
+
+            if (corners is { Count: > 0 }
+                && !status.Results.Any(r => string.Equals(r.RunId, run.RunId, StringComparison.OrdinalIgnoreCase)))
+            {
+                var passed = corners.Count(kv => kv.Value);
+                var total = corners.Count;
+                var failing = corners.Where(kv => !kv.Value)
+                    .Select(kv => kv.Key)
+                    .OrderBy(k => k, StringComparer.Ordinal)
+                    .ToList();
+                status.Results.Insert(0, new FactoryResultDto
+                {
+                    RunId = run.RunId,
+                    Behaviour = run.Behaviour,
+                    Skill = run.Skill,
+                    FinishedAt = endedAt ?? now,
+                    CornersPassed = passed,
+                    CornersTotal = total,
+                    Failing = failing,
+                    Verdict = passed == total ? "promote" : "retry",
+                    Summary = failing.Count == 0
+                        ? $"{passed}/{total} conditions passed"
+                        : $"{passed}/{total} conditions; failing {string.Join(", ", failing)}",
+                });
+            }
+        }
+
+        if (status.Training.Count == 0
+            && string.Equals(status.Factory.Mode, "training", StringComparison.OrdinalIgnoreCase))
+        {
+            status.Factory.Mode = status.Factory.Paused ? "paused" : "idle";
+        }
     }
 
     private static IResult Problem(string detail, int status) => Results.Problem(detail, statusCode: status);

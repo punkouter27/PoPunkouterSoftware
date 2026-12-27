@@ -49,12 +49,26 @@
             {
                 var f = status.Factory;
                 var b = status.Budget;
-                var effectiveMode = InProgressRows.Count > 0 && !f.Paused ? "training" : f.Mode;
-                var isGo = !f.Paused && f.AutoCreate;
+                var isRunning = !f.Paused;
+                var isGo = isRunning && f.AutoCreate;
+                var isQueueOnly = isRunning && !f.AutoCreate;
                 var isStopped = f.Paused && !f.AutoCreate;
                 var isFullyStopped = isStopped && InProgressRows.Count == 0 && !f.CycleRunning;
+                var hasActive = InProgressRows.Count > 0 || f.CycleRunning;
+                var (stateLabel, stateTone, dotClass) = isGo
+                    ? (hasActive ? "Running · Full Autopilot" : "Active · Full Autopilot", StatusTone.Good, "is-go")
+                    : isQueueOnly
+                        ? (hasActive ? "Running · Queue Only" : "Active · Queue Only", StatusTone.Info, "is-queue")
+                        : isFullyStopped
+                            ? ("Stopped", StatusTone.Muted, "is-stopped")
+                            : isStopped
+                                ? ("Stopping…", StatusTone.Warn, "is-warn")
+                                : ("Paused", StatusTone.Warn, "is-warn");
                 <section class="factory-head" aria-label="Factory state">
-                    <SeverityBadge Tone="@ModeTone(effectiveMode)" Text="@(status.HasRun ? ModeLabel(effectiveMode) : InProgressRows.Count > 0 ? "Training" : "Not run yet")" />
+                    <span class="factory-state-pill">
+                        <span class="@($"factory-live-dot {dotClass}{(hasActive ? " is-pulsing" : "")}")" aria-hidden="true"></span>
+                        <SeverityBadge Tone="@stateTone" Text="@(status.HasRun || hasActive ? stateLabel : "Not run yet")" />
+                    </span>
                     @if (f.FocusModel is { Length: > 0 } fm && f.FocusTarget > 0)
                     {
                         <SeverityBadge Tone="StatusTone.Info" Text="@($"Focus: {UniteStepper.ModelName(fm)} · {f.FocusComplete}/{f.FocusTarget} complete")" />
@@ -73,32 +87,37 @@
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
                     <div class="factory-actions" role="group" aria-label="Software Factory controls">
-                        <RadzenButton Text="GO" Icon="play_arrow"
+                        <RadzenButton Text="@(isRunning ? "GO (Active)" : "GO")"
+                                      Icon="play_arrow"
                                       ButtonStyle="ButtonStyle.Success"
-                                      Variant="Variant.Filled"
+                                      Variant="@(isRunning ? Variant.Outlined : Variant.Filled)"
                                       Size="ButtonSize.Small"
                                       Click="GoFactoryAsync"
-                                      Disabled="@(_acting || isGo)"
+                                      Disabled="@(_acting || isRunning)"
                                       IsBusy="@_startingGo" BusyText="Starting…"
-                                      title="@(isGo ? "Factory is already going" : "Start automated model creation, behavior creation, and queue training")"
-                                      aria-label="GO — start automated model creation, behavior creation, and queue training" />
-                        <RadzenButton Text="Stop" Icon="stop"
+                                      title="@(isRunning ? "Factory is already running" : "Start automated model creation, behavior creation, and queue training")"
+                                      aria-label="@(isRunning ? "GO is already active" : "GO — start automated model creation, behavior creation, and queue training")" />
+                        <RadzenButton Text="@(isFullyStopped ? "Stopped" : !isRunning ? "Stopping…" : "Stop")" Icon="stop"
                                       ButtonStyle="ButtonStyle.Danger"
-                                      Variant="Variant.Filled"
+                                      Variant="@(!isRunning ? Variant.Outlined : Variant.Filled)"
                                       Size="ButtonSize.Small"
                                       Click="StopEverythingAsync"
-                                      Disabled="@(_acting || isFullyStopped)"
+                                      Disabled="@(_acting || !isRunning)"
                                       IsBusy="@_stoppingAll" BusyText="Stopping…"
-                                      title="@(isFullyStopped ? "Factory is already stopped" : "Stop all active training, queue processing, and model or behavior creation")"
-                                      aria-label="Stop — stop all active training and model or behavior creation" />
+                                      title="@(isFullyStopped ? "Factory is already stopped" : !isRunning ? "Factory is already stopping" : "Stop all active training, queue processing, and model or behavior creation")"
+                                      aria-label="@(isFullyStopped ? "Factory is already stopped" : !isRunning ? "Factory is already stopping" : "Stop — stop all active training and model or behavior creation")" />
                     </div>
                 </section>
                 @if (!isGo)
                 {
                     <p class="app-note factory-banner" role="status">
-                        @(isStopped
+                        @(isFullyStopped
                             ? "Stopped: all training and automatic model/behavior creation are off. Click GO to resume."
-                            : "Factory is partially paused. Click GO to run automated model/behavior creation and training, or Stop to halt everything.")
+                            : isStopped
+                                ? "Stopping active runs…"
+                                : isQueueOnly
+                                    ? "Running queue only: queued and active behaviors train normally, while automatic model/behavior creation and auto-publish are off. Click Stop to halt."
+                                    : "Paused: queue training is paused. Click GO to resume.")
                     </p>
                 }
             }
@@ -114,7 +133,7 @@
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
 
             var (consolidated, liveById) = BuildConsolidatedQueue();
-            var (completionById, bestScoreById) = BuildEvalProgressByRowId(consolidated);
+            var (completionById, bestScoreById, cornersById) = BuildEvalProgressByRowId(consolidated);
             var activeCount = InProgressRows.Count;
             var queuedHours = EstimateQueuedHours(consolidated);
             var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
@@ -181,7 +200,7 @@
                 else
                 {
                     <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById"
-                                       CompletionById="@completionById" BestScoreById="@bestScoreById"
+                                       CompletionById="@completionById" BestScoreById="@bestScoreById" CornersById="@cornersById"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync"

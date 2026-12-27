@@ -80,6 +80,40 @@
                             }
                         </div>
                     }
+                    @if (!TrainingQueueText.IsModel(q))
+                    {
+                        var corners = CornersOf(q);
+                        if (corners is { Count: > 0 })
+                        {
+                            var passed = corners.Count(kv => kv.Value);
+                            var total = corners.Count;
+                            var failedLabels = corners
+                                .Where(kv => !kv.Value)
+                                .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                                .Select(kv => GlobalBrainStore.CornerLabel(kv.Key, q.Creature))
+                                .ToList();
+                            <div class="training-queue__contracts" aria-label="@($"{passed} of {total} contract conditions passed")">
+                                @foreach (var kv in corners.OrderBy(c => c.Key, StringComparer.Ordinal))
+                                {
+                                    <span class="@($"training-queue__cdot {(kv.Value ? "is-pass" : "is-fail")}")"
+                                          title="@($"{GlobalBrainStore.CornerLabel(kv.Key, q.Creature)}: {(kv.Value ? "passed" : "failed")}")"
+                                          aria-hidden="true"></span>
+                                }
+                                <span class="training-queue__cdot-count">@passed/@total@(failedLabels.Count == 0 ? " passed" : $" · failed: {string.Join(", ", failedLabels)}")</span>
+                            </div>
+                        }
+                        else if (q.Status == "training" || live is not null || q.Attempts is > 0)
+                        {
+                            var expected = string.Equals(q.Creature, GlobalBrainStore.DefaultCreature, StringComparison.OrdinalIgnoreCase) ? 10 : 5;
+                            <div class="training-queue__contracts" aria-label="@($"0 of {expected} contract conditions evaluated yet")">
+                                @for (var dot = 0; dot < expected; dot++)
+                                {
+                                    <span class="training-queue__cdot is-pending" title="Awaiting evaluation" aria-hidden="true"></span>
+                                }
+                                <span class="training-queue__cdot-count">0/@expected · awaiting eval</span>
+                            </div>
+                        }
+                    }
                     <span class="is-phone-only training-queue__phone">
                         @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: live?.EstimatedEnd)
                     </span>
@@ -172,6 +206,9 @@
     /// <summary>Best prior evaluation score (e.g. "8/10") keyed by queue row id, shown on actively training rows.</summary>
     [Parameter] public IReadOnlyDictionary<string, string> BestScoreById { get; set; } = new Dictionary<string, string>();
 
+    /// <summary>Per-condition contract pass map (5 or 10 conditions) keyed by queue row id.</summary>
+    [Parameter] public IReadOnlyDictionary<string, Dictionary<string, bool>> CornersById { get; set; } = new Dictionary<string, Dictionary<string, bool>>();
+
     /// <summary>Optional highlighted behavior id (from ?behaviour=...).</summary>
     [Parameter] public string? HighlightBehaviour { get; set; }
 
@@ -238,6 +275,11 @@
 
     private string? BestScoreOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && BestScoreById.TryGetValue(id, out var score) ? score : null;
+
+    private IReadOnlyDictionary<string, bool>? CornersOf(FactoryQueueDto q) =>
+        q.Id is { Length: > 0 } id && CornersById.TryGetValue(id, out var corners) && corners.Count > 0
+            ? corners
+            : q.Corners.Count > 0 ? q.Corners : null;
 
     /// <summary>Live training progress % (only while actively training).</summary>
     private int? StatusPercentOf(FactoryQueueDto q)

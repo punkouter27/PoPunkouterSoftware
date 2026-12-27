@@ -113,13 +113,14 @@ public sealed class UniteRunArchive(IConfiguration config, TokenCredential crede
     }
 
     /// <summary>A file of an archived run, or null when it is not there (or the store cannot be read now).</summary>
-    public async Task<byte[]?> ReadAsync(string runId, string file, CancellationToken ct)
+    public async Task<byte[]?> ReadAsync(string runId, string file, CancellationToken ct, TimeSpan? maxAge = null)
     {
         if (!IsRunFolderName(runId) || !ReadableFiles.Contains(file) || Container() is not { } container)
             return null;
 
         var key = $"{runId}/{file}";
-        if (_reads.TryGetValue(key, out var hit) && DateTimeOffset.UtcNow - hit.At < ReadCacheFor)
+        var ttl = maxAge ?? ReadCacheFor;
+        if (_reads.TryGetValue(key, out var hit) && DateTimeOffset.UtcNow - hit.At < ttl)
             return hit.Bytes;
         try
         {

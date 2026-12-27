@@ -202,6 +202,9 @@ public sealed class FactoryQueueDto
     /// <summary>The work id it waits for (a model's walk waits for its stand to pass).</summary>
     public string? WaitingFor { get; set; }
 
+    /// <summary>Per-condition evaluation pass map (5 conditions for virtual models, 10 for Unitree R1) when available.</summary>
+    public Dictionary<string, bool> Corners { get; set; } = [];
+
     /// <summary>
     /// In the Training page's queue, where the owner orders it: waiting, training now (its next try keeps the place),
     /// or waiting for another item. Blocked (needs new code) and given-up items are listed apart.

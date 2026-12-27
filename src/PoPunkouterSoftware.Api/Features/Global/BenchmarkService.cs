@@ -14,7 +14,8 @@ public sealed class BenchmarkService(
     LocalTrainingService local,
     BehaviourLaptopTrainer laptop,
     TimeProvider clock,
-    ILogger<BenchmarkService> logger)
+    ILogger<BenchmarkService> logger,
+    UniteFactoryCloudStore? factoryCloud = null)
 {
     private const string HistoryRelativePath = "unite/benchmarks/history.json";
     private const string JsonPrefix = "BENCHMARK_JSON:";
@@ -124,6 +125,7 @@ public sealed class BenchmarkService(
         return new BenchmarkSuiteDto
         {
             LocalAvailable = local.IsAvailable,
+            CloudQueueAvailable = factoryCloud is { IsEnabled: true },
             Running = running,
             ActiveSummary = summary,
             ProbedAt = probedAt,
@@ -133,17 +135,120 @@ public sealed class BenchmarkService(
         };
     }
 
+    public async Task<BenchmarkSuiteDto> GetSuiteAsync(bool forceProbe = false, CancellationToken ct = default)
+    {
+        var backends = GetComputeBackends(forceProbe);
+        var colabUsage = GetColabUsage(forceProbe);
+        bool running;
+        string? summary;
+        DateTimeOffset? probedAt;
+        lock (_gate)
+        {
+            running = _running;
+            summary = _activeSummary;
+            probedAt = _lastProbeAt;
+        }
+
+        var cloudQueueAvailable = factoryCloud is { IsEnabled: true };
+        var queuedForPc = false;
+        List<BenchmarkResultDto> history;
+
+        if (local.IsAvailable)
+        {
+            history = ReadHistory();
+            if (history.Count == 0 && cloudQueueAvailable)
+                history = await factoryCloud!.ReadBenchmarkHistoryAsync(ct, forceProbe) ?? [];
+        }
+        else if (cloudQueueAvailable)
+        {
+            history = await factoryCloud!.ReadBenchmarkHistoryAsync(ct, forceProbe) ?? [];
+            var pendingRaw = await factoryCloud.ReadBenchmarkRequestAsync(ct, forceProbe);
+            if (TryDescribePendingRequest(pendingRaw, clock.GetUtcNow()) is { } pendingSummary)
+            {
+                queuedForPc = true;
+                summary = pendingSummary;
+            }
+        }
+        else
+        {
+            history = [];
+        }
+
+        return new BenchmarkSuiteDto
+        {
+            LocalAvailable = local.IsAvailable,
+            CloudQueueAvailable = cloudQueueAvailable,
+            QueuedForPc = queuedForPc,
+            Running = running,
+            ActiveSummary = summary,
+            ProbedAt = probedAt,
+            ColabUsage = colabUsage,
+            Backends = backends,
+            History = history,
+        };
+    }
+
     public (BenchmarkSuiteDto? Suite, string? Problem) StartRun(BenchmarkRunRequest request)
     {
+        var (modelId, skill, methods, seconds, validationProblem) = ValidateRunRequest(request);
+        if (validationProblem is not null)
+            return (null, validationProblem);
         if (!local.IsAvailable || local.RepoRoot is not { } root)
             return (null, "Benchmarks can only be launched when the site runs locally on your PC (http://localhost:8000).");
 
+        var problem = LaunchLocalSuite(root, request, modelId, skill, methods, seconds);
+        return problem is null ? (GetSuite(), null) : (null, problem);
+    }
+
+    public async Task<(BenchmarkSuiteDto? Suite, string? Problem)> StartRunAsync(BenchmarkRunRequest request, CancellationToken ct = default)
+    {
+        var (modelId, skill, methods, seconds, validationProblem) = ValidateRunRequest(request);
+        if (validationProblem is not null)
+            return (null, validationProblem);
+
+        if (local.IsAvailable && local.RepoRoot is { } root)
+        {
+            var problem = LaunchLocalSuite(root, request, modelId, skill, methods, seconds);
+            return problem is null ? (await GetSuiteAsync(forceProbe: false, ct), null) : (null, problem);
+        }
+
+        if (factoryCloud is { IsEnabled: true })
+        {
+            var modelName = modelId;
+            var behaviourId = string.IsNullOrWhiteSpace(request.BehaviourId) ? $"{modelId}_{skill}" : request.BehaviourId.Trim();
+            var behaviourTitle = string.IsNullOrWhiteSpace(request.BehaviourTitle) ? skill : request.BehaviourTitle.Trim();
+            var now = clock.GetUtcNow();
+            var payload = new
+            {
+                id = Guid.NewGuid().ToString("N")[..12],
+                requested_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
+                model_id = modelId,
+                model_name = modelName,
+                behaviour_id = behaviourId,
+                behaviour_title = behaviourTitle,
+                skill,
+                methods,
+                duration_seconds = seconds,
+            };
+            var (ok, error) = await factoryCloud.SaveBenchmarkRequestAsync(JsonSerializer.Serialize(payload, FileJson), ct);
+            if (!ok)
+                return (null, error ?? "Could not queue benchmark in Azure Blob Storage.");
+
+            _ = await factoryCloud.RequestCheckAsync(now, ct);
+            return (await GetSuiteAsync(forceProbe: true, ct), null);
+        }
+
+        return (null, "Benchmarks require either the local app on your PC or Azure Blob Storage configured.");
+    }
+
+    private static (string ModelId, string Skill, List<string> Methods, int Seconds, string? Problem) ValidateRunRequest(BenchmarkRunRequest request)
+    {
         var modelId = request.ModelId?.Trim() ?? "";
         var skill = request.Skill?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(modelId))
-            return (null, "Choose a model before running a benchmark.");
+            return ("", "", [], 0, "Choose a model before running a benchmark.");
         if (string.IsNullOrWhiteSpace(skill))
-            return (null, "Choose a behavior or skill before running a benchmark.");
+            return ("", "", [], 0, "Choose a behavior or skill before running a benchmark.");
 
         var methods = (request.Methods ?? [])
             .Where(m => ComputeBackendIds.Ordered.Contains(m, StringComparer.OrdinalIgnoreCase))
@@ -151,17 +256,22 @@ public sealed class BenchmarkService(
             .OrderBy(m => Array.IndexOf(ComputeBackendIds.Ordered, m.ToLowerInvariant()))
             .ToList();
         if (methods.Count == 0)
-            return (null, "Select at least one compute method to benchmark.");
+            return ("", "", [], 0, "Select at least one compute method to benchmark.");
 
         var seconds = Math.Clamp(request.DurationSeconds <= 0 ? 60 : request.DurationSeconds, 10, 300);
+        return (modelId, skill, methods, seconds, null);
+    }
+
+    private string? LaunchLocalSuite(string root, BenchmarkRunRequest request, string modelId, string skill, List<string> methods, int seconds)
+    {
         var scriptPath = Path.Combine(root, "scripts", "global", "unite_benchmark.py");
         if (!File.Exists(scriptPath))
-            return (null, "Benchmark runner script (scripts/global/unite_benchmark.py) was not found.");
+            return "Benchmark runner script (scripts/global/unite_benchmark.py) was not found.";
 
         lock (_gate)
         {
             if (_running)
-                return (null, "A benchmark run is already in progress. Wait for it to finish before starting another.");
+                return "A benchmark run is already in progress. Wait for it to finish before starting another.";
             _running = true;
             _activeSummary = $"Preparing {methods.Count} method(s) for {modelId} · {skill} ({seconds}s each)...";
         }
@@ -171,7 +281,7 @@ public sealed class BenchmarkService(
         var behaviourTitle = string.IsNullOrWhiteSpace(request.BehaviourTitle) ? skill : request.BehaviourTitle.Trim();
 
         _ = Task.Run(() => ExecuteSuiteAsync(root, scriptPath, modelId, modelName, behaviourId, behaviourTitle, skill, methods, seconds));
-        return (GetSuite(), null);
+        return null;
     }
 
     public bool DeleteResult(string id)
@@ -188,10 +298,89 @@ public sealed class BenchmarkService(
         }
     }
 
+    public async Task<bool> DeleteResultAsync(string id, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return false;
+        if (local.IsAvailable)
+        {
+            List<BenchmarkResultDto>? updated = null;
+            lock (_gate)
+            {
+                var items = ReadHistoryUnlocked();
+                if (items.RemoveAll(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase)) > 0)
+                {
+                    SaveHistoryUnlocked(items);
+                    updated = items;
+                }
+            }
+            if (updated is not null)
+            {
+                if (factoryCloud is { IsEnabled: true })
+                    _ = await factoryCloud.SaveBenchmarkHistoryAsync(updated, ct);
+                return true;
+            }
+            return false;
+        }
+
+        if (factoryCloud is { IsEnabled: true })
+        {
+            var items = await factoryCloud.ReadBenchmarkHistoryAsync(ct, force: true) ?? [];
+            if (items.RemoveAll(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase)) == 0)
+                return false;
+            return await factoryCloud.SaveBenchmarkHistoryAsync(items, ct);
+        }
+        return false;
+    }
+
     public void ClearHistory()
     {
         lock (_gate)
             SaveHistoryUnlocked([]);
+    }
+
+    public async Task ClearHistoryAsync(CancellationToken ct = default)
+    {
+        if (local.IsAvailable)
+        {
+            ClearHistory();
+            if (factoryCloud is { IsEnabled: true })
+                _ = await factoryCloud.SaveBenchmarkHistoryAsync([], ct);
+        }
+        else if (factoryCloud is { IsEnabled: true })
+        {
+            _ = await factoryCloud.SaveBenchmarkHistoryAsync([], ct);
+        }
+    }
+
+    private static string? TryDescribePendingRequest(string? raw, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            var r = doc.RootElement;
+            if (Str(r, "requested_at") is not { } reqAtRaw
+                || !DateTimeOffset.TryParse(reqAtRaw, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                    out var reqAt)
+                || now - reqAt > TimeSpan.FromHours(4))
+            {
+                return null;
+            }
+            var modelId = Str(r, "model_id") ?? "model";
+            var behaviourTitle = Str(r, "behaviour_title") ?? Str(r, "skill") ?? "behavior";
+            var seconds = Lng(r, "duration_seconds") ?? 60;
+            var methodCount = r.TryGetProperty("methods", out var m) && m.ValueKind == JsonValueKind.Array ? m.GetArrayLength() : 0;
+            if (methodCount == 0)
+                return null;
+            return $"Queued for PC: {methodCount} method(s) on {modelId} · {behaviourTitle} ({seconds}s each) — runs on next Software Factory cycle.";
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -364,6 +553,7 @@ public sealed class BenchmarkService(
                     _activeSummary = $"Running {i + 1}/{methods.Count}: {ComputeBackendIds.Label(method)} on {modelName} · {behaviourTitle} ({seconds}s probe)...";
 
                 var result = await RunSingleMethodAsync(root, python, scriptPath, modelId, modelName, behaviourId, behaviourTitle, skill, method, seconds);
+                List<BenchmarkResultDto> snapshot;
                 lock (_gate)
                 {
                     var history = ReadHistoryUnlocked();
@@ -371,7 +561,10 @@ public sealed class BenchmarkService(
                     if (history.Count > 200)
                         history.RemoveRange(200, history.Count - 200);
                     SaveHistoryUnlocked(history);
+                    snapshot = [.. history];
                 }
+                if (factoryCloud is { IsEnabled: true })
+                    _ = factoryCloud.SaveBenchmarkHistoryAsync(snapshot, CancellationToken.None);
             }
         }
         catch (Exception ex)

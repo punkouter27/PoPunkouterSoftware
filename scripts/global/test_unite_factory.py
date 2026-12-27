@@ -344,7 +344,7 @@ class WorkListAndRecipes(unittest.TestCase):
             finally:
                 F.CREATURES = orig_creatures
 
-        # Verify 1:10 model focus loop: focus one model until 10 complete behaviors, then create the next.
+        # Verify 1-model / 5-behavior focus loop and hard queue caps.
         with tempfile.TemporaryDirectory() as tmp_f:
             froot = Path(tmp_f)
             cdir = froot / "creatures"
@@ -355,7 +355,7 @@ class WorkListAndRecipes(unittest.TestCase):
             brains_file.write_text(
                 json.dumps(
                     {
-                        "brains": [{"creature": "model_done", "skill": f"s{i}"} for i in range(10)]
+                        "brains": [{"creature": "model_done", "skill": f"s{i}"} for i in range(5)]
                         + [{"creature": "model_focus", "skill": "stand"}]
                     }
                 ),
@@ -367,13 +367,15 @@ class WorkListAndRecipes(unittest.TestCase):
                 "model_focus": {
                     **self.charter["model_focus"],
                     "enabled": True,
-                    "target_behaviors_per_model": 10,
+                    "target_behaviors_per_model": 5,
+                    "max_queued_models": 1,
+                    "max_queued_behaviors": 5,
                 },
             }
             focus, done, target = F.select_focus_model(
                 fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
             )
-            self.assertEqual((focus, done, target), ("model_focus", 1, 10))
+            self.assertEqual((focus, done, target), ("model_focus", 1, 5))
             with mock.patch.object(F, "build_audience", return_value=True) as mock_build:
                 focus2, done2, _ = F.ensure_focus_model(
                     fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
@@ -389,8 +391,45 @@ class WorkListAndRecipes(unittest.TestCase):
                         "model_focus", fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
                     )
                 )
-            self.assertEqual(len(added_skills), 9, "1 complete + 9 added = 10 target")
+            self.assertEqual(len(added_skills), 4, "1 complete + 4 added = 5 target")
             self.assertNotIn("stand", added_skills)
+            # Never add behaviors for a 2nd model while another model already has active queued work.
+            other_queued = {
+                "other_model/walk": {
+                    "id": "other_model_walk",
+                    "creature": "other_model",
+                    "skill": "walk",
+                    "status": "not-trained",
+                    "queued": True,
+                }
+            }
+            other_added = []
+            with mock.patch.object(
+                F, "add_behaviour", side_effect=lambda it, _: other_added.append(it["skill"]) or it["skill"]
+            ):
+                self.assertFalse(
+                    F.ensure_focus_behaviours(
+                        "model_focus", fstate, fcharter, other_queued, creatures_dir=cdir, brains_path=brains_file
+                    )
+                )
+            self.assertEqual(other_added, [])
+            # select_focus_model stays on an already-queued model instead of switching to a 2nd model.
+            (cdir / "other_model").mkdir(parents=True)
+            (cdir / "other_model" / "contract.json").write_text(json.dumps({"kind": "quadruped"}), encoding="utf-8")
+            stay_focus, _, _ = F.select_focus_model(
+                fstate, fcharter, other_queued, creatures_dir=cdir, brains_path=brains_file
+            )
+            self.assertEqual(stay_focus, "other_model")
+            fstate.data["focus_model"] = "model_focus"
+            # cap_work_queue trims a 2-model, 7-item queue to 1 model and 5 items (preserving active training).
+            raw_queue = [
+                {"id": f"m1_{i}", "creature": "model_focus", "status": "training" if i == 6 else "queued"}
+                for i in range(7)
+            ] + [{"id": "m2_0", "creature": "other_model", "status": "queued"}]
+            capped = F.cap_work_queue(raw_queue, fcharter)
+            self.assertEqual(len(capped), 5)
+            self.assertEqual({it["creature"] for it in capped}, {"model_focus"})
+            self.assertTrue(any(it["id"] == "m1_6" and it["status"] == "training" for it in capped))
             # work_items pins focus_model to the front and suppresses non-focus proposals/audience.
             fbeh = {
                 "model_focus/hold_centre": {
@@ -442,22 +481,44 @@ class WorkListAndRecipes(unittest.TestCase):
                 site_up=True,
             )
             self.assertIn("model_focus", why or "")
-            # Once every model reaches 10 complete behaviors, ensure_focus_model creates a new one.
+            # Once every model reaches 5 complete behaviors (and queue is empty), ensure_focus_model creates a new one.
             brains_file.write_text(
                 json.dumps(
                     {
-                        "brains": [{"creature": "model_done", "skill": f"s{i}"} for i in range(10)]
-                        + [{"creature": "model_focus", "skill": f"s{i}"} for i in range(10)]
+                        "brains": [{"creature": "model_done", "skill": f"s{i}"} for i in range(5)]
+                        + [{"creature": "model_focus", "skill": f"s{i}"} for i in range(5)]
+                        + [{"creature": "other_model", "skill": f"s{i}"} for i in range(5)]
                     }
                 ),
                 encoding="utf-8",
             )
             with mock.patch.object(F, "build_audience", return_value=True) as mock_build:
+                held_focus, _, _ = F.ensure_focus_model(
+                    fstate, fcharter, other_queued, creatures_dir=cdir, brains_path=brains_file
+                )
+                self.assertEqual(held_focus, "other_model")
+                mock_build.assert_not_called()
+            ext_queued = {
+                "ext_model/walk": {
+                    "id": "ext_model_walk",
+                    "creature": "ext_model",
+                    "skill": "walk",
+                    "status": "not-trained",
+                    "queued": True,
+                }
+            }
+            with mock.patch.object(F, "build_audience", return_value=True) as mock_build:
+                blocked_focus, _, _ = F.ensure_focus_model(
+                    fstate, fcharter, ext_queued, creatures_dir=cdir, brains_path=brains_file
+                )
+                self.assertIsNone(blocked_focus)
+                mock_build.assert_not_called()
+            with mock.patch.object(F, "build_audience", return_value=True) as mock_build:
                 next_focus, next_done, next_target = F.ensure_focus_model(
                     fstate, fcharter, {}, creatures_dir=cdir, brains_path=brains_file
                 )
                 mock_build.assert_called_once()
-                self.assertEqual((next_done, next_target), (0, 10))
+                self.assertEqual((next_done, next_target), (0, 5))
                 self.assertEqual(fstate.data["focus_model"], next_focus)
             # prune_completed_priorities drops completed/passing items while keeping incomplete ones.
             prune_path = froot / "priorities.json"
@@ -649,6 +710,19 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(g3["flags"][g3["flags"].index("--slope-on-prob") + 1], "0.95")
         self.assertIn("fall=40", grs)
         self.assertIn("upright=2.5", grs)
+        # Locomotion slope retries also boost track_lin_vel_xy so policies keep pace uphill.
+        self.state.data["runs"]["sp1"] = {
+            "plan": {"creature": "audience_spider8", "skill": "walk"},
+            "result": {"run_id": "sp1", "skill": "walk", "failing": ["slope"], "verdict": "retry", "finished_at": "t1"},
+        }
+        self.state.data["runs"]["sp2"] = {
+            "plan": {"creature": "audience_spider8", "skill": "walk"},
+            "result": {"run_id": "sp2", "skill": "walk", "failing": ["slope"], "verdict": "retry", "finished_at": "t2"},
+        }
+        sp3 = F.recipe({"creature": "audience_spider8", "skill": "walk"}, self.state, self.charter)
+        sprs = sp3["flags"][sp3["flags"].index("--reward-scale") + 1]
+        self.assertIn("upright=2.5", sprs)
+        self.assertIn("track_lin_vel_xy=5", sprs)
 
     def test_posture_skills_train_like_the_posture_pipelines_and_retries_continue(self):
         self.assertTrue({"arm_reach", "cheer", "supine_glute_bridge"} <= F.posture_skills())
@@ -1026,6 +1100,61 @@ class ColabCliBridgeTests(unittest.TestCase):
             self.assertTrue((root / "seeds" / "audience_spider8__stand" / "latest.pt").is_file())
             self.assertTrue(st.data["pending_adopt"])
             self.assertEqual(st.data["runs"][f_rid]["result"]["verdict"], "retry")
+
+            # Verify direct-Azure auto-publish fallback runs only in GO mode when localhost is stopped.
+            beh_map = {"audience_spider8/stand": {"id": "audience_spider8_stand", "status": "in-progress"}}
+            # Prevent kim_stand (which has no policy_sha256 here) from interfering; test spider8.
+            l_res["brain_dir"] = str(l_dir)
+            with (
+                mock.patch.object(F, "owner_controls", return_value={"paused": False, "auto_create": False}),
+                mock.patch.object(F, "_azure_complete_behaviour", return_value="audience_spider8_stand_v1") as az_pub,
+            ):
+                self.assertFalse(F.auto_publish_promoted(st, beh_map, site_up=False))
+                az_pub.assert_not_called()
+            with (
+                mock.patch.object(F, "owner_controls", return_value={"paused": False, "auto_create": True}),
+                mock.patch.object(F, "_azure_complete_behaviour", return_value="audience_spider8_stand_v1") as az_pub,
+            ):
+                self.assertTrue(F.auto_publish_promoted(st, beh_map, site_up=False))
+                az_pub.assert_called_once()
+                self.assertTrue(l_res["auto_published"])
+                self.assertEqual(beh_map["audience_spider8/stand"]["status"], "complete")
+                self.assertTrue(
+                    any(
+                        e.get("kind") == "published" and e.get("behaviour") == "audience_spider8_stand"
+                        for e in st.new_events
+                    )
+                )
+
+            # Verify cloud-queued benchmark executes once, persists history, deletes request blob, and deduplicates.
+            bench_hist = root / "benchmarks" / "history.json"
+            bench_req = {
+                "id": "breq1",
+                "model_id": "go2",
+                "model_name": "Go2",
+                "behaviour_id": "go2_stand",
+                "behaviour_title": "Stand",
+                "skill": "stand",
+                "methods": ["laptop_cpu"],
+                "duration_seconds": 30,
+            }
+            fake_proc = mock.Mock(
+                returncode=0,
+                stdout='BENCHMARK_JSON:{"status":"ok","hardware":"x64","duration_seconds":30,"steps_completed":60000,"steps_per_second":2000,"iterations_completed":10,"projected_full_steps":10000000,"projected_full_minutes":83.3,"cost_per_hour_usd":0.0,"projected_full_cost_usd":0.0}\n',
+                stderr="",
+            )
+            with (
+                mock.patch.object(F, "_azure_download_json", return_value=(True, bench_req)),
+                mock.patch.object(F, "_azure_delete_blob", return_value=True) as del_blob,
+                mock.patch.object(F, "_azure_upload_file", return_value=True) as up_blob,
+                mock.patch.object(F.subprocess, "run", return_value=fake_proc),
+            ):
+                self.assertTrue(F.run_pending_cloud_benchmark(st, history_path=bench_hist))
+                del_blob.assert_called_once_with("_factory/benchmark_request.json")
+                up_blob.assert_called_once_with("_factory/benchmark_history.json", bench_hist)
+                saved = json.loads(bench_hist.read_text(encoding="utf-8"))
+                self.assertEqual((len(saved), saved[0]["status"], saved[0]["stepsPerSecond"]), (1, "ok", 2000.0))
+                self.assertFalse(F.run_pending_cloud_benchmark(st, history_path=bench_hist))
 
     def test_colab_allocation_refusal_does_not_burn_retry_attempt(self):
         with tempfile.TemporaryDirectory() as d:

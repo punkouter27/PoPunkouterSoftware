@@ -14,13 +14,13 @@ internal static class GlobalBenchmarkEndpoints
             .WithTags("Global")
             .RequireAuthorization();
 
-        group.MapGet("", (bool? refresh, BenchmarkService benchmarks) =>
-                Results.Ok(benchmarks.GetSuite(forceProbe: refresh == true)))
+        group.MapGet("", async (bool? refresh, BenchmarkService benchmarks, CancellationToken ct) =>
+                Results.Ok(await benchmarks.GetSuiteAsync(forceProbe: refresh == true, ct)))
             .WithName("GetGlobalBenchmarks");
 
-        group.MapPost("/run", (BenchmarkRunRequest body, BenchmarkService benchmarks) =>
+        group.MapPost("/run", async (BenchmarkRunRequest body, BenchmarkService benchmarks, CancellationToken ct) =>
             {
-                var (suite, problem) = benchmarks.StartRun(body ?? new BenchmarkRunRequest());
+                var (suite, problem) = await benchmarks.StartRunAsync(body ?? new BenchmarkRunRequest(), ct);
                 return suite is not null
                     ? Results.Accepted("/api/global/benchmarks", suite)
                     : Results.Problem(problem ?? "Could not start benchmark.", statusCode: StatusCodes.Status409Conflict);
@@ -28,17 +28,17 @@ internal static class GlobalBenchmarkEndpoints
             .WithName("RunGlobalBenchmarks")
             .RequireSameOrigin();
 
-        group.MapDelete("/{id}", (string id, BenchmarkService benchmarks) =>
-                benchmarks.DeleteResult(id)
-                    ? Results.Ok(benchmarks.GetSuite())
+        group.MapDelete("/{id}", async (string id, BenchmarkService benchmarks, CancellationToken ct) =>
+                await benchmarks.DeleteResultAsync(id, ct)
+                    ? Results.Ok(await benchmarks.GetSuiteAsync(forceProbe: false, ct))
                     : Results.Problem("Benchmark result not found.", statusCode: StatusCodes.Status404NotFound))
             .WithName("DeleteGlobalBenchmark")
             .RequireSameOrigin();
 
-        group.MapDelete("", (BenchmarkService benchmarks) =>
+        group.MapDelete("", async (BenchmarkService benchmarks, CancellationToken ct) =>
             {
-                benchmarks.ClearHistory();
-                return Results.Ok(benchmarks.GetSuite());
+                await benchmarks.ClearHistoryAsync(ct);
+                return Results.Ok(await benchmarks.GetSuiteAsync(forceProbe: false, ct));
             })
             .WithName("ClearGlobalBenchmarks")
             .RequireSameOrigin();

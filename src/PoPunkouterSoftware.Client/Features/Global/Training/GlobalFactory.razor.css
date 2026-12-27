@@ -19,6 +19,57 @@
     background: var(--po-surface-2);
 }
 
+.factory-state-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.factory-live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--po-text-muted);
+}
+
+.factory-live-dot.is-go {
+    background: var(--po-success);
+}
+
+.factory-live-dot.is-queue {
+    background: var(--po-info);
+}
+
+.factory-live-dot.is-warn {
+    background: var(--po-warning);
+}
+
+.factory-live-dot.is-stopped {
+    background: var(--po-text-muted);
+}
+
+.factory-live-dot.is-pulsing {
+    animation: factory-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes factory-pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.82);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .factory-live-dot.is-pulsing {
+        animation: none;
+    }
+}
+
 .factory-note {
     font-size: var(--po-text-sm);
 }
