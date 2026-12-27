@@ -710,6 +710,19 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(g3["flags"][g3["flags"].index("--slope-on-prob") + 1], "0.95")
         self.assertIn("fall=40", grs)
         self.assertIn("upright=2.5", grs)
+        # Locomotion slope retries also boost track_lin_vel_xy so policies keep pace uphill.
+        self.state.data["runs"]["sp1"] = {
+            "plan": {"creature": "audience_spider8", "skill": "walk"},
+            "result": {"run_id": "sp1", "skill": "walk", "failing": ["slope"], "verdict": "retry", "finished_at": "t1"},
+        }
+        self.state.data["runs"]["sp2"] = {
+            "plan": {"creature": "audience_spider8", "skill": "walk"},
+            "result": {"run_id": "sp2", "skill": "walk", "failing": ["slope"], "verdict": "retry", "finished_at": "t2"},
+        }
+        sp3 = F.recipe({"creature": "audience_spider8", "skill": "walk"}, self.state, self.charter)
+        sprs = sp3["flags"][sp3["flags"].index("--reward-scale") + 1]
+        self.assertIn("upright=2.5", sprs)
+        self.assertIn("track_lin_vel_xy=5", sprs)
 
     def test_posture_skills_train_like_the_posture_pipelines_and_retries_continue(self):
         self.assertTrue({"arm_reach", "cheer", "supine_glute_bridge"} <= F.posture_skills())

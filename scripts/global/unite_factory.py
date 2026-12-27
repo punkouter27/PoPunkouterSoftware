@@ -2192,7 +2192,11 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
                 slope_p = 0.9 if slope_fails == 1 else 0.95
                 flags += ["--slope-on-prob", str(slope_p)]
                 rs["upright"] = 2.0 + 0.5 * (min(slope_fails, 2) - 1)
-                notes.append("stronger slope and upright training")
+                if skill in ("walk", "walk_slow", "footwork", "trot", "trotting_pace", "run", "scuttle"):
+                    rs["track_lin_vel_xy"] = 4.0 if slope_fails == 1 else 5.0
+                    notes.append("stronger slope, upright, and velocity tracking")
+                else:
+                    notes.append("stronger slope and upright training")
             if motor_fails:
                 rs["torque_l2"] = 2.5 + 1.5 * (min(motor_fails, 2) - 1)
                 notes.append("bigger torque penalty")
