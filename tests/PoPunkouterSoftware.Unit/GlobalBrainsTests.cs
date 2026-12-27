@@ -391,6 +391,96 @@ public sealed class GlobalBrainsTests : IDisposable
             GlobalBrainStore.CornerLabel("slope", "go2").Should().Be("5° slope");
             GlobalBrainStore.GalleryUrl("go2.webp").Should().Be("/api/global/unite/gallery/go2.webp");
         });
+        Step.Run("DeployedUniteAssets_MergesExportsAndRemoteMetadata", () =>
+        {
+            var assets = new DeployedUniteAssets();
+            assets.AddExportEvents(
+            [
+                new UniteHistoryEntryDto
+                {
+                    Key = "export:pack:PoRaceUnreal:go2:123",
+                    Kind = HistoryKinds.Export,
+                    Outcome = HistoryOutcomes.Ok,
+                    Action = "Pushed go2 pack (2 brain(s)) to GitHub (PoRaceUnreal)",
+                    Creature = "go2",
+                    Details = ["Model: go2", "Repo: PoRaceUnreal", "Brains: go2_walk_v1, go2_run_v1", "SHA-256: aaa111, bbb222"],
+                },
+                new UniteHistoryEntryDto
+                {
+                    Key = "export:repo:PoBoxUnreal:r1_stand_v5:124",
+                    Kind = HistoryKinds.Export,
+                    Outcome = HistoryOutcomes.Ok,
+                    Action = "Copied r1_stand_v5 to PoBoxUnreal",
+                    Creature = "unitree_r1_a5",
+                    Details = ["Brain: r1_stand_v5 (release)", "Repo: PoBoxUnreal", "SHA-256: ccc333"],
+                },
+                new UniteHistoryEntryDto
+                {
+                    Key = "export:pack:PoBoxUnreal:audience_worm3:125",
+                    Kind = HistoryKinds.Export,
+                    Outcome = HistoryOutcomes.Ok,
+                    Action = "Dry-run verified audience_worm3 pack (1 brain(s)) for PoBoxUnreal",
+                    Creature = "audience_worm3",
+                    Details = ["Model: audience_worm3", "Repo: PoBoxUnreal", "Brains: audience_worm3_crawl_patrol_v1", "Mode: dry-run (no commit/push)"],
+                },
+                new UniteHistoryEntryDto
+                {
+                    Key = "export:pack:PoHillKingUnreal:go2:126",
+                    Kind = HistoryKinds.Export,
+                    Outcome = HistoryOutcomes.Failed,
+                    Action = "Pushed go2 pack to GitHub (PoHillKingUnreal)",
+                    Creature = "go2",
+                    Details = ["Model: go2", "Repo: PoHillKingUnreal", "Brains: go2_walk_v1"],
+                },
+                new UniteHistoryEntryDto
+                {
+                    Key = "delete:go2:127",
+                    Kind = HistoryKinds.Delete,
+                    Outcome = HistoryOutcomes.Ok,
+                    Action = "Deleted go2",
+                    Creature = "go2",
+                    Details = ["Repo: PoHillKingUnreal"],
+                },
+            ]);
+
+            assets.AppsScanned.Should().Be(0, "export events and remote files must not bump the local sibling count");
+            assets.AppsUsingModel("go2").Should().Equal("PoRaceUnreal");
+            assets.AppsUsingBrain("aaa111", "go2_walk_v1").Should().Equal("PoRaceUnreal");
+            assets.AppsUsingBrain("bbb222", "go2_run_v1").Should().Equal("PoRaceUnreal");
+            assets.AppsUsingModel("unitree_r1_a5").Should().Equal("PoBoxUnreal");
+            assets.AppsUsingBrain("ccc333", "r1_stand_v5").Should().Equal("PoBoxUnreal");
+            assets.AppsUsingBrain("", "audience_worm3_crawl_patrol_v1").Should().BeEmpty("dry-run exports must be ignored");
+            assets.DeployedBrainShas("aaa111", "go2_walk_v1").Should().ContainKey("PoRaceUnreal").WhoseValue.Should().Be("aaa111");
+
+            var parsedDeployed = DeployedUniteAssets.ParseDeployedJson("""
+                {"models":{"go2":{"brains":["go2_walk_v1"]},"audience_worm3":{"brains":["audience_worm3_crawl_patrol_v1"]}}}
+                """);
+            parsedDeployed.Select(p => p.ModelId).Should().Equal("go2", "audience_worm3");
+
+            assets.MergeRemoteAppFiles("PoBasketballUnreal",
+                contractsLockJson: """{"creatures":[{"id":"go2"}]}""",
+                registryJson: """{"policies":[{"name":"go2_walk_v1","policy_sha256":"zzz999","creature":"go2"}]}""",
+                deployedJson: """{"models":{"go2":{"brains":["go2_walk_v1"]}}}""");
+            assets.AppsScanned.Should().Be(0);
+            assets.AppsUsingBrain("aaa111", "go2_walk_v1").Should().Equal("PoBasketballUnreal", "PoRaceUnreal");
+            assets.DeployedBrainShas("aaa111", "go2_walk_v1")["PoBasketballUnreal"].Should().Be("zzz999", "mismatch surfaces Update available");
+        });
+        Step.Run("UniteEventLog_ListByKindAsync_FiltersNewestFirst", () =>
+        {
+            var cfg = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+            using var log = UniteEventLog.CreateInMemoryForTests(Microsoft.Extensions.Logging.Abstractions.NullLogger<UniteEventLog>.Instance, cfg);
+            var t0 = new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+            log.RecordManyAsync(
+            [
+                new UniteHistoryEntryDto { Key = "k1", At = t0, Kind = HistoryKinds.Export, Action = "first export" },
+                new UniteHistoryEntryDto { Key = "k2", At = t0.AddMinutes(1), Kind = HistoryKinds.Delete, Action = "a delete" },
+                new UniteHistoryEntryDto { Key = "k3", At = t0.AddMinutes(2), Kind = HistoryKinds.Export, Action = "second export" },
+            ]).GetAwaiter().GetResult();
+
+            var exports = log.ListByKindAsync(HistoryKinds.Export).GetAwaiter().GetResult();
+            exports.Should().NotBeNull();
+            exports!.Select(e => e.Key).Should().Equal("k3", "k1");
+        });
     }
 
 }

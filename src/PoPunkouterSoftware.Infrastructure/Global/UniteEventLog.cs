@@ -136,6 +136,42 @@ public sealed class UniteEventLog : IDisposable
         }
     }
 
+    /// <summary>The logged entries matching <paramref name="kind"/>, newest first; null when unreachable.</summary>
+    public async Task<List<UniteHistoryEntryDto>?> ListByKindAsync(string kind, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            return [.. _sandboxRows.Values
+                .Where(e => string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(e => e.At)
+                .Take(MaxRows)];
+        }
+
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and Kind eq {kind}");
+            var list = new List<UniteHistoryEntryDto>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (FromEntity(entity) is { } entry)
+                    list.Add(entry);
+                if (list.Count >= MaxRows)
+                    break;
+            }
+
+            return [.. list.OrderByDescending(e => e.At)];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read UNITE history entries of kind {Kind}", kind);
+            return null;
+        }
+    }
+
     /// <summary><c>&lt;reverse ticks of At&gt;-&lt;first 16 hex of SHA-256(Key)&gt;</c>: no characters Table Storage forbids.</summary>
     public static string RowKey(UniteHistoryEntryDto e)
     {

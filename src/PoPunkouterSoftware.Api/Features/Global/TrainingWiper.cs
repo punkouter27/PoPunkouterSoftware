@@ -471,8 +471,9 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         }
 
         // 5. Delete cloud model and cloud brains when configured / present.
+        // Local models skip ca-unite-tools (which scales to zero and only removes cloud-only model brains).
         var hasCloudBrains = cloudBrains.Current.Brains.Any(b => string.Equals(UniteCreatures.OrDefault(b.Creature), id, StringComparison.Ordinal));
-        if (hasCloud || (tools.IsConfigured && hasCloudBrains))
+        if (hasCloud || (!canDeleteLocal && tools.IsConfigured && hasCloudBrains))
         {
             if (CloudModelDeleteUnavailable is { } unavailableCloud)
             {
@@ -510,9 +511,12 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             }
         }
 
-        // 6. Delete local published brains and all local files/caches/logs via remove_model.py.
+        // 6. Delete local published brains, mirrored stpobrains package blobs, and all local files/caches/logs via remove_model.py.
         if (canDeleteLocal)
         {
+            var mirrorCleanupTask = !hasCloud && cloudModels.IsEnabled
+                ? cloudModels.DeleteLocalPackageAsync(id, ct)
+                : Task.FromResult(0);
             var ownBrains = ReadPublishedBrains().Where(b => string.Equals(b.Creature, id, StringComparison.Ordinal)).ToList();
             if (ownBrains.Count > 0)
             {
@@ -522,6 +526,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             }
 
             await RemoveModelFilesAsync(id, result, ct);
+            await mirrorCleanupTask;
             if (apps.Count > 0)
                 result.Notes.Add($"Sibling app{(apps.Count == 1 ? "" : "s")} keep their own deployed copies: {string.Join(", ", apps)}.");
         }
@@ -786,11 +791,23 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         }
     }
 
-    /// <summary>Runs <c>remove_model.py</c> (it keeps the crawl's JSON style) and records what it removed.</summary>
+    /// <summary>Runs <c>remove_model.py</c> (stdlib only; direct Python avoids uv startup overhead) and records what it removed.</summary>
     private async Task RemoveModelFilesAsync(string id, TrainingDeleteResultDto result, CancellationToken ct)
     {
         var repo = local.RepoRoot!;
-        var (ok, output) = await UniteToolRunner.RunAsync(repo, UniteToolRunner.UvArgs(), ["-X", "utf8", RemoverScript(repo), id], logger, ct);
+        var py = UniteToolRunner.FindLocalRobottrainPython(repo) ?? "python";
+        var direct = await ProcessRunner.RunAsync(py, ["-X", "utf8", RemoverScript(repo), id], repo, TimeSpan.FromMinutes(2), ct: ct);
+        bool ok;
+        string output;
+        if (direct.Started)
+        {
+            ok = direct.Succeeded;
+            output = (direct.Stdout + "\n" + direct.Stderr).Trim();
+        }
+        else
+        {
+            (ok, output) = await UniteToolRunner.RunAsync(repo, UniteToolRunner.UvArgs(), ["-X", "utf8", RemoverScript(repo), id], logger, ct);
+        }
         var line = output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .LastOrDefault(l => l.StartsWith('{'));
         List<string> problems = [];

@@ -22,6 +22,40 @@
         </div>
     }
 
+    @if (IsNew)
+    {
+        <div class="behaviour-field" role="group" aria-label="Quick skill selection">
+            <RadzenLabel Text="Skill" />
+            <div class="model-import__examples">
+                <FilterChip On="@(string.IsNullOrEmpty(_selectedSkill))" Click="@(() => SelectSkillChip(""))"
+                            Disabled="@_saving" Title="Let Azure AI generate a custom reward plug-in from your description">
+                    Custom (AI)
+                </FilterChip>
+                @foreach (var opt in QuickSkillChips)
+                {
+                    var skillId = opt.Id;
+                    <FilterChip On="@(string.Equals(_selectedSkill, skillId, StringComparison.Ordinal))"
+                                Click="@(() => SelectSkillChip(skillId))"
+                                Disabled="@_saving" Title="@opt.Label">
+                        @FormatSkillTitle(skillId)
+                    </FilterChip>
+                }
+            </div>
+            @if (HasExtraSkills)
+            {
+                <details class="training-more">
+                    <summary>More skills (@SkillOptions.Count)</summary>
+                    <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
+                                    TextProperty="@nameof(SkillOption.Label)"
+                                    ValueProperty="@nameof(SkillOption.Id)"
+                                    Value="@_selectedSkill" Change="@OnSkillChanged"
+                                    Disabled="@_saving" class="global-select"
+                                    aria-label="Behavior skill" />
+                </details>
+            }
+        </div>
+    }
+
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="Name" />
         <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
@@ -42,24 +76,17 @@
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Requirements)" />
     </div>
 
-    <div class="behaviour-field">
-        <RadzenLabel Component="bf-min-hours" Text="Minimum training hours (optional)" />
-        <RadzenNumeric TValue="double?" Name="bf-min-hours" @bind-Value="Request.MinTrainingHours"
-                       Min="0.25m" Max="12m" Step="0.25" Format="0.##" Placeholder="Auto"
-                       Disabled="@_saving" class="global-num" AriaLabel="Minimum training hours" />
-        <span class="global-note">Leave blank for the standard schedule, or set a floor (0.25–12 h) to scale training iterations.</span>
-        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.MinTrainingHours)" />
-    </div>
-
-    @{
-        var est = TrainingEstimate;
-    }
-    <div class="behaviour-estimate" role="status" aria-live="polite">
-        <div><strong>Estimated time to train:</strong> ~@SpeedFormat.Duration(est.Hours)</div>
-        <div class="global-note">
-            @est.Iters.ToString("N0") iters · @SpeedFormat.Steps(est.Steps) steps · @(est.UsesGpu ? "Laptop GPU" : "CPU") · @est.Basis@(est.Scaled ? $" · scaled to {Request.MinTrainingHours:0.##} h minimum" : "")
+    <details class="training-more">
+        <summary>Training options (@(Request.MinTrainingHours is { } mh ? $"{mh:0.##} h min" : "auto schedule")@(Request.HardenExtraTime ? ", hardening on" : ""))</summary>
+        <div class="behaviour-field">
+            <RadzenLabel Component="bf-min-hours" Text="Minimum training hours (optional)" />
+            <RadzenNumeric TValue="double?" Name="bf-min-hours" @bind-Value="Request.MinTrainingHours"
+                           Min="0.25m" Max="12m" Step="0.25" Format="0.##" Placeholder="Auto"
+                           Disabled="@_saving" class="global-num" AriaLabel="Minimum training hours" />
+            <span class="global-note">Leave blank for the standard schedule, or set a floor (0.25–12 h) to scale training iterations.</span>
+            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.MinTrainingHours)" />
         </div>
-        @if (est.CanHarden)
+        @if (TrainingEstimate.CanHarden)
         {
             <div class="behaviour-harden">
                 <span class="tp-quick">
@@ -70,31 +97,34 @@
                 <div class="global-note">
                     @if (Request.HardenExtraTime)
                     {
-                        <text>Learns the base skill in the first ~@SpeedFormat.Duration(est.BaseHours) (@est.BaseIters.ToString("N0") iters), then uses the remaining ~@SpeedFormat.Duration(est.ExtraHours) to adaptively harden and test <strong>5 bonus challenges</strong> (Heavy shove, Rapid shoves, Tipping knock, Slippery shove, Slope + rock shove) without blocking the required contract checks.</text>
+                        <text>Learns the base skill in the first ~@SpeedFormat.Duration(TrainingEstimate.BaseHours) (@TrainingEstimate.BaseIters.ToString("N0") iters), then uses the remaining ~@SpeedFormat.Duration(TrainingEstimate.ExtraHours) to adaptively harden and test <strong>5 bonus challenges</strong> (Heavy shove, Rapid shoves, Tipping knock, Slippery shove, Slope + rock shove) without blocking the required contract checks.</text>
                     }
                     else
                     {
-                        <text>Spreads the standard curriculum evenly across all ~@SpeedFormat.Duration(est.Hours) without extra push hardening.</text>
+                        <text>Spreads the standard curriculum evenly across all ~@SpeedFormat.Duration(TrainingEstimate.Hours) without extra push hardening.</text>
                     }
                 </div>
             </div>
         }
+    </details>
+
+    @{
+        var est = TrainingEstimate;
+    }
+    <div class="behaviour-estimate" role="status" aria-live="polite">
+        <div><strong>Estimated time to train:</strong> ~@SpeedFormat.Duration(est.Hours)</div>
+        <div class="global-note">
+            @est.Iters.ToString("N0") iters · @SpeedFormat.Steps(est.Steps) steps · @est.BackendLabel · @est.Basis@(est.Scaled ? $" · scaled to {Request.MinTrainingHours:0.##} h minimum" : "")
+        </div>
     </div>
 
     @if (IsNew)
     {
-        <details class="training-more">
-            <summary>Advanced: @(string.IsNullOrEmpty(_selectedSkill) ? "skill (AI-generated)" : $"built-in skill '{_selectedSkill}'")</summary>
-            <div class="behaviour-field">
-                <RadzenLabel Component="bf-skill" Text="Skill" />
-                <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
-                                TextProperty="@nameof(SkillOption.Label)"
-                                ValueProperty="@nameof(SkillOption.Id)"
-                                Value="@_selectedSkill" Change="@OnSkillChanged"
-                                Disabled="@_saving" class="global-select"
-                                aria-label="Behavior skill" />
-            </div>
-        </details>
+        <div class="tp-quick">
+            <RadzenCheckBox TValue="bool" Name="bf-queue-now" @bind-Value="Request.Queued"
+                            Disabled="@_saving" AriaLabel="Queue for training immediately" />
+            <RadzenLabel Component="bf-queue-now" Text="Queue for training immediately" />
+        </div>
     }
 
     @if (IsNew)
@@ -102,11 +132,11 @@
         <p class="global-note" role="status">
             @if (!string.IsNullOrEmpty(_selectedSkill))
             {
-                <text>Uses the built-in '@_selectedSkill' trainer skill. Click Start when you're ready to queue it.</text>
+                <text>Uses the built-in '@_selectedSkill' trainer skill.@(Request.Queued ? " Queued automatically on save." : " Click Start when you're ready to queue it.")</text>
             }
             else if (CanGenerateSkills)
             {
-                <text>Generates the reward rules with AI and checks them on save. Click Start when you're ready to queue it.</text>
+                <text>Generates the reward rules with AI and checks them on save.@(Request.Queued ? " Queued automatically on save." : " Click Start when you're ready to queue it.")</text>
             }
             else
             {
@@ -192,7 +222,7 @@
     private GlobalHostCapabilitiesDto? _host;
     private GlobalSpeedDto? _speed;
 
-    private sealed record EstimateInfo(double Hours, int Iters, long Steps, bool UsesGpu, string Basis, bool Scaled, int BaseIters, double BaseHours, double ExtraHours, bool CanHarden);
+    private sealed record EstimateInfo(double Hours, int Iters, long Steps, string BackendLabel, string Basis, bool Scaled, int BaseIters, double BaseHours, double ExtraHours, bool CanHarden);
 
     private string? EffectiveSkill =>
         IsNew ? (string.IsNullOrEmpty(_selectedSkill) ? null : _selectedSkill) : Request.Skill;
@@ -202,8 +232,24 @@
         get
         {
             var skill = EffectiveSkill;
-            var usesGpu = _host?.HasLaptopGpu == true && (skill is null || TrainingSchedule.GpuSupports(skill, Skills));
-            var (rate, sourceLabel) = TrainingSchedule.ResolveLocalRate(_speed, Model, usesGpu);
+            var gpuSupported = skill is null || TrainingSchedule.GpuSupports(skill, Skills);
+            var preferCloud = _host is { CanTrainCloud: true } && (_host.HasLaptopGpu != true || _host.IsArm64 || !_host.IsLocalPc);
+            var usesGpu = (preferCloud || _host?.HasLaptopGpu == true) && gpuSupported;
+            double? rate;
+            string? sourceLabel;
+            if (preferCloud && usesGpu)
+            {
+                var cloudPlace = _speed?.Places
+                    .Where(p => p.Backend == "warp" && p.MedianStepsPerS > 0 && p.Kind is not ("laptop" or "pc"))
+                    .MaxBy(p => p.MedianStepsPerS);
+                rate = cloudPlace?.MedianStepsPerS;
+                sourceLabel = cloudPlace is not null ? $"{cloudPlace.Name} median" : null;
+            }
+            else
+            {
+                (rate, sourceLabel) = TrainingSchedule.ResolveLocalRate(_speed, Model, usesGpu);
+            }
+            var backendLabel = preferCloud && usesGpu ? "Google Cloud GPU" : (usesGpu ? "Laptop GPU" : "CPU");
             var basis = rate is > 0 && sourceLabel is not null
                 ? $"{sourceLabel} ({SpeedFormat.Rate(rate.Value)})"
                 : (usesGpu ? "typical GPU speed" : "typical CPU speed");
@@ -214,8 +260,22 @@
             var extraHours = Math.Max(0.0, hours - baseHours);
             var steps = iters * TrainingSchedule.StepsPerIteration(usesGpu);
             var canHarden = iters > baseIters && !TrainingSchedule.IsPostureSkill(skill);
-            return new EstimateInfo(hours, iters, steps, usesGpu, basis, iters > baseIters, baseIters, baseHours, extraHours, canHarden);
+            return new EstimateInfo(hours, iters, steps, backendLabel, basis, iters > baseIters, baseIters, baseHours, extraHours, canHarden);
         }
+    }
+
+    private List<SkillOption> QuickSkillChips => [.. SkillOptions.Where(o => !string.IsNullOrEmpty(o.Id)).Take(6)];
+
+    private bool HasExtraSkills => SkillOptions.Count > 7;
+
+    private void SelectSkillChip(string skillId)
+    {
+        if (string.IsNullOrEmpty(skillId))
+        {
+            _selectedSkill = "";
+            return;
+        }
+        OnSkillChanged(skillId);
     }
 
     private string? EffectiveBodyType =>
@@ -321,6 +381,8 @@
     {
         if (string.IsNullOrEmpty(Request.Creature))
             Request.Creature = GlobalBrainStore.DefaultCreature;
+        if (IsNew)
+            Request.Queued = true;
     }
 
     protected override async Task OnInitializedAsync()
@@ -341,10 +403,10 @@
     private string SubmitText => !IsNew
         ? "Save changes"
         : !string.IsNullOrEmpty(_selectedSkill)
-            ? "Add behaviour"
+            ? (Request.Queued ? "Add & queue" : "Add behaviour")
             : CanGenerateSkills
-                ? "Add & generate with AI"
-                : "Request behaviour";
+                ? (Request.Queued ? "Generate & queue" : "Add & generate with AI")
+                : (Request.Queued ? "Request & queue" : "Request behaviour");
 
     private async Task SaveAsync()
     {

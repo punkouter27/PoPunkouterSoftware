@@ -613,7 +613,9 @@ def publish_problem(body: dict) -> str | None:
     before = body.get("before")
     if before is not None and (not isinstance(before, str) or not _allowed_run_url(before)):
         return "before must be a storage.googleapis.com or unite-runs Azure Blob Storage link"
-    needs_gcs_token = any(v.startswith(GCS) for v in files.values()) or (isinstance(before, str) and before.startswith(GCS))
+    needs_gcs_token = any(v.startswith(GCS) for v in files.values()) or (
+        isinstance(before, str) and before.startswith(GCS)
+    )
     if needs_gcs_token and (not isinstance(body.get("token"), str) or not body["token"]):
         return "token is required"
     if not SHA_RE.match(str(body.get("sha") or "")):
@@ -810,6 +812,302 @@ def smoke_skill(body: dict) -> tuple[int, dict]:
     return 200, {"ran": True, "ok": False, "error": f"Smoke check exited {r.returncode}: {tail}"}
 
 
+# ─── GitHub model-pack export ────────────────────────────────────────────────
+
+OWNER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
+REPO_RE = re.compile(r"^Po[A-Za-z0-9_-]{1,60}$")
+EXPORT_MODEL_RE = re.compile(r"^[a-z][a-z0-9_-]{1,63}$")
+EXPORT_BRAIN_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$")
+REL_PATH_RE = re.compile(r"^[a-zA-Z0-9_./-]{1,120}$")
+EXPORT_STEPS = ("clone", "export", "push")
+
+
+def _is_safe_rel_path(value: str) -> bool:
+    if not REL_PATH_RE.match(value):
+        return False
+    if value.startswith("/") or value.endswith("/") or "\\" in value:
+        return False
+    return all(part not in ("", ".", "..") for part in value.split("/"))
+
+
+def scrub_secret(text: str, secret: str) -> str:
+    return text.replace(secret, "***") if secret else text
+
+
+def export_pack_problem(body: dict) -> str | None:
+    owner = str(body.get("owner") or "")
+    repo = str(body.get("repo") or "")
+    model_id = str(body.get("modelId") or "")
+    if not OWNER_RE.match(owner):
+        return "owner is not a valid GitHub owner"
+    if not REPO_RE.match(repo) or not (repo.endswith("Unreal") or repo == "PoRobotTrain"):
+        return "repo must be a registered UNITE app repo"
+    if not EXPORT_MODEL_RE.match(model_id):
+        return "modelId is not a valid model id"
+    brains = body.get("brains")
+    if not isinstance(brains, list) or not brains or len(brains) > 50:
+        return "brains must be a non-empty list of up to 50 brain names"
+    if any(not isinstance(b, str) or not EXPORT_BRAIN_RE.match(b) for b in brains):
+        return "brains contains an invalid brain name"
+    folder = str(body.get("folder") or "unite/brains")
+    if not _is_safe_rel_path(folder):
+        return "folder must be a safe relative path"
+    index = body.get("index")
+    if index is not None and index != "" and not _is_safe_rel_path(str(index)):
+        return "index must be a safe relative path"
+    out_dir = str(body.get("outDir") or "unite")
+    if not _is_safe_rel_path(out_dir):
+        return "outDir must be a safe relative path"
+    lang = str(body.get("runtimeLang") or "py")
+    if lang not in ("cpp", "py"):
+        return "runtimeLang must be cpp or py"
+    token = body.get("githubToken")
+    if not isinstance(token, str) or not token.strip():
+        return "githubToken is required"
+    return None
+
+
+def upsert_registry_json(
+    existing_text: str,
+    brain_name: str,
+    rel_onnx: str,
+    sidecar: dict | None,
+    status: str = "release",
+    app_name: str = "UNITE",
+) -> tuple[str, str]:
+    doc = json.loads(existing_text)
+    policies = doc.setdefault("policies", [])
+    sha = str((sidecar or {}).get("policy_sha256") or "")
+    entry = {
+        "name": brain_name,
+        "path": rel_onnx,
+        "app": app_name,
+        "creature": (sidecar or {}).get("creature") or "",
+        "skill": (sidecar or {}).get("skill") or "",
+        "tier": status,
+        "n_obs": (sidecar or {}).get("n_obs"),
+        "n_action": (sidecar or {}).get("n_action"),
+        "interface_sha256_16": (sidecar or {}).get("interface_sha256_16") or "",
+        "morphology_sha256_16": (sidecar or {}).get("morphology_sha256_16") or "",
+        "physics_sha256_16": (sidecar or {}).get("physics_sha256_16") or "",
+        "policy_sha256": sha,
+        "status": status,
+        "portable": bool((sidecar or {}).get("portable")),
+        "robot_ready": bool((sidecar or {}).get("robot_ready")),
+        "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+    }
+    for i, existing in enumerate(policies):
+        if isinstance(existing, dict) and (
+            existing.get("name") == brain_name or (sha and existing.get("policy_sha256") == sha)
+        ):
+            policies[i] = {**existing, **{k: v for k, v in entry.items() if v not in ("", None)}}
+            return json.dumps(doc, indent=2) + "\n", "updated"
+    policies.append(entry)
+    return json.dumps(doc, indent=2) + "\n", "added"
+
+
+def _is_creature_locked(repo_dir: Path, model_id: str) -> bool:
+    lock_path = repo_dir / "contracts.lock.json"
+    if not lock_path.is_file():
+        return False
+    try:
+        data = json.loads(lock_path.read_text(encoding="utf-8"))
+        return any(isinstance(e, dict) and e.get("id") == model_id for e in (data.get("creatures") or []))
+    except (OSError, ValueError):
+        return False
+
+
+def export_pack(job: Job, body: dict) -> None:
+    """Clones a UNITE app repo from GitHub, adopts/fetches/deploys brains + model + UE5 presets, commits & pushes."""
+    owner = str(body["owner"])
+    repo = str(body["repo"])
+    model_id = str(body["modelId"])
+    brains = [str(b) for b in body["brains"]]
+    folder = str(body.get("folder") or "unite/brains")
+    index_rel = str(body.get("index") or "")
+    out_dir = str(body.get("outDir") or "unite")
+    lang = str(body.get("runtimeLang") or "py")
+    include_ue5 = bool(body.get("includeUe5Presets", True))
+    dry_run = bool(body.get("dryRun", False))
+    token = str(body["githubToken"]).strip()
+    remote_url = f"https://github.com/{owner}/{repo}.git"
+
+    tmp = Path(tempfile.mkdtemp(prefix="unite-export-"))
+    askpass = tmp / "askpass.sh"
+    askpass.write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        '*Username*) printf \'%s\\n\' "x-access-token" ;;\n'
+        '*) printf \'%s\\n\' "$UNITE_GH_TOKEN" ;;\n'
+        "esac\n",
+        encoding="utf-8",
+    )
+    os.chmod(askpass, 0o700)
+    git_env = {
+        **tool_env(),
+        "GIT_ASKPASS": str(askpass),
+        "UNITE_GH_TOKEN": token,
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_LFS_SKIP_SMUDGE": "1",
+    }
+
+    def run_git(args: list[str], cwd: Path, timeout_s: int = 180) -> tuple[int, str]:
+        r = subprocess.run(
+            ["git", *args],
+            cwd=cwd,
+            env=git_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s,
+        )
+        out = scrub_secret((r.stdout + "\n" + r.stderr).strip(), token)
+        for line in out.splitlines():
+            job.add(line)
+        return r.returncode, out
+
+    try:
+        with _build_lock:
+            job.begin("clone")
+            repo_dir = tmp / repo
+            code, out = run_git(
+                ["clone", "--depth", "1", "--filter=blob:none", "--sparse", remote_url, str(repo_dir)],
+                tmp,
+                timeout_s=120,
+            )
+            if code != 0:
+                raise RuntimeError(f"Could not clone {owner}/{repo}: {out[-300:]}")
+            code, out = run_git(
+                [
+                    "sparse-checkout",
+                    "set",
+                    "--no-cone",
+                    "/unite.app.json",
+                    "/contracts.lock.json",
+                    "/unite/**",
+                    "/agents/**",
+                    "/Source/**",
+                    "/sim/**",
+                    "/Scripts/**",
+                    "/scripts/**",
+                    "*.uproject",
+                ],
+                repo_dir,
+                timeout_s=120,
+            )
+            if code != 0:
+                raise RuntimeError(f"sparse-checkout failed for {owner}/{repo}: {out[-300:]}")
+            if repo != "PoRobotTrain" and not any(repo_dir.glob("*.uproject")):
+                raise RuntimeError(f"{owner}/{repo} is not a UNITE app (no .uproject found).")
+            job.finish("clone")
+
+            job.begin("export")
+            scratch_index = tmp / "brains.json"
+            current_index = read_blob(brains_container(), CLOUD_INDEX)
+            scratch_index.write_bytes(current_index or b'{"brains": []}')
+            brain_env = {"UNITE_BRAINS_INDEX": str(scratch_index), "UNITE_BRAINS_CACHE": str(tmp / "cache")}
+
+            if not built_in(model_id) and not sync_one(model_id):
+                code, _ = run_step(job, ["brains.py", "restore-model", brains[0]], TOOLS, brain_env)
+                if code != 0:
+                    raise RuntimeError(f"Model '{model_id}' is missing and could not be restored from the brain store.")
+
+            target_brains_dir = repo_dir / folder
+            for brain_name in brains:
+                job.add(f"=== {brain_name} -> {owner}/{repo} ===")
+                if not _is_creature_locked(repo_dir, model_id):
+                    code, _ = run_step(
+                        job,
+                        ["adopt_creature.py", model_id, "--repo", str(repo_dir), "--lang", lang, "--out-dir", out_dir],
+                        TOOLS,
+                        brain_env,
+                    )
+                    if code != 0:
+                        raise RuntimeError(f"Could not adopt model '{model_id}' into {repo}.")
+                code, _ = run_step(
+                    job, ["brains.py", "fetch", brain_name, "--out", str(target_brains_dir)], TOOLS, brain_env
+                )
+                if code != 0:
+                    raise RuntimeError(f"Could not fetch brain '{brain_name}'.")
+                brain_dir = target_brains_dir / brain_name
+                if index_rel and (repo_dir / index_rel).is_file():
+                    onnx_files = sorted(brain_dir.glob("*.onnx"))
+                    if onnx_files:
+                        sidecar_path = onnx_files[0].with_suffix(".json")
+                        sidecar = (
+                            json.loads(sidecar_path.read_text(encoding="utf-8")) if sidecar_path.is_file() else None
+                        )
+                        rel_onnx = onnx_files[0].relative_to(repo_dir).as_posix()
+                        updated, outcome = upsert_registry_json(
+                            (repo_dir / index_rel).read_text(encoding="utf-8"),
+                            brain_name,
+                            rel_onnx,
+                            sidecar,
+                        )
+                        (repo_dir / index_rel).write_text(updated, encoding="utf-8")
+                        job.add(f"Listed in {repo}/{index_rel} ({outcome}).")
+                code, _ = run_step(
+                    job, ["brains.py", "deploy-model", model_id, "--repo", str(repo_dir)], TOOLS, brain_env
+                )
+                if code != 0:
+                    raise RuntimeError(f"Could not deploy model '{model_id}' into {repo}.")
+                if include_ue5 and repo.endswith("Unreal"):
+                    arena = "track" if "race" in repo.lower() else "court"
+                    run_step(
+                        job,
+                        ["unite_ue_export.py", "--creature", model_id, "--out", str(brain_dir), "--arena", arena],
+                        TOOLS,
+                        brain_env,
+                    )
+            job.finish("export")
+
+            job.begin("push")
+            _, status_out = run_git(["status", "--porcelain"], repo_dir, timeout_s=60)
+            if not status_out.strip():
+                job.add(f"[GitHub {owner}/{repo}] Already up to date (no file changes to push).")
+                job.finish("push")
+                job.result = {"repo": repo, "sha": "", "commitUrl": ""}
+                with job.lock:
+                    job.state = "done"
+                return
+            if dry_run:
+                job.add(f"[Dry run] Verified pack & presets for {owner}/{repo}. Skipping commit and push.")
+                job.finish("push")
+                job.result = {"repo": repo, "sha": "", "commitUrl": ""}
+                with job.lock:
+                    job.state = "done"
+                return
+
+            run_git(["config", "user.name", "PoPunkouterSoftware"], repo_dir, timeout_s=30)
+            run_git(["config", "user.email", "unite@popunkouter.dev"], repo_dir, timeout_s=30)
+            code, out = run_git(["add", "-A"], repo_dir, timeout_s=60)
+            if code != 0:
+                raise RuntimeError(f"git add failed: {out[-300:]}")
+            noun = "brain" if len(brains) == 1 else "brains"
+            commit_msg = f"UNITE: copy {model_id} pack ({len(brains)} {noun})"
+            code, out = run_git(["commit", "-m", commit_msg], repo_dir, timeout_s=60)
+            if code != 0:
+                raise RuntimeError(f"git commit failed: {out[-300:]}")
+            code, out = run_git(["push", "origin", "HEAD"], repo_dir, timeout_s=180)
+            if code != 0:
+                raise RuntimeError(f"git push failed: {out[-300:]}")
+            _, sha_out = run_git(["rev-parse", "--short", "HEAD"], repo_dir, timeout_s=30)
+            sha = sha_out.strip().splitlines()[-1] if sha_out.strip() else ""
+            commit_url = f"https://github.com/{owner}/{repo}/commit/{sha}" if sha else ""
+            job.add(
+                f"Pushed {model_id} pack ({len(brains)} {noun}) to https://github.com/{owner}/{repo} (commit {sha})."
+            )
+            job.finish("push")
+            job.result = {"repo": repo, "sha": sha, "commitUrl": commit_url}
+            with job.lock:
+                job.state = "done"
+    except Exception as ex:  # noqa: BLE001 - every failure is reported on the job (with token scrubbed)
+        job.fail(scrub_secret(str(ex), token))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 # ─── HTTP ────────────────────────────────────────────────────────────────────
 
 
@@ -894,6 +1192,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.start(Job(str(body["name"]), ("fetch", "publish", "report")), publish_brain, body)
             if path == "/brains/remove":
                 return self.reply(*remove_brains(body))
+            if path == "/export/pack":
+                if problem := export_pack_problem(body):
+                    return self.reply(400, {"error": problem})
+                return self.start(Job(f"{body['modelId']}-{body['repo']}", EXPORT_STEPS), export_pack, body)
             if path == "/models":
                 cid = str(body.get("id") or "")
                 if not ID_RE.match(cid):

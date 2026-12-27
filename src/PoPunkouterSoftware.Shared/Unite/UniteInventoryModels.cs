@@ -92,6 +92,7 @@ public sealed class UniteInventoryItemDto
     public double? EtaMinutes { get; set; }
 
     public List<string> DeployedTo { get; set; } = [];
+    public Dictionary<string, string> DeployedShas { get; set; } = [];
     public string Where { get; set; } = "";
     public string Details { get; set; } = "";
     public DateTimeOffset? UpdatedAt { get; set; }

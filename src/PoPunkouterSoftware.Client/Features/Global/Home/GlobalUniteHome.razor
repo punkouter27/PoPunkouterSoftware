@@ -174,8 +174,12 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="13rem">
+                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="17rem">
                                 <Template Context="model">
+                                    @{
+                                        var inProgBadge = InProgressRowBadge(model);
+                                        var deployedRepos = DeployedReposForModel(model);
+                                    }
                                     <div class="unite-model-badges">
                                         @if (model.HasComplete)
                                         {
@@ -184,6 +188,26 @@
                                         else
                                         {
                                             <SeverityBadge Tone="StatusTone.Muted" Text="No complete yet" />
+                                        }
+                                        @if (inProgBadge is { } ipb)
+                                        {
+                                            <SeverityBadge Tone="@ipb.Tone" Text="@ipb.Text" />
+                                        }
+                                        @if (deployedRepos.Count > 0)
+                                        {
+                                            @if (deployedRepos.Count <= 2)
+                                            {
+                                                @foreach (var repo in deployedRepos)
+                                                {
+                                                    <SeverityBadge Tone="StatusTone.Good" Text="@repo" />
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span title="@string.Join(", ", deployedRepos)">
+                                                    <SeverityBadge Tone="StatusTone.Good" Text="@($"{deployedRepos.Count} repos")" />
+                                                </span>
+                                            }
                                         }
                                         <span @onclick:stopPropagation="true">
                                             <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
@@ -451,11 +475,12 @@
                 var packBrains = PackBrains(exp.Id);
                 var readyUnpublished = UnpublishedReadyBehaviours(exp.Id);
                 var totalPackCount = packBrains.Count + readyUnpublished.Count;
+                var selectedBrainCount = packBrains.Count(b => _packSelectedBrains.Contains(b)) + readyUnpublished.Count(beh => _packSelectedUnpublished.Contains(beh.BehaviourId ?? ""));
                 var targetRepos = ExportTargetReposFor(exp.Id);
                 <div class="app-page global-page app-modal__body unite-export-modal">
                     <p>
-                        Export <strong>@exp.Name</strong> and all passing behavior brains directly to the selected
-                        UNITE app GitHub repo(s): auto-publishes any passing unpublished brains, adopts the model,
+                        Export <strong>@exp.Name</strong> and selected passing behavior brains directly to the selected
+                        UNITE app GitHub repo(s): auto-publishes any selected passing unpublished brains, adopts the model,
                         copies hash-checked brains (and UE5 presets for Unreal repos), commits, and pushes.
                     </p>
                     @if (totalPackCount == 0)
@@ -464,39 +489,78 @@
                     }
                     else
                     {
-                        <p class="global-note">Included in export (@Plural(totalPackCount, "behavior brain")):</p>
-                        <ul class="unite-pack__brains">
+                        <p class="global-note">Select brains to include (@selectedBrainCount of @totalPackCount selected):</p>
+                        <ul class="unite-pack__brains unite-pack__check-list">
                             @foreach (var b in packBrains)
                             {
-                                <li><code>@b</code></li>
+                                var brainName = b;
+                                var brainItem = FindPublishedBrainItem(exp.Id, brainName);
+                                var shortSha = brainItem?.PolicySha256 is { Length: >= 8 } s ? s[..8] : null;
+                                <li class="unite-pack__check-item">
+                                    <RadzenCheckBox TValue="bool" Name="@($"pack-brain-{brainName}")"
+                                                    Value="@_packSelectedBrains.Contains(brainName)"
+                                                    Change="@(v => TogglePackBrain(brainName, v))"
+                                                    Disabled="@_packBusy"
+                                                    AriaLabel="@($"Include brain {brainName} in export")" />
+                                    <code>@brainName</code>
+                                    @if (shortSha is not null)
+                                    {
+                                        <span class="global-note global-mono">@shortSha</span>
+                                    }
+                                    @if (brainItem is { DeployedTo.Count: > 0 })
+                                    {
+                                        @foreach (var app in brainItem.DeployedTo)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Good" Text="@app" />
+                                        }
+                                    }
+                                </li>
                             }
                             @foreach (var beh in readyUnpublished)
                             {
-                                <li><code>@beh.BehaviourId</code> · @UniteHomeTree.CornerScoreText(beh) <span class="global-note">(auto-publishes on export)</span></li>
+                                var behId = beh.BehaviourId ?? beh.Id;
+                                <li class="unite-pack__check-item">
+                                    <RadzenCheckBox TValue="bool" Name="@($"pack-unpub-{behId}")"
+                                                    Value="@_packSelectedUnpublished.Contains(behId)"
+                                                    Change="@(v => TogglePackUnpublished(behId, v))"
+                                                    Disabled="@_packBusy"
+                                                    AriaLabel="@($"Publish and include {beh.Name} in export")" />
+                                    <code>@behId</code>
+                                    <span class="global-note">@UniteHomeTree.CornerScoreText(beh) (auto-publishes on export)</span>
+                                </li>
                             }
                         </ul>
                     }
                     @if (!CanExport)
                     {
-                        <p class="global-note">Exporting to GitHub repos runs on your PC: open <code>localhost:8000</code> there.</p>
+                        <p class="global-note">Exporting to GitHub repos needs your PC (<code>localhost:8000</code>) or the UNITE tools service with a GitHub token configured.</p>
                     }
                     else if (totalPackCount > 0)
                     {
-                        <div class="unite-pack__controls" role="group" aria-label="Target UNITE app repositories">
-                            <RadzenDropDown TValue="IEnumerable<string>" Name="@($"pack-repos-{exp.Id}")"
-                                            Data="@targetRepos"
-                                            Value="@_packSelectedRepos"
-                                            Change="@(v => OnPackReposChanged(v, exp.Id))"
-                                            Multiple="true" AllowClear="true" Chips="true"
-                                            SelectAllText="Select all"
-                                            Placeholder="Select target repo(s)…"
-                                            Disabled="@_packBusy"
-                                            class="global-select unite-pack__select"
-                                            aria-label="Target UNITE app repositories" />
+                        <div class="unite-pack__repos" role="group" aria-label="Target UNITE app repositories">
+                            <span class="global-note">Target repositories:</span>
+                            <ul class="unite-pack__check-list">
+                                @foreach (var repo in targetRepos)
+                                {
+                                    var repoName = repo;
+                                    var repoStatus = RepoDeployStatus(exp.Id, repoName);
+                                    <li class="unite-pack__check-item">
+                                        <RadzenCheckBox TValue="bool" Name="@($"pack-repo-{exp.Id}-{repoName}")"
+                                                        Value="@_packSelectedRepos.Contains(repoName)"
+                                                        Change="@(v => TogglePackRepo(repoName, v, exp.Id))"
+                                                        Disabled="@_packBusy"
+                                                        AriaLabel="@($"Export to {repoName} ({repoStatus.Text})")" />
+                                        <span class="unite-pack__repo-name">@repoName</span>
+                                        <SeverityBadge Tone="@repoStatus.Tone" Text="@repoStatus.Text" />
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                        <div class="unite-pack__controls">
                             <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="upload"
                                           Text="@(_packSelectedRepos.Count > 0 ? $"Export ({Plural(_packSelectedRepos.Count, "repo")})" : "Export")"
                                           Click="@(() => CopyPackAsync(exp.Id))"
-                                          Disabled="@(_packBusy || _packSelectedRepos.Count == 0)"
+                                          Disabled="@(_packBusy || _packSelectedRepos.Count == 0 || selectedBrainCount == 0)"
                                           IsBusy="@_packBusy" BusyText="Exporting…" />
                             <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Close" class="unite-btn-subtle"
                                           Click="@(() => _exportModal?.Close())" Disabled="@_packBusy" />

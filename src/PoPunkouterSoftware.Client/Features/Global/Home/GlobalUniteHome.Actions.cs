@@ -141,9 +141,14 @@ public partial class GlobalUniteHome
     private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)
     {
         CloseDrawer();
+        var defaultMsg = saved.Behaviour.Queued
+            ? $"Saved & queued {saved.Behaviour.Title} for training."
+            : $"Saved {saved.Behaviour.Title}. Click Start when you're ready to add it to the training queue.";
         StatusMessage = string.IsNullOrWhiteSpace(saved.Note)
-            ? $"Saved {saved.Behaviour.Title}. Click Start when you're ready to add it to the training queue."
-            : $"Saved {saved.Behaviour.Title}. {saved.Note} Click Start when you're ready to add it to the training queue.";
+            ? defaultMsg
+            : $"Saved {saved.Behaviour.Title}. {saved.Note}";
+        if (saved.Behaviour.Queued && CanQueueTraining)
+            _ = await Api.RestartFactoryBehaviourAsync(saved.Behaviour.Id);
         Api.InvalidateGlobal();
         await LoadAsync();
     }
@@ -256,22 +261,131 @@ public partial class GlobalUniteHome
     private List<UniteInventoryItemDto> UnpublishedReadyBehaviours(string modelId) =>
         UniteModelPack.UnpublishedReadyBehaviours(_data?.Items ?? [], modelId);
 
-    private void OnPackReposChanged(object? value, string modelId)
+    private (string Text, StatusTone Tone)? InProgressRowBadge(HomeModelRow model)
+    {
+        if (model.InProgressCount == 0)
+            return null;
+        var running = 0;
+        var failed = 0;
+        var queued = 0;
+        foreach (var item in model.InProgressItems)
+        {
+            if (UniteHomeTree.IsTraining(item) || UniteHomeTree.LiveTrainingFor(item, _factory) is not null)
+                running++;
+            else if (item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase))
+                failed++;
+            else if (UniteHomeTree.QueuePosition(item, _factory) is not null)
+                queued++;
+        }
+        if (running > 0)
+            return ($"{running} training", StatusTone.Info);
+        if (failed > 0)
+            return ($"{failed} failed", StatusTone.Bad);
+        if (queued > 0)
+            return ($"{queued} queued", StatusTone.Info);
+        return ($"{model.InProgressCount} in progress", StatusTone.Warn);
+    }
+
+    private static List<string> DeployedReposForModel(HomeModelRow model)
+    {
+        var repos = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var app in model.Model.DeployedTo)
+            repos.Add(app);
+        foreach (var b in model.CompleteBehaviours)
+        {
+            foreach (var app in b.DeployedTo)
+                repos.Add(app);
+        }
+        return [.. repos];
+    }
+
+    private UniteInventoryItemDto? FindPublishedBrainItem(string modelId, string brainName) =>
+        _data?.Items.FirstOrDefault(i =>
+            string.Equals(i.ModelId, modelId, StringComparison.Ordinal)
+            && ((i.Category == UniteInventoryCategories.Brain && string.Equals(i.Name, brainName, StringComparison.Ordinal))
+                || (i.Category == UniteInventoryCategories.Behaviour && string.Equals(i.PublishedBrain, brainName, StringComparison.Ordinal))));
+
+    private void TogglePackBrain(string brainName, bool selected)
+    {
+        if (selected)
+            _packSelectedBrains.Add(brainName);
+        else
+            _packSelectedBrains.Remove(brainName);
+    }
+
+    private void TogglePackUnpublished(string behaviourId, bool selected)
+    {
+        if (selected)
+            _packSelectedUnpublished.Add(behaviourId);
+        else
+            _packSelectedUnpublished.Remove(behaviourId);
+    }
+
+    private void TogglePackRepo(string repoName, bool selected, string modelId)
     {
         var allowed = ExportTargetReposFor(modelId).ToHashSet(StringComparer.Ordinal);
-        _packSelectedRepos = value is IEnumerable<string> list
-            ? [.. list.Where(r => allowed.Contains(r)).Distinct(StringComparer.Ordinal)]
-            : [];
+        if (!allowed.Contains(repoName))
+            return;
+        if (selected)
+        {
+            if (!_packSelectedRepos.Contains(repoName, StringComparer.Ordinal))
+                _packSelectedRepos.Add(repoName);
+        }
+        else
+        {
+            _packSelectedRepos.RemoveAll(r => string.Equals(r, repoName, StringComparison.Ordinal));
+        }
+    }
+
+    private (string Text, StatusTone Tone) RepoDeployStatus(string modelId, string repo)
+    {
+        var selectedPublished = PackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var selectedUnpubCount = UnpublishedReadyBehaviours(modelId).Count(b => _packSelectedUnpublished.Contains(b.BehaviourId ?? b.Id));
+        var modelRow = _models.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.Ordinal));
+        var modelInRepo = modelRow is not null && DeployedReposForModel(modelRow).Contains(repo, StringComparer.Ordinal);
+
+        if (selectedPublished.Count == 0 && selectedUnpubCount == 0)
+            return modelInRepo ? ("Deployed", StatusTone.Good) : ("Not deployed", StatusTone.Muted);
+
+        var deployedMatches = 0;
+        var hasMismatchOrMissing = selectedUnpubCount > 0;
+        foreach (var brainName in selectedPublished)
+        {
+            var item = FindPublishedBrainItem(modelId, brainName);
+            if (item is null || !item.DeployedTo.Contains(repo, StringComparer.Ordinal))
+            {
+                hasMismatchOrMissing = true;
+                continue;
+            }
+            var expectedSha = item.PublishedSha256.Length > 0 ? item.PublishedSha256 : item.PolicySha256;
+            if (item.DeployedShas.TryGetValue(repo, out var deployedSha)
+                && !string.IsNullOrWhiteSpace(deployedSha)
+                && !string.IsNullOrWhiteSpace(expectedSha)
+                && !string.Equals(deployedSha, expectedSha, StringComparison.OrdinalIgnoreCase))
+            {
+                hasMismatchOrMissing = true;
+                continue;
+            }
+            deployedMatches++;
+        }
+
+        if (!hasMismatchOrMissing && deployedMatches == selectedPublished.Count && selectedPublished.Count > 0)
+            return ("Up to date", StatusTone.Good);
+        if (modelInRepo || deployedMatches > 0)
+            return ("Update available", StatusTone.Warn);
+        return ("Not deployed", StatusTone.Muted);
     }
 
     /// <summary>
-    /// Auto-publishes any passing unpublished behaviours, then exports the model and all of its complete brains
+    /// Auto-publishes selected passing unpublished behaviours, then exports the model and selected complete brains
     /// (hash checked) + UE5 presets to the selected Unreal GitHub repo(s).
     /// </summary>
     private async Task CopyPackAsync(string modelId)
     {
-        var brains = PackBrains(modelId);
-        var readyToPublish = UnpublishedReadyBehaviours(modelId);
+        var brains = PackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var readyToPublish = UnpublishedReadyBehaviours(modelId)
+            .Where(b => _packSelectedUnpublished.Contains(b.BehaviourId ?? b.Id))
+            .ToList();
         var allowed = ExportTargetReposFor(modelId).ToHashSet(StringComparer.Ordinal);
         var repos = _packSelectedRepos.Where(r => allowed.Contains(r)).ToList();
         if ((brains.Count == 0 && readyToPublish.Count == 0) || repos.Count == 0)
@@ -307,8 +421,6 @@ public partial class GlobalUniteHome
                 }
                 Api.InvalidateGlobal();
                 await LoadAsync();
-                foreach (var b in PackBrains(modelId))
-                    publishedNames.Add(b);
                 brains = [.. publishedNames.Order(StringComparer.Ordinal)];
                 if (brains.Count == 0)
                 {

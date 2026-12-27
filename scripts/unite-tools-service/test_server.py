@@ -105,6 +105,54 @@ class InputChecks(unittest.TestCase):
             server.import_args(up, "my_bot", Path("/t/my_bot.glb"))[-4:], ["+y", "--keep-textures", "--height-m", "1.2"]
         )
 
+    def test_export_pack_validation_scrub_and_registry_upsert(self) -> None:
+        base = {
+            "owner": "punkouter27",
+            "repo": "PoRaceUnreal",
+            "modelId": "go2",
+            "brains": ["go2_walk_v1"],
+            "folder": "unite/brains",
+            "index": "agents/registry.json",
+            "runtimeLang": "cpp",
+            "outDir": "unite",
+            "githubToken": "ghp_supersecret123",
+        }
+        self.assertIsNone(server.export_pack_problem(base))
+        for bad in (
+            {"owner": "bad owner"},
+            {"repo": "OtherRepo"},
+            {"repo": "PoWebApp"},
+            {"modelId": "../evil"},
+            {"brains": []},
+            {"brains": ["../bad"]},
+            {"folder": "../escape"},
+            {"index": "/abs/path.json"},
+            {"outDir": "a/../b"},
+            {"runtimeLang": "js"},
+            {"githubToken": ""},
+        ):
+            self.assertIsNotNone(server.export_pack_problem({**base, **bad}), bad)
+
+        self.assertEqual(server.scrub_secret("err ghp_supersecret123 ok", "ghp_supersecret123"), "err *** ok")
+
+        added_json, outcome = server.upsert_registry_json(
+            '{"policies": []}',
+            "go2_walk_v1",
+            "unite/brains/go2_walk_v1/policy.onnx",
+            {"creature": "go2", "skill": "walk", "policy_sha256": "a" * 64, "portable": True},
+        )
+        self.assertEqual(outcome, "added")
+        self.assertIn("go2_walk_v1", added_json)
+
+        updated_json, outcome2 = server.upsert_registry_json(
+            added_json,
+            "go2_walk_v1",
+            "unite/brains/go2_walk_v1/policy.onnx",
+            {"creature": "go2", "skill": "walk", "policy_sha256": "b" * 64, "portable": True},
+        )
+        self.assertEqual(outcome2, "updated")
+        self.assertIn("b" * 64, updated_json)
+
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})
         self.assertIsNone(server.last_json("no summary here"))

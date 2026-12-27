@@ -254,8 +254,8 @@ internal static partial class GlobalBehaviourEndpoints
         // Results (Step 5 · View finished behaviour; Step 6 · Export lists its Complete rows): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
         // runs ingested as on the drawer's read, so a run that finished since shows up here without opening Train.
         app.MapGet("/api/global/results", async (UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-                BehaviourPublisher publisher, BrainRepoExporter exporter, UniteCloudCreatures cloudModels, TimeProvider clock,
-                IWebHostEnvironment env, GlobalDataStore data, CancellationToken ct) =>
+                BehaviourPublisher publisher, BrainRepoExporter exporter, UniteCloudCreatures cloudModels, BehaviourAutoPublisher autoPublisher,
+                TimeProvider clock, IWebHostEnvironment env, GlobalDataStore data, CancellationToken ct) =>
             {
                 var dto = new BehaviourResultsDto
                 {
@@ -294,7 +294,7 @@ internal static partial class GlobalBehaviourEndpoints
 
                         var sessions = await RefreshAsync(sessionsTask.Result ?? [], store, cloud, laptop, clock, ct);
                         var candidates = await IngestAsync(record, sessions, candidatesTask.Result ?? [],
-                            store, cloud, laptop, clock, env, ct, cloudModels);
+                            store, cloud, laptop, clock, env, ct, cloudModels, autoPublisher);
                         return BehaviourResults.Rows(record, sessions, candidates, versionsTask.Result ?? [], indexNames, indexShas).ToList();
                     }
                     finally
@@ -329,7 +329,7 @@ internal static partial class GlobalBehaviourEndpoints
         // Export to repo (Step 6): a brain from the shared brain store into a UNITE consumer repo beside this one, with
         // UNITE's own brains.py fetch (hash and sidecar re-checked). The repo is a name from BrainExportTargets, never a path.
         app.MapPost("/api/global/brains/{name}/export-to-repo", async (string name, BrainExportRequest request,
-                BrainRepoExporter exporter, UniteHistoryService history, CancellationToken ct) =>
+                BrainRepoExporter exporter, UniteHistoryService history, GitHubDeployedAssetsCache ghDeployed, CancellationToken ct) =>
             {
                 var targets = exporter.Targets;
                 if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
@@ -349,6 +349,8 @@ internal static partial class GlobalBehaviourEndpoints
                 if (BrainExportTargets.CreatureNotAllowedReason(target, brain.Creature) is { } disallowed)
                     return Results.Problem(disallowed, statusCode: StatusCodes.Status400BadRequest);
                 var exported = await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, request.IncludeUe5Presets, ct);
+                if (exported.Ok)
+                    ghDeployed.Invalidate();
                 await history.RecordAsync(HistoryKinds.Export, $"repo:{target.Repo}:{brain.Name}", $"Copied {brain.Name} to {target.Repo}", ct,
                     outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: brain.Creature,
                     details: [$"Brain: {brain.Name} ({brain.Status})", $"Repo: {target.Repo}", $"SHA-256: {brain.PolicySha256}",
@@ -362,7 +364,7 @@ internal static partial class GlobalBehaviourEndpoints
 
         // Copy model pack directly to a registered UNITE app's GitHub repo (clone, adopt, fetch brains, deploy model, commit & push).
         app.MapPost("/api/global/models/{modelId}/copy-pack", async (string modelId, ModelPackExportRequest request,
-                BrainRepoExporter exporter, UniteHistoryService history, CancellationToken ct) =>
+                BrainRepoExporter exporter, UniteHistoryService history, GitHubDeployedAssetsCache ghDeployed, CancellationToken ct) =>
             {
                 var targets = exporter.Targets;
                 if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
@@ -388,12 +390,16 @@ internal static partial class GlobalBehaviourEndpoints
                 }
 
                 var exported = await exporter.CopyPackToGitHubAsync(modelId, brains, target, request.RunAccept, request.IncludeUe5Presets, request.DryRun, ct);
+                if (exported.Ok && !request.DryRun)
+                    ghDeployed.Invalidate();
+                var shas = string.Join(", ", brains.Select(b => b.PolicySha256).Where(s => !string.IsNullOrWhiteSpace(s)));
                 await history.RecordAsync(HistoryKinds.Export, $"pack:{target.Repo}:{modelId}",
                     request.DryRun
                         ? $"Dry-run verified {modelId} pack ({brains.Count} brain(s)) for {target.Repo}"
                         : $"Pushed {modelId} pack ({brains.Count} brain(s)) to GitHub ({target.Repo})", ct,
                     outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: modelId,
                     details: [$"Model: {modelId}", $"Repo: {target.Repo}", $"Brains: {string.Join(", ", brains.Select(b => b.Name))}",
+                        shas.Length > 0 ? $"SHA-256: {shas}" : "",
                         request.DryRun ? "Mode: dry-run (no commit/push)" : ""]);
                 return Results.Ok(exported);
             })

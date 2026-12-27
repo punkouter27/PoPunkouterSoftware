@@ -49,7 +49,7 @@ internal static partial class GlobalBehaviourEndpoints
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
                 GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher,
                 BehaviourSkillGenerator generator, LocalTrainingService local, UniteCloudCreatures cloudModels,
-                TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+                BehaviourAutoPublisher autoPublisher, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var (found, record, _) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -61,7 +61,7 @@ internal static partial class GlobalBehaviourEndpoints
                 var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
                 var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
                 var candidates = await store.ListCandidatesAsync(id, ct) ?? [];
-                candidates = await IngestAsync(record, sessions, candidates, store, cloud, laptop, clock, env, ct, cloudModels);
+                candidates = await IngestAsync(record, sessions, candidates, store, cloud, laptop, clock, env, ct, cloudModels, autoPublisher);
                 var newest = sessions.MaxBy(s => s.StartedAt);
                 var resume = newest is null ? null : BehaviourTrainingPlan.ContinueSource(sessions, newest.Target);
                 var versions = await store.ListVersionsAsync(id, ct) ?? [];
@@ -72,6 +72,12 @@ internal static partial class GlobalBehaviourEndpoints
                     .Select(t => BehaviourTrainingPlan.Seed(record, t, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType))
                     .OfType<BehaviourSeedDto>()
                     .ToList();
+                var creatureId = UniteCreatures.OrDefault(record.Creature);
+                string? cloudProblem = local.RepoRoot is { } repoRoot
+                    ? await UncommittedCreatureProblemAsync(repoRoot, creatureId, ct)
+                    : null;
+                if (cloudProblem is not null && await cloudModels.HasPackageFilesAsync(creatureId, ct))
+                    cloudProblem = null;
                 return Results.Ok(new UniteBehaviourDetailDto
                 {
                     Behaviour = Project(record, data, dynamicSkills),
@@ -84,9 +90,7 @@ internal static partial class GlobalBehaviourEndpoints
                     IsArm64 = laptop.IsArm64,
                     LaptopTrainingNote = laptop.PlatformNote,
                     CloudMode = cloud.Mode,
-                    CloudProblem = local.RepoRoot is { } repoRoot
-                        ? await UncommittedCreatureProblemAsync(repoRoot, UniteCreatures.OrDefault(record.Creature), ct)
-                        : null,
+                    CloudProblem = cloudProblem,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest(), BodyType(record.Creature, data, env), dynamicSkills),
                     ContinueRunId = resume?.RunId,
                     ExportRunId = laptop.IsAvailable ? BehaviourTrainingPlan.ExportSource(sessions)?.RunId : null,
@@ -116,12 +120,20 @@ internal static partial class GlobalBehaviourEndpoints
                 if (BehaviourTrainingPlan.StartProblem(record, sessions, request, BodyType(record.Creature, data, env), dynamicSkills) is { } problem)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
 
-                // Cloud VMs clone the git repo: refuse to launch a Spot VM if a newly imported creature has uncommitted files locally.
-                if (request.Target == TrainingTargets.Cloud && !request.Dry && local.RepoRoot is { } repoRoot)
+                // Cloud VMs clone the git repo: refuse to launch a Spot VM if a newly imported creature has uncommitted files locally
+                // and has not been mirrored to stpobrains/creatures/<id>/files/.
+                string? uncommittedProblem = null;
+                var mirroredInBlob = false;
+                if (request.Target == TrainingTargets.Cloud && !request.Dry)
                 {
                     var creatureId = UniteCreatures.OrDefault(record.Creature);
-                    if (await UncommittedCreatureProblemAsync(repoRoot, creatureId, ct) is { } dirty)
-                        return Results.Problem(dirty, statusCode: StatusCodes.Status409Conflict);
+                    mirroredInBlob = cloudModels.Current.Has(creatureId) || await cloudModels.HasPackageFilesAsync(creatureId, ct);
+                    if (local.RepoRoot is { } repoRoot)
+                    {
+                        uncommittedProblem = await UncommittedCreatureProblemAsync(repoRoot, creatureId, ct);
+                        if (!mirroredInBlob && uncommittedProblem is not null)
+                            return Results.Problem(uncommittedProblem, statusCode: StatusCodes.Status409Conflict);
+                    }
                 }
 
                 var from = request.Continue ? BehaviourTrainingPlan.ContinueSource(sessions, request.Target) : null;
@@ -157,10 +169,10 @@ internal static partial class GlobalBehaviourEndpoints
                 int planned;
                 if (request.Target == TrainingTargets.Cloud)
                 {
-                    // A model made on the site lives in the cloud model store, not in git: the VM downloads its package.
+                    // A model made on the site (or mirrored from localhost) lives in the cloud model store, not in git: the VM downloads its package.
                     IReadOnlyList<TrainingPayloadBuilder.VmFile>? modelFiles = null;
                     var creatureId = UniteCreatures.OrDefault(record.Creature);
-                    if (cloudModels.Current.Has(creatureId))
+                    if (cloudModels.Current.Has(creatureId) || (mirroredInBlob && uncommittedProblem is not null))
                     {
                         modelFiles = await cloudModels.FileLinksAsync(creatureId, sign: !request.Dry, CloudModelLinkLifetime, ct);
                         if (modelFiles is null)

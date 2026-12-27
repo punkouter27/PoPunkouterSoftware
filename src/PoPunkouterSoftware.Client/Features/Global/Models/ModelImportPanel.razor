@@ -136,6 +136,34 @@
                     </ul>
                 }
 
+                <div class="model-import__starters" role="group" aria-label="Starter behaviors to auto-queue">
+                    @{ var starterOptions = StarterChipOptions; }
+                    <span class="rz-label">Starter behaviors (auto-queue on save)</span>
+                    @if (IsEffectiveRigid)
+                    {
+                        <p class="global-note">Static rigid prop (0 joints) — no starter behaviors pre-selected.</p>
+                    }
+                    else
+                    {
+                        <div class="model-import__examples">
+                            @foreach (var opt in starterOptions)
+                            {
+                                var key = opt.Key;
+                                <FilterChip On="@IsStarterSelected(opt)" Click="@(() => ToggleStarter(opt))"
+                                            Disabled="@(_busy || _previewBusy)" Title="@opt.Label">
+                                    @opt.Label
+                                </FilterChip>
+                            }
+                        </div>
+                        <div class="behaviour-field">
+                            <RadzenTextBox Name="mg-custom-starter" @bind-Value="_customStarterText" MaxLength="240"
+                                           Placeholder="Optional custom starter behavior (e.g. wave right hand, spin in place)…"
+                                           Disabled="@(_busy || _previewBusy)" class="global-search"
+                                           aria-label="Optional custom starter behavior description" />
+                        </div>
+                    }
+                </div>
+
                 <form class="behaviour-form model-preview__save" @onsubmit="SaveCustomModelAsync" @onsubmit:preventDefault novalidate>
                     <details class="model-import__advanced" open="@_advancedOpen">
                         <summary>Advanced: model id <code>@(string.IsNullOrWhiteSpace(_id) ? "not set" : _id)</code></summary>
@@ -273,6 +301,31 @@
                     }
                 </section>
             }
+            <div class="model-import__starters" role="group" aria-label="Starter behaviors to auto-queue">
+                <span class="rz-label">Starter behaviors (auto-queue on build)</span>
+                @if (IsEffectiveRigid)
+                {
+                    <p class="global-note">Static rigid prop (0 joints) — no starter behaviors pre-selected.</p>
+                }
+                else
+                {
+                    <div class="model-import__examples">
+                        @foreach (var opt in StarterChipOptions)
+                        {
+                            <FilterChip On="@IsStarterSelected(opt)" Click="@(() => ToggleStarter(opt))"
+                                        Disabled="@(_busy || _previewBusy)" Title="@opt.Label">
+                                @opt.Label
+                            </FilterChip>
+                        }
+                    </div>
+                    <div class="behaviour-field">
+                        <RadzenTextBox Name="mp-custom-starter" @bind-Value="_customStarterText" MaxLength="240"
+                                       Placeholder="Optional custom starter behavior…"
+                                       Disabled="@(_busy || _previewBusy)" class="global-search"
+                                       aria-label="Optional custom starter behavior description" />
+                    </div>
+                }
+            </div>
             @if (_problem is not null)
             {
                 <p class="behaviour-problem" role="alert">@_problem</p>
@@ -354,6 +407,24 @@
                 </div>
                 <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density. A height in the file name, like Grandma_163cm, is used too.</p>
             </details>
+            <div class="model-import__starters" role="group" aria-label="Starter behaviors to auto-queue">
+                <span class="rz-label">Starter behaviors (auto-queue on build)</span>
+                <div class="model-import__examples">
+                    @foreach (var opt in StarterChipOptions)
+                    {
+                        <FilterChip On="@IsStarterSelected(opt)" Click="@(() => ToggleStarter(opt))"
+                                    Disabled="@_busy" Title="@opt.Label">
+                            @opt.Label
+                        </FilterChip>
+                    }
+                </div>
+                <div class="behaviour-field">
+                    <RadzenTextBox Name="mi-custom-starter" @bind-Value="_customStarterText" MaxLength="240"
+                                   Placeholder="Optional custom starter behavior…"
+                                   Disabled="@_busy" class="global-search"
+                                   aria-label="Optional custom starter behavior description" />
+                </div>
+            </div>
             @if (_problem is not null)
             {
                 <p class="behaviour-problem" role="alert">@_problem</p>

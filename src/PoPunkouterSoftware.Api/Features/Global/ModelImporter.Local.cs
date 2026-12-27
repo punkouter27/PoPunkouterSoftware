@@ -125,6 +125,10 @@ public sealed partial class ModelImporter
             job.Fail("The model was built but the model list could not be refreshed. Run: python scripts/global/build_global_data.py --only unite");
             return false;
         }
+        var mirrored = await cloud.UploadLocalPackageAsync(job.ModelId, UnitePaths.CreatureDir(local.RepoRoot!, job.ModelId), CancellationToken.None);
+        job.AddLog(mirrored
+            ? $"Mirrored model files to stpobrains/creatures/{job.ModelId}/files/ for Google Cloud training."
+            : "note: could not mirror model files to stpobrains (commit & push git before cloud training).");
         job.Finish(ModelImportSteps.Catalogue, ok: true);
         job.Done(clock.GetUtcNow());
         return true;

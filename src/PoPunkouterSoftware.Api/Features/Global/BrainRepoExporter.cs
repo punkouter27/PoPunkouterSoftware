@@ -16,14 +16,21 @@ namespace PoPunkouterSoftware.Api;
 /// 4. Optionally runs the target repo's acceptance check (<c>accept_brain.ps1</c>) and appends its verdict.
 /// </summary>
 public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTrainingService local, GlobalDataStore data,
-    IConfiguration config, ILogger<BrainRepoExporter> logger)
+    UniteToolsClient tools, IConfiguration config, ILogger<BrainRepoExporter> logger)
 {
     private string GitHubOwner => config["AppScan:Owner"] is { Length: > 0 } owner ? owner : "punkouter27";
+    private string? GitHubToken => config["GitHub:PersonalAccessToken"] is { Length: > 0 } pat ? pat : null;
     /// <summary>fetch runs verify_policy.py (sidecar check) with its own interpreter, so it needs that tool's pinned packages.</summary>
     private static readonly List<string> UvPython = UniteToolRunner.UvArgs(UniteToolRunner.VerifyPackages);
+    private static readonly TimeSpan RemoteExportPoll = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan RemoteExportLimit = TimeSpan.FromMinutes(10);
+    private const int MaxRemoteMissedPolls = 20;
 
-    /// <summary>True only on the PC (the app on localhost with the repo beside it).</summary>
-    public bool IsAvailable => laptop.IsAvailable;
+    private bool IsLocal => laptop.IsAvailable && !tools.UseOnPc;
+    private bool IsRemote => tools.IsConfigured && GitHubToken is not null;
+
+    /// <summary>True on the PC (local repo tools) or on Azure when the UNITE tools service and GitHub token are configured.</summary>
+    public bool IsAvailable => IsLocal || IsRemote;
 
     /// <summary>The folder that holds this repo and its siblings (the same root LocalTrainingService uses), or null off the PC.</summary>
     public string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
@@ -64,8 +71,8 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     public async Task<TrainActionResponse> ExportAsync(BrainStoreIndex.Entry brain, BrainExportTargets.Target target,
         bool adoptCreature = true, bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
     {
-        if (!IsAvailable || local.RepoRoot is not { } root || WorkspaceRoot is not { } workspace)
-            return Fail(NotOnPc);
+        if (!IsLocal || local.RepoRoot is not { } root || WorkspaceRoot is not { } workspace)
+            return Fail("Local sibling-folder export runs only on the PC (localhost). Use Export to GitHub from Azure.");
 
         var targets = Targets;
         var repoDir = Path.Combine(workspace, target.Repo);
@@ -98,7 +105,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     public async Task<TrainActionResponse> CopyPackToGitHubAsync(string modelId, IReadOnlyList<BrainStoreIndex.Entry> brains,
         BrainExportTargets.Target target, bool runAccept = false, bool includeUe5Presets = true, bool dryRun = false, CancellationToken ct = default)
     {
-        if (!IsAvailable || local.RepoRoot is not { } root)
+        if (!IsAvailable)
             return Fail(NotOnPc);
         if (!target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
             && !string.Equals(target.Repo, "PoRobotTrain", StringComparison.Ordinal))
@@ -107,6 +114,11 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             return Fail(disallowed);
         if (brains.Count == 0)
             return Fail($"No brains selected to copy for '{modelId}'.");
+
+        if (!IsLocal && IsRemote)
+            return await CopyPackRemoteAsync(modelId, brains, target, includeUe5Presets, dryRun, ct);
+        if (local.RepoRoot is not { } root)
+            return Fail(NotOnPc);
 
         var owner = GitHubOwner;
         var slug = $"{owner}/{target.Repo}";
@@ -600,7 +612,63 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         }
     }
 
-    public const string NotOnPc = "Copy to apps runs on the PC (this app on localhost): it writes into the repos beside this one.";
+    private async Task<TrainActionResponse> CopyPackRemoteAsync(string modelId, IReadOnlyList<BrainStoreIndex.Entry> brains,
+        BrainExportTargets.Target target, bool includeUe5Presets, bool dryRun, CancellationToken ct)
+    {
+        var token = GitHubToken;
+        if (string.IsNullOrWhiteSpace(token))
+            return Fail(NotOnPc);
+
+        var (job, problem) = await tools.StartExportPackAsync(new
+        {
+            owner = GitHubOwner,
+            repo = target.Repo,
+            modelId,
+            brains = brains.Select(b => b.Name).ToList(),
+            folder = target.Folder,
+            index = target.Index,
+            runtimeLang = target.RuntimeLang ?? "py",
+            outDir = target.OutDir ?? "unite",
+            includeUe5Presets,
+            dryRun,
+            githubToken = token,
+        }, ct);
+        if (job is null)
+            return Fail(problem ?? "The UNITE tools service could not start the GitHub export.");
+
+        var deadline = DateTimeOffset.UtcNow + RemoteExportLimit;
+        for (var missed = 0; job.State == ModelImportStates.Running && DateTimeOffset.UtcNow < deadline && missed < MaxRemoteMissedPolls;)
+        {
+            await Task.Delay(RemoteExportPoll, ct);
+            if (await tools.GetJobAsync(job.Id, ct) is { } next)
+            {
+                job = next;
+                missed = 0;
+            }
+            else
+            {
+                missed++;
+            }
+        }
+
+        var output = string.Join('\n', job.Log);
+        if (job.State == ModelImportStates.Done)
+        {
+            return new TrainActionResponse
+            {
+                Ok = true,
+                Mode = dryRun ? "copy-pack-dry-run" : "copy-pack-github",
+                Output = output,
+            };
+        }
+
+        var err = job.State == ModelImportStates.Running
+            ? "The export job timed out or lost contact with the UNITE tools service."
+            : job.Error ?? "The remote export job failed. See the log.";
+        return Fail(string.IsNullOrWhiteSpace(output) ? err : $"{output}\n{err}");
+    }
+
+    public const string NotOnPc = "Exporting to GitHub repos needs your PC (localhost:8000) or the UNITE tools service with a GitHub token configured.";
 
     private static TrainActionResponse Fail(string output) => new() { Ok = false, Mode = "export-to-repo", Output = output };
 }

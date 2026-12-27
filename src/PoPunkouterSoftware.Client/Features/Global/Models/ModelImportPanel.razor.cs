@@ -146,8 +146,75 @@ public partial class ModelImportPanel
     private string? _problem;
     private string? _error;
     private bool _advancedOpen;
+    private readonly Dictionary<string, bool> _starterOverrides = new(StringComparer.Ordinal);
+    private string _customStarterText = "";
     private readonly CancellationTokenSource _stop = new();
     private Task? _poll;
+
+    private sealed record StarterChipOption(string Key, string Label, string? BuiltInSkill, string? CustomPrompt, bool DefaultOn);
+
+    private string EffectiveStarterKind => _mode switch
+    {
+        ModeDescribe => !string.IsNullOrWhiteSpace(_preview?.Kind) ? _preview!.Kind! : (_genKind != "auto" ? _genKind : "free"),
+        ModePrimitive => _primitiveKind switch
+        {
+            ModelPrimitives.Worm => "worm",
+            ModelPrimitives.Spider => "arachnid",
+            _ => "free",
+        },
+        _ => "humanoid",
+    };
+
+    private bool IsEffectiveRigid => _mode switch
+    {
+        ModeDescribe => _motionMode == "rigid_object" || (_preview is not null && _preview.Joints == 0),
+        ModePrimitive => _passive && _primitiveKind is ModelPrimitives.Chair or ModelPrimitives.Cabinet,
+        _ => false,
+    };
+
+    private List<StarterChipOption> StarterChipOptions
+    {
+        get
+        {
+            if (IsEffectiveRigid)
+                return [];
+
+            var kind = EffectiveStarterKind;
+            var opts = new List<StarterChipOption>();
+            switch (kind)
+            {
+                case "quadruped":
+                case "humanoid":
+                    opts.Add(new("skill:walk", "Walk (built-in)", "walk", null, DefaultOn: true));
+                    opts.Add(new("skill:stand", "Stand (built-in)", "stand", null, DefaultOn: false));
+                    break;
+                case "worm":
+                case "arachnid":
+                    opts.Add(new("skill:crawl_patrol", "Crawl patrol (built-in)", "crawl_patrol", null, DefaultOn: true));
+                    break;
+                case "wheeled":
+                    opts.Add(new("skill:walk", "Drive forward (built-in)", "walk", null, DefaultOn: true));
+                    break;
+                default:
+                    foreach (var s in BehaviourSkills.Catalog.Where(s => s.BodyTypes.Contains(kind, StringComparer.Ordinal)).Take(3))
+                        opts.Add(new($"skill:{s.Id}", $"{s.Label} (built-in)", s.Id, null, DefaultOn: false));
+                    break;
+            }
+
+            if (_mode == ModeDescribe && !string.IsNullOrWhiteSpace(_prompt))
+            {
+                var defaultCustom = kind == "free" || opts.All(o => !o.DefaultOn);
+                opts.Add(new("from:prompt", "From description (AI)", null, _prompt.Trim(), DefaultOn: defaultCustom));
+            }
+            return opts;
+        }
+    }
+
+    private bool IsStarterSelected(StarterChipOption opt) =>
+        _starterOverrides.TryGetValue(opt.Key, out var on) ? on : opt.DefaultOn;
+
+    private void ToggleStarter(StarterChipOption opt) =>
+        _starterOverrides[opt.Key] = !IsStarterSelected(opt);
 
     private string IdHint => _status is { Cloud: true }
         ? $"2–32 lowercase letters, digits or _ (no -); kept in the cloud model store as creatures/{(string.IsNullOrEmpty(_id) ? "<id>" : _id)}"
@@ -192,6 +259,8 @@ public partial class ModelImportPanel
         _preview = null;
         _problem = null;
         _advancedOpen = false;
+        _starterOverrides.Clear();
+        _customStarterText = "";
         _id = "";
         _file = null; // the file input is made anew, empty
         _mode = next;
@@ -217,6 +286,7 @@ public partial class ModelImportPanel
             _id = "";
         _primitiveKind = value?.ToString() ?? ModelPrimitives.Worm;
         _passive = false;
+        _starterOverrides.Clear();
         _problem = null;
     }
 
@@ -352,7 +422,14 @@ public partial class ModelImportPanel
                 await InvokeAsync(StateHasChanged);
             }
             if (_job is { State: ModelImportStates.Done } done)
-                await InvokeAsync(() => OnImported.InvokeAsync(done.ModelId));
+            {
+                var selected = StarterChipOptions.Where(IsStarterSelected).ToList();
+                var custom = _customStarterText.Trim();
+                if ((selected.Count > 0 || custom.Length > 0) && _starterStatus is null)
+                    await InvokeAsync(() => AutoCreateSelectedStartersAsync(done.ModelId, selected, custom));
+                else
+                    await InvokeAsync(() => OnImported.InvokeAsync(done.ModelId));
+            }
             else if (_job is { State: ModelImportStates.Failed })
                 await InvokeAsync(() => OnBuildFailed.InvokeAsync());
         }
@@ -385,8 +462,88 @@ public partial class ModelImportPanel
         _prompt = "";
         _feedback = "";
         _starterStatus = null;
+        _starterOverrides.Clear();
+        _customStarterText = "";
         _advancedOpen = false;
         _request = null;
+    }
+
+    private async Task AutoCreateSelectedStartersAsync(string modelId, List<StarterChipOption> selected, string customPrompt)
+    {
+        if (_startingStarter)
+            return;
+        _startingStarter = true;
+        var created = new List<string>();
+        var notes = new List<string>();
+        try
+        {
+            var modelName = UniteStepper.ModelName(modelId);
+            var tasks = new List<(string? BuiltInSkill, string Title, string Requirements)>();
+            foreach (var opt in selected)
+            {
+                if (!string.IsNullOrWhiteSpace(opt.BuiltInSkill))
+                {
+                    var label = BehaviourSkills.Label(opt.BuiltInSkill);
+                    tasks.Add((opt.BuiltInSkill, $"{modelName}: {label}", $"Starter {label.ToLowerInvariant()} behaviour for {modelName}."));
+                }
+                else if (!string.IsNullOrWhiteSpace(opt.CustomPrompt))
+                {
+                    tasks.Add((null, $"{modelName} behavior", opt.CustomPrompt));
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(customPrompt))
+                tasks.Add((null, $"{modelName}: {GlobalFormat.Shorten(customPrompt, 42)}", customPrompt));
+
+            foreach (var (builtIn, title, reqText) in tasks)
+            {
+                var isCustom = string.IsNullOrWhiteSpace(builtIn);
+                var skill = isCustom ? BehaviourSkills.NewSkillId(title, modelId) : builtIn!;
+                var req = new UniteBehaviourEditRequest
+                {
+                    Id = BehaviourSkills.MakeId(modelId, isCustom ? title : builtIn!),
+                    Creature = modelId,
+                    Skill = skill,
+                    Title = GlobalFormat.Shorten(title, UniteBehaviourEditRequestValidator.MaxTitle),
+                    Requirements = GlobalFormat.Shorten(reqText, UniteBehaviourEditRequestValidator.MaxRequirements),
+                    Importance = 5,
+                    Queued = true,
+                };
+                var (saved, problem) = await Api.SaveBehaviourAsync(req, isNew: true, _stop.Token);
+                if (saved is null)
+                {
+                    notes.Add(problem ?? $"Could not create {title}.");
+                    continue;
+                }
+                if (isCustom && saved.NeedsCode)
+                {
+                    var gen = await Api.GenerateBehaviourSkillAsync(saved.Id, ct: _stop.Token);
+                    if (!gen.Ok)
+                        notes.Add($"{saved.Title} saved as request ({gen.Message ?? "AI reward pending"}).");
+                }
+                if (CanHandOver)
+                    _ = await Api.RestartFactoryBehaviourAsync(saved.Id, ct: _stop.Token);
+                created.Add(saved.Title);
+            }
+
+            if (created.Count > 0)
+            {
+                _starterStatus = $"Auto-queued {string.Join(", ", created)} in" + (notes.Count > 0 ? $" ({string.Join(" · ", notes)})" : "");
+            }
+            else if (notes.Count > 0)
+            {
+                _problem = string.Join(" · ", notes);
+            }
+            await OnImported.InvokeAsync(modelId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _problem = $"Could not auto-create starter behaviors: {FriendlyError.Describe(ex)}";
+            await OnImported.InvokeAsync(modelId);
+        }
+        finally
+        {
+            _startingStarter = false;
+        }
     }
 
     private static (string Skill, string Title) StarterBehaviour(ModelImportResultDto result) =>

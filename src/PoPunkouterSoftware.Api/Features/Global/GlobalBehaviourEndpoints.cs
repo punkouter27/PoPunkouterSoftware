@@ -369,7 +369,8 @@ internal static partial class GlobalBehaviourEndpoints
     /// </summary>
     internal static async Task<List<BehaviourCandidateDto>> IngestAsync(UniteBehaviourRecord record, List<UniteBehaviourSession> sessions,
         List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-        TimeProvider clock, IWebHostEnvironment env, CancellationToken ct, UniteCloudCreatures? cloudModels = null)
+        TimeProvider clock, IWebHostEnvironment env, CancellationToken ct, UniteCloudCreatures? cloudModels = null,
+        BehaviourAutoPublisher? autoPublisher = null)
     {
         // New finished runs, plus the laptop runs already ingested: their files are on this disk, so a brain evaluated again
         // (unite_eval.py --stamp-card, a changed pass rule) shows its verdict now, not the one stored when it finished
@@ -434,6 +435,8 @@ internal static partial class GlobalBehaviourEndpoints
             }
 
             await store.SaveCandidateAsync(record.Id, candidate, ct);
+            if (candidate.MeetsContract && record.Status != BehaviourStatuses.Complete && !record.Retired)
+                autoPublisher?.TryAutoPublishInBackground(record.Id, candidate.PolicySha256);
         }
 
         return [.. result.OrderByDescending(c => c.ProducedAt)];

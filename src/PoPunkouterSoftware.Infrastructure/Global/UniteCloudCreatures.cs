@@ -149,6 +149,96 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
     }
 
     /// <summary>
+    /// True when at least one package file exists under <c>&lt;id&gt;/files/</c> in the cloud model store
+    /// (including packages mirrored from a local PC build for immediate GCP Cloud training).
+    /// </summary>
+    public async Task<bool> HasPackageFilesAsync(string id, CancellationToken ct)
+    {
+        if (!IsEnabled || !BehaviourIds.IsValid(id))
+            return false;
+        try
+        {
+            var container = Container();
+            var prefix = $"{id}/files/";
+            await foreach (var _ in container.GetBlobsAsync(Azure.Storage.Blobs.Models.BlobTraits.None, Azure.Storage.Blobs.Models.BlobStates.None, prefix, ct))
+                return true;
+            return false;
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException)
+        {
+            logger.LogWarning(ex, "Could not check mirrored files for model {Id}", id);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Best-effort mirror of a locally built model folder (<c>unite/creatures/&lt;id&gt;/</c>) to
+    /// <c>stpobrains/creatures/&lt;id&gt;/files/</c> so GCP Cloud training VMs can download it immediately
+    /// without waiting for a manual git commit and push.
+    /// </summary>
+    public async Task<bool> UploadLocalPackageAsync(string id, string creatureDir, CancellationToken ct)
+    {
+        if (!IsEnabled || !BehaviourIds.IsValid(id) || !Directory.Exists(creatureDir))
+            return false;
+        try
+        {
+            var container = Container();
+            var uploaded = 0;
+            foreach (var file in Directory.EnumerateFiles(creatureDir, "*", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(creatureDir, file).Replace('\\', '/');
+                if (string.IsNullOrWhiteSpace(rel)
+                    || rel.Split('/').Any(seg => seg.StartsWith('.'))
+                    || rel.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Path.GetFileName(rel), "hardware.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                await using var stream = File.OpenRead(file);
+                await container.GetBlobClient($"{id}/files/{rel}").UploadAsync(stream, overwrite: true, ct);
+                uploaded++;
+            }
+            return uploaded > 0;
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException or IOException)
+        {
+            logger.LogWarning(ex, "Could not mirror local model {Id} to the cloud model store", id);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Best-effort cleanup of mirrored local model blobs under <c>&lt;id&gt;/files/</c> in the cloud model store.
+    /// </summary>
+    public async Task<int> DeleteLocalPackageAsync(string id, CancellationToken ct)
+    {
+        if (!IsEnabled || !BehaviourIds.IsValid(id))
+            return 0;
+        try
+        {
+            var container = Container();
+            var prefix = $"{id}/files/";
+            var names = new List<string>();
+            await foreach (var blob in container.GetBlobsAsync(Azure.Storage.Blobs.Models.BlobTraits.None, Azure.Storage.Blobs.Models.BlobStates.None, prefix, ct))
+                names.Add(blob.Name);
+            if (names.Count == 0)
+                return 0;
+
+            await Task.WhenAll(names.Select(name => container.GetBlobClient(name).DeleteIfExistsAsync(cancellationToken: ct)));
+            return names.Count;
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException)
+        {
+            logger.LogWarning(ex, "Could not clean up mirrored blobs for local model {Id}", id);
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// The package of cloud model <paramref name="id"/> for a training VM to download beside its clone: each file as its
     /// path under the repo (<c>unite/creatures/&lt;id&gt;/…</c>) and a link. With <paramref name="sign"/> a link carries
     /// a read-only user delegation SAS for that one blob, valid for <paramref name="validFor"/>; without (dry runs) it is

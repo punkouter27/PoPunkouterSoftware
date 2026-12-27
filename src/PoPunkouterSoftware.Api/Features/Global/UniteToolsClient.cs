@@ -51,6 +51,10 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
     public Task<(RemoteJob? Job, string? Problem)> StartPublishAsync(object body, CancellationToken ct) =>
         StartJobAsync("/brains/publish", body, ct);
 
+    /// <summary>Starts a GitHub model-pack export job inside the tools service; read with <see cref="GetJobAsync"/>.</summary>
+    public Task<(RemoteJob? Job, string? Problem)> StartExportPackAsync(object body, CancellationToken ct) =>
+        StartJobAsync("/export/pack", body, ct);
+
     private async Task<(RemoteJob? Job, string? Problem)> StartJobAsync(string path, object body, CancellationToken ct)
     {
         try

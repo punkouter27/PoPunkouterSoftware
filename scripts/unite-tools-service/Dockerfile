@@ -8,7 +8,8 @@ FROM python:3.12-slim-bookworm
 # The X/GL libraries are what headless Blender links against even with -b.
 RUN apt-get update -qq \
  && apt-get install -y --no-install-recommends libosmesa6 libgl1 libegl1 libx11-6 libxi6 libxxf86vm1 libxfixes3 \
-      libxrender1 libxkbcommon0 libsm6 libice6 xz-utils ca-certificates curl \
+      libxrender1 libxkbcommon0 libsm6 libice6 xz-utils ca-certificates curl git git-lfs \
+ && git lfs install --system \
  && rm -rf /var/lib/apt/lists/*
 
 # Blender (phase 5, owner 2026-12-09): an uploaded .fbx is converted to .glb with headless Blender, as on the PC

@@ -12,7 +12,8 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourStore store, GcpTrainingService cloud,
     BehaviourLaptopTrainer laptop, LocalTrainingService local, TrainingWiper wiper, UniteCloudCreatures cloudModels,
-    PlaygroundStore playground, TimeProvider clock, IWebHostEnvironment env, ILogger<UniteInventoryService> logger)
+    PlaygroundStore playground, UniteEventLog eventLog, GitHubDeployedAssetsCache ghDeployed, BehaviourAutoPublisher autoPublisher,
+    TimeProvider clock, IWebHostEnvironment env, ILogger<UniteInventoryService> logger)
 {
     private string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
 
@@ -42,7 +43,14 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         }
 
         // ── 1. Models & Generated Objects ───────────────────────────────────────────────
-        var behaviours = await store.ListAsync(ct);
+        var behavioursTask = store.ListAsync(ct);
+        var exportEventsTask = eventLog.ListByKindAsync(HistoryKinds.Export, ct);
+        var ghReposTask = ghDeployed.GetAsync(ct);
+        await Task.WhenAll(behavioursTask, exportEventsTask, ghReposTask);
+
+        var behaviours = behavioursTask.Result;
+        deployed.AddExportEvents(exportEventsTask.Result);
+        GitHubDeployedAssetsCache.ApplyTo(deployed, ghReposTask.Result);
         if (behaviours is null)
             notes.Add("The behaviour table could not be reached right now.");
 
@@ -102,7 +110,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Status = status,
                 Tone = tone,
                 DeployedTo = [.. apps],
-                Where = apps.Count > 0 ? $"PC · {FormatApps(apps)}" : c?.Cloud == true ? "Azure blob store" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
+                Where = apps.Count > 0 ? (isLocal ? $"PC · {FormatApps(apps)}" : FormatApps(apps)) : c?.Cloud == true ? "Azure blob store" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
                 Details = details,
                 UpdatedAt = updatedAt ?? unite.Generated,
                 Href = $"/global/factory?model={Uri.EscapeDataString(id)}",
@@ -146,7 +154,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 await Task.WhenAll(storedTask, storedCandidatesTask);
 
                 var sessions = await GlobalBehaviourEndpoints.RefreshAsync(storedTask.Result ?? [], store, cloud, laptop, clock, ct);
-                var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidatesTask.Result ?? [], store, cloud, laptop, clock, env, ct, cloudModels);
+                var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidatesTask.Result ?? [], store, cloud, laptop, clock, env, ct, cloudModels, autoPublisher);
 
                 var runningCloudLogs = new Dictionary<string, string?>(StringComparer.Ordinal);
                 var activeCloudSessions = sessions.Where(x => x.Target == TrainingTargets.Cloud && x.State == SessionStates.Running).ToList();
@@ -208,6 +216,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 PublishedSha256 = latestRow?.PolicySha256 ?? "",
                 InPlayground = latestBrain.Length > 0 && inPlayground.Contains(latestBrain),
                 DeployedTo = latestRow is null ? [] : [.. deployed.AppsUsingBrain(latestRow.PolicySha256, latestRow.Name)],
+                DeployedShas = latestRow is null ? [] : deployed.DeployedBrainShas(latestRow.PolicySha256, latestRow.Name),
                 Skill = b.Skill,
                 Status = bStatus,
                 Tone = bTone,
@@ -389,6 +398,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Tone = tone,
                 Corners = brainCorners is { Count: > 0 } ? new Dictionary<string, bool>(brainCorners, StringComparer.Ordinal) : [],
                 DeployedTo = [.. apps],
+                DeployedShas = deployed.DeployedBrainShas(brain.PolicySha256, brain.Name),
                 Where = apps.Count > 0 ? FormatApps(apps) : "stpobrains (not deployed)",
                 Details = string.Join(" · ", detailParts),
                 UpdatedAt = pubDate,

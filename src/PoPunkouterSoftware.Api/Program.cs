@@ -155,6 +155,8 @@ try
     builder.Services.AddSingleton<PlaygroundStore>();
     builder.Services.AddSingleton<UniteUploadStaging>();
     builder.Services.AddSingleton<BehaviourPublisher>();
+    builder.Services.AddSingleton<BehaviourAutoPublisher>();
+    builder.Services.AddSingleton<GitHubDeployedAssetsCache>();
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<TrainingWiper>();
     builder.Services.AddSingleton<UniteInventoryService>();
@@ -400,6 +402,7 @@ try
     // Read the cloud model list once at start-up, so Step 1 lists them on the first visit.
     _ = app.Services.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>().RefreshAsync(CancellationToken.None);
     _ = app.Services.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudBrains>().RefreshAsync(CancellationToken.None);
+    _ = app.Services.GetRequiredService<GitHubDeployedAssetsCache>().GetAsync(CancellationToken.None);
 
     app.Run();
 }

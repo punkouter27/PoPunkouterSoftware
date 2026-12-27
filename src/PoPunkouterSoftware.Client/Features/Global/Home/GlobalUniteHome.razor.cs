@@ -79,6 +79,8 @@ public partial class GlobalUniteHome
     private AppModal? _exportModal;
     private HomeModelRow? _exportModel;
     private List<string> _packSelectedRepos = [];
+    private HashSet<string> _packSelectedBrains = new(StringComparer.Ordinal);
+    private HashSet<string> _packSelectedUnpublished = new(StringComparer.Ordinal);
     private bool _packBusy;
     private string? _packProgress;
     private (string ModelId, bool Ok, string Summary, string Details)? _packResult;
@@ -701,6 +703,8 @@ public partial class GlobalUniteHome
         _exportModel = model;
         var allowed = ExportTargetReposFor(model.Id).ToHashSet(StringComparer.Ordinal);
         _packSelectedRepos = [.. _packSelectedRepos.Where(r => allowed.Contains(r))];
+        _packSelectedBrains = [.. PackBrains(model.Id)];
+        _packSelectedUnpublished = [.. UnpublishedReadyBehaviours(model.Id).Select(b => b.BehaviourId ?? b.Id).Where(id => !string.IsNullOrWhiteSpace(id))];
         _packProgress = null;
         if (_packResult?.ModelId != model.Id)
             _packResult = null;

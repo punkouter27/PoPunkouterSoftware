@@ -13,6 +13,8 @@ public sealed class DeployedUniteAssets
     private readonly Dictionary<string, SortedSet<string>> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SortedSet<string>> _brainShas = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SortedSet<string>> _brainNames = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, string>> _appBrainShas = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _appRawShas = new(StringComparer.Ordinal);
 
     /// <summary>How many sibling UNITE app folders were found beside this repo.</summary>
     public int AppsScanned { get; private set; }
@@ -39,6 +41,150 @@ public sealed class DeployedUniteAssets
 
     /// <summary>True when at least one sibling UNITE app deploys the brain.</summary>
     public bool IsBrainDeployed(string? policySha256, string? name) => AppsUsingBrain(policySha256, name).Count > 0;
+
+    /// <summary>Per-repo deployed policy SHA-256 for the brain (empty string when the repo references the brain name without a known SHA).</summary>
+    public Dictionary<string, string> DeployedBrainShas(string? policySha256, string? name)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var trimmedSha = policySha256?.Trim() ?? "";
+        var trimmedName = name?.Trim() ?? "";
+        foreach (var repo in AppsUsingBrain(policySha256, name))
+        {
+            if (trimmedSha.Length > 0 && _appRawShas.TryGetValue(repo, out var shas) && shas.Contains(trimmedSha))
+                result[repo] = trimmedSha;
+            else if (trimmedName.Length > 0 && _appBrainShas.TryGetValue(repo, out var byName) && byName.TryGetValue(trimmedName, out var repoSha))
+                result[repo] = repoSha;
+            else
+                result[repo] = "";
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Merges remote GitHub repo metadata (<c>contracts.lock.json</c>, <c>agents/registry.json</c>, <c>unite/deployed.json</c>)
+    /// without incrementing <see cref="AppsScanned"/> (which remains strictly the local sibling repo count).
+    /// </summary>
+    public void MergeRemoteAppFiles(string repo, string? contractsLockJson = null, string? registryJson = null, string? deployedJson = null)
+    {
+        if (string.IsNullOrWhiteSpace(repo))
+            return;
+        if (contractsLockJson is not null)
+        {
+            foreach (var id in ParseLockCreatures(contractsLockJson))
+                Add(_models, id, repo);
+        }
+        if (registryJson is not null)
+        {
+            foreach (var (name, sha, creature) in ParseRegistry(registryJson))
+                RecordBrain(repo, name, sha, creature);
+        }
+        if (deployedJson is not null)
+        {
+            foreach (var (modelId, brains) in ParseDeployedJson(deployedJson))
+            {
+                Add(_models, modelId, repo);
+                foreach (var b in brains)
+                    Add(_brainNames, b, repo);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Merges successful, non-dry-run export records from <c>UniteEvents</c> so GitHub-pushed packs show as deployed
+    /// without requiring a local sibling <c>git pull</c>. Does not increment <see cref="AppsScanned"/>.
+    /// </summary>
+    public void AddExportEvents(IEnumerable<UniteHistoryEntryDto>? events)
+    {
+        if (events is null)
+            return;
+        foreach (var entry in events)
+        {
+            if (entry is null
+                || !string.Equals(entry.Kind, HistoryKinds.Export, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(entry.Outcome, HistoryOutcomes.Ok, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (entry.Action.Contains("dry-run", StringComparison.OrdinalIgnoreCase)
+                || entry.Details.Any(d => d.Contains("dry-run", StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            var repo = "";
+            var model = "";
+            var brainNames = new List<string>();
+            var shas = new List<string>();
+            foreach (var rawLine in entry.Details)
+            {
+                var line = rawLine?.Trim() ?? "";
+                if (line.StartsWith("Repo:", StringComparison.OrdinalIgnoreCase))
+                {
+                    repo = line["Repo:".Length..].Trim();
+                }
+                else if (line.StartsWith("Model:", StringComparison.OrdinalIgnoreCase))
+                {
+                    model = line["Model:".Length..].Trim();
+                }
+                else if (line.StartsWith("Brains:", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var part in line["Brains:".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var trimmed = part.Trim();
+                        if (trimmed.Length > 0)
+                            brainNames.Add(trimmed);
+                    }
+                }
+                else if (line.StartsWith("Brain:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var brainVal = line["Brain:".Length..].Trim();
+                    var paren = brainVal.IndexOf(" (", StringComparison.Ordinal);
+                    if (paren > 0)
+                        brainVal = brainVal[..paren].Trim();
+                    if (brainVal.Length > 0)
+                        brainNames.Add(brainVal);
+                }
+                else if (line.StartsWith("SHA-256:", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var part in line["SHA-256:".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var trimmed = part.Trim();
+                        if (trimmed.Length > 0)
+                            shas.Add(trimmed);
+                    }
+                }
+            }
+
+            if (repo.Length == 0 && !string.IsNullOrWhiteSpace(entry.Key))
+            {
+                var parts = entry.Key.Split(':');
+                if (parts.Length >= 4 && parts[0].Equals("export", StringComparison.OrdinalIgnoreCase)
+                    && (parts[1].Equals("pack", StringComparison.OrdinalIgnoreCase) || parts[1].Equals("repo", StringComparison.OrdinalIgnoreCase)))
+                {
+                    repo = parts[2].Trim();
+                }
+            }
+            if (repo.Length == 0)
+                continue;
+
+            if (model.Length == 0)
+                model = entry.Creature?.Trim() ?? "";
+            if (model.Length > 0)
+                Add(_models, model, repo);
+
+            foreach (var sha in shas)
+                RecordSha(repo, sha);
+            for (var i = 0; i < brainNames.Count; i++)
+            {
+                var name = brainNames[i];
+                Add(_brainNames, name, repo);
+                if (shas.Count == brainNames.Count)
+                    RecordAppBrainSha(repo, name, shas[i]);
+                else if (shas.Count == 1 && brainNames.Count == 1)
+                    RecordAppBrainSha(repo, name, shas[0]);
+            }
+        }
+    }
 
     /// <summary>Scans every sibling UNITE app folder under <paramref name="workspaceRoot"/>.</summary>
     public static DeployedUniteAssets Scan(string? workspaceRoot)
@@ -74,11 +220,7 @@ public sealed class DeployedUniteAssets
         if (registryJson is not null)
         {
             foreach (var (name, sha, creature) in ParseRegistry(registryJson))
-            {
-                Add(_brainNames, name, repo);
-                Add(_brainShas, sha, repo);
-                Add(_models, creature, repo);
-            }
+                RecordBrain(repo, name, sha, creature);
         }
 
         if (brainPackages is not null)
@@ -89,9 +231,9 @@ public sealed class DeployedUniteAssets
                 if (sidecarJson is null)
                     continue;
                 var (policyName, sha, creature) = ParseSidecar(sidecarJson);
-                Add(_brainNames, policyName, repo);
-                Add(_brainShas, sha, repo);
-                Add(_models, creature, repo);
+                RecordBrain(repo, policyName, sha, creature);
+                if (!string.IsNullOrWhiteSpace(sha))
+                    RecordAppBrainSha(repo, folderName, sha);
             }
         }
     }
@@ -117,11 +259,7 @@ public sealed class DeployedUniteAssets
             if (TryRead(regPath) is not { } regJson)
                 continue;
             foreach (var (name, sha, creature) in ParseRegistry(regJson))
-            {
-                Add(_brainNames, name, repo);
-                Add(_brainShas, sha, repo);
-                Add(_models, creature, repo);
-            }
+                RecordBrain(repo, name, sha, creature);
         }
 
         var brainsDir = Path.Combine(repoDir, target.Folder.Replace('/', Path.DirectorySeparatorChar));
@@ -139,9 +277,9 @@ public sealed class DeployedUniteAssets
                 if (TryRead(file) is not { } sidecarJson)
                     continue;
                 var (policyName, sha, creature) = ParseSidecar(sidecarJson);
-                Add(_brainNames, policyName, repo);
-                Add(_brainShas, sha, repo);
-                Add(_models, creature, repo);
+                RecordBrain(repo, policyName, sha, creature);
+                if (!string.IsNullOrWhiteSpace(sha))
+                    RecordAppBrainSha(repo, folderName, sha);
             }
         }
     }
@@ -247,6 +385,77 @@ public sealed class DeployedUniteAssets
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
             ? v.GetString()?.Trim() ?? ""
             : "";
+
+    /// <summary>Models and their deployed brain names from a consumer repo's <c>unite/deployed.json</c>.</summary>
+    public static List<(string ModelId, List<string> Brains)> ParseDeployedJson(string json)
+    {
+        var items = new List<(string, List<string>)>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("models", out var models) || models.ValueKind != JsonValueKind.Object)
+            {
+                return items;
+            }
+
+            foreach (var prop in models.EnumerateObject())
+            {
+                var brains = new List<string>();
+                if (prop.Value.ValueKind == JsonValueKind.Object
+                    && prop.Value.TryGetProperty("brains", out var list) && list.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var b in list.EnumerateArray())
+                    {
+                        if (b.ValueKind == JsonValueKind.String && b.GetString()?.Trim() is { Length: > 0 } brainName)
+                            brains.Add(brainName);
+                    }
+                }
+                items.Add((prop.Name, brains));
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore malformed deployed.json.
+        }
+
+        return items;
+    }
+
+    private void RecordBrain(string repo, string? name, string? sha, string? creature)
+    {
+        Add(_brainNames, name, repo);
+        Add(_models, creature, repo);
+        if (!string.IsNullOrWhiteSpace(sha))
+        {
+            RecordSha(repo, sha);
+            if (!string.IsNullOrWhiteSpace(name))
+                RecordAppBrainSha(repo, name, sha);
+        }
+    }
+
+    private void RecordSha(string repo, string sha)
+    {
+        var trimmed = sha.Trim();
+        if (trimmed.Length == 0)
+            return;
+        Add(_brainShas, trimmed, repo);
+        if (!_appRawShas.TryGetValue(repo, out var set))
+            _appRawShas[repo] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        set.Add(trimmed);
+    }
+
+    private void RecordAppBrainSha(string repo, string brainName, string sha)
+    {
+        var trimmedName = brainName.Trim();
+        var trimmedSha = sha.Trim();
+        if (trimmedName.Length == 0 || trimmedSha.Length == 0)
+            return;
+        if (!_appBrainShas.TryGetValue(repo, out var map))
+            _appBrainShas[repo] = map = new Dictionary<string, string>(StringComparer.Ordinal);
+        map[trimmedName] = trimmedSha;
+    }
 
     private static void Add(Dictionary<string, SortedSet<string>> map, string? key, string repo)
     {
