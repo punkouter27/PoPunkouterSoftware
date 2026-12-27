@@ -136,7 +136,7 @@ class PluginRunTests(unittest.TestCase):
                         env = UT.RealEarthEnv(creature, s["id"], seed=0, task_reward_fn=fn)
                         env.reset()
                         for _ in range(20):
-                            _, r, term, trunc, info = env.step(np.zeros(28, dtype=np.float32))
+                            _, r, term, trunc, info = env.step(np.zeros(env.prev_act.shape[0], dtype=np.float32))
                             self.assertTrue(math.isfinite(r))
                             extra = {k: v for k, v in info["terms"].items() if k.startswith("task_")}
                             self.assertTrue(all(math.isfinite(v) for v in extra.values()))
