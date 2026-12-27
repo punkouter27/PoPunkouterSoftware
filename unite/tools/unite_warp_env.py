@@ -245,6 +245,9 @@ class WarpEnvPool:
         term = self.env_def["env"]["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
+        self.is_getup = skill == "getup"
+        if self.is_getup:  # fall-recovery curriculum starts fallen: do not terminate on step 1
+            self.fall_h, self.fall_gz = 0.0, 0.0
         self.anchor = P.anchor_mocap_id(m)
         if self.posture_on:  # RealEarthEnv.__init__: the posture's reset pose replaces the keyframe; no fall rule
             ks = P.key_state(creature, self.posture)
@@ -587,7 +590,72 @@ class WarpEnvPool:
             qp[:, 3:7] = torch.stack(
                 [w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2], -1
             ).to(qp.dtype)
-            if h > 0.0:
+            if self.is_getup:
+                u = torch_rand(self, k, 1).squeeze(-1)
+                side = torch.where(torch_rand(self, k, 1).squeeze(-1) < 0.5, 1.0, -1.0)
+                is_quad = self.home_z < 0.45
+                m_sup = u < 0.35
+                m_pro = (u >= 0.35) & (u < 0.70)
+                m_side = (u >= 0.70) & (u < 0.90)
+                if is_quad:
+                    sup_r, sup_p, sup_z = math.pi + self._u(-0.30, 0.30, k), self._u(-0.25, 0.25, k), max(0.16, 0.55 * self.home_z)
+                    pro_r, pro_p, pro_z = self._u(-0.35, 0.35, k), self._u(-0.35, 0.35, k), max(0.12, 0.45 * self.home_z)
+                else:
+                    sup_r, sup_p, sup_z = self._u(-0.25, 0.25, k), -0.5 * math.pi + self._u(-0.25, 0.25, k), max(0.16, 0.30 * self.home_z)
+                    pro_r, pro_p, pro_z = self._u(-0.25, 0.25, k), 0.5 * math.pi + self._u(-0.25, 0.25, k), max(0.16, 0.30 * self.home_z)
+                side_r, side_p, side_z = side * 0.5 * math.pi + self._u(-0.25, 0.25, k), self._u(-0.25, 0.25, k), max(0.18, 0.35 * self.home_z)
+                stmb_r, stmb_p, stmb_z = self._u(-0.6, 0.6, k), self._u(-0.6, 0.6, k), max(0.18, 0.65 * self.home_z)
+                g_roll = torch.where(m_sup, sup_r, torch.where(m_pro, pro_r, torch.where(m_side, side_r, stmb_r)))
+                g_pitch = torch.where(m_sup, sup_p, torch.where(m_pro, pro_p, torch.where(m_side, side_p, stmb_p)))
+                g_z = torch.where(
+                    m_sup,
+                    torch.full((k,), sup_z, dtype=qp.dtype, device=qp.device),
+                    torch.where(
+                        m_pro,
+                        torch.full((k,), pro_z, dtype=qp.dtype, device=qp.device),
+                        torch.where(
+                            m_side,
+                            torch.full((k,), side_z, dtype=qp.dtype, device=qp.device),
+                            torch.full((k,), stmb_z, dtype=qp.dtype, device=qp.device),
+                        ),
+                    ),
+                )
+                cr, sr = torch.cos(0.5 * g_roll), torch.sin(0.5 * g_roll)
+                cp, sp = torch.cos(0.5 * g_pitch), torch.sin(0.5 * g_pitch)
+                tw, tx, ty, tz = cp * cr, cp * sr, sp * cr, -sp * sr
+                w2, x2, y2, z2 = (qp[:, 3 + i].double() for i in range(4))
+                qt = torch.stack(
+                    [
+                        w2 * tw - x2 * tx - y2 * ty - z2 * tz,
+                        w2 * tx + x2 * tw + y2 * tz - z2 * ty,
+                        w2 * ty - x2 * tz + y2 * tw + z2 * tx,
+                        w2 * tz + x2 * ty - y2 * tx + z2 * tw,
+                    ],
+                    -1,
+                )
+                qt = qt / qt.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+                qp[:, 3:7] = qt.to(qp.dtype)
+                qp[:, 2] = g_z
+                q_noise = self.reset_default + 0.20 * torch_randn(self, k, self.reset_qadr.numel())
+                jnt_map = self.jm.get("jnt", {})
+                if len(self.jm.get("qpos", {})) == self.reset_qadr.numel():
+                    import mujoco
+
+                    lo_list, hi_list = [], []
+                    for ri in self.jm["qpos"]:
+                        jn = jnt_map.get(ri)
+                        j_idx = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, jn) if jn else -1
+                        if j_idx >= 0 and self.m.jnt_limited[j_idx]:
+                            lo_list.append(float(self.m.jnt_range[j_idx, 0]))
+                            hi_list.append(float(self.m.jnt_range[j_idx, 1]))
+                        else:
+                            lo_list.append(-1e9)
+                            hi_list.append(1e9)
+                    lo_t = torch.tensor(lo_list, dtype=q_noise.dtype, device=q_noise.device)
+                    hi_t = torch.tensor(hi_list, dtype=q_noise.dtype, device=q_noise.device)
+                    q_noise = torch.maximum(torch.minimum(q_noise, hi_t), lo_t)
+                qp[:, self.reset_qadr] = q_noise
+            elif h > 0.0:
                 tilt_lim = HARDEN_RESET_TILT_MAX * h
                 roll = self._u(-tilt_lim, tilt_lim, k)
                 pitch = self._u(-tilt_lim, tilt_lim, k)

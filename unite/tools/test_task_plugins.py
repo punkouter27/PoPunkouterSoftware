@@ -212,5 +212,46 @@ class PluginRunTests(unittest.TestCase):
                     E._DYNAMIC_SPECS.pop("good_gpu_skill_test", None)
 
 
+@unittest.skipUnless(HAS_MUJOCO, "mujoco not installed (use the robottrain env or uv run --project unite/tools)")
+class GetupResetCurriculumTests(unittest.TestCase):
+    def test_getup_fallen_resets_and_smooth_upright_gradient(self):
+        import numpy as np
+        import unite_train as UT
+
+        fn = UT._load_task_reward(E.plugin_reward_spec("getup"))
+        for creature in ("unitree_r1_a5", "go2"):
+            with self.subTest(creature=creature):
+                env = UT.RealEarthEnv(creature, "getup", seed=0, task_reward_fn=fn)
+                self.assertEqual(env.fall_h, 0.0)
+                self.assertEqual(env.fall_gz, 0.0)
+
+                min_up_z = 1.0
+                min_z = float("inf")
+                for _ in range(20):
+                    env.reset()
+                    qx, qy = float(env.d.qpos[4]), float(env.d.qpos[5])
+                    up_z = 1.0 - 2.0 * (qx * qx + qy * qy)
+                    min_up_z = min(min_up_z, up_z)
+                    min_z = min(min_z, float(env.d.qpos[2]))
+                self.assertLess(min_up_z, 0.35, f"{creature}: expected fallen orientations")
+                self.assertLess(min_z, 0.7 * env.home_z, f"{creature}: expected lowered fallen base heights")
+
+                env.reset()
+                n_act = env.prev_act.shape[0]
+                for _ in range(10):
+                    _, r, term, _, info = env.step(np.zeros(n_act, dtype=np.float32))
+                    self.assertTrue(math.isfinite(r))
+                    self.assertFalse(term, f"{creature}: getup episode terminated prematurely while recovering")
+                    self.assertIn("task_getup_upright", info["terms"])
+
+                # Smooth strictly increasing gradient: upside-down (-1) < sideways (0) < upright (+1).
+                vals = []
+                for w, x in ((0.0, 1.0), (math.sqrt(0.5), math.sqrt(0.5)), (1.0, 0.0)):
+                    env.d.qpos[3:7] = [w, x, 0.0, 0.0]
+                    vals.append(fn(env)["getup_upright"])
+                self.assertLess(vals[0], vals[1])
+                self.assertLess(vals[1], vals[2])
+
+
 if __name__ == "__main__":
     unittest.main()

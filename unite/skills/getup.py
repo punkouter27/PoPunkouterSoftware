@@ -25,7 +25,7 @@ def reward(env) -> dict[str, float]:
     qy = float(qpos[5]) if qpos.shape[0] > 6 else 0.0
     up_z = 1.0 - 2.0 * (qx * qx + qy * qy)
 
-    upright = 0.45 * (max(0.0, up_z) ** 2)
+    upright = 0.45 * (((up_z + 1.0) * 0.5) ** 2)
 
     h_scale = max(0.15, 0.35 * home_z)
     h_err = (z - home_z) / h_scale
@@ -64,7 +64,7 @@ def reward_torch(state: dict) -> dict:
     qy = qpos[:, 5] if qpos.shape[1] > 6 else zeros
     up_z = 1.0 - 2.0 * (qx * qx + qy * qy)
 
-    upright = 0.45 * (up_z.clamp(min=0.0) ** 2)
+    upright = 0.45 * (((up_z + 1.0) * 0.5) ** 2)
 
     h_scale = max(0.15, 0.35 * home_z)
     h_err = (z - home_z) / h_scale

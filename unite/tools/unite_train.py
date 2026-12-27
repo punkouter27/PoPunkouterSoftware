@@ -327,6 +327,9 @@ class RealEarthEnv:
         term = self.env_def["env"]["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
+        self.is_getup = skill == "getup"
+        if self.is_getup:  # fall-recovery curriculum starts fallen: do not terminate on step 1
+            self.fall_h, self.fall_gz = 0.0, 0.0
         self.pending_cmd = None
         if self.posture_on:  # the posture's reset pose, termination (no fall rule), reference motion and limits
             if self.m.nq < 7:
@@ -505,7 +508,60 @@ class RealEarthEnv:
                 w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
                 w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
             ]
-            if h > 0.0:
+            if self.is_getup:
+                u = float(self.rng.random())
+                is_quad = self.home_z < 0.45
+                if u < 0.35:  # supine (on back)
+                    if is_quad:
+                        g_roll = math.pi + float(self.rng.uniform(-0.30, 0.30))
+                        g_pitch = float(self.rng.uniform(-0.25, 0.25))
+                        g_z = max(0.16, 0.55 * self.home_z)
+                    else:
+                        g_roll = float(self.rng.uniform(-0.25, 0.25))
+                        g_pitch = -0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
+                        g_z = max(0.16, 0.30 * self.home_z)
+                elif u < 0.70:  # prone (face / chest down)
+                    if is_quad:
+                        g_roll = float(self.rng.uniform(-0.35, 0.35))
+                        g_pitch = float(self.rng.uniform(-0.35, 0.35))
+                        g_z = max(0.12, 0.45 * self.home_z)
+                    else:
+                        g_roll = float(self.rng.uniform(-0.25, 0.25))
+                        g_pitch = 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
+                        g_z = max(0.16, 0.30 * self.home_z)
+                elif u < 0.90:  # side-lying left/right
+                    side = 1.0 if float(self.rng.random()) < 0.5 else -1.0
+                    g_roll = side * 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
+                    g_pitch = float(self.rng.uniform(-0.25, 0.25))
+                    g_z = max(0.18, 0.35 * self.home_z)
+                else:  # stumble / crouch recovery
+                    g_roll = float(self.rng.uniform(-0.6, 0.6))
+                    g_pitch = float(self.rng.uniform(-0.6, 0.6))
+                    g_z = max(0.18, 0.65 * self.home_z)
+                cr, sr = math.cos(g_roll / 2), math.sin(g_roll / 2)
+                cp, sp = math.cos(g_pitch / 2), math.sin(g_pitch / 2)
+                t_w, t_x, t_y, t_z = cp * cr, cp * sr, sp * cr, -sp * sr
+                w2, x2, y2, z2 = self.d.qpos[3:7]
+                qt = np.array(
+                    [
+                        w2 * t_w - x2 * t_x - y2 * t_y - z2 * t_z,
+                        w2 * t_x + x2 * t_w + y2 * t_z - z2 * t_y,
+                        w2 * t_y - x2 * t_z + y2 * t_w + z2 * t_x,
+                        w2 * t_z + x2 * t_y - y2 * t_x + z2 * t_w,
+                    ]
+                )
+                self.d.qpos[3:7] = qt / max(1e-12, float(np.linalg.norm(qt)))
+                self.d.qpos[2] = g_z
+                for j_ri, qp in self.jm["qpos"].items():
+                    q_val = self.jm["default"][j_ri] + float(self.rng.normal(0.0, 0.20))
+                    jn = self.jm.get("jnt", {}).get(j_ri)
+                    j_idx = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, jn) if jn else -1
+                    if j_idx >= 0 and self.m.jnt_limited[j_idx]:
+                        lo, hi = float(self.m.jnt_range[j_idx, 0]), float(self.m.jnt_range[j_idx, 1])
+                        q_val = min(max(q_val, lo), hi)
+                    self.d.qpos[qp] = q_val
+                self.d.qvel[:] = 0.0
+            elif h > 0.0:
                 tilt_lim = HARDEN_RESET_TILT_MAX * h
                 roll = float(self.rng.uniform(-tilt_lim, tilt_lim))
                 pitch = float(self.rng.uniform(-tilt_lim, tilt_lim))
