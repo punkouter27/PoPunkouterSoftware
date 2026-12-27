@@ -415,9 +415,11 @@ def build_remote_runner_py(
     tool_files: list[str] | None = None,
     status_template: dict | None = None,
     self_unassign_grace_s: int = 60,
+    skill_files: list[str] | None = None,
 ) -> str:
     """Build the self-contained Python script executed on the remote Colab GPU VM. `tool_files`: names of trainer
-    files uploaded to /content/tool_<name>, which replace the cloned ones (a missing one stops the run)."""
+    files uploaded to /content/tool_<name>, which replace the cloned ones (a missing one stops the run).
+    `skill_files`: AI-generated skill files uploaded to /content/gen_skill_<name>."""
     out_rel = f"../cloud_runs/{run_id}/{slug}"
     flags_json = json.dumps(warp_flags)
     tmpl_json = json.dumps(status_template or {})
@@ -430,6 +432,7 @@ OUT_REL = {json.dumps(out_rel)}
 REPO_DIR = Path("/content/PoPunkouterSoftware")
 WARP_FLAGS = {flags_json}
 TOOL_FILES = {json.dumps(tool_files or [])}
+SKILL_FILES = {json.dumps(skill_files or [])}
 STATUS_TEMPLATE = {tmpl_json}
 SELF_UNASSIGN_GRACE_S = {int(self_unassign_grace_s)}
 DONE_PATH = Path("/content/colab_done.json")
@@ -549,10 +552,15 @@ def main(state, azure_cfg):
     out_dir.mkdir(parents=True, exist_ok=True)
     state["out_dir"] = str(out_dir)
 
-    # Copy uploaded generated skill files if present in /content/generated_skill/
+    # Copy uploaded generated skill files (flat /content/gen_skill_<name> or legacy /content/generated_skill/).
+    gen_dst = REPO_DIR / "unite" / "skills" / "generated"
+    if SKILL_FILES:
+        gen_dst.mkdir(parents=True, exist_ok=True)
+        for name in SKILL_FILES:
+            shutil.copy2(f"/content/gen_skill_{{name}}", gen_dst / name)
+            print(f"COLAB_SKILL_FILE: {{name}} installed", flush=True)
     gen_in = Path("/content/generated_skill")
     if gen_in.is_dir():
-        gen_dst = REPO_DIR / "unite" / "skills" / "generated"
         gen_dst.mkdir(parents=True, exist_ok=True)
         for f in gen_in.iterdir():
             if f.is_file():
@@ -1210,19 +1218,25 @@ def supervise_run(meta_path: Path) -> int:
 
         skill_spec_local = meta.get("skill_spec_local")
         remote_skill_spec = None
+        skill_files: list[str] = []
         if skill_spec_local and Path(skill_spec_local).is_file():
             sp = Path(skill_spec_local)
             py_sp = sp.with_suffix(".py")
             for f in (sp, py_sp):
                 if f.is_file():
-                    subprocess.run(
-                        [*base, "upload", "-s", session_name, str(f), f"/content/generated_skill/{f.name}"],
+                    up_sk = subprocess.run(
+                        [*base, "upload", "-s", session_name, str(f), f"/content/gen_skill_{f.name}"],
                         stdin=subprocess.DEVNULL,
                         capture_output=True,
                         text=True,
                         timeout=60,
                         creationflags=NO_WINDOW,
                     )
+                    if up_sk.returncode != 0:
+                        raise RuntimeError(
+                            f"Could not upload generated skill {f.name}: {(up_sk.stderr or up_sk.stdout)[-160:]}"
+                        )
+                    skill_files.append(f.name)
             remote_skill_spec = f"../skills/generated/{sp.name}"
 
         # Trainer files not on GitHub yet. Training with the old ones would waste the run, so a failure ends it.
@@ -1298,7 +1312,12 @@ def supervise_run(meta_path: Path) -> int:
         }
         runner_path = run_dir / "colab_runner.py"
         runner_src = build_remote_runner_py(
-            run_id, slug, warp_flags, [f.name for f in tool_files], status_template=status_template
+            run_id,
+            slug,
+            warp_flags,
+            [f.name for f in tool_files],
+            status_template=status_template,
+            skill_files=skill_files,
         )
         runner_path.write_text(runner_src, encoding="utf-8")
 

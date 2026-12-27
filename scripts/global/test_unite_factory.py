@@ -723,6 +723,40 @@ class WorkListAndRecipes(unittest.TestCase):
         sprs = sp3["flags"][sp3["flags"].index("--reward-scale") + 1]
         self.assertIn("upright=2.5", sprs)
         self.assertIn("track_lin_vel_xy=5", sprs)
+        # GCP GPU jobs use Warp backend + CUDA setup and run_info preserves explicit gpu device.
+        gpu_job = F.job_for(
+            {"title": "Get up"},
+            {
+                "creature": "go2",
+                "skill": "get_up",
+                "hours": 3.5,
+                "flags": [
+                    "--creature",
+                    "go2",
+                    "--skill",
+                    "get_up",
+                    "--cpu",
+                    "--resume-from",
+                    "../seed.pt",
+                    "--skill-spec",
+                    "../skills/generated/get_up.json",
+                ],
+            },
+            self.charter,
+            device="gpu",
+        )
+        self.assertEqual(gpu_job["id"], "factory_go2_get_up_gpu")
+        self.assertEqual(gpu_job["device"], "gpu")
+        self.assertIn("--backend warp", gpu_job["command"])
+        self.assertNotIn("--cpu", gpu_job["command"])
+        self.assertIn("--resume-from ../seed.pt", gpu_job["command"])
+        self.assertIn("--skill-spec ../skills/generated/get_up.json", gpu_job["command"])
+        self.assertIn("mujoco-warp", gpu_job["setup"])
+        self.state.data["runs"]["r_gpu_explicit"] = {
+            "device": "gpu",
+            "env": {"JOB_ID": "factory_go2_get_up", "COMMAND": "", "SETUP": ""},
+        }
+        self.assertEqual(F.run_info(None, self.state, "r_gpu_explicit")["device"], "gpu")
 
     def test_posture_skills_train_like_the_posture_pipelines_and_retries_continue(self):
         self.assertTrue({"arm_reach", "cheer", "supine_glute_bridge"} <= F.posture_skills())
@@ -969,6 +1003,15 @@ class ColabCliBridgeTests(unittest.TestCase):
         self.assertLess(runner.index("git clone"), runner.index("for name in TOOL_FILES"))
         self.assertLess(runner.index("for name in TOOL_FILES"), runner.index("sh(train_cmd"))
         self.assertIn("TOOL_FILES = []", F.COLAB.build_remote_runner_py("r", "s", []))
+        sk_runner = F.COLAB.build_remote_runner_py(
+            "r", "s", ["--skill", "get_up"], skill_files=["get_up.json", "get_up.py"]
+        )
+        compile(sk_runner, "sk_runner", "exec")
+        self.assertIn('SKILL_FILES = ["get_up.json", "get_up.py"]', sk_runner)
+        self.assertIn("/content/gen_skill_", sk_runner)
+        self.assertIn('REPO_DIR / "unite" / "skills" / "generated"', sk_runner)
+        self.assertLess(sk_runner.index("git clone"), sk_runner.index("if SKILL_FILES:"))
+        self.assertLess(sk_runner.index("if SKILL_FILES:"), sk_runner.index("sh(train_cmd"))
 
     def test_parse_usage_output_and_warp_flags(self):
         parsed = F.COLAB.parse_usage_output(

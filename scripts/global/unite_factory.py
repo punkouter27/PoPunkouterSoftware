@@ -232,7 +232,22 @@ def run_info(cloud: Cloud, state: State, run_id: str) -> dict:
         rec["env"] = parse_env(cloud.cat(cloud.uri(run_id, "job.env")))
     env = rec["env"]
     targs = trainer_args(env.get("COMMAND", "")) or {}
-    device = "gpu" if "gpu" in env.get("JOB_ID", "") else "cpu"
+    rec_dev = rec.get("device")
+    if rec_dev in ("gpu", "cpu"):
+        device = rec_dev
+    else:
+        cmd = env.get("COMMAND", "")
+        setup = env.get("SETUP", "")
+        device = (
+            "gpu"
+            if (
+                "gpu" in env.get("JOB_ID", "")
+                or "--backend warp" in cmd
+                or "mujoco-warp" in setup
+                or "--torch-backend=cu" in setup
+            )
+            else "cpu"
+        )
     return {"rec": rec, "env": env, "trainer": targs, "device": device}
 
 
@@ -2266,17 +2281,43 @@ def job_excludes(
     return excludes
 
 
-def job_for(item: dict, plan: dict, charter: dict) -> dict:
-    """A cloud job like cloud_jobs.json's CPU UNITE jobs, built in memory: one brain per job (the site records it)."""
+def job_for(item: dict, plan: dict, charter: dict, *, device: str = "cpu") -> dict:
+    """A cloud job like cloud_jobs.json's UNITE jobs, built in memory: one brain per job (the site records it)."""
     template = next(
         j for j in Q.load_jobs()["jobs"] if j["id"] == charter.get("job_template", "unite_r1_walk_slow_cpu")
     )
     slug = re.sub(r"[^a-z0-9_]", "_", f"{plan['creature']}_{plan['skill']}")[:48]
     out = f"../cloud_runs/{{run_id}}/{slug}"
-    command = (f"mkdir -p ../cloud_runs/{{run_id}} && .venv/bin/python -u unite_train.py {' '.join(plan['flags'])} "
+    flags = list(plan["flags"])
+    if device == "gpu" and COLAB.warp_supported_skill(plan["skill"]):
+        seed_arg = flags[flags.index("--resume-from") + 1] if "--resume-from" in flags[:-1] else None
+        spec_arg = flags[flags.index("--skill-spec") + 1] if "--skill-spec" in flags[:-1] else None
+        flags = COLAB.warp_flags_from_plan(
+            flags,
+            num_envs=4096,
+            steps=24,
+            warp_iters=int(plan.get("warp_iters") or 2000),
+            remote_seed=seed_arg,
+            remote_skill_spec=spec_arg,
+        )
+        setup = (
+            "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python "
+            "mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.19.0 numpy==2.5.5 "
+            "onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1+cu130 "
+            "--extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match"
+        )
+        job_id = f"factory_{slug}_gpu"
+    else:
+        setup = template.get("setup")
+        job_id = f"factory_{slug}"
+    command = (f"mkdir -p ../cloud_runs/{{run_id}} && .venv/bin/python -u unite_train.py {' '.join(flags)} "
                f"--out {out} 2>&1 | tee {out}.log; exit ${{PIPESTATUS[0]}}")  # fmt: skip
-    return {**template, "id": f"factory_{slug}", "label": f"UNITE factory: {item['title']}", "command": command,
-            "hours": plan["hours"], "max_tarball_mb": 60}  # fmt: skip
+    job = {**template, "id": job_id, "device": device,
+           "label": f"UNITE factory: {item['title']}", "command": command,
+           "hours": plan["hours"], "max_tarball_mb": 60}  # fmt: skip
+    if setup is not None:
+        job["setup"] = setup
+    return job
 
 
 def _local_python() -> Path:
@@ -2798,7 +2839,12 @@ def maybe_launch(
         plan["hours"],
         laptop_gpu_ready=laptop_gpu_ok,
         colab_ready=colab_ok,  # Headless Google Colab Pro+/Ultra GPU via google-colab-cli
-        gcp_gpu_ready=(not gcp_busy and cloud is not None and gcp_gpu_enabled),
+        gcp_gpu_ready=(
+            not gcp_busy
+            and cloud is not None
+            and gcp_gpu_enabled
+            and COLAB.warp_supported_skill(item.get("skill"))
+        ),
         gcp_cpu_ready=(not gcp_busy and cloud is not None and cpu_busy is False),
         laptop_cpu_ready=laptop_cpu_ok,
         allowed_override=device_switches,
@@ -2876,9 +2922,7 @@ def maybe_launch(
             state.data["pending_adopt"] = True
         state.save()
         return None
-    job = job_for(item, plan, charter)
-    if device == "gpu":
-        job = {**job, "device": "gpu"}
+    job = job_for(item, plan, charter, device=device)
     excludes = job_excludes(plan, source=job["source"])
     s = cloud.s
     s.use_device(device)
@@ -2888,7 +2932,9 @@ def maybe_launch(
     Q.prepare_vm(s)
     Q.launch(s, job, plan["hours"], run_id, self_stop=True, extra_excludes=excludes)
     state.data["launched"].append(run_id)
-    state.data["runs"].setdefault(run_id, {})["plan"] = {k: plan[k] for k in ("creature", "skill", "notes", "hours")}
+    run_rec = state.data["runs"].setdefault(run_id, {})
+    run_rec["device"] = device
+    run_rec["plan"] = {k: plan[k] for k in ("creature", "skill", "notes", "hours")}
     how = f" ({'; '.join(plan['notes'])})" if plan["notes"] else ""
     state.event("launched", f"started training '{item['title']}' on {why}{how}", item.get("behaviour"), run_id)
     if not site_up or not Q.tell_site(job, plan["hours"], run_id):
