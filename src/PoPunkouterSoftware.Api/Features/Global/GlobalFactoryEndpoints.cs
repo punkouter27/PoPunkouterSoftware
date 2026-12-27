@@ -532,25 +532,49 @@ internal static class GlobalFactoryEndpoints
                     .Where(r => r.Status != BehaviourStatuses.Complete && !BehaviourSkills.NeedsCode(r.Skill, dynamicSkills))
                     .ToList();
 
+                const int maxBatchBehaviours = 5;
+                static int SkillOrder(string skill) => skill switch
+                {
+                    "stand" => 0,
+                    "walk" or "walk_slow" or "footwork" or "crawl" or "crawl_patrol" or "trot" or "run" or "scuttle" => 1,
+                    "hold_centre" => 3,
+                    _ => 2,
+                };
+
+                string[] candidateSkills = ["stand", "walk", "walk_slow", "footwork", "hold_centre"];
+                var targetCreature = runnable
+                    .OrderByDescending(r => laptop.UsesGpu(r.Skill, dynamicSkills))
+                    .ThenBy(r => SkillOrder(r.Skill))
+                    .ThenByDescending(r => r.Importance)
+                    .ThenBy(r => UniteCreatures.OrDefault(r.Creature), StringComparer.Ordinal)
+                    .Select(r => UniteCreatures.OrDefault(r.Creature))
+                    .FirstOrDefault()
+                    ?? creatureKinds
+                        .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                        .Where(kv => candidateSkills.Any(s => BehaviourSkills.Find(s, dynamicSkills) is not null && BehaviourSkills.Fits(s, kv.Value, dynamicSkills)))
+                        .Select(kv => kv.Key)
+                        .FirstOrDefault();
+
+                if (targetCreature is not null)
+                    runnable = runnable.Where(r => string.Equals(UniteCreatures.OrDefault(r.Creature), targetCreature, StringComparison.OrdinalIgnoreCase)).ToList();
+
                 double ItemHours(UniteBehaviourRecord r) =>
                     TrainingSchedule.EstimateRunHours(laptop.UsesGpu(r.Skill, dynamicSkills), quick: false, r.Skill, minTrainingHours: r.MinTrainingHours) + 0.15;
 
                 var estimatedHours = runnable.Sum(ItemHours);
-                string[] candidateSkills = ["stand", "walk", "walk_slow", "footwork", "hold_centre"];
-                foreach (var skill in candidateSkills)
+                if (targetCreature is not null)
                 {
-                    if (estimatedHours >= targetHours)
-                        break;
-                    var skillMeta = BehaviourSkills.Find(skill, dynamicSkills);
-                    if (skillMeta is null)
-                        continue;
-                    foreach (var (creature, kind) in creatureKinds.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                    var kind = creatureKinds.GetValueOrDefault(targetCreature);
+                    foreach (var skill in candidateSkills)
                     {
-                        if (estimatedHours >= targetHours)
+                        if (runnable.Count >= maxBatchBehaviours || estimatedHours >= targetHours)
                             break;
-                        if (existingPairs.Contains((creature, skill)) || !BehaviourSkills.Fits(skill, kind, dynamicSkills))
+                        var skillMeta = BehaviourSkills.Find(skill, dynamicSkills);
+                        if (skillMeta is null)
                             continue;
-                        var bid = BehaviourSkills.MakeId(creature, skill);
+                        if (existingPairs.Contains((targetCreature, skill)) || !BehaviourSkills.Fits(skill, kind, dynamicSkills))
+                            continue;
+                        var bid = BehaviourSkills.MakeId(targetCreature, skill);
                         if (takenIds.Contains(bid))
                             continue;
                         var title = skill.Replace('_', ' ');
@@ -560,7 +584,7 @@ internal static class GlobalFactoryEndpoints
                         {
                             Id = bid,
                             Title = title,
-                            Creature = creature,
+                            Creature = targetCreature,
                             Skill = skill,
                             Description = "Added by Prepare batch.",
                             Importance = 5,
@@ -573,19 +597,11 @@ internal static class GlobalFactoryEndpoints
                         if (write != UniteBehaviourWrite.Ok)
                             continue;
                         takenIds.Add(bid);
-                        existingPairs.Add((creature, skill));
+                        existingPairs.Add((targetCreature, skill));
                         runnable.Add(record);
                         estimatedHours += ItemHours(record);
                     }
                 }
-
-                static int SkillOrder(string skill) => skill switch
-                {
-                    "stand" => 0,
-                    "walk" or "walk_slow" or "footwork" or "crawl" or "crawl_patrol" or "trot" or "run" or "scuttle" => 1,
-                    "hold_centre" => 3,
-                    _ => 2,
-                };
 
                 var ordered = runnable
                     .OrderByDescending(r => laptop.UsesGpu(r.Skill, dynamicSkills))
@@ -593,6 +609,7 @@ internal static class GlobalFactoryEndpoints
                     .ThenByDescending(r => r.Importance)
                     .ThenBy(r => r.Creature, StringComparer.Ordinal)
                     .ThenBy(r => r.Skill, StringComparer.Ordinal)
+                    .Take(maxBatchBehaviours)
                     .ToList();
 
                 foreach (var r in ordered)

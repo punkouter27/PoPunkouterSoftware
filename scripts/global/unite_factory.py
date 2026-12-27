@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import email.utils
+import hashlib
 import json
 import os
 import re
@@ -41,6 +43,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -799,9 +802,310 @@ def judge_finished_laptop(
         state.data["pending_adopt"] = True
 
 
-def auto_publish_promoted(state: State, behaviours: dict) -> None:
-    """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the site's /complete endpoint."""
+def _resolve_tool_python() -> list[str]:
+    """Return the Python command for running UNITE tools (`brains.py`, `run_report.py`, `build_global_data.py`)."""
+    candidates = [
+        REPO / "scripts" / "global" / ".local" / "envs" / "robottrain" / "Scripts" / "python.exe",
+        REPO / "scripts" / "global" / ".local" / "envs" / "robottrain" / "bin" / "python",
+        REPO / "unite" / "tools" / ".venv" / "Scripts" / "python.exe",
+        REPO / "unite" / "tools" / ".venv" / "bin" / "python",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return [str(cand)]
+    uv = shutil.which("uv")
+    if uv:
+        return [
+            uv,
+            "run",
+            "--no-project",
+            "--python",
+            "3.12",
+            "--with",
+            "onnx==1.23.2",
+            "--with",
+            "numpy==2.5.5",
+            "python",
+        ]
+    return [sys.executable]
+
+
+def _azure_table_token() -> str | None:
+    """Acquire an Entra bearer token for Azure Storage Table REST calls via `az` (never logged)."""
+    az = _find_az()
+    if not az:
+        return None
+    try:
+        res = subprocess.run(
+            [
+                az,
+                "account",
+                "get-access-token",
+                "--resource",
+                "https://storage.azure.com/",
+                "--query",
+                "accessToken",
+                "-o",
+                "tsv",
+                "--only-show-errors",
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=NO_WINDOW,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    token = (res.stdout or "").strip()
+    return token if res.returncode == 0 and token else None
+
+
+def _azure_table_request(
+    method: str,
+    account: str,
+    table: str,
+    partition_key: str,
+    row_key: str,
+    token: str,
+    body: dict | None = None,
+    if_match: str | None = None,
+) -> tuple[int, dict | None]:
+    """Send a single-entity Azure Table Storage REST request and return `(status_code, json_body_or_none)`."""
+    pk_enc = urllib.parse.quote(partition_key.replace("'", "''"), safe="")
+    rk_enc = urllib.parse.quote(row_key.replace("'", "''"), safe="")
+    url = f"https://{account}.table.core.windows.net/{table}(PartitionKey='{pk_enc}',RowKey='{rk_enc}')"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "x-ms-version": "2020-12-06",
+        "x-ms-date": email.utils.formatdate(usegmt=True),
+        "Accept": "application/json;odata=nometadata",
+    }
+    data: bytes | None = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body, separators=(",", ":")).encode("utf-8")
+    if if_match is not None:
+        headers["If-Match"] = if_match
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            raw = resp.read().decode("utf-8", errors="replace").strip()
+            parsed = json.loads(raw) if raw else None
+            return resp.status, parsed if isinstance(parsed, dict) else None
+    except urllib.error.HTTPError as exc:
+        return exc.code, None
+    except (OSError, ValueError):
+        return 0, None
+
+
+def _azure_complete_behaviour(
+    beh_id: str,
+    beh: dict,
+    res: dict,
+    brain_dir: Path,
+    sha: str,
+    pol: dict,
+) -> str | None:
+    """Publish a passing run directly to `stpobrains` and `UniteBehaviours` when `localhost:8000` is stopped."""
+    if os.environ.get("UNITE_SANDBOX"):
+        return None
+    onnx = brain_dir / "policy.onnx"
+    if not onnx.is_file():
+        return None
+    try:
+        actual_sha = hashlib.sha256(onnx.read_bytes()).hexdigest().lower()
+    except OSError:
+        return None
+    if actual_sha != sha.lower():
+        print(f"[azure] auto-publish refused for {beh_id}: policy.onnx SHA mismatch", flush=True)
+        return None
+
+    account = azure_blob_account()
+    token = _azure_table_token()
+    if not account or not token:
+        print(f"[azure] auto-publish skipped for {beh_id}: Azure account or login token unavailable", flush=True)
+        return None
+
+    status_code, meta = _azure_table_request("GET", account, "UniteBehaviours", beh_id, "meta", token)
+    if status_code != 200 or not isinstance(meta, dict) or meta.get("Retired"):
+        print(f"[azure] auto-publish skipped for {beh_id}: meta row GET returned HTTP {status_code}", flush=True)
+        return None
+    if str(meta.get("Status") or "").lower() == "complete":
+        return f"{beh_id}_v{int(meta.get('LatestVersion') or 1)}"
+
+    next_ver = int(meta.get("LatestVersion") or 0) + 1
+    brain_name = f"{beh_id}_v{next_ver}"
+    run_id = str(res.get("run_id") or "")
+    title = str(meta.get("Title") or beh.get("title") or beh_id)
+    py_cmd = _resolve_tool_python()
+    tools_dir = REPO / "unite" / "tools"
+    child_env = {**os.environ, "PYTHONUTF8": "1"}
+
+    pub_args = [
+        *py_cmd,
+        "brains.py",
+        "publish",
+        str(onnx),
+        "--app",
+        "UNITE",
+        "--name",
+        brain_name,
+        "--note",
+        f"{title} v{next_ver} (behaviour {beh_id}, run {run_id})",
+    ]
+    ckpt = brain_dir / "latest.pt"
+    if ckpt.is_file():
+        pub_args += ["--checkpoint", str(ckpt)]
+    try:
+        pub = subprocess.run(
+            pub_args,
+            cwd=str(tools_dir),
+            env=child_env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            creationflags=NO_WINDOW,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[azure] brains.py publish failed for {beh_id}: {exc}", flush=True)
+        return None
+    if pub.returncode != 0:
+        tail = ((pub.stderr or pub.stdout or "").strip().splitlines() or [f"rc={pub.returncode}"])[-1][:200]
+        print(f"[azure] brains.py publish failed for {beh_id}: {tail}", flush=True)
+        return None
+
+    report_path: str | None = None
+    card_path = brain_dir / "policy.training.json"
+    if card_path.is_file():
+        try:
+            rep = subprocess.run(
+                [*py_cmd, "run_report.py", str(card_path)],
+                cwd=str(tools_dir),
+                env=child_env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                creationflags=NO_WINDOW,
+            )
+            if rep.returncode == 0:
+                for line in (rep.stdout or "").splitlines():
+                    cleaned = line.strip()
+                    if cleaned.lower().endswith(".html"):
+                        report_path = Path(cleaned).name
+                        break
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    try:
+        subprocess.run(
+            [*py_cmd, "-X", "utf8", "build_global_data.py", "--only", "brains"],
+            cwd=str(REPO / "scripts" / "global"),
+            env=child_env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            creationflags=NO_WINDOW,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    corners: dict[str, bool] = {}
+    eval_path = brain_dir / "eval.json"
+    if eval_path.is_file():
+        try:
+            ev = json.loads(eval_path.read_text(encoding="utf-8"))
+            if isinstance(ev, dict):
+                corners = {str(k): bool(v.get("pass")) for k, v in ev.items() if isinstance(v, dict)}
+        except (OSError, ValueError):
+            pass
+
+    now_iso = iso(now_utc())
+    target = "cloud" if run_id.startswith("factory_") else "laptop"
+    produced_at = str(res.get("finished_at") or now_iso)
+    candidate_dto = {
+        "policySha256": sha,
+        "runId": run_id,
+        "target": target,
+        "producedAt": produced_at,
+        "tier": str(pol.get("tier") or "release"),
+        "portable": bool(pol.get("portable", True)),
+        "scope": str(pol.get("scope") or "portable"),
+        "ready": bool(pol.get("ready", True)),
+        "robotReady": bool(pol.get("robot_ready", False)),
+        "envSteps": int(pol.get("env_steps") or 0),
+        "corners": corners,
+        "bonusCorners": {},
+        "checks": [],
+        "meetsContract": True,
+        "contractMajor": 4,
+        "currentContractMajor": 4,
+        "uniteVersion": "v4.0",
+    }
+    version_dto: dict = {
+        "version": next_ver,
+        "policySha256": sha,
+        "brainName": brain_name,
+        "runId": run_id,
+        "target": target,
+        "requirements": str(meta.get("Requirements") or ""),
+        "approvedAt": now_iso,
+        "result": candidate_dto,
+    }
+    if meta.get("BasedOnVersion") is not None:
+        version_dto["improvedFrom"] = int(meta["BasedOnVersion"])
+    if report_path:
+        version_dto["reportPath"] = report_path
+
+    v_row_key = f"v-{next_ver:05d}"
+    v_code, _ = _azure_table_request(
+        "PUT",
+        account,
+        "UniteBehaviours",
+        beh_id,
+        v_row_key,
+        token,
+        body={"PolicySha256": sha, "Json": json.dumps(version_dto, separators=(",", ":"))},
+    )
+    if not (200 <= v_code < 300):
+        print(f"[azure] auto-publish failed writing {beh_id}/{v_row_key}: HTTP {v_code}", flush=True)
+        return None
+
+    updated_meta = {
+        k: v
+        for k, v in meta.items()
+        if not k.startswith("odata.") and k not in ("PartitionKey", "RowKey", "Timestamp", "BasedOnVersion")
+    }
+    updated_meta["Status"] = "complete"
+    updated_meta["LatestVersion"] = next_ver
+    updated_meta["UpdatedAt"] = now_iso
+    updated_meta["UpdatedAt@odata.type"] = "Edm.DateTime"
+    m_code, _ = _azure_table_request(
+        "PUT",
+        account,
+        "UniteBehaviours",
+        beh_id,
+        "meta",
+        token,
+        body=updated_meta,
+        if_match="*",
+    )
+    if not (200 <= m_code < 300):
+        print(f"[azure] auto-publish failed updating {beh_id}/meta: HTTP {m_code}", flush=True)
+        return None
+
+    return brain_name
+
+
+def auto_publish_promoted(state: State, behaviours: dict, *, site_up: bool = True) -> bool:
+    """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the local site or directly to Azure in GO mode."""
     by_id = {str(v.get("id") or ""): v for v in behaviours.values() if isinstance(v, dict)}
+    controls = owner_controls()
+    go_mode = (not controls.get("paused")) and bool(controls.get("auto_create"))
+    published_any = False
     for rec in (state.data.get("runs") or {}).values():
         res = rec.get("result") or {}
         if res.get("verdict") != "promote" or res.get("auto_published"):
@@ -815,6 +1119,7 @@ def auto_publish_promoted(state: State, behaviours: dict) -> None:
             continue
         rel_dir = res.get("brain_dir")
         sha = str(beh.get("policySha256") or res.get("policy_sha256") or "")
+        pol: dict = {}
         if rel_dir:
             pol_path = REPO / rel_dir / "policy.json"
             if pol_path.is_file():
@@ -827,10 +1132,21 @@ def auto_publish_promoted(state: State, behaviours: dict) -> None:
                 sha = str(pol.get("policy_sha256") or sha)
         if not sha:
             continue
-        ans = site_runs.post(f"/api/global/behaviours/{beh_id}/complete", {"policySha256": sha}, timeout=300.0)
-        if isinstance(ans, dict) and ans.get("ok"):
+        brain_name: str | None = None
+        if site_up:
+            ans = site_runs.post(f"/api/global/behaviours/{beh_id}/complete", {"policySha256": sha}, timeout=300.0)
+            if isinstance(ans, dict) and ans.get("ok"):
+                brain_name = str(ans.get("brainName") or beh_id)
+        if brain_name is None and go_mode and rel_dir:
+            brain_name = _azure_complete_behaviour(beh_id, beh, res, REPO / rel_dir, sha, pol)
+        if brain_name:
             res["auto_published"] = True
-            brain_name = ans.get("brainName") or beh_id
+            if isinstance(beh, dict) and beh:
+                beh["status"] = "complete"
+            else:
+                behaviours[beh_id] = {"id": beh_id, "status": "complete"}
+            by_id[beh_id] = beh if (isinstance(beh, dict) and beh) else behaviours[beh_id]
+            published_any = True
             state.event(
                 "published",
                 f"{res.get('skill') or beh_id}: auto-published {brain_name}",
@@ -838,6 +1154,7 @@ def auto_publish_promoted(state: State, behaviours: dict) -> None:
                 res.get("run_id"),
                 True,
             )
+    return published_any
 
 
 def spend(state: State, charter: dict, training: list, now: dt.datetime | None = None) -> dict:
@@ -1192,14 +1509,78 @@ def skill_has_promoted(state: State, behaviours: dict, creature: str, skill: str
 
 
 def _focus_cfg(charter: dict) -> tuple[bool, int]:
-    """Return (enabled, target_behaviors_per_model) for the 1:10 model focus loop."""
+    """Return (enabled, target_behaviors_per_model) for the 1:5 model focus loop."""
     cfg = charter.get("model_focus") or {}
     enabled = bool(cfg.get("enabled"))
     try:
-        target = max(1, int(cfg.get("target_behaviors_per_model", 10)))
+        target = max(1, int(cfg.get("target_behaviors_per_model", 5)))
     except (TypeError, ValueError):
-        target = 10
+        target = 5
     return enabled, target
+
+
+def _queue_caps(charter: dict) -> tuple[int, int]:
+    """Return (max_queued_models, max_queued_behaviors) enforced across the factory queue."""
+    cfg = charter.get("model_focus") or {}
+    try:
+        max_models = max(1, int(cfg.get("max_queued_models", 1)))
+    except (TypeError, ValueError):
+        max_models = 1
+    try:
+        max_behaviors = max(1, int(cfg.get("max_queued_behaviors", 5)))
+    except (TypeError, ValueError):
+        max_behaviors = 5
+    return max_models, max_behaviors
+
+
+def _active_queued_summary(state: State, charter: dict, behaviours: dict) -> tuple[set[str], int]:
+    """Return (active_models, active_behavior_count) for incomplete, non-exhausted queued behaviors."""
+    max_attempts = int(charter.get("max_attempts", 3))
+    active_models: set[str] = set()
+    active_count = 0
+    for b in (behaviours or {}).values():
+        if not isinstance(b, dict):
+            continue
+        creature = str(b.get("creature") or "").strip()
+        skill = str(b.get("skill") or "").strip()
+        if not creature or not skill:
+            continue
+        if b.get("queued") is False:
+            continue
+        best = b.get("best") or {}
+        passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
+        if b.get("status") == "complete" or passing:
+            continue
+        if attempts_of(state, creature, skill) >= max_attempts:
+            continue
+        active_models.add(creature)
+        active_count += 1
+    return active_models, active_count
+
+
+def cap_work_queue(items: list[dict], charter: dict) -> list[dict]:
+    """Trim queue items to at most (max_queued_models, max_queued_behaviors) while keeping active training rows."""
+    max_models, max_behaviors = _queue_caps(charter)
+    keep_indices: set[int] = set()
+    models_kept: set[str] = set()
+    for idx, it in enumerate(items):
+        if it.get("status") == "training":
+            keep_indices.add(idx)
+            creature = str(it.get("creature") or "").strip()
+            if creature:
+                models_kept.add(creature)
+    for idx, it in enumerate(items):
+        if idx in keep_indices:
+            continue
+        if len(keep_indices) >= max_behaviors:
+            break
+        creature = str(it.get("creature") or "").strip()
+        if creature and creature not in models_kept and len(models_kept) >= max_models:
+            continue
+        keep_indices.add(idx)
+        if creature:
+            models_kept.add(creature)
+    return [it for idx, it in enumerate(items) if idx in keep_indices]
 
 
 def published_skills_by_creature(brains_path: Path = REPO / "unite" / "brains.json") -> dict[str, set[str]]:
@@ -1286,6 +1667,23 @@ def select_focus_model(
         return len(gave_up) >= target + 6
 
     prev = state.data.get("focus_model")
+    max_models, _ = _queue_caps(charter)
+    active_models, _ = _active_queued_summary(state, charter, behaviours)
+    if max_models == 1 and active_models:
+        active_creatures = sorted(active_models & set(creatures))
+        if active_creatures:
+            if prev in active_creatures:
+                return prev, complete_behaviour_count(state, behaviours, prev, published=published), target
+            ranked_active = [
+                (complete_behaviour_count(state, behaviours, cid, published=published) >= target, cid)
+                for cid in active_creatures
+            ]
+            ranked_active.sort()
+            chosen = ranked_active[0][1]
+            done = complete_behaviour_count(state, behaviours, chosen, published=published)
+            state.data["focus_model"] = chosen
+            return chosen, done, target
+
     if prev and prev in creatures:
         done = complete_behaviour_count(state, behaviours, prev, published=published)
         if done < target and not exhausted(prev):
@@ -1348,6 +1746,10 @@ def ensure_focus_model(
     )
     if focus is not None or not _focus_cfg(charter)[0]:
         return focus, done, target
+    max_models, _ = _queue_caps(charter)
+    active_models, _ = _active_queued_summary(state, charter, behaviours)
+    if len(active_models) >= max_models:
+        return None, done, target
     spec = next_model_spec(charter, creatures_dir=creatures_dir)
     if build_audience(spec, state):
         state.data["focus_model"] = spec["id"]
@@ -1389,7 +1791,11 @@ def ensure_focus_behaviours(
             continue
         if b.get("queued") is not False and attempts_of(state, focus_model, skill) < max_attempts:
             active_pending += 1
-    needed = max(0, target - done - active_pending)
+    max_models, max_behaviors = _queue_caps(charter)
+    active_models, total_queued = _active_queued_summary(state, charter, behaviours)
+    if focus_model not in active_models and len(active_models) >= max_models:
+        return False
+    needed = min(max(0, target - done - active_pending), max(0, max_behaviors - total_queued))
     if needed <= 0:
         return False
     kind = creature_kind(focus_model, creatures_dir)
@@ -1590,7 +1996,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
         matched = [rank[a] for a in aliases if a in rank]
         it["owner_rank"] = min(matched) if matched else None
     if focus_model:
-        return sorted(
+        sorted_items = sorted(
             items,
             key=lambda it: (
                 it.get("creature") != focus_model,
@@ -1599,6 +2005,7 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
                 -it["score"],
             ),
         )
+        return cap_work_queue(sorted_items, charter)
     return sorted(items, key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, -it["score"]))
 
 
@@ -2002,12 +2409,29 @@ def add_behaviour(item: dict, state: State) -> str | None:
     return bid
 
 
-def register_work(work: list, state: State, charter: dict) -> bool:
+def register_work(work: list, state: State, charter: dict, behaviours: dict | None = None) -> bool:
     """Put every planned behaviour on the website (UNITE Home) before it trains, so the owner can see, edit, generate
     a skill for and start any of them there. An audience creature is built first (local and free). True if any added."""
+    max_models, max_behaviors = _queue_caps(charter)
+    beh_map = behaviours or {}
+    active_models, active_count = _active_queued_summary(state, charter, beh_map)
+    known_ids = {str(b.get("id")) for b in beh_map.values() if isinstance(b, dict) and b.get("id")}
+    for it in work:
+        bid = it.get("behaviour")
+        if bid and str(bid) not in known_ids and it.get("status") in ("training", "queued", "blocked"):
+            known_ids.add(str(bid))
+            creature = str(it.get("creature") or "").strip()
+            if creature:
+                active_models.add(creature)
+            active_count += 1
     added = False
     for it in work:
+        if active_count >= max_behaviors:
+            break
         if it.get("behaviour") or not it.get("skill") or it["status"] not in ("queued", "blocked"):
+            continue
+        creature = str(it.get("creature") or "").strip()
+        if creature and creature not in active_models and len(active_models) >= max_models:
             continue
         if it["kind"] == "audience":
             member = next((m for m in charter["audience"]["members"] if f"audience:{m['id']}" == it["id"]), None)
@@ -2018,6 +2442,9 @@ def register_work(work: list, state: State, charter: dict) -> bool:
         try:
             if add_behaviour(it, state):
                 added = True
+                if creature:
+                    active_models.add(creature)
+                active_count += 1
         except _SiteDown as e:
             state.event("info", f"site went unreachable while registering behaviours ({e}); will retry next cycle")
             break
@@ -2607,11 +3034,15 @@ def _cycle(charter: dict) -> int:
             site = site_behaviours() or site
             state.data["behaviours_cache"] = site
             behaviours = site
-            auto_publish_promoted(state, behaviours)
+            auto_publish_promoted(state, behaviours, site_up=True)
             site = site_behaviours() or site
             state.data["behaviours_cache"] = site
             behaviours = site
             prune_completed_priorities(behaviours)
+    elif state.data.get("pending_adopt"):
+        if auto_publish_promoted(state, behaviours, site_up=False):
+            if prune_completed_priorities(behaviours):
+                sync_priorities_with_azure()
     auto_create = owner_controls()["auto_create"]
     focus_enabled, focus_target = _focus_cfg(charter)
     if site is not None and auto_create:
@@ -2633,25 +3064,29 @@ def _cycle(charter: dict) -> int:
             else 0
         )
     budget = spend(state, charter, training)
-    work = work_items(state, charter, behaviours, training)
+    work = cap_work_queue(work_items(state, charter, behaviours, training), charter)
     focus_work = [it for it in work if it.get("creature") == focus_model] if focus_model else work
-    if site is not None and auto_create and register_work(focus_work, state, charter):  # planned behaviours on the site
+    if (
+        site is not None
+        and auto_create
+        and register_work(focus_work, state, charter, behaviours=behaviours)
+    ):  # planned behaviours on the site
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
-        work = work_items(state, charter, behaviours, training)
+        work = cap_work_queue(work_items(state, charter, behaviours, training), charter)
         focus_work = [it for it in work if it.get("creature") == focus_model] if focus_model else work
     if site is not None and auto_create and auto_generate_blocked_skills(focus_work, state):
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
-        work = work_items(state, charter, behaviours, training)
+        work = cap_work_queue(work_items(state, charter, behaviours, training), charter)
         focus_work = [it for it in work if it.get("creature") == focus_model] if focus_model else work
     if site is not None and auto_create and auto_tune_failed_skills(state, behaviours, focus_model=focus_model):
         site = site_behaviours() or site
         state.data["behaviours_cache"] = site
         behaviours = site
-        work = work_items(state, charter, behaviours, training)
+        work = cap_work_queue(work_items(state, charter, behaviours, training), charter)
     why_not = None
     colab_busy = any(t.get("device") == "colab_gpu" for t in training)
     laptop_busy = any(t.get("device") in ("laptop_gpu", "laptop_cpu", "laptop") for t in training)
@@ -2683,7 +3118,7 @@ def _cycle(charter: dict) -> int:
             )
             laptop_now = watch_laptop_training(state, behaviours) if site is not None else []
             training = gcp_now + watch_colab_training(state, charter, behaviours) + laptop_now
-            work = work_items(state, charter, behaviours, training)
+            work = cap_work_queue(work_items(state, charter, behaviours, training), charter)
     over = budget["day_usd"] >= budget["day_cap_usd"] or budget["month_usd"] >= budget["month_cap_usd"]
     controls_now = owner_controls()
     paused = controls_now["paused"]
