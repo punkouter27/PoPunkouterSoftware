@@ -10,8 +10,8 @@ Independent .NET 10 Blazor Web App; shares only `PoShared` Azure resources. Host
 
 ## Fast Loop vs Pre-Push Gate
 - **Dev server (`http://localhost:8000`):** Never raw `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (`-Stop` to stop, `/health/live` = `200`).
-- **Inner loop:** `pwsh ./scripts/verify.ps1 -Fast [-Filter <Class>]` (changed-file `ruff`/`node --check`, Debug build, targeted tests). Format changed files with `dotnet format --include <files>`.
-- **Pre-push gate:** `dotnet format --verify-no-changes`, `dotnet build -c Release` (0 warnings), `pwsh ./scripts/check-conventions.ps1`, `pwsh ./scripts/audit-ui.ps1` (headless default; `-Headed` opt-in).
+- **Inner loop:** Skip tests and `dotnet format` by default — edit and run `pwsh ./scripts/run-dev.ps1 -NoWatch` (or keep `dotnet watch` for Razor/CSS hot reload). Run only a targeted `dotnet test --no-build --filter <Class>` when changing pure logic.
+- **Pre-push gate:** `dotnet format --verify-no-changes --include <changed files>`, `dotnet build -c Release` (0 warnings), `pwsh ./scripts/check-conventions.ps1`. Run `pwsh ./scripts/audit-ui.ps1` only when requested or after major UI changes (CI runs full checks).
 - **Screenshots:** Batch once pre-push or when asked using `pwsh -Command "& ./scripts/screenshots.ps1 -Feature <name> -Before HEAD -Screens @(...) -FakeUser"`.
 - Never test against live (F1 quota; live checks ≤6 loads, `/diag`, `X-Commit`).
 
