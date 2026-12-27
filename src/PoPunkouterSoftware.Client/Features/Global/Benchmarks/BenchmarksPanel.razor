@@ -19,11 +19,11 @@
         }
         else if (_suite is { } suite)
         {
-            @if (suite.Running)
+            @if (suite.Running || suite.QueuedForPc)
             {
                 <div class="bench-running" role="status" aria-live="polite">
-                    <SeverityBadge Tone="StatusTone.Info" Text="Benchmarking" />
-                    <span>@(suite.ActiveSummary ?? "Running throughput probes...")</span>
+                    <SeverityBadge Tone="StatusTone.Info" Text="@(suite.Running ? "Benchmarking" : "Queued for PC")" />
+                    <span>@(suite.ActiveSummary ?? (suite.Running ? "Running throughput probes..." : "Benchmark queued for your PC — runs on the next Software Factory cycle."))</span>
                 </div>
             }
 
@@ -80,10 +80,10 @@
                     </div>
 
                     <div class="bench-run-btn">
-                        <RadzenButton Text="@(suite.Running ? "Running..." : "Run benchmark")" Icon="speed"
+                        <RadzenButton Text="@(suite.Running ? "Running..." : suite.QueuedForPc ? "Queued for PC..." : !suite.LocalAvailable && suite.CloudQueueAvailable ? "Queue on PC" : "Run benchmark")" Icon="speed"
                                       ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
                                       Click="RunBenchmarkAsync"
-                                      Disabled="@(!suite.LocalAvailable || suite.Running || _submitting || _selectedMethods.Count == 0)"
+                                      Disabled="@((!suite.LocalAvailable && !suite.CloudQueueAvailable) || suite.Running || suite.QueuedForPc || _submitting || _selectedMethods.Count == 0)"
                                       IsBusy="@(_submitting || suite.Running)"
                                       aria-label="Run benchmark on selected compute methods" />
                     </div>
@@ -92,7 +92,14 @@
                 @if (!suite.LocalAvailable)
                 {
                     <p class="app-note bench-note" role="status">
-                        Launching new probes requires the local app on your PC (<code>http://localhost:8000</code>). Saved results below remain readable anywhere.
+                        @if (suite.CloudQueueAvailable)
+                        {
+                            <text>Probes run on your PC on the next Software Factory cycle and sync results back here automatically.</text>
+                        }
+                        else
+                        {
+                            <text>Launching new probes requires the local app on your PC (<code>http://localhost:8000</code>). Saved results below remain readable anywhere.</text>
+                        }
                     </p>
                 }
 

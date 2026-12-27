@@ -79,7 +79,7 @@ public partial class BenchmarksPanel
         {
             while (await timer.WaitForNextTickAsync(ct))
             {
-                if (_suite?.Running != true)
+                if (_suite?.Running != true && _suite?.QueuedForPc != true)
                     continue;
                 await InvokeAsync(async () =>
                 {
@@ -298,8 +298,16 @@ public partial class BenchmarksPanel
             }
             _suite = suite;
             RefreshBoard();
-            Notifications.Notify(NotificationSeverity.Info, "Benchmark started",
-                $"Probing {req.Methods.Count} method(s) on {req.ModelId} · {req.BehaviourTitle} ({req.DurationSeconds}s each).", 6000);
+            if (suite.QueuedForPc)
+            {
+                Notifications.Notify(NotificationSeverity.Info, "Benchmark queued for PC",
+                    $"Queued {req.Methods.Count} method(s) on {req.ModelId} · {req.BehaviourTitle} ({req.DurationSeconds}s each). Your PC's Software Factory will run the probes and sync results here.", 7000);
+            }
+            else
+            {
+                Notifications.Notify(NotificationSeverity.Info, "Benchmark started",
+                    $"Probing {req.Methods.Count} method(s) on {req.ModelId} · {req.BehaviourTitle} ({req.DurationSeconds}s each).", 6000);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {

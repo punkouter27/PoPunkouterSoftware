@@ -1113,6 +1113,36 @@ class ColabCliBridgeTests(unittest.TestCase):
                     )
                 )
 
+            # Verify cloud-queued benchmark executes once, persists history, deletes request blob, and deduplicates.
+            bench_hist = root / "benchmarks" / "history.json"
+            bench_req = {
+                "id": "breq1",
+                "model_id": "go2",
+                "model_name": "Go2",
+                "behaviour_id": "go2_stand",
+                "behaviour_title": "Stand",
+                "skill": "stand",
+                "methods": ["laptop_cpu"],
+                "duration_seconds": 30,
+            }
+            fake_proc = mock.Mock(
+                returncode=0,
+                stdout='BENCHMARK_JSON:{"status":"ok","hardware":"x64","duration_seconds":30,"steps_completed":60000,"steps_per_second":2000,"iterations_completed":10,"projected_full_steps":10000000,"projected_full_minutes":83.3,"cost_per_hour_usd":0.0,"projected_full_cost_usd":0.0}\n',
+                stderr="",
+            )
+            with (
+                mock.patch.object(F, "_azure_download_json", return_value=(True, bench_req)),
+                mock.patch.object(F, "_azure_delete_blob", return_value=True) as del_blob,
+                mock.patch.object(F, "_azure_upload_file", return_value=True) as up_blob,
+                mock.patch.object(F.subprocess, "run", return_value=fake_proc),
+            ):
+                self.assertTrue(F.run_pending_cloud_benchmark(st, history_path=bench_hist))
+                del_blob.assert_called_once_with("_factory/benchmark_request.json")
+                up_blob.assert_called_once_with("_factory/benchmark_history.json", bench_hist)
+                saved = json.loads(bench_hist.read_text(encoding="utf-8"))
+                self.assertEqual((len(saved), saved[0]["status"], saved[0]["stepsPerSecond"]), (1, "ok", 2000.0))
+                self.assertFalse(F.run_pending_cloud_benchmark(st, history_path=bench_hist))
+
     def test_colab_allocation_refusal_does_not_burn_retry_attempt(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

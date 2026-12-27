@@ -2980,6 +2980,7 @@ def _cycle(charter: dict) -> int:
     started_at = now_utc()
     sync_controls_with_azure()
     sync_priorities_with_azure()
+    run_pending_cloud_benchmark(state)
     stop_colab_runs_if_paused()
     baseline = parse_iso(state.data.setdefault("baseline", iso(started_at - dt.timedelta(hours=24))))
     site = site_behaviours()
@@ -3311,6 +3312,165 @@ def _azure_download_json(blob_name: str) -> tuple[bool, dict | None]:
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"[azure] {blob_name} download skipped: {e}", flush=True)
         return False, None
+
+
+def _azure_delete_blob(blob_name: str) -> bool:
+    account = azure_blob_account()
+    az = _find_az()
+    if not account or not az:
+        return False
+    try:
+        p = subprocess.run(
+            [
+                az, "storage", "blob", "delete",
+                "--account-name", account,
+                "--container-name", "unite-runs",
+                "--name", blob_name,
+                "--auth-mode", "login", "--only-show-errors",
+            ],
+            capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW,
+        )  # fmt: skip
+        return p.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+_BACKEND_LABELS = {
+    "colab_gpu": "Google Colab (GPU)",
+    "laptop_gpu": "This laptop (NVIDIA GPU)",
+    "gpu": "Google Cloud (GPU)",
+    "cpu": "Google Cloud (Spot CPU)",
+    "laptop_cpu": "This laptop (CPU)",
+}
+_BACKEND_COST_PER_HR = {"gpu": 0.35, "cpu": 0.08}
+
+
+def run_pending_cloud_benchmark(
+    state: State,
+    *,
+    history_path: Path = REPO / "unite" / "benchmarks" / "history.json",
+) -> bool:
+    """Execute a benchmark queued from the hosted Azure site and sync results back to Azure Blob Storage."""
+    ok, req = _azure_download_json("_factory/benchmark_request.json")
+    if not ok or not isinstance(req, dict):
+        return False
+    req_id = str(req.get("id") or "")
+    model_id = str(req.get("model_id") or "").strip()
+    skill = str(req.get("skill") or "").strip()
+    raw_methods = req.get("methods") if isinstance(req.get("methods"), list) else []
+    methods = [str(m).strip().lower() for m in raw_methods if str(m).strip().lower() in DEVICE_SPEED_ORDER]
+    if not model_id or not skill or not methods:
+        _azure_delete_blob("_factory/benchmark_request.json")
+        return False
+    if req_id and req_id == state.data.get("last_benchmark_request_id"):
+        _azure_delete_blob("_factory/benchmark_request.json")
+        return False
+
+    try:
+        seconds = max(10, min(300, int(req.get("duration_seconds") or 60)))
+    except (TypeError, ValueError):
+        seconds = 60
+
+    state.data["last_benchmark_request_id"] = req_id
+    state.save()
+    _azure_delete_blob("_factory/benchmark_request.json")
+
+    model_name = str(req.get("model_name") or model_id)
+    behaviour_id = str(req.get("behaviour_id") or f"{model_id}_{skill}")
+    behaviour_title = str(req.get("behaviour_title") or skill)
+    script_path = REPO / "scripts" / "global" / "unite_benchmark.py"
+    child_env = {**os.environ, "PYTHONUTF8": "1"}
+    new_results: list[dict] = []
+
+    for idx, method in enumerate(methods):
+        entry: dict = {
+            "id": f"{req_id or 'cb'}-{idx}",
+            "recordedAt": iso(now_utc()),
+            "modelId": model_id,
+            "modelName": model_name,
+            "behaviourId": behaviour_id,
+            "behaviourTitle": behaviour_title,
+            "skill": skill,
+            "methodId": method,
+            "methodLabel": _BACKEND_LABELS.get(method, method),
+            "hardware": "",
+            "status": "failed",
+            "durationSeconds": 0.0,
+            "stepsCompleted": 0,
+            "stepsPerSecond": 0.0,
+            "iterationsCompleted": 0,
+            "projectedFullSteps": 10_000_000,
+            "projectedFullMinutes": None,
+            "costPerHourUsd": _BACKEND_COST_PER_HR.get(method, 0.0),
+            "projectedFullCostUsd": None,
+            "note": None,
+        }
+        try:
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(script_path),
+                    "--run",
+                    "--model",
+                    model_id,
+                    "--skill",
+                    skill,
+                    "--method",
+                    method,
+                    "--seconds",
+                    str(seconds),
+                ],
+                cwd=str(REPO),
+                env=child_env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=seconds + 180,
+                creationflags=NO_WINDOW,
+            )
+            json_line = None
+            for line in (proc.stdout or "").splitlines():
+                stripped = line.strip()
+                if stripped.startswith("BENCHMARK_JSON:"):
+                    json_line = stripped[len("BENCHMARK_JSON:") :]
+            if json_line is None:
+                err_tail = ((proc.stderr or "").strip())[-260:]
+                entry["note"] = err_tail or f"Runner exited {proc.returncode} without JSON output."
+            else:
+                r = json.loads(json_line)
+                entry.update(
+                    {
+                        "status": str(r.get("status") or "failed"),
+                        "hardware": str(r.get("hardware") or ""),
+                        "durationSeconds": float(r.get("duration_seconds") or 0.0),
+                        "stepsCompleted": int(r.get("steps_completed") or 0),
+                        "stepsPerSecond": float(r.get("steps_per_second") or 0.0),
+                        "iterationsCompleted": int(r.get("iterations_completed") or 0),
+                        "projectedFullSteps": int(r.get("projected_full_steps") or 10_000_000),
+                        "projectedFullMinutes": r.get("projected_full_minutes"),
+                        "costPerHourUsd": float(
+                            r["cost_per_hour_usd"] if r.get("cost_per_hour_usd") is not None else entry["costPerHourUsd"]
+                        ),
+                        "projectedFullCostUsd": r.get("projected_full_cost_usd"),
+                        "note": r.get("note"),
+                    }
+                )
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            entry["note"] = str(exc)[:260]
+        new_results.append(entry)
+
+    try:
+        existing = json.loads(history_path.read_text(encoding="utf-8")) if history_path.is_file() else []
+        if not isinstance(existing, list):
+            existing = []
+    except (OSError, ValueError):
+        existing = []
+    merged = (list(reversed(new_results)) + existing)[:200]
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    _write_json_atomic(history_path, merged)
+    _azure_upload_file("_factory/benchmark_history.json", history_path)
+    state.event("info", f"completed cloud-queued benchmark on {model_id}/{skill} ({len(methods)} method(s))")
+    return True
 
 
 def _azure_upload_file(blob_name: str, local_path: Path) -> bool:
