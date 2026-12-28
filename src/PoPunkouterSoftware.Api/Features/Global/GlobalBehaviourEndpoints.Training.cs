@@ -69,7 +69,7 @@ internal static partial class GlobalBehaviourEndpoints
                 var bodyType = BodyType(record.Creature, data, env);
                 var brains = await SeedBrainsAsync(record, candidates, sessions, store, data, env, bodyType, ct);
                 var startFrom = new[] { TrainingTargets.Cloud, TrainingTargets.Laptop }
-                    .Select(t => BehaviourTrainingPlan.Seed(record, t, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType))
+                    .Select(t => BehaviourTrainingPlan.Seed(record, t, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType, baseSkill: generatedSkill?.Base))
                     .OfType<BehaviourSeedDto>()
                     .ToList();
                 var creatureId = UniteCreatures.OrDefault(record.Creature);
@@ -158,7 +158,7 @@ internal static partial class GlobalBehaviourEndpoints
                 {
                     var bodyType = BodyType(record.Creature, data, env);
                     var brains = await SeedBrainsAsync(record, await store.ListCandidatesAsync(id, ct) ?? [], sessions, store, data, env, bodyType, ct);
-                    seed = BehaviourTrainingPlan.Seed(record, request.Target, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType);
+                    seed = BehaviourTrainingPlan.Seed(record, request.Target, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType, baseSkill: generatedSkill?.Base);
                 }
 
                 // A Continue keeps its checkpoint's schedule and curriculum (unite_train.py takes the iterations from the checkpoint).

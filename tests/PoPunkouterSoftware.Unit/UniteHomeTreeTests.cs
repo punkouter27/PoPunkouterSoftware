@@ -435,4 +435,37 @@ public sealed class UniteHomeTreeTests
         TrainingSchedule.PlannedIterations(gpu: true, quick: true, skill: "crawl_patrol").Should().Be(TrainingSchedule.GpuQuickIterations);
         TrainingSchedule.PlannedIterations(gpu: false, quick: false, skill: "walk").Should().Be(TrainingSchedule.Iterations);
     }
+
+    [Fact]
+    public void BaseBehaviours_propagate_through_TrainingNowRow_and_UniteHomeTree()
+    {
+        var ft = new FactoryTrainingDto
+        {
+            RunId = "factory_go2_trotting_pace_gpu_20261228_100000",
+            Behaviour = "go2_trotting_pace",
+            Skill = "trotting_pace",
+            Creature = "go2",
+            Device = "gpu",
+            BaseBehaviours = ["Walk"],
+        };
+        TrainingNowRow.From(ft).BaseBehaviours.Should().Equal("Walk");
+
+        var invItem = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Training,
+            Id = "run_1",
+            BehaviourId = "go2_trotting_pace",
+            ModelId = "go2",
+            Name = "Trot forward",
+            Status = "Running · 10%",
+            BaseBehaviours = ["Walk"],
+        };
+        TrainingNowRow.From(invItem).BaseBehaviours.Should().Equal("Walk");
+
+        var model = new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "go2", Name = "Go2" };
+        var rows = UniteHomeTree.BuildHomeModels([model], [ft]);
+        rows.Should().ContainSingle();
+        rows[0].InProgressItems.Should().ContainSingle();
+        rows[0].InProgressItems[0].BaseBehaviours.Should().Equal("Walk");
+    }
 }

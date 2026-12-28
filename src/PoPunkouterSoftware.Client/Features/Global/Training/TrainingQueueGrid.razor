@@ -51,6 +51,23 @@
                             <span class="app-note training-queue__tries">try @(tries + 1) of @(q.MaxAttempts ?? 3)</span>
                         }
                     </div>
+                    @{
+                        var baseBehaviours = BaseBehavioursOf(q);
+                    }
+                    @if (baseBehaviours.Count > 0)
+                    {
+                        <div class="training-queue__bases" aria-label="@($"Trained from base behaviors: {string.Join(", ", baseBehaviours)}")">
+                            <span class="app-note">From</span>
+                            @foreach (var baseName in baseBehaviours)
+                            {
+                                var baseLabel = baseName;
+                                var href = BaseBehaviourHref(q, baseLabel);
+                                <RadzenLink Path="@href" Text="@baseLabel" class="training-queue__base-link"
+                                            title="@($"Open base behavior {baseLabel}")"
+                                            aria-label="@($"Open base behavior {baseLabel}")" />
+                            }
+                        </div>
+                    }
                     @if (live is not null)
                     {
                         <div class="training-queue__live">
@@ -275,6 +292,53 @@
 
     private string? BestScoreOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && BestScoreById.TryGetValue(id, out var score) ? score : null;
+
+    private List<string> BaseBehavioursOf(FactoryQueueDto q)
+    {
+        var liveBases = LiveOf(q)?.BaseBehaviours;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+        if (liveBases is not null)
+        {
+            foreach (var b in liveBases)
+            {
+                if (!string.IsNullOrWhiteSpace(b) && seen.Add(b.Trim()))
+                    list.Add(b.Trim());
+            }
+        }
+        foreach (var b in q.BaseBehaviours)
+        {
+            if (!string.IsNullOrWhiteSpace(b) && seen.Add(b.Trim()))
+                list.Add(b.Trim());
+        }
+        return list;
+    }
+
+    private string BaseBehaviourHref(FactoryQueueDto q, string baseName)
+    {
+        var target = baseName.Trim();
+        var slug = target.ToLowerInvariant().Replace(' ', '_');
+        if (!string.IsNullOrWhiteSpace(q.Creature))
+        {
+            var match = Rows.FirstOrDefault(r =>
+                !string.Equals(r.Id, q.Id, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(r.Creature, q.Creature, StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(r.Skill, slug, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(r.Skill?.Replace('_', ' '), target, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(r.Title, target, StringComparison.OrdinalIgnoreCase)));
+            if (match is not null)
+            {
+                var parts = new List<string>(3) { $"model={Uri.EscapeDataString(q.Creature)}" };
+                if (!string.IsNullOrWhiteSpace(match.Behaviour))
+                    parts.Add($"behaviour={Uri.EscapeDataString(match.Behaviour)}");
+                if (!string.IsNullOrWhiteSpace(match.Skill))
+                    parts.Add($"skill={Uri.EscapeDataString(match.Skill)}");
+                return "/global/factory?" + string.Join("&", parts);
+            }
+            return $"/global/home?model={Uri.EscapeDataString(q.Creature)}&behaviour={Uri.EscapeDataString($"{q.Creature}_{slug}")}";
+        }
+        return "/global/home";
+    }
 
     private IReadOnlyDictionary<string, bool>? CornersOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && CornersById.TryGetValue(id, out var corners) && corners.Count > 0

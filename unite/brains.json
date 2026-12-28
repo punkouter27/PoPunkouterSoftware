@@ -200,6 +200,102 @@
       }
     },
     {
+      "name": "go2_stand_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "stand",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "2cf8c2f5b031d5abe789aebc532a466ee1211b5c6e0513620c01f3ec862a5c6b",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/2cf8c2f5b031d5abe789aebc532a466ee1211b5c6e0513620c01f3ec862a5c6b/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-28",
+      "note": "Stand upright v1 (behaviour go2_stand, run factory_colab_go2_stand_20261228_091825)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
+      "name": "go2_trotting_pace_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "trotting_pace",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "d3ebf54419b07c1ebff276905e9e1c2621909d8c147198006b5103020fd12ce1",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/d3ebf54419b07c1ebff276905e9e1c2621909d8c147198006b5103020fd12ce1/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-28",
+      "note": "Trot forward v1 (behaviour go2_trotting_pace, run factory_colab_go2_trotting_pace_20261228_095712)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
+      "name": "go2_turn_spin_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "turn_spin",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "5cbc71038fbafa8dd5bda2adae3e9aca3b411ca4c5444c0c09437bd8f3529341",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/5cbc71038fbafa8dd5bda2adae3e9aca3b411ca4c5444c0c09437bd8f3529341/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-28",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "8b5e57e8f845e2e8a171774b24a67ccac536b86d8b6938efa83ff90284530604",
+      "note": "Turn in place v1 (behaviour go2_turn_spin, run factory_go2_turn_spin_gpu_20261228_095757)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
       "name": "go2_walk_v1",
       "app": "UNITE",
       "creature": "go2",

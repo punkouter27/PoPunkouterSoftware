@@ -14,9 +14,14 @@
 
 .uwm-head__meta,
 .uwm-head__actions,
-.uwm-head__apps {
+.uwm-head__apps,
+.uwm-head__bases {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--po-space-2);
+}
+
+.uwm-head__bases {
+    gap: 0.25rem;
 }

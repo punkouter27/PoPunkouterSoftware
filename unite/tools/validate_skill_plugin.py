@@ -42,6 +42,175 @@ FORBIDDEN_NAMES = {
 }
 MAX_SOURCE_BYTES = 16384
 MAX_ABS_TERM = 50.0
+MAX_YAW_INVARIANCE_DIFF = 0.15
+MAX_LOCO_STILL_REWARD = 1.0
+MIN_LOCO_FORWARD_MARGIN = 0.25
+
+
+def _eval_torch_total(reward_torch, state, torch) -> float:
+    terms = reward_torch(state)
+    total = 0.0
+    for v in (terms or {}).values():
+        total += float(v[0].item()) if isinstance(v, torch.Tensor) else float(v)
+    return total
+
+
+def _check_locomotion_rewards(env, fn, reward_torch, skill: str) -> str | None:
+    """Catch world-frame velocity bugs and static-pose reward hacks on locomotion skills."""
+    import mujoco
+    import numpy as np
+    import unite_eval as E
+
+    task = E.skill_task(skill)
+    is_loco = task.get("kind") == "locomotion" or task.get("base") in ("walk", "footwork")
+    if not is_loco or float(task.get("still_prob", 0.0)) >= 0.5:
+        return None
+
+    vx_rng = task.get("vx") or [0.0, 0.0]
+    vy_rng = task.get("vy") or [0.0, 0.0]
+    max_lin = max(abs(float(vx_rng[0])), abs(float(vx_rng[1])), abs(float(vy_rng[0])), abs(float(vy_rng[1])))
+    if max_lin <= 0.1:
+        return None
+
+    cmd_vx = max(0.5, 0.5 * (float(vx_rng[0]) + float(vx_rng[1]))) if float(vx_rng[1]) > 0.1 else 0.0
+    cmd_vy = (
+        max(0.3, 0.5 * (float(vy_rng[0]) + float(vy_rng[1])))
+        if cmd_vx == 0.0 and float(vy_rng[1]) > 0.1
+        else 0.0
+    )
+    if cmd_vx == 0.0 and cmd_vy == 0.0:
+        cmd_vx = -max(0.5, 0.5 * (abs(float(vx_rng[0])) + abs(float(vx_rng[1]))))
+
+    qpos_saved = env.d.qpos.copy()
+    qvel_saved = env.d.qvel.copy()
+    cmd_saved = env.cmd.copy()
+    phase_saved = float(env.gait_phase)
+
+    def _set_state(qpos_arr, qvel_arr):
+        env.d.qpos[:] = qpos_arr
+        env.d.qvel[:] = qvel_arr
+        mujoco.mj_forward(env.m, env.d)
+
+    def _make_torch_state(torch, qpos_arr, qvel_arr):
+        return {
+            "qpos": torch.as_tensor(qpos_arr, dtype=torch.float32).unsqueeze(0).repeat(4, 1),
+            "qvel": torch.as_tensor(qvel_arr, dtype=torch.float32).unsqueeze(0).repeat(4, 1),
+            "cmd": torch.as_tensor(env.cmd, dtype=torch.float32).unsqueeze(0).repeat(4, 1),
+            "gait_phase": torch.full((4,), float(env.gait_phase), dtype=torch.float32),
+            "home_z": float(env.home_z),
+            "jm": env.jm,
+            "torch": torch,
+        }
+
+    try:
+        env.cmd[:] = np.array([cmd_vx, cmd_vy, 0.0], dtype=np.float64)
+        env.gait_phase = 0.0
+
+        base_qpos = env.m.qpos0.copy()
+        if base_qpos.shape[0] > 6:
+            base_qpos[2] = float(env.home_z)
+            base_qpos[3:7] = [1.0, 0.0, 0.0, 0.0]
+
+        vel0 = np.zeros_like(env.d.qvel)
+        vel0[0] = cmd_vx
+        vel0[1] = cmd_vy
+        _set_state(base_qpos, vel0)
+        r0 = sum(float(v) for v in (fn(env) or {}).values())
+
+        # Rotate root quaternion and world velocity by +90 deg yaw: heading-frame velocity is unchanged.
+        qpos90 = base_qpos.copy()
+        s45 = math.sqrt(0.5)
+        if qpos90.shape[0] > 6:
+            qpos90[3:7] = [s45, 0.0, 0.0, s45]
+        vel90 = np.zeros_like(env.d.qvel)
+        vel90[0] = -cmd_vy
+        vel90[1] = cmd_vx
+        _set_state(qpos90, vel90)
+        r90 = sum(float(v) for v in (fn(env) or {}).values())
+
+        if abs(r0 - r90) > MAX_YAW_INVARIANCE_DIFF:
+            return (
+                f"Locomotion reward(env) is not heading-frame yaw-invariant "
+                f"(yaw=0: {r0:.3f}, yaw=90°: {r90:.3f}, diff={abs(r0 - r90):.3f} > {MAX_YAW_INVARIANCE_DIFF:.2f}). "
+                "Rotate world-frame qvel[0:2] into the robot's heading frame using root yaw from qpos[3:7]."
+            )
+
+        speed = math.hypot(cmd_vx, cmd_vy)
+        crouch_qpos = base_qpos.copy()
+        roles = env.jm["roles"]
+        qmap = env.jm["qpos"]
+        for i, role in enumerate(roles):
+            if role.endswith(("_thigh", "_hip_pitch")) and i in qmap:
+                idx = qmap[i]
+                lo = float(env.m.jnt_range[env.m.dof_jntid[env.jm["qvel"][i]], 0]) if i in env.jm["qvel"] else -3.0
+                hi = float(env.m.jnt_range[env.m.dof_jntid[env.jm["qvel"][i]], 1]) if i in env.jm["qvel"] else 3.0
+                crouch_qpos[idx] = float(np.clip(crouch_qpos[idx] + 0.35, lo, hi))
+        vel_still = np.zeros_like(env.d.qvel)
+
+        r_still = None
+        if speed >= 0.25:
+            _set_state(base_qpos, vel_still)
+            r_still_neutral = sum(float(v) for v in (fn(env) or {}).values())
+            _set_state(crouch_qpos, vel_still)
+            r_still_crouch = sum(float(v) for v in (fn(env) or {}).values())
+            r_still = max(r_still_neutral, r_still_crouch)
+            if r_still > MAX_LOCO_STILL_REWARD:
+                return (
+                    f"Locomotion reward(env) gives too much reward while stationary "
+                    f"(r_still={r_still:.3f} > {MAX_LOCO_STILL_REWARD:.2f}/step; "
+                    f"neutral={r_still_neutral:.3f}, crouch={r_still_crouch:.3f}). "
+                    "Gate gait/style/level bonuses by forward speed so standing or crouching still cannot hack the reward."
+                )
+            if r0 - r_still < MIN_LOCO_FORWARD_MARGIN:
+                return (
+                    f"Locomotion reward(env) lacks forward-progress margin over standing/crouching still "
+                    f"(r_moving={r0:.3f}, r_still={r_still:.3f}, margin={r0 - r_still:.3f} < {MIN_LOCO_FORWARD_MARGIN:.2f}/step). "
+                    "Add heading-frame velocity/progress shaping and gate static bonuses by forward speed."
+                )
+
+        if callable(reward_torch):
+            try:
+                import torch
+            except ImportError:
+                torch = None
+            if torch is not None:
+                rt0 = _eval_torch_total(reward_torch, _make_torch_state(torch, base_qpos, vel0), torch)
+                rt90 = _eval_torch_total(reward_torch, _make_torch_state(torch, qpos90, vel90), torch)
+                if abs(rt0 - rt90) > MAX_YAW_INVARIANCE_DIFF:
+                    return (
+                        f"Locomotion reward_torch(state) is not heading-frame yaw-invariant "
+                        f"(yaw=0: {rt0:.3f}, yaw=90°: {rt90:.3f}, diff={abs(rt0 - rt90):.3f} > {MAX_YAW_INVARIANCE_DIFF:.2f}). "
+                        "Rotate world-frame qvel[:, 0:2] into the robot's heading frame using root yaw from qpos[:, 3:7]."
+                    )
+                if speed >= 0.25:
+                    rt_still_n = _eval_torch_total(
+                        reward_torch, _make_torch_state(torch, base_qpos, vel_still), torch
+                    )
+                    rt_still_c = _eval_torch_total(
+                        reward_torch, _make_torch_state(torch, crouch_qpos, vel_still), torch
+                    )
+                    rt_still = max(rt_still_n, rt_still_c)
+                    if rt_still > MAX_LOCO_STILL_REWARD:
+                        return (
+                            f"Locomotion reward_torch(state) gives too much reward while stationary "
+                            f"(r_still={rt_still:.3f} > {MAX_LOCO_STILL_REWARD:.2f}/step; "
+                            f"neutral={rt_still_n:.3f}, crouch={rt_still_c:.3f}). "
+                            "Gate gait/style/level bonuses by forward speed so standing or crouching still cannot hack the reward."
+                        )
+                    if rt0 - rt_still < MIN_LOCO_FORWARD_MARGIN:
+                        return (
+                            f"Locomotion reward_torch(state) lacks forward-progress margin over standing/crouching still "
+                            f"(r_moving={rt0:.3f}, r_still={rt_still:.3f}, margin={rt0 - rt_still:.3f} < {MIN_LOCO_FORWARD_MARGIN:.2f}/step). "
+                            "Add heading-frame velocity/progress shaping and gate static bonuses by forward speed."
+                        )
+    finally:
+        env.d.qpos[:] = qpos_saved
+        env.d.qvel[:] = qvel_saved
+        env.cmd[:] = cmd_saved
+        env.gait_phase = phase_saved
+        mujoco.mj_forward(env.m, env.d)
+
+    return None
 
 
 def validate_source(code: str) -> list[str]:
@@ -204,6 +373,10 @@ def smoke_test(creature: str, skill: str, spec_path: Path, steps: int = 20) -> d
                     "ok": False,
                     "error": f"reward_torch(state) GPU smoke check failed: {type(ex).__name__}: {ex}",
                 }
+
+    loco_err = _check_locomotion_rewards(env, fn, reward_torch, skill)
+    if loco_err:
+        return {"ok": False, "error": loco_err}
 
     return {"ok": True, "terms": sorted(last_terms), "sample": last_terms}
 

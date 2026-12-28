@@ -429,7 +429,17 @@ public static class UniteHomeTree
                 foreach (var ft in factoryTraining.Where(t => string.Equals(t.Creature, model.Id, StringComparison.OrdinalIgnoreCase)))
                 {
                     if (!string.IsNullOrWhiteSpace(ft.Behaviour) && !activeTrainingBehaviourIds.Add(ft.Behaviour))
+                    {
+                        if (ft.BaseBehaviours.Count > 0)
+                        {
+                            var existing = inProgress.FirstOrDefault(i =>
+                                string.Equals(i.BehaviourId, ft.Behaviour, StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(i.Id, ft.Behaviour, StringComparison.OrdinalIgnoreCase));
+                            if (existing is not null && existing.BaseBehaviours.Count == 0)
+                                existing.BaseBehaviours = [.. ft.BaseBehaviours];
+                        }
                         continue;
+                    }
                     inProgress.Add(FactoryTrainingToItem(model.Id, ft));
                 }
             }
@@ -457,6 +467,7 @@ public static class UniteHomeTree
             Tone = "info",
             Details = string.Join(" · ", row.Facts),
             Where = !string.IsNullOrWhiteSpace(ft.Device) ? TrainingTargets.DeviceLabel(ft.Device) : "Factory",
+            BaseBehaviours = [.. ft.BaseBehaviours],
         };
     }
 

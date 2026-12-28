@@ -167,6 +167,9 @@ public sealed class FactoryTrainingDto
     public long? Iter { get; set; }
     public long? Iters { get; set; }
     public string? LastLine { get; set; }
+
+    /// <summary>Base behaviour/skill names this run was warm-started from (empty when trained from scratch).</summary>
+    public List<string> BaseBehaviours { get; set; } = [];
 }
 
 /// <summary>One item of the factory's work list (the contract's <c>queue</c>), already in the factory's order.</summary>
@@ -204,6 +207,9 @@ public sealed class FactoryQueueDto
 
     /// <summary>Per-condition evaluation pass map (5 conditions for virtual models, 10 for Unitree R1) when available.</summary>
     public Dictionary<string, bool> Corners { get; set; } = [];
+
+    /// <summary>Base behaviour/skill names this item trains from (empty when trained from scratch).</summary>
+    public List<string> BaseBehaviours { get; set; } = [];
 
     /// <summary>
     /// In the Training page's queue, where the owner orders it: waiting, training now (its next try keeps the place),

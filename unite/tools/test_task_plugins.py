@@ -209,6 +209,83 @@ class PluginRunTests(unittest.TestCase):
                     E.SKILL_TASKS.pop("good_gpu_skill_test", None)
                     E._DYNAMIC_SPECS.pop("good_gpu_skill_test", None)
 
+        # Verify locomotion validation catches world-frame velocity bugs and static-pose crouch hacks on go2.
+        import validate_skill_plugin as VSP
+
+        def _smoke_loco(code: str, skill_id: str, vx: list[float]) -> dict:
+            with tempfile.TemporaryDirectory() as tmp:
+                py = Path(tmp) / f"{skill_id}.py"
+                py.write_text(code, encoding="utf-8")
+                spec = Path(tmp) / f"{skill_id}.json"
+                spec.write_text(
+                    json.dumps(
+                        {
+                            "id": skill_id,
+                            "label": "test trot",
+                            "base": "walk",
+                            "body_types": ["quadruped"],
+                            "words": ["trot"],
+                            "reward": f"{skill_id}.py:reward",
+                            "command": {"vx": vx, "vy": [0, 0], "wz": [0, 0], "still_prob": 0},
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                try:
+                    return VSP.smoke_test("go2", skill_id, spec, steps=4)
+                finally:
+                    E.SKILL_TASKS.pop(skill_id, None)
+                    E._DYNAMIC_SPECS.pop(skill_id, None)
+
+        with self.subTest(check="reject_world_frame_velocity_bug"):
+            res = _smoke_loco(
+                "import math\n"
+                "def reward(env):\n"
+                "    vx = float(env.d.qvel[0])\n"
+                "    cmd_vx = float(env.cmd[0])\n"
+                "    return {'spd': math.exp(-((vx - cmd_vx) ** 2) / 0.25)}\n",
+                "test_world_frame_bug",
+                [0.5, 1.4],
+            )
+            self.assertFalse(res["ok"])
+            self.assertIn("yaw-invariant", res["error"])
+
+        with self.subTest(check="reject_static_crouch_reward_hack"):
+            res = _smoke_loco(
+                "import math\n"
+                "def reward(env):\n"
+                "    q = env.d.qpos[3:7]\n"
+                "    qw, qx, qy, qz = float(q[0]), float(q[1]), float(q[2]), float(q[3])\n"
+                "    yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))\n"
+                "    vx_b = math.cos(yaw) * float(env.d.qvel[0]) + math.sin(yaw) * float(env.d.qvel[1])\n"
+                "    up_z = 1.0 - 2.0 * (qx * qx + qy * qy)\n"
+                "    spd = math.exp(-((vx_b - float(env.cmd[0])) ** 2) / 0.2)\n"
+                "    lvl = math.exp(-((1.0 - up_z) ** 2) / 0.015)\n"
+                "    return {'speed_track': spd, 'torso_level': lvl, 'diag_sync': 0.9, 'stride_drive': 0.9}\n",
+                "test_static_crouch_hack",
+                [0.8, 1.6],
+            )
+            self.assertFalse(res["ok"])
+            self.assertIn("stationary", res["error"])
+
+        with self.subTest(check="accept_heading_frame_speed_gated_trot"):
+            res = _smoke_loco(
+                "import math\n"
+                "def reward(env):\n"
+                "    q = env.d.qpos[3:7]\n"
+                "    qw, qx, qy, qz = float(q[0]), float(q[1]), float(q[2]), float(q[3])\n"
+                "    yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))\n"
+                "    vx_b = math.cos(yaw) * float(env.d.qvel[0]) + math.sin(yaw) * float(env.d.qvel[1])\n"
+                "    denom = max(float(env.cmd[0]), 0.3)\n"
+                "    gate = max(0.0, min(1.0, vx_b / denom))\n"
+                "    spd = 0.8 * math.exp(-((vx_b - float(env.cmd[0])) ** 2) / 0.36)\n"
+                "    lvl = 0.3 * gate\n"
+                "    return {'speed_track': spd, 'level_trot': lvl}\n",
+                "test_good_trot",
+                [0.5, 1.4],
+            )
+            self.assertTrue(res["ok"], res.get("error"))
+
 
 @unittest.skipUnless(HAS_MUJOCO, "mujoco not installed (use the robottrain env or uv run --project unite/tools)")
 class GetupResetCurriculumTests(unittest.TestCase):

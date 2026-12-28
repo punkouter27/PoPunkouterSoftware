@@ -182,10 +182,13 @@ public sealed class BehaviourSkillGenerator(
                     var role = j.TryGetProperty("role", out var rl) && rl.ValueKind == JsonValueKind.String ? rl.GetString() : null;
                     var name = j.TryGetProperty("name", out var nm) ? nm.GetString() : null;
                     var def = j.TryGetProperty("default", out var df) && df.ValueKind == JsonValueKind.Number ? df.GetDouble() : 0.0;
+                    var axis = j.TryGetProperty("axis", out var ax) && ax.ValueKind == JsonValueKind.Array && ax.GetArrayLength() == 3
+                        ? $"[{ax[0].GetDouble():0.##}, {ax[1].GetDouble():0.##}, {ax[2].GetDouble():0.##}]"
+                        : "[-]";
                     var rng = j.TryGetProperty("range", out var rg) && rg.ValueKind == JsonValueKind.Array && rg.GetArrayLength() == 2
                         ? $"[{rg[0].GetDouble():0.##}, {rg[1].GetDouble():0.##}]"
                         : "[-]";
-                    joints.Add($"{(string.IsNullOrEmpty(role) ? $"(unmapped:{name})" : role)} default={def:0.##} range={rng}");
+                    joints.Add($"{(string.IsNullOrEmpty(role) ? $"(unmapped:{name})" : role)} axis={axis} default={def:0.##} range={rng}");
                 }
             }
             return $"creature={creature}, kind={kind}, root_body={rootBody}\nJoints ({joints.Count}):\n  " + string.Join("\n  ", joints);
@@ -349,5 +352,10 @@ public sealed class BehaviourSkillGenerator(
         6. Return 1 to 5 clearly named Python `float` terms (each gets a `task_` prefix automatically). Positive values reward the desired behaviour; negative values penalise mistakes.
         7. Keep EVERY term strictly finite and bounded between -2.0 and +2.0 per step (use `math.exp(-err / scale)` or `float(np.clip(..., -2.0, 2.0))`). Never divide by zero. Always return at least one term even if a role is missing.
         8. Remember the core standing/locomotion terms already reward staying upright, smooth actions, and low torque, so focus `reward(env)` cleanly on what distinguishes this specific behaviour.
+        9. Heading-frame velocity (REQUIRED for locomotion): `qvel[0:2]` is in WORLD frame while `cmd[0:2]` is in the robot's heading frame, and episodes reset at random yaw `[-pi, pi]`. Always rotate `qvel[0:2]` by root yaw before comparing against `cmd[0:2]`:
+           - numpy: `qw, qx, qy, qz = root_quat; yaw = math.atan2(2.0*(qw*qz + qx*qy), 1.0 - 2.0*(qy*qy + qz*qz)); c, s = math.cos(yaw), math.sin(yaw); vx_b, vy_b = c*vx_w + s*vy_w, -s*vx_w + c*vy_w`
+           - torch: `yaw = torch.atan2(2.0*(qw*qz + qx*qy), 1.0 - 2.0*(qy*qy + qz*qz)); c, s = torch.cos(yaw), torch.sin(yaw); vx_b = c*vx_w + s*vy_w; vy_b = -s*vx_w + c*vy_w`
+        10. No static-pose reward hacks on locomotion skills (`base` = `"walk"` or `"footwork"`): NEVER add unconditional upright/level, neutral-hip symmetry, or static `|thigh - default|` bonuses that pay a stationary or crouching robot (total reward at `vx=0` must stay <= 1.0/step, and moving at commanded speed must beat standing/crouching still by >= 0.25/step). Gate every gait/style bonus by `speed_gate = clip(vx_b / max(cmd_vx, 0.3), 0.0, 1.0)`.
+        11. Non-vanishing gradient from rest & joint axes: for fast forward locomotion, include a linear progress term `clip(vx_b / max(cmd_vx, 0.3), -0.5, 1.0)` or keep `command.vx[0] <= 0.5` so PPO gets gradient from `vx=0`. Check each joint's `axis=[x, y, z]` in the contract summary (e.g. quadruped `*_hip` joints with `axis=[1, 0, 0]` are lateral roll/abduction, while `*_thigh`/`*_calf` with `axis=[0, 1, 0]` drive sagittal stride swing).
         """;
 }

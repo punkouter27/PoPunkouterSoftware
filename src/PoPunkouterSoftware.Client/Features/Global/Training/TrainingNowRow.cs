@@ -19,7 +19,8 @@ public sealed partial record TrainingNowRow(
     string? ModelId = null,
     bool IsRunning = true,
     string Kind = "behavior",
-    DateTimeOffset? EstimatedEnd = null)
+    DateTimeOffset? EstimatedEnd = null,
+    IReadOnlyList<string>? BaseBehaviours = null)
 {
     public bool IsModel => string.Equals(Kind, "model", StringComparison.OrdinalIgnoreCase);
 
@@ -65,7 +66,7 @@ public sealed partial record TrainingNowRow(
         if (run.EtaMinutes is { } eta)
             facts.Add(eta < 90 ? string.Create(CultureInfo.InvariantCulture, $"ETA {eta:0}m") : string.Create(CultureInfo.InvariantCulture, $"ETA {eta / 60:0.0}h"));
         DateTimeOffset? estimatedEnd = run.EtaMinutes is > 0 and var etaMin ? DateTimeOffset.UtcNow.AddMinutes(etaMin) : null;
-        return new(run.Id, $"{UniteStepper.ModelName(run.ModelId)} · {run.Name}", run.ProgressPercent, facts, run.BehaviourId, ModelId: run.ModelId, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd);
+        return new(run.Id, $"{UniteStepper.ModelName(run.ModelId)} · {run.Name}", run.ProgressPercent, facts, run.BehaviourId, ModelId: run.ModelId, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd, BaseBehaviours: run.BaseBehaviours);
     }
 
     public static TrainingNowRow From(FactoryTrainingDto run, DateTimeOffset? now = null)
@@ -133,7 +134,7 @@ public sealed partial record TrainingNowRow(
                 && double.TryParse(fallsMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var falls))
                 facts.Add(string.Create(CultureInfo.InvariantCulture, $"{falls:0.0} falls/min"));
         }
-        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd);
+        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd, BaseBehaviours: run.BaseBehaviours);
     }
 
     [GeneratedRegex(@"\bwall=([0-9]+(?:\.[0-9]+)?)s\b", RegexOptions.CultureInvariant)]

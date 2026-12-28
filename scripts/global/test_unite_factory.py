@@ -802,6 +802,122 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertIn("upright=2.5", sprs)
         self.assertIn("track_lin_vel_xy=2.5", sprs)
         self.assertIn("fall=20", sprs)
+        # Base-skill warm start, nominal-fail velocity boost, scratch-only get_up, and ensure_base_seed.
+        import hashlib
+        import subprocess
+
+        self.assertIsNone(F._base_skill_of("get_up"))
+        self.assertEqual(
+            F._base_behaviours_for("go2", "trotting_pace", "--resume-from ../factory_seeds/go2__walk/latest.pt"),
+            ["Walk"],
+        )
+        with tempfile.TemporaryDirectory() as td:
+            fake_repo = Path(td)
+            seed_file = fake_repo / "unite" / "factory_seeds" / "go2__walk" / "latest.pt"
+            seed_file.parent.mkdir(parents=True)
+            seed_file.write_bytes(b"pt")
+            other_seed = fake_repo / "unite" / "factory_seeds" / "go2__sit_down" / "latest.pt"
+            other_seed.parent.mkdir(parents=True)
+            other_seed.write_bytes(b"pt")
+            gen_dir = fake_repo / "unite" / "skills" / "generated"
+            gen_dir.mkdir(parents=True)
+            (gen_dir / "trotting_pace.json").write_text(
+                json.dumps({"id": "trotting_pace", "base": "walk"}), encoding="utf-8"
+            )
+            st = F.State(fake_repo / "state")
+            st.data["runs"]["t1"] = {
+                "plan": {"creature": "go2", "skill": "trotting_pace"},
+                "result": {
+                    "run_id": "t1",
+                    "skill": "trotting_pace",
+                    "corners_total": 5,
+                    "failing": ["nominal", "friction_lo", "push", "slope", "rough"],
+                    "verdict": "retry",
+                    "finished_at": "2026-12-28T03:38:35Z",
+                },
+            }
+            orig_repo, orig_seeds, orig_gen = F.REPO, F.SEEDS, F.GENERATED
+            try:
+                F.REPO = fake_repo
+                F.SEEDS = fake_repo / "unite" / "factory_seeds"
+                F.GENERATED = gen_dir
+                plan = F.recipe({"creature": "go2", "skill": "trotting_pace"}, st, self.charter)
+                self.assertEqual(plan["seed"], seed_file)
+                self.assertEqual(plan["flags"][plan["flags"].index("--curriculum") + 1], "full")
+                self.assertEqual(
+                    plan["flags"][plan["flags"].index("--resume-from") + 1],
+                    "../factory_seeds/go2__walk/latest.pt",
+                )
+                self.assertIn("--reset-optimizer", plan["flags"])
+                rs = plan["flags"][plan["flags"].index("--reward-scale") + 1]
+                self.assertIn("track_lin_vel_xy=2.5", rs)
+                self.assertNotIn("fall=", rs)
+                self.assertNotIn("upright=", rs)
+                self.assertNotIn("joint_limit=", rs)
+                ex = F.job_excludes(
+                    {"creature": "go2", "seed": seed_file},
+                    fake_repo / "unite" / "creatures",
+                    fake_repo / "unite" / "guard_seeds",
+                    fake_repo / "unite" / "factory_seeds",
+                )
+                self.assertIn("PoPunkouterSoftware/unite/factory_seeds/go2__sit_down", ex)
+                self.assertNotIn("PoPunkouterSoftware/unite/factory_seeds/go2__walk", ex)
+            finally:
+                F.REPO, F.SEEDS, F.GENERATED = orig_repo, orig_seeds, orig_gen
+
+            payload = b"fake-ckpt-bytes"
+            sha = hashlib.sha256(payload).hexdigest()
+            brains_path = fake_repo / "brains.json"
+            brains_path.write_text(
+                json.dumps(
+                    {
+                        "brains": [
+                            {
+                                "name": "go2_walk_v1",
+                                "creature": "go2",
+                                "skill": "walk",
+                                "status": "release",
+                                "ready": True,
+                                "policy_sha256": "abc123",
+                                "blob": "stpobrains/brains/go2/abc123/",
+                                "files": ["policy.onnx", "latest.pt"],
+                                "checkpoint": "latest.pt",
+                                "checkpoint_sha256": sha,
+                                "published": "2026-12-22",
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            seeds_dir = fake_repo / "seeds"
+            cache_root = fake_repo / "cache"
+            cached = cache_root / "go2" / "abc123" / "latest.pt"
+            cached.parent.mkdir(parents=True)
+            cached.write_bytes(payload)
+            got = F.ensure_base_seed("go2", "walk", seeds_dir=seeds_dir, brains_path=brains_path, cache_root=cache_root)
+            self.assertEqual(got, seeds_dir / "go2__walk" / "latest.pt")
+            self.assertEqual(got.read_bytes(), payload)
+
+            seeds_dir2 = fake_repo / "seeds2"
+            cache_root2 = fake_repo / "cache2"
+
+            def fake_run(argv, **_kw):
+                out_file = Path(argv[argv.index("--file") + 1])
+                out_file.write_bytes(payload)
+                return subprocess.CompletedProcess(argv, 0, "", "")
+
+            orig_find_az, orig_run = F._find_az, F.subprocess.run
+            try:
+                F._find_az = lambda: "az"
+                F.subprocess.run = fake_run
+                got2 = F.ensure_base_seed(
+                    "go2", "walk", seeds_dir=seeds_dir2, brains_path=brains_path, cache_root=cache_root2
+                )
+            finally:
+                F._find_az, F.subprocess.run = orig_find_az, orig_run
+            self.assertEqual(got2, seeds_dir2 / "go2__walk" / "latest.pt")
+            self.assertEqual(got2.read_bytes(), payload)
         # GCP GPU jobs use Warp backend + CUDA setup and run_info preserves explicit gpu device.
         gpu_job = F.job_for(
             {"title": "Get up"},
