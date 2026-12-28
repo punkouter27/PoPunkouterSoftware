@@ -41,8 +41,8 @@
     ]
   },
   "app_scan": {
-    "_comment": "Owner 2026-12-15: the site read each app\u0027s GitHub repo into unite/apps/app_scan.json. Live /api/global/factory/app-scan refresh was removed in 3f0a6cc, so keep enabled=false (no 404 polling) while rank=true still uses the saved scan.",
-    "enabled": false,
+    "_comment": "Owner 2026-12-27: unite_factory.py scans the 6 Unreal GitHub repos directly via `gh api` (tree SHA cache, contracts.lock.json, agents/registry.json, and key docs) into unite/apps/app_scan.json every 24h so both R1 and creature-specific focus models prioritize real app needs.",
+    "enabled": true,
     "rank": true,
     "every_hours": 24,
     "min_apps": 2
@@ -277,34 +277,54 @@
       ],
       "quadruped": [
         {
-          "skill": "stand",
-          "title": "Stand upright",
-          "reason": "Stand steady on all four legs"
-        },
-        {
-          "skill": "hold_centre",
-          "title": "Hold balance when pushed",
-          "reason": "Stay planted on four legs under side pushes"
-        },
-        {
           "skill": "walk",
-          "title": "Walk forward",
-          "reason": "Walk smoothly on four legs to commanded speeds"
+          "title": "Walk & race forward",
+          "reason": "PoRaceUnreal: walk and race smoothly on four legs to commanded speeds"
         },
         {
           "skill": "get_up",
           "title": "Get up from the ground",
-          "reason": "Push back up onto all four legs after a fall"
+          "reason": "PoRaceUnreal: fall recovery — push back up onto all four legs after a fall"
         },
         {
-          "skill": "sit_down",
-          "title": "Sit down",
-          "reason": "Lower the hindquarters into a calm sitting pose"
+          "skill": "hold_centre",
+          "title": "Hold balance under bumps & jostling",
+          "reason": "PoRaceUnreal: stay planted on four legs under side pushes and pack jostling"
         },
         {
-          "skill": "bow_play",
-          "title": "Play bow",
-          "reason": "Lower the front legs while keeping hips raised"
+          "skill": "stand",
+          "title": "Stand upright at the starting grid",
+          "reason": "PoRaceUnreal: stand steady on all four legs at the starting grid"
+        },
+        {
+          "skill": "trotting_pace",
+          "title": "Fast race trot",
+          "reason": "PoRaceUnreal: brisk racing trot keeping torso level for track sprints"
+        },
+        {
+          "skill": "banked_turn",
+          "title": "High-speed banked turn",
+          "reason": "PoRaceUnreal: carve tight left and right banked corners without tipping"
+        },
+        {
+          "skill": "hurdle_jump",
+          "title": "Obstacle / hurdle jump",
+          "reason": "PoRaceUnreal: clear low track obstacles and land cleanly on four legs"
+        },
+        {
+          "skill": "slope_climb",
+          "title": "Ramp & steep slope climb",
+          "reason": "PoRaceUnreal: climb and descend banked ramps without sliding or pitching over"
+        },
+        {
+          "skill": "sprint_start",
+          "title": "Explosive grid launch",
+          "reason": "PoRaceUnreal: accelerate rapidly from rest without rearing or stumbling"
+        },
+        {
+          "skill": "turn_spin",
+          "title": "Quick recovery turn",
+          "reason": "PoRaceUnreal: pivot rapidly back onto track heading after a stumble or bump"
         },
         {
           "skill": "hop_in_place",
@@ -312,29 +332,9 @@
           "reason": "Small energetic hop landing cleanly on four legs"
         },
         {
-          "skill": "turn_spin",
-          "title": "Turn in place",
-          "reason": "Rotate smoothly in place without tipping"
-        },
-        {
-          "skill": "trotting_pace",
-          "title": "Trot forward",
-          "reason": "Brisk diagonal trot keeping torso level"
-        },
-        {
-          "skill": "paw_wave",
-          "title": "Wave a paw",
-          "reason": "Shift weight back and lift one front paw"
-        },
-        {
           "skill": "crouch_low",
-          "title": "Crouch low",
-          "reason": "Lower torso smoothly and hold close to the floor"
-        },
-        {
-          "skill": "sway_side",
-          "title": "Sway side to side",
-          "reason": "Shift weight smoothly left and right on all four legs"
+          "title": "Low aerodynamic crouch",
+          "reason": "PoRaceUnreal: lower center of gravity for stability on rough and sloped sections"
         }
       ],
       "arachnid": [
