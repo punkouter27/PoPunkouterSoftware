@@ -1,0 +1,333 @@
+{
+  "card_version": 1,
+  "unite_version": "v4.0",
+  "envelope_version": 6,
+  "envelope_sha256": "e596a4b47a4d360a0a95fd53f27a260a9dde78f13a8d0a4893b8a0c8601fbd9c",
+  "creature": "unitree_r1_a5",
+  "interface_sha256": "bc754c0dd849d42ed1d5e71be2109c88e52c5044886a7a2b311e17a8d71a0b0d",
+  "morphology_sha256": "e3390c0543a0f42b7e24a4bf1b6872014af8f0c7b6b749955bb2bd85a7c00bde",
+  "physics_sha256": "04910ad7bdb703e54af793cc61def6275c23f15a83b4cc36fd47ef6b506b694e",
+  "skill": {
+    "name": "stand",
+    "app": "UNITE",
+    "kind": "balance",
+    "command_ranges": {
+      "vx": [
+        0.0,
+        0.0
+      ],
+      "vy": [
+        0.0,
+        0.0
+      ],
+      "wz": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "tier": "release",
+  "lineage": {
+    "parent_sha256": null,
+    "checkpoint": "latest.pt",
+    "curriculum_stage": "full_earth"
+  },
+  "env": {
+    "episode_s": 15.0,
+    "termination": {
+      "fall_height_frac": 0.55,
+      "fall_upright_min": 0.3,
+      "timeout_is_truncation": true
+    },
+    "reset": {
+      "yaw_rad": [
+        -3.141593,
+        3.141593
+      ],
+      "roll_pitch_max_rad": 0.0,
+      "joint_std_rad": 0.03,
+      "base_pos_std_m": 0.0
+    },
+    "command_resample_s": [
+      4.0,
+      10.0
+    ],
+    "terrain": {
+      "kind": "rocky_heightfield",
+      "version": 1,
+      "seed": 20261202,
+      "size_m": 32.0,
+      "cell_m": 0.04,
+      "max_rise_m": 0.03,
+      "shift_max_m": 8.0,
+      "strength": "rises terrain_rough_max_m x strength through the floor; off = parked under it"
+    }
+  },
+  "randomisation": {
+    "floor_friction": [
+      0.3,
+      1.5
+    ],
+    "body_mass_scale": [
+      0.9,
+      1.1
+    ],
+    "base_payload_mass_frac": [
+      -0.05,
+      0.15
+    ],
+    "com_offset_m": [
+      -0.03,
+      0.03
+    ],
+    "kp_scale": [
+      0.85,
+      1.15
+    ],
+    "kd_scale": [
+      0.7,
+      1.3
+    ],
+    "motor_strength_scale": [
+      0.8,
+      1.0
+    ],
+    "joint_friction_scale": [
+      0.5,
+      2.0
+    ],
+    "armature_scale": [
+      0.8,
+      1.2
+    ],
+    "joint_offset_rad": [
+      -0.03,
+      0.03
+    ],
+    "action_latency_ms": [
+      0.0,
+      25.0
+    ],
+    "imu_gyro_bias_rad_s": [
+      -0.02,
+      0.02
+    ],
+    "push_max_mps": [
+      0.0,
+      0.8
+    ],
+    "push_interval_s": [
+      4.0,
+      10.0
+    ],
+    "terrain_rough_max_m": [
+      0.0,
+      0.03
+    ],
+    "terrain_slope_max_deg": [
+      0.0,
+      8.0
+    ]
+  },
+  "obs_noise_std": {
+    "joint_pos_rel": 0.01,
+    "joint_vel": 0.15,
+    "base_ang_vel": 0.2,
+    "projected_gravity": 0.05
+  },
+  "reward": {
+    "terms": {
+      "alive": 0.6,
+      "track_lin_vel_xy": 1.6,
+      "track_ang_vel_z": 0.4,
+      "upright": 0.5,
+      "ang_vel_xy": -0.05,
+      "action_l2": -0.02,
+      "action_rate": -0.01,
+      "torque_l2": -1e-05,
+      "joint_limit": -1.0,
+      "fall": -1.0,
+      "task_torque_sat": -4.0,
+      "task_joint_stop": -4.0
+    }
+  },
+  "trainer": {
+    "algorithm": "ppo",
+    "seed": 0,
+    "env_steps": 29982720,
+    "num_envs": 2048,
+    "hyperparameters": {
+      "lr": 0.001,
+      "critic_lr": 0.001,
+      "steps_per_env": 24,
+      "iters": 610,
+      "epochs": 5,
+      "minibatches": 4,
+      "desired_kl": 0.01,
+      "init_std": 0.8,
+      "entropy_coef": 0.005,
+      "gamma": 0.99,
+      "lam": 0.95,
+      "clip": 0.2,
+      "curriculum": "staged",
+      "harden": false,
+      "harden_after": 0,
+      "harden_max_level": 0.0,
+      "push_on_prob": 0.6,
+      "push_back_frac": null,
+      "slope_on_prob": 0.6,
+      "reference_warmup_iters": 0,
+      "start_in_cycle": 0.0,
+      "reward_scale": null,
+      "deploy_guard": {
+        "source": "PoRobotTrain RobotControl/execution/safety_guard.py SafetyConfig (2026-12-14)",
+        "max_slew_rad_s": {
+          "arms_head": 6.0,
+          "legs_waist": 10.0
+        },
+        "skill_max_joint_speed_rad_s": null,
+        "torque_clip": true,
+        "effort_frac": 1.0
+      }
+    },
+    "network": {
+      "kind": "mlp",
+      "hidden": [
+        256,
+        256,
+        128
+      ],
+      "export": "deterministic_mean"
+    },
+    "hardware": "cuda (AMD64)",
+    "backend": {
+      "name": "warp",
+      "mujoco": "4.1.0",
+      "mujoco_warp": "4.1.0",
+      "warp": "1.19.0",
+      "torch": "2.14.1+cu130",
+      "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+      "worlds": 2048,
+      "nconmax_per_world": 64,
+      "njmax_per_world": 1024,
+      "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU",
+      "terrain": "rocky heightfield (0.08 m cell) on a mocap body, per-world mocap_pos",
+      "steps_per_s": 43368.4
+    },
+    "wall_s": 746.71,
+    "mujoco": "4.1.0",
+    "ort_vs_torch_max_abs_diff": 9.5367431640625e-07
+  },
+  "logs": {
+    "file": "train_log.csv"
+  },
+  "eval": {
+    "episodes": 20,
+    "corners": {
+      "nominal": {
+        "episodes": 20,
+        "falls_per_min": 0.0,
+        "lin_vel_err_mps": 0.076,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 0.0,
+        "falls": 0,
+        "sim_minutes": 3.333,
+        "pass": true
+      },
+      "friction_lo": {
+        "episodes": 20,
+        "falls_per_min": 0.0,
+        "lin_vel_err_mps": 0.0567,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 0.0,
+        "falls": 0,
+        "sim_minutes": 3.333,
+        "pass": true
+      },
+      "friction_hi": {
+        "episodes": 20,
+        "falls_per_min": 1.2,
+        "lin_vel_err_mps": 0.0887,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 1.2,
+        "falls": 4,
+        "sim_minutes": 3.333,
+        "pass": false
+      },
+      "payload_hi": {
+        "episodes": 20,
+        "falls_per_min": 2.1,
+        "lin_vel_err_mps": 0.0649,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 1.2,
+        "falls": 7,
+        "sim_minutes": 3.333,
+        "pass": false
+      },
+      "motor_weak": {
+        "episodes": 20,
+        "falls_per_min": 0.0,
+        "lin_vel_err_mps": 0.0768,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 0.0,
+        "falls": 0,
+        "sim_minutes": 3.333,
+        "pass": true
+      },
+      "latency_max": {
+        "episodes": 20,
+        "falls_per_min": 0.0,
+        "lin_vel_err_mps": 0.0359,
+        "peak_torque_frac": 0.8616,
+        "joint_limit_hits_per_min": 0.0,
+        "falls": 0,
+        "sim_minutes": 3.333,
+        "pass": true
+      },
+      "push": {
+        "episodes": 20,
+        "falls_per_min": 6.3,
+        "lin_vel_err_mps": 0.1582,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 1.5,
+        "falls": 21,
+        "sim_minutes": 3.333,
+        "pass": false
+      },
+      "slope": {
+        "episodes": 20,
+        "falls_per_min": 54.0,
+        "lin_vel_err_mps": 1.7668,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 54.0,
+        "falls": 180,
+        "sim_minutes": 3.333,
+        "pass": false
+      },
+      "rough": {
+        "episodes": 20,
+        "falls_per_min": 1.5,
+        "lin_vel_err_mps": 0.0895,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 0.6,
+        "falls": 5,
+        "sim_minutes": 3.333,
+        "pass": false
+      },
+      "sensor_noise": {
+        "episodes": 20,
+        "falls_per_min": 0.0,
+        "lin_vel_err_mps": 0.0648,
+        "peak_torque_frac": 1.0,
+        "joint_limit_hits_per_min": 0.0,
+        "falls": 0,
+        "sim_minutes": 3.333,
+        "pass": true
+      }
+    },
+    "rules_sha256": "97b59ca75b2b180727dbe2f18716dfa795d6bed75b86d742bd20ba7ae9b6dcf2"
+  },
+  "benchmark": {
+    "steps_per_s": 40152.9
+  }
+}

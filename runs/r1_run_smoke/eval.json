@@ -1,0 +1,102 @@
+{
+  "nominal": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.1618,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "friction_lo": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.3085,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "friction_hi": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.2101,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "payload_hi": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.3597,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "motor_weak": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.2265,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "latency_max": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.2611,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "push": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.2216,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "slope": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.3033,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "rough": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.194,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  },
+  "sensor_noise": {
+    "episodes": 1,
+    "falls_per_min": 0.0,
+    "lin_vel_err_mps": 0.0,
+    "peak_torque_frac": 0.1851,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 0,
+    "sim_minutes": 0.008,
+    "pass": true
+  }
+}

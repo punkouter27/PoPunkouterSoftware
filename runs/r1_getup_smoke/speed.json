@@ -1,0 +1,31 @@
+{
+  "speed_version": 1,
+  "run_id": "r1_getup_smoke",
+  "started": "2026-12-28T01:41:54+00:00",
+  "finished": "2026-12-28T01:41:58+00:00",
+  "stopped": false,
+  "trainer": "unite_train.py",
+  "creature": "unitree_r1_a5",
+  "skill": "getup",
+  "backend": {
+    "name": "cpu",
+    "mujoco": "4.1.0",
+    "workers": 1,
+    "steps_per_s": 923.5
+  },
+  "num_envs": 40,
+  "env_steps": 3840,
+  "wall_s": 4.2,
+  "steps_per_s": 923.5,
+  "machine": {
+    "name": "WIN-C2ANEVBHN6Q",
+    "kind": "laptop",
+    "host": "WIN-C2ANEVBHN6Q",
+    "os": "Windows 11",
+    "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+    "logical_cores": 24,
+    "ram_gb": 31.4,
+    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+    "cloud": null
+  }
+}

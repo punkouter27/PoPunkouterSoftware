@@ -1,0 +1,57 @@
+{
+  "shove_hard": {
+    "episodes": 20,
+    "falls_per_min": 8.4,
+    "lin_vel_err_mps": 0.4592,
+    "peak_torque_frac": 0.6319,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 28,
+    "sim_minutes": 3.333,
+    "pass": false,
+    "progress_frac": 0.1003
+  },
+  "shove_rapid": {
+    "episodes": 20,
+    "falls_per_min": 24.3,
+    "lin_vel_err_mps": 0.6585,
+    "peak_torque_frac": 0.694,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 81,
+    "sim_minutes": 3.333,
+    "pass": false,
+    "progress_frac": 0.3428
+  },
+  "tip_knock": {
+    "episodes": 20,
+    "falls_per_min": 6.0,
+    "lin_vel_err_mps": 0.4584,
+    "peak_torque_frac": 0.7608,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 20,
+    "sim_minutes": 3.333,
+    "pass": false,
+    "progress_frac": 0.0036
+  },
+  "slip_shove": {
+    "episodes": 20,
+    "falls_per_min": 8.7,
+    "lin_vel_err_mps": 0.4596,
+    "peak_torque_frac": 0.6833,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 29,
+    "sim_minutes": 3.333,
+    "pass": false,
+    "progress_frac": 0.0513
+  },
+  "rough_slope_shove": {
+    "episodes": 20,
+    "falls_per_min": 55.5,
+    "lin_vel_err_mps": 1.6774,
+    "peak_torque_frac": 0.5835,
+    "joint_limit_hits_per_min": 0.0,
+    "falls": 185,
+    "sim_minutes": 3.333,
+    "pass": false,
+    "progress_frac": -0.2982
+  }
+}
