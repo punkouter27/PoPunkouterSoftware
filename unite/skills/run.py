@@ -41,14 +41,18 @@ def reward(env) -> dict[str, float]:
 
     cmd_vx = float(cmd[0]) if len(cmd) > 0 else 0.0
     gate = 1.0 if cmd_vx > 0.3 else 0.0
-    pace_err = (vx_b - cmd_vx) / 0.55
-    run_pace = 0.50 * gate * math.exp(-(pace_err * pace_err))
+    fwd_denom = max(cmd_vx, 0.3)
+    fwd_ratio = float(np.clip(vx_b / fwd_denom, 0.0, 1.2))
+    fwd_gate = float(np.clip(vx_b / fwd_denom, 0.0, 1.0))
+
+    pace_err = (vx_b - cmd_vx) / 0.85
+    run_pace = gate * (0.45 * math.exp(-(pace_err * pace_err)) + 0.25 * fwd_ratio)
 
     up_gate = float(np.clip((up_z - 0.70) / 0.30, 0.0, 1.0))
-    run_upright = 0.30 * up_gate * math.exp(-(wx * wx + wy * wy) / 6.0)
+    run_upright = 0.20 * gate * fwd_gate * up_gate * math.exp(-(wx * wx + wy * wy) / 6.0)
 
     lat_err = vy_b / 0.45
-    run_straight = 0.20 * math.exp(-(lat_err * lat_err))
+    run_straight = 0.15 * gate * fwd_gate * math.exp(-(lat_err * lat_err))
 
     return {
         "run_pace": float(np.clip(run_pace, -1.0, 1.0)),
@@ -85,14 +89,18 @@ def reward_torch(state: dict) -> dict:
 
     cmd_vx = cmd[:, 0].to(dt) if cmd.shape[1] > 0 else zeros
     gate = (cmd_vx > 0.3).to(dt)
-    pace_err = (vx_b - cmd_vx) / 0.55
-    run_pace = 0.50 * gate * t.exp(-(pace_err * pace_err))
+    fwd_denom = cmd_vx.clamp(min=0.3)
+    fwd_ratio = (vx_b / fwd_denom).clamp(0.0, 1.2)
+    fwd_gate = (vx_b / fwd_denom).clamp(0.0, 1.0)
+
+    pace_err = (vx_b - cmd_vx) / 0.85
+    run_pace = gate * (0.45 * t.exp(-(pace_err * pace_err)) + 0.25 * fwd_ratio)
 
     up_gate = ((up_z - 0.70) / 0.30).clamp(0.0, 1.0)
-    run_upright = 0.30 * up_gate * t.exp(-(wx * wx + wy * wy) / 6.0)
+    run_upright = 0.20 * gate * fwd_gate * up_gate * t.exp(-(wx * wx + wy * wy) / 6.0)
 
     lat_err = vy_b / 0.45
-    run_straight = 0.20 * t.exp(-(lat_err * lat_err))
+    run_straight = 0.15 * gate * fwd_gate * t.exp(-(lat_err * lat_err))
 
     return {
         "run_pace": t.clamp(run_pace, -1.0, 1.0),

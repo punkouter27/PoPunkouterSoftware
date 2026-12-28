@@ -1,0 +1,11 @@
+{
+  "stopped": true,
+  "why": "early-stop: converged past R41 10M steps",
+  "iter": 115,
+  "iters": 220,
+  "env_steps": 11304960,
+  "creature": "go2",
+  "skill": "walk",
+  "checkpoint": "checkpoint.pt",
+  "continue": "--continue-from C:\\Users\\punko\\Downloads\\_CODEMATT\\PoPunkouterSoftware\\runs\\go2_walk_v2\\checkpoint.pt"
+}

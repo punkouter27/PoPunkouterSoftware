@@ -98,6 +98,40 @@
       }
     },
     {
+      "name": "go2_getup_v2",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "getup",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "a0325b7d81bf7884e655ddc6a3cfa47718ca86d1e3ea3b47d99ad7f7d9eac12f",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/a0325b7d81bf7884e655ddc6a3cfa47718ca86d1e3ea3b47d99ad7f7d9eac12f/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-28",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "9d49b01f0d8d99cb12d402be077803c2199b58fa8a934672a607baa0795d4e77",
+      "note": "75M Warp RTX5070Ti portable go2 getup (5/5 corners, ret=2717.16)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
       "name": "go2_hold_centre_v1",
       "app": "UNITE",
       "creature": "go2",
@@ -200,6 +234,102 @@
       }
     },
     {
+      "name": "go2_stand_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "stand",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "2cf8c2f5b031d5abe789aebc532a466ee1211b5c6e0513620c01f3ec862a5c6b",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/2cf8c2f5b031d5abe789aebc532a466ee1211b5c6e0513620c01f3ec862a5c6b/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-28",
+      "note": "Stand upright v1 (behaviour go2_stand, run factory_colab_go2_stand_20261228_091825)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
+      "name": "go2_trotting_pace_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "trotting_pace",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "d3ebf54419b07c1ebff276905e9e1c2621909d8c147198006b5103020fd12ce1",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/d3ebf54419b07c1ebff276905e9e1c2621909d8c147198006b5103020fd12ce1/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-28",
+      "note": "Trot forward v1 (behaviour go2_trotting_pace, run factory_colab_go2_trotting_pace_20261228_095712)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
+      "name": "go2_turn_spin_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "turn_spin",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "5cbc71038fbafa8dd5bda2adae3e9aca3b411ca4c5444c0c09437bd8f3529341",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/5cbc71038fbafa8dd5bda2adae3e9aca3b411ca4c5444c0c09437bd8f3529341/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-28",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "8b5e57e8f845e2e8a171774b24a67ccac536b86d8b6938efa83ff90284530604",
+      "note": "Turn in place v1 (behaviour go2_turn_spin, run factory_go2_turn_spin_gpu_20261228_095757)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
       "name": "go2_walk_v1",
       "app": "UNITE",
       "creature": "go2",
@@ -227,6 +357,40 @@
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "e2b83ad64aa2ca60eecb7231988b1256bfb82158847b75493841c5ddf833e44b",
       "note": "Walk v1 (behaviour go2_walk, run go2_walk_20261222_232314)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
+      "name": "go2_walk_v2",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "walk",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "15c64cfde25071aefc7adaef520101c3ca39656495918629c9bcd439de2dbe63",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/15c64cfde25071aefc7adaef520101c3ca39656495918629c9bcd439de2dbe63/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-28",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "1305779c727de6d0a99ab9cc7fab68925e4919183a3ecc278f07c09e85312e7c",
+      "note": "11.3M Warp RTX5070Ti portable go2 walk (5/5 core + 5/5 bonus, progress=0.71)",
       "model": {
         "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
         "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
@@ -580,6 +744,40 @@
       "model": {
         "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
         "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
+    },
+    {
+      "name": "r1_run_v2",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "run",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "5a6c2794f6a008b1e4562cdc0259ab5b835229e47b9cba69530e76e00da64a85",
+      "contract_version": 4,
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
+      "physics_sha256_16": "04910ad7bdb703e5",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/unitree_r1_a5/5a6c2794f6a008b1e4562cdc0259ab5b835229e47b9cba69530e76e00da64a85/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-28",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "bf79db0a8644ef4e9b01a6f433d48d658032e725fd002e069014e59467a926de",
+      "note": "34.4M Warp RTX5070Ti portable R1 running (10/10 corners, progress=0.88)",
+      "model": {
+        "sha256": "1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb/",
         "files": 40
       }
     },
