@@ -2,6 +2,21 @@
   "_comment": "Written by unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-factory-colab-go2-get-up-20261227-200634",
+      "title": "UNITE: get_up on go2",
+      "brain": "factory_colab_go2_get_up_20261227_200634",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "get_up",
+      "date": "2026-12-27",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-go2-walk-20261222-232314",
       "title": "UNITE: walk on go2",
       "brain": "go2_walk_20261222_232314",

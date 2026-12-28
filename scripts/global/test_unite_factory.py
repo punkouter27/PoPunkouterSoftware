@@ -545,6 +545,28 @@ class WorkListAndRecipes(unittest.TestCase):
             pruned_data = json.loads(prune_path.read_text(encoding="utf-8"))
             self.assertEqual(pruned_data["order"], ["behaviour:grandma_box"])
             self.assertNotIn("behaviour:spider_stand", pruned_data["labels"])
+            # every_creature skips skills whose bodyTypes exclude the creature's contract kind.
+            for cid, kind in (("audience_spider8", "arachnid"), ("go2", "quadruped")):
+                (cdir / cid).mkdir(parents=True, exist_ok=True)
+                (cdir / cid / "contract.json").write_text(json.dumps({"kind": kind}), encoding="utf-8")
+            bt_state = F.State(froot / "bt_state.json")
+            bt_state.data["skill_body_types_cache"] = {"get_up": ["quadruped"]}
+            bt_charter = {
+                "creature": "unitree_r1_a5",
+                "max_attempts": 3,
+                "model_focus": {"enabled": False},
+                "app_scan": {"rank": False},
+                "every_creature": {"skills": [{"skill": "get_up", "score": 6, "title": "Get up"}]},
+                "audience": {
+                    "members": [
+                        {"id": "audience_spider8", "title": "Spider", "skill": "walk"},
+                        {"id": "go2", "title": "Go2", "skill": "walk"},
+                    ]
+                },
+            }
+            bt_ids = {it["id"] for it in F.work_items(bt_state, bt_charter, {}, [], creatures_dir=cdir)}
+            self.assertNotIn("every:audience_spider8-get_up", bt_ids)
+            self.assertIn("every:go2-get_up", bt_ids)
 
     def test_recipes_adjust_after_a_failed_attempt_and_jobs_are_one_brain(self):
         item = {

@@ -210,6 +210,9 @@ def behaviour_key(creature: str | None, skill: str | None) -> str:
     return f"{creature}/{skill}"
 
 
+_LAST_SITE_SKILL_BODY_TYPES: dict[str, list[str]] = {}
+
+
 def site_behaviours() -> dict | None:
     """The site's behaviours keyed "creature/skill" (the first one per pair), None when the site is down."""
     try:
@@ -217,9 +220,21 @@ def site_behaviours() -> dict | None:
         if not url:
             return None
         with urllib.request.urlopen(f"{url}/api/global/behaviours", timeout=15) as r:
-            items = json.loads(r.read().decode("utf-8")).get("behaviours", [])
+            payload = json.loads(r.read().decode("utf-8"))
+        items = payload.get("behaviours", [])
     except (OSError, ValueError):
         return None
+    body_types: dict[str, list[str]] = {}
+    for sk in payload.get("skills") or []:
+        if not isinstance(sk, dict):
+            continue
+        sid = str(sk.get("id") or "").strip()
+        raw_bt = sk.get("bodyTypes") if sk.get("bodyTypes") is not None else sk.get("body_types")
+        if sid and isinstance(raw_bt, list):
+            body_types[sid] = [str(k).strip().lower() for k in raw_bt if str(k).strip()]
+    if body_types:
+        _LAST_SITE_SKILL_BODY_TYPES.clear()
+        _LAST_SITE_SKILL_BODY_TYPES.update(body_types)
     out = {}
     for b in items:
         out.setdefault(behaviour_key(b.get("creature"), b.get("skill")), b)
@@ -1632,6 +1647,44 @@ def creature_kind(creature: str, creatures_dir: Path = CREATURES) -> str:
         return "free"
 
 
+def skill_body_types(state: State | None = None, *, catalog_path: Path = CATALOG) -> dict[str, set[str]]:
+    """Map skill id to allowed lowercase body types from catalog.json, live site skills, and cached state."""
+    out: dict[str, set[str]] = {}
+    try:
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        for sk in catalog.get("skills") or []:
+            if not isinstance(sk, dict):
+                continue
+            sid = str(sk.get("id") or "").strip()
+            raw_bt = sk.get("body_types") if sk.get("body_types") is not None else sk.get("bodyTypes")
+            if sid and isinstance(raw_bt, list):
+                out[sid] = {str(k).strip().lower() for k in raw_bt if str(k).strip()}
+    except (OSError, ValueError):
+        pass
+    for src in (_LAST_SITE_SKILL_BODY_TYPES, (state.data.get("skill_body_types_cache") or {}) if state else {}):
+        if not isinstance(src, dict):
+            continue
+        for sid, raw_bt in src.items():
+            key = str(sid or "").strip()
+            if key and isinstance(raw_bt, list):
+                out[key] = {str(k).strip().lower() for k in raw_bt if str(k).strip()}
+    return out
+
+
+def skill_fits_creature(
+    skill: str,
+    creature: str,
+    body_types_map: dict[str, set[str]],
+    *,
+    creatures_dir: Path = CREATURES,
+) -> bool:
+    """Return True if the skill allows the creature's body kind (or declares no body_types restriction)."""
+    allowed = body_types_map.get(skill)
+    if not allowed:
+        return True
+    return creature_kind(creature, creatures_dir) in allowed
+
+
 def complete_behaviour_count(
     state: State,
     behaviours: dict,
@@ -1821,8 +1874,15 @@ def ensure_focus_behaviours(
     if needed <= 0:
         return False
     kind = creature_kind(focus_model, creatures_dir)
+    body_types_map = skill_body_types(state)
     templates = list(((charter.get("model_focus") or {}).get("behavior_templates") or {}).get(kind) or [])
-    candidates = [t for t in templates if t.get("skill") and str(t["skill"]) not in existing_skills]
+    candidates = [
+        t
+        for t in templates
+        if t.get("skill")
+        and str(t["skill"]) not in existing_skills
+        and skill_fits_creature(str(t["skill"]), focus_model, body_types_map, creatures_dir=creatures_dir)
+    ]
     n = 1
     while len(candidates) < needed:
         sid = f"{focus_model}_skill_{n}"
@@ -1854,10 +1914,18 @@ def ensure_focus_behaviours(
     return added
 
 
-def work_items(state: State, charter: dict, behaviours: dict, training: list) -> list:
+def work_items(
+    state: State,
+    charter: dict,
+    behaviours: dict,
+    training: list,
+    *,
+    creatures_dir: Path = CREATURES,
+) -> list:
     """Everything the factory could train, in the order it will: the owner's order first, then the score."""
     max_attempts = int(charter.get("max_attempts", 3))
     known_skills = trainer_skills() | generated_skills(behaviours)
+    body_types_map = skill_body_types(state)
     busy = {behaviour_key(t.get("creature"), t.get("skill")) for t in training}
     items = []
 
@@ -2000,6 +2068,8 @@ def work_items(state: State, charter: dict, behaviours: dict, training: list) ->
             blocked = None if skill in known_skills else ev.get("blocked") or f"skill '{skill}' needs new code first"
             for creature in sorted(bodies):
                 if focus_model and creature != focus_model:
+                    continue
+                if not skill_fits_creature(skill, creature, body_types_map, creatures_dir=creatures_dir):
                     continue
                 it = have.get(behaviour_key(creature, skill))
                 if it is not None:
@@ -3045,6 +3115,8 @@ def _cycle(charter: dict) -> int:
     site = site_behaviours()
     if site is not None:
         state.data["behaviours_cache"] = site
+        if _LAST_SITE_SKILL_BODY_TYPES:
+            state.data["skill_body_types_cache"] = dict(_LAST_SITE_SKILL_BODY_TYPES)
         behaviours = site
     else:
         behaviours = state.data.get("behaviours_cache") or {}
