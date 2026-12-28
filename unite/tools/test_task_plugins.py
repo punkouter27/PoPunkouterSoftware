@@ -57,8 +57,6 @@ class CatalogTests(unittest.TestCase):
             if s.get("reward"):
                 spec = E.plugin_reward_spec(s["id"])
                 self.assertTrue(Path(spec.rsplit(":", 1)[0]).is_file(), spec)
-
-    def test_builtin_skill_has_no_plugin(self):
         self.assertIsNone(E.plugin_reward_spec("stand"))
 
 

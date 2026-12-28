@@ -722,7 +722,8 @@ class WorkListAndRecipes(unittest.TestCase):
         sp3 = F.recipe({"creature": "audience_spider8", "skill": "walk"}, self.state, self.charter)
         sprs = sp3["flags"][sp3["flags"].index("--reward-scale") + 1]
         self.assertIn("upright=2.5", sprs)
-        self.assertIn("track_lin_vel_xy=5", sprs)
+        self.assertIn("track_lin_vel_xy=2.5", sprs)
+        self.assertIn("fall=20", sprs)
         # GCP GPU jobs use Warp backend + CUDA setup and run_info preserves explicit gpu device.
         gpu_job = F.job_for(
             {"title": "Get up"},
@@ -1263,6 +1264,17 @@ class ColabCliBridgeTests(unittest.TestCase):
             F.judge_finished_colab(st, charter, {}, F.parse_iso("2026-12-18T00:00:00Z"), runs_root=runs_root)
             self.assertTrue(st.data["runs"][rid2]["result"].get("infra_fail"))
             self.assertEqual(F.attempts_of(st, "audience_spider8", "stand"), 0)
+            # An allocated GPU exiting 1 at iter 0 from a real trainer/skill crash is NOT an allocation refusal.
+            self.assertFalse(
+                F.is_colab_alloc_failure(
+                    {
+                        "gpu": "Tesla T4, 15360 MiB",
+                        "iter": 0,
+                        "exit_code": 1,
+                        "last_line": "Downloading trained brain and eval artifacts...",
+                    }
+                )
+            )
 
             # Arachnid stand recipe applies positive stay-alive balance and light per-motor penalties.
             spider_plan = F.recipe(

@@ -532,13 +532,20 @@ def watch_colab_training(state: State, charter: dict, behaviours: dict, runs_roo
 
 
 def is_colab_alloc_failure(st: dict) -> bool:
-    """True when a Colab run failed on infra/setup before iter 1, so it should not burn a training retry."""
+    """True when a Colab run failed on allocation or websocket disconnect before iter 1 (not a trainer crash)."""
     msg = (st.get("last_line") or "").lower()
-    if not st.get("gpu") and any(
-        tok in msg for tok in ("could not allocate a colab", "allocation refused", "precondition failed")
+    if any(
+        tok in msg
+        for tok in (
+            "could not allocate a colab",
+            "allocation refused",
+            "precondition failed",
+            "websocket",
+            "connection lost",
+        )
     ):
         return True
-    if int(st.get("iter") or 0) == 0 and st.get("exit_code") not in (None, 0, "0"):
+    if not st.get("gpu") and int(st.get("iter") or 0) == 0 and st.get("exit_code") not in (None, 0, "0"):
         return True
     return False
 
@@ -2208,7 +2215,9 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
                 flags += ["--slope-on-prob", str(slope_p)]
                 rs["upright"] = 2.0 + 0.5 * (min(slope_fails, 2) - 1)
                 if skill in ("walk", "walk_slow", "footwork", "trot", "trotting_pace", "run", "scuttle"):
-                    rs["track_lin_vel_xy"] = 4.0 if slope_fails == 1 else 5.0
+                    rs["track_lin_vel_xy"] = 2.0 if slope_fails == 1 else 2.5
+                    if slope_fails >= 2:
+                        rs["fall"] = max(rs.get("fall", 0.0), 20.0)
                     notes.append("stronger slope, upright, and velocity tracking")
                 else:
                     notes.append("stronger slope and upright training")
