@@ -594,20 +594,39 @@ class WarpEnvPool:
                 u = torch_rand(self, k, 1).squeeze(-1)
                 side = torch.where(torch_rand(self, k, 1).squeeze(-1) < 0.5, 1.0, -1.0)
                 is_quad = self.home_z < 0.45
-                m_sup = u < 0.35
-                m_pro = (u >= 0.35) & (u < 0.70)
-                m_side = (u >= 0.70) & (u < 0.90)
                 if is_quad:
-                    sup_r, sup_p, sup_z = math.pi + self._u(-0.30, 0.30, k), self._u(-0.25, 0.25, k), max(0.18, 0.65 * self.home_z)
-                    pro_r, pro_p, pro_z = self._u(-0.35, 0.35, k), self._u(-0.35, 0.35, k), max(0.32, 1.15 * self.home_z)
+                    m_sup = u < 0.35
+                    m_pro = (u >= 0.35) & (u < 0.70)
+                    m_side = (u >= 0.70) & (u < 0.90)
+                    m_apply = torch.ones((k,), dtype=torch.bool, device=qp.device)
+                    sup_r = math.pi + self._u(-0.30, 0.30, k)
+                    sup_p = self._u(-0.25, 0.25, k)
+                    sup_z = max(0.18, 0.65 * self.home_z)
+                    pro_r = self._u(-0.35, 0.35, k)
+                    pro_p = self._u(-0.35, 0.35, k)
+                    pro_z = max(0.32, 1.15 * self.home_z)
+                    side_angle = 0.5 * math.pi
                     side_z = max(0.28, 1.00 * self.home_z)
                     stmb_z = max(0.32, 1.15 * self.home_z)
                 else:
-                    sup_r, sup_p, sup_z = self._u(-0.25, 0.25, k), -0.5 * math.pi + self._u(-0.25, 0.25, k), max(0.16, 0.30 * self.home_z)
-                    pro_r, pro_p, pro_z = self._u(-0.25, 0.25, k), 0.5 * math.pi + self._u(-0.25, 0.25, k), max(0.16, 0.30 * self.home_z)
-                    side_z = max(0.24, 0.35 * self.home_z)
+                    p_sup = 0.10 + 0.125 * dr_scale
+                    p_pro = p_sup + (0.10 + 0.125 * dr_scale)
+                    p_side = p_pro + 0.20
+                    p_stmb = p_side + (0.35 - 0.20 * dr_scale)
+                    m_sup = u < p_sup
+                    m_pro = (u >= p_sup) & (u < p_pro)
+                    m_side = (u >= p_pro) & (u < p_side)
+                    m_apply = u < p_stmb  # remaining 25% -> 20% keep standing keyframe 0 + noise
+                    sup_r = self._u(-0.25, 0.25, k)
+                    sup_p = -0.5 * math.pi + self._u(-0.25, 0.25, k)
+                    sup_z = max(0.16, 0.30 * self.home_z)
+                    pro_r = self._u(-0.25, 0.25, k)
+                    pro_p = 0.5 * math.pi + self._u(-0.25, 0.25, k)
+                    pro_z = max(0.16, 0.30 * self.home_z)
+                    side_angle = (0.35 + 0.15 * dr_scale) * math.pi
+                    side_z = max(0.24, (0.45 - 0.10 * dr_scale) * self.home_z)
                     stmb_z = max(0.55, 0.72 * self.home_z)
-                side_r, side_p = side * 0.5 * math.pi + self._u(-0.25, 0.25, k), self._u(-0.25, 0.25, k)
+                side_r, side_p = side * side_angle + self._u(-0.25, 0.25, k), self._u(-0.25, 0.25, k)
                 stmb_r, stmb_p = self._u(-0.6, 0.6, k), self._u(-0.6, 0.6, k)
                 g_roll = torch.where(m_sup, sup_r, torch.where(m_pro, pro_r, torch.where(m_side, side_r, stmb_r)))
                 g_pitch = torch.where(m_sup, sup_p, torch.where(m_pro, pro_p, torch.where(m_side, side_p, stmb_p)))
@@ -638,8 +657,8 @@ class WarpEnvPool:
                     -1,
                 )
                 qt = qt / qt.norm(dim=-1, keepdim=True).clamp_min(1e-12)
-                qp[:, 3:7] = qt.to(qp.dtype)
-                qp[:, 2] = g_z
+                qp[:, 3:7] = torch.where(m_apply[:, None], qt.to(qp.dtype), qp[:, 3:7])
+                qp[:, 2] = torch.where(m_apply, g_z, qp[:, 2])
                 q_noise = self.reset_default + 0.20 * torch_randn(self, k, self.reset_qadr.numel())
                 jnt_map = self.jm.get("jnt", {})
                 if len(self.jm.get("qpos", {})) == self.reset_qadr.numel():
@@ -661,7 +680,7 @@ class WarpEnvPool:
                     lo_t = torch.tensor(lo_list, dtype=q_noise.dtype, device=q_noise.device)
                     hi_t = torch.tensor(hi_list, dtype=q_noise.dtype, device=q_noise.device)
                     q_noise = torch.maximum(torch.minimum(q_noise, hi_t), lo_t)
-                qp[:, self.reset_qadr] = q_noise
+                qp[:, self.reset_qadr] = torch.where(m_apply[:, None], q_noise, qp[:, self.reset_qadr])
             elif h > 0.0:
                 tilt_lim = HARDEN_RESET_TILT_MAX * h
                 roll = self._u(-tilt_lim, tilt_lim, k)
@@ -998,10 +1017,18 @@ class WarpEnvPool:
         over = ((q < self.soft_lo[self.q_ri]) | (q > self.soft_hi[self.q_ri])).double().sum(-1)
         term_f = terminated.double()
         actd, prevd = act.double(), prev.double()
+        track_gate = torch.ones((self.N,), dtype=torch.float64, device=self.dev)
+        if self.is_getup:
+            up_z_r = (-gz).clamp(-1.0, 1.0)
+            track_gate = ((up_z_r - 0.5) / 0.5).clamp(0.0, 1.0) * (
+                (qpos[:, 2] / max(self.home_z, 1e-6) - 0.5) / 0.5
+            ).clamp(0.0, 1.0)
         terms = {
             "alive": w["alive"] * (1.0 - term_f),
-            "track_lin_vel_xy": w["track_lin_vel_xy"] * torch.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
-            "track_ang_vel_z": w["track_ang_vel_z"] * torch.exp(-ang_err2 / 0.25),
+            "track_lin_vel_xy": (
+                w["track_lin_vel_xy"] * torch.exp(-lin_err2 / E.track_sigma_sq(self.skill)) * track_gate
+            ),
+            "track_ang_vel_z": w["track_ang_vel_z"] * torch.exp(-ang_err2 / 0.25) * track_gate,
             "upright": w["upright"] * (-gz).clamp(0.0, 1.0),
             "ang_vel_xy": w["ang_vel_xy"] * (wx * wx + wy * wy),
             "action_l2": w["action_l2"] * (actd * actd).sum(-1),

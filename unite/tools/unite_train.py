@@ -511,56 +511,77 @@ class RealEarthEnv:
             if self.is_getup:
                 u = float(self.rng.random())
                 is_quad = self.home_z < 0.45
-                if u < 0.35:  # supine (on back)
-                    if is_quad:
+                standing_reset = False
+                if is_quad:
+                    if u < 0.35:  # supine (on back)
                         g_roll = math.pi + float(self.rng.uniform(-0.30, 0.30))
                         g_pitch = float(self.rng.uniform(-0.25, 0.25))
                         g_z = max(0.18, 0.65 * self.home_z)
-                    else:
-                        g_roll = float(self.rng.uniform(-0.25, 0.25))
-                        g_pitch = -0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
-                        g_z = max(0.16, 0.30 * self.home_z)
-                elif u < 0.70:  # prone (face / chest down)
-                    if is_quad:
+                    elif u < 0.70:  # prone (face / chest down)
                         g_roll = float(self.rng.uniform(-0.35, 0.35))
                         g_pitch = float(self.rng.uniform(-0.35, 0.35))
                         g_z = max(0.32, 1.15 * self.home_z)
-                    else:
+                    elif u < 0.90:  # side-lying left/right
+                        side = 1.0 if float(self.rng.random()) < 0.5 else -1.0
+                        g_roll = side * 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
+                        g_pitch = float(self.rng.uniform(-0.25, 0.25))
+                        g_z = max(0.28, 1.00 * self.home_z)
+                    else:  # stumble / crouch recovery
+                        g_roll = float(self.rng.uniform(-0.6, 0.6))
+                        g_pitch = float(self.rng.uniform(-0.6, 0.6))
+                        g_z = max(0.32, 1.15 * self.home_z)
+                else:
+                    dr_s = float(min(1.0, max(0.0, self.dr_scale)))
+                    p_sup = 0.10 + 0.125 * dr_s
+                    p_pro = p_sup + (0.10 + 0.125 * dr_s)
+                    p_side = p_pro + 0.20
+                    p_stmb = p_side + (0.35 - 0.20 * dr_s)
+                    if u < p_sup:  # supine (on back)
+                        g_roll = float(self.rng.uniform(-0.25, 0.25))
+                        g_pitch = -0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
+                        g_z = max(0.16, 0.30 * self.home_z)
+                    elif u < p_pro:  # prone (face / chest down)
                         g_roll = float(self.rng.uniform(-0.25, 0.25))
                         g_pitch = 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
                         g_z = max(0.16, 0.30 * self.home_z)
-                elif u < 0.90:  # side-lying left/right
-                    side = 1.0 if float(self.rng.random()) < 0.5 else -1.0
-                    g_roll = side * 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
-                    g_pitch = float(self.rng.uniform(-0.25, 0.25))
-                    g_z = max(0.28, 1.00 * self.home_z) if is_quad else max(0.24, 0.35 * self.home_z)
-                else:  # stumble / crouch recovery
-                    g_roll = float(self.rng.uniform(-0.6, 0.6))
-                    g_pitch = float(self.rng.uniform(-0.6, 0.6))
-                    g_z = max(0.32, 1.15 * self.home_z) if is_quad else max(0.55, 0.72 * self.home_z)
-                cr, sr = math.cos(g_roll / 2), math.sin(g_roll / 2)
-                cp, sp = math.cos(g_pitch / 2), math.sin(g_pitch / 2)
-                t_w, t_x, t_y, t_z = cp * cr, cp * sr, sp * cr, -sp * sr
-                w2, x2, y2, z2 = self.d.qpos[3:7]
-                qt = np.array(
-                    [
-                        w2 * t_w - x2 * t_x - y2 * t_y - z2 * t_z,
-                        w2 * t_x + x2 * t_w + y2 * t_z - z2 * t_y,
-                        w2 * t_y - x2 * t_z + y2 * t_w + z2 * t_x,
-                        w2 * t_z + x2 * t_y - y2 * t_x + z2 * t_w,
-                    ]
-                )
-                self.d.qpos[3:7] = qt / max(1e-12, float(np.linalg.norm(qt)))
-                self.d.qpos[2] = g_z
-                for j_ri, qp in self.jm["qpos"].items():
-                    q_val = self.jm["default"][j_ri] + float(self.rng.normal(0.0, 0.20))
-                    jn = self.jm.get("jnt", {}).get(j_ri)
-                    j_idx = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, jn) if jn else -1
-                    if j_idx >= 0 and self.m.jnt_limited[j_idx]:
-                        lo, hi = float(self.m.jnt_range[j_idx, 0]), float(self.m.jnt_range[j_idx, 1])
-                        inset = 0.05 if (hi - lo) > 0.12 else 0.0
-                        q_val = min(max(q_val, lo + inset), hi - inset)
-                    self.d.qpos[qp] = q_val
+                    elif u < p_side:  # side-lying left/right (ramps tilt & height with dr_scale)
+                        side = 1.0 if float(self.rng.random()) < 0.5 else -1.0
+                        g_roll = side * (0.35 + 0.15 * dr_s) * math.pi + float(self.rng.uniform(-0.25, 0.25))
+                        g_pitch = float(self.rng.uniform(-0.25, 0.25))
+                        g_z = max(0.24, (0.45 - 0.10 * dr_s) * self.home_z)
+                    elif u < p_stmb:  # stumble / crouch recovery
+                        g_roll = float(self.rng.uniform(-0.6, 0.6))
+                        g_pitch = float(self.rng.uniform(-0.6, 0.6))
+                        g_z = max(0.55, 0.72 * self.home_z)
+                    else:  # standing balance (25% -> 20%)
+                        standing_reset = True
+                        g_roll = 0.0
+                        g_pitch = 0.0
+                        g_z = self.home_z
+                if not standing_reset:
+                    cr, sr = math.cos(g_roll / 2), math.sin(g_roll / 2)
+                    cp, sp = math.cos(g_pitch / 2), math.sin(g_pitch / 2)
+                    t_w, t_x, t_y, t_z = cp * cr, cp * sr, sp * cr, -sp * sr
+                    w2, x2, y2, z2 = self.d.qpos[3:7]
+                    qt = np.array(
+                        [
+                            w2 * t_w - x2 * t_x - y2 * t_y - z2 * t_z,
+                            w2 * t_x + x2 * t_w + y2 * t_z - z2 * t_y,
+                            w2 * t_y - x2 * t_z + y2 * t_w + z2 * t_x,
+                            w2 * t_z + x2 * t_y - y2 * t_x + z2 * t_w,
+                        ]
+                    )
+                    self.d.qpos[3:7] = qt / max(1e-12, float(np.linalg.norm(qt)))
+                    self.d.qpos[2] = g_z
+                    for j_ri, qp in self.jm["qpos"].items():
+                        q_val = self.jm["default"][j_ri] + float(self.rng.normal(0.0, 0.20))
+                        jn = self.jm.get("jnt", {}).get(j_ri)
+                        j_idx = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, jn) if jn else -1
+                        if j_idx >= 0 and self.m.jnt_limited[j_idx]:
+                            lo, hi = float(self.m.jnt_range[j_idx, 0]), float(self.m.jnt_range[j_idx, 1])
+                            inset = 0.05 if (hi - lo) > 0.12 else 0.0
+                            q_val = min(max(q_val, lo + inset), hi - inset)
+                        self.d.qpos[qp] = q_val
                 self.d.qvel[:] = 0.0
             elif h > 0.0:
                 tilt_lim = HARDEN_RESET_TILT_MAX * h
@@ -761,10 +782,20 @@ class RealEarthEnv:
         q = self.d.qpos[self._q_adr]
         over_lim = float(np.sum((q < self.jm["soft_lo"][self._q_ri]) | (q > self.jm["soft_hi"][self._q_ri])))
 
+        track_gate = 1.0
+        if self.is_getup:
+            up_z_r = float(np.clip(-gz, -1.0, 1.0))
+            z_r = float(self.d.qpos[2]) if self.m.nq >= 3 else self.home_z
+            track_gate = float(np.clip((up_z_r - 0.5) / 0.5, 0.0, 1.0)) * float(
+                np.clip((z_r / max(self.home_z, 1e-6) - 0.5) / 0.5, 0.0, 1.0)
+            )
+
         terms = {
             "alive": float(rw["alive"]) * (0.0 if terminated else 1.0),
-            "track_lin_vel_xy": float(rw["track_lin_vel_xy"]) * math.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
-            "track_ang_vel_z": float(rw["track_ang_vel_z"]) * math.exp(-ang_err2 / 0.25),
+            "track_lin_vel_xy": float(rw["track_lin_vel_xy"])
+            * math.exp(-lin_err2 / E.track_sigma_sq(self.skill))
+            * track_gate,
+            "track_ang_vel_z": float(rw["track_ang_vel_z"]) * math.exp(-ang_err2 / 0.25) * track_gate,
             "upright": float(rw["upright"]) * float(np.clip(-gz, 0.0, 1.0)),
             "ang_vel_xy": float(rw["ang_vel_xy"]) * (wx * wx + wy * wy),
             "action_l2": float(rw["action_l2"]) * float(np.sum(act * act)),

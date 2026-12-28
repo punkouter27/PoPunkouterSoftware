@@ -25,11 +25,12 @@ def reward(env) -> dict[str, float]:
     qy = float(qpos[5]) if qpos.shape[0] > 6 else 0.0
     up_z = 1.0 - 2.0 * (qx * qx + qy * qy)
 
-    upright = 0.45 * (((up_z + 1.0) * 0.5) ** 2)
+    upright = 0.95 * (((up_z + 1.0) * 0.5) ** 2)
 
     h_scale = max(0.15, 0.35 * home_z)
     h_err = (z - home_z) / h_scale
-    height = 0.35 * math.exp(-(h_err * h_err))
+    h_ramp = float(np.clip(z / max(home_z, 0.15), 0.0, 1.0))
+    height = 0.70 * h_ramp + 0.30 * math.exp(-(h_err * h_err))
 
     vx = float(qvel[0]) if qvel.shape[0] > 5 else 0.0
     vy = float(qvel[1]) if qvel.shape[0] > 5 else 0.0
@@ -40,7 +41,7 @@ def reward(env) -> dict[str, float]:
     lin_sq = vx * vx + vy * vy + vz * vz
     ang_sq = wx * wx + wy * wy + wz * wz
     upright_gate = float(np.clip((up_z - 0.75) / 0.25, 0.0, 1.0))
-    settle = 0.20 * upright_gate * math.exp(-ang_sq / 4.0 - lin_sq / 2.0)
+    settle = 0.80 * upright_gate * math.exp(-ang_sq / 4.0 - lin_sq / 2.0)
 
     return {
         "getup_upright": float(np.clip(upright, -1.0, 1.0)),
@@ -64,11 +65,12 @@ def reward_torch(state: dict) -> dict:
     qy = qpos[:, 5] if qpos.shape[1] > 6 else zeros
     up_z = 1.0 - 2.0 * (qx * qx + qy * qy)
 
-    upright = 0.45 * (((up_z + 1.0) * 0.5) ** 2)
+    upright = 0.95 * (((up_z + 1.0) * 0.5) ** 2)
 
     h_scale = max(0.15, 0.35 * home_z)
     h_err = (z - home_z) / h_scale
-    height = 0.35 * t.exp(-(h_err * h_err))
+    h_ramp = t.clamp(z / max(home_z, 0.15), 0.0, 1.0)
+    height = 0.70 * h_ramp + 0.30 * t.exp(-(h_err * h_err))
 
     if qvel.shape[1] > 5:
         lin_sq = qvel[:, 0] ** 2 + qvel[:, 1] ** 2 + qvel[:, 2] ** 2
@@ -77,7 +79,7 @@ def reward_torch(state: dict) -> dict:
         lin_sq = zeros
         ang_sq = zeros
     upright_gate = ((up_z - 0.75) / 0.25).clamp(0.0, 1.0)
-    settle = 0.20 * upright_gate * t.exp(-ang_sq / 4.0 - lin_sq / 2.0)
+    settle = 0.80 * upright_gate * t.exp(-ang_sq / 4.0 - lin_sq / 2.0)
 
     return {
         "getup_upright": t.clamp(upright, -1.0, 1.0),
