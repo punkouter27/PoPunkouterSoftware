@@ -334,6 +334,9 @@ def watch_training(
             "device": info["device"], "started_at": iso(started),
             "elapsed_s": elapsed_s,
             "hours_budget": hours_budget, "iter": it, "iters": iters, "last_line": line,
+            "base_behaviours": _base_behaviours_for(
+                t.get("creature"), t.get("skill"), info["env"].get("COMMAND"), info["rec"].get("plan")
+            ),
         })  # fmt: skip
     return training
 
@@ -542,6 +545,12 @@ def watch_colab_training(state: State, charter: dict, behaviours: dict, runs_roo
                 "iter": st.get("iter"),
                 "iters": st.get("iters"),
                 "last_line": st.get("last_line") or f"Training on {st.get('gpu') or 'Google Colab GPU'}",
+                "base_behaviours": _base_behaviours_for(
+                    creature,
+                    skill,
+                    st.get("command") or ((state.data.get("runs") or {}).get(run_id) or {}).get("env", {}).get("COMMAND"),
+                    ((state.data.get("runs") or {}).get(run_id) or {}).get("plan"),
+                ),
             }
         )
     return training
@@ -2241,7 +2250,8 @@ def work_items(
                       "creature": creature, "score": round(float(score), 2), "owner_rank": None,
                       "importance": int(round(float(score))), "attempts": attempts, "max_attempts": max_attempts,
                       "status": status, "reason": blocked or reason, "waiting_for": waiting_for,
-                      "min_training_hours": min_training_hours, "harden_extra_time": harden_extra_time})  # fmt: skip
+                      "min_training_hours": min_training_hours, "harden_extra_time": harden_extra_time,
+                      "base_behaviours": _base_behaviours_for(creature, skill)})  # fmt: skip
 
     for b in behaviours.values():
         if b.get("queued") is False and behaviour_key(b.get("creature"), b.get("skill")) not in busy:
@@ -2444,6 +2454,172 @@ def _creature_kind(creature: str) -> str:
         return ""
 
 
+_SCRATCH_ONLY_SKILLS = {"get_up", "getup"}
+
+_LOCO_BASE_FALLBACK = {
+    "trot",
+    "trotting_pace",
+    "run",
+    "scuttle",
+    "sprint_start",
+    "banked_turn",
+    "hurdle_jump",
+    "slope_climb",
+    "footwork",
+    "walk_slow",
+}
+
+
+def _base_skill_of(skill: str | None) -> str | None:
+    """Return a skill's base skill from its generated spec JSON, or fallback for known locomotion skills."""
+    if not skill or str(skill).strip().lower() in _SCRATCH_ONLY_SKILLS:
+        return None
+    spec_path = GENERATED / f"{skill}.json"
+    if spec_path.is_file():
+        try:
+            base = json.loads(spec_path.read_text(encoding="utf-8")).get("base")
+            if isinstance(base, str) and base.strip():
+                return base.strip()
+        except (OSError, ValueError):
+            pass
+    if skill in _LOCO_BASE_FALLBACK:
+        return "walk"
+    return None
+
+
+def _format_skill_label(skill: str) -> str:
+    text = str(skill).strip().replace("_", " ")
+    return text[0].upper() + text[1:] if text else text
+
+
+def _base_behaviours_for(
+    creature: str | None,
+    skill: str | None,
+    command: str | None = None,
+    plan: dict | None = None,
+) -> list[str]:
+    """Extract distinct human-readable base behaviour labels a skill or run builds on."""
+    raw_skills: list[str] = []
+    self_skill = (skill or "").strip().lower()
+    if command:
+        m = re.search(r"--resume-from\s+\S*factory_seeds/[^/\s]+__([^/\s]+)/latest\.pt", str(command))
+        if m:
+            raw_skills.append(m.group(1))
+    if isinstance(plan, dict) and plan.get("seed"):
+        parent_name = Path(str(plan["seed"])).parent.name
+        if "__" in parent_name:
+            raw_skills.append(parent_name.split("__", 1)[1])
+    base = _base_skill_of(skill)
+    if base:
+        raw_skills.append(base)
+    seen: set[str] = set()
+    out: list[str] = []
+    for s in raw_skills:
+        sk = s.strip()
+        if not sk or sk.lower() == self_skill or sk.lower() in seen:
+            continue
+        seen.add(sk.lower())
+        out.append(_format_skill_label(sk))
+    return out
+
+
+def ensure_base_seed(
+    creature: str,
+    base_skill: str,
+    *,
+    seeds_dir: Path = SEEDS,
+    brains_path: Path = REPO / "unite" / "brains.json",
+    cache_root: Path | None = None,
+) -> Path | None:
+    """Ensure factory_seeds/<creature>__<base_skill>/latest.pt exists by copying from local cache or downloading from stpobrains."""
+    if not creature or not base_skill:
+        return None
+    dest = seeds_dir / f"{creature}__{base_skill}" / "latest.pt"
+    if dest.is_file():
+        return dest
+    if not brains_path.is_file():
+        return None
+    try:
+        entries = json.loads(brains_path.read_text(encoding="utf-8")).get("brains") or []
+    except (OSError, ValueError):
+        return None
+    candidates = [
+        b
+        for b in entries
+        if isinstance(b, dict)
+        and b.get("creature") == creature
+        and b.get("skill") == base_skill
+        and (b.get("ready") is True or b.get("status") == "release")
+        and b.get("checkpoint")
+        and b.get("checkpoint") in (b.get("files") or [])
+        and str(b.get("blob") or "").startswith("stpobrains/brains/")
+    ]
+    if not candidates:
+        return None
+    candidates.sort(key=lambda b: (str(b.get("published") or ""), str(b.get("name") or "")), reverse=True)
+    chosen = candidates[0]
+    ckpt_name = str(chosen["checkpoint"])
+    expected_sha = str(chosen.get("checkpoint_sha256") or "").lower()
+    policy_sha = str(chosen.get("policy_sha256") or "")
+    prefix = str(chosen["blob"]).removeprefix("stpobrains/brains/")
+    cache_dir = (cache_root or (REPO / "unite" / ".local" / "brains_cache")) / creature / policy_sha
+    cached = cache_dir / ckpt_name
+
+    def _matches_sha(path: Path) -> bool:
+        if not expected_sha:
+            return True
+        try:
+            return hashlib.sha256(path.read_bytes()).hexdigest().lower() == expected_sha
+        except OSError:
+            return False
+
+    if policy_sha and cached.is_file() and _matches_sha(cached):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(cached, dest)
+        return dest
+
+    az = _find_az()
+    if not az:
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="unite-seed-") as td:
+            tmp_file = Path(td) / ckpt_name
+            proc = subprocess.run(
+                [
+                    az,
+                    "storage",
+                    "blob",
+                    "download",
+                    "--account-name",
+                    "stpobrains",
+                    "--container-name",
+                    "brains",
+                    "--name",
+                    prefix + ckpt_name,
+                    "--file",
+                    str(tmp_file),
+                    "--auth-mode",
+                    "login",
+                    "--only-show-errors",
+                    "--no-progress",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                creationflags=NO_WINDOW,
+            )
+            if proc.returncode != 0 or not tmp_file.is_file() or not _matches_sha(tmp_file):
+                return None
+            if policy_sha:
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(tmp_file, cached)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(tmp_file, dest)
+            return dest
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
 def recipe(item: dict, state: State, charter: dict) -> dict:
     """The trainer flags for one work item: the R1's guarded recipes (excluding app-scene skills like dribble),
     plain defaults for other creatures, adjusted cumulatively across failed attempts (pushes failing -> more push
@@ -2464,6 +2640,14 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
     best_seed_score = (state.data.get("best_seeds") or {}).get(f"{creature}__{skill}")
     zero_pass_seed = isinstance(best_seed_score, list) and len(best_seed_score) == 2 and best_seed_score == [0, 0]
     chosen_seed = seed if (seed.is_file() and not zero_pass_seed) else None
+    if chosen_seed is None and not is_app_scene:
+        base_skill = _base_skill_of(skill)
+        if base_skill and base_skill != skill:
+            base_seed = SEEDS / f"{creature}__{base_skill}" / "latest.pt"
+            base_score = (state.data.get("best_seeds") or {}).get(f"{creature}__{base_skill}")
+            base_zero = isinstance(base_score, list) and len(base_score) == 2 and base_score == [0, 0]
+            if base_seed.is_file() and not base_zero:
+                chosen_seed = base_seed
     curriculum = "full" if chosen_seed is not None else "staged"
     flags = ["--creature", creature, "--skill", skill, "--app", "UNITE", "--cpu", "--workers", "8",
              "--torch-threads", "2", "--steps", "64", "--curriculum", curriculum, "--ckpt-every", "100"]  # fmt: skip
@@ -2565,28 +2749,39 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
         if n_failed:
             iters, hours = (2500, 4.0) if n_failed == 1 else (3000, 5.0)
             notes.append(f"longer retry ({iters} iters)")
-            if push_fails:
-                push_p = 0.9 if push_fails == 1 else 0.95
-                flags += ["--push-on-prob", str(push_p), "--push-back-frac", "0.65"]
-                rs["fall"] = 20.0 * min(push_fails, 2)
-                notes.append("more push training")
-            if slope_fails:
-                slope_p = 0.9 if slope_fails == 1 else 0.95
-                flags += ["--slope-on-prob", str(slope_p)]
-                rs["upright"] = 2.0 + 0.5 * (min(slope_fails, 2) - 1)
-                if skill in ("walk", "walk_slow", "footwork", "trot", "trotting_pace", "run", "scuttle"):
-                    rs["track_lin_vel_xy"] = 2.0 if slope_fails == 1 else 2.5
-                    if slope_fails >= 2:
-                        rs["fall"] = max(rs.get("fall", 0.0), 20.0)
-                    notes.append("stronger slope, upright, and velocity tracking")
-                else:
-                    notes.append("stronger slope and upright training")
-            if motor_fails:
-                rs["torque_l2"] = 2.5 + 1.5 * (min(motor_fails, 2) - 1)
-                notes.append("bigger torque penalty")
-            if rough_fails:
-                rs["joint_limit"] = 5.0
-                notes.append("stronger joint-limit penalty")
+            is_loco = (
+                skill in ("walk", "walk_slow", "footwork", "trot", "trotting_pace", "run", "scuttle")
+                or _base_skill_of(skill) == "walk"
+            )
+            nominal_ever_passed = any(
+                "nominal" not in (r.get("failing") or []) for r in failed if r.get("corners_total")
+            )
+            if is_loco and not nominal_ever_passed and any("nominal" in (r.get("failing") or []) for r in failed):
+                rs["track_lin_vel_xy"] = 2.5 if n_failed == 1 else 3.0
+                notes.append("stronger velocity tracking (nominal still failing)")
+            else:
+                if push_fails:
+                    push_p = 0.9 if push_fails == 1 else 0.95
+                    flags += ["--push-on-prob", str(push_p), "--push-back-frac", "0.65"]
+                    rs["fall"] = 20.0 * min(push_fails, 2)
+                    notes.append("more push training")
+                if slope_fails:
+                    slope_p = 0.9 if slope_fails == 1 else 0.95
+                    flags += ["--slope-on-prob", str(slope_p)]
+                    rs["upright"] = 2.0 + 0.5 * (min(slope_fails, 2) - 1)
+                    if skill in ("walk", "walk_slow", "footwork", "trot", "trotting_pace", "run", "scuttle"):
+                        rs["track_lin_vel_xy"] = 2.0 if slope_fails == 1 else 2.5
+                        if slope_fails >= 2:
+                            rs["fall"] = max(rs.get("fall", 0.0), 20.0)
+                        notes.append("stronger slope, upright, and velocity tracking")
+                    else:
+                        notes.append("stronger slope and upright training")
+                if motor_fails:
+                    rs["torque_l2"] = 2.5 + 1.5 * (min(motor_fails, 2) - 1)
+                    notes.append("bigger torque penalty")
+                if rough_fails:
+                    rs["joint_limit"] = 5.0
+                    notes.append("stronger joint-limit penalty")
             if rs:
                 flags += ["--reward-scale", ",".join(f"{k}={v:g}" for k, v in rs.items())]
         flags += ["--num-envs", "128", "--iters", str(iters)]
@@ -3179,6 +3374,13 @@ def maybe_launch(
             item["behaviour"] = add_behaviour(item, state)
         except _SiteDown:
             site_up = False
+    own_seed = SEEDS / f"{item['creature']}__{item['skill']}" / "latest.pt"
+    own_score = (state.data.get("best_seeds") or {}).get(f"{item['creature']}__{item['skill']}")
+    own_zero = isinstance(own_score, list) and len(own_score) == 2 and own_score == [0, 0]
+    if not (own_seed.is_file() and not own_zero):
+        base_skill = _base_skill_of(item["skill"])
+        if base_skill and base_skill != item["skill"]:
+            ensure_base_seed(item["creature"], base_skill)
     plan = recipe(item, state, charter)
     if item["skill"] not in trainer_skills():
         spec = fetch_skill_files(item.get("behaviour"))

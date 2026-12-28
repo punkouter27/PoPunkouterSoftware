@@ -63,18 +63,55 @@ public static class BehaviourTrainingPlan
         + (fullCurriculum || (continueFrom is null && improveFrom is not null) ? " --curriculum full" : "");
     }
 
+    private static readonly HashSet<string> ScratchOnlySkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "get_up", "getup",
+    };
+
+    private static readonly HashSet<string> WalkBaseSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "trotting_pace", "trot", "run", "scuttle", "sprint_start", "banked_turn",
+        "hurdle_jump", "slope_climb", "walk_slow", "footwork",
+    };
+
+    private static readonly HashSet<string> StandBaseSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "hold_centre", "bow_play", "sit_down", "hop_in_place", "paw_wave", "crouch_low", "turn_spin",
+    };
+
+    /// <summary>True for skills whose start state conflicts with standing/walking (e.g. supine get-up recovery).</summary>
+    public static bool IsScratchOnlySkill(string? skill) =>
+        !string.IsNullOrWhiteSpace(skill) && ScratchOnlySkills.Contains(skill.Trim());
+
+    /// <summary>Preferred base skill to warm-start <paramref name="skill"/> from, or null for scratch-only/unknown skills.</summary>
+    public static string? ResolveBaseSkill(string? skill, string? explicitBase = null)
+    {
+        if (IsScratchOnlySkill(skill))
+            return null;
+        if (!string.IsNullOrWhiteSpace(explicitBase))
+            return explicitBase.Trim();
+        if (string.IsNullOrWhiteSpace(skill))
+            return null;
+        var s = skill.Trim();
+        if (WalkBaseSkills.Contains(s))
+            return "walk";
+        if (StandBaseSkills.Contains(s))
+            return "stand";
+        return null;
+    }
+
     /// <summary>A finished brain a new run could start from: its behaviour, its candidate, session and optional body type (archetype).</summary>
     public sealed record SeedBrain(UniteBehaviourRecord Behaviour, BehaviourCandidateDto Candidate, UniteBehaviourSession? Session, string? BodyType = null);
 
     /// <summary>
     /// What a new run of <paramref name="b"/> on <paramref name="target"/> starts from when the owner does not pick
     /// "from scratch": the Complete version Improve trains from (<paramref name="basis"/>), else the behaviour's own best
-    /// brain, else the best brain of another behaviour of the same model, else (when <paramref name="bodyType"/> is a
-    /// shared UNITE archetype like humanoid) the best brain of another model sharing that
-    /// archetype socket so newly imported FBXs do not have to train from random weights.
+    /// brain, else the best brain of its matching <paramref name="baseSkill"/> (or another behaviour of the same model),
+    /// else (when <paramref name="bodyType"/> is a shared UNITE archetype like humanoid) the best brain of another model
+    /// sharing that archetype socket so newly imported FBXs do not have to train from random weights.
     /// </summary>
     public static BehaviourSeedDto? Seed(UniteBehaviourRecord b, string target, BehaviourVersionDto? basis, IEnumerable<SeedBrain> brains,
-        string bucketRoot, Func<string, bool>? laptopCheckpointExists = null, string? bodyType = null)
+        string bucketRoot, Func<string, bool>? laptopCheckpointExists = null, string? bodyType = null, string? baseSkill = null)
     {
         if (basis is not null)
         {
@@ -98,10 +135,14 @@ public static class BehaviourTrainingPlan
         }
 
         var creature = CreatureOf(b);
+        var scratchOnly = IsScratchOnlySkill(b.Skill);
+        var preferredBase = ResolveBaseSkill(b.Skill, baseSkill);
         var sharedArchetype = !string.IsNullOrEmpty(bodyType) && !string.Equals(bodyType, "free", StringComparison.OrdinalIgnoreCase);
         var best = brains
             .Where(x => !x.Behaviour.Retired && x.Candidate.Target == target)
             .Where(x => target != TrainingTargets.Cloud || !IsColabCheckpoint(x.Candidate.RunId, x.Session?.Checkpoint))
+            .Where(x => x.Candidate.Corners.Count == 0 || x.Candidate.Corners.Values.Any(v => v))
+            .Where(x => !scratchOnly || x.Behaviour.Id == b.Id)
             .Where(x => CreatureOf(x.Behaviour) == creature
                         || (sharedArchetype && string.Equals(x.BodyType, bodyType, StringComparison.OrdinalIgnoreCase)))
             .Where(x => UniteContractMajors.Problem(x.Candidate.ContractMajor, x.Candidate.CurrentContractMajor) is null)
@@ -110,6 +151,7 @@ public static class BehaviourTrainingPlan
             .OrderByDescending(x => x.Brain.Behaviour.Id == b.Id)
             .ThenByDescending(x => CreatureOf(x.Brain.Behaviour) == creature)
             .ThenByDescending(x => string.Equals(x.Brain.Behaviour.Skill, b.Skill, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(x => preferredBase is not null && string.Equals(x.Brain.Behaviour.Skill, preferredBase, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(x => x.Brain.Candidate.Corners.Count(c => c.Value))
             .ThenByDescending(x => x.Brain.Candidate.MeetsContract)
             .ThenByDescending(x => x.Brain.Candidate.ProducedAt)

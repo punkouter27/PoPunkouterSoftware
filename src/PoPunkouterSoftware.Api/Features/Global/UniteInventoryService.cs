@@ -44,11 +44,17 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
 
         // ── 1. Models & Generated Objects ───────────────────────────────────────────────
         var behavioursTask = store.ListAsync(ct);
+        var skillsTask = store.ListSkillsAsync(ct);
         var exportEventsTask = eventLog.ListByKindAsync(HistoryKinds.Export, ct);
         var ghReposTask = ghDeployed.GetAsync(ct);
-        await Task.WhenAll(behavioursTask, exportEventsTask, ghReposTask);
+        await Task.WhenAll(behavioursTask, skillsTask, exportEventsTask, ghReposTask);
 
         var behaviours = behavioursTask.Result;
+        var skills = skillsTask.Result ?? [];
+        var skillsById = skills
+            .Where(s => !string.IsNullOrWhiteSpace(s.SkillId))
+            .GroupBy(s => s.SkillId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         deployed.AddExportEvents(exportEventsTask.Result);
         GitHubDeployedAssetsCache.ApplyTo(deployed, ghReposTask.Result);
         if (behaviours is null)
@@ -173,6 +179,20 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             }
         }));
 
+        var behaviourByCreatureSkill = (behaviours ?? [])
+            .Where(x => !x.Retired && !string.IsNullOrWhiteSpace(x.Creature) && !string.IsNullOrWhiteSpace(x.Skill))
+            .GroupBy(x => $"{UniteCreatures.OrDefault(x.Creature)}__{x.Skill}", StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var behaviourByRunId = new Dictionary<string, UniteBehaviourRecord>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in loadedBehaviours)
+        {
+            foreach (var s in entry.Sessions)
+            {
+                if (!string.IsNullOrWhiteSpace(s.RunId))
+                    behaviourByRunId[s.RunId] = entry.Behaviour;
+            }
+        }
+
         foreach (var entry in loadedBehaviours)
         {
             var b = entry.Behaviour;
@@ -180,6 +200,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var candidates = entry.Candidates;
             var runningCloudLogs = entry.RunningCloudLogs;
             var creature = UniteCreatures.OrDefault(b.Creature);
+            skillsById.TryGetValue(b.Skill, out var genSkill);
+            var baseBehaviours = ResolveBaseBehaviours(b, sessions, genSkill, behaviourByCreatureSkill, behaviourByRunId);
             var candidateByRun = candidates
                 .Where(c => !string.IsNullOrWhiteSpace(c.RunId))
                 .GroupBy(c => c.RunId, StringComparer.Ordinal)
@@ -223,6 +245,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Corners = newestCandidate?.Corners is { Count: > 0 } bc ? new Dictionary<string, bool>(bc, StringComparer.Ordinal) : [],
                 BonusCorners = newestCandidate?.BonusCorners is { Count: > 0 } bbc ? new Dictionary<string, bool>(bbc, StringComparer.Ordinal) : [],
                 HardenExtraTime = b.HardenExtraTime,
+                BaseBehaviours = baseBehaviours,
                 TrainingTarget = displaySession?.Target ?? "",
                 Where = displaySession is null ? "" : TrainingTargets.Describe(displaySession.Target, displaySession.RunId, displaySession.Note),
                 Details = $"{b.Skill} · {versionPart}",
@@ -275,6 +298,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     Corners = runCorners,
                     BonusCorners = runCandidate?.BonusCorners is { Count: > 0 } rbc ? new Dictionary<string, bool>(rbc, StringComparer.Ordinal) : [],
                     HardenExtraTime = b.HardenExtraTime,
+                    BaseBehaviours = ResolveBaseBehaviours(b, [s], genSkill, behaviourByCreatureSkill, behaviourByRunId),
                     TrainingTarget = s.Target,
                     ProgressPercent = progress.Percent,
                     EnvSteps = progress.EnvSteps,
@@ -410,7 +434,6 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         }
 
         // ── 5. AI-Generated Custom Skills ───────────────────────────────────────────────
-        var skills = await store.ListSkillsAsync(ct) ?? [];
         foreach (var sk in skills.OrderBy(s => s.SkillId, StringComparer.Ordinal))
         {
             var bodySummary = sk.BodyTypes.Count > 0 ? string.Join(", ", sk.BodyTypes) : "any body";
@@ -448,6 +471,57 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             Items = items,
             Note = notes.Count > 0 ? string.Join(" ", notes) : null,
         };
+    }
+
+    private static List<string> ResolveBaseBehaviours(
+        UniteBehaviourRecord b,
+        IReadOnlyList<UniteBehaviourSession> sessions,
+        UniteGeneratedSkillRecord? genSkill,
+        IReadOnlyDictionary<string, UniteBehaviourRecord> byCreatureSkill,
+        IReadOnlyDictionary<string, UniteBehaviourRecord> byRunId)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+        var creature = UniteCreatures.OrDefault(b.Creature);
+
+        void Add(string? label)
+        {
+            if (!string.IsNullOrWhiteSpace(label) && seen.Add(label.Trim()))
+                list.Add(label.Trim());
+        }
+
+        foreach (var s in sessions)
+        {
+            if (string.IsNullOrWhiteSpace(s.StartedFrom))
+                continue;
+            if (byRunId.TryGetValue(s.StartedFrom, out var other) && !string.Equals(other.Id, b.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                Add(!string.IsNullOrWhiteSpace(other.Title) ? other.Title : FormatSkillLabel(other.Skill));
+            }
+        }
+
+        var baseSkill = BehaviourTrainingPlan.ResolveBaseSkill(b.Skill, genSkill?.Base);
+        if (!string.IsNullOrWhiteSpace(baseSkill)
+            && !string.Equals(baseSkill, b.Skill, StringComparison.OrdinalIgnoreCase))
+        {
+            if (byCreatureSkill.TryGetValue($"{creature}__{baseSkill}", out var baseBeh)
+                && !string.Equals(baseBeh.Id, b.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                Add(!string.IsNullOrWhiteSpace(baseBeh.Title) ? baseBeh.Title : FormatSkillLabel(baseSkill));
+            }
+            else
+            {
+                Add(FormatSkillLabel(baseSkill));
+            }
+        }
+
+        return list;
+    }
+
+    private static string FormatSkillLabel(string skill)
+    {
+        var text = skill.Trim().Replace('_', ' ');
+        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 
     private sealed record PublishedBrainRow(string Name, string Creature, string Skill, string Status, string PolicySha256, bool Portable, string? Published, string? ParentSha256, bool LocalOnly = false);

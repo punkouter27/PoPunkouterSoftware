@@ -83,6 +83,9 @@ public sealed class UniteInventoryItemDto
     /// <summary>True when this behaviour is configured to use extra training hours for push &amp; shove hardening.</summary>
     public bool HardenExtraTime { get; set; }
 
+    /// <summary>Base behaviour/skill names this behaviour or run was trained from (empty when trained from scratch).</summary>
+    public List<string> BaseBehaviours { get; set; } = [];
+
     /// <summary>Live training metrics for active/recent runs.</summary>
     public string TrainingTarget { get; set; } = "";
     public double? ProgressPercent { get; set; }

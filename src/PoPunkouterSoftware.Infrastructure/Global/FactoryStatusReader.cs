@@ -775,6 +775,7 @@ public static class FactoryStatusReader
                     RunId = Str(t, "run_id"), Behaviour = Str(t, "behaviour"), Skill = Str(t, "skill"), Creature = Str(t, "creature"),
                     Owner = Str(t, "owner"), Device = Str(t, "device"), StartedAt = Date(t, "started_at"), ElapsedS = Num(t, "elapsed_s"),
                     HoursBudget = Num(t, "hours_budget"), Iter = Long(t, "iter"), Iters = Long(t, "iters"), LastLine = Str(t, "last_line"),
+                    BaseBehaviours = [.. Strings(t, "base_behaviours")],
                 })],
                 Queue = [.. Items(root, "queue").Select(q => new FactoryQueueDto
                 {
@@ -784,6 +785,7 @@ public static class FactoryStatusReader
                     Importance = Num(q, "importance"), Attempts = (int?)Long(q, "attempts"), MaxAttempts = (int?)Long(q, "max_attempts"),
                     Status = Str(q, "status"), Reason = Str(q, "reason"), StartsAt = Date(q, "starts_at"), Lane = Str(q, "lane"),
                     WaitingFor = Str(q, "waiting_for"),
+                    BaseBehaviours = [.. Strings(q, "base_behaviours")],
                 })],
                 Results = [.. Items(root, "results").Select(r => new FactoryResultDto
                 {

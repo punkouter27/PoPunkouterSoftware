@@ -19,6 +19,16 @@
                         <span>@(string.IsNullOrWhiteSpace(ModelId) ? "" : " · ")@Item.Details</span>
                     }
                 </span>
+                @if (BaseBehaviours.Count > 0)
+                {
+                    <div class="uwm-head__bases" aria-label="@($"Trained from base behaviors: {string.Join(", ", BaseBehaviours)}")">
+                        <span class="global-note">From</span>
+                        @foreach (var baseName in BaseBehaviours)
+                        {
+                            <SeverityBadge Tone="StatusTone.Muted" Text="@baseName" />
+                        }
+                    </div>
+                }
             </div>
             <div class="uwm-head__actions">
                 @if (Item.DeployedTo.Count > 0)
@@ -132,6 +142,52 @@
     private string ModelId => Item?.ModelId ?? "";
     private string BehaviourId => Item?.BehaviourId ?? "";
     private string PolicySha256 => Item is null ? "" : UniteHomeTree.PlayablePolicySha256(Item);
+    private List<string> BaseBehaviours
+    {
+        get
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = new List<string>();
+            void Add(string? label)
+            {
+                if (!string.IsNullOrWhiteSpace(label) && seen.Add(label.Trim()))
+                    list.Add(label.Trim());
+            }
+            if (Item is not null)
+            {
+                foreach (var b in Item.BaseBehaviours)
+                    Add(b);
+            }
+            if (_detail is not null)
+            {
+                var selfSkill = _detail.Behaviour.Skill;
+                var scratchOnly = string.Equals(selfSkill, "get_up", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(selfSkill, "getup", StringComparison.OrdinalIgnoreCase);
+                var resolvedBase = scratchOnly ? null : _detail.GeneratedSkill?.Base;
+                if (!string.IsNullOrWhiteSpace(resolvedBase)
+                    && !string.Equals(resolvedBase, selfSkill, StringComparison.OrdinalIgnoreCase))
+                {
+                    Add(FormatSkillLabel(resolvedBase));
+                }
+                foreach (var sf in _detail.StartFrom)
+                {
+                    if (sf.Kind == "model"
+                        && !string.IsNullOrWhiteSpace(sf.Skill)
+                        && !string.Equals(sf.Skill, selfSkill, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Add(!string.IsNullOrWhiteSpace(sf.BehaviourTitle) ? sf.BehaviourTitle : FormatSkillLabel(sf.Skill));
+                    }
+                }
+            }
+            return list;
+        }
+    }
+
+    private static string FormatSkillLabel(string skill)
+    {
+        var text = skill.Trim().Replace('_', ' ');
+        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+    }
     private bool ShowMarkComplete => Item is not null
         && !string.IsNullOrWhiteSpace(BehaviourId)
         && !string.IsNullOrWhiteSpace(PolicySha256)

@@ -273,6 +273,32 @@
                                                                     <span class="unite-home-details" title="@detailsLine">@detailsLine</span>
                                                                 </div>
                                                             }
+                                                            @if (item.BaseBehaviours.Count > 0)
+                                                            {
+                                                                <div class="unite-item__bases" @onclick:stopPropagation="true" aria-label="@($"Trained from base behaviors: {string.Join(", ", item.BaseBehaviours)}")">
+                                                                    <span class="global-note">From</span>
+                                                                    @foreach (var baseName in item.BaseBehaviours)
+                                                                    {
+                                                                        var baseLabel = baseName;
+                                                                        var baseItem = FindBaseBehaviourItem(item, baseLabel);
+                                                                        @if (baseItem is not null && CanWatchIn3D(baseItem))
+                                                                        {
+                                                                            <RadzenButton Text="@baseLabel" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                                                                          Size="ButtonSize.ExtraSmall" class="unite-base-chip"
+                                                                                          Click="@(() => OpenWatchModalAsync(baseItem))"
+                                                                                          title="@($"Preview base behavior {baseLabel} in 3D")"
+                                                                                          aria-label="@($"Preview base behavior {baseLabel} in 3D")" />
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <RadzenLink Path="@BaseBehaviourHref(item, baseLabel, baseItem)" Text="@baseLabel"
+                                                                                        class="unite-base-chip"
+                                                                                        title="@($"Open base behavior {baseLabel} in Factory")"
+                                                                                        aria-label="@($"Open base behavior {baseLabel} in Factory")" />
+                                                                        }
+                                                                    }
+                                                                </div>
+                                                            }
                                                             @if (item.Corners.Count > 0)
                                                             {
                                                                 var passed = item.Corners.Count(kv => kv.Value);

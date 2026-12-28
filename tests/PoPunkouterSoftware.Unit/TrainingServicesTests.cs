@@ -417,6 +417,25 @@ public sealed class TrainingServicesTests
         var v2 = new BehaviourVersionDto { Version = 2, RunId = "r1_stand_v2run", Target = TrainingTargets.Laptop, Result = C("r1_stand_v2run", TrainingTargets.Laptop, 10) };
         var version = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, v2, brains, "gs://b")!;
         (version.Kind, version.Version, version.Checkpoint).Should().Be(("version", 2, "../behaviour_runs/r1_stand_v2run/latest.pt"), "Improve trains from its version");
+
+        // Matching baseSkill takes precedence over a newer unrelated same-model brain; get_up trains from scratch; 0-pass skipped.
+        var go2Walk = new UniteBehaviourRecord { Id = "go2_walk", Creature = "go2", Skill = "walk", Title = "Walk" };
+        var go2Sit = new UniteBehaviourRecord { Id = "go2_sit_down", Creature = "go2", Skill = "sit_down", Title = "Sit down" };
+        var go2Trot = new UniteBehaviourRecord { Id = "go2_trotting_pace", Creature = "go2", Skill = "trotting_pace", Title = "Trot forward" };
+        var go2GetUp = new UniteBehaviourRecord { Id = "go2_get_up", Creature = "go2", Skill = "get_up", Title = "Get up" };
+        var go2ZeroPass = C("go2_trot_zero", TrainingTargets.Laptop, 0);
+        go2ZeroPass.Corners = new Dictionary<string, bool> { ["nominal"] = false, ["push"] = false, ["slope"] = false };
+        var go2Brains = new List<BehaviourTrainingPlan.SeedBrain>
+        {
+            new(go2Walk, C("go2_walk_v1", TrainingTargets.Laptop, 5, day: 1), null),
+            new(go2Sit, C("go2_sit_v1", TrainingTargets.Laptop, 5, day: 3), null),
+            new(go2Trot, go2ZeroPass, null),
+        };
+        var trotSeed = BehaviourTrainingPlan.Seed(go2Trot, TrainingTargets.Laptop, null, go2Brains, "gs://b", baseSkill: "walk")!;
+        (trotSeed.Kind, trotSeed.RunId, trotSeed.Skill).Should().Be(("model", "go2_walk_v1", "walk"),
+            "trotting_pace prefers matching base skill 'walk' over newer 'sit_down' and skips 0-pass candidates");
+        BehaviourTrainingPlan.Seed(go2GetUp, TrainingTargets.Laptop, null, go2Brains, "gs://b")
+            .Should().BeNull("get_up has a conflicting start state and trains from scratch");
     }
 
     // When Start and Continue are allowed, and which session Continue resumes.

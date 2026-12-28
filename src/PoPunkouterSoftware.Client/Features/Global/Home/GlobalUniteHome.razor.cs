@@ -606,6 +606,39 @@ public partial class GlobalUniteHome
     private static bool CanWatchIn3D(UniteInventoryItemDto item) =>
         UniteHomeTree.CanWatchIn3D(item);
 
+    private UniteInventoryItemDto? FindBaseBehaviourItem(UniteInventoryItemDto item, string baseName)
+    {
+        if (string.IsNullOrWhiteSpace(item.ModelId) || string.IsNullOrWhiteSpace(baseName))
+            return null;
+        var model = _models.FirstOrDefault(m => string.Equals(m.Id, item.ModelId, StringComparison.OrdinalIgnoreCase));
+        if (model is null)
+            return null;
+        var target = baseName.Trim();
+        var slug = target.ToLowerInvariant().Replace(' ', '_');
+        return model.AllBehaviours
+            .Where(b => !string.Equals(b.Id, item.Id, StringComparison.OrdinalIgnoreCase))
+            .Where(b => string.Equals(b.Name, target, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(b.Skill, slug, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(b.Skill?.Replace('_', ' '), target, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(CanWatchIn3D)
+            .ThenByDescending(UniteHomeTree.IsCompleteBehaviour)
+            .FirstOrDefault();
+    }
+
+    private string BaseBehaviourHref(UniteInventoryItemDto item, string baseName, UniteInventoryItemDto? baseItem)
+    {
+        if (baseItem is not null)
+        {
+            var pos = UniteHomeTree.QueuePosition(baseItem, _factory);
+            if (UniteHomeTree.FactoryLink(baseItem, pos) is { Length: > 0 } link)
+                return link;
+            if (!string.IsNullOrWhiteSpace(baseItem.BehaviourId))
+                return $"/global/factory?model={Uri.EscapeDataString(item.ModelId)}&behaviour={Uri.EscapeDataString(baseItem.BehaviourId)}";
+        }
+        var slug = baseName.Trim().ToLowerInvariant().Replace(' ', '_');
+        return $"/global/factory?model={Uri.EscapeDataString(item.ModelId)}&skill={Uri.EscapeDataString(slug)}";
+    }
+
     private bool IsBehaviourActionBusy(UniteInventoryItemDto item) =>
         !string.IsNullOrWhiteSpace(_busyBehaviourId)
         && string.Equals(_busyBehaviourId, item.BehaviourId, StringComparison.Ordinal);
