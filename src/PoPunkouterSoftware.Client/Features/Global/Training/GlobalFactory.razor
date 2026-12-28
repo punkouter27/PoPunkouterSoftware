@@ -49,21 +49,14 @@
             {
                 var f = status.Factory;
                 var b = status.Budget;
-                var isRunning = !f.Paused;
-                var isGo = isRunning && f.AutoCreate;
-                var isQueueOnly = isRunning && !f.AutoCreate;
-                var isStopped = f.Paused && !f.AutoCreate;
-                var isFullyStopped = isStopped && InProgressRows.Count == 0 && !f.CycleRunning;
+                var isGo = !f.Paused && f.AutoCreate;
+                var isQueueOnly = !f.Paused && !f.AutoCreate;
                 var hasActive = InProgressRows.Count > 0 || f.CycleRunning;
                 var (stateLabel, stateTone, dotClass) = isGo
                     ? (hasActive ? "Running · Full Autopilot" : "Active · Full Autopilot", StatusTone.Good, "is-go")
                     : isQueueOnly
-                        ? (hasActive ? "Running · Queue Only" : "Active · Queue Only", StatusTone.Info, "is-queue")
-                        : isFullyStopped
-                            ? ("Stopped", StatusTone.Muted, "is-stopped")
-                            : isStopped
-                                ? ("Stopping…", StatusTone.Warn, "is-warn")
-                                : ("Paused", StatusTone.Warn, "is-warn");
+                        ? (hasActive ? "Training · Auto-create off" : "Auto-create off", hasActive ? StatusTone.Info : StatusTone.Muted, hasActive ? "is-queue" : "is-stopped")
+                        : (hasActive ? "Paused · Training active" : "Paused", StatusTone.Warn, "is-warn");
                 <section class="factory-head" aria-label="Factory state">
                     <span class="factory-state-pill">
                         <span class="@($"factory-live-dot {dotClass}{(hasActive ? " is-pulsing" : "")}")" aria-hidden="true"></span>
@@ -87,37 +80,33 @@
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
                     <div class="factory-actions" role="group" aria-label="Software Factory controls">
-                        <RadzenButton Text="@(isRunning ? "GO (Active)" : "GO")"
+                        <RadzenButton Text="@(isGo ? "GO (Active)" : "GO")"
                                       Icon="play_arrow"
                                       ButtonStyle="ButtonStyle.Success"
-                                      Variant="@(isRunning ? Variant.Outlined : Variant.Filled)"
+                                      Variant="@(isGo ? Variant.Outlined : Variant.Filled)"
                                       Size="ButtonSize.Small"
                                       Click="GoFactoryAsync"
-                                      Disabled="@(_acting || isRunning)"
+                                      Disabled="@(_acting || isGo)"
                                       IsBusy="@_startingGo" BusyText="Starting…"
-                                      title="@(isRunning ? "Factory is already running" : "Start automated model creation, behavior creation, and queue training")"
-                                      aria-label="@(isRunning ? "GO is already active" : "GO — start automated model creation, behavior creation, and queue training")" />
-                        <RadzenButton Text="@(isFullyStopped ? "Stopped" : !isRunning ? "Stopping…" : "Stop")" Icon="stop"
+                                      title="@(isGo ? "Automated model and behavior creation is running" : "Start automated model creation, behavior creation, and queue training")"
+                                      aria-label="@(isGo ? "GO is already active" : "GO — start automated model creation, behavior creation, and queue training")" />
+                        <RadzenButton Text="@(!isGo ? "Stopped" : "Stop")" Icon="stop"
                                       ButtonStyle="ButtonStyle.Danger"
-                                      Variant="@(!isRunning ? Variant.Outlined : Variant.Filled)"
+                                      Variant="@(!isGo ? Variant.Outlined : Variant.Filled)"
                                       Size="ButtonSize.Small"
-                                      Click="StopEverythingAsync"
-                                      Disabled="@(_acting || !isRunning)"
-                                      IsBusy="@_stoppingAll" BusyText="Stopping…"
-                                      title="@(isFullyStopped ? "Factory is already stopped" : !isRunning ? "Factory is already stopping" : "Stop all active training, queue processing, and model or behavior creation")"
-                                      aria-label="@(isFullyStopped ? "Factory is already stopped" : !isRunning ? "Factory is already stopping" : "Stop — stop all active training and model or behavior creation")" />
+                                      Click="StopAutoCreateAsync"
+                                      Disabled="@(_acting || !isGo)"
+                                      IsBusy="@_stoppingAutoCreate" BusyText="Stopping…"
+                                      title="@(!isGo ? "Automatic model and behavior creation is already stopped" : "Stop creating new models and behaviors (active and queued training continues)")"
+                                      aria-label="@(!isGo ? "Automatic model and behavior creation is already stopped" : "Stop — stop creating new models and behaviors while keeping training running")" />
                     </div>
                 </section>
                 @if (!isGo)
                 {
                     <p class="app-note factory-banner" role="status">
-                        @(isFullyStopped
-                            ? "Stopped: all training and automatic model/behavior creation are off. Click GO to resume."
-                            : isStopped
-                                ? "Stopping active runs…"
-                                : isQueueOnly
-                                    ? "Running queue only: queued and active behaviors train normally, while automatic model/behavior creation and auto-publish are off. Click Stop to halt."
-                                    : "Paused: queue training is paused. Click GO to resume.")
+                        @(isQueueOnly
+                            ? "Auto-create stopped: no new models or behaviors will be created. Active and queued training continues normally (use a row's Stop button to stop an individual run). Click GO to resume auto-creation."
+                            : "Paused: queue training and automatic model/behavior creation are off. Click GO to resume.")
                     </p>
                 }
             }

@@ -67,6 +67,74 @@
       }
     },
     {
+      "name": "go2_hold_centre_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "hold_centre",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "f301f65ab3ae4478365b9284dfc72cb76e9636b8bcd67fa48b5f47a91b7b8d76",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/f301f65ab3ae4478365b9284dfc72cb76e9636b8bcd67fa48b5f47a91b7b8d76/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-27",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "f733b3227a0af58a95fca0c61629e19cd33866873f55d5d9eb866a9bc1daf947",
+      "note": "Hold balance when pushed v1 (behaviour go2_hold_centre, run factory_go2_hold_centre_20261227_200902)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
+      "name": "go2_hop_in_place_v1",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "hop_in_place",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "7f6a888db0fea7d330f99dfe6785d89462ff11d2eba516ce930374cd1e2e1c77",
+      "contract_version": 4,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/go2/7f6a888db0fea7d330f99dfe6785d89462ff11d2eba516ce930374cd1e2e1c77/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-27",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "126d5daef0043eae2a3ac848d0a5baf89a745d931de7304cf540d0e41e526509",
+      "note": "Hop in place v1 (behaviour go2_hop_in_place, run factory_colab_go2_hop_in_place_20261227_204158)",
+      "model": {
+        "sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+        "blob": "stpobrains/brains/_models/go2/af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625/",
+        "files": 23
+      }
+    },
+    {
       "name": "go2_walk_v1",
       "app": "UNITE",
       "creature": "go2",

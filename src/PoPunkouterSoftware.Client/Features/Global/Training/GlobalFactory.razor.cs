@@ -818,7 +818,7 @@ public partial class GlobalFactory
     private bool _acting;
     private bool _preparingBatch;
     private bool _startingGo;
-    private bool _stoppingAll;
+    private bool _stoppingAutoCreate;
     private bool _confirmDeleteAllBehaviours;
     private bool _deletingAllBehaviours;
 
@@ -888,82 +888,26 @@ public partial class GlobalFactory
         }
     }
 
-    private async Task StopEverythingAsync()
+    private async Task StopAutoCreateAsync()
     {
         if (_acting)
             return;
         var isCloudMode = _host is { IsLocalPc: false };
-        var stoppable = InProgressRows
-            .Select(r => (Target: StoppableTarget(r), IsColab: IsColabRow(r)))
-            .Where(x => x.Target is { Length: > 0 })
-            .GroupBy(x => x.Target!, StringComparer.OrdinalIgnoreCase)
-            .Select(g => (Target: g.Key, IsColab: g.Any(x => x.IsColab)))
-            .ToList();
-
-        var deferredColab = isCloudMode ? stoppable.Count(x => x.IsColab) : 0;
-        var targets = isCloudMode
-            ? stoppable.Where(x => !x.IsColab).Select(x => x.Target).ToList()
-            : stoppable.Select(x => x.Target).ToList();
-
-        _acting = true;
-        _stoppingAll = true;
+        _stoppingAutoCreate = true;
         try
         {
-            var ct = _cts?.Token ?? default;
-            var (status, problem) = await Api.StopAllFactoryAsync(ct);
-            if (status is null)
-            {
-                Notifications.Notify(NotificationSeverity.Error, "Could not stop", problem ?? "Try again.", 8000);
-                return;
-            }
-            _data = status;
-
-            var failures = new List<string>();
-            foreach (var target in targets)
-            {
-                var resp = await Api.StopBehaviourAsync(target, ct);
-                if (!resp.Ok && !resp.Output.Contains("Nothing is training", StringComparison.OrdinalIgnoreCase)
-                    && !resp.Output.Contains("already exited", StringComparison.OrdinalIgnoreCase))
-                {
-                    failures.Add($"{target}: {resp.Output}");
-                }
-            }
-
-            if (failures.Count > 0)
-            {
-                var colabNote = deferredColab > 0
-                    ? $" {deferredColab} Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle."
-                    : "";
-                Notifications.Notify(NotificationSeverity.Warning, "Stopped (partial run stop)",
-                    $"Training and automatic model/behavior creation are off. {string.Join("; ", failures)}{colabNote}", 9000);
-            }
-            else if (deferredColab > 0)
-            {
-                Notifications.Notify(NotificationSeverity.Success, "Stopped",
-                    $"All training and automatic model/behavior creation are off; {deferredColab} active Colab run{(deferredColab == 1 ? "" : "s")} will stop on your PC's next factory cycle.", 7000);
-            }
-            else
-            {
-                Notifications.Notify(NotificationSeverity.Success, "Stopped",
-                    "All training and automatic model/behavior creation are stopped.", 6000);
-            }
-
-            await LoadAsync();
-        }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
-        {
-            Notifications.Notify(NotificationSeverity.Error, "Could not stop", ex.Message, 8000);
+            await ActAsync(
+                ct => Api.StopFactoryAutoCreateAsync(ct),
+                "Auto-create stopped",
+                isCloudMode
+                    ? "Saved to cloud; no new models or behaviors will be created. Active and queued training continues."
+                    : "No new models or behaviors will be created. Active and queued training continues.");
         }
         finally
         {
-            _stoppingAll = false;
-            _acting = false;
+            _stoppingAutoCreate = false;
         }
     }
-
-    private static bool IsColabRow(TrainingNowRow row) =>
-        row.Key.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase)
-        || row.Facts.Any(f => string.Equals(f, "Google Colab GPU", StringComparison.OrdinalIgnoreCase));
 
     private static string? StoppableTarget(TrainingNowRow row) =>
         !string.IsNullOrWhiteSpace(row.BehaviourId) ? row.BehaviourId
