@@ -31,6 +31,7 @@ gcloud helpers.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import email.utils
 import hashlib
@@ -1466,17 +1467,110 @@ def priority_aliases(item: dict, every_skills: frozenset = frozenset()) -> list[
     return aliases
 
 
-APP_SCAN = REPO / "unite" / "apps" / "app_scan.json"  # the site's read of each app's GitHub repo
+APP_SCAN = REPO / "unite" / "apps" / "app_scan.json"  # live/cached scan of each Unreal app's GitHub repo
 AUDIENCE_WORDS = ("worm", "spider", "cabinet", "lamp", "chair")
+_APP_SCAN_DOCS = (
+    "README.md",
+    "docs/PRD.md",
+    "docs/spec.md",
+    "docs/SPEC.md",
+    "docs/01_requirements_contract.md",
+    "docs/ROADMAP.md",
+    "docs/BRAIN_IO.md",
+    "docs/AMENDMENT-01-hill-brain.md",
+)
+_APP_SCAN_SKILL_RULES: tuple[tuple[str, str, int, str], ...] = (
+    ("stand", "Stand up and stay upright", 10, r"\b(stand(?:ing)?\s+upright|tier\s*1\s+balance|pd\s+holds\s+it)\b"),
+    ("walk", "Walk & race forward", 10, r"\b(walk(?:s|ing)?|jog(?:s|ging)?|sprint(?:ing)?|rac(?:e|ers?|ing)|locomotion)\b"),
+    ("walk_slow", "Walk slowly and stop when told", 6, r"\b(slow\s+walk|walk_slow|careful\s+slow|steeplechase|alpine\s*ramp)\b"),
+    ("hold_centre", "Stay balanced when pushed", 9, r"\b(hold_centre|push(?:es|ed)?|shove(?:s|d)?|jostl(?:e|ing)|disturbances?|absorb\s+shoves)\b"),
+    ("footwork", "Step around in place", 8, r"\b(footwork|shuffle|pivot|sidestep|slalom|360\s*turntable)\b"),
+    ("get_up", "Get up from the ground", 9, r"\b(get[_ ]?up|fall[- ]recovery|stand\s+themselves\s+back\s+up|after\s+a\s+fall)\b"),
+    ("crawl", "Crawl slowly forward", 8, r"\b(all\s+fours|e08_30mallfours|crawl)\b"),
+    ("crawl_patrol", "Crawl back and forth along a line", 5, r"\b(crawl_patrol|sideline\s+patrol)\b"),
+    ("dribble", "Dribble a basketball", 10, r"\b(stationary\s+dribble|dribble)\b"),
+    ("moving_dribble", "Moving dribble", 9, r"\b(moving\s+dribble)\b"),
+    ("jump_shot", "Pull-up jump shot", 10, r"\b(jump\s+shot)\b"),
+    ("loose_ball_scramble", "Scramble for a loose ball", 8, r"\b(loose[- ]ball\s+scramble|scramble\s+for\s+a\s+loose\s+ball)\b"),
+    ("throw_slap", "Deliver a palm slap strike", 10, r"\b(palm\s+slap|strike\s+command|throw_slap)\b"),
+    ("brace_defence", "Brace to receive a slap", 10, r"\b(brace\s+timing|brace\s+to\s+receive|brace_defence)\b"),
+    ("arm_reach", "Reach an arm forward", 9, r"\b(arm_reach|palm\s+position|hand\s+placement)\b"),
+    ("waist_twist", "Twist or lean the upper body", 7, r"\b(waist_twist|wind[- ]up|trunk\s+rotation)\b"),
+    ("push_opponent", "Shove another robot off balance", 8, r"\b(push_opponent|push\s+the\s+other\s+humanoids\s+off)\b"),
+    ("supine_hold", "Hold a back-down pose", 4, r"\b(supine_hold|e09_invertedsprint)\b"),
+    ("supine_leg_cycle", "Pedal legs while on the back", 3, r"\b(supine_leg_cycle|inverted\s+event)\b"),
+    ("banked_turn", "High-speed banked turn", 8, r"\b(banked\s+turn|tight\s+corner|banked\s+corner)\b"),
+    ("trotting_pace", "Fast race trot", 8, r"\b(trotting_pace|fast\s+trot|race\s+trot|run(?:s|ning)?\s+fast)\b"),
+    ("hurdle_jump", "Obstacle / hurdle jump", 7, r"\b(hurdle|obstacle\s+jump|clear\s+low\s+track\s+obstacles)\b"),
+    ("slope_climb", "Ramp & steep slope climb", 7, r"\b(slope(?:s)?|ramp(?:s)?|incline|rising\s+mountain)\b"),
+    ("sprint_start", "Explosive grid launch", 7, r"\b(grid\s+launch|staggered\s+grid|starting\s+grid|sprint_start)\b"),
+)
+
+
+def _gh_api_json(endpoint: str) -> dict | list | None:
+    """Call `gh api <endpoint>` and parse JSON, returning None when gh is unavailable or fails."""
+    gh = shutil.which("gh")
+    if not gh:
+        return None
+    try:
+        p = subprocess.run(
+            [gh, "api", endpoint],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            creationflags=NO_WINDOW,
+        )
+        if p.returncode != 0 or not p.stdout.strip():
+            return None
+        return json.loads(p.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def _gh_file_text(owner: str, repo: str, path: str) -> str | None:
+    """Fetch a UTF-8 file from GitHub via `gh api contents/...`, returning None on 404 or error."""
+    obj = _gh_api_json(f"repos/{owner}/{repo}/contents/{path}")
+    if not isinstance(obj, dict) or not isinstance(obj.get("content"), str):
+        return None
+    try:
+        return base64.b64decode(obj["content"]).decode("utf-8", errors="replace")
+    except (ValueError, OSError):
+        return None
+
+
+def _extract_repo_moves(doc_texts: dict[str, str], known: set[str]) -> list[dict]:
+    """Scan fetched repo doc texts for skill signals using `_APP_SCAN_SKILL_RULES`."""
+    found: list[dict] = []
+    for skill, title, importance, pattern in _APP_SCAN_SKILL_RULES:
+        rx = re.compile(pattern, re.IGNORECASE)
+        for doc_path, text in doc_texts.items():
+            for line in text.splitlines():
+                stripped = line.strip()
+                if stripped and rx.search(stripped):
+                    found.append(
+                        {
+                            "skill": skill,
+                            "title": title,
+                            "evidence": f"{doc_path}: {stripped[:200]}",
+                            "importance": importance,
+                            "known": skill in known,
+                        }
+                    )
+                    break
+            else:
+                continue
+            break
+    return found
 
 
 def app_scan_ranking(path: Path = APP_SCAN) -> dict:
-    """The site's last app scan (owner 2026-12-15) as factory scores, 0..10 like the charter's.
+    """The last Unreal app scan as factory scores (0..10) plus per-creature repo needs.
 
     A skill scores 7 x (share of apps that need it) + 0.3 x (its mean importance in those apps): a skill every app
     needs at importance 10 scores 10. An audience creature scores 5 x (share of apps that suggest it), so crowd
-    creatures rank below the movements the games depend on. Empty when no scan has been saved."""
-    empty = {"skills": {}, "creatures": {}, "apps": 0, "scanned_at": None}
+    creatures rank below the movements the games depend on. `by_creature` maps each locked creature id (from
+    contracts.lock.json) to score-sorted skills needed by apps that use that creature."""
+    empty = {"skills": {}, "creatures": {}, "by_creature": {}, "apps": 0, "scanned_at": None}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1485,15 +1579,60 @@ def app_scan_ranking(path: Path = APP_SCAN) -> dict:
     n = len(apps)
     if n == 0:
         return empty
+    app_creatures: dict[str, set[str]] = {}
+    for a in apps:
+        repo = str(a.get("repo") or "").strip()
+        locked = {str(c).strip() for c in (a.get("locked_creatures") or []) if str(c).strip()}
+        if repo and locked:
+            app_creatures[repo] = locked
     skills = {}
+    by_creature_map: dict[str, dict[str, dict]] = {}
     for need in data.get("needs", []):
         users, skill = need.get("apps") or [], need.get("skill") or ""
         if not users or not re.fullmatch(r"[a-z0-9_]{1,40}", skill):
             continue
         mean = float(need.get("score") or 0) / len(users)
-        skills[skill] = {"score": round(7 * len(users) / n + 0.3 * mean, 2), "apps": len(users),
-                         "known": bool(need.get("known")), "title": need.get("title") or skill,
-                         "why": f"app scan: needed by {len(users)}/{n} apps ({', '.join(users)})"}  # fmt: skip
+        entry = {
+            "score": round(7 * len(users) / n + 0.3 * mean, 2),
+            "apps": len(users),
+            "known": bool(need.get("known")),
+            "title": need.get("title") or skill,
+            "why": f"app scan: needed by {len(users)}/{n} apps ({', '.join(users)})",
+        }
+        skills[skill] = entry
+        creatures_for_need = {str(c).strip() for c in (need.get("creatures") or []) if str(c).strip()}
+        for repo in users:
+            creatures_for_need |= app_creatures.get(repo, set())
+        for cid in creatures_for_need:
+            by_creature_map.setdefault(cid, {})[skill] = {"skill": skill, **entry}
+    # Also ensure per-app moves for repos with locked_creatures surface even if `needs` is sparse/hand-edited.
+    for a in apps:
+        repo = str(a.get("repo") or "").strip()
+        locked = app_creatures.get(repo, set())
+        if not locked:
+            continue
+        for mv in a.get("moves") or []:
+            if not isinstance(mv, dict):
+                continue
+            skill = str(mv.get("skill") or "").strip()
+            if not re.fullmatch(r"[a-z0-9_]{1,40}", skill):
+                continue
+            imp = float(mv.get("importance") or 5)
+            for cid in locked:
+                bucket = by_creature_map.setdefault(cid, {})
+                if skill not in bucket:
+                    bucket[skill] = {
+                        "skill": skill,
+                        "score": round(imp, 2),
+                        "apps": 1,
+                        "known": bool(mv.get("known")),
+                        "title": str(mv.get("title") or skill),
+                        "why": f"app scan: {repo} ({str(mv.get('evidence') or '')[:120]})",
+                    }
+    by_creature = {
+        cid: sorted(smap.values(), key=lambda x: (-x["score"], x["skill"]))
+        for cid, smap in by_creature_map.items()
+    }
     creatures = {}
     for word in AUDIENCE_WORDS:
         hits = [
@@ -1506,26 +1645,165 @@ def app_scan_ranking(path: Path = APP_SCAN) -> dict:
                 "score": round(5 * len(hits) / n, 2),
                 "why": f"app scan: a creature idea in {len(hits)}/{n} apps ({', '.join(hits)})",
             }
-    return {"skills": skills, "creatures": creatures, "apps": n, "scanned_at": data.get("scannedAt")}
+    return {
+        "skills": skills,
+        "creatures": creatures,
+        "by_creature": by_creature,
+        "apps": n,
+        "scanned_at": data.get("scannedAt"),
+    }
 
 
-def refresh_app_scan(state: State, charter: dict, path: Path = APP_SCAN) -> bool:
-    """Ask the site to scan the apps again once the last scan is `every_hours` old (default 24). The site re-asks the AI
-    only about repos whose GitHub tree changed, so a scan of unchanged repos costs six GitHub calls and no AI."""
+def refresh_app_scan(state: State, charter: dict, path: Path = APP_SCAN, *, force: bool = False) -> bool:
+    """Scan registered Unreal GitHub repos directly via `gh api` (cached by tree SHA) into `app_scan.json`."""
     cfg = charter.get("app_scan") or {}
-    if cfg.get("enabled") is False:
+    if not force and cfg.get("enabled") is False:
         return False
+    existing: dict = {}
     try:
-        last = parse_iso(json.loads(path.read_text(encoding="utf-8")).get("scannedAt"))
+        existing = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        last = None
-    if last and now_utc() - last < dt.timedelta(hours=float(cfg.get("every_hours", 24))):
+        existing = {}
+    if not force:
+        last = parse_iso(existing.get("scannedAt"))
+        if last and now_utc() - last < dt.timedelta(hours=float(cfg.get("every_hours", 24))):
+            return False
+    owner = str(existing.get("owner") or cfg.get("owner") or "punkouter27").strip()
+    repos = [str(r).strip() for r in (charter.get("apps") or []) if str(r).strip()]
+    if not repos:
         return False
-    answer = site_runs.post("/api/global/factory/app-scan", {}, timeout=300.0)
-    if answer is None:
-        state.event("info", "the app scan could not run (site down or AI off); the last scan stays in use")
+    known = trainer_skills()
+    prior_by_repo = {
+        str(a.get("repo")): a for a in (existing.get("apps") or []) if isinstance(a, dict) and a.get("repo")
+    }
+    now_str = iso(now_utc())
+    scanned_apps: list[dict] = []
+    reused = 0
+    refreshed = 0
+    for repo in repos:
+        prev = prior_by_repo.get(repo) or {}
+        tree = _gh_api_json(f"repos/{owner}/{repo}/git/trees/HEAD")
+        if not isinstance(tree, dict) or not tree.get("sha"):
+            if prev:
+                scanned_apps.append(prev)
+                reused += 1
+            continue
+        tree_sha = str(tree["sha"])
+        if prev and prev.get("tree") == tree_sha and isinstance(prev.get("locked_creatures"), list):
+            scanned_apps.append(prev)
+            reused += 1
+            continue
+        refreshed += 1
+        entry = dict(prev) if prev else {"repo": repo}
+        entry["repo"] = repo
+        entry["tree"] = tree_sha
+        entry["scannedAt"] = now_str
+        locked_creatures: list[str] = []
+        raw_lock = _gh_file_text(owner, repo, "contracts.lock.json")
+        if raw_lock:
+            try:
+                lock_obj = json.loads(raw_lock)
+                locked_creatures = sorted(
+                    {
+                        str(c.get("id")).strip()
+                        for c in (lock_obj.get("creatures") or [])
+                        if isinstance(c, dict) and str(c.get("id") or "").strip()
+                    }
+                )
+            except ValueError:
+                pass
+        entry["locked_creatures"] = locked_creatures
+        deployed_skills: dict[str, list[str]] = {}
+        raw_reg = _gh_file_text(owner, repo, "agents/registry.json")
+        if raw_reg:
+            try:
+                reg_obj = json.loads(raw_reg)
+                tmp_dep: dict[str, set[str]] = {}
+                for pol in reg_obj.get("policies") or []:
+                    if isinstance(pol, dict) and pol.get("creature") and pol.get("skill"):
+                        tmp_dep.setdefault(str(pol["creature"]), set()).add(str(pol["skill"]))
+                deployed_skills = {k: sorted(v) for k, v in sorted(tmp_dep.items())}
+            except ValueError:
+                pass
+        entry["deployed_skills"] = deployed_skills
+        doc_texts: dict[str, str] = {}
+        sources: list[str] = []
+        for doc_path in _APP_SCAN_DOCS:
+            txt = _gh_file_text(owner, repo, doc_path)
+            if txt:
+                doc_texts[doc_path] = txt
+                sources.append(doc_path)
+        moves_by_skill: dict[str, dict] = {}
+        for mv in prev.get("moves") or []:
+            if isinstance(mv, dict) and mv.get("skill"):
+                mv_copy = dict(mv)
+                mv_copy["known"] = str(mv_copy["skill"]) in known
+                moves_by_skill[str(mv_copy["skill"])] = mv_copy
+        for mv in _extract_repo_moves(doc_texts, known):
+            sid = mv["skill"]
+            if sid not in moves_by_skill:
+                moves_by_skill[sid] = mv
+            else:
+                moves_by_skill[sid]["known"] = sid in known
+        entry["moves"] = sorted(moves_by_skill.values(), key=lambda x: (-float(x.get("importance") or 0), x["skill"]))
+        if sources:
+            entry["sources"] = sources
+        scanned_apps.append(entry)
+    if not scanned_apps:
+        state.event("info", "the app scan could not reach GitHub (gh CLI unavailable or offline); keeping last scan")
         return False
-    state.event("info", f"app scan: {answer.get('message') or 'done'}")
+    needs_map: dict[str, dict] = {}
+    for app in scanned_apps:
+        repo = str(app.get("repo") or "")
+        locked = set(app.get("locked_creatures") or [])
+        for mv in app.get("moves") or []:
+            if not isinstance(mv, dict):
+                continue
+            sid = str(mv.get("skill") or "").strip()
+            if not re.fullmatch(r"[a-z0-9_]{1,40}", sid):
+                continue
+            agg = needs_map.setdefault(
+                sid,
+                {
+                    "skill": sid,
+                    "title": str(mv.get("title") or sid),
+                    "known": sid in known,
+                    "apps": [],
+                    "creatures": set(),
+                    "score": 0.0,
+                    "why": f"{repo}: {str(mv.get('evidence') or '')[:200]}",
+                },
+            )
+            if repo not in agg["apps"]:
+                agg["apps"].append(repo)
+                agg["score"] += float(mv.get("importance") or 5)
+            agg["creatures"] |= locked
+    needs = [
+        {
+            "skill": v["skill"],
+            "title": v["title"],
+            "known": v["known"],
+            "apps": v["apps"],
+            "creatures": sorted(v["creatures"]),
+            "score": int(round(v["score"])),
+            "why": v["why"],
+        }
+        for v in sorted(needs_map.values(), key=lambda x: (-x["score"], -len(x["apps"]), x["skill"]))
+    ]
+    message = f"Scanned {len(scanned_apps)} apps on {owner}; {refreshed} refreshed, {reused} unchanged."
+    payload = {
+        "owner": owner,
+        "scannedAt": now_str,
+        "canScan": bool(shutil.which("gh")),
+        "message": message,
+        "apps": scanned_apps,
+        "needs": needs,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+    state.event("info", f"app scan: {message}")
     return True
 
 
@@ -1841,6 +2119,7 @@ def ensure_focus_behaviours(
     *,
     creatures_dir: Path = CREATURES,
     brains_path: Path = REPO / "unite" / "brains.json",
+    app_scan_path: Path = APP_SCAN,
 ) -> bool:
     """Create missing queued behaviors for focus_model until complete + active pending >= target."""
     enabled, target = _focus_cfg(charter)
@@ -1875,10 +2154,21 @@ def ensure_focus_behaviours(
         return False
     kind = creature_kind(focus_model, creatures_dir)
     body_types_map = skill_body_types(state)
-    templates = list(((charter.get("model_focus") or {}).get("behavior_templates") or {}).get(kind) or [])
+    scan_needs = app_scan_ranking(app_scan_path).get("by_creature", {}).get(focus_model) or []
+    combined: list[dict] = [
+        {"skill": n["skill"], "title": n.get("title") or n["skill"], "reason": n.get("why") or ""}
+        for n in scan_needs
+        if n.get("skill")
+    ]
+    seen_tpl: set[str] = {str(t["skill"]) for t in combined}
+    for t in ((charter.get("model_focus") or {}).get("behavior_templates") or {}).get(kind) or []:
+        sid = str(t.get("skill") or "")
+        if sid and sid not in seen_tpl:
+            combined.append(t)
+            seen_tpl.add(sid)
     candidates = [
         t
-        for t in templates
+        for t in combined
         if t.get("skill")
         and str(t["skill"]) not in existing_skills
         and skill_fits_creature(str(t["skill"]), focus_model, body_types_map, creatures_dir=creatures_dir)

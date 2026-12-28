@@ -567,6 +567,62 @@ class WorkListAndRecipes(unittest.TestCase):
             bt_ids = {it["id"] for it in F.work_items(bt_state, bt_charter, {}, [], creatures_dir=cdir)}
             self.assertNotIn("every:audience_spider8-get_up", bt_ids)
             self.assertIn("every:go2-get_up", bt_ids)
+            # app_scan_ranking exposes per-creature repo needs and ensure_focus_behaviours prefers them over templates.
+            scan_path = froot / "app_scan.json"
+            scan_path.write_text(
+                json.dumps(
+                    {
+                        "owner": "punkouter27",
+                        "scannedAt": "2026-12-27T00:00:00Z",
+                        "apps": [
+                            {
+                                "repo": "PoRaceUnreal",
+                                "locked_creatures": ["go2"],
+                                "moves": [
+                                    {"skill": "banked_turn", "title": "Banked turn", "importance": 9, "known": False}
+                                ],
+                            }
+                        ],
+                        "needs": [
+                            {
+                                "skill": "banked_turn",
+                                "title": "Banked turn",
+                                "known": False,
+                                "apps": ["PoRaceUnreal"],
+                                "creatures": ["go2"],
+                                "score": 9,
+                                "why": "PoRaceUnreal: banked turns",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ranked = F.app_scan_ranking(scan_path)
+            self.assertEqual(ranked["by_creature"]["go2"][0]["skill"], "banked_turn")
+            focus_bt_charter = {
+                "max_attempts": 3,
+                "model_focus": {
+                    "enabled": True,
+                    "target_behaviors_per_model": 1,
+                    "max_queued_models": 1,
+                    "max_queued_behaviors": 5,
+                    "behavior_templates": {"quadruped": [{"skill": "hop_in_place", "title": "Hop"}]},
+                },
+            }
+            with mock.patch.object(F, "add_behaviour", return_value="go2_banked_turn") as mock_add:
+                self.assertTrue(
+                    F.ensure_focus_behaviours(
+                        "go2",
+                        bt_state,
+                        focus_bt_charter,
+                        {},
+                        creatures_dir=cdir,
+                        brains_path=brains_file,
+                        app_scan_path=scan_path,
+                    )
+                )
+                self.assertEqual(mock_add.call_args[0][0]["skill"], "banked_turn")
 
     def test_recipes_adjust_after_a_failed_attempt_and_jobs_are_one_brain(self):
         item = {

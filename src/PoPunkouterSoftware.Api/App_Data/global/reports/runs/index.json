@@ -17,6 +17,21 @@
       "before": null
     },
     {
+      "slug": "unite-factory-go2-sit-down-gpu-20261227-213909",
+      "title": "UNITE: sit_down on go2",
+      "brain": "factory_go2_sit_down_gpu_20261227_213909",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "sit_down",
+      "date": "2026-12-27",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-factory-go2-hold-centre-20261227-200902",
       "title": "UNITE: hold_centre on go2",
       "brain": "factory_go2_hold_centre_20261227_200902",
@@ -53,6 +68,21 @@
       "app": "UNITE",
       "creature": "go2",
       "skill": "get_up",
+      "date": "2026-12-27",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-factory-colab-go2-bow-play-20261227-213440",
+      "title": "UNITE: bow_play on go2",
+      "brain": "factory_colab_go2_bow_play_20261227_213440",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "bow_play",
       "date": "2026-12-27",
       "unite": true,
       "portable": true,

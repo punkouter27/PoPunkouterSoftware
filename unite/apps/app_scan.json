@@ -1,13 +1,13 @@
 {
   "owner": "punkouter27",
-  "scannedAt": "2026-12-17T03:14:33.6026167\u002B00:00",
-  "canScan": false,
-  "message": "Scanned 6 apps on punkouter27; 5 unchanged since the last scan, reused.",
+  "scannedAt": "2026-12-28T02:58:25Z",
+  "canScan": true,
+  "message": "Scanned 6 apps on punkouter27; 6 refreshed, 0 unchanged.",
   "apps": [
     {
       "repo": "PoBasketballUnreal",
-      "tree": "68ff31601fbeefa79bfa48d2879c8e839d5469ab",
-      "scannedAt": "2026-12-16T02:53:48.4050516\u002B00:00",
+      "tree": "3cd97291bde7ea24f31c6a24d2f9ecc6efffac38",
+      "scannedAt": "2026-12-28T02:58:25Z",
       "summary": "This is an autonomous streetball showcase in Unreal Engine where a MuJoCo-trained humanoid plays basketball on a court. The player mainly watches the character perform learned skills in real time rather than directly controlling it.",
       "characters": [
         "the streetball humanoid",
@@ -15,44 +15,51 @@
       ],
       "moves": [
         {
-          "skill": "stand",
-          "title": "stand and stay upright",
-          "evidence": "docs/01_requirements_contract.md: \u0027Tier 1 balance\u0027 and docs/03_implementation_plan.md A3: \u0027stands in nominal pose under gravity with zero action for 10 s (PD holds it)\u0027",
-          "importance": 10,
-          "known": true
-        },
-        {
           "skill": "dribble",
           "title": "stationary dribble",
-          "evidence": "docs/01_requirements_contract.md: \u0027Tier 3 stationary dribble (R / L / crossover)\u0027",
+          "evidence": "docs/01_requirements_contract.md: 'Tier 3 stationary dribble (R / L / crossover)'",
           "importance": 10,
           "known": true
         },
         {
           "skill": "jump_shot",
           "title": "pull-up jump shot",
-          "evidence": "docs/01_requirements_contract.md: \u0027Tier 5 pull-up jump shot\u0027",
+          "evidence": "docs/01_requirements_contract.md: 'Tier 5 pull-up jump shot'",
           "importance": 10,
           "known": false
         },
         {
-          "skill": "walk",
-          "title": "court traversal",
-          "evidence": "docs/01_requirements_contract.md: \u0027Tier 2 court traversal\u0027 and docs/03_implementation_plan.md: levels \u0027l0_stand.py \u2026 l4_shot.py\u0027",
+          "skill": "stand",
+          "title": "stand and stay upright",
+          "evidence": "docs/01_requirements_contract.md: 'Tier 1 balance' and docs/03_implementation_plan.md A3: 'stands in nominal pose under gravity with zero action for 10 s (PD holds it)'",
+          "importance": 10,
+          "known": true
+        },
+        {
+          "skill": "hold_centre",
+          "title": "Stay balanced when pushed",
+          "evidence": "README.md: A push to `master` runs `.github/workflows/deploy.yml`: Python checks, web build, deploy to the Azure Static Web App,",
           "importance": 9,
           "known": true
         },
         {
           "skill": "moving_dribble",
           "title": "moving dribble",
-          "evidence": "docs/01_requirements_contract.md: \u0027Tier 4 moving dribble with loose-ball scramble\u0027",
+          "evidence": "docs/01_requirements_contract.md: 'Tier 4 moving dribble with loose-ball scramble'",
           "importance": 9,
           "known": false
         },
         {
+          "skill": "walk",
+          "title": "court traversal",
+          "evidence": "docs/01_requirements_contract.md: 'Tier 2 court traversal' and docs/03_implementation_plan.md: levels 'l0_stand.py \u2026 l4_shot.py'",
+          "importance": 9,
+          "known": true
+        },
+        {
           "skill": "loose_ball_scramble",
           "title": "scramble for a loose ball",
-          "evidence": "docs/01_requirements_contract.md: \u0027Tier 4 moving dribble with loose-ball scramble\u0027 and asset names SW_Voice_scramble_start_01, SW_Voice_scramble_save_01",
+          "evidence": "docs/01_requirements_contract.md: 'Tier 4 moving dribble with loose-ball scramble' and asset names SW_Voice_scramble_start_01, SW_Voice_scramble_save_01",
           "importance": 8,
           "known": false
         }
@@ -65,17 +72,27 @@
       ],
       "sources": [
         "README.md",
-        "docs/01_requirements_contract.md",
-        "docs/02_character_blueprint.md",
-        "docs/03_implementation_plan.md",
-        "docs/env_setup.md"
+        "docs/01_requirements_contract.md"
       ],
-      "model": "gpt-5.4"
+      "model": "gpt-5.4",
+      "locked_creatures": [
+        "go2",
+        "unitree_r1_a5"
+      ],
+      "deployed_skills": {
+        "go2": [
+          "walk"
+        ],
+        "unitree_r1_a5": [
+          "stand",
+          "walk"
+        ]
+      }
     },
     {
       "repo": "PoOlympicUnreal",
-      "tree": "0cd34d1b04c9024e68b7b741bb08f63acf60e861",
-      "scannedAt": "2026-12-16T02:53:48.4053075\u002B00:00",
+      "tree": "4b683682125b20a5324f6830a269c9ae39a1e968",
+      "scannedAt": "2026-12-28T02:58:25Z",
       "summary": "PoOlympicUnreal is an autonomous stadium showcase where five physically simulated humanoid athletes compete in 8-lane heats across 11 athletic events under MuJoCo physics. The player mainly sets up lineups, starts events or series, and watches the athletes race, balance, recover, and navigate obstacles in broadcast-style presentations.",
       "characters": [
         "the athlete (Unitree R1, Matt, Zombie, Grandma, or Kim)",
@@ -85,15 +102,22 @@
         {
           "skill": "walk",
           "title": "run or jog down the course",
-          "evidence": "README.md: \u0027compete in 8-lane heats across 11 stadium events\u0027; docs/PRD.md: \u0027races, balance duels, recovery scrambles, and agility trials\u0027; docs/legacy_migration.md: \u0027r1_walk_v3_poolympic\u0027",
+          "evidence": "README.md: 'compete in 8-lane heats across 11 stadium events'; docs/PRD.md: 'races, balance duels, recovery scrambles, and agility trials'; docs/legacy_migration.md: 'r1_walk_v3_poolympic'",
           "importance": 10,
           "known": true
         },
         {
           "skill": "hold_centre",
           "title": "keep balance during disturbances",
-          "evidence": "docs/PRD.md: \u0027sprinting, slopes, and physical disturbances under realistic Earth conditions\u0027 and \u0027every stumble, recovery, collision\u0027; SPEC.md: reward/verification includes upright and fall conditions",
+          "evidence": "docs/PRD.md: 'sprinting, slopes, and physical disturbances under realistic Earth conditions' and 'every stumble, recovery, collision'; SPEC.md: reward/verification includes upright and fall conditions",
           "importance": 9,
+          "known": true
+        },
+        {
+          "skill": "crawl",
+          "title": "move on all fours",
+          "evidence": "MAPS: E08_30mAllFours",
+          "importance": 8,
           "known": true
         },
         {
@@ -106,21 +130,28 @@
         {
           "skill": "stand",
           "title": "stay upright at start and through events",
-          "evidence": "SPEC.md: falls are detected when \u0027height \u003C 0.55 \u00D7 home\u0027 or \u0027|g_z| \u003C 0.3\u0027; docs/PRD.md: athletes are \u0027visibly simulated with physically consistent posture\u0027",
-          "importance": 8,
-          "known": true
-        },
-        {
-          "skill": "crawl",
-          "title": "move on all fours",
-          "evidence": "MAPS: E08_30mAllFours",
+          "evidence": "SPEC.md: falls are detected when 'height < 0.55 \u00d7 home' or '|g_z| < 0.3'; docs/PRD.md: athletes are 'visibly simulated with physically consistent posture'",
           "importance": 8,
           "known": true
         },
         {
           "skill": "get_up",
           "title": "recover after falling",
-          "evidence": "docs/PRD.md: \u0027recovery scrambles\u0027 and \u0027every stumble, recovery, collision\u0027; MAPS: E27_ResurrectionDash strongly implies a recovery-focused event",
+          "evidence": "docs/PRD.md: 'recovery scrambles' and 'every stumble, recovery, collision'; MAPS: E27_ResurrectionDash strongly implies a recovery-focused event",
+          "importance": 7,
+          "known": false
+        },
+        {
+          "skill": "hurdle_jump",
+          "title": "Obstacle / hurdle jump",
+          "evidence": "docs/PRD.md: - **Unbuilt Legacy Catalog Events & Experimental Brawl Arenas (Post-MVP Roadmap):** E15 (Cross-Country Rubble), E16 (Platform Drop), E17 (Stadium Stair Climb), E20 (Low Hurdle Dash), E21 (Sandpit Long",
+          "importance": 7,
+          "known": false
+        },
+        {
+          "skill": "slope_climb",
+          "title": "Ramp & steep slope climb",
+          "evidence": "docs/PRD.md: - **Profile:** Robotics fan, engineer, or demo-booth visitor interested in observing how autonomous humanoid agents\u2014especially the Unitree R1\u2014handle balance, recovery, sprinting, slopes, and physical ",
           "importance": 7,
           "known": false
         },
@@ -134,7 +165,7 @@
         {
           "skill": "walk_slow",
           "title": "careful slow walking on narrow or steep sections",
-          "evidence": "MAPS: E01_IronPedestal, E13_SteeplechaseJog, E14_AlpineRamp; SPEC.md: slope calibrated to 8.0\u00B0",
+          "evidence": "MAPS: E01_IronPedestal, E13_SteeplechaseJog, E14_AlpineRamp; SPEC.md: slope calibrated to 8.0\u00b0",
           "importance": 6,
           "known": true
         },
@@ -173,18 +204,24 @@
       ],
       "sources": [
         "README.md",
-        "SPEC.md",
         "docs/PRD.md",
-        "docs/ROADMAP.md",
-        "docs/legacy_migration.md",
-        "PoOlympicUnreal.uproject"
+        "docs/ROADMAP.md"
       ],
-      "model": "gpt-5.4"
+      "model": "gpt-5.4",
+      "locked_creatures": [
+        "unitree_r1_a5"
+      ],
+      "deployed_skills": {
+        "unitree_r1_a5": [
+          "stand",
+          "walk"
+        ]
+      }
     },
     {
       "repo": "PoSlapUnreal",
-      "tree": "cc1b2148377f6f9440be9283564549c9b0c54b1c",
-      "scannedAt": "2026-12-16T02:53:48.4053383\u002B00:00",
+      "tree": "564c1de61baa00907978897a4fa43eb818519d60",
+      "scannedAt": "2026-12-28T02:58:25Z",
       "summary": "PoSlap Unreal is a competitive Power Slap simulation in Unreal where MuJoCo-driven humanoid athletes face off in autonomous matches, with the player influencing strike power/accuracy and defender brace timing. Players watch or present slap bouts between characters like Grandpa and Kim in an arena with commentary, cameras, and tournament-style presentation.",
       "characters": [
         "the slap athlete / striker",
@@ -195,51 +232,58 @@
       ],
       "moves": [
         {
+          "skill": "brace_defence",
+          "title": "brace to receive a slap",
+          "evidence": "docs/BRAIN_IO.md: Defender role (-1) and input 141 is 'defence command: player brace timing (+1 brace now)'.",
+          "importance": 10,
+          "known": false
+        },
+        {
           "skill": "stand",
           "title": "stand balanced in the arena",
-          "evidence": "README.md: \u0027MuJoCo moves the athletes\u0027; docs/BRAIN_IO.md observation includes pelvis height, gravity direction, and foot contacts; role 0 target is own foot-box centre, implying upright stance control.",
+          "evidence": "README.md: 'MuJoCo moves the athletes'; docs/BRAIN_IO.md observation includes pelvis height, gravity direction, and foot contacts; role 0 target is own foot-box centre, implying upright stance control.",
           "importance": 10,
           "known": true
         },
         {
           "skill": "throw_slap",
           "title": "deliver a palm slap strike",
-          "evidence": "README.md: \u0027Power Slap biomechanics simulation\u0027; \u0027Striker (\u002B1)\u0027 role; Grandpa has \u002712.8 m/s palm strikes\u0027 and Kim \u002711.6 m/s\u0027; docs/BRAIN_IO.md includes \u0027strike command\u0027 and opponent last strike stats.",
+          "evidence": "README.md: 'Power Slap biomechanics simulation'; 'Striker (+1)' role; Grandpa has '12.8 m/s palm strikes' and Kim '11.6 m/s'; docs/BRAIN_IO.md includes 'strike command' and opponent last strike stats.",
           "importance": 10,
           "known": false
         },
         {
-          "skill": "brace_defence",
-          "title": "brace to receive a slap",
-          "evidence": "docs/BRAIN_IO.md: Defender role (-1) and input 141 is \u0027defence command: player brace timing (\u002B1 brace now)\u0027.",
+          "skill": "walk",
+          "title": "Walk & race forward",
+          "evidence": "README.md: | `INSULT` | the walk-in introduction; the striker at each new turn |",
           "importance": 10,
-          "known": false
+          "known": true
         },
         {
           "skill": "arm_reach",
           "title": "reach the striking arm toward target",
-          "evidence": "docs/BRAIN_IO.md: target is opponent \u0027head geom centre\u0027; observations include own palm position (130\u2013132) and palm facing (133\u2013135), which directly support guided hand placement.",
+          "evidence": "docs/BRAIN_IO.md: target is opponent 'head geom centre'; observations include own palm position (130\u2013132) and palm facing (133\u2013135), which directly support guided hand placement.",
           "importance": 9,
-          "known": true
-        },
-        {
-          "skill": "hold_centre",
-          "title": "hold position on the spot",
-          "evidence": "docs/BRAIN_IO.md: role 0 uses \u0027own foot-box centre \u2212 pelvis\u0027 as the target, and the unified policy has a Guard (0) role.",
-          "importance": 8,
           "known": true
         },
         {
           "skill": "footwork",
           "title": "step and reposition while slapping",
-          "evidence": "docs/reward_config.md penalizes \u0027foot_slip\u0027 in both envs and docs/BRAIN_IO.md defines heel/toe world contacts, showing deliberate foot placement matters during slap bouts.",
+          "evidence": "docs/reward_config.md penalizes 'foot_slip' in both envs and docs/BRAIN_IO.md defines heel/toe world contacts, showing deliberate foot placement matters during slap bouts.",
+          "importance": 8,
+          "known": true
+        },
+        {
+          "skill": "hold_centre",
+          "title": "hold position on the spot",
+          "evidence": "docs/BRAIN_IO.md: role 0 uses 'own foot-box centre \u2212 pelvis' as the target, and the unified policy has a Guard (0) role.",
           "importance": 8,
           "known": true
         },
         {
           "skill": "waist_twist",
           "title": "wind up the trunk for power",
-          "evidence": "README.md: Grandpa uses a \u0027deep 34\u00B0 trunk wind-up\u0027 and Kim a \u0027snappy whip\u0027 with crouch, indicating torso rotation/lean is part of the motion.",
+          "evidence": "README.md: Grandpa uses a 'deep 34\u00b0 trunk wind-up' and Kim a 'snappy whip' with crouch, indicating torso rotation/lean is part of the motion.",
           "importance": 7,
           "known": true
         }
@@ -247,7 +291,7 @@
       "creatures": [
         {
           "title": "crowd worm",
-          "why": "README.md calls this an \u0027RL Spectator Arena\u0027, and small trained creatures are suitable as autonomous sideline spectators in the arena crowd."
+          "why": "README.md calls this an 'RL Spectator Arena', and small trained creatures are suitable as autonomous sideline spectators in the arena crowd."
         },
         {
           "title": "crowd spider",
@@ -264,17 +308,23 @@
       ],
       "sources": [
         "README.md",
-        "docs/BRAIN_IO.md",
-        "docs/reward_config.md",
-        "docs/showcase.md",
-        "PoSlapUnreal.uproject"
+        "docs/BRAIN_IO.md"
       ],
-      "model": "gpt-5.4"
+      "model": "gpt-5.4",
+      "locked_creatures": [
+        "unitree_r1_a5"
+      ],
+      "deployed_skills": {
+        "unitree_r1_a5": [
+          "stand",
+          "walk"
+        ]
+      }
     },
     {
       "repo": "PoRaceUnreal",
-      "tree": "c3ce8bfce00e01a6bbe8f2bd086a1d9b546ac11f",
-      "scannedAt": "2026-12-16T02:53:48.4053604\u002B00:00",
+      "tree": "aae2c25446414d482bd3fc83d60eabf0b03bfcb9",
+      "scannedAt": "2026-12-28T02:58:25Z",
       "summary": "PoRaceUnreal is a watch-only racing game where the player chooses a track and a lineup, then watches physically simulated racers run under MuJoCo physics with broadcast-style presentation. The repo shows races between trained creatures including Blue the dog and Matt the human, with no direct steering and no hand-authored animation.",
       "characters": [
         "Blue the dog (racer)",
@@ -285,36 +335,64 @@
         {
           "skill": "walk",
           "title": "run and race locomotion",
-          "evidence": "docs/PRD.md A2: \u0027Blue walks, runs fast, takes banked turns...\u0027 and \u0027Matt walks and jogs\u0027.",
+          "evidence": "docs/PRD.md A2: 'Blue walks, runs fast, takes banked turns...' and 'Matt walks and jogs'.",
           "importance": 10,
           "known": true
         },
         {
           "skill": "stand",
           "title": "stay upright while racing",
-          "evidence": "docs/PRD.md Executive summary: \u0027Every racer is a physically realistic body driven by a brain that learned to move\u0027; racers can stumble or recover, implying upright balance is fundamental. Also docs/spec.md: \u0027MuJoCo moves the racers; Unreal\u2026",
+          "evidence": "docs/PRD.md Executive summary: 'Every racer is a physically realistic body driven by a brain that learned to move'; racers can stumble or recover, implying upright balance is fundamental. Also docs/spec.md: 'MuJoCo moves the racers; Unreal\u2026",
           "importance": 9,
-          "known": true
-        },
-        {
-          "skill": "hold_centre",
-          "title": "keep balance during turns and disturbances",
-          "evidence": "docs/PRD.md Executive summary mentions \u0027a stumble, a recovery or a pass happens because of the body, the brain and the track\u0027; docs/PRD.md A2 says Blue \u0027takes banked turns\u0027.",
-          "importance": 8,
           "known": true
         },
         {
           "skill": "get_up",
           "title": "get up after a fall",
-          "evidence": "docs/PRD.md A2: \u0027Blue ... gets up after a fall.\u0027 Also docs/joint_order.md has a separate \u0027Getup\u0027 observation/action mode.",
+          "evidence": "docs/PRD.md A2: 'Blue ... gets up after a fall.' Also docs/joint_order.md has a separate 'Getup' observation/action mode.",
           "importance": 8,
           "known": false
+        },
+        {
+          "skill": "hold_centre",
+          "title": "keep balance during turns and disturbances",
+          "evidence": "docs/PRD.md Executive summary mentions 'a stumble, a recovery or a pass happens because of the body, the brain and the track'; docs/PRD.md A2 says Blue 'takes banked turns'.",
+          "importance": 8,
+          "known": true
+        },
+        {
+          "skill": "slope_climb",
+          "title": "Ramp & steep slope climb",
+          "evidence": "docs/ROADMAP.md: - **Additional track types:** Banked Oval (`banked_oval`) and Steeplechase (`steeplechase`) once deployed UNITE v4 brains are certified for slopes/obstacles.",
+          "importance": 7,
+          "known": false
+        },
+        {
+          "skill": "sprint_start",
+          "title": "Explosive grid launch",
+          "evidence": "docs/PRD.md: - All 8 racers line up cleanly on the starting grid without overlapping or clipping.",
+          "importance": 7,
+          "known": false
+        },
+        {
+          "skill": "walk_slow",
+          "title": "Walk slowly and stop when told",
+          "evidence": "docs/PRD.md: | 30-second idle **Attract Mode** cycling Quick Start races | Banked and steeplechase tracks until deployed agents are certified for them |",
+          "importance": 6,
+          "known": true
+        },
+        {
+          "skill": "crawl_patrol",
+          "title": "Crawl back and forth along a line",
+          "evidence": "docs/PRD.md: - Packages carrying only non-racing behaviors (such as sideline patrol) are excluded from the 8 racing slots and placed as sideline spectators where applicable.",
+          "importance": 5,
+          "known": true
         }
       ],
       "creatures": [
         {
           "title": "worm",
-          "why": "The developer notes small extra creatures such as worms can be built and trained for crowds and scenery; docs/PRD.md says this version is \u0027minus audience interference\u0027, so crowd/background creatures fit as non-interfering scene dressing."
+          "why": "The developer notes small extra creatures such as worms can be built and trained for crowds and scenery; docs/PRD.md says this version is 'minus audience interference', so crowd/background creatures fit as non-interfering scene dressing."
         },
         {
           "title": "spider",
@@ -333,16 +411,35 @@
         "README.md",
         "docs/PRD.md",
         "docs/spec.md",
-        "docs/joint_order.md",
-        "docs/proposals_20261027.md",
-        "PoRaceUnreal.uproject"
+        "docs/ROADMAP.md"
       ],
-      "model": "gpt-5.4"
+      "model": "gpt-5.4",
+      "locked_creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5"
+      ],
+      "deployed_skills": {
+        "audience_worm3": [
+          "crawl_patrol"
+        ],
+        "go2": [
+          "get_up",
+          "hold_centre",
+          "hop_in_place",
+          "walk"
+        ],
+        "unitree_r1_a5": [
+          "stand",
+          "walk",
+          "walk_slow"
+        ]
+      }
     },
     {
       "repo": "PoHillKingUnreal",
-      "tree": "34a653d9036634bca46fd44d47e45f463485ce38",
-      "scannedAt": "2026-12-17T03:14:26.8759883\u002B00:00",
+      "tree": "45633c088623e9975db97296dfa7f53601dff8fc",
+      "scannedAt": "2026-12-28T02:58:25Z",
       "summary": "PoHillKingUnreal is an Unreal Engine king-of-the-hill spectator game where eight Unitree R1 humanoid robots compete on a summit as the sea rises. The player mainly watches matches and tournaments, follows results and Elo, and the robots are steered either by a shared walking brain plus game-side coach or, in a proposed amendment, by a game-only hill-fight brain.",
       "characters": [
         "the eight Unitree R1 robots (fighters)",
@@ -351,38 +448,45 @@
       ],
       "moves": [
         {
-          "skill": "walk",
-          "title": "commanded walking and turning",
-          "evidence": "docs/PRD.md A1: \u0027train an R1 brain that can stand, walk forwards, backwards and sideways, and turn on command\u0027",
+          "skill": "stand",
+          "title": "stand upright",
+          "evidence": "docs/PRD.md A1: 'train an R1 brain that can stand, walk forwards, backwards and sideways, and turn on command'",
           "importance": 10,
           "known": true
         },
         {
-          "skill": "stand",
-          "title": "stand upright",
-          "evidence": "docs/PRD.md A1: \u0027train an R1 brain that can stand, walk forwards, backwards and sideways, and turn on command\u0027",
+          "skill": "walk",
+          "title": "commanded walking and turning",
+          "evidence": "docs/PRD.md A1: 'train an R1 brain that can stand, walk forwards, backwards and sideways, and turn on command'",
           "importance": 10,
           "known": true
         },
         {
           "skill": "hold_centre",
           "title": "balance against pushes",
-          "evidence": "README.md: \u0027PoHillKingUnreal is the first game where that brain has to survive a crowd: bumps, shoves and edges\u0027; docs/AMENDMENT-01-hill-brain.md curriculum step 1: \u0027alone: hold the centre against random pushes\u0027",
+          "evidence": "README.md: 'PoHillKingUnreal is the first game where that brain has to survive a crowd: bumps, shoves and edges'; docs/AMENDMENT-01-hill-brain.md curriculum step 1: 'alone: hold the centre against random pushes'",
           "importance": 9,
           "known": true
         },
         {
           "skill": "footwork",
           "title": "step around near the summit",
-          "evidence": "docs/PRD.md A1 requires walking \u0027forwards, backwards and sideways\u0027; docs/AMENDMENT-01-hill-brain.md says the brain must \u0027keep away from the edge\u0027 and \u0027back off the edge\u0027",
+          "evidence": "docs/PRD.md A1 requires walking 'forwards, backwards and sideways'; docs/AMENDMENT-01-hill-brain.md says the brain must 'keep away from the edge' and 'back off the edge'",
           "importance": 8,
           "known": true
         },
         {
           "skill": "push_opponent",
           "title": "shove another robot off balance",
-          "evidence": "README.md: \u0027Eight Unitree R1 robots fight for a mountain summit\u0027; docs/AMENDMENT-01-hill-brain.md: \u0027the training should teach the agent to balance and move and not fall off the platform, but also try to push the other humanoids off it\u0027",
+          "evidence": "README.md: 'Eight Unitree R1 robots fight for a mountain summit'; docs/AMENDMENT-01-hill-brain.md: 'the training should teach the agent to balance and move and not fall off the platform, but also try to push the other humanoids off it'",
           "importance": 8,
+          "known": false
+        },
+        {
+          "skill": "slope_climb",
+          "title": "Ramp & steep slope climb",
+          "evidence": "docs/PRD.md: on flat ground, slopes and rocky, lumpy terrain. The same brain file is then shown working, unchanged, in four places:",
+          "importance": 7,
           "known": false
         }
       ],
@@ -408,16 +512,24 @@
         "README.md",
         "docs/PRD.md",
         "docs/SPEC.md",
-        "docs/AMENDMENT-01-hill-brain.md",
-        "PoHillKingUnreal.uproject"
+        "docs/AMENDMENT-01-hill-brain.md"
       ],
-      "model": "gpt-5.4"
+      "model": "gpt-5.4",
+      "locked_creatures": [
+        "unitree_r1_a5"
+      ],
+      "deployed_skills": {
+        "unitree_r1_a5": [
+          "stand",
+          "walk"
+        ]
+      }
     },
     {
       "repo": "PoBoxUnreal",
-      "tree": "675b06df5957ec2a37a5dab8995d7f5193bd300e",
-      "scannedAt": "2026-12-16T02:53:48.4053908\u002B00:00",
-      "summary": "PoBoxUnreal is a physics boxing simulator in Unreal where two Unitree R1 humanoids share a boxing ring and are driven by ONNX neural-network brains trained in MuJoCo. Right now it plays mostly as an automated or lightly steered bout: the viewer watches rounds, knockdowns and camera cuts, while the intended player control is to steer the red robot\u0027s movement/footwork rather than punch directly.",
+      "tree": "0a23f172361581803f871b88498a425edf345780",
+      "scannedAt": "2026-12-28T02:58:25Z",
+      "summary": "PoBoxUnreal is a physics boxing simulator in Unreal where two Unitree R1 humanoids share a boxing ring and are driven by ONNX neural-network brains trained in MuJoCo. Right now it plays mostly as an automated or lightly steered bout: the viewer watches rounds, knockdowns and camera cuts, while the intended player control is to steer the red robot's movement/footwork rather than punch directly.",
       "characters": [
         "red R1 boxer (player/intended player-controlled)",
         "blue R1 boxer (opponent/autopilot)",
@@ -425,32 +537,46 @@
       ],
       "moves": [
         {
-          "skill": "stand",
-          "title": "stand upright",
-          "evidence": "README.md: \u0027The best brain is stand_r1_gpu10b_dev\u0027 and \u0027a stand brain is always commanded zero\u0027; docs/ROADMAP.md milestone 1: \u0027the first skill is stand\u0027.",
+          "skill": "footwork",
+          "title": "boxing footwork locomotion",
+          "evidence": "docs/PRD.md \u00a74 lists 'footwork (stand, walk, turn, step back, absorb shoves)' as the core portable skill; README.md diagram shows unite_train.py '--skill stand|footwork'.",
           "importance": 10,
           "known": true
         },
         {
-          "skill": "footwork",
-          "title": "boxing footwork locomotion",
-          "evidence": "docs/PRD.md \u00A74 lists \u0027footwork (stand, walk, turn, step back, absorb shoves)\u0027 as the core portable skill; README.md diagram shows unite_train.py \u0027--skill stand|footwork\u0027.",
+          "skill": "stand",
+          "title": "stand upright",
+          "evidence": "README.md: 'The best brain is stand_r1_gpu10b_dev' and 'a stand brain is always commanded zero'; docs/ROADMAP.md milestone 1: 'the first skill is stand'.",
           "importance": 10,
           "known": true
+        },
+        {
+          "skill": "get_up",
+          "title": "Get up from the ground",
+          "evidence": "docs/PRD.md: | `get_up` | recovery | \u2014 | later | open | a fall is a termination under R36, so get-up needs its own env. Decided in a later session |",
+          "importance": 9,
+          "known": false
         },
         {
           "skill": "walk",
           "title": "walk in commanded directions",
-          "evidence": "docs/PRD.md \u00A74: footwork commands include \u0027vx \u22120.5\u20261.0 m/s, vy \u00B10.3 m/s, \u03C9z \u00B11.0 rad/s\u0027; \u00A71 says the player steers with WASD or gamepad.",
+          "evidence": "docs/PRD.md \u00a74: footwork commands include 'vx \u22120.5\u20261.0 m/s, vy \u00b10.3 m/s, \u03c9z \u00b11.0 rad/s'; \u00a71 says the player steers with WASD or gamepad.",
           "importance": 9,
           "known": true
         },
         {
           "skill": "hold_centre",
           "title": "keep balance when shoved",
-          "evidence": "docs/PRD.md amendment: robots should \u0027learn basic behaviours like how to balance and move\u0027; docs/PRD.md \u00A74 says footwork includes \u0027absorb shoves\u0027; README.md says a fall causes knockdown.",
+          "evidence": "docs/PRD.md amendment: robots should 'learn basic behaviours like how to balance and move'; docs/PRD.md \u00a74 says footwork includes 'absorb shoves'; README.md says a fall causes knockdown.",
           "importance": 8,
           "known": true
+        },
+        {
+          "skill": "slope_climb",
+          "title": "Ramp & steep slope climb",
+          "evidence": "docs/PRD.md: | roughness / slope | 0 m / 0\u00b0 (a flat canvas; the ring is level) | \u2264 0.03 m / \u2264 8\u00b0 | inside |",
+          "importance": 7,
+          "known": false
         }
       ],
       "creatures": [
@@ -462,90 +588,172 @@
       "sources": [
         "README.md",
         "docs/PRD.md",
-        "docs/ROADMAP.md",
-        "PoBoxUnreal.uproject"
+        "docs/ROADMAP.md"
       ],
-      "model": "gpt-5.4"
+      "model": "gpt-5.4",
+      "locked_creatures": [
+        "audience_worm3",
+        "unitree_r1_a5",
+        "worm3"
+      ],
+      "deployed_skills": {
+        "audience_worm3": [
+          "crawl_patrol"
+        ],
+        "unitree_r1_a5": [
+          "footwork"
+        ]
+      }
     }
   ],
   "needs": [
     {
-      "skill": "stand",
-      "title": "Stand up and stay upright",
-      "known": true,
-      "apps": [
-        "PoBasketballUnreal",
-        "PoSlapUnreal",
-        "PoHillKingUnreal",
-        "PoBoxUnreal",
-        "PoRaceUnreal",
-        "PoOlympicUnreal"
-      ],
-      "score": 57,
-      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: \u0027Tier 1 balance\u0027 and docs/03_implementation_plan.md A3: \u0027stands in nominal pose under gravity with zero action for 10 s (PD holds it)\u0027"
-    },
-    {
       "skill": "walk",
-      "title": "Walk to commanded speeds",
+      "title": "court traversal",
       "known": true,
       "apps": [
+        "PoBasketballUnreal",
         "PoOlympicUnreal",
+        "PoSlapUnreal",
         "PoRaceUnreal",
         "PoHillKingUnreal",
-        "PoBasketballUnreal",
         "PoBoxUnreal"
       ],
-      "score": 48,
-      "why": "PoOlympicUnreal: README.md: \u0027compete in 8-lane heats across 11 stadium events\u0027; docs/PRD.md: \u0027races, balance duels, recovery scrambles, and agility trials\u0027; docs/legacy_migration.md: \u0027r1_walk_v3_poolympic\u0027"
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5",
+        "worm3"
+      ],
+      "score": 58,
+      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: 'Tier 2 court traversal' and docs/03_implementation_plan.md: levels 'l0_stand.py \u2026 l4_shot.py'"
+    },
+    {
+      "skill": "stand",
+      "title": "stand and stay upright",
+      "known": true,
+      "apps": [
+        "PoBasketballUnreal",
+        "PoOlympicUnreal",
+        "PoSlapUnreal",
+        "PoRaceUnreal",
+        "PoHillKingUnreal",
+        "PoBoxUnreal"
+      ],
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5",
+        "worm3"
+      ],
+      "score": 57,
+      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: 'Tier 1 balance' and docs/03_implementation_plan.md A3: 'stands in nominal pose under gravity with zero action for 10 s (PD holds it)'"
     },
     {
       "skill": "hold_centre",
-      "title": "Stay balanced on the spot when pushed",
+      "title": "Stay balanced when pushed",
       "known": true,
       "apps": [
+        "PoBasketballUnreal",
         "PoOlympicUnreal",
-        "PoHillKingUnreal",
         "PoSlapUnreal",
         "PoRaceUnreal",
+        "PoHillKingUnreal",
         "PoBoxUnreal"
       ],
-      "score": 42,
-      "why": "PoOlympicUnreal: docs/PRD.md: \u0027sprinting, slopes, and physical disturbances under realistic Earth conditions\u0027 and \u0027every stumble, recovery, collision\u0027; SPEC.md: reward/verification includes upright and fall conditions"
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5",
+        "worm3"
+      ],
+      "score": 51,
+      "why": "PoBasketballUnreal: README.md: A push to `master` runs `.github/workflows/deploy.yml`: Python checks, web build, deploy to the Azure Static Web App,"
     },
     {
       "skill": "footwork",
-      "title": "Step around in place",
+      "title": "step around precisely for agility events",
       "known": true,
       "apps": [
-        "PoBoxUnreal",
         "PoOlympicUnreal",
         "PoSlapUnreal",
-        "PoHillKingUnreal"
+        "PoHillKingUnreal",
+        "PoBoxUnreal"
+      ],
+      "creatures": [
+        "audience_worm3",
+        "unitree_r1_a5",
+        "worm3"
       ],
       "score": 34,
-      "why": "PoBoxUnreal: docs/PRD.md \u00A74 lists \u0027footwork (stand, walk, turn, step back, absorb shoves)\u0027 as the core portable skill; README.md diagram shows unite_train.py \u0027--skill stand|footwork\u0027."
+      "why": "PoOlympicUnreal: MAPS: E11_SlalomSprint, E12_360Turntable, E13_SteeplechaseJog indicate stepping and direction changes in place and around obstacles"
+    },
+    {
+      "skill": "slope_climb",
+      "title": "Ramp & steep slope climb",
+      "known": false,
+      "apps": [
+        "PoOlympicUnreal",
+        "PoRaceUnreal",
+        "PoHillKingUnreal",
+        "PoBoxUnreal"
+      ],
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5",
+        "worm3"
+      ],
+      "score": 28,
+      "why": "PoOlympicUnreal: docs/PRD.md: - **Profile:** Robotics fan, engineer, or demo-booth visitor interested in observing how autonomous humanoid agents\u2014especially the Unitree R1\u2014handle balance, recovery, sprinting, slopes, "
     },
     {
       "skill": "get_up",
-      "title": "get up after a fall",
+      "title": "recover after falling",
       "known": false,
       "apps": [
+        "PoOlympicUnreal",
         "PoRaceUnreal",
-        "PoOlympicUnreal"
+        "PoBoxUnreal"
       ],
-      "score": 15,
-      "why": "PoRaceUnreal: docs/PRD.md A2: \u0027Blue ... gets up after a fall.\u0027 Also docs/joint_order.md has a separate \u0027Getup\u0027 observation/action mode."
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5",
+        "worm3"
+      ],
+      "score": 24,
+      "why": "PoOlympicUnreal: docs/PRD.md: 'recovery scrambles' and 'every stumble, recovery, collision'; MAPS: E27_ResurrectionDash strongly implies a recovery-focused event"
     },
     {
       "skill": "waist_twist",
-      "title": "Twist or lean the upper body on the stand",
+      "title": "turn the body for spin events",
       "known": true,
       "apps": [
-        "PoSlapUnreal",
-        "PoOlympicUnreal"
+        "PoOlympicUnreal",
+        "PoSlapUnreal"
+      ],
+      "creatures": [
+        "unitree_r1_a5"
       ],
       "score": 13,
-      "why": "PoSlapUnreal: README.md: Grandpa uses a \u0027deep 34\u00B0 trunk wind-up\u0027 and Kim a \u0027snappy whip\u0027 with crouch, indicating torso rotation/lean is part of the motion."
+      "why": "PoOlympicUnreal: MAPS: E12_360Turntable"
+    },
+    {
+      "skill": "walk_slow",
+      "title": "careful slow walking on narrow or steep sections",
+      "known": true,
+      "apps": [
+        "PoOlympicUnreal",
+        "PoRaceUnreal"
+      ],
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5"
+      ],
+      "score": 12,
+      "why": "PoOlympicUnreal: MAPS: E01_IronPedestal, E13_SteeplechaseJog, E14_AlpineRamp; SPEC.md: slope calibrated to 8.0\u00b0"
     },
     {
       "skill": "brace_defence",
@@ -554,18 +762,25 @@
       "apps": [
         "PoSlapUnreal"
       ],
+      "creatures": [
+        "unitree_r1_a5"
+      ],
       "score": 10,
-      "why": "PoSlapUnreal: docs/BRAIN_IO.md: Defender role (-1) and input 141 is \u0027defence command: player brace timing (\u002B1 brace now)\u0027."
+      "why": "PoSlapUnreal: docs/BRAIN_IO.md: Defender role (-1) and input 141 is 'defence command: player brace timing (+1 brace now)'."
     },
     {
       "skill": "dribble",
-      "title": "Dribble a basketball with the right hand, standing (app brain for PoBasketballUnreal)",
+      "title": "stationary dribble",
       "known": true,
       "apps": [
         "PoBasketballUnreal"
       ],
+      "creatures": [
+        "go2",
+        "unitree_r1_a5"
+      ],
       "score": 10,
-      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: \u0027Tier 3 stationary dribble (R / L / crossover)\u0027"
+      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: 'Tier 3 stationary dribble (R / L / crossover)'"
     },
     {
       "skill": "jump_shot",
@@ -574,8 +789,12 @@
       "apps": [
         "PoBasketballUnreal"
       ],
+      "creatures": [
+        "go2",
+        "unitree_r1_a5"
+      ],
       "score": 10,
-      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: \u0027Tier 5 pull-up jump shot\u0027"
+      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: 'Tier 5 pull-up jump shot'"
     },
     {
       "skill": "throw_slap",
@@ -584,18 +803,24 @@
       "apps": [
         "PoSlapUnreal"
       ],
+      "creatures": [
+        "unitree_r1_a5"
+      ],
       "score": 10,
-      "why": "PoSlapUnreal: README.md: \u0027Power Slap biomechanics simulation\u0027; \u0027Striker (\u002B1)\u0027 role; Grandpa has \u002712.8 m/s palm strikes\u0027 and Kim \u002711.6 m/s\u0027; docs/BRAIN_IO.md includes \u0027strike command\u0027 and opponent last strike stats."
+      "why": "PoSlapUnreal: README.md: 'Power Slap biomechanics simulation'; 'Striker (+1)' role; Grandpa has '12.8 m/s palm strikes' and Kim '11.6 m/s'; docs/BRAIN_IO.md includes 'strike command' and opponent last strike stats."
     },
     {
       "skill": "arm_reach",
-      "title": "Reach an arm forward on the stand",
+      "title": "reach the striking arm toward target",
       "known": true,
       "apps": [
         "PoSlapUnreal"
       ],
+      "creatures": [
+        "unitree_r1_a5"
+      ],
       "score": 9,
-      "why": "PoSlapUnreal: docs/BRAIN_IO.md: target is opponent \u0027head geom centre\u0027; observations include own palm position (130\u2013132) and palm facing (133\u2013135), which directly support guided hand placement."
+      "why": "PoSlapUnreal: docs/BRAIN_IO.md: target is opponent 'head geom centre'; observations include own palm position (130\u2013132) and palm facing (133\u2013135), which directly support guided hand placement."
     },
     {
       "skill": "moving_dribble",
@@ -604,15 +829,22 @@
       "apps": [
         "PoBasketballUnreal"
       ],
+      "creatures": [
+        "go2",
+        "unitree_r1_a5"
+      ],
       "score": 9,
-      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: \u0027Tier 4 moving dribble with loose-ball scramble\u0027"
+      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: 'Tier 4 moving dribble with loose-ball scramble'"
     },
     {
       "skill": "crawl",
-      "title": "Crawl slowly forward",
+      "title": "move on all fours",
       "known": true,
       "apps": [
         "PoOlympicUnreal"
+      ],
+      "creatures": [
+        "unitree_r1_a5"
       ],
       "score": 8,
       "why": "PoOlympicUnreal: MAPS: E08_30mAllFours"
@@ -624,8 +856,12 @@
       "apps": [
         "PoBasketballUnreal"
       ],
+      "creatures": [
+        "go2",
+        "unitree_r1_a5"
+      ],
       "score": 8,
-      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: \u0027Tier 4 moving dribble with loose-ball scramble\u0027 and asset names SW_Voice_scramble_start_01, SW_Voice_scramble_save_01"
+      "why": "PoBasketballUnreal: docs/01_requirements_contract.md: 'Tier 4 moving dribble with loose-ball scramble' and asset names SW_Voice_scramble_start_01, SW_Voice_scramble_save_01"
     },
     {
       "skill": "push_opponent",
@@ -634,35 +870,77 @@
       "apps": [
         "PoHillKingUnreal"
       ],
+      "creatures": [
+        "unitree_r1_a5"
+      ],
       "score": 8,
-      "why": "PoHillKingUnreal: README.md: \u0027Eight Unitree R1 robots fight for a mountain summit\u0027; docs/AMENDMENT-01-hill-brain.md: \u0027the training should teach the agent to balance and move and not fall off the platform, but also try to push the other humanoids off it\u0027"
+      "why": "PoHillKingUnreal: README.md: 'Eight Unitree R1 robots fight for a mountain summit'; docs/AMENDMENT-01-hill-brain.md: 'the training should teach the agent to balance and move and not fall off the platform, but also try "
     },
     {
-      "skill": "walk_slow",
-      "title": "Walk slowly and stop when told (the real robot\u0027s first walk)",
+      "skill": "hurdle_jump",
+      "title": "Obstacle / hurdle jump",
+      "known": false,
+      "apps": [
+        "PoOlympicUnreal"
+      ],
+      "creatures": [
+        "unitree_r1_a5"
+      ],
+      "score": 7,
+      "why": "PoOlympicUnreal: docs/PRD.md: - **Unbuilt Legacy Catalog Events & Experimental Brawl Arenas (Post-MVP Roadmap):** E15 (Cross-Country Rubble), E16 (Platform Drop), E17 (Stadium Stair Climb), E20 (Low Hurdle Dash), E21 "
+    },
+    {
+      "skill": "sprint_start",
+      "title": "Explosive grid launch",
+      "known": false,
+      "apps": [
+        "PoRaceUnreal"
+      ],
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5"
+      ],
+      "score": 7,
+      "why": "PoRaceUnreal: docs/PRD.md: - All 8 racers line up cleanly on the starting grid without overlapping or clipping."
+    },
+    {
+      "skill": "crawl_patrol",
+      "title": "Crawl back and forth along a line",
+      "known": true,
+      "apps": [
+        "PoRaceUnreal"
+      ],
+      "creatures": [
+        "audience_worm3",
+        "go2",
+        "unitree_r1_a5"
+      ],
+      "score": 5,
+      "why": "PoRaceUnreal: docs/PRD.md: - Packages carrying only non-racing behaviors (such as sideline patrol) are excluded from the 8 racing slots and placed as sideline spectators where applicable."
+    },
+    {
+      "skill": "supine_hold",
+      "title": "hold a back-down pose for inverted event starts or states",
       "known": true,
       "apps": [
         "PoOlympicUnreal"
       ],
-      "score": 6,
-      "why": "PoOlympicUnreal: MAPS: E01_IronPedestal, E13_SteeplechaseJog, E14_AlpineRamp; SPEC.md: slope calibrated to 8.0\u00B0"
-    },
-    {
-      "skill": "supine_hold",
-      "title": "Lying on the back, hold the rest pose",
-      "known": true,
-      "apps": [
-        "PoOlympicUnreal"
+      "creatures": [
+        "unitree_r1_a5"
       ],
       "score": 4,
       "why": "PoOlympicUnreal: MAPS: E09_InvertedSprint"
     },
     {
       "skill": "supine_leg_cycle",
-      "title": "Lying on the back, pedal the legs",
+      "title": "drive legs while on the back in inverted event",
       "known": true,
       "apps": [
         "PoOlympicUnreal"
+      ],
+      "creatures": [
+        "unitree_r1_a5"
       ],
       "score": 3,
       "why": "PoOlympicUnreal: MAPS: E09_InvertedSprint"
