@@ -184,6 +184,16 @@
    "supports_gpu": true
   },
   {
+   "id": "run",
+   "label": "run fast forward and steer around curves (PoRaceUnreal)",
+   "body_types": ["humanoid", "quadruped"],
+   "words": ["run", "sprint", "race", "fast", "dash", "gallop"],
+   "base": "walk",
+   "command": {"vx": [0.6, 1.8], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.0},
+   "reward": "run.py:reward",
+   "supports_gpu": true
+  },
+  {
    "id": "dribble",
    "label": "dribble a basketball with the right hand, standing (app brain for PoBasketballUnreal)",
    "body_types": ["humanoid"],
