@@ -598,13 +598,17 @@ class WarpEnvPool:
                 m_pro = (u >= 0.35) & (u < 0.70)
                 m_side = (u >= 0.70) & (u < 0.90)
                 if is_quad:
-                    sup_r, sup_p, sup_z = math.pi + self._u(-0.30, 0.30, k), self._u(-0.25, 0.25, k), max(0.16, 0.55 * self.home_z)
-                    pro_r, pro_p, pro_z = self._u(-0.35, 0.35, k), self._u(-0.35, 0.35, k), max(0.12, 0.45 * self.home_z)
+                    sup_r, sup_p, sup_z = math.pi + self._u(-0.30, 0.30, k), self._u(-0.25, 0.25, k), max(0.18, 0.65 * self.home_z)
+                    pro_r, pro_p, pro_z = self._u(-0.35, 0.35, k), self._u(-0.35, 0.35, k), max(0.32, 1.15 * self.home_z)
+                    side_z = max(0.28, 1.00 * self.home_z)
+                    stmb_z = max(0.32, 1.15 * self.home_z)
                 else:
                     sup_r, sup_p, sup_z = self._u(-0.25, 0.25, k), -0.5 * math.pi + self._u(-0.25, 0.25, k), max(0.16, 0.30 * self.home_z)
                     pro_r, pro_p, pro_z = self._u(-0.25, 0.25, k), 0.5 * math.pi + self._u(-0.25, 0.25, k), max(0.16, 0.30 * self.home_z)
-                side_r, side_p, side_z = side * 0.5 * math.pi + self._u(-0.25, 0.25, k), self._u(-0.25, 0.25, k), max(0.18, 0.35 * self.home_z)
-                stmb_r, stmb_p, stmb_z = self._u(-0.6, 0.6, k), self._u(-0.6, 0.6, k), max(0.18, 0.65 * self.home_z)
+                    side_z = max(0.24, 0.35 * self.home_z)
+                    stmb_z = max(0.55, 0.72 * self.home_z)
+                side_r, side_p = side * 0.5 * math.pi + self._u(-0.25, 0.25, k), self._u(-0.25, 0.25, k)
+                stmb_r, stmb_p = self._u(-0.6, 0.6, k), self._u(-0.6, 0.6, k)
                 g_roll = torch.where(m_sup, sup_r, torch.where(m_pro, pro_r, torch.where(m_side, side_r, stmb_r)))
                 g_pitch = torch.where(m_sup, sup_p, torch.where(m_pro, pro_p, torch.where(m_side, side_p, stmb_p)))
                 g_z = torch.where(
@@ -646,8 +650,11 @@ class WarpEnvPool:
                         jn = jnt_map.get(ri)
                         j_idx = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, jn) if jn else -1
                         if j_idx >= 0 and self.m.jnt_limited[j_idx]:
-                            lo_list.append(float(self.m.jnt_range[j_idx, 0]))
-                            hi_list.append(float(self.m.jnt_range[j_idx, 1]))
+                            lo_v = float(self.m.jnt_range[j_idx, 0])
+                            hi_v = float(self.m.jnt_range[j_idx, 1])
+                            inset = 0.05 if (hi_v - lo_v) > 0.12 else 0.0
+                            lo_list.append(lo_v + inset)
+                            hi_list.append(hi_v - inset)
                         else:
                             lo_list.append(-1e9)
                             hi_list.append(1e9)
@@ -1007,6 +1014,8 @@ class WarpEnvPool:
         sat = ((frac - TORQUE_SOFT_FRAC) / (1.0 - TORQUE_SOFT_FRAC)).clamp_min(0.0)
         to_stop = torch.minimum(self.hard_hi[self.q_ri] - q, q - self.hard_lo[self.q_ri])
         stop = ((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD).clamp_min(0.0)
+        if self.is_getup:
+            stop = stop.clamp_max(2.0)
         terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * (sat * sat).sum(-1)
         terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * (stop * stop).sum(-1)
         if self.r1_shaping:

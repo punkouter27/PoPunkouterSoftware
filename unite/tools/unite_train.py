@@ -515,7 +515,7 @@ class RealEarthEnv:
                     if is_quad:
                         g_roll = math.pi + float(self.rng.uniform(-0.30, 0.30))
                         g_pitch = float(self.rng.uniform(-0.25, 0.25))
-                        g_z = max(0.16, 0.55 * self.home_z)
+                        g_z = max(0.18, 0.65 * self.home_z)
                     else:
                         g_roll = float(self.rng.uniform(-0.25, 0.25))
                         g_pitch = -0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
@@ -524,7 +524,7 @@ class RealEarthEnv:
                     if is_quad:
                         g_roll = float(self.rng.uniform(-0.35, 0.35))
                         g_pitch = float(self.rng.uniform(-0.35, 0.35))
-                        g_z = max(0.12, 0.45 * self.home_z)
+                        g_z = max(0.32, 1.15 * self.home_z)
                     else:
                         g_roll = float(self.rng.uniform(-0.25, 0.25))
                         g_pitch = 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
@@ -533,11 +533,11 @@ class RealEarthEnv:
                     side = 1.0 if float(self.rng.random()) < 0.5 else -1.0
                     g_roll = side * 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
                     g_pitch = float(self.rng.uniform(-0.25, 0.25))
-                    g_z = max(0.18, 0.35 * self.home_z)
+                    g_z = max(0.28, 1.00 * self.home_z) if is_quad else max(0.24, 0.35 * self.home_z)
                 else:  # stumble / crouch recovery
                     g_roll = float(self.rng.uniform(-0.6, 0.6))
                     g_pitch = float(self.rng.uniform(-0.6, 0.6))
-                    g_z = max(0.18, 0.65 * self.home_z)
+                    g_z = max(0.32, 1.15 * self.home_z) if is_quad else max(0.55, 0.72 * self.home_z)
                 cr, sr = math.cos(g_roll / 2), math.sin(g_roll / 2)
                 cp, sp = math.cos(g_pitch / 2), math.sin(g_pitch / 2)
                 t_w, t_x, t_y, t_z = cp * cr, cp * sr, sp * cr, -sp * sr
@@ -558,7 +558,8 @@ class RealEarthEnv:
                     j_idx = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, jn) if jn else -1
                     if j_idx >= 0 and self.m.jnt_limited[j_idx]:
                         lo, hi = float(self.m.jnt_range[j_idx, 0]), float(self.m.jnt_range[j_idx, 1])
-                        q_val = min(max(q_val, lo), hi)
+                        inset = 0.05 if (hi - lo) > 0.12 else 0.0
+                        q_val = min(max(q_val, lo + inset), hi - inset)
                     self.d.qpos[qp] = q_val
                 self.d.qvel[:] = 0.0
             elif h > 0.0:
@@ -775,7 +776,7 @@ class RealEarthEnv:
         frac = np.abs(self.d.actuator_force) / np.maximum(np.abs(self.m.actuator_forcerange[:, 1]), 1e-6)
         sat = np.clip((frac - TORQUE_SOFT_FRAC) / (1.0 - TORQUE_SOFT_FRAC), 0.0, None)
         to_stop = np.minimum(self.jm["hard_hi"][self._q_ri] - q, q - self.jm["hard_lo"][self._q_ri])
-        stop = np.clip((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD, 0.0, None)
+        stop = np.clip((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD, 0.0, 2.0 if self.is_getup else None)
         terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * float(np.sum(sat * sat))
         terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * float(np.sum(stop * stop))
         if self.r1_shaping:

@@ -240,6 +240,7 @@ class GetupResetCurriculumTests(unittest.TestCase):
                     _, r, term, _, info = env.step(np.zeros(n_act, dtype=np.float32))
                     self.assertTrue(math.isfinite(r))
                     self.assertFalse(term, f"{creature}: getup episode terminated prematurely while recovering")
+                    self.assertGreater(info["terms"].get("task_joint_stop", 0.0), -10.0, f"{creature}: joint stop explosion after getup reset")
                     self.assertIn("task_getup_upright", info["terms"])
 
                 # Smooth strictly increasing gradient: upside-down (-1) < sideways (0) < upright (+1).
