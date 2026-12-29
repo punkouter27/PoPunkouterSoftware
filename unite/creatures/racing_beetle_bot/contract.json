@@ -1,0 +1,1782 @@
+{
+  "contract_version": 4,
+  "name": "racing_beetle_bot",
+  "creature": "racing_beetle_bot",
+  "kind": "free",
+  "notes": "A low-slung 6-legged racing beetle robot with a wide aerodynamic carapace and six 3-joint articulated legs with realistic torque and range limits built for smooth high-traction sprinting, lane-change overtaking, and pack stability under real Earth gravity (9.81 m/s^2) for PoRaceUnreal. \u2014 Made by tools/unite_primitive.py (creature, free): 19 bodies, 18 joints, 18 actuators, 7.90 kg, 0.61x0.45x0.32 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+  "generated": {
+    "tool": "pocontract",
+    "tool_version": "4.0.0",
+    "source": "PoPunkouterSoftware/unite/creatures/racing_beetle_bot/import/source.xml",
+    "written_at": "2026-12-29T02:34:54Z",
+    "source_sha256": "64d77a43bfac5171c7f02701d04d999b709beca3c2175162142ea9a71da37734"
+  },
+  "physics": {
+    "mujoco": "4.1.0",
+    "timestep": 0.005,
+    "decimation": 4,
+    "control_dt": 0.02,
+    "option": {
+      "timestep": 0.005,
+      "integrator": 3,
+      "cone": 0,
+      "solver": 2,
+      "jacobian": 2,
+      "iterations": 100,
+      "ls_iterations": 50,
+      "impratio": 1.0,
+      "tolerance": 1e-08,
+      "gravity": [
+        0.0,
+        0.0,
+        -9.81
+      ],
+      "o_solref": [
+        0.02,
+        1.0
+      ],
+      "o_solimp": [
+        0.9,
+        0.95,
+        0.001,
+        0.5,
+        2.0
+      ],
+      "o_friction": [
+        1.0,
+        1.0,
+        0.005,
+        0.0001,
+        0.0001
+      ]
+    }
+  },
+  "morphology": {
+    "root_body": "root_body",
+    "qpos_names": [
+      "root[0]",
+      "root[1]",
+      "root[2]",
+      "root[3]",
+      "root[4]",
+      "root[5]",
+      "root[6]",
+      "fl_coxa",
+      "fl_femur",
+      "fl_tibia",
+      "ml_coxa",
+      "ml_femur",
+      "ml_tibia",
+      "rl_coxa",
+      "rl_femur",
+      "rl_tibia",
+      "fr_coxa",
+      "fr_femur",
+      "fr_tibia",
+      "mr_coxa",
+      "mr_femur",
+      "mr_tibia",
+      "rr_coxa",
+      "rr_femur",
+      "rr_tibia"
+    ],
+    "joints": [
+      {
+        "name": "fl_coxa",
+        "role": "joint_0",
+        "parent": "fl_coxa_body",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.45,
+          0.45
+        ],
+        "default": 0.0,
+        "kp": 45.0,
+        "kd": 7.0,
+        "effort": 22.0,
+        "action_scale": 0.12222222222222222,
+        "actuator": "fl_coxa_act",
+        "gear": 1.0
+      },
+      {
+        "name": "fl_femur",
+        "role": "joint_1",
+        "parent": "fl_femur_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.9,
+          0.6
+        ],
+        "default": 0.0,
+        "kp": 70.0,
+        "kd": 9.0,
+        "effort": 38.0,
+        "action_scale": 0.1357142857142857,
+        "actuator": "fl_femur_act",
+        "gear": 1.0
+      },
+      {
+        "name": "fl_tibia",
+        "role": "joint_2",
+        "parent": "fl_tibia_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.2,
+          1.35
+        ],
+        "default": 0.0,
+        "kp": 65.0,
+        "kd": 8.0,
+        "effort": 32.0,
+        "action_scale": 0.12307692307692308,
+        "actuator": "fl_tibia_act",
+        "gear": 1.0
+      },
+      {
+        "name": "ml_coxa",
+        "role": "joint_3",
+        "parent": "ml_coxa_body",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.5,
+          0.5
+        ],
+        "default": 0.0,
+        "kp": 48.0,
+        "kd": 7.0,
+        "effort": 24.0,
+        "action_scale": 0.125,
+        "actuator": "ml_coxa_act",
+        "gear": 1.0
+      },
+      {
+        "name": "ml_femur",
+        "role": "joint_4",
+        "parent": "ml_femur_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.95,
+          0.65
+        ],
+        "default": 0.0,
+        "kp": 75.0,
+        "kd": 9.0,
+        "effort": 40.0,
+        "action_scale": 0.13333333333333333,
+        "actuator": "ml_femur_act",
+        "gear": 1.0
+      },
+      {
+        "name": "ml_tibia",
+        "role": "joint_5",
+        "parent": "ml_tibia_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.2,
+          1.4
+        ],
+        "default": 0.0,
+        "kp": 68.0,
+        "kd": 8.0,
+        "effort": 34.0,
+        "action_scale": 0.125,
+        "actuator": "ml_tibia_act",
+        "gear": 1.0
+      },
+      {
+        "name": "rl_coxa",
+        "role": "joint_6",
+        "parent": "rl_coxa_body",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.45,
+          0.45
+        ],
+        "default": 0.0,
+        "kp": 45.0,
+        "kd": 7.0,
+        "effort": 22.0,
+        "action_scale": 0.12222222222222222,
+        "actuator": "rl_coxa_act",
+        "gear": 1.0
+      },
+      {
+        "name": "rl_femur",
+        "role": "joint_7",
+        "parent": "rl_femur_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.9,
+          0.6
+        ],
+        "default": 0.0,
+        "kp": 70.0,
+        "kd": 9.0,
+        "effort": 38.0,
+        "action_scale": 0.1357142857142857,
+        "actuator": "rl_femur_act",
+        "gear": 1.0
+      },
+      {
+        "name": "rl_tibia",
+        "role": "joint_8",
+        "parent": "rl_tibia_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.2,
+          1.35
+        ],
+        "default": 0.0,
+        "kp": 65.0,
+        "kd": 8.0,
+        "effort": 32.0,
+        "action_scale": 0.12307692307692308,
+        "actuator": "rl_tibia_act",
+        "gear": 1.0
+      },
+      {
+        "name": "fr_coxa",
+        "role": "joint_9",
+        "parent": "fr_coxa_body",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.45,
+          0.45
+        ],
+        "default": 0.0,
+        "kp": 45.0,
+        "kd": 7.0,
+        "effort": 22.0,
+        "action_scale": 0.12222222222222222,
+        "actuator": "fr_coxa_act",
+        "gear": 1.0
+      },
+      {
+        "name": "fr_femur",
+        "role": "joint_10",
+        "parent": "fr_femur_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.9,
+          0.6
+        ],
+        "default": 0.0,
+        "kp": 70.0,
+        "kd": 9.0,
+        "effort": 38.0,
+        "action_scale": 0.1357142857142857,
+        "actuator": "fr_femur_act",
+        "gear": 1.0
+      },
+      {
+        "name": "fr_tibia",
+        "role": "joint_11",
+        "parent": "fr_tibia_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.2,
+          1.35
+        ],
+        "default": 0.0,
+        "kp": 65.0,
+        "kd": 8.0,
+        "effort": 32.0,
+        "action_scale": 0.12307692307692308,
+        "actuator": "fr_tibia_act",
+        "gear": 1.0
+      },
+      {
+        "name": "mr_coxa",
+        "role": "joint_12",
+        "parent": "mr_coxa_body",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.5,
+          0.5
+        ],
+        "default": 0.0,
+        "kp": 48.0,
+        "kd": 7.0,
+        "effort": 24.0,
+        "action_scale": 0.125,
+        "actuator": "mr_coxa_act",
+        "gear": 1.0
+      },
+      {
+        "name": "mr_femur",
+        "role": "joint_13",
+        "parent": "mr_femur_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.95,
+          0.65
+        ],
+        "default": 0.0,
+        "kp": 75.0,
+        "kd": 9.0,
+        "effort": 40.0,
+        "action_scale": 0.13333333333333333,
+        "actuator": "mr_femur_act",
+        "gear": 1.0
+      },
+      {
+        "name": "mr_tibia",
+        "role": "joint_14",
+        "parent": "mr_tibia_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.2,
+          1.4
+        ],
+        "default": 0.0,
+        "kp": 68.0,
+        "kd": 8.0,
+        "effort": 34.0,
+        "action_scale": 0.125,
+        "actuator": "mr_tibia_act",
+        "gear": 1.0
+      },
+      {
+        "name": "rr_coxa",
+        "role": "joint_15",
+        "parent": "rr_coxa_body",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.45,
+          0.45
+        ],
+        "default": 0.0,
+        "kp": 45.0,
+        "kd": 7.0,
+        "effort": 22.0,
+        "action_scale": 0.12222222222222222,
+        "actuator": "rr_coxa_act",
+        "gear": 1.0
+      },
+      {
+        "name": "rr_femur",
+        "role": "joint_16",
+        "parent": "rr_femur_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.9,
+          0.6
+        ],
+        "default": 0.0,
+        "kp": 70.0,
+        "kd": 9.0,
+        "effort": 38.0,
+        "action_scale": 0.1357142857142857,
+        "actuator": "rr_femur_act",
+        "gear": 1.0
+      },
+      {
+        "name": "rr_tibia",
+        "role": "joint_17",
+        "parent": "rr_tibia_body",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          0.2,
+          1.35
+        ],
+        "default": 0.0,
+        "kp": 65.0,
+        "kd": 8.0,
+        "effort": 32.0,
+        "action_scale": 0.12307692307692308,
+        "actuator": "rr_tibia_act",
+        "gear": 1.0
+      }
+    ],
+    "bodies": {
+      "root_body": {
+        "mass": 4.8,
+        "inertia": [
+          0.09,
+          0.16,
+          0.19
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.255
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "world"
+      },
+      "fl_coxa_body": {
+        "mass": 0.14,
+        "inertia": [
+          0.00035,
+          0.00035,
+          0.00022
+        ],
+        "pos": [
+          0.13,
+          0.13,
+          -0.005
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "fl_femur_body": {
+        "mass": 0.2,
+        "inertia": [
+          0.0007,
+          0.0007,
+          0.0003
+        ],
+        "pos": [
+          0.0,
+          0.045,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "fl_coxa_body"
+      },
+      "fl_tibia_body": {
+        "mass": 0.16,
+        "inertia": [
+          0.0005,
+          0.0005,
+          0.00022
+        ],
+        "pos": [
+          0.01,
+          0.015,
+          -0.11
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "fl_femur_body"
+      },
+      "ml_coxa_body": {
+        "mass": 0.15,
+        "inertia": [
+          0.00038,
+          0.00038,
+          0.00024
+        ],
+        "pos": [
+          0.0,
+          0.145,
+          -0.01
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "ml_femur_body": {
+        "mass": 0.22,
+        "inertia": [
+          0.00075,
+          0.00075,
+          0.00032
+        ],
+        "pos": [
+          0.0,
+          0.05,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "ml_coxa_body"
+      },
+      "ml_tibia_body": {
+        "mass": 0.18,
+        "inertia": [
+          0.00055,
+          0.00055,
+          0.00024
+        ],
+        "pos": [
+          0.0,
+          0.01,
+          -0.115
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "ml_femur_body"
+      },
+      "rl_coxa_body": {
+        "mass": 0.14,
+        "inertia": [
+          0.00035,
+          0.00035,
+          0.00022
+        ],
+        "pos": [
+          -0.13,
+          0.13,
+          -0.005
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "rl_femur_body": {
+        "mass": 0.2,
+        "inertia": [
+          0.0007,
+          0.0007,
+          0.0003
+        ],
+        "pos": [
+          0.0,
+          0.045,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "rl_coxa_body"
+      },
+      "rl_tibia_body": {
+        "mass": 0.16,
+        "inertia": [
+          0.0005,
+          0.0005,
+          0.00022
+        ],
+        "pos": [
+          -0.01,
+          0.015,
+          -0.11
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "rl_femur_body"
+      },
+      "fr_coxa_body": {
+        "mass": 0.14,
+        "inertia": [
+          0.00035,
+          0.00035,
+          0.00022
+        ],
+        "pos": [
+          0.13,
+          -0.13,
+          -0.005
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "fr_femur_body": {
+        "mass": 0.2,
+        "inertia": [
+          0.0007,
+          0.0007,
+          0.0003
+        ],
+        "pos": [
+          0.0,
+          -0.045,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "fr_coxa_body"
+      },
+      "fr_tibia_body": {
+        "mass": 0.16,
+        "inertia": [
+          0.0005,
+          0.0005,
+          0.00022
+        ],
+        "pos": [
+          0.01,
+          -0.015,
+          -0.11
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "fr_femur_body"
+      },
+      "mr_coxa_body": {
+        "mass": 0.15,
+        "inertia": [
+          0.00038,
+          0.00038,
+          0.00024
+        ],
+        "pos": [
+          0.0,
+          -0.145,
+          -0.01
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "mr_femur_body": {
+        "mass": 0.22,
+        "inertia": [
+          0.00075,
+          0.00075,
+          0.00032
+        ],
+        "pos": [
+          0.0,
+          -0.05,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "mr_coxa_body"
+      },
+      "mr_tibia_body": {
+        "mass": 0.18,
+        "inertia": [
+          0.00055,
+          0.00055,
+          0.00024
+        ],
+        "pos": [
+          0.0,
+          -0.01,
+          -0.115
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "mr_femur_body"
+      },
+      "rr_coxa_body": {
+        "mass": 0.14,
+        "inertia": [
+          0.00035,
+          0.00035,
+          0.00022
+        ],
+        "pos": [
+          -0.13,
+          -0.13,
+          -0.005
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "rr_femur_body": {
+        "mass": 0.2,
+        "inertia": [
+          0.0007,
+          0.0007,
+          0.0003
+        ],
+        "pos": [
+          0.0,
+          -0.045,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "rr_coxa_body"
+      },
+      "rr_tibia_body": {
+        "mass": 0.16,
+        "inertia": [
+          0.0005,
+          0.0005,
+          0.00022
+        ],
+        "pos": [
+          -0.01,
+          -0.015,
+          -0.11
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "rr_femur_body"
+      }
+    },
+    "actuators": {
+      "fl_coxa_act": {
+        "joint": "fl_coxa",
+        "gainprm": [
+          45.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -45.0,
+          -7.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.45,
+          0.45
+        ],
+        "forcerange": [
+          -22.0,
+          22.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "fl_femur_act": {
+        "joint": "fl_femur",
+        "gainprm": [
+          70.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -70.0,
+          -9.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.9,
+          0.6
+        ],
+        "forcerange": [
+          -38.0,
+          38.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "fl_tibia_act": {
+        "joint": "fl_tibia",
+        "gainprm": [
+          65.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -65.0,
+          -8.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          0.2,
+          1.35
+        ],
+        "forcerange": [
+          -32.0,
+          32.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ml_coxa_act": {
+        "joint": "ml_coxa",
+        "gainprm": [
+          48.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -48.0,
+          -7.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.5,
+          0.5
+        ],
+        "forcerange": [
+          -24.0,
+          24.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ml_femur_act": {
+        "joint": "ml_femur",
+        "gainprm": [
+          75.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -75.0,
+          -9.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.95,
+          0.65
+        ],
+        "forcerange": [
+          -40.0,
+          40.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ml_tibia_act": {
+        "joint": "ml_tibia",
+        "gainprm": [
+          68.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -68.0,
+          -8.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          0.2,
+          1.4
+        ],
+        "forcerange": [
+          -34.0,
+          34.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rl_coxa_act": {
+        "joint": "rl_coxa",
+        "gainprm": [
+          45.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -45.0,
+          -7.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.45,
+          0.45
+        ],
+        "forcerange": [
+          -22.0,
+          22.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rl_femur_act": {
+        "joint": "rl_femur",
+        "gainprm": [
+          70.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -70.0,
+          -9.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.9,
+          0.6
+        ],
+        "forcerange": [
+          -38.0,
+          38.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rl_tibia_act": {
+        "joint": "rl_tibia",
+        "gainprm": [
+          65.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -65.0,
+          -8.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          0.2,
+          1.35
+        ],
+        "forcerange": [
+          -32.0,
+          32.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "fr_coxa_act": {
+        "joint": "fr_coxa",
+        "gainprm": [
+          45.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -45.0,
+          -7.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.45,
+          0.45
+        ],
+        "forcerange": [
+          -22.0,
+          22.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "fr_femur_act": {
+        "joint": "fr_femur",
+        "gainprm": [
+          70.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -70.0,
+          -9.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.9,
+          0.6
+        ],
+        "forcerange": [
+          -38.0,
+          38.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "fr_tibia_act": {
+        "joint": "fr_tibia",
+        "gainprm": [
+          65.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -65.0,
+          -8.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          0.2,
+          1.35
+        ],
+        "forcerange": [
+          -32.0,
+          32.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "mr_coxa_act": {
+        "joint": "mr_coxa",
+        "gainprm": [
+          48.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -48.0,
+          -7.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.5,
+          0.5
+        ],
+        "forcerange": [
+          -24.0,
+          24.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "mr_femur_act": {
+        "joint": "mr_femur",
+        "gainprm": [
+          75.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -75.0,
+          -9.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.95,
+          0.65
+        ],
+        "forcerange": [
+          -40.0,
+          40.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "mr_tibia_act": {
+        "joint": "mr_tibia",
+        "gainprm": [
+          68.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -68.0,
+          -8.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          0.2,
+          1.4
+        ],
+        "forcerange": [
+          -34.0,
+          34.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rr_coxa_act": {
+        "joint": "rr_coxa",
+        "gainprm": [
+          45.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -45.0,
+          -7.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.45,
+          0.45
+        ],
+        "forcerange": [
+          -22.0,
+          22.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rr_femur_act": {
+        "joint": "rr_femur",
+        "gainprm": [
+          70.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -70.0,
+          -9.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.9,
+          0.6
+        ],
+        "forcerange": [
+          -38.0,
+          38.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rr_tibia_act": {
+        "joint": "rr_tibia",
+        "gainprm": [
+          65.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -65.0,
+          -8.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          0.2,
+          1.35
+        ],
+        "forcerange": [
+          -32.0,
+          32.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "sites": {},
+    "frame": {
+      "sim": "metres, right-handed, Z-up, creature faces +X at qpos=0"
+    }
+  },
+  "roles": {
+    "archetype": "free",
+    "canonical_order": [
+      "joint_0",
+      "joint_1",
+      "joint_2",
+      "joint_3",
+      "joint_4",
+      "joint_5",
+      "joint_6",
+      "joint_7",
+      "joint_8",
+      "joint_9",
+      "joint_10",
+      "joint_11",
+      "joint_12",
+      "joint_13",
+      "joint_14",
+      "joint_15",
+      "joint_16",
+      "joint_17"
+    ],
+    "mask": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "morphology_desc": [
+      0.158,
+      0.255,
+      0.125,
+      0.205,
+      0.34167,
+      1.0,
+      0.31333,
+      0.0
+    ],
+    "held_outside_brain": []
+  },
+  "observation": {
+    "n_obs": 91,
+    "order": "roles",
+    "slots": [
+      {
+        "name": "joint_pos_rel",
+        "start": 0,
+        "size": 18,
+        "scale": 1.0,
+        "frame": "pelvis",
+        "rule": "q - default, role order, 0 for masked roles"
+      },
+      {
+        "name": "joint_vel",
+        "start": 18,
+        "size": 18,
+        "scale": 0.1,
+        "frame": "pelvis",
+        "rule": "qd, role order, 0 for masked roles"
+      },
+      {
+        "name": "prev_action",
+        "start": 36,
+        "size": 18,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "raw policy output, role order, 0 after reset"
+      },
+      {
+        "name": "base_ang_vel",
+        "start": 54,
+        "size": 3,
+        "scale": 0.25,
+        "frame": "pelvis",
+        "rule": "free-joint angular velocity, used directly (already body frame)"
+      },
+      {
+        "name": "projected_gravity",
+        "start": 57,
+        "size": 3,
+        "scale": 1.0,
+        "frame": "pelvis",
+        "rule": "(0,0,-1) rotated into the pelvis frame"
+      },
+      {
+        "name": "velocity_commands",
+        "start": 60,
+        "size": 3,
+        "scale": 1.0,
+        "frame": "heading",
+        "rule": "vx, vy m/s and wz rad/s; ranges live in the policy sidecar"
+      },
+      {
+        "name": "gait_phase",
+        "start": 63,
+        "size": 2,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "[sin 2*pi*p, cos 2*pi*p]; both 0 while |command| < 0.1"
+      },
+      {
+        "name": "role_mask",
+        "start": 65,
+        "size": 18,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "1 where this creature has the role, 0 where padded"
+      },
+      {
+        "name": "morphology_desc",
+        "start": 83,
+        "size": 8,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "8 continuous normalized physical descriptors (replaces fixed one-hot)"
+      }
+    ],
+    "normalizer": {
+      "kind": "none",
+      "path": null
+    }
+  },
+  "action": {
+    "n_action": 18,
+    "rule": "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default",
+    "clip": [
+      -5.0,
+      5.0
+    ],
+    "soft_limit_factor": 0.9
+  },
+  "locomotion": {
+    "default_skill": "stand",
+    "body_mass_kg": 7.9,
+    "body_scale_m": 0.255
+  },
+  "hashes": {
+    "morphology_sha256": "287e223d6f0b68141997f37b720a3fb25b5e26e976d101c37515dbb354e95245",
+    "interface_sha256": "d1719911d5ce54b90989267da72b9fdcaefa6822f3129530708cb4936291534e",
+    "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+    "interface_sha256_16": "d1719911d5ce54b9"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). Edit this file, then rerun tools/build_creatures.py.",
+  "kind": "free",
+  "roles": {
+    "fl_coxa": "joint_0",
+    "fl_femur": "joint_1",
+    "fl_tibia": "joint_2",
+    "ml_coxa": "joint_3",
+    "ml_femur": "joint_4",
+    "ml_tibia": "joint_5",
+    "rl_coxa": "joint_6",
+    "rl_femur": "joint_7",
+    "rl_tibia": "joint_8",
+    "fr_coxa": "joint_9",
+    "fr_femur": "joint_10",
+    "fr_tibia": "joint_11",
+    "mr_coxa": "joint_12",
+    "mr_femur": "joint_13",
+    "mr_tibia": "joint_14",
+    "rr_coxa": "joint_15",
+    "rr_femur": "joint_16",
+    "rr_tibia": "joint_17"
+  }
+}

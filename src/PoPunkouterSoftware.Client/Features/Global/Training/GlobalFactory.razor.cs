@@ -478,10 +478,17 @@ public partial class GlobalFactory
     private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)
     {
         CloseDrawer();
+        var defaultMsg = saved.Behaviour.Queued
+            ? $"Saved & queued {saved.Behaviour.Title} for training."
+            : $"Saved {saved.Behaviour.Title}. Click Start on UNITE Home when you're ready to queue it.";
         Notifications.Notify(NotificationSeverity.Success, "Saved",
             string.IsNullOrWhiteSpace(saved.Note)
-                ? $"Saved {saved.Behaviour.Title}. Click Start on UNITE Home when you're ready to queue it."
-                : $"{saved.Behaviour.Title}: {saved.Note} Click Start on UNITE Home when you're ready to queue it.", 6000);
+                ? defaultMsg
+                : saved.Behaviour.Queued
+                    ? $"{saved.Behaviour.Title}: {saved.Note} Queued for training."
+                    : $"{saved.Behaviour.Title}: {saved.Note} Click Start on UNITE Home when you're ready to queue it.", 6000);
+        if (saved.Behaviour.Queued)
+            _ = await Api.RestartFactoryBehaviourAsync(saved.Behaviour.Id);
         Api.InvalidateGlobal();
         await LoadAsync();
     }

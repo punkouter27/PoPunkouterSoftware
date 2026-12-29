@@ -1,7 +1,30 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-25T13:57:17-05:00",
+ "generated": "2026-12-28T21:37:44-05:00",
  "creatures": [
+  {
+   "id": "armored_racing_crab",
+   "kind": "arachnid",
+   "morphology16": "2303cf91b8cdff5e",
+   "interface16": "506b8d9881ba0950",
+   "mujocoVersion": "4.1.0",
+   "gif": "armored_racing_crab.webp",
+   "meshGif": null,
+   "runtime": "runtime/armored_racing_crab.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
   {
    "id": "audience_cabinet2",
    "kind": "free",
@@ -109,6 +132,576 @@
    "skin": null,
    "brains": [
     {
+     "name": "go2_bow_play_v1",
+     "app": "UNITE",
+     "skill": "bow_play",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-27",
+     "policySha256": "d9db04cf58e679d48eca9c93672ed1acdf92405b7623c327fc93c1083b7c0834",
+     "gif": "go2/d9db04cf58e679d4.webp",
+     "ref": "go2/d9db04cf58e679d4.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0003,
+       "peakTorqueFrac": 0.5135,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.605,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0052,
+       "peakTorqueFrac": 0.5143,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0014,
+       "peakTorqueFrac": 0.5248,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0006,
+       "peakTorqueFrac": 0.574,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/d9db04cf58e679d48eca9c93672ed1acdf92405b7623c327fc93c1083b7c0834/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_get_up_v1",
+     "app": "UNITE",
+     "skill": "get_up",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-27",
+     "policySha256": "50bd8ab6e3ac4485cc5e421d1c20e43689d8009c33148c7c6d71ec4df178c307",
+     "gif": "go2/50bd8ab6e3ac4485.webp",
+     "ref": "go2/50bd8ab6e3ac4485.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.6027,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.6901,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0053,
+       "peakTorqueFrac": 0.6397,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0011,
+       "peakTorqueFrac": 0.6308,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0003,
+       "peakTorqueFrac": 0.704,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/50bd8ab6e3ac4485cc5e421d1c20e43689d8009c33148c7c6d71ec4df178c307/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_getup_v2",
+     "app": "UNITE",
+     "skill": "getup",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-28",
+     "policySha256": "a0325b7d81bf7884e655ddc6a3cfa47718ca86d1e3ea3b47d99ad7f7d9eac12f",
+     "gif": "go2/a0325b7d81bf7884.webp",
+     "ref": "go2/a0325b7d81bf7884.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0033,
+       "peakTorqueFrac": 0.4806,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.001,
+       "peakTorqueFrac": 0.592,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0055,
+       "peakTorqueFrac": 0.5383,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0021,
+       "peakTorqueFrac": 0.52,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.005,
+       "peakTorqueFrac": 0.5472,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/a0325b7d81bf7884e655ddc6a3cfa47718ca86d1e3ea3b47d99ad7f7d9eac12f/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_getup_v3",
+     "app": "UNITE",
+     "skill": "getup",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-28",
+     "policySha256": "6607992be70df7b7a7ae24816d89280700c7aa9839b2f0170d10927971412a2f",
+     "gif": "go2/6607992be70df7b7.webp",
+     "ref": "go2/6607992be70df7b7.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0015,
+       "peakTorqueFrac": 0.4212,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.4089,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0102,
+       "peakTorqueFrac": 0.4806,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0024,
+       "peakTorqueFrac": 0.4402,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0009,
+       "peakTorqueFrac": 0.4781,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/6607992be70df7b7a7ae24816d89280700c7aa9839b2f0170d10927971412a2f/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_hold_centre_v1",
+     "app": "UNITE",
+     "skill": "hold_centre",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-27",
+     "policySha256": "f301f65ab3ae4478365b9284dfc72cb76e9636b8bcd67fa48b5f47a91b7b8d76",
+     "gif": "go2/f301f65ab3ae4478.webp",
+     "ref": "go2/f301f65ab3ae4478.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0003,
+       "peakTorqueFrac": 0.4156,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0005,
+       "peakTorqueFrac": 0.5124,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0047,
+       "peakTorqueFrac": 0.4905,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0015,
+       "peakTorqueFrac": 0.4504,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0005,
+       "peakTorqueFrac": 0.5205,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/f301f65ab3ae4478365b9284dfc72cb76e9636b8bcd67fa48b5f47a91b7b8d76/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_hop_in_place_v1",
+     "app": "UNITE",
+     "skill": "hop_in_place",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-27",
+     "policySha256": "7f6a888db0fea7d330f99dfe6785d89462ff11d2eba516ce930374cd1e2e1c77",
+     "gif": "go2/7f6a888db0fea7d3.webp",
+     "ref": "go2/7f6a888db0fea7d3.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.5561,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.592,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.005,
+       "peakTorqueFrac": 0.5997,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0012,
+       "peakTorqueFrac": 0.6494,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.6302,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/7f6a888db0fea7d330f99dfe6785d89462ff11d2eba516ce930374cd1e2e1c77/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_sit_down_v1",
+     "app": "UNITE",
+     "skill": "sit_down",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-27",
+     "policySha256": "eabba1df5fd2add1558c418c90e051052220840c32740db0c66e333ea4779abd",
+     "gif": "go2/eabba1df5fd2add1.webp",
+     "ref": "go2/eabba1df5fd2add1.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0007,
+       "peakTorqueFrac": 0.5261,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0005,
+       "peakTorqueFrac": 0.6526,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0027,
+       "peakTorqueFrac": 0.5225,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0008,
+       "peakTorqueFrac": 0.5185,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0008,
+       "peakTorqueFrac": 0.5722,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/eabba1df5fd2add1558c418c90e051052220840c32740db0c66e333ea4779abd/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_stand_v1",
+     "app": "UNITE",
+     "skill": "stand",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-28",
+     "policySha256": "2cf8c2f5b031d5abe789aebc532a466ee1211b5c6e0513620c01f3ec862a5c6b",
+     "gif": "go2/2cf8c2f5b031d5ab.webp",
+     "ref": "go2/2cf8c2f5b031d5ab.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0007,
+       "peakTorqueFrac": 0.4183,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0011,
+       "peakTorqueFrac": 0.5325,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0055,
+       "peakTorqueFrac": 0.5213,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0019,
+       "peakTorqueFrac": 0.4654,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0009,
+       "peakTorqueFrac": 0.7351,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/2cf8c2f5b031d5abe789aebc532a466ee1211b5c6e0513620c01f3ec862a5c6b/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_trotting_pace_v1",
+     "app": "UNITE",
+     "skill": "trotting_pace",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-28",
+     "policySha256": "d3ebf54419b07c1ebff276905e9e1c2621909d8c147198006b5103020fd12ce1",
+     "gif": "go2/d3ebf54419b07c1e.webp",
+     "ref": "go2/d3ebf54419b07c1e.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0728,
+       "peakTorqueFrac": 0.9252,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.3305,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0772,
+       "peakTorqueFrac": 0.9306,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0878,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1075,
+       "peakTorqueFrac": 0.9098,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/d3ebf54419b07c1ebff276905e9e1c2621909d8c147198006b5103020fd12ce1/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "go2_turn_spin_v1",
+     "app": "UNITE",
+     "skill": "turn_spin",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-28",
+     "policySha256": "5cbc71038fbafa8dd5bda2adae3e9aca3b411ca4c5444c0c09437bd8f3529341",
+     "gif": "go2/5cbc71038fbafa8d.webp",
+     "ref": "go2/5cbc71038fbafa8d.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0185,
+       "peakTorqueFrac": 0.6933,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0214,
+       "peakTorqueFrac": 0.6836,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0213,
+       "peakTorqueFrac": 0.6752,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0231,
+       "peakTorqueFrac": 0.6904,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0178,
+       "peakTorqueFrac": 0.6548,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/5cbc71038fbafa8dd5bda2adae3e9aca3b411ca4c5444c0c09437bd8f3529341/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
      "name": "go2_walk_v1",
      "app": "UNITE",
      "skill": "walk",
@@ -164,8 +757,180 @@
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
      "contractMajor": 4
+    },
+    {
+     "name": "go2_walk_v2",
+     "app": "UNITE",
+     "skill": "walk",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-28",
+     "policySha256": "15c64cfde25071aefc7adaef520101c3ca39656495918629c9bcd439de2dbe63",
+     "gif": "go2/15c64cfde25071ae.webp",
+     "ref": "go2/15c64cfde25071ae.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1444,
+       "peakTorqueFrac": 0.9596,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1797,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1245,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1712,
+       "peakTorqueFrac": 0.8494,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1851,
+       "peakTorqueFrac": 0.9655,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/go2/15c64cfde25071aefc7adaef520101c3ca39656495918629c9bcd439de2dbe63/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
     }
    ],
+   "contractMajor": 4
+  },
+  {
+   "id": "racing_beetle_bot",
+   "kind": "free",
+   "morphology16": "287e223d6f0b6814",
+   "interface16": "d1719911d5ce54b9",
+   "mujocoVersion": "4.1.0",
+   "gif": "racing_beetle_bot.webp",
+   "meshGif": null,
+   "runtime": "runtime/racing_beetle_bot.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "racing_cheetah",
+   "kind": "quadruped",
+   "morphology16": "fc7548b1de658c8c",
+   "interface16": "a12006bdd59db936",
+   "mujocoVersion": "4.1.0",
+   "gif": "racing_cheetah.webp",
+   "meshGif": null,
+   "runtime": "runtime/racing_cheetah.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "racing_greyhound",
+   "kind": "quadruped",
+   "morphology16": "ab7bccc5c92fc656",
+   "interface16": "0d5d212b0c376006",
+   "mujocoVersion": "4.1.0",
+   "gif": "racing_greyhound.webp",
+   "meshGif": null,
+   "runtime": "runtime/racing_greyhound.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "robot_ostrich_racer",
+   "kind": "free",
+   "morphology16": "475cf19a3ee55f12",
+   "interface16": "ee5b0991dc411de3",
+   "mujocoVersion": "4.1.0",
+   "gif": "robot_ostrich_racer.webp",
+   "meshGif": null,
+   "runtime": "runtime/robot_ostrich_racer.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 4
+  },
+  {
+   "id": "robotic_kangaroo_racer",
+   "kind": "free",
+   "morphology16": "3b6800a6285f3930",
+   "interface16": "8c168876b2d52585",
+   "mujocoVersion": "4.1.0",
+   "gif": "robotic_kangaroo_racer.webp",
+   "meshGif": null,
+   "runtime": "runtime/robotic_kangaroo_racer.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
    "contractMajor": 4
   },
   {
@@ -844,6 +1609,98 @@
      },
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "r1_run_v2",
+     "app": "UNITE",
+     "skill": "run",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-28",
+     "policySha256": "5a6c2794f6a008b1e4562cdc0259ab5b835229e47b9cba69530e76e00da64a85",
+     "gif": "unitree_r1_a5/5a6c2794f6a008b1.webp",
+     "ref": "unitree_r1_a5/5a6c2794f6a008b1.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1515,
+       "peakTorqueFrac": 0.6135,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1864,
+       "peakTorqueFrac": 0.59,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1277,
+       "peakTorqueFrac": 0.5371,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1096,
+       "peakTorqueFrac": 0.5964,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1313,
+       "peakTorqueFrac": 0.6752,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.127,
+       "peakTorqueFrac": 0.6519,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.3,
+       "linVelErr": 0.1646,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.113,
+       "peakTorqueFrac": 0.6054,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.158,
+       "peakTorqueFrac": 0.5691,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.1667,
+       "peakTorqueFrac": 0.6322,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/5a6c2794f6a008b1e4562cdc0259ab5b835229e47b9cba69530e76e00da64a85/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
      "contractMajor": 4

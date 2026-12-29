@@ -1,0 +1,18 @@
+{
+  "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). Edit this file, then rerun tools/build_creatures.py.",
+  "kind": "quadruped",
+  "roles": {
+    "fl_hip": "fl_hip",
+    "fl_thigh": "fl_thigh",
+    "fl_calf": "fl_calf",
+    "fr_hip": "fr_hip",
+    "fr_thigh": "fr_thigh",
+    "fr_calf": "fr_calf",
+    "rl_hip": "rl_hip",
+    "rl_thigh": "rl_thigh",
+    "rl_calf": "rl_calf",
+    "rr_hip": "rr_hip",
+    "rr_thigh": "rr_thigh",
+    "rr_calf": "rr_calf"
+  }
+}

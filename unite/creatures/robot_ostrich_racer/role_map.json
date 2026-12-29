@@ -1,0 +1,17 @@
+{
+  "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). Edit this file, then rerun tools/build_creatures.py.",
+  "kind": "free",
+  "roles": {
+    "neck_pitch": "joint_0",
+    "head_pitch": "joint_1",
+    "tail_pitch": "joint_2",
+    "left_hip_pitch": "joint_3",
+    "left_knee_pitch": "joint_4",
+    "left_ankle_pitch": "joint_5",
+    "left_toe_pitch": "joint_6",
+    "right_hip_pitch": "joint_7",
+    "right_knee_pitch": "joint_8",
+    "right_ankle_pitch": "joint_9",
+    "right_toe_pitch": "joint_10"
+  }
+}
