@@ -36,6 +36,71 @@
       }
     },
     {
+      "name": "armored_racing_crab_grid_stand_v1",
+      "app": "UNITE",
+      "creature": "armored_racing_crab",
+      "skill": "stand",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "dd9df8a402e539607a9b5708b169346affbb06fcb304ecfcf43c3aad3cc5dc9c",
+      "contract_version": 4,
+      "interface_sha256_16": "44e72a469e502288",
+      "morphology_sha256_16": "5ee9d853a1495a33",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/armored_racing_crab/dd9df8a402e539607a9b5708b169346affbb06fcb304ecfcf43c3aad3cc5dc9c/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-29",
+      "note": "Grid Stand v1 (behaviour armored_racing_crab_grid_stand, run factory_colab_armored_racing_crab_stand_20261229_142516)",
+      "model": {
+        "sha256": "3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd",
+        "blob": "stpobrains/brains/_models/armored_racing_crab/3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd/",
+        "files": 7
+      }
+    },
+    {
+      "name": "armored_racing_crab_track_sprint_v1",
+      "app": "UNITE",
+      "creature": "armored_racing_crab",
+      "skill": "walk",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "761b6a88bbe1f59d3aaa0e63131a0b63e418978948cc50388413795d32180374",
+      "contract_version": 4,
+      "interface_sha256_16": "44e72a469e502288",
+      "morphology_sha256_16": "5ee9d853a1495a33",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/armored_racing_crab/761b6a88bbe1f59d3aaa0e63131a0b63e418978948cc50388413795d32180374/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "1e690e93f28bc652ca7696e5c349b1e46182422017e14bcada3e10bff1f26a2f",
+      "note": "Track Sprint v1 (behaviour armored_racing_crab_track_sprint, run armored_racing_crab_track_sprint_20261229_174947)",
+      "model": {
+        "sha256": "c1b3889fcc13398e8585f5c75d84e2ad2f886674cdd968ed69cbdff179c1c902",
+        "blob": "stpobrains/brains/_models/armored_racing_crab/c1b3889fcc13398e8585f5c75d84e2ad2f886674cdd968ed69cbdff179c1c902/",
+        "files": 7
+      }
+    },
+    {
       "name": "audience_spider8_bob_dance_v1",
       "app": "UNITE",
       "creature": "audience_spider8",
@@ -527,6 +592,37 @@
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "284aa4adb72a24f7387613f6faee76cc4861bfd45bdb33bbae2be73762284aeb",
       "note": "Crash Recovery v1 (behaviour racing_beetle_bot_crash_recovery, run racing_beetle_bot_crash_recovery_20261229_165147)",
+      "model": {
+        "sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
+        "blob": "stpobrains/brains/_models/racing_beetle_bot/9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522/",
+        "files": 7
+      }
+    },
+    {
+      "name": "racing_beetle_bot_grid_stand_v1",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "stand",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "66d544a23479ec8160c8c087e93892268e592cde17dcbe97dc04246cbe0986ff",
+      "contract_version": 4,
+      "interface_sha256_16": "d1719911d5ce54b9",
+      "morphology_sha256_16": "276bb2bc36cc2560",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_beetle_bot/66d544a23479ec8160c8c087e93892268e592cde17dcbe97dc04246cbe0986ff/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-29",
+      "note": "Grid Stand v1 (behaviour racing_beetle_bot_grid_stand, run factory_colab_racing_beetle_bot_stand_20261229_133943)",
       "model": {
         "sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
         "blob": "stpobrains/brains/_models/racing_beetle_bot/9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522/",
@@ -1279,6 +1375,74 @@
       }
     },
     {
+      "name": "robot_ostrich_racer_aero_lean_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "lean_bow",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "c9ed297ecba9c66fa1157a6b00a5ce12d0c74eb76dd983c38ce3bc36f9da724d",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/c9ed297ecba9c66fa1157a6b00a5ce12d0c74eb76dd983c38ce3bc36f9da724d/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "e4f2da96e41061e8a5e46a84546001d6535123eb820220c3fac83cc2a5fc357a",
+      "note": "Aero Lean v1 (behaviour robot_ostrich_racer_aero_lean, run robot_ostrich_racer_aero_lean_20261229_190442)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
+        "files": 7
+      }
+    },
+    {
+      "name": "robot_ostrich_racer_bump_balance_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "hold_centre",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "845436421161ce615d042178ea0b2b71a8591bd72a916a0b50beb7b8470e2020",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/845436421161ce615d042178ea0b2b71a8591bd72a916a0b50beb7b8470e2020/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "86fb4168174ca4b028269242773ff356f468116fb2617a55d7e797370bd563b3",
+      "note": "Bump Balance v1 (behaviour robot_ostrich_racer_bump_balance, run factory_robot_ostrich_racer_hold_centre_20261229_142557)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
+        "files": 7
+      }
+    },
+    {
       "name": "robot_ostrich_racer_crash_recovery_v1",
       "app": "UNITE",
       "creature": "robot_ostrich_racer",
@@ -1306,6 +1470,71 @@
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "86feeb15b13bd225892305ab297ad7d20197d519541a2bc77a2b29675e5b3f35",
       "note": "Crash Recovery v1 (behaviour robot_ostrich_racer_crash_recovery, run robot_ostrich_racer_crash_recovery_20261229_170507)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
+        "files": 7
+      }
+    },
+    {
+      "name": "robot_ostrich_racer_finish_cheer_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "cheer_shake",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "352b9f68ec8b9fd3f84f6cd4caef7718cd7f6df3a57087740be841363198a0f8",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/352b9f68ec8b9fd3f84f6cd4caef7718cd7f6df3a57087740be841363198a0f8/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "8b5db5a2130a841c6d3ed6c4ac0d9a7f5f0a451ef1263d2d158a43c1f645e1c8",
+      "note": "Finish Cheer v1 (behaviour robot_ostrich_racer_finish_cheer, run robot_ostrich_racer_finish_cheer_20261229_184941)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
+        "files": 7
+      }
+    },
+    {
+      "name": "robot_ostrich_racer_grid_stand_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "stand",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "850ea098074aada16bc08f9a9f4f77c08bb0e9480f2b3bf8c8a3e72fe3e40be6",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/850ea098074aada16bc08f9a9f4f77c08bb0e9480f2b3bf8c8a3e72fe3e40be6/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-29",
+      "note": "Grid Stand v1 (behaviour robot_ostrich_racer_grid_stand, run factory_colab_robot_ostrich_racer_stand_20261229_125425)",
       "model": {
         "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
         "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
