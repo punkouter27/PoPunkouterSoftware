@@ -1,12 +1,12 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-28T21:37:44-05:00",
+ "generated": "2026-12-29T14:07:18-05:00",
  "creatures": [
   {
    "id": "armored_racing_crab",
    "kind": "arachnid",
-   "morphology16": "2303cf91b8cdff5e",
-   "interface16": "506b8d9881ba0950",
+   "morphology16": "5ee9d853a1495a33",
+   "interface16": "44e72a469e502288",
    "mujocoVersion": "4.1.0",
    "gif": "armored_racing_crab.webp",
    "meshGif": null,
@@ -22,7 +22,86 @@
     "contract.json"
    ],
    "skin": null,
-   "brains": [],
+   "brains": [
+    {
+     "name": "armored_racing_crab_crash_recovery_v1",
+     "app": "UNITE",
+     "skill": "self_right_crab",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-29",
+     "policySha256": "f94706f592b9f5ddb512f25efd2ea3c098d78a4817d644769b16480238a67be2",
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "interface hash does not match the contract; not rendered",
+     "corners": null,
+     "cornersSource": null,
+     "blob": "stpobrains/brains/armored_racing_crab/f94706f592b9f5ddb512f25efd2ea3c098d78a4817d644769b16480238a67be2/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "armored_racing_crab_track_sprint_v1",
+     "app": "UNITE",
+     "skill": "walk",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-29",
+     "policySha256": "761b6a88bbe1f59d3aaa0e63131a0b63e418978948cc50388413795d32180374",
+     "gif": "armored_racing_crab/761b6a88bbe1f59d.webp",
+     "ref": "armored_racing_crab/761b6a88bbe1f59d.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0476,
+       "peakTorqueFrac": 0.6633,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0361,
+       "peakTorqueFrac": 0.6167,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0513,
+       "peakTorqueFrac": 0.5282,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0561,
+       "peakTorqueFrac": 0.6725,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0528,
+       "peakTorqueFrac": 0.8048,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/armored_racing_crab/761b6a88bbe1f59d3aaa0e63131a0b63e418978948cc50388413795d32180374/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    }
+   ],
    "contractMajor": 4
   },
   {
@@ -821,7 +900,7 @@
   {
    "id": "racing_beetle_bot",
    "kind": "free",
-   "morphology16": "287e223d6f0b6814",
+   "morphology16": "276bb2bc36cc2560",
    "interface16": "d1719911d5ce54b9",
    "mujocoVersion": "4.1.0",
    "gif": "racing_beetle_bot.webp",
@@ -838,7 +917,122 @@
     "contract.json"
    ],
    "skin": null,
-   "brains": [],
+   "brains": [
+    {
+     "name": "racing_beetle_bot_crash_recovery_v1",
+     "app": "UNITE",
+     "skill": "self_right_beetle",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-29",
+     "policySha256": "3f2901c1205bee7f15605dd287f9e682ec309cc8bcbac9c827ac160311737250",
+     "gif": "racing_beetle_bot/3f2901c1205bee7f.webp",
+     "ref": "racing_beetle_bot/3f2901c1205bee7f.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.0727,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.0679,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0029,
+       "peakTorqueFrac": 0.1214,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0011,
+       "peakTorqueFrac": 0.0706,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.1098,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/racing_beetle_bot/3f2901c1205bee7f15605dd287f9e682ec309cc8bcbac9c827ac160311737250/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "racing_beetle_bot_track_sprint_v1",
+     "app": "UNITE",
+     "skill": "walk",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-29",
+     "policySha256": "91fe49e2c01207d81deee467f22f98cebf5ba7cd8757869fe6ce728edf104da7",
+     "gif": "racing_beetle_bot/91fe49e2c01207d8.webp",
+     "ref": "racing_beetle_bot/91fe49e2c01207d8.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.3059,
+       "peakTorqueFrac": 0.3926,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.3473,
+       "peakTorqueFrac": 0.3572,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.2984,
+       "peakTorqueFrac": 0.4193,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.2526,
+       "peakTorqueFrac": 0.3816,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.3196,
+       "peakTorqueFrac": 0.4412,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/racing_beetle_bot/91fe49e2c01207d81deee467f22f98cebf5ba7cd8757869fe6ce728edf104da7/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    }
+   ],
    "contractMajor": 4
   },
   {
@@ -890,7 +1084,7 @@
   {
    "id": "robot_ostrich_racer",
    "kind": "free",
-   "morphology16": "475cf19a3ee55f12",
+   "morphology16": "0cfa51fc3f068d51",
    "interface16": "ee5b0991dc411de3",
    "mujocoVersion": "4.1.0",
    "gif": "robot_ostrich_racer.webp",
@@ -907,7 +1101,179 @@
     "contract.json"
    ],
    "skin": null,
-   "brains": [],
+   "brains": [
+    {
+     "name": "robot_ostrich_racer_crash_recovery_v1",
+     "app": "UNITE",
+     "skill": "self_right_ostrich",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-29",
+     "policySha256": "b248761e60845d0caf2aa166bfd5cbc51124c36bcffbcce5de0772de3404d37c",
+     "gif": "robot_ostrich_racer/b248761e60845d0c.webp",
+     "ref": "robot_ostrich_racer/b248761e60845d0c.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0024,
+       "peakTorqueFrac": 0.5935,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0025,
+       "peakTorqueFrac": 0.667,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0152,
+       "peakTorqueFrac": 0.6338,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0069,
+       "peakTorqueFrac": 0.4801,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0022,
+       "peakTorqueFrac": 0.5434,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/robot_ostrich_racer/b248761e60845d0caf2aa166bfd5cbc51124c36bcffbcce5de0772de3404d37c/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "robot_ostrich_racer_grid_stand_v1",
+     "app": "UNITE",
+     "skill": "stand",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-29",
+     "policySha256": "850ea098074aada16bc08f9a9f4f77c08bb0e9480f2b3bf8c8a3e72fe3e40be6",
+     "gif": "robot_ostrich_racer/850ea098074aada1.webp",
+     "ref": "robot_ostrich_racer/850ea098074aada1.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0048,
+       "peakTorqueFrac": 0.7611,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0042,
+       "peakTorqueFrac": 0.7817,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0151,
+       "peakTorqueFrac": 0.7413,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0121,
+       "peakTorqueFrac": 0.4776,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0048,
+       "peakTorqueFrac": 0.6793,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/robot_ostrich_racer/850ea098074aada16bc08f9a9f4f77c08bb0e9480f2b3bf8c8a3e72fe3e40be6/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    },
+    {
+     "name": "robot_ostrich_racer_track_sprint_v1",
+     "app": "UNITE",
+     "skill": "walk",
+     "status": "release",
+     "portable": true,
+     "scope": "portable",
+     "ready": true,
+     "published": "2026-12-29",
+     "policySha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
+     "gif": "robot_ostrich_racer/c153d3a8220e789a.webp",
+     "ref": "robot_ostrich_racer/c153d3a8220e789a.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.2554,
+       "peakTorqueFrac": 0.7012,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.2697,
+       "peakTorqueFrac": 0.7623,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.2583,
+       "peakTorqueFrac": 0.7506,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.3421,
+       "peakTorqueFrac": 0.7487,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.252,
+       "peakTorqueFrac": 0.642,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/robot_ostrich_racer/c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 4
+    }
+   ],
    "contractMajor": 4
   },
   {

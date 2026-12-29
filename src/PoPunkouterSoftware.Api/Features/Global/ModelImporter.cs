@@ -148,6 +148,44 @@ public sealed partial class ModelImporter(
         return null;
     }
 
+    /// <summary>Collects all known UNITE model ids (catalogue, cloud store, and local creature contracts).</summary>
+    private HashSet<string> KnownModelIds()
+    {
+        var ids = data.LoadUnite().Creatures
+            .Select(c => c.Id)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var c in cloud.Current.Unite)
+        {
+            if (!string.IsNullOrWhiteSpace(c.Id))
+                ids.Add(c.Id);
+        }
+        if (IsLocal && local.RepoRoot is { } root)
+        {
+            var creaturesRoot = UnitePaths.CreaturesRoot(root);
+            if (creaturesRoot is not null && Directory.Exists(creaturesRoot))
+            {
+                foreach (var dir in Directory.EnumerateDirectories(creaturesRoot))
+                {
+                    if (File.Exists(Path.Combine(dir, "contract.json")))
+                        ids.Add(Path.GetFileName(dir));
+                }
+            }
+        }
+        return ids;
+    }
+
+    /// <summary>Enforces <see cref="UniteLimits.MaxModels"/> for new models while still allowing replacing an existing id.</summary>
+    private string? CheckModelLimit(string id, bool force)
+    {
+        var existing = KnownModelIds();
+        if (force && existing.Contains(id))
+            return null;
+        return existing.Count >= UniteLimits.MaxModels
+            ? $"The maximum of {UniteLimits.MaxModels} models has been reached. Delete a model on UNITE Home before adding another."
+            : null;
+    }
+
     /// <summary>Checks whether Blender is available on this PC (required for .fbx conversion).</summary>
     public static bool HasBlender()
     {
@@ -174,6 +212,8 @@ public sealed partial class ModelImporter(
             return (null, why);
         if (ValidateId(id, force) is { } bad)
             return (null, bad);
+        if (CheckModelLimit(id, force) is { } limit)
+            return (null, limit);
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!ModelImportFields.Extensions.Contains(ext) && !(ext == ModelImportFields.Zip && IsLocal))
             return (null, IsLocal ? "Upload a rigged mesh as .glb, .fbx or a .zip of one." : "Upload a rigged mesh as .glb or .fbx.");
@@ -227,6 +267,8 @@ public sealed partial class ModelImporter(
             return (null, why);
         if (ValidateId(request.Id, request.Force) is { } bad)
             return (null, bad);
+        if (CheckModelLimit(request.Id, request.Force) is { } limit)
+            return (null, limit);
         if (!await _one.WaitAsync(0, ct))
             return (null, "Another model is being added. Wait for it to finish.");
 
@@ -269,6 +311,8 @@ public sealed partial class ModelImporter(
             return (null, why);
         if (ValidateId(request.Id, request.Force) is { } bad)
             return (null, bad);
+        if (CheckModelLimit(request.Id, request.Force) is { } limit)
+            return (null, limit);
         if (!await _one.WaitAsync(0, ct))
             return (null, "Another model is being added. Wait for it to finish.");
 

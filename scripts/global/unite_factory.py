@@ -1972,11 +1972,32 @@ def _factory_cap_cfg(charter: dict) -> tuple[int, int, bool]:
     cfg = charter.get("model_focus") or {}
     _, target = _focus_cfg(charter)
     try:
-        max_models = max(1, int(cfg.get("max_completed_models", 5)))
+        max_models = max(1, int(cfg.get("max_completed_models", 20)))
     except (TypeError, ValueError):
-        max_models = 5
+        max_models = 20
     auto_stop = cfg.get("auto_stop_when_full", True) is not False
     return max_models, target, auto_stop
+
+
+def _known_home_models(
+    behaviours: dict,
+    *,
+    published: dict[str, set[str]] | None = None,
+    creatures_dir: Path = CREATURES,
+) -> set[str]:
+    """All model ids represented on UNITE Home (contracts, published brains, and behaviors)."""
+    pub = published if published is not None else published_skills_by_creature()
+    candidates: set[str] = {c for c in pub if c}
+    for b in (behaviours or {}).values():
+        if isinstance(b, dict):
+            c = str(b.get("creature") or "").strip()
+            if c:
+                candidates.add(c)
+    if creatures_dir.is_dir():
+        for entry in creatures_dir.iterdir():
+            if entry.is_dir() and (entry / "contract.json").is_file():
+                candidates.add(entry.name)
+    return candidates
 
 
 def _completed_factory_models(
@@ -1985,16 +2006,13 @@ def _completed_factory_models(
     behaviours: dict,
     *,
     published: dict[str, set[str]] | None = None,
+    creatures_dir: Path = CREATURES,
+    brains_path: Path = REPO / "unite" / "brains.json",
 ) -> tuple[list[str], int, int]:
-    """Return (completed_model_ids, max_models, target_behaviors_per_model) for custom factory models."""
+    """Return (completed_model_ids, max_models, target_behaviors_per_model) across all UNITE Home models."""
     max_models, target, _ = _factory_cap_cfg(charter)
-    pub = published if published is not None else published_skills_by_creature()
-    candidates: set[str] = {c for c in pub if _is_factory_model(c)}
-    for b in (behaviours or {}).values():
-        if isinstance(b, dict):
-            c = str(b.get("creature") or "").strip()
-            if _is_factory_model(c):
-                candidates.add(c)
+    pub = published if published is not None else published_skills_by_creature(brains_path)
+    candidates = _known_home_models(behaviours, published=pub, creatures_dir=creatures_dir)
     completed = sorted(
         c for c in candidates if complete_behaviour_count(state, behaviours, c, published=pub) >= target
     )
@@ -2309,12 +2327,16 @@ def ensure_focus_model(
     if focus is not None or not _focus_cfg(charter)[0]:
         return focus, done, target
     max_completed, _, _ = _factory_cap_cfg(charter)
-    completed_models, _, _ = _completed_factory_models(state, charter, behaviours)
+    pub = published_skills_by_creature(brains_path)
+    completed_models, _, _ = _completed_factory_models(
+        state, charter, behaviours, published=pub, creatures_dir=creatures_dir, brains_path=brains_path
+    )
     if len(completed_models) >= max_completed:
         return None, done, target
+    existing_models = _known_home_models(behaviours, published=pub, creatures_dir=creatures_dir)
     max_models, _ = _queue_caps(charter)
     active_models, _ = _active_queued_summary(state, charter, behaviours)
-    if len(active_models) >= max_models or len(set(completed_models) | {c for c in active_models if _is_factory_model(c)}) >= max_completed:
+    if len(active_models) >= max_models or len(existing_models) >= max_completed:
         return None, done, target
     spec = next_model_spec(charter, creatures_dir=creatures_dir)
     if build_audience(spec, state):

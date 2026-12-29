@@ -199,7 +199,11 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
   });
   const loaded = await Promise.all(toFetch.map(async (rel) => [rel, await fetchOk(`${base}/${rel}`, "bytes")]));
   for (const [rel, bytes] of loaded) files[rel] = bytes;
-  const runtime = await import(`${API}/gallery/${gallery.runtime}`);
+  const h = contract.hashes;
+  const runtimeVer = h?.interface_sha256 && h?.morphology_sha256 && h?.physics_sha256
+    ? `${h.interface_sha256.slice(0, 8)}-${h.morphology_sha256.slice(0, 8)}-${h.physics_sha256.slice(0, 8)}`
+    : (gallery.interface16 || "");
+  const runtime = await import(`${API}/gallery/${gallery.runtime}${runtimeVer ? `?v=${encodeURIComponent(runtimeVer)}` : ""}`);
 
   let policy = null;
   let ref = null;

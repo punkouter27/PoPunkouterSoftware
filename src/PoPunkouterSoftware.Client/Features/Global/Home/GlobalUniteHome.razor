@@ -29,7 +29,13 @@
             }
             @if (CanImport)
             {
+                <span class="global-stamp" title="@($"Up to {UniteLimits.MaxModels} models and {UniteLimits.MaxBehaviorsPerModel} behaviors per model")">
+                    @_models.Count/@UniteLimits.MaxModels models
+                </span>
                 <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                              Disabled="@IsModelCapReached"
+                              title="@(IsModelCapReached ? $"Maximum of {UniteLimits.MaxModels} models reached — delete a model to add another" : "Add a new model")"
+                              aria-label="@(IsModelCapReached ? $"Add model disabled: maximum of {UniteLimits.MaxModels} models reached" : "Add model")"
                               Click="OpenAddModelDrawerAsync" />
             }
             @if (_models.Any(m => m.AllBehaviours.Count > 0))
@@ -269,10 +275,14 @@
                                 <Template Context="model">
                                     <div class="unite-model-actions-cell">
                                         <span @onclick:stopPropagation="true">
+                                            @{
+                                                var atBehaviorCap = IsBehaviorCapReached(model);
+                                            }
                                             <RadzenButton Text="Add" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                           class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(model.Id))"
-                                                          title="@($"Add behavior to {model.Name}")"
-                                                          aria-label="@($"Add behavior to {model.Name}")" />
+                                                          Disabled="@atBehaviorCap"
+                                                          title="@(atBehaviorCap ? $"Maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")"
+                                                          aria-label="@(atBehaviorCap ? $"Add behavior disabled: maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")" />
                                         </span>
                                         @if (CanOpenExport(model))
                                         {
