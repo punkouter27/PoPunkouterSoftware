@@ -653,7 +653,7 @@ public partial class GlobalUniteHome
     }
 
     private bool CanOpenExport(HomeModelRow model) =>
-        model.HasComplete && (PackBrains(model.Id).Count > 0 || UnpublishedReadyBehaviours(model.Id).Count > 0);
+        model.HasComplete && (AvailablePackBrains(model.Id).Count > 0 || UnpublishedReadyBehaviours(model.Id).Count > 0);
 
     private void OnModelRowExpand(HomeModelRow model) => _expandedModelIds.Add(model.Id);
 

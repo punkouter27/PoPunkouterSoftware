@@ -42,7 +42,7 @@
      "blob": "stpobrains/brains/armored_racing_crab/f94706f592b9f5ddb512f25efd2ea3c098d78a4817d644769b16480238a67be2/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "armored_racing_crab_track_sprint_v1",

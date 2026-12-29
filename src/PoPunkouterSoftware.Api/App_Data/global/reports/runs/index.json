@@ -677,6 +677,21 @@
       "before": null
     },
     {
+      "slug": "unite-run",
+      "title": "UNITE: crawl on test_bball_worm",
+      "brain": "run",
+      "app": "UNITE",
+      "creature": "test_bball_worm",
+      "skill": "crawl",
+      "date": "2026-12-21",
+      "unite": false,
+      "portable": false,
+      "passed": 0,
+      "conditions": 10,
+      "verdict": "Not UNITE-ready yet: only this app can use it.",
+      "before": null
+    },
+    {
       "slug": "unite-factory-unitree-r1-a5-walk-slow-20261215-184436",
       "title": "UNITE: walk_slow on unitree_r1_a5",
       "brain": "factory_unitree_r1_a5_walk_slow_20261215_184436",

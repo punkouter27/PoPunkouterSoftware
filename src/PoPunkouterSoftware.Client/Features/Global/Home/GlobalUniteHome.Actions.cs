@@ -273,8 +273,11 @@ public partial class GlobalUniteHome
         await LoadAsync();
     }
 
-    /// <summary>The complete brains a model export copies to target Unreal repos.</summary>
+    /// <summary>The default pre-selected brains (one per skill) a model export copies to target Unreal repos.</summary>
     private List<string> PackBrains(string modelId) => UniteModelPack.Brains(_data?.Items ?? [], modelId);
+
+    /// <summary>All non-legacy published brains selectable in the model export modal (includes multiple versions of the same skill).</summary>
+    private List<string> AvailablePackBrains(string modelId) => UniteModelPack.AvailableBrains(_data?.Items ?? [], modelId);
 
     /// <summary>Passing behaviours (5/5 or 10/10) not yet published; auto-published when exporting.</summary>
     private List<UniteInventoryItemDto> UnpublishedReadyBehaviours(string modelId) =>
@@ -358,7 +361,7 @@ public partial class GlobalUniteHome
 
     private (string Text, StatusTone Tone) RepoDeployStatus(string modelId, string repo)
     {
-        var selectedPublished = PackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var selectedPublished = AvailablePackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
         var selectedUnpubCount = UnpublishedReadyBehaviours(modelId).Count(b => _packSelectedUnpublished.Contains(b.BehaviourId ?? b.Id));
         var modelRow = _models.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.Ordinal));
         var modelInRepo = modelRow is not null && DeployedReposForModel(modelRow).Contains(repo, StringComparer.Ordinal);
@@ -401,7 +404,7 @@ public partial class GlobalUniteHome
     /// </summary>
     private async Task CopyPackAsync(string modelId)
     {
-        var brains = PackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var brains = AvailablePackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
         var readyToPublish = UnpublishedReadyBehaviours(modelId)
             .Where(b => _packSelectedUnpublished.Contains(b.BehaviourId ?? b.Id))
             .ToList();

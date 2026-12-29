@@ -564,7 +564,7 @@
         <AppModal @ref="_exportModal" Title="@ExportModalTitle" Width="min(640px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnExportModalClosed">
             @if (_exportModel is { } exp)
             {
-                var packBrains = PackBrains(exp.Id);
+                var packBrains = AvailablePackBrains(exp.Id);
                 var readyUnpublished = UnpublishedReadyBehaviours(exp.Id);
                 var totalPackCount = packBrains.Count + readyUnpublished.Count;
                 var selectedBrainCount = packBrains.Count(b => _packSelectedBrains.Contains(b)) + readyUnpublished.Count(beh => _packSelectedUnpublished.Contains(beh.BehaviourId ?? ""));
