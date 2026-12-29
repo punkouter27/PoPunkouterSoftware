@@ -77,6 +77,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import unite_posture as P  # noqa: E402
+import unite_ue_export as UE  # noqa: E402
 
 UNITE = Path(__file__).resolve().parent.parent
 INDEX = (
@@ -310,9 +311,10 @@ def model_manifest(folder: Path, creature: str, exclude: Sequence[str] | None = 
             continue
         files.append({"path": rel, "sha256": sha256(f), "bytes": f.stat().st_size})
     listing = "\n".join(f"{f['path']}\t{f['sha256']}" for f in files)
-    contract = folder / "contract.json"
-    hashes = json.loads(contract.read_text(encoding="utf-8"))["hashes"] if contract.is_file() else {}
-    return {
+    contract_path = folder / "contract.json"
+    contract = json.loads(contract_path.read_text(encoding="utf-8")) if contract_path.is_file() else {}
+    hashes = contract.get("hashes") or {}
+    manifest: dict = {
         "creature": creature,
         "model_sha256": hashlib.sha256(listing.encode("utf-8")).hexdigest(),
         "interface_sha256_16": (hashes.get("interface_sha256") or "")[:16],
@@ -320,6 +322,11 @@ def model_manifest(folder: Path, creature: str, exclude: Sequence[str] | None = 
         "physics_sha256_16": (hashes.get("physics_sha256") or "")[:16],
         "files": files,
     }
+    if any(f["path"] == "skin.glb" for f in files) and contract:
+        binding, skin_errs = UE.inspect_skin_glb(folder, contract)
+        if binding is not None and not skin_errs:
+            manifest["skin"] = binding
+    return manifest
 
 
 def model_prefix(creature: str, model_sha: str) -> str:
@@ -738,6 +745,15 @@ def cmd_deploy_model(a) -> int:
         print(f"REFUSED: creatures/{creature}/contract.json is missing (restore-model first)", file=sys.stderr)
         return 2
     model_excludes = [str(p) for p in (app.get("model_deploy_exclude") or []) if p]
+    if (src / "skin.glb").is_file() and not _matches_exclude("skin.glb", model_excludes):
+        contract_data = json.loads((src / "contract.json").read_text(encoding="utf-8"))
+        _, skin_errs = UE.inspect_skin_glb(src, contract_data)
+        if skin_errs:
+            print(
+                "REFUSED: skin.glb is not ready for RL-driven animation:\n  " + "\n  ".join(skin_errs),
+                file=sys.stderr,
+            )
+            return 1
     manifest = model_manifest(src, creature, exclude=model_excludes)
     data_names = list(app.get("unite_data") or DEFAULT_UNITE_DATA)
     env_json = json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8"))
@@ -830,7 +846,7 @@ def cmd_deploy_model(a) -> int:
         "UNITE models and brains from these committed copies only; changes in PoPunkouterSoftware reach it only when "
         "deployed again. Do not hand-edit."
     )
-    record.setdefault("models", {})[creature] = {
+    model_entry = {
         "model_sha256": manifest["model_sha256"],
         "interface_sha256_16": manifest["interface_sha256_16"],
         "morphology_sha256_16": manifest["morphology_sha256_16"],
@@ -841,12 +857,23 @@ def cmd_deploy_model(a) -> int:
         "source_commit": head,
         "source_dirty": dirty,
     }
+    if skin_meta := manifest.get("skin"):
+        model_entry["skin_detail_level"] = skin_meta["detail_level"]
+        model_entry["skin_bones"] = skin_meta["bone_count"]
+    record.setdefault("models", {})[creature] = model_entry
     record["data"] = data
     record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     size = sum(f["bytes"] for f in manifest["files"]) / 1e6
+    skin_note = ""
+    if skin_meta := manifest.get("skin"):
+        skin_note = (
+            f"\n  skin.glb: Lv {skin_meta['detail_level']}, {skin_meta['bone_count']} bones "
+            f"(1:1 MuJoCo rig + weights + morphology hash verified)"
+        )
     print(
         f"DEPLOYED model {creature} {manifest['model_sha256'][:12]} ({len(manifest['files'])} files, {size:.1f} MB) "
-        f"-> {dest}\n  for {len(brains)} brain(s): {', '.join(brains)}\n  data -> {data_dir}: {', '.join(data)}"
+        f"-> {dest}\n  for {len(brains)} brain(s): {', '.join(brains)}{skin_note}"
+        f"\n  data -> {data_dir}: {', '.join(data)}"
         + ("\n  note: PoPunkouterSoftware has uncommitted changes in unite" if dirty else "")
     )
     return 0

@@ -1,0 +1,29 @@
+{
+  "_comment": "unite_primitive.py provenance for this non-skinned model; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_primitive.py",
+  "tool_version": "2.0.0",
+  "primitive": false,
+  "category": "creature",
+  "params": {
+    "kind": "custom",
+    "source": "ai"
+  },
+  "convention": "primitive",
+  "kind": "quadruped",
+  "root_body": "panther",
+  "morphology_id": 1,
+  "height_m": 0.61,
+  "length_m": 1.115,
+  "width_m": 0.228,
+  "mass_kg": 19.77,
+  "assumptions": [
+    "frame: MuJoCo Z-up, metres, resting on z = 0 under real-Earth gravity",
+    "no rig and no skinned mesh: the MuJoCo shapes are its only visuals (owner, 2026-12-05)"
+  ],
+  "notes": "Racing Panther \u2014 a sleek, lightweight robotic racing panther quadruped built for high-speed track sprinting, with four articulated 3-DOF legs (hip, thigh, calf), low aerodynamic torso, balanced center of mass, and high-grip paw pads. \u2014 Made by tools/unite_primitive.py (creature, quadruped): 15 bodies, 12 joints, 12 actuators, 19.77 kg, 1.11x0.23x0.61 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+  "prompt": "Racing Panther \u2014 a sleek, lightweight robotic racing panther quadruped built for high-speed track sprinting, with four articulated 3-DOF legs (hip, thigh, calf), low aerodynamic torso, balanced center of mass, and high-grip paw pads.",
+  "ai_model": "gpt-5.4",
+  "skinned": true,
+  "skin_generator": "unite_blender_skin.py",
+  "skin_detail_level": 2
+}

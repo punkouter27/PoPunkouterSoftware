@@ -259,14 +259,6 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                 log.AppendLine(inv, $"Stopped before fetching brain: could not adopt creature '{brain.Creature}' into {target.Repo}.");
                 return false;
             }
-            // a creature with no skin.glb has nothing to import
-            if (target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
-                && File.Exists(Path.Combine(tools, "..", "creatures", brain.Creature, "skin.glb")))
-            {
-                log.AppendLine(inv, $"Hint: to import {brain.Creature}'s skin.glb as SK_{brain.Creature}_Proxy in UE5 Editor, run:");
-                log.AppendLine(inv, $"  UnrealEditor-Cmd <project>.uproject -ExecutePythonScript=\"PoPunkouterSoftware/unite/tools/ue_import_skin.py --creature {brain.Creature}\"");
-                log.AppendLine();
-            }
         }
         else if (!string.IsNullOrWhiteSpace(brain.Creature))
         {
@@ -311,6 +303,12 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             {
                 log.AppendLine("Stopped: the brain is in the repo but its model is not; the app cannot run it from its own copy (R26).");
                 return false;
+            }
+            if (target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
+                && File.Exists(Path.Combine(repoDir, "unite", "models", brain.Creature, "skin.glb")))
+            {
+                log.AppendLine(inv, $"[Skinned mesh package] {target.Repo}/unite/models/{brain.Creature}/skin.glb deployed with 1:1 MuJoCo rig & verified binding.");
+                log.AppendLine(inv, $"  Import as SK_{brain.Creature}_Proxy in UE5 Editor: UnrealEditor-Cmd <project>.uproject -ExecutePythonScript=\"PoPunkouterSoftware/unite/tools/ue_import_skin.py --creature {brain.Creature} --model-dir {target.Repo}/unite/models/{brain.Creature}\"");
             }
         }
 

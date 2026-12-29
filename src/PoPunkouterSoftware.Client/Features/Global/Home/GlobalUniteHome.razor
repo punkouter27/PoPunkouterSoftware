@@ -221,7 +221,7 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="13rem">
+                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="11rem">
                                 <Template Context="model">
                                     @{
                                         var inProgBadge = InProgressRowBadge(model);
@@ -242,7 +242,7 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Deployed" Sortable="false" Width="12rem">
+                            <RadzenDataGridColumn Title="Deployed" Sortable="false" Width="10rem">
                                 <Template Context="model">
                                     @{
                                         var deployedRepos = DeployedReposForModel(model);
@@ -271,7 +271,7 @@
                                     }
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Actions" Sortable="false" Width="13.5rem">
+                            <RadzenDataGridColumn Title="Actions" Sortable="false" Width="21rem">
                                 <Template Context="model">
                                     <div class="unite-model-actions-cell">
                                         <span @onclick:stopPropagation="true">
@@ -284,6 +284,22 @@
                                                           title="@(atBehaviorCap ? $"Maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")"
                                                           aria-label="@(atBehaviorCap ? $"Add behavior disabled: maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")" />
                                         </span>
+                                        @if (CanRefineMesh)
+                                        {
+                                            var curLv = model.Model.MeshDetailLevel;
+                                            var nextLv = curLv + 1;
+                                            var isRefiningThis = string.Equals(_refiningModelId, model.Id, StringComparison.Ordinal);
+                                            <span @onclick:stopPropagation="true">
+                                                <RadzenButton Text="@(curLv > 0 ? $"Detail Lv{nextLv}" : "Mesh Lv1")"
+                                                              Icon="auto_awesome" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                              class="unite-btn-subtle"
+                                                              Click="@(() => RefineModelMeshAsync(model))"
+                                                              Disabled="@(_refiningModelId is not null)"
+                                                              IsBusy="@isRefiningThis"
+                                                              title="@(curLv > 0 ? $"Add more mesh detail to {model.Name} with headless Blender (Lv {curLv} -> Lv {nextLv})" : $"Generate a skinned mesh for {model.Name} with headless Blender (Lv 1)")"
+                                                              aria-label="@($"Add Blender mesh detail to {model.Name} (level {curLv} to {nextLv})")" />
+                                            </span>
+                                        }
                                         @if (CanOpenExport(model))
                                         {
                                             <span @onclick:stopPropagation="true">

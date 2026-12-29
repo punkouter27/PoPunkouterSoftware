@@ -85,6 +85,7 @@ public sealed partial class ModelImporter(
         Reason = PrimitiveUnavailable,
         UploadAvailable = Unavailable is null,
         UploadReason = Unavailable,
+        BlenderAvailable = !IsLocal || HasBlender(),
         Cloud = !IsLocal,
         MaxMegabytes = MaxMegabytes,
         Jobs = _jobs.Values.Select(j => j.Snapshot()).OrderByDescending(j => j.StartedAt).Take(10).ToList(),
@@ -313,14 +314,18 @@ public sealed partial class ModelImporter(
             return (null, bad);
         if (CheckModelLimit(request.Id, request.Force) is { } limit)
             return (null, limit);
+        if (request.GenerateMesh && IsLocal && !HasBlender())
+            return (null, "Generating a skinned mesh requires Blender on this PC (not found in Program Files, PATH or BLENDER env var). Uncheck 'Generate skinned mesh' or install Blender.");
         if (!await _one.WaitAsync(0, ct))
             return (null, "Another model is being added. Wait for it to finish.");
 
+        var meshNote = request.GenerateMesh ? "skinned mesh (Blender)" : "no mesh";
         var label = string.IsNullOrWhiteSpace(request.AiModel)
-            ? $"Custom programmatic {request.Category} (no mesh)"
-            : $"AI-generated {request.Category} ({request.AiModel}, no mesh)";
+            ? $"Custom programmatic {request.Category} ({meshNote})"
+            : $"AI-generated {request.Category} ({request.AiModel}, {meshNote})";
+        var steps = request.GenerateMesh ? ModelImportSteps.CustomSkinned : ModelImportSteps.Primitive;
         var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, request.Mjcf.Length, clock.GetUtcNow(),
-            ModelImportSteps.Primitive, primitive: true);
+            steps, primitive: !request.GenerateMesh);
         _jobs[job.Id] = job;
         await PersistAsync(job, ct);
         _ = IsLocal
@@ -335,11 +340,39 @@ public sealed partial class ModelImporter(
                 category = request.Category,
                 description = request.Description,
                 aiModel = request.AiModel,
+                generateMesh = request.GenerateMesh,
             }), CancellationToken.None);
         return (job.Snapshot(), null);
     }
 
+    /// <summary>
+    /// Progressively generates or adds detail to a model's skinned mesh (<c>skin.glb</c>) via headless Blender
+    /// (<c>unite_blender_skin.py --refine</c>). Each run increments <c>detail_level</c> (0 → 1 → 2 → 3 → …) without
+    /// altering physics or invalidating trained brains.
+    /// </summary>
+    public async Task<(ModelImportJobDto? Job, string? Problem)> StartRefineMeshAsync(string id, CancellationToken ct = default)
+    {
+        if (!ModelPrimitives.IsValidModelId(id))
+            return (null, "Invalid model id.");
+        if (!IsLocal || local.RepoRoot is not { } root)
+            return (null, "Adding Blender mesh detail runs on your PC (localhost:8000).");
+        if (!HasBlender())
+            return (null, "Adding mesh detail requires Blender on this PC (not found in Program Files, PATH or BLENDER env var).");
+        var contractPath = Path.Combine(UnitePaths.CreatureDir(root, id), "contract.json");
+        if (!File.Exists(contractPath))
+            return (null, $"Model '{id}' does not have a local UNITE contract under unite/creatures/{id}.");
+        if (!File.Exists(Path.Combine(ToolsDir!, "unite_blender_skin.py")))
+            return (null, "The Blender mesh detail tool (unite/tools/unite_blender_skin.py) is missing.");
+        if (!await _one.WaitAsync(0, ct))
+            return (null, "Another model build or mesh refinement is already running. Wait for it to finish.");
 
+        var job = new Job(Guid.NewGuid().ToString("N")[..12], id, $"Refine {id} mesh (Blender)", 0, clock.GetUtcNow(),
+            ModelImportSteps.RefineMesh, primitive: false);
+        _jobs[job.Id] = job;
+        await PersistAsync(job, ct);
+        _ = Task.Run(() => RunRefineMeshAsync(job), CancellationToken.None);
+        return (job.Snapshot(), null);
+    }
 
     public void Dispose() => _one.Dispose();
 

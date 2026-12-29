@@ -60,4 +60,13 @@ public sealed partial class PortfolioApiClient
             return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The model could not be saved ({(int)resp.StatusCode}).");
     }
+
+    /// <summary>Progressively generates or adds headless-Blender mesh detail to an existing UNITE model's <c>skin.glb</c>.</summary>
+    public async Task<(ModelImportJobDto? Job, string? Problem)> RefineModelMeshAsync(string modelId, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsync($"/api/global/models/{Uri.EscapeDataString(modelId)}/refine-mesh", content: null, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not add mesh detail ({(int)resp.StatusCode}).");
+    }
 }

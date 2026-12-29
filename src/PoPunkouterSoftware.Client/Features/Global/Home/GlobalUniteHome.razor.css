@@ -180,10 +180,10 @@
 
 .unite-model-actions-cell {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--po-space-2);
+    gap: 6px;
 }
 
 .unite-model-children {
@@ -613,6 +613,7 @@
     }
 
     .unite-model-actions-cell {
+        flex-wrap: wrap;
         gap: var(--po-space-1);
     }
 

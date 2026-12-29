@@ -143,6 +143,7 @@ public partial class ModelImportPanel
                 Description = string.IsNullOrWhiteSpace(_prompt) ? _preview.Description : _prompt.Trim(),
                 Mjcf = mjcf,
                 AiModel = _preview.Model,
+                GenerateMesh = _generateMesh,
                 Force = true,
             }, _stop.Token);
             if (job is null)

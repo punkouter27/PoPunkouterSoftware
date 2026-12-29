@@ -481,6 +481,60 @@ public partial class GlobalUniteHome
         }
     }
 
+    private string? _refiningModelId;
+
+    private bool CanRefineMesh => _host?.IsLocalPc == true;
+
+    private async Task RefineModelMeshAsync(HomeModelRow model)
+    {
+        if (_refiningModelId is not null || !CanRefineMesh)
+            return;
+        _refiningModelId = model.Id;
+        _problem = null;
+        var nextLv = model.Model.MeshDetailLevel + 1;
+        StatusMessage = $"Adding headless Blender mesh detail to {model.Name} (Lv {model.Model.MeshDetailLevel} → Lv {nextLv})…";
+        StateHasChanged();
+        try
+        {
+            var (job, problem) = await Api.RefineModelMeshAsync(model.Id);
+            if (job is null)
+            {
+                _problem = problem ?? $"Could not add mesh detail to {model.Name}.";
+                return;
+            }
+            var current = job;
+            while (current.State == ModelImportStates.Running && !_disposed)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1.5));
+                current = await Api.GetModelImportAsync(job.Id) ?? current;
+            }
+            if (_disposed)
+                return;
+            if (current.State == ModelImportStates.Failed)
+            {
+                _problem = current.Error ?? $"Adding mesh detail to {model.Name} failed.";
+                return;
+            }
+            var r = current.Result;
+            var lvlText = r?.DetailLevel is { } dl ? $"Lv {dl}" : $"Lv {nextLv}";
+            var meshStats = r is { Verts: > 0, Tris: > 0 }
+                ? $" ({r.Verts.Value:N0} verts · {r.Tris.Value:N0} tris)"
+                : "";
+            StatusMessage = $"Refined {model.Name} mesh to {lvlText}{meshStats}. Click Detail again to add more detail.";
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _problem = $"Could not add mesh detail to {model.Name}: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _refiningModelId = null;
+            StateHasChanged();
+        }
+    }
+
     private bool CanDeleteModel(HomeModelRow model)
     {
         if (string.Equals(model.Id, UniteCreatures.R1, StringComparison.Ordinal) || _host is null)

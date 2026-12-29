@@ -26,26 +26,46 @@ if str(TOOLS_DIR) not in sys.path:
 from unite_ue_export import (  # noqa: E402
     build_ue5_metasounds_preset,
     build_ue5_rendering_preset,
+    inspect_skin_glb,
     resolve_creature_dir,
 )
 
 
-def resolve_creature(cid: str) -> tuple[Path, dict]:
-    cdir = resolve_creature_dir(cid)
+def resolve_creature(cid: str, model_dir: Path | None = None) -> tuple[Path, Path, dict, dict]:
+    """Locate `skin.glb` + `contract.json` (preferring an app's deployed `unite/models/<id>/`, per R26)."""
+    if model_dir is not None:
+        cdir = model_dir.resolve()
+    else:
+        cdir = None
+        try:
+            import unreal  # type: ignore[import-not-found]
+
+            proj_model = Path(unreal.Paths.project_dir()) / "unite" / "models" / cid
+            if (proj_model / "skin.glb").is_file() and (proj_model / "contract.json").is_file():
+                cdir = proj_model.resolve()
+        except Exception:
+            cdir = None
+        if cdir is None:
+            cdir = resolve_creature_dir(cid)
+
     skin = cdir / "skin.glb"
     contract_path = cdir / "contract.json"
     if not contract_path.is_file():
         raise FileNotFoundError(f"No UNITE contract at {contract_path}")
     if not skin.is_file():
-        raise FileNotFoundError(f"No skin.glb at {skin} (run build_skin.py {cid})")
-    return skin, json.loads(contract_path.read_text(encoding="utf-8"))
+        raise FileNotFoundError(f"No skin.glb at {skin} (run build_skin.py or unite_blender_skin.py {cid})")
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    binding, errs = inspect_skin_glb(cdir, contract)
+    if errs or binding is None:
+        raise ValueError(f"Invalid skin.glb at {skin}: {'; '.join(errs)}")
+    return cdir, skin, contract, binding
 
 
-def import_creature(cid: str, dest_root: str = "/Game/Creatures") -> dict:
-    """Import creatures/<id>/skin.glb into UE5 as SK_<id>_Proxy and enforce R33 query-only Physics Asset."""
+def import_creature(cid: str, dest_root: str = "/Game/Creatures", model_dir: Path | None = None) -> dict:
+    """Import `<model_dir>/skin.glb` into UE5 as SK_<id>_Proxy and enforce R33 query-only Physics Asset."""
     import unreal  # type: ignore[import-not-found]
 
-    skin, contract = resolve_creature(cid)
+    cdir, skin, contract, binding = resolve_creature(cid, model_dir=model_dir)
     dest_path = f"{dest_root.rstrip('/')}/{cid}"
     mesh_name = f"SK_{cid}_Proxy"
 
@@ -87,19 +107,30 @@ def import_creature(cid: str, dest_root: str = "/Game/Creatures") -> dict:
         "asset": asset_path,
         "morphology_sha256": contract["hashes"]["morphology_sha256"],
         "physics_bodies_set_kinematic": bodies_cleared,
-        "rendering_preset": build_ue5_rendering_preset(cid, contract),
+        "skin_binding": binding,
+        "rendering_preset": build_ue5_rendering_preset(cid, contract, creature_dir=cdir),
         "metasounds_preset": build_ue5_metasounds_preset(cid, contract),
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Import a UNITE creature's skin.glb into UE5 as SK_<id>_Proxy.")
-    ap.add_argument("--creature", required=True, help="UNITE creature id (under unite/creatures/<id>)")
+    ap.add_argument(
+        "--creature",
+        required=True,
+        help="UNITE creature id (under unite/models/<id> or unite/creatures/<id>)",
+    )
+    ap.add_argument(
+        "--model-dir",
+        type=Path,
+        default=None,
+        help="Path to the app's deployed model package (e.g. <AppRepo>/unite/models/<id>)",
+    )
     ap.add_argument("--dest", default="/Game/Creatures", help="UE5 content destination root (default /Game/Creatures)")
     ap.add_argument("--check-only", action="store_true", help="Verify skin.glb and contract.json exist without UE5")
     a = ap.parse_args(argv)
     if a.check_only:
-        skin, contract = resolve_creature(a.creature)
+        cdir, skin, contract, binding = resolve_creature(a.creature, model_dir=a.model_dir)
         print(
             json.dumps(
                 {
@@ -108,13 +139,14 @@ def main(argv: list[str] | None = None) -> int:
                     "skin_glb": str(skin),
                     "dest": f"{a.dest.rstrip('/')}/{a.creature}/SK_{a.creature}_Proxy",
                     "morphology_sha256": contract["hashes"]["morphology_sha256"],
-                    "rendering_preset": build_ue5_rendering_preset(a.creature, contract),
+                    "skin_binding": binding,
+                    "rendering_preset": build_ue5_rendering_preset(a.creature, contract, creature_dir=cdir),
                     "metasounds_preset": build_ue5_metasounds_preset(a.creature, contract),
                 }
             )
         )
         return 0
-    result = import_creature(a.creature, a.dest)
+    result = import_creature(a.creature, a.dest, model_dir=a.model_dir)
     print(json.dumps(result))
     return 0 if result.get("ok") else 1
 

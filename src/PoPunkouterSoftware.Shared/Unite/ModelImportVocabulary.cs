@@ -56,6 +56,12 @@ public static class ModelImportSteps
     /// <summary>A creature or object made from code has nothing to upload, convert or skin.</summary>
     public static readonly string[] Primitive = [Physics, Checks, Catalogue];
 
+    /// <summary>An AI/custom MuJoCo rig paired with a headless-Blender skinned mesh (<c>skin.glb</c>).</summary>
+    public static readonly string[] CustomSkinned = [Physics, Skin, Checks, Catalogue];
+
+    /// <summary>Progressive headless-Blender mesh detailing on an existing UNITE model.</summary>
+    public static readonly string[] RefineMesh = [Skin, Checks, Catalogue];
+
     /// <summary>The label for a step of a job; a model made from code names its steps without a mesh.</summary>
     public static string Label(string step, bool primitive) => primitive
         ? step switch
