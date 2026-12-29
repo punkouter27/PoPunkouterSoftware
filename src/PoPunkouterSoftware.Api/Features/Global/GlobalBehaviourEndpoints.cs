@@ -107,6 +107,18 @@ internal static partial class GlobalBehaviourEndpoints
                 if (SkillMismatch(request.Skill, BodyType(creature, data, env), dynamicSkills) is { } mismatch)
                     return mismatch;
 
+                var existingBehaviours = await store.ListAsync(ct);
+                if (existingBehaviours is null)
+                    return Unavailable();
+                var creatureCount = existingBehaviours.Count(b =>
+                    !b.Retired && string.Equals(UniteCreatures.OrDefault(b.Creature), creature, StringComparison.OrdinalIgnoreCase));
+                if (creatureCount >= UniteLimits.MaxBehaviorsPerModel)
+                {
+                    return Results.Problem(
+                        $"'{creature}' already has the maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors. Delete one before adding another.",
+                        statusCode: StatusCodes.Status409Conflict);
+                }
+
                 var record = UniteBehaviourCatalog.Create(request, clock.GetUtcNow());
                 var added = await store.AddAsync(record, ct);
                 if (added == UniteBehaviourWrite.Ok && record.Queued)

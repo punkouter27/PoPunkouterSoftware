@@ -4,10 +4,24 @@ namespace PoPunkouterSoftware.Client;
 
 public partial class GlobalUniteHome
 {
+    private bool IsModelCapReached => _models.Count >= UniteLimits.MaxModels;
+
+    private static bool IsBehaviorCapReached(HomeModelRow model) =>
+        model.AllBehaviours.Count >= UniteLimits.MaxBehaviorsPerModel;
+
+    private bool IsBehaviorCapReachedFor(string modelId) =>
+        _models.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase)) is { } row
+        && IsBehaviorCapReached(row);
+
     private Task OpenAddModelDrawerAsync() => OpenAddModelDrawerAsync(upload: false, text: null, request: null);
 
     private async Task OpenAddModelDrawerAsync(bool upload, string? text, string? request)
     {
+        if (IsModelCapReached)
+        {
+            _problem = $"The maximum of {UniteLimits.MaxModels} models has been reached. Delete a model on UNITE Home before adding another.";
+            return;
+        }
         (_addUpload, _addText, _addRequest) = (upload, text, request);
         _drawerMode = DrawerMode.AddModel;
         _drawerTitle = "Add a model";
@@ -61,6 +75,11 @@ public partial class GlobalUniteHome
 
     private async Task OpenAddBehaviourDrawerAsync(string modelId, string? title, string? learn)
     {
+        if (IsBehaviorCapReachedFor(modelId))
+        {
+            _problem = $"{UniteStepper.ModelName(modelId)} already has the maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors. Delete one before adding another.";
+            return;
+        }
         _editForm = new UniteBehaviourEditRequest
         {
             Creature = modelId,

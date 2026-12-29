@@ -209,10 +209,10 @@
   },
   "model_focus": {
     "enabled": true,
-    "target_behaviors_per_model": 10,
-    "max_completed_models": 5,
-    "max_queued_models": 5,
-    "max_queued_behaviors": 50,
+    "target_behaviors_per_model": 20,
+    "max_completed_models": 20,
+    "max_queued_models": 20,
+    "max_queued_behaviors": 400,
     "auto_stop_when_full": true,
     "behavior_templates": {
       "humanoid": [
