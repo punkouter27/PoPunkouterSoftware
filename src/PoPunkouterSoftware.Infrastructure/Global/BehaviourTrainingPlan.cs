@@ -141,14 +141,12 @@ public static class BehaviourTrainingPlan
         var creature = CreatureOf(b);
         var scratchOnly = IsScratchOnlySkill(b.Skill);
         var preferredBase = ResolveBaseSkill(b.Skill, baseSkill);
-        var sharedArchetype = !string.IsNullOrEmpty(bodyType) && !string.Equals(bodyType, "free", StringComparison.OrdinalIgnoreCase);
         var best = brains
             .Where(x => !x.Behaviour.Retired && x.Candidate.Target == target)
             .Where(x => target != TrainingTargets.Cloud || !IsColabCheckpoint(x.Candidate.RunId, x.Session?.Checkpoint))
             .Where(x => x.Candidate.Corners.Count == 0 || x.Candidate.Corners.Values.Any(v => v))
             .Where(x => !scratchOnly || x.Behaviour.Id == b.Id)
-            .Where(x => CreatureOf(x.Behaviour) == creature
-                        || (sharedArchetype && string.Equals(x.BodyType, bodyType, StringComparison.OrdinalIgnoreCase)))
+            .Where(x => CreatureOf(x.Behaviour) == creature)
             .Where(x => UniteContractMajors.Problem(x.Candidate.ContractMajor, x.Candidate.CurrentContractMajor) is null)
             .Select(x => (Brain: x, Checkpoint: SeedCheckpoint(x, bucketRoot)))
             .Where(x => target != TrainingTargets.Laptop || laptopCheckpointExists is null || laptopCheckpointExists(x.Brain.Candidate.RunId))

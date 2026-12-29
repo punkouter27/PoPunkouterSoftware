@@ -67,7 +67,7 @@ internal static partial class GlobalBehaviourEndpoints
                 var versions = await store.ListVersionsAsync(id, ct) ?? [];
                 var basis = record.BasedOnVersion is { } basedOn ? versions.FirstOrDefault(v => v.Version == basedOn) : null;
                 var bodyType = BodyType(record.Creature, data, env);
-                var brains = await SeedBrainsAsync(record, candidates, sessions, store, data, env, bodyType, ct);
+                var brains = await SeedBrainsAsync(record, candidates, sessions, store, bodyType, ct);
                 var startFrom = new[] { TrainingTargets.Cloud, TrainingTargets.Laptop }
                     .Select(t => BehaviourTrainingPlan.Seed(record, t, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType, baseSkill: generatedSkill?.Base))
                     .OfType<BehaviourSeedDto>()
@@ -157,7 +157,7 @@ internal static partial class GlobalBehaviourEndpoints
                 if (from is null && !request.Scratch)
                 {
                     var bodyType = BodyType(record.Creature, data, env);
-                    var brains = await SeedBrainsAsync(record, await store.ListCandidatesAsync(id, ct) ?? [], sessions, store, data, env, bodyType, ct);
+                    var brains = await SeedBrainsAsync(record, await store.ListCandidatesAsync(id, ct) ?? [], sessions, store, bodyType, ct);
                     seed = BehaviourTrainingPlan.Seed(record, request.Target, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType, baseSkill: generatedSkill?.Base);
                 }
 

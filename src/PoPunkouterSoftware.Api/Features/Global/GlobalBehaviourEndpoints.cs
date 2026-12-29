@@ -443,30 +443,27 @@ internal static partial class GlobalBehaviourEndpoints
     }
 
     /// <summary>
-    /// The finished brains a new run of <paramref name="record"/> could start from: its own candidates, those of every
-    /// other behaviour of the same model, and (when <paramref name="bodyType"/> is a shared archetype) those of other
-    /// models sharing the same UNITE archetype socket.
+    /// The finished brains a new run of <paramref name="record"/> could start from: its own candidates and those of
+    /// every other behaviour of the same creature contract (unite_train.py rejects cross-creature warm starts).
     /// </summary>
     private static async Task<List<BehaviourTrainingPlan.SeedBrain>> SeedBrainsAsync(UniteBehaviourRecord record,
         List<BehaviourCandidateDto> ownCandidates, List<UniteBehaviourSession> ownSessions, UniteBehaviourStore store,
-        GlobalDataStore data, IWebHostEnvironment env, string? bodyType, CancellationToken ct)
+        string? bodyType, CancellationToken ct)
     {
         var brains = ownCandidates.Select(c => new BehaviourTrainingPlan.SeedBrain(record, c, ownSessions.FirstOrDefault(s => s.RunId == c.RunId), bodyType)).ToList();
         var creature = UniteCreatures.OrDefault(record.Creature);
-        var allowArchetype = !string.IsNullOrEmpty(bodyType) && !string.Equals(bodyType, "free", StringComparison.OrdinalIgnoreCase);
         foreach (var other in await store.ListAsync(ct) ?? [])
         {
             if (other.Id == record.Id || other.Retired)
                 continue;
             var otherCreature = UniteCreatures.OrDefault(other.Creature);
-            var otherType = otherCreature == creature ? bodyType : BodyType(otherCreature, data, env);
-            if (otherCreature != creature && (!allowArchetype || !string.Equals(otherType, bodyType, StringComparison.OrdinalIgnoreCase)))
+            if (otherCreature != creature)
                 continue;
             var candidates = await store.ListCandidatesAsync(other.Id, ct) ?? [];
             if (candidates.Count == 0)
                 continue;
             var sessions = await store.ListSessionsAsync(other.Id, ct) ?? [];
-            brains.AddRange(candidates.Select(c => new BehaviourTrainingPlan.SeedBrain(other, c, sessions.FirstOrDefault(s => s.RunId == c.RunId), otherType)));
+            brains.AddRange(candidates.Select(c => new BehaviourTrainingPlan.SeedBrain(other, c, sessions.FirstOrDefault(s => s.RunId == c.RunId), bodyType)));
         }
 
         return brains;
