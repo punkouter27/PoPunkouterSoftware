@@ -30,6 +30,8 @@ the physical robot.
 > **Real Earth Physics & Gravity:** UNITE strictly enforces real Earth physics and gravity (`9.81 m/s²`,
 > `gravity = [0, 0, -9.81]`) at true 1.0× real-time stepping (`timestep` and `control_dt` per contract) — never arcade
 > gravity, slow-motion scaling, or altered physics — for maximum physical realism and sim-to-real fidelity.
+> Virtual-world robot movement must match physical-world dynamics 1:1, with smooth, bounded joint motion inside realistic
+> torque, angle, and velocity limits (no glitchy jitter, violent oscillations, or unrealistic joint snapping).
 
 **"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every UNITE app
 without retraining.** A brain has done that only when all six hold:

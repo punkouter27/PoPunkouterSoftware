@@ -14,7 +14,9 @@ also use UNITE contracts; as of 2026-12-19 the PoRace roster adds `grandma`, `ma
 > **Real Earth Physics & Gravity:** The UNITE framework strictly uses real Earth physics and gravity (`9.81 m/s²`,
 > `gravity = [0, 0, -9.81]`) running at true 1.0× real-time simulation rates (`timestep` and `control_dt` per contract) —
 > never arcade gravity, slow-motion scaling, or altered physics — to achieve maximum physical realism and sim-to-real
-> transfer.
+> transfer. Virtual-world robot movement must match physical-world dynamics 1:1, with smooth, bounded joint motion
+> inside realistic torque, angle, and velocity limits (no glitchy jitter, violent oscillations, or unrealistic joint
+> snapping).
 
 ---
 
