@@ -29,6 +29,7 @@ tests/PoPunkouterSoftware.E2EUI/.playwright/
 # Logs
 logs/
 *.log
+MUJOCO_LOG.TXT
 appservice-logs/
 appservice-logs.zip
 
