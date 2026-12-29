@@ -500,6 +500,74 @@
       }
     },
     {
+      "name": "racing_beetle_bot_crash_recovery_v1",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "self_right_beetle",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "3f2901c1205bee7f15605dd287f9e682ec309cc8bcbac9c827ac160311737250",
+      "contract_version": 4,
+      "interface_sha256_16": "d1719911d5ce54b9",
+      "morphology_sha256_16": "276bb2bc36cc2560",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_beetle_bot/3f2901c1205bee7f15605dd287f9e682ec309cc8bcbac9c827ac160311737250/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "284aa4adb72a24f7387613f6faee76cc4861bfd45bdb33bbae2be73762284aeb",
+      "note": "Crash Recovery v1 (behaviour racing_beetle_bot_crash_recovery, run racing_beetle_bot_crash_recovery_20261229_165147)",
+      "model": {
+        "sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
+        "blob": "stpobrains/brains/_models/racing_beetle_bot/9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522/",
+        "files": 7
+      }
+    },
+    {
+      "name": "racing_beetle_bot_track_sprint_v1",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "walk",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "91fe49e2c01207d81deee467f22f98cebf5ba7cd8757869fe6ce728edf104da7",
+      "contract_version": 4,
+      "interface_sha256_16": "d1719911d5ce54b9",
+      "morphology_sha256_16": "276bb2bc36cc2560",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_beetle_bot/91fe49e2c01207d81deee467f22f98cebf5ba7cd8757869fe6ce728edf104da7/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "3c706800167fe348c1fcffd55e4d9125e830883ea6065462035de18c7b151bf0",
+      "note": "Track Sprint v1 (behaviour racing_beetle_bot_track_sprint, run racing_beetle_bot_track_sprint_20261229_171949)",
+      "model": {
+        "sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
+        "blob": "stpobrains/brains/_models/racing_beetle_bot/9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522/",
+        "files": 7
+      }
+    },
+    {
       "name": "racing_cheetah_base_walk_v1",
       "app": "UNITE",
       "creature": "racing_cheetah",
@@ -1207,6 +1275,74 @@
       "model": {
         "sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
         "blob": "stpobrains/brains/_models/racing_greyhound/b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94/",
+        "files": 7
+      }
+    },
+    {
+      "name": "robot_ostrich_racer_crash_recovery_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "self_right_ostrich",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "b248761e60845d0caf2aa166bfd5cbc51124c36bcffbcce5de0772de3404d37c",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/b248761e60845d0caf2aa166bfd5cbc51124c36bcffbcce5de0772de3404d37c/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "86feeb15b13bd225892305ab297ad7d20197d519541a2bc77a2b29675e5b3f35",
+      "note": "Crash Recovery v1 (behaviour robot_ostrich_racer_crash_recovery, run robot_ostrich_racer_crash_recovery_20261229_170507)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
+        "files": 7
+      }
+    },
+    {
+      "name": "robot_ostrich_racer_track_sprint_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "walk",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "ac635ce838ced3f7cd1b122ade1b5f7810062635dfc0095fa2aadad3eeb96c16",
+      "note": "Track Sprint v1 (behaviour robot_ostrich_racer_track_sprint, run robot_ostrich_racer_track_sprint_20261229_152809)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
         "files": 7
       }
     },
