@@ -50,10 +50,10 @@ UV_WARP_ARGS = (
 )
 
 ADC_LOGIN_CMD = (
-    "gcloud auth application-default login "
-    "--scopes=openid,https://www.googleapis.com/auth/cloud-platform,"
-    "https://www.googleapis.com/auth/userinfo.email,"
-    "https://www.googleapis.com/auth/colaboratory"
+    'gcloud auth application-default login '
+    '"--scopes=openid,https://www.googleapis.com/auth/cloud-platform,'
+    'https://www.googleapis.com/auth/userinfo.email,'
+    'https://www.googleapis.com/auth/colaboratory"'
 )
 
 MIN_CU_BALANCE = 10.0  # Keep a safety floor before launching a new unattended Colab GPU run.

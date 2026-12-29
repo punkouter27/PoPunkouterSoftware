@@ -108,8 +108,10 @@ else
 }
 
 @code {
+    private const double ColabA100CuPerHr = 11.77;
+    private const double ColabL4CuPerHr = 4.82;
     private const string DefaultColabLoginCommand =
-        "gcloud auth application-default login --scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory";
+        "gcloud auth application-default login \"--scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory\"";
 
     [Parameter] public IReadOnlyList<ComputeBackendStatusDto>? Backends { get; set; }
     [Parameter] public ColabUsageDto? ColabUsage { get; set; }
@@ -138,7 +140,11 @@ else
     {
         if (ColabUsage is { Authenticated: true, BalanceCu: { } cuBal } cu)
         {
-            <SeverityBadge Tone="@ColabBalanceTone(cuBal)" Text="@($"Colab: {cuBal:N1} CU · {(cu.RateCuPerHr ?? 0):0.00}/hr ({cu.ActiveAssignments ?? 0} active)")" />
+            var badge = FormatColabBalance(cu, cuBal);
+            var tip = $"Monthly Google Colab compute units left (10 CU safety floor before new runs). At idle, estimates assume ~{ColabA100CuPerHr:0.00} CU/hr (A100) or ~{ColabL4CuPerHr:0.00} CU/hr (L4).";
+            <span title="@tip">
+                <SeverityBadge Tone="@ColabBalanceTone(cuBal)" Text="@badge" />
+            </span>
         }
         else if (ColabUsage is { Installed: true, Authenticated: false } cuUnauth)
         {
@@ -147,6 +153,18 @@ else
                           aria-label="Copy Colab login command for unattended Colab GPU runs" />
         }
     };
+
+    private static string FormatColabBalance(ColabUsageDto cu, double cuBal)
+    {
+        if (cu.RateCuPerHr is { } rate and > 0.05)
+        {
+            var hoursLeft = cuBal / rate;
+            return $"Colab: {cuBal:N1} CU · ~{hoursLeft:N1}h left ({rate:0.00}/hr · {cu.ActiveAssignments ?? 0} active)";
+        }
+        var a100H = cuBal / ColabA100CuPerHr;
+        var l4H = cuBal / ColabL4CuPerHr;
+        return $"Colab: {cuBal:N1} CU · ~{a100H:N1}h A100 / ~{l4H:N1}h L4 left";
+    }
 
     private static StatusTone ColabBalanceTone(double balanceCu) =>
         balanceCu >= 100 ? StatusTone.Good : balanceCu >= 10 ? StatusTone.Warn : StatusTone.Bad;

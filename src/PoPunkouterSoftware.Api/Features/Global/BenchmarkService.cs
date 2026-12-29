@@ -674,7 +674,9 @@ public sealed class BenchmarkService(
             ? "Requires running locally on your PC with google-colab-cli authenticated."
             : colabReady
                 ? colab.BalanceCu is { } bal
-                    ? $"Headless Colab CLI ready ({bal:F2} CU left · {(colab.RateCuPerHr ?? 0):F2} CU/hr · {colab.ActiveAssignments ?? 0} active)."
+                    ? colab.RateCuPerHr is { } rate and > 0.05
+                        ? $"Headless Colab CLI ready ({bal:F2} CU · ~{bal / rate:F1}h left at {rate:F2} CU/hr · {colab.ActiveAssignments ?? 0} active)."
+                        : $"Headless Colab CLI ready ({bal:F2} CU · ~{bal / 11.77:F1}h A100 / ~{bal / 4.82:F1}h L4 left · {colab.ActiveAssignments ?? 0} active)."
                     : "Headless Colab CLI authenticated (A100 / L4 GPU · $0 extra)."
                 : colab.Authenticated && colab.BalanceCu is { } lowBal
                     ? $"Colab balance below 10 CU safety floor ({lowBal:F2} CU remaining)."
