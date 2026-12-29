@@ -1883,12 +1883,12 @@ def _active_queued_summary(state: State, charter: dict, behaviours: dict) -> tup
 
 
 def cap_work_queue(items: list[dict], charter: dict) -> list[dict]:
-    """Trim queue items to at most (max_queued_models, max_queued_behaviors) while keeping active training rows."""
+    """Trim auto-queued items to (max_queued_models, max_queued_behaviors), keeping active and owner-ranked rows."""
     max_models, max_behaviors = _queue_caps(charter)
     keep_indices: set[int] = set()
     models_kept: set[str] = set()
     for idx, it in enumerate(items):
-        if it.get("status") == "training":
+        if it.get("status") == "training" or it.get("owner_rank") is not None:
             keep_indices.add(idx)
             creature = str(it.get("creature") or "").strip()
             if creature:
