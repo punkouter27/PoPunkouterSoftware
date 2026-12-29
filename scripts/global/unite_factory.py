@@ -2060,10 +2060,10 @@ def select_focus_model(
         if done >= target or exhausted(cid):
             continue
         beh_count = sum(1 for b in behaviours.values() if isinstance(b, dict) and b.get("creature") == cid)
-        candidates.append((-done, -beh_count, cid, done))
+        candidates.append((0 if beh_count > 0 else 1, -done, -beh_count, cid, done))
     if candidates:
         candidates.sort()
-        _, _, chosen, done = candidates[0]
+        _, _, _, chosen, done = candidates[0]
         state.data["focus_model"] = chosen
         return chosen, done, target
     state.data["focus_model"] = None
