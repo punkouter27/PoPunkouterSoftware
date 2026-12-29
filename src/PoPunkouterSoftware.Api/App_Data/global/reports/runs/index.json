@@ -347,6 +347,21 @@
       "before": null
     },
     {
+      "slug": "unite-racing-beetle-bot-bump-balance-20261229-204910",
+      "title": "UNITE: hold_centre on racing_beetle_bot",
+      "brain": "racing_beetle_bot_bump_balance_20261229_204910",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "hold_centre",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-factory-robot-ostrich-racer-hold-centre-20261229-142557",
       "title": "UNITE: hold_centre on robot_ostrich_racer",
       "brain": "factory_robot_ostrich_racer_hold_centre_20261229_142557",
@@ -458,6 +473,21 @@
       "app": "UNITE",
       "creature": "armored_racing_crab",
       "skill": "self_right_crab",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-armored-racing-crab-bump-balance-20261229-213434",
+      "title": "UNITE: hold_centre on armored_racing_crab",
+      "brain": "armored_racing_crab_bump_balance_20261229_213434",
+      "app": "UNITE",
+      "creature": "armored_racing_crab",
+      "skill": "hold_centre",
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
