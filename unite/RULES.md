@@ -27,6 +27,10 @@ Numbers that change (the current version, the creature table, the brains) are no
 Train in MuJoCo. Let a brain trained against the shared interface run in every UNITE app. Let the R1's brains reach
 the physical robot.
 
+> **Real Earth Physics & Gravity:** UNITE strictly enforces real Earth physics and gravity (`9.81 m/s²`,
+> `gravity = [0, 0, -9.81]`) at true 1.0× real-time stepping (`timestep` and `control_dt` per contract) — never arcade
+> gravity, slow-motion scaling, or altered physics — for maximum physical realism and sim-to-real fidelity.
+
 **"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every UNITE app
 without retraining.** A brain has done that only when all six hold:
 

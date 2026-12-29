@@ -11,6 +11,11 @@ unchanged in MuJoCo, in the Unreal apps, in the browser player and on the physic
 other Po apps do not. `unitree_r1_a5` remains the only hardware-backed creature. Approved virtual/game creatures may
 also use UNITE contracts; as of 2026-12-19 the PoRace roster adds `grandma`, `matt`, `go2`, and `stroller`.
 
+> **Real Earth Physics & Gravity:** The UNITE framework strictly uses real Earth physics and gravity (`9.81 m/s²`,
+> `gravity = [0, 0, -9.81]`) running at true 1.0× real-time simulation rates (`timestep` and `control_dt` per contract) —
+> never arcade gravity, slow-motion scaling, or altered physics — to achieve maximum physical realism and sim-to-real
+> transfer.
+
 ---
 
 ## 1. What "use the UNITE framework" means
