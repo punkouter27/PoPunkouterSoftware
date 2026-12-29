@@ -14,7 +14,8 @@
 @* Software Factory (/global/factory): unified live "In progress" work (models being created + behaviors being trained)
    followed by the drag-to-reorder "Priority queue" of models and behaviors, with inline Add model / Add behavior drawers
    and collapsible Blocked and Suggestions sections below. Code-behind lives in GlobalFactory.razor.cs. *@
-<GlobalPageShell Title="Software Factory" CssClass="factory-page" OnHostLoaded="OnHostLoaded">
+<GlobalPageShell Title="Software Factory" CssClass="factory-page" OnHostLoaded="OnHostLoaded"
+                 SyncedAt="@_data?.GeneratedAt" IsLive="@(_hub?.State == HubConnectionState.Connected)">
     <Header>
         <div>
             <h1>Software Factory</h1>
@@ -64,7 +65,11 @@
                     </span>
                     @if (f.FocusModel is { Length: > 0 } fm && f.FocusTarget > 0)
                     {
-                        <SeverityBadge Tone="StatusTone.Info" Text="@($"Focus: {UniteStepper.ModelName(fm)} · {f.FocusComplete}/{f.FocusTarget} complete")" />
+                        var liveFocusComplete = LiveFocusCompleteCount(fm, f.FocusComplete);
+                        var focusText = liveFocusComplete >= f.FocusTarget
+                            ? $"Focus: {UniteStepper.ModelName(fm)} · {liveFocusComplete} complete (target {f.FocusTarget})"
+                            : $"Focus: {UniteStepper.ModelName(fm)} · {liveFocusComplete}/{f.FocusTarget} complete";
+                        <SeverityBadge Tone="@(liveFocusComplete >= f.FocusTarget ? StatusTone.Good : StatusTone.Info)" Text="@focusText" />
                     }
                     @if (!status.HasRun && status.Message is { Length: > 0 } message)
                     {
@@ -80,7 +85,7 @@
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
                     <div class="factory-actions" role="group" aria-label="Software Factory controls">
-                        <RadzenButton Text="@(isGo ? "GO (Active)" : "GO")"
+                        <RadzenButton Text="@(isGo ? "Auto-create on" : "Resume auto-create")"
                                       Icon="play_arrow"
                                       ButtonStyle="ButtonStyle.Success"
                                       Variant="@(isGo ? Variant.Outlined : Variant.Filled)"
@@ -88,17 +93,17 @@
                                       Click="GoFactoryAsync"
                                       Disabled="@(_acting || isGo)"
                                       IsBusy="@_startingGo" BusyText="Starting…"
-                                      title="@(isGo ? "Automated model and behavior creation is running" : "Start automated model creation, behavior creation, and queue training")"
-                                      aria-label="@(isGo ? "GO is already active" : "GO — start automated model creation, behavior creation, and queue training")" />
-                        <RadzenButton Text="@(!isGo ? "Stopped" : "Stop")" Icon="stop"
+                                      title="@(isGo ? "Automated model and behavior creation is running" : "Resume automated model and behavior creation")"
+                                      aria-label="@(isGo ? "Auto-create is already active" : "Resume auto-create — start automated model and behavior creation")" />
+                        <RadzenButton Text="@(!isGo ? "Auto-create off" : "Pause auto-create")" Icon="stop"
                                       ButtonStyle="ButtonStyle.Danger"
                                       Variant="@(!isGo ? Variant.Outlined : Variant.Filled)"
                                       Size="ButtonSize.Small"
                                       Click="StopAutoCreateAsync"
                                       Disabled="@(_acting || !isGo)"
                                       IsBusy="@_stoppingAutoCreate" BusyText="Stopping…"
-                                      title="@(!isGo ? "Automatic model and behavior creation is already stopped" : "Stop creating new models and behaviors (active and queued training continues)")"
-                                      aria-label="@(!isGo ? "Automatic model and behavior creation is already stopped" : "Stop — stop creating new models and behaviors while keeping training running")" />
+                                      title="@(!isGo ? "Automatic model and behavior creation is already paused" : "Pause creating new models and behaviors (active and queued training continues)")"
+                                      aria-label="@(!isGo ? "Auto-create is already paused" : "Pause auto-create while keeping training running")" />
                     </div>
                 </section>
                 @if (!isGo)
@@ -164,16 +169,27 @@
                                                   Click="DeleteAllBehavioursAsync" Disabled="@_deletingAllBehaviours" IsBusy="@_deletingAllBehaviours"
                                                   aria-label="Yes, delete all behaviors and training runs" />
                                     <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                  Click="@(() => _confirmDeleteAllBehaviours = false)" Disabled="@_deletingAllBehaviours"
+                                                  Click="@(() => { _confirmDeleteAllBehaviours = false; _showMoreActions = false; })" Disabled="@_deletingAllBehaviours"
                                                   aria-label="Keep all behaviors" />
+                                </span>
+                            }
+                            else if (_showMoreActions)
+                            {
+                                <span class="training-queue__confirm" role="menu" aria-label="More queue actions">
+                                    <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                  Size="ButtonSize.ExtraSmall" Click="@(() => _confirmDeleteAllBehaviours = true)"
+                                                  Disabled="@(_saving || _acting || _deletingAllBehaviours)"
+                                                  aria-label="Delete all behaviors and training runs" />
+                                    <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                                  Click="@(() => _showMoreActions = false)" aria-label="Close more actions" title="Close" />
                                 </span>
                             }
                             else
                             {
-                                <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
-                                              Size="ButtonSize.ExtraSmall" Click="@(() => _confirmDeleteAllBehaviours = true)"
+                                <RadzenButton Icon="more_vert" Text="More" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                                              Size="ButtonSize.ExtraSmall" Click="@(() => _showMoreActions = true)"
                                               Disabled="@(_saving || _acting || _deletingAllBehaviours)"
-                                              aria-label="Delete all behaviors and training runs" />
+                                              aria-label="More queue actions" title="More queue actions" />
                             }
                         }
                     </span>

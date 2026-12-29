@@ -52,6 +52,89 @@ public partial class GlobalUniteHome
     private RadzenDataGrid<HomeModelRow>? _modelsGrid;
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandedModelIds = new(StringComparer.Ordinal);
+    private bool _showMoreActions;
+    private string _searchText = "";
+    private string _homeFilter = "all";
+
+    private static readonly (string Key, string Label)[] HomeFilters =
+    [
+        ("all", "All"),
+        ("export", "Ready to export"),
+        ("training", "Training now"),
+        ("untrained", "Untrained"),
+    ];
+
+    private List<HomeModelRow> FilteredModels
+    {
+        get
+        {
+            IEnumerable<HomeModelRow> query = _models;
+            if (!string.IsNullOrWhiteSpace(_searchText))
+            {
+                var term = _searchText.Trim();
+                query = query.Where(m =>
+                    m.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || m.Id.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || m.AllBehaviours.Any(b =>
+                        b.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || (b.Skill?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)));
+            }
+            query = _homeFilter switch
+            {
+                "export" => query.Where(CanOpenExport),
+                "training" => query.Where(m => m.InProgressItems.Any(i => UniteHomeTree.IsTraining(i) || UniteHomeTree.LiveTrainingFor(i, _factory) is not null)),
+                "untrained" => query.Where(m => !m.HasComplete && m.InProgressCount == 0),
+                _ => query,
+            };
+            return [.. query];
+        }
+    }
+
+    private bool AllModelsShareContract =>
+        _models.Count > 0 && _models.All(m => m.Model.Details.Contains("UNITE v4", StringComparison.OrdinalIgnoreCase));
+
+    private bool AllVisibleExpanded
+    {
+        get
+        {
+            var visible = FilteredModels;
+            return visible.Count > 0 && visible.All(m => _expandedModelIds.Contains(m.Id));
+        }
+    }
+
+    private async Task ToggleExpandAllModelsAsync()
+    {
+        if (_modelsGrid is null)
+            return;
+        var visible = FilteredModels;
+        if (AllVisibleExpanded)
+        {
+            foreach (var row in visible)
+            {
+                _expandedModelIds.Remove(row.Id);
+                if (_modelsGrid.IsRowExpanded(row))
+                    await _modelsGrid.ExpandRow(row);
+            }
+            return;
+        }
+        foreach (var row in visible)
+        {
+            _expandedModelIds.Add(row.Id);
+            if (!_modelsGrid.IsRowExpanded(row))
+                await _modelsGrid.ExpandRow(row);
+        }
+    }
+
+    private string CompactModelDetails(string? details)
+    {
+        if (string.IsNullOrWhiteSpace(details))
+            return "";
+        var parts = details.Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(p => !(AllModelsShareContract && string.Equals(p, "UNITE v4", StringComparison.OrdinalIgnoreCase))
+                && !string.Equals(p, "physics shapes", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return string.Join(" · ", parts);
+    }
     private bool _initialQueryApplied;
     private string? _resolvingBehaviourQuery;
 

@@ -17,6 +17,10 @@
                 {
                     <SeverityBadge Tone="StatusTone.Good" Text="@($"{ActivePrefix}: {activeBackend.Label}")" />
                 }
+                else if (AllowToggleUnavailable && list.Any(x => x.Enabled))
+                {
+                    <SeverityBadge Tone="StatusTone.Info" Text="Cloud view · synced from PC" />
+                }
                 else
                 {
                     <SeverityBadge Tone="StatusTone.Warn" Text="No enabled backend available" />
@@ -61,7 +65,7 @@
                             {
                                 if (b.Enabled)
                                 {
-                                    <SeverityBadge Tone="StatusTone.Info" Text="Enabled (PC)" />
+                                    <SeverityBadge Tone="StatusTone.Info" Text="On (PC)" />
                                 }
                                 else
                                 {

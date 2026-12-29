@@ -7,7 +7,7 @@
 @inject IJSRuntime JS
 
 @* The Playground: 3D park automatically showing all finished models and behaviors. Code-behind lives in Playground.razor.cs. *@
-<GlobalPageShell Title="The Playground" CssClass="playground-page">
+<GlobalPageShell Title="The Playground" CssClass="playground-page" SyncedAt="@_factorySyncedAt">
     <Header>
         <div>
             <h1 title="Plaza, hills, ramps, stairs and things to push">The Playground</h1>
@@ -59,6 +59,11 @@
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
+                        <RadzenButton Text="Focus selected" Icon="center_focus_strong" ButtonStyle="ButtonStyle.Light"
+                                      Size="ButtonSize.ExtraSmall" class="pg-btn-subtle"
+                                      Click="FocusSelectedAsync" Disabled="@(_selectedAgentId is null)"
+                                      title="Zoom in and follow the selected creature"
+                                      aria-label="Focus camera on selected creature" />
                         @if (_cameraMode == "follow" && _selectedAgentId is { } followId)
                         {
                             <SeverityBadge Tone="StatusTone.Info" Text="@($"Follow · {DisplayName(followId)}")" />
@@ -98,6 +103,34 @@
                             <span>@(_manifest?.Models.Count ?? 0) models · @(_manifest?.Brains.Count ?? 0) behaviors</span>
                         }
                     </div>
+                    @if (_selectedAgentId is { } selId)
+                    {
+                        var selTel = _telemetry.FirstOrDefault(t => string.Equals(t.AgentId, selId, StringComparison.Ordinal) || string.Equals(t.BrainName, selId, StringComparison.Ordinal));
+                        var selBrain = _manifest?.Brains.FirstOrDefault(b => string.Equals(b.Name, selId, StringComparison.Ordinal));
+                        <div class="pg-selected-hud" role="region" aria-label="Selected creature controls">
+                            <div class="pg-selected-hud__meta">
+                                <strong>@DisplayName(selId)</strong>
+                                @if (selTel is { Ready: true })
+                                {
+                                    <SeverityBadge Tone="@(selTel.Fell ? StatusTone.Warn : StatusTone.Good)"
+                                                   Text="@(selTel.Fell ? "Fell" : $"{selTel.Speed:0.00} m/s")" />
+                                }
+                            </div>
+                            <div class="pg-selected-hud__actions">
+                                <RadzenButton Text="Focus" Icon="center_focus_strong" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                              Click="FocusSelectedAsync" aria-label="Focus selected creature" />
+                                <RadzenButton Text="Shove" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
+                                              Click="ShoveSelectedAsync" Disabled="@IsFixedPosture" title="@ShoveTitle"
+                                              aria-label="Shove selected creature" />
+                                @if (selBrain is not null)
+                                {
+                                    <RadzenButton Text="Remove" Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                  class="pg-btn-subtle" Click="@(() => ToggleBrainSpawnAsync(selBrain))"
+                                                  aria-label="Remove selected creature from park" />
+                                }
+                            </div>
+                        </div>
+                    }
                 </div>
 
                 <div class="pg-zones" role="group" aria-label="Teleport selected creature to terrain zone">
@@ -137,7 +170,35 @@
                     }
                     else
                     {
-                        var creatureGroups = _manifest.Brains.GroupBy(b => b.CreatureId).OrderByDescending(g => g.Any(b => IsRequested(b.Name))).ToList();
+                        var creatureGroups = FilteredCreatureGroups();
+                        <div class="pg-side-toolbar" role="search" aria-label="Filter park roster">
+                            <RadzenTextBox @bind-Value="_rosterSearch" Placeholder="Search models or behaviors…"
+                                           class="pg-search" AriaLabel="Search Playground models and behaviors"
+                                           @oninput="@(e => _rosterSearch = e.Value?.ToString() ?? "")" />
+                            <div class="pg-quick-actions">
+                                <RadzenButton Text="Active only" Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="@(_activeOnly ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                              class="@(_activeOnly ? null : "pg-btn-subtle")"
+                                              Click="@(() => _activeOnly = !_activeOnly)"
+                                              aria-pressed="@(_activeOnly ? "true" : "false")" />
+                                <RadzenButton Text="Solo selected" Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Light" class="pg-btn-subtle"
+                                              Disabled="@(_selectedAgentId is null || _activeBrains.Count <= 1)"
+                                              Click="SoloSelectedAsync"
+                                              title="Keep only the selected creature in the park"
+                                              aria-label="Keep only the selected creature in the park" />
+                                <RadzenButton Text="Clear park" Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Light" class="pg-btn-subtle"
+                                              Disabled="@(_activeBrains.Count == 0)"
+                                              Click="ClearParkAsync"
+                                              title="Remove all creatures from the park"
+                                              aria-label="Clear all creatures from the park" />
+                            </div>
+                        </div>
+                        @if (creatureGroups.Count == 0)
+                        {
+                            <p class="global-note">No behaviors match the current filter.</p>
+                        }
                         <div class="pg-roster">
                             @foreach (var grp in creatureGroups)
                             {

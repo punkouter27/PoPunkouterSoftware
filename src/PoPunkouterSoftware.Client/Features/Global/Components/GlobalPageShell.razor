@@ -15,13 +15,18 @@
             <GlobalTabs />
             @if (_host is { } host)
             {
+                var syncText = host.IsLocalPc
+                    ? (IsLive ? "Local PC · live" : "Local PC")
+                    : SyncedAt is { } synced
+                        ? $"Cloud · PC synced {GlobalFormat.Ago(synced)}"
+                        : "Azure · Cloud mode";
                 var hostTitle = host.IsLocalPc
                     ? $"Local PC: full access (import, {(host.HasLaptopGpu ? "GPU" : "CPU")} / cloud training, complete, copy to apps)."
-                    : "Azure cloud mode: browse, edit, cloud training, 3D viewer and Playground. Laptop training & repo copies run on localhost:8000.";
-                <span class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" title="@hostTitle">
-                    <SeverityBadge Tone="@(host.IsLocalPc ? StatusTone.Good : StatusTone.Warn)"
-                                   Text="@(host.IsLocalPc ? "Local PC" : "Azure · Cloud mode")" />
-                </span>
+                    : SyncNote ?? "Azure cloud mode: browse, edit, cloud training, 3D viewer and Playground. Laptop training & repo copies run on localhost:8000.";
+                <a href="/global/factory" class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" title="@hostTitle" aria-label="@syncText">
+                    <SeverityBadge Tone="@(host.IsLocalPc ? StatusTone.Good : SyncedAt is not null ? StatusTone.Info : StatusTone.Warn)"
+                                   Text="@syncText" />
+                </a>
             }
         </div>
         @if (Header is not null)
@@ -93,6 +98,9 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     [Parameter] public EventCallback<GlobalHostCapabilitiesDto> OnHostLoaded { get; set; }
+    [Parameter] public DateTimeOffset? SyncedAt { get; set; }
+    [Parameter] public string? SyncNote { get; set; }
+    [Parameter] public bool IsLive { get; set; }
 
     private GlobalHostCapabilitiesDto? _host;
     private string? _fixingEndpoint;

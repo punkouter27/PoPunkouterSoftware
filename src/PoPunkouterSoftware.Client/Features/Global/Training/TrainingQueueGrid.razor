@@ -34,6 +34,9 @@
                     var itemTitle = TrainingQueueText.Behaviour(q);
                 }
                 <div class="training-queue__item">
+                    @{
+                        var baseBehaviours = BaseBehavioursOf(q);
+                    }
                     <div class="training-queue__head">
                         <SeverityBadge Tone="@TrainingQueueText.TypeTone(q)" Text="@TrainingQueueText.TypeLabel(q)" />
                         @if (modelName != "—")
@@ -41,7 +44,21 @@
                             <strong class="training-queue__model">@modelName</strong>
                             <span class="app-note" aria-hidden="true">·</span>
                         }
-                        <span class="training-queue__title" title="@(live?.Tooltip ?? q.Reason)">@itemTitle</span>
+                        <span class="training-queue__title" title="@(q.Title ?? live?.Tooltip ?? q.Reason)">@itemTitle</span>
+                        @if (baseBehaviours.Count > 0)
+                        {
+                            <span class="training-queue__bases" aria-label="@($"Trained from base behaviors: {string.Join(", ", baseBehaviours)}")">
+                                <span class="app-note">from</span>
+                                @foreach (var baseName in baseBehaviours)
+                                {
+                                    var baseLabel = baseName;
+                                    var href = BaseBehaviourHref(q, baseLabel);
+                                    <RadzenLink Path="@href" Text="@baseLabel" class="training-queue__base-link"
+                                                title="@($"Open base behavior {baseLabel}")"
+                                                aria-label="@($"Open base behavior {baseLabel}")" />
+                                }
+                            </span>
+                        }
                         @if ((q.Status == "training" || live is not null) && BestScoreOf(q) is { Length: > 0 } bestScore)
                         {
                             <span class="app-note training-queue__tries" title="Best prior evaluation score">Best @bestScore</span>
@@ -51,23 +68,6 @@
                             <span class="app-note training-queue__tries">try @(tries + 1) of @(q.MaxAttempts ?? 3)</span>
                         }
                     </div>
-                    @{
-                        var baseBehaviours = BaseBehavioursOf(q);
-                    }
-                    @if (baseBehaviours.Count > 0)
-                    {
-                        <div class="training-queue__bases" aria-label="@($"Trained from base behaviors: {string.Join(", ", baseBehaviours)}")">
-                            <span class="app-note">From</span>
-                            @foreach (var baseName in baseBehaviours)
-                            {
-                                var baseLabel = baseName;
-                                var href = BaseBehaviourHref(q, baseLabel);
-                                <RadzenLink Path="@href" Text="@baseLabel" class="training-queue__base-link"
-                                            title="@($"Open base behavior {baseLabel}")"
-                                            aria-label="@($"Open base behavior {baseLabel}")" />
-                            }
-                        </div>
-                    }
                     @if (live is not null)
                     {
                         <div class="training-queue__live">
@@ -132,7 +132,7 @@
                         }
                     }
                     <span class="is-phone-only training-queue__phone">
-                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: live?.EstimatedEnd)
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: live?.EstimatedEnd, previousName: PreviousQueueNameOf(q))
                     </span>
                 </div>
             </Template>
@@ -141,7 +141,7 @@
             <Template Context="q">
                 <div class="training-queue__status-cell">
                     <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q))" />
-                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: LiveOf(q)?.EstimatedEnd)</span>
+                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: LiveOf(q)?.EstimatedEnd, previousName: PreviousQueueNameOf(q))</span>
                 </div>
             </Template>
         </RadzenDataGridColumn>
@@ -164,7 +164,7 @@
                 {
                     var name = TrainingQueueText.Name(q);
                     <span class="training-queue__actions">
-                        @if (live is { IsRunning: true, BehaviourId.Length: > 0 } && OnStop.HasDelegate)
+                        @if (live is { IsRunning: true, BehaviourId.Length: > 0 } && (q.Status == "training" || live.Percent.HasValue) && OnStop.HasDelegate)
                         {
                             <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
                                           Disabled="@Busy" Click="@(() => OnStop.InvokeAsync(live))" aria-label="@($"Stop training: {live.Title}")" />
@@ -354,9 +354,15 @@
         return null;
     }
 
-    /// <summary>Best prior evaluation score (X/Y, shown on queued/waiting rows instead of %).</summary>
-    private string? StatusScoreOf(FactoryQueueDto q) =>
-        q.Status == "training" || LiveOf(q) is not null ? null : BestScoreOf(q);
+    /// <summary>Best prior evaluation score (X/Y, shown on queued/waiting rows and used to detect full-pass hardening).</summary>
+    private string? StatusScoreOf(FactoryQueueDto q) => BestScoreOf(q);
+
+    private string? PreviousQueueNameOf(FactoryQueueDto q)
+    {
+        var movable = MovableRows;
+        var idx = movable.IndexOf(q);
+        return idx > 0 ? TrainingQueueText.Behaviour(movable[idx - 1]) : null;
+    }
 
     /// <summary>The row that starts next: the first one waiting with nothing in its way.</summary>
     private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q => q.Status is null or "" or "queued" && q.WaitingFor is null);
