@@ -510,26 +510,31 @@ class RealEarthEnv:
             ]
             if self.is_getup:
                 u = float(self.rng.random())
-                is_quad = self.home_z < 0.45
+                is_quad = (str(self.c.get("kind") or "").lower() == "quadruped") or (self.home_z < 0.45)
                 standing_reset = False
                 if is_quad:
-                    if u < 0.35:  # supine (on back)
+                    if u < 0.25:  # supine (on back)
                         g_roll = math.pi + float(self.rng.uniform(-0.30, 0.30))
                         g_pitch = float(self.rng.uniform(-0.25, 0.25))
                         g_z = max(0.18, 0.65 * self.home_z)
-                    elif u < 0.70:  # prone (face / chest down)
+                    elif u < 0.50:  # prone (face / chest down)
                         g_roll = float(self.rng.uniform(-0.35, 0.35))
                         g_pitch = float(self.rng.uniform(-0.35, 0.35))
-                        g_z = max(0.32, 1.15 * self.home_z)
-                    elif u < 0.90:  # side-lying left/right
+                        g_z = max(0.28, 0.90 * self.home_z)
+                    elif u < 0.70:  # side-lying left/right
                         side = 1.0 if float(self.rng.random()) < 0.5 else -1.0
                         g_roll = side * 0.5 * math.pi + float(self.rng.uniform(-0.25, 0.25))
                         g_pitch = float(self.rng.uniform(-0.25, 0.25))
-                        g_z = max(0.28, 1.00 * self.home_z)
-                    else:  # stumble / crouch recovery
+                        g_z = max(0.24, 0.85 * self.home_z)
+                    elif u < 0.80:  # stumble / crouch recovery
                         g_roll = float(self.rng.uniform(-0.6, 0.6))
                         g_pitch = float(self.rng.uniform(-0.6, 0.6))
-                        g_z = max(0.32, 1.15 * self.home_z)
+                        g_z = max(0.30, 0.95 * self.home_z)
+                    else:  # standing balance (20%) so eval's standing start holds upright cleanly
+                        standing_reset = True
+                        g_roll = 0.0
+                        g_pitch = 0.0
+                        g_z = self.home_z
                 else:
                     dr_s = float(min(1.0, max(0.0, self.dr_scale)))
                     p_sup = 0.10 + 0.125 * dr_s
