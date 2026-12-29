@@ -1,6 +1,6 @@
 {
   "owner": "punkouter27",
-  "scannedAt": "2026-12-29T04:18:13Z",
+  "scannedAt": "2026-12-29T13:49:20Z",
   "canScan": true,
   "message": "Scanned 6 apps on punkouter27; 1 refreshed, 5 unchanged.",
   "apps": [
@@ -324,7 +324,7 @@
     {
       "repo": "PoRaceUnreal",
       "tree": "377f12101a615a33a84a0ced410c32919e5d5854",
-      "scannedAt": "2026-12-29T04:18:13Z",
+      "scannedAt": "2026-12-29T13:49:20Z",
       "summary": "PoRaceUnreal is a watch-only racing game where the player chooses a track and a lineup, then watches physically simulated racers run under MuJoCo physics with broadcast-style presentation. The repo shows races between trained creatures including Blue the dog and Matt the human, with no direct steering and no hand-authored animation.",
       "characters": [
         "Blue the dog (racer)",
