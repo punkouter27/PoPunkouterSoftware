@@ -1147,6 +1147,121 @@ def _azure_complete_behaviour(
     return brain_name
 
 
+def _auto_export_completed_model(
+    creature: str, state: State, charter: dict, behaviours: dict
+) -> bool:
+    """When a model reaches target complete behaviors, adopt/fetch/deploy its portable brains into matching sibling apps' agents/registry.json."""
+    _, target = _focus_cfg(charter)
+    published = published_skills_by_creature()
+    done = complete_behaviour_count(state, behaviours, creature, published=published)
+    if done < target:
+        return False
+    brains_path = REPO / "unite" / "brains.json"
+    try:
+        all_brains = json.loads(brains_path.read_text(encoding="utf-8")).get("brains") or []
+    except (OSError, ValueError):
+        return False
+    names = sorted(
+        b["name"]
+        for b in all_brains
+        if isinstance(b, dict) and b.get("creature") == creature and b.get("portable") and b.get("name")
+    )
+    if not names:
+        return False
+    meta_parts: list[str] = []
+    imp = CREATURES / creature / "import" / "import.json"
+    if imp.is_file():
+        try:
+            imp_j = json.loads(imp.read_text(encoding="utf-8"))
+            meta_parts.extend([str(imp_j.get("notes") or ""), str(imp_j.get("prompt") or "")])
+        except (OSError, ValueError):
+            pass
+    for b in (behaviours or {}).values():
+        if isinstance(b, dict) and b.get("creature") == creature:
+            meta_parts.extend([str(b.get("requirements") or ""), str(b.get("description") or "")])
+    blob = " ".join(meta_parts).lower()
+    py_exe = REPO / "scripts" / "global" / ".local" / "envs" / "robottrain" / "Scripts" / "python.exe"
+    py = str(py_exe if py_exe.is_file() else Path(sys.executable))
+    exported_map = state.data.setdefault("auto_exported_models", {})
+    exported_any = False
+    for app_name in charter.get("apps") or []:
+        if app_name.lower() not in blob:
+            continue
+        app_repo = REPO.parent / app_name
+        if not (app_repo / "unite.app.json").is_file():
+            continue
+        key = f"{app_name}:{creature}"
+        if exported_map.get(key) == names:
+            continue
+        out_dir = app_repo / "Source" / app_name / "Unite"
+        brains_dir = app_repo / "unite" / "brains"
+        reg_path = app_repo / "agents" / "registry.json"
+        try:
+            subprocess.run(
+                [py, str(REPO / "unite" / "tools" / "adopt_creature.py"), creature, "--repo", str(app_repo), "--out-dir", str(out_dir)],
+                cwd=str(REPO),
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            for bname in names:
+                subprocess.run(
+                    [py, str(REPO / "unite" / "tools" / "brains.py"), "fetch", bname, "--out", str(brains_dir)],
+                    cwd=str(REPO),
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+            subprocess.run(
+                [py, str(REPO / "unite" / "tools" / "brains.py"), "deploy-model", creature, "--repo", str(app_repo)],
+                cwd=str(REPO),
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            if reg_path.is_file():
+                reg = json.loads(reg_path.read_text(encoding="utf-8"))
+                policies = reg.setdefault("policies", [])
+                known = {p.get("name") for p in policies if isinstance(p, dict)}
+                added = 0
+                for bname in names:
+                    if bname in known:
+                        continue
+                    sc_file = brains_dir / bname / "policy.json"
+                    if not sc_file.is_file():
+                        continue
+                    sc = json.loads(sc_file.read_text(encoding="utf-8"))
+                    policies.append({
+                        "name": bname,
+                        "path": f"unite/brains/{bname}/policy.onnx",
+                        "app": "UNITE",
+                        "creature": sc["creature"],
+                        "skill": sc["skill"],
+                        "tier": sc.get("tier", "release"),
+                        "scope": sc.get("scope", "portable"),
+                        "portable": bool(sc.get("portable", True)),
+                        "robot_ready": bool(sc.get("robot_ready", False)),
+                        "contract_version": int(sc.get("contract_version", 4)),
+                        "n_obs": int(sc["n_obs"]),
+                        "n_action": int(sc["n_action"]),
+                        "interface_sha256_16": sc["interface_sha256_16"],
+                        "morphology_sha256_16": sc["morphology_sha256"][:16],
+                        "physics_sha256_16": sc["physics_sha256"][:16],
+                        "policy_sha256": sc["policy_sha256"],
+                        "status": "release",
+                        "active": True,
+                        "source": f"shared brain store (R44), fetched via PoPunkouterSoftware/unite/tools/brains.py fetch {bname}",
+                    })
+                    added += 1
+                reg_path.write_text(json.dumps(reg, indent=2) + "\n", encoding="utf-8")
+            exported_map[key] = names
+            exported_any = True
+            state.event("published", f"{creature} ({done}/{target}): auto-exported {len(names)} brain(s) to {app_name}/agents/registry.json", ok=True)
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+            state.event("error", f"auto-export {creature} -> {app_name} failed: {str(exc)[:180]}", ok=False)
+    return exported_any
+
+
 def auto_publish_promoted(state: State, behaviours: dict, *, site_up: bool = True) -> bool:
     """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the local site or directly to Azure in GO mode."""
     by_id = {str(v.get("id") or ""): v for v in behaviours.values() if isinstance(v, dict)}
@@ -3672,7 +3787,10 @@ def _cycle(charter: dict) -> int:
     if site is not None and auto_create:
         refresh_app_scan(state, charter)  # at most every app_scan.every_hours; ranks the work below
     if site is not None and auto_create and focus_enabled:
+        prev_focus = state.data.get("focus_model")
         focus_model, focus_done, focus_target = ensure_focus_model(state, charter, behaviours)
+        if prev_focus and prev_focus != focus_model:
+            _auto_export_completed_model(prev_focus, state, charter, behaviours)
         if focus_model and ensure_focus_behaviours(focus_model, state, charter, behaviours):
             site = site_behaviours() or site
             state.data["behaviours_cache"] = site
