@@ -2,6 +2,21 @@
   "_comment": "Written by unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-racing-greyhound-base-walk-20261229-031454",
+      "title": "UNITE: walk on racing_greyhound",
+      "brain": "racing_greyhound_base_walk_20261229_031454",
+      "app": "UNITE",
+      "creature": "racing_greyhound",
+      "skill": "walk",
+      "date": "2026-12-28",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-factory-go2-turn-spin-gpu-20261228-095757",
       "title": "UNITE: turn_spin on go2",
       "brain": "factory_go2_turn_spin_gpu_20261228_095757",

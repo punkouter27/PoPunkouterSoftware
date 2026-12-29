@@ -432,6 +432,40 @@
       }
     },
     {
+      "name": "racing_greyhound_base_walk_v1",
+      "app": "UNITE",
+      "creature": "racing_greyhound",
+      "skill": "walk",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "d851797506fe5757ef1661f7380de26c1d4e6a9c48ce1a6b91625fca78dc3a29",
+      "contract_version": 4,
+      "interface_sha256_16": "0d5d212b0c376006",
+      "morphology_sha256_16": "ab7bccc5c92fc656",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_greyhound/d851797506fe5757ef1661f7380de26c1d4e6a9c48ce1a6b91625fca78dc3a29/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-28",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "08b379c729ecf48b9fe8ef9cabcde6ec9a0e13f7e19c87e2509e76887ea2a44d",
+      "note": "Base Walk v1 (behaviour racing_greyhound_base_walk, run racing_greyhound_base_walk_20261229_031454)",
+      "model": {
+        "sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
+        "blob": "stpobrains/brains/_models/racing_greyhound/b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94/",
+        "files": 7
+      }
+    },
+    {
       "name": "r1_air_kick_q1206c",
       "app": "UNITE",
       "creature": "unitree_r1_a5",
