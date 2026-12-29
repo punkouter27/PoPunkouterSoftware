@@ -827,6 +827,17 @@ public partial class GlobalFactory
     private bool _startingGo;
     private bool _stoppingAutoCreate;
     private bool _confirmDeleteAllBehaviours;
+    private bool _showMoreActions;
+
+    private int LiveFocusCompleteCount(string focusModel, int reportedCount)
+    {
+        if (_inventory?.Items is not { Count: > 0 } items)
+            return reportedCount;
+        var invCount = items.Count(i =>
+            string.Equals(i.ModelId, focusModel, StringComparison.OrdinalIgnoreCase)
+            && (UniteHomeTree.IsCompleteBehaviour(i) || UniteHomeTree.IsReadyToComplete(i)));
+        return Math.Max(reportedCount, invCount);
+    }
     private bool _deletingAllBehaviours;
 
     private double EstimateQueuedHours(IReadOnlyList<FactoryQueueDto> rows)

@@ -82,6 +82,35 @@ public partial class Playground
     private readonly HashSet<string> _expandedModels = new(StringComparer.OrdinalIgnoreCase);
     private List<TelemetryRow> _telemetry = [];
     private bool _initialSpawnDone;
+    private DateTimeOffset? _factorySyncedAt;
+    private string _rosterSearch = "";
+    private bool _activeOnly;
+
+    private List<IGrouping<string, PlaygroundBrainDto>> FilteredCreatureGroups()
+    {
+        if (_manifest is null)
+            return [];
+        IEnumerable<PlaygroundBrainDto> brains = _manifest.Brains;
+        if (_activeOnly)
+            brains = brains.Where(b => _activeBrains.Contains(b.Name));
+        if (!string.IsNullOrWhiteSpace(_rosterSearch))
+        {
+            var term = _rosterSearch.Trim();
+            brains = brains.Where(b =>
+            {
+                var model = _manifest.Models.FirstOrDefault(m => m.Id == b.CreatureId);
+                return (model?.Name.Contains(term, StringComparison.OrdinalIgnoreCase) == true)
+                    || b.CreatureId.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || b.Skill.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || b.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || DisplayName(b.Name).Contains(term, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+        return brains
+            .GroupBy(b => b.CreatureId)
+            .OrderByDescending(g => g.Any(b => IsRequested(b.Name)))
+            .ToList();
+    }
 
     private string SelectedPosture
     {
@@ -99,6 +128,32 @@ public partial class Playground
     private bool IsFixedPosture => SelectedPosture is "gantry" or "supine";
 
     private static bool IsSlopedZone(string zoneId) => zoneId is "bumpy" or "ramps" or "stairs";
+
+    private static bool IsLocomotionSkill(string? skill) =>
+        skill is "walk" or "walk_slow" or "base_walk" or "trotting_pace" or "trot" or "run" or "sprint"
+            or "race_sprint" or "move_forward" or "crawl" or "crawl_patrol" or "footwork" or "scuttle";
+
+    private static double[] SafeSpawnForZone(ZoneDef zone, int slot)
+    {
+        if (zone.Id == "ramps")
+        {
+            var y = ((slot % 3) - 1) * 1.6;
+            var x = -12.0 + ((slot / 3) % 2 == 0 ? 0.0 : -0.6);
+            return [Math.Clamp(x, -12.8, -11.0), Math.Clamp(y, -2.4, 2.4), zone.Spawn[2]];
+        }
+        if (zone.Id == "stairs")
+        {
+            var x = ((slot % 3) - 1) * 1.8;
+            return [Math.Clamp(x, -3.0, 3.0), 12.2, zone.Spawn[2]];
+        }
+        if (zone.Id == "flat")
+        {
+            var angle = slot * (Math.PI * 2.0 / 6.0);
+            var radius = slot == 0 ? 0.0 : 1.7;
+            return [Math.Round(Math.Cos(angle) * radius, 2), Math.Round(Math.Sin(angle) * radius, 2), zone.Spawn[2]];
+        }
+        return [zone.Spawn[0] + ((slot / 3) % 2) * 1.2, zone.Spawn[1] + (slot % 2) * 1.1, zone.Spawn[2]];
+    }
 
     private string ShoveTitle => _selectedAgentId is null
         ? NeedsSelection
@@ -181,8 +236,10 @@ public partial class Playground
         try
         {
             var titles = LoadTitlesAsync();
+            var syncTask = LoadFactorySyncAsync();
             _manifest = await Api.GetPlaygroundAsync();
             _behaviourTitles = await titles;
+            _factorySyncedAt = await syncTask;
         }
         catch (Exception ex)
         {
@@ -191,6 +248,19 @@ public partial class Playground
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task<DateTimeOffset?> LoadFactorySyncAsync()
+    {
+        try
+        {
+            var status = await Api.GetFactoryAsync();
+            return status is { HasRun: true } ? status.GeneratedAt : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            return null;
         }
     }
 
@@ -255,11 +325,24 @@ public partial class Playground
             .Take(4)
             .ToList();
 
-        var roamZones = Zones.Where(z => z.Id != "stands").ToArray();
+        var flatZone = Zones[0];
+        var slopeZones = Zones.Where(z => z.Id is "bumpy" or "ramps" or "stairs").ToArray();
+        var flatSlot = 0;
+        var slopeSlot = 0;
         for (var i = 0; i < freeRoamPicks.Count; i++)
         {
-            var z = roamZones[i % roamZones.Length];
-            await SpawnBrainAsync(freeRoamPicks[i], z.Spawn, z.Yaw);
+            var pick = freeRoamPicks[i];
+            if (IsLocomotionSkill(pick.Skill) && slopeZones.Length > 0 && i > 0)
+            {
+                var z = slopeZones[slopeSlot % slopeZones.Length];
+                await SpawnBrainAsync(pick, SafeSpawnForZone(z, slopeSlot), z.Yaw);
+                slopeSlot++;
+            }
+            else
+            {
+                await SpawnBrainAsync(pick, SafeSpawnForZone(flatZone, flatSlot), flatZone.Yaw);
+                flatSlot++;
+            }
         }
 
         // 2. Line up all stand-only (gantry) behaviors adjacent to each other on their stands.
@@ -274,8 +357,10 @@ public partial class Playground
             await SpawnBrainAsync(gantryBrains[i], [x, StandRowY, 0.0], StandRowYaw);
         }
 
-        // Auto-select the first spawned creature (keeping Overview camera) so Follow/Props/Shove/Teleport work immediately.
+        // Auto-select and frame the first spawned creature so the user lands directly on an active robot.
         await EnsureSelectionAsync();
+        if (_selectedAgentId is not null)
+            await FollowAgentAsync(_selectedAgentId);
     }
 
     private async Task EnsureSelectionAsync()
@@ -308,11 +393,11 @@ public partial class Playground
             await EnsureSelectionAsync();
             return;
         }
-        var roamZones = Zones.Where(z => z.Id != "stands").ToArray();
         var slot = _activeBrains.Count;
-        var zone = roamZones[slot % roamZones.Length];
-        double[] pos = [zone.Spawn[0] + (slot / roamZones.Length) * 1.4, zone.Spawn[1] + (slot % 2) * 1.1, zone.Spawn[2]];
-        await SpawnBrainAsync(brain, pos, zone.Yaw);
+        var zone = IsLocomotionSkill(brain.Skill)
+            ? Zones.Where(z => z.Id != "stands").ToArray()[slot % 4]
+            : Zones[0];
+        await SpawnBrainAsync(brain, SafeSpawnForZone(zone, slot), zone.Yaw);
         await EnsureSelectionAsync();
     }
 
@@ -334,6 +419,40 @@ public partial class Playground
         _selectedAgentId = agentId;
         _cameraMode = "follow";
         await SafeJsInterop.TryInvokeVoidAsync(_module, "selectAgent", _pgId.Value, agentId, true);
+    }
+
+    private async Task FocusSelectedAsync()
+    {
+        if (_pgId is null || _module is null || _selectedAgentId is null)
+            return;
+        _cameraMode = "follow";
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "zoomToSelected", _pgId.Value);
+    }
+
+    private async Task SoloSelectedAsync()
+    {
+        if (_pgId is null || _module is null || _selectedAgentId is null)
+            return;
+        var keep = _selectedAgentId;
+        foreach (var id in _activeBrains.Where(id => !string.Equals(id, keep, StringComparison.Ordinal)).ToList())
+        {
+            _activeBrains.Remove(id);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "despawnAgent", _pgId.Value, id);
+        }
+        await FocusSelectedAsync();
+    }
+
+    private async Task ClearParkAsync()
+    {
+        if (_pgId is null || _module is null)
+            return;
+        foreach (var id in _activeBrains.ToList())
+        {
+            _activeBrains.Remove(id);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "despawnAgent", _pgId.Value, id);
+        }
+        _selectedAgentId = null;
+        await SetCameraAsync("overview");
     }
 
     private async Task ResetAgentAsync(string agentId)

@@ -65,10 +65,19 @@ export const PLAYGROUND_BOXES = Object.freeze([
   // ── West Zone: 8° incline ramp -> elevated plateau -> 12° descent ramp ──
   // 8° ramp: length 4.0m (half 2.0), rises 0.56m from x=-6.8 to x=-10.8 (center x=-8.8, z=0.22)
   { name: "pg_ramp_8deg", pos: [-8.8, 0, 0.20], size: [2.05, 3.8, 0.08], eulerDeg: [0, 8, 0], rgba: [0.22, 0.56, 0.46, 1] },
+  // Solid under-ramp supports tucked strictly below the 8° top face so no creature can go under the ramp
+  { name: "pg_ramp_8deg_fill_1", pos: [-10.30, 0, 0.21], size: [0.40, 3.79, 0.21], eulerDeg: [0, 0, 0], rgba: [0.19, 0.49, 0.41, 1] },
+  { name: "pg_ramp_8deg_fill_2", pos: [-9.50, 0, 0.155], size: [0.40, 3.79, 0.155], eulerDeg: [0, 0, 0], rgba: [0.19, 0.49, 0.41, 1] },
+  { name: "pg_ramp_8deg_fill_3", pos: [-8.70, 0, 0.095], size: [0.40, 3.79, 0.095], eulerDeg: [0, 0, 0], rgba: [0.19, 0.49, 0.41, 1] },
+  { name: "pg_ramp_8deg_fill_4", pos: [-7.90, 0, 0.04], size: [0.40, 3.79, 0.04], eulerDeg: [0, 0, 0], rgba: [0.19, 0.49, 0.41, 1] },
   // Plateau top at z = 0.56m (center z = 0.28, half-height 0.28)
   { name: "pg_ramp_plateau", pos: [-12.0, 0, 0.28], size: [1.35, 3.8, 0.28], eulerDeg: [0, 0, 0], rgba: [0.18, 0.48, 0.40, 1] },
   // 12° descent ramp from x=-13.2 to x=-15.9 (length 2.75m, half 1.38)
   { name: "pg_ramp_12deg", pos: [-14.55, 0, 0.20], size: [1.42, 3.8, 0.08], eulerDeg: [0, -12, 0], rgba: [0.16, 0.44, 0.38, 1] },
+  // Solid under-ramp supports tucked strictly below the 12° top face
+  { name: "pg_ramp_12deg_fill_1", pos: [-13.625, 0, 0.195], size: [0.325, 3.79, 0.195], eulerDeg: [0, 0, 0], rgba: [0.14, 0.39, 0.34, 1] },
+  { name: "pg_ramp_12deg_fill_2", pos: [-14.275, 0, 0.125], size: [0.325, 3.79, 0.125], eulerDeg: [0, 0, 0], rgba: [0.14, 0.39, 0.34, 1] },
+  { name: "pg_ramp_12deg_fill_3", pos: [-14.925, 0, 0.058], size: [0.325, 3.79, 0.058], eulerDeg: [0, 0, 0], rgba: [0.14, 0.39, 0.34, 1] },
 
   // ── North Zone: Progressive Stairs & Curbs (4 risers of 4cm up to 16cm deck) ──
   { name: "pg_step_1", pos: [0, 7.2, 0.02], size: [4.2, 0.45, 0.02], eulerDeg: [0, 0, 0], rgba: [0.46, 0.42, 0.68, 1] },

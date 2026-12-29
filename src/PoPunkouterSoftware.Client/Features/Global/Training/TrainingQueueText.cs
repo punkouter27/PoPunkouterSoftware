@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
@@ -7,9 +8,16 @@ namespace PoPunkouterSoftware.Client;
 /// The words of the Training page's queue (owner, 2026-12-16): every row names its model, says when and where it
 /// should start, and one line says why nothing is starting yet. Times are the viewer's local time.
 /// </summary>
-public static class TrainingQueueText
+public static partial class TrainingQueueText
 {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    [GeneratedRegex(@"\s*\((?:factory[\s_][^\)]*\d{8}[\s_]\d{6}|[a-z0-9_]+_\d{8}_\d{6})\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TrailingRunIdRegex();
+
+    /// <summary>Removes trailing internal run IDs like "(factory colab go2 bow play 20261227 211150)" from display titles.</summary>
+    public static string StripRunId(string? title) =>
+        string.IsNullOrWhiteSpace(title) ? "" : TrailingRunIdRegex().Replace(title, "").Trim();
 
     public static bool IsModel(FactoryQueueDto q) =>
         string.Equals(q.Kind, "model", StringComparison.OrdinalIgnoreCase)
@@ -25,12 +33,46 @@ public static class TrainingQueueText
             ? id["request:".Length..]
             : null;
 
-    public static string Model(FactoryQueueDto q) => string.IsNullOrWhiteSpace(q.Creature) ? "—" : UniteStepper.ModelName(q.Creature);
+    public static string Model(FactoryQueueDto q)
+    {
+        if (!string.IsNullOrWhiteSpace(q.Creature))
+            return UniteStepper.ModelName(q.Creature);
 
-    /// <summary>The behaviour's own name: "Kim: stand" is "stand" in Kim's row.</summary>
+        var title = q.Title ?? "";
+        var sepIdx = title.IndexOf(" · ", StringComparison.Ordinal);
+        if (sepIdx > 0)
+            return title[..sepIdx].Trim();
+        var colonIdx = title.IndexOf(": ", StringComparison.Ordinal);
+        if (colonIdx > 0)
+            return UniteStepper.ModelName(title[..colonIdx].Trim());
+
+        var rawId = q.Behaviour;
+        if (string.IsNullOrWhiteSpace(rawId) && q.Id is { Length: > 0 } id)
+        {
+            if (id.StartsWith("behaviour:", StringComparison.OrdinalIgnoreCase))
+                rawId = id["behaviour:".Length..];
+            else if (id.StartsWith("every:", StringComparison.OrdinalIgnoreCase))
+                rawId = id["every:".Length..].Split('-', 2)[0];
+        }
+        if (!string.IsNullOrWhiteSpace(rawId))
+        {
+            if (!string.IsNullOrWhiteSpace(q.Skill))
+            {
+                var suffix = "_" + q.Skill;
+                if (rawId.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && rawId.Length > suffix.Length)
+                    return UniteStepper.ModelName(rawId[..^suffix.Length]);
+            }
+            var parts = rawId.Split('_', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2)
+                return UniteStepper.ModelName(string.Join('_', parts[..^1]));
+        }
+        return "—";
+    }
+
+    /// <summary>The behaviour's own name: "Kim: stand" is "stand" in Kim's row, with raw run IDs stripped.</summary>
     public static string Behaviour(FactoryQueueDto q)
     {
-        var title = q.Title ?? q.Behaviour ?? q.Skill ?? q.Id ?? "item";
+        var title = StripRunId(q.Title ?? q.Behaviour ?? q.Skill ?? q.Id ?? "item");
         if (!string.IsNullOrWhiteSpace(q.Creature))
         {
             var model = UniteStepper.ModelName(q.Creature);
@@ -42,6 +84,12 @@ public static class TrainingQueueText
                     return char.ToUpperInvariant(rest[0]) + rest[1..];
                 }
             }
+        }
+        var dot = title.IndexOf(" · ", StringComparison.Ordinal);
+        if (dot > 0 && string.IsNullOrWhiteSpace(q.Creature))
+        {
+            var rest = title[(dot + 3)..].Replace('_', ' ');
+            return rest.Length > 0 ? char.ToUpperInvariant(rest[0]) + rest[1..] : title;
         }
         return title.Replace('_', ' ');
     }
@@ -72,9 +120,20 @@ public static class TrainingQueueText
         };
     }
 
+    private static bool IsFullScore(string? scoreText)
+    {
+        if (string.IsNullOrWhiteSpace(scoreText))
+            return false;
+        var parts = scoreText.Split('/');
+        return parts.Length == 2
+            && int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var passed)
+            && int.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var total)
+            && total > 0 && passed >= total;
+    }
+
     /// <summary>
-    /// Status badge text: active training shows its progress percentage (<c>Training now · 42%</c>),
-    /// while queued/waiting rows show their best test check ratio (<c>Next · 8/10</c>).
+    /// Status badge text: active training shows its progress percentage (<c>Training now · 42%</c>,
+    /// or <c>Hardening · 62%</c> when already passing all checks), while queued/waiting rows show their best score (<c>Next · 8/10</c>).
     /// </summary>
     public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext,
         int? trainingPercent = null, string? scoreText = null)
@@ -82,6 +141,7 @@ public static class TrainingQueueText
         var label = q switch
         {
             { Status: "building" } => "Building",
+            { Status: "training" } when IsFullScore(scoreText) => "Hardening",
             { Status: "training" } => "Training now",
             _ when IsModel(q) => isNext ? "Next to create" : "Needs model",
             { WaitingFor: { } parent } => byId.TryGetValue(parent, out var p) ? $"Waits for {Behaviour(p)}" : "Waits for another item",
@@ -91,7 +151,7 @@ public static class TrainingQueueText
         if (IsModel(q))
             return label;
         if (q.Status == "training")
-            return trainingPercent is { } pct ? $"{label} · {pct}%" : label;
+            return trainingPercent is { } pct ? $"{label} · {pct}%" : $"{label} · starting";
         return !string.IsNullOrWhiteSpace(scoreText) ? $"{label} · {scoreText}" : label;
     }
 
@@ -106,7 +166,8 @@ public static class TrainingQueueText
 
     /// <summary>The Starts column: when and where, or why there is no time.</summary>
     public static string Starts(FactoryQueueDto q, IReadOnlyList<FactoryLaneDto> lanes, IReadOnlyDictionary<string, FactoryQueueDto> byId,
-        DateTimeOffset now, bool paused = false, DateTimeOffset? nextCycleAt = null, DateTimeOffset? estimatedEnd = null)
+        DateTimeOffset now, bool paused = false, DateTimeOffset? nextCycleAt = null, DateTimeOffset? estimatedEnd = null,
+        string? previousName = null)
     {
         if (q.Status == "building")
             return "building now";
@@ -127,9 +188,11 @@ public static class TrainingQueueText
             return $"about {Clock(at, now)} · {LaneLabel(q.Lane)}";
         if (paused)
             return "stopped";
+        if (!string.IsNullOrWhiteSpace(previousName))
+            return $"in queue · after {previousName}";
         return nextCycleAt is { } check && check > now && lanes.Any(l => l.On)
-            ? "waiting for next check"
-            : "no time yet";
+            ? $"next check at {Clock(check, now)}"
+            : "waiting for a free lane";
     }
 
     /// <summary>One line above the queue: what starts next, when, and what it is waiting for.</summary>
@@ -145,13 +208,15 @@ public static class TrainingQueueText
             return "Nothing is waiting to start.";
         if (next.StartsAt is not { } at)
         {
-            if (status.Factory.WhyNot is { Length: > 0 } w)
+            var staleNothingQueued = !string.IsNullOrWhiteSpace(status.Factory.WhyNot)
+                && status.Factory.WhyNot.Contains("nothing is queued", StringComparison.OrdinalIgnoreCase);
+            if (status.Factory.WhyNot is { Length: > 0 } w && !staleNothingQueued)
                 return $"{Name(next)} has no start time: {w}.";
             if (activeCount > 0)
-                return "Training on this laptop — next queued item starts when it finishes.";
+                return $"Up next: {Name(next)} — starts once a lane finishes.";
             if (status.Factory.NextCycleAt is { } nextCheck && nextCheck > now && status.Factory.Lanes.Any(l => l.On))
-                return $"{Name(next)} is queued — waiting for the next check at {Clock(nextCheck, now)}.";
-            return $"{Name(next)} has no start time: no machine can take it right now.";
+                return $"Up next: {Name(next)} — waiting for the next check at {Clock(nextCheck, now)}.";
+            return $"Up next: {Name(next)} — waiting for a free machine.";
         }
 
         var line = $"Next to start: {Name(next)}, about {Clock(at, now)} on {LaneLabel(next.Lane)}.";

@@ -82,5 +82,20 @@ public class TrainingClientTests
         UniteHomeTree.StatusDetailLine(hardened).Should().Be("Trained 100% · 5/5 checks passed · +4/5 bonus");
         UniteHomeTree.OrderedBonusCorners(hardened.BonusCorners).Select(kv => kv.Key)
             .Should().Equal("shove_hard", "shove_rapid", "tip_knock", "slip_shove", "rough_slope_shove");
+
+        // TrainingQueueText streamlining: StripRunId, model fallback, Hardening label, and stale WhyNot suppression.
+        TrainingQueueText.StripRunId("Play bow (factory colab go2 bow play 20261227 211150)").Should().Be("Play bow");
+        var missingCreatureRow = new FactoryQueueDto { Id = "behaviour:racing_cheetah_base_walk", Skill = "base_walk", Title = "Base Walk", Status = "queued" };
+        TrainingQueueText.Model(missingCreatureRow).Should().Be("Racing cheetah");
+        var hardeningRow = new FactoryQueueDto { Id = "live:go2_bow_play", Creature = "go2", Skill = "bow_play", Status = "training" };
+        TrainingQueueText.StatusLabel(hardeningRow, new Dictionary<string, FactoryQueueDto>(), isNext: false, trainingPercent: 62, scoreText: "5/5")
+            .Should().Be("Hardening · 62%");
+        var staleStatus = new FactoryStatusDto
+        {
+            HasRun = true,
+            Factory = new() { Paused = false, WhyNot = "nothing is queued" },
+        };
+        TrainingQueueText.WaitingLine(staleStatus, [missingCreatureRow], DateTimeOffset.UtcNow)
+            .Should().NotContain("nothing is queued");
     }
 }

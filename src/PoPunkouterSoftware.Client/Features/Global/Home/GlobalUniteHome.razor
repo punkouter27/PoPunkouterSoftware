@@ -13,7 +13,8 @@
 @* UNITE Home: master-detail Radzen grid of all UNITE models.
    Clicking a parent model row expands or collapses its complete behaviors; clicking a behavior opens a centered 3D viewer modal;
    the Export button opens a centered export modal for models with complete brains. *@
-<GlobalPageShell Title="UNITE Home" CssClass="unite-home-page" OnHostLoaded="OnHostLoaded">
+<GlobalPageShell Title="UNITE Home" CssClass="unite-home-page" OnHostLoaded="OnHostLoaded"
+                 SyncedAt="@_factory?.GeneratedAt" IsLive="@(_hub?.State == HubConnectionState.Connected)">
     <Header>
         <div>
             <h1>UNITE Home</h1>
@@ -26,6 +27,11 @@
                     Updated @GlobalFormat.Stamp(d.Generated)@(_hub?.State == HubConnectionState.Connected ? " · live" : "")
                 </span>
             }
+            @if (CanImport)
+            {
+                <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                              Click="OpenAddModelDrawerAsync" />
+            }
             @if (_models.Any(m => m.AllBehaviours.Count > 0))
             {
                 @if (_confirmDeleteAllBehaviours)
@@ -36,22 +42,28 @@
                                       Click="DeleteAllBehavioursAsync" Disabled="@_deletingAllBehaviours" IsBusy="@_deletingAllBehaviours"
                                       aria-label="Yes, delete all behaviors and training runs" />
                         <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                                      Click="@(() => _confirmDeleteAllBehaviours = false)" Disabled="@_deletingAllBehaviours"
+                                      Click="@(() => { _confirmDeleteAllBehaviours = false; _showMoreActions = false; })" Disabled="@_deletingAllBehaviours"
                                       aria-label="Keep all behaviors" />
+                    </span>
+                }
+                else if (_showMoreActions)
+                {
+                    <span class="unite-bulk-bar" role="menu" aria-label="More model actions">
+                        <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                      Size="ButtonSize.Small" Click="@(() => _confirmDeleteAllBehaviours = true)"
+                                      Disabled="@(_loading || _deletingAllBehaviours)"
+                                      aria-label="Delete all behaviors and training runs" />
+                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                      Click="@(() => _showMoreActions = false)" aria-label="Close more actions" title="Close" />
                     </span>
                 }
                 else
                 {
-                    <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
-                                  Size="ButtonSize.Small" Click="@(() => _confirmDeleteAllBehaviours = true)"
+                    <RadzenButton Icon="more_vert" Text="More" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                                  Size="ButtonSize.Small" class="unite-btn-subtle" Click="@(() => _showMoreActions = true)"
                                   Disabled="@(_loading || _deletingAllBehaviours)"
-                                  aria-label="Delete all behaviors and training runs" />
+                                  aria-label="More actions" title="More actions" />
                 }
-            }
-            @if (CanImport)
-            {
-                <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                              Click="OpenAddModelDrawerAsync" />
             }
             @if (_hub?.State != HubConnectionState.Connected)
             {
@@ -110,8 +122,35 @@
                                       Click="ClearSelectedModels" aria-label="Clear model selection" />
                     </div>
                 }
+                <div class="unite-home-toolbar" role="search" aria-label="Filter and sort UNITE models">
+                    <RadzenTextBox @bind-Value="_searchText" Placeholder="Search models or behaviors…"
+                                   class="unite-home-search" AriaLabel="Search models or behaviors"
+                                   @oninput="@(e => _searchText = e.Value?.ToString() ?? "")" />
+                    <div class="unite-home-filters" role="group" aria-label="Filter models">
+                        @foreach (var (key, label) in HomeFilters)
+                        {
+                            var active = string.Equals(_homeFilter, key, StringComparison.Ordinal);
+                            <RadzenButton Text="@label" Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="@(active ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                          class="@(active ? null : "unite-btn-subtle")"
+                                          Click="@(() => _homeFilter = key)"
+                                          aria-pressed="@(active ? "true" : "false")" />
+                        }
+                    </div>
+                    <div class="unite-home-toolbar__right">
+                        @if (AllModelsShareContract)
+                        {
+                            <SeverityBadge Tone="StatusTone.Muted" Text="UNITE v4" />
+                        }
+                        <RadzenButton Text="@(AllVisibleExpanded ? "Collapse all" : "Expand all")"
+                                      Icon="@(AllVisibleExpanded ? "expand_less" : "expand_more")"
+                                      ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                      class="unite-btn-subtle" Click="ToggleExpandAllModelsAsync"
+                                      aria-label="@(AllVisibleExpanded ? "Collapse all models" : "Expand all models")" />
+                    </div>
+                </div>
                 <div class="unite-models-grid-wrap">
-                    <RadzenDataGrid TItem="HomeModelRow" @ref="_modelsGrid" Data="@_models"
+                    <RadzenDataGrid TItem="HomeModelRow" @ref="_modelsGrid" Data="@FilteredModels"
                                     ExpandMode="DataGridExpandMode.Multiple"
                                     AllowSorting="true"
                                     Density="Density.Compact"
@@ -158,27 +197,28 @@
                                         }
                                         else
                                         {
-                                            <span class="unite-model-thumb is-empty" aria-hidden="true">3D</span>
+                                            <span class="unite-model-thumb is-empty" title="No preview image generated yet" aria-label="No preview image">
+                                                <RadzenIcon Icon="view_in_ar" aria-hidden="true" />
+                                                <span class="unite-model-thumb__label">No preview</span>
+                                            </span>
                                         }
                                         <div class="unite-model-meta">
                                             <div class="unite-model-title-line">
-                                                <strong class="unite-model-name">@model.Name</strong>
-                                                <span class="global-mono global-note">@model.Id</span>
+                                                <strong class="unite-model-name" title="@model.Id">@model.Name</strong>
                                                 <span class="unite-home-cat" data-cat="@model.Model.Category">@model.Model.CategoryLabel</span>
                                             </div>
-                                            @if (!string.IsNullOrWhiteSpace(model.Model.Details))
+                                            @if (CompactModelDetails(model.Model.Details) is { Length: > 0 } subDetails)
                                             {
-                                                <div class="unite-model-sub">@model.Model.Details</div>
+                                                <div class="unite-model-sub" title="@model.Model.Details">@subDetails</div>
                                             }
                                         </div>
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="17rem">
+                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="13rem">
                                 <Template Context="model">
                                     @{
                                         var inProgBadge = InProgressRowBadge(model);
-                                        var deployedRepos = DeployedReposForModel(model);
                                     }
                                     <div class="unite-model-badges">
                                         @if (model.HasComplete)
@@ -193,8 +233,17 @@
                                         {
                                             <SeverityBadge Tone="@ipb.Tone" Text="@ipb.Text" />
                                         }
-                                        @if (deployedRepos.Count > 0)
-                                        {
+                                    </div>
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Deployed" Sortable="false" Width="12rem">
+                                <Template Context="model">
+                                    @{
+                                        var deployedRepos = DeployedReposForModel(model);
+                                    }
+                                    @if (deployedRepos.Count > 0)
+                                    {
+                                        <div class="unite-model-badges">
                                             @if (deployedRepos.Count <= 2)
                                             {
                                                 @foreach (var repo in deployedRepos)
@@ -208,18 +257,23 @@
                                                     <SeverityBadge Tone="StatusTone.Good" Text="@($"{deployedRepos.Count} repos")" />
                                                 </span>
                                             }
-                                        }
-                                        <span @onclick:stopPropagation="true">
-                                            <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                          class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(model.Id))"
-                                                          aria-label="@($"Add behavior to {model.Name}")" />
-                                        </span>
-                                    </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="global-note">—</span>
+                                    }
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Actions" Sortable="false" Width="11.5rem">
+                            <RadzenDataGridColumn Title="Actions" Sortable="false" Width="13.5rem">
                                 <Template Context="model">
                                     <div class="unite-model-actions-cell">
+                                        <span @onclick:stopPropagation="true">
+                                            <RadzenButton Text="Add" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(model.Id))"
+                                                          title="@($"Add behavior to {model.Name}")"
+                                                          aria-label="@($"Add behavior to {model.Name}")" />
+                                        </span>
                                         @if (CanOpenExport(model))
                                         {
                                             <span @onclick:stopPropagation="true">
@@ -228,14 +282,16 @@
                                                               aria-label="@($"Export {model.Name} to a repo")" />
                                             </span>
                                         }
-                                        <span @onclick:stopPropagation="true">
-                                            <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
-                                                          Size="ButtonSize.ExtraSmall"
-                                                          Click="@(() => OpenDeleteModelModalAsync(model))"
-                                                          Disabled="@(!CanDeleteModel(model))"
-                                                          title="@DeleteModelTooltip(model)"
-                                                          aria-label="@($"Delete {model.Name} and all its behaviors")" />
-                                        </span>
+                                        @if (CanDeleteModel(model))
+                                        {
+                                            <span @onclick:stopPropagation="true">
+                                                <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                              Size="ButtonSize.ExtraSmall"
+                                                              Click="@(() => OpenDeleteModelModalAsync(model))"
+                                                              title="@DeleteModelTooltip(model)"
+                                                              aria-label="@($"Delete {model.Name} and all its behaviors")" />
+                                            </span>
+                                        }
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
