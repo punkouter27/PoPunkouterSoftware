@@ -1958,6 +1958,91 @@ def _focus_cfg(charter: dict) -> tuple[bool, int]:
     return enabled, target
 
 
+_STOCK_CREATURES = frozenset({"unitree_r1_a5", "go2"})
+
+
+def _is_factory_model(creature: str) -> bool:
+    """True for custom factory-created/racing models (excludes stock base robots and audience props)."""
+    c = (creature or "").strip()
+    return bool(c) and c not in _STOCK_CREATURES and not c.startswith("audience_")
+
+
+def _factory_cap_cfg(charter: dict) -> tuple[int, int, bool]:
+    """Return (max_completed_models, target_behaviors_per_model, auto_stop_when_full)."""
+    cfg = charter.get("model_focus") or {}
+    _, target = _focus_cfg(charter)
+    try:
+        max_models = max(1, int(cfg.get("max_completed_models", 5)))
+    except (TypeError, ValueError):
+        max_models = 5
+    auto_stop = cfg.get("auto_stop_when_full", True) is not False
+    return max_models, target, auto_stop
+
+
+def _completed_factory_models(
+    state: State,
+    charter: dict,
+    behaviours: dict,
+    *,
+    published: dict[str, set[str]] | None = None,
+) -> tuple[list[str], int, int]:
+    """Return (completed_model_ids, max_models, target_behaviors_per_model) for custom factory models."""
+    max_models, target, _ = _factory_cap_cfg(charter)
+    pub = published if published is not None else published_skills_by_creature()
+    candidates: set[str] = {c for c in pub if _is_factory_model(c)}
+    for b in (behaviours or {}).values():
+        if isinstance(b, dict):
+            c = str(b.get("creature") or "").strip()
+            if _is_factory_model(c):
+                candidates.add(c)
+    completed = sorted(
+        c for c in candidates if complete_behaviour_count(state, behaviours, c, published=pub) >= target
+    )
+    return completed, max_models, target
+
+
+def _auto_stop_factory_if_full(
+    state: State,
+    charter: dict,
+    behaviours: dict,
+    *,
+    now: dt.datetime,
+) -> tuple[bool, str | None]:
+    """Automatically stop the factory (paused=True, auto_create=False) once max_models reach target behaviors each."""
+    max_models, target, auto_stop = _factory_cap_cfg(charter)
+    if not auto_stop:
+        return False, None
+    pub = published_skills_by_creature()
+    completed, _, _ = _completed_factory_models(state, charter, behaviours, published=pub)
+    if len(completed) < max_models:
+        return False, None
+    for cid in completed:
+        _auto_export_completed_model(cid, state, charter, behaviours)
+    controls = owner_controls()
+    if not controls.get("paused") or controls.get("auto_create"):
+        try:
+            existing = json.loads(CONTROLS.read_text(encoding="utf-8")) if CONTROLS.is_file() else {}
+        except (OSError, ValueError):
+            existing = {}
+        stamp = iso(now)
+        existing["paused"] = True
+        existing["paused_at"] = stamp
+        existing["auto_create"] = False
+        existing["auto_create_at"] = stamp
+        CONTROLS.parent.mkdir(parents=True, exist_ok=True)
+        CONTROLS.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
+        try:
+            sync_controls_with_azure()
+        except Exception:  # noqa: BLE001
+            pass
+        state.event(
+            "info",
+            f"factory goal complete: {len(completed)}/{max_models} models reached {target}/{target} behaviors — automatically stopped factory",
+        )
+    reason = f"factory full ({len(completed)}/{max_models} models at {target}/{target} behaviors) — auto-stopped"
+    return True, reason
+
+
 def _queue_caps(charter: dict) -> tuple[int, int]:
     """Return (max_queued_models, max_queued_behaviors) enforced across the factory queue."""
     cfg = charter.get("model_focus") or {}
@@ -2223,9 +2308,13 @@ def ensure_focus_model(
     )
     if focus is not None or not _focus_cfg(charter)[0]:
         return focus, done, target
+    max_completed, _, _ = _factory_cap_cfg(charter)
+    completed_models, _, _ = _completed_factory_models(state, charter, behaviours)
+    if len(completed_models) >= max_completed:
+        return None, done, target
     max_models, _ = _queue_caps(charter)
     active_models, _ = _active_queued_summary(state, charter, behaviours)
-    if len(active_models) >= max_models:
+    if len(active_models) >= max_models or len(set(completed_models) | {c for c in active_models if _is_factory_model(c)}) >= max_completed:
         return None, done, target
     spec = next_model_spec(charter, creatures_dir=creatures_dir)
     if build_audience(spec, state):
@@ -3782,7 +3871,8 @@ def _cycle(charter: dict) -> int:
         if auto_publish_promoted(state, behaviours, site_up=False):
             if prune_completed_priorities(behaviours):
                 sync_priorities_with_azure()
-    auto_create = owner_controls()["auto_create"]
+    factory_full, full_reason = _auto_stop_factory_if_full(state, charter, behaviours, now=started_at)
+    auto_create = False if factory_full else owner_controls()["auto_create"]
     focus_enabled, focus_target = _focus_cfg(charter)
     if site is not None and auto_create:
         refresh_app_scan(state, charter)  # at most every app_scan.every_hours; ranks the work below
@@ -3829,13 +3919,13 @@ def _cycle(charter: dict) -> int:
         state.data["behaviours_cache"] = site
         behaviours = site
         work = cap_work_queue(work_items(state, charter, behaviours, training), charter)
-    why_not = None
+    why_not = full_reason if factory_full else None
     colab_busy = any(t.get("device") == "colab_gpu" for t in training)
     laptop_busy = any(t.get("device") in ("laptop_gpu", "laptop_cpu", "laptop") for t in training)
     gcp_busy = any(t.get("device") not in ("colab_gpu", "laptop_gpu", "laptop_cpu", "laptop") for t in training)
-    can_launch_colab = (not colab_busy) and (COLAB.detect_auth_mode() is not None)
-    can_launch_gcp = (not gcp_busy) and (cloud is not None) and (not error)
-    can_launch_laptop = (not laptop_busy) and (site is not None)
+    can_launch_colab = (not factory_full) and (not colab_busy) and (COLAB.detect_auth_mode() is not None)
+    can_launch_gcp = (not factory_full) and (not gcp_busy) and (cloud is not None) and (not error)
+    can_launch_laptop = (not factory_full) and (not laptop_busy) and (site is not None)
     if can_launch_colab or can_launch_gcp or can_launch_laptop:
         try:
             why_not = maybe_launch(

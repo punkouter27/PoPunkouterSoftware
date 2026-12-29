@@ -210,8 +210,10 @@
   "model_focus": {
     "enabled": true,
     "target_behaviors_per_model": 10,
-    "max_queued_models": 6,
-    "max_queued_behaviors": 55,
+    "max_completed_models": 5,
+    "max_queued_models": 5,
+    "max_queued_behaviors": 50,
+    "auto_stop_when_full": true,
     "behavior_templates": {
       "humanoid": [
         {
