@@ -593,21 +593,21 @@ class WarpEnvPool:
             if self.is_getup:
                 u = torch_rand(self, k, 1).squeeze(-1)
                 side = torch.where(torch_rand(self, k, 1).squeeze(-1) < 0.5, 1.0, -1.0)
-                is_quad = self.home_z < 0.45
+                is_quad = (str(self.c.get("kind") or "").lower() == "quadruped") or (self.home_z < 0.45)
                 if is_quad:
-                    m_sup = u < 0.35
-                    m_pro = (u >= 0.35) & (u < 0.70)
-                    m_side = (u >= 0.70) & (u < 0.90)
-                    m_apply = torch.ones((k,), dtype=torch.bool, device=qp.device)
+                    m_sup = u < 0.25
+                    m_pro = (u >= 0.25) & (u < 0.50)
+                    m_side = (u >= 0.50) & (u < 0.70)
+                    m_apply = u < 0.80  # remaining 20% keep standing keyframe 0 + noise
                     sup_r = math.pi + self._u(-0.30, 0.30, k)
                     sup_p = self._u(-0.25, 0.25, k)
                     sup_z = max(0.18, 0.65 * self.home_z)
                     pro_r = self._u(-0.35, 0.35, k)
                     pro_p = self._u(-0.35, 0.35, k)
-                    pro_z = max(0.32, 1.15 * self.home_z)
+                    pro_z = max(0.28, 0.90 * self.home_z)
                     side_angle = 0.5 * math.pi
-                    side_z = max(0.28, 1.00 * self.home_z)
-                    stmb_z = max(0.32, 1.15 * self.home_z)
+                    side_z = max(0.24, 0.85 * self.home_z)
+                    stmb_z = max(0.30, 0.95 * self.home_z)
                 else:
                     p_sup = 0.10 + 0.125 * dr_scale
                     p_pro = p_sup + (0.10 + 0.125 * dr_scale)

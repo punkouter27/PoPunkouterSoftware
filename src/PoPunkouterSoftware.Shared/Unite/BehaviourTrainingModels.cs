@@ -169,14 +169,16 @@ public static class TrainingSchedule
     /// <summary>Env steps of one iteration on that backend.</summary>
     public static long StepsPerIteration(bool gpu) => gpu ? (long)GpuNumEnvs * GpuStepsPerEnv : (long)NumEnvs * StepsPerEnv;
 
-    /// <summary>Skills the GPU trainer supports: built-ins except hold_centre, plus any plug-in that defines <c>reward_torch(state)</c>.</summary>
+    /// <summary>Skills the GPU trainer supports: built-ins except hold_centre, built-in reward_torch plug-ins, plus any plug-in that defines <c>reward_torch(state)</c>.</summary>
     public static bool GpuSupports(string? skill, IEnumerable<UniteSkillDto>? extra = null)
     {
         if (skill == "hold_centre")
             return false;
+        if (skill is "getup" or "run" or "slap_strike")
+            return true;
         if (!BehaviourSkills.IsPlugin(skill, extra))
             return true;
-        return extra?.FirstOrDefault(s => string.Equals(s.Id, skill, StringComparison.Ordinal))?.SupportsGpu == true;
+        return BehaviourSkills.Find(skill, extra)?.SupportsGpu == true;
     }
 
     public const string QuickSummary = "200 iterations × 40 envs × 64 steps = 0.5M steps (quick test, dev tier: about 2 min of training)";
