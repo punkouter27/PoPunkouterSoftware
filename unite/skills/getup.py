@@ -41,7 +41,8 @@ def reward(env) -> dict[str, float]:
     lin_sq = vx * vx + vy * vy + vz * vz
     ang_sq = wx * wx + wy * wy + wz * wz
     upright_gate = float(np.clip((up_z - 0.75) / 0.25, 0.0, 1.0))
-    settle = 0.80 * upright_gate * math.exp(-ang_sq / 4.0 - lin_sq / 2.0)
+    height_gate = float(np.clip((z / max(home_z, 0.15) - 0.70) / 0.25, 0.0, 1.0))
+    settle = 0.80 * upright_gate * height_gate * math.exp(-ang_sq / 4.0 - lin_sq / 2.0)
 
     return {
         "getup_upright": float(np.clip(upright, -1.0, 1.0)),
@@ -79,7 +80,8 @@ def reward_torch(state: dict) -> dict:
         lin_sq = zeros
         ang_sq = zeros
     upright_gate = ((up_z - 0.75) / 0.25).clamp(0.0, 1.0)
-    settle = 0.80 * upright_gate * t.exp(-ang_sq / 4.0 - lin_sq / 2.0)
+    height_gate = ((z / max(home_z, 0.15) - 0.70) / 0.25).clamp(0.0, 1.0)
+    settle = 0.80 * upright_gate * height_gate * t.exp(-ang_sq / 4.0 - lin_sq / 2.0)
 
     return {
         "getup_upright": t.clamp(upright, -1.0, 1.0),

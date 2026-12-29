@@ -51,16 +51,16 @@ public static class BehaviourTrainingPlan
         var baseIters = TrainingSchedule.PlannedIterations(gpu, quick, b.Skill);
         var plannedIters = TrainingSchedule.PlannedIterations(gpu, quick, b.Skill, b.MinTrainingHours, stepsPerSecond);
         var harden = !quick && b.HardenExtraTime && plannedIters > baseIters && !TrainingSchedule.IsPostureSkill(b.Skill);
-        var r1GetupTuning = !quick
-            && IsScratchOnlySkill(b.Skill)
-            && string.Equals(b.Creature, "unitree_r1_a5", StringComparison.OrdinalIgnoreCase);
+        var getupTuning = !quick
+            && (string.Equals(b.Skill, "getup", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(b.Skill, "get_up", StringComparison.OrdinalIgnoreCase));
         return (gpu
             ? $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE " +
               $"--iters {plannedIters} " +
               $"--num-envs {TrainingSchedule.GpuNumEnvs} --steps {TrainingSchedule.GpuStepsPerEnv} --out {outDir}"
             : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {plannedIters} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
               $"--cpu --workers {Workers} --out {outDir}")
-        + (r1GetupTuning ? " --desired-kl 0.02 --reward-scale alive=0.1,upright=2.0,action_l2=0.25,action_rate=0.25,torque_l2=0.5,joint_limit=2.0" : "")
+        + (getupTuning ? " --desired-kl 0.02 --reward-scale alive=0.1,upright=2.0,action_l2=0.25,action_rate=0.25,torque_l2=0.5,joint_limit=2.0" : "")
         + (harden ? $" --harden --harden-after {baseIters}" : "")
         + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")
@@ -69,7 +69,7 @@ public static class BehaviourTrainingPlan
 
     private static readonly HashSet<string> ScratchOnlySkills = new(StringComparer.OrdinalIgnoreCase)
     {
-        "get_up", "getup",
+        "get_up",
     };
 
     private static readonly HashSet<string> WalkBaseSkills = new(StringComparer.OrdinalIgnoreCase)
@@ -80,7 +80,7 @@ public static class BehaviourTrainingPlan
 
     private static readonly HashSet<string> StandBaseSkills = new(StringComparer.OrdinalIgnoreCase)
     {
-        "hold_centre", "bow_play", "sit_down", "hop_in_place", "paw_wave", "crouch_low", "turn_spin",
+        "hold_centre", "bow_play", "sit_down", "hop_in_place", "paw_wave", "crouch_low", "turn_spin", "getup",
     };
 
     /// <summary>True for skills whose start state conflicts with standing/walking (e.g. supine get-up recovery).</summary>
