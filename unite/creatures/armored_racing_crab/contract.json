@@ -8,8 +8,8 @@
     "tool": "pocontract",
     "tool_version": "4.0.0",
     "source": "PoPunkouterSoftware/unite/creatures/armored_racing_crab/import/source.xml",
-    "written_at": "2026-12-29T02:37:22Z",
-    "source_sha256": "60f7791e58ce693a3d4cb55469e607ef6ae68a9f0eaea50440256814e9dfeb21"
+    "written_at": "2026-12-29T12:56:19Z",
+    "source_sha256": "691de978ad17856ca6af499662496bcb0b8a4d847b95447da3466a49247c6378"
   },
   "physics": {
     "mujoco": "4.1.0",
@@ -140,7 +140,7 @@
         ],
         "range": [
           -1.35,
-          -0.2
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -203,7 +203,7 @@
         ],
         "range": [
           -1.4,
-          -0.22
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -266,7 +266,7 @@
         ],
         "range": [
           -1.4,
-          -0.22
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -329,7 +329,7 @@
         ],
         "range": [
           -1.35,
-          -0.2
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -392,7 +392,7 @@
         ],
         "range": [
           -1.35,
-          -0.2
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -455,7 +455,7 @@
         ],
         "range": [
           -1.4,
-          -0.22
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -518,7 +518,7 @@
         ],
         "range": [
           -1.4,
-          -0.22
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -581,7 +581,7 @@
         ],
         "range": [
           -1.35,
-          -0.2
+          0.35
         ],
         "default": 0.0,
         "kp": 90.0,
@@ -1209,7 +1209,7 @@
         ],
         "ctrlrange": [
           -1.35,
-          -0.2
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -1338,7 +1338,7 @@
         ],
         "ctrlrange": [
           -1.4,
-          -0.22
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -1467,7 +1467,7 @@
         ],
         "ctrlrange": [
           -1.4,
-          -0.22
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -1596,7 +1596,7 @@
         ],
         "ctrlrange": [
           -1.35,
-          -0.2
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -1725,7 +1725,7 @@
         ],
         "ctrlrange": [
           -1.35,
-          -0.2
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -1854,7 +1854,7 @@
         ],
         "ctrlrange": [
           -1.4,
-          -0.22
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -1983,7 +1983,7 @@
         ],
         "ctrlrange": [
           -1.4,
-          -0.22
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -2112,7 +2112,7 @@
         ],
         "ctrlrange": [
           -1.35,
-          -0.2
+          0.35
         ],
         "forcerange": [
           -70.0,
@@ -2296,7 +2296,7 @@
     "body_scale_m": 0.201
   },
   "hashes": {
-    "morphology_sha256": "2303cf91b8cdff5efa2679b74be1583bd23ff994074ba3c28b527ed6e70d9983",
+    "morphology_sha256": "a877297c5c55cf6867e85b26342044c044dc6a6da3884949c309f12f361bfad8",
     "interface_sha256": "506b8d9881ba095090d9b1d9f4005f1db84b8b7f1f52b4a028062aac9c7c8947",
     "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
     "interface_sha256_16": "506b8d9881ba0950"

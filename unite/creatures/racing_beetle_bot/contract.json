@@ -8,8 +8,8 @@
     "tool": "pocontract",
     "tool_version": "4.0.0",
     "source": "PoPunkouterSoftware/unite/creatures/racing_beetle_bot/import/source.xml",
-    "written_at": "2026-12-29T02:34:54Z",
-    "source_sha256": "64d77a43bfac5171c7f02701d04d999b709beca3c2175162142ea9a71da37734"
+    "written_at": "2026-12-29T12:54:57Z",
+    "source_sha256": "64dc8ecd0cf88d8d496e063c672262621d58723ef40fe7fbab124e072e004069"
   },
   "physics": {
     "mujoco": "4.1.0",
@@ -133,7 +133,7 @@
           0.0
         ],
         "range": [
-          0.2,
+          -0.35,
           1.35
         ],
         "default": 0.0,
@@ -196,7 +196,7 @@
           0.0
         ],
         "range": [
-          0.2,
+          -0.35,
           1.4
         ],
         "default": 0.0,
@@ -259,7 +259,7 @@
           0.0
         ],
         "range": [
-          0.2,
+          -0.35,
           1.35
         ],
         "default": 0.0,
@@ -322,7 +322,7 @@
           0.0
         ],
         "range": [
-          0.2,
+          -0.35,
           1.35
         ],
         "default": 0.0,
@@ -385,7 +385,7 @@
           0.0
         ],
         "range": [
-          0.2,
+          -0.35,
           1.4
         ],
         "default": 0.0,
@@ -448,7 +448,7 @@
           0.0
         ],
         "range": [
-          0.2,
+          -0.35,
           1.35
         ],
         "default": 0.0,
@@ -956,7 +956,7 @@
           0.0
         ],
         "ctrlrange": [
-          0.2,
+          -0.35,
           1.35
         ],
         "forcerange": [
@@ -1085,7 +1085,7 @@
           0.0
         ],
         "ctrlrange": [
-          0.2,
+          -0.35,
           1.4
         ],
         "forcerange": [
@@ -1214,7 +1214,7 @@
           0.0
         ],
         "ctrlrange": [
-          0.2,
+          -0.35,
           1.35
         ],
         "forcerange": [
@@ -1343,7 +1343,7 @@
           0.0
         ],
         "ctrlrange": [
-          0.2,
+          -0.35,
           1.35
         ],
         "forcerange": [
@@ -1472,7 +1472,7 @@
           0.0
         ],
         "ctrlrange": [
-          0.2,
+          -0.35,
           1.4
         ],
         "forcerange": [
@@ -1601,7 +1601,7 @@
           0.0
         ],
         "ctrlrange": [
-          0.2,
+          -0.35,
           1.35
         ],
         "forcerange": [
@@ -1774,7 +1774,7 @@
     "body_scale_m": 0.255
   },
   "hashes": {
-    "morphology_sha256": "287e223d6f0b68141997f37b720a3fb25b5e26e976d101c37515dbb354e95245",
+    "morphology_sha256": "276bb2bc36cc256070f56eeb71c8570505953054bf00ee574fa86df56ab8507c",
     "interface_sha256": "d1719911d5ce54b90989267da72b9fdcaefa6822f3129530708cb4936291534e",
     "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
     "interface_sha256_16": "d1719911d5ce54b9"

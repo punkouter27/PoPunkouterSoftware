@@ -42,7 +42,7 @@
         <geom name="left_thigh" type="capsule" fromto="0 0 0 0.04 0 -0.36" size="0.045" rgba="0.86 0.45 0.18 1" />
         <geom name="left_hip_cover" type="sphere" pos="0 0 0" size="0.055" rgba="0.22 0.24 0.28 1" contype="0" conaffinity="0" />
         <body name="left_shank" pos="0.04 0 -0.36">
-          <joint name="left_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 -0.1" damping="1.2" armature="0.015" />
+          <joint name="left_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 0.35" damping="1.2" armature="0.015" />
           <inertial pos="0.09 0 -0.22" mass="2.1" diaginertia="0.04 0.04 0.010" />
           <geom name="left_shank_geom" type="capsule" fromto="0 0 0 0.18 0 -0.44" size="0.036" rgba="0.78 0.80 0.83 1" />
           <body name="left_ankle" pos="0.18 0 -0.44">
@@ -65,7 +65,7 @@
         <geom name="right_thigh" type="capsule" fromto="0 0 0 0.04 0 -0.36" size="0.045" rgba="0.86 0.45 0.18 1" />
         <geom name="right_hip_cover" type="sphere" pos="0 0 0" size="0.055" rgba="0.22 0.24 0.28 1" contype="0" conaffinity="0" />
         <body name="right_shank" pos="0.04 0 -0.36">
-          <joint name="right_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 -0.1" damping="1.2" armature="0.015" />
+          <joint name="right_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 0.35" damping="1.2" armature="0.015" />
           <inertial pos="0.09 0 -0.22" mass="2.1" diaginertia="0.04 0.04 0.010" />
           <geom name="right_shank_geom" type="capsule" fromto="0 0 0 0.18 0 -0.44" size="0.036" rgba="0.78 0.80 0.83 1" />
           <body name="right_ankle" pos="0.18 0 -0.44">
@@ -89,11 +89,11 @@
     <position name="head_pitch_act" joint="head_pitch" ctrlrange="-0.4 0.4" kp="25" kv="4" forcerange="-30 30" />
     <position name="tail_pitch_act" joint="tail_pitch" ctrlrange="-0.5 0.5" kp="30" kv="5" forcerange="-40 40" />
     <position name="left_hip_pitch_act" joint="left_hip_pitch" ctrlrange="-1.0 0.8" kp="140" kv="14" forcerange="-220 220" />
-    <position name="left_knee_pitch_act" joint="left_knee_pitch" ctrlrange="-1.4 -0.1" kp="140" kv="14" forcerange="-220 220" />
+    <position name="left_knee_pitch_act" joint="left_knee_pitch" ctrlrange="-1.4 0.35" kp="140" kv="14" forcerange="-220 220" />
     <position name="left_ankle_pitch_act" joint="left_ankle_pitch" ctrlrange="-0.8 0.5" kp="100" kv="10" forcerange="-140 140" />
     <position name="left_toe_pitch_act" joint="left_toe_pitch" ctrlrange="-0.4 0.6" kp="60" kv="8" forcerange="-80 80" />
     <position name="right_hip_pitch_act" joint="right_hip_pitch" ctrlrange="-1.0 0.8" kp="140" kv="14" forcerange="-220 220" />
-    <position name="right_knee_pitch_act" joint="right_knee_pitch" ctrlrange="-1.4 -0.1" kp="140" kv="14" forcerange="-220 220" />
+    <position name="right_knee_pitch_act" joint="right_knee_pitch" ctrlrange="-1.4 0.35" kp="140" kv="14" forcerange="-220 220" />
     <position name="right_ankle_pitch_act" joint="right_ankle_pitch" ctrlrange="-0.8 0.5" kp="100" kv="10" forcerange="-140 140" />
     <position name="right_toe_pitch_act" joint="right_toe_pitch" ctrlrange="-0.4 0.6" kp="60" kv="8" forcerange="-80 80" />
   </actuator>

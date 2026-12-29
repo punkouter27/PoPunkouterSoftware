@@ -8,8 +8,8 @@
     "tool": "pocontract",
     "tool_version": "4.0.0",
     "source": "PoPunkouterSoftware/unite/creatures/robot_ostrich_racer/import/source.xml",
-    "written_at": "2026-12-29T02:32:37Z",
-    "source_sha256": "566bb40251489baae0f180655d80d9226161065b5738be68497a6f53d85de9db"
+    "written_at": "2026-12-29T12:54:57Z",
+    "source_sha256": "2a6aafe98e6da1182b199383521e2fbb1d5cefbbae678b14be17f446f495a87c"
   },
   "physics": {
     "mujoco": "4.1.0",
@@ -169,7 +169,7 @@
         ],
         "range": [
           -1.4,
-          -0.1
+          0.35
         ],
         "default": 0.0,
         "kp": 140.0,
@@ -253,7 +253,7 @@
         ],
         "range": [
           -1.4,
-          -0.1
+          0.35
         ],
         "default": 0.0,
         "kp": 140.0,
@@ -749,7 +749,7 @@
         ],
         "ctrlrange": [
           -1.4,
-          -0.1
+          0.35
         ],
         "forcerange": [
           -220.0,
@@ -921,7 +921,7 @@
         ],
         "ctrlrange": [
           -1.4,
-          -0.1
+          0.35
         ],
         "forcerange": [
           -220.0,
@@ -1165,7 +1165,7 @@
     "body_scale_m": 0.938
   },
   "hashes": {
-    "morphology_sha256": "475cf19a3ee55f12161e1b2c0ca97503b8aa4e9a5eaf43c71724588d018a80c6",
+    "morphology_sha256": "0cfa51fc3f068d514f280a30b2ea41f99b9f662c76a753463c6e252a2f3d6959",
     "interface_sha256": "ee5b0991dc411de39007aab374d86d523a8e40c27d5b0164f37855d347a586fa",
     "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
     "interface_sha256_16": "ee5b0991dc411de3"
