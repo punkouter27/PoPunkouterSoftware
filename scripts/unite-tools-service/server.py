@@ -1176,8 +1176,20 @@ def export_pack(job: Job, body: dict) -> None:
             code, out = run_git(["commit", "-m", commit_msg], repo_dir, timeout_s=60)
             if code != 0:
                 raise RuntimeError(f"git commit failed: {out[-300:]}")
-            code, out = run_git(["push", "origin", "HEAD"], repo_dir, timeout_s=180)
-            if code != 0:
+            for attempt in range(3):
+                code, out = run_git(["push", "origin", "HEAD"], repo_dir, timeout_s=180)
+                if code == 0:
+                    break
+                if attempt < 2 and ("non-fast-forward" in out or "fetch first" in out or "rejected" in out):
+                    job.add(f"[Push] Remote advanced during export; rebasing and retrying ({attempt + 1}/2)...")
+                    fcode, fout = run_git(["fetch", "origin", "HEAD"], repo_dir, timeout_s=120)
+                    if fcode != 0:
+                        raise RuntimeError(f"git fetch before rebase failed: {fout[-300:]}")
+                    rcode, rout = run_git(["rebase", "FETCH_HEAD"], repo_dir, timeout_s=120)
+                    if rcode != 0:
+                        run_git(["rebase", "--abort"], repo_dir, timeout_s=30)
+                        raise RuntimeError(f"git rebase failed: {rout[-300:]}")
+                    continue
                 raise RuntimeError(f"git push failed: {out[-300:]}")
             _, sha_out = run_git(["rev-parse", "--short", "HEAD"], repo_dir, timeout_s=30)
             sha = sha_out.strip().splitlines()[-1] if sha_out.strip() else ""
