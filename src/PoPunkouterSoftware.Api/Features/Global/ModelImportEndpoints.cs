@@ -136,6 +136,17 @@ internal static class ModelImportEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
+        // Progressively generate or add headless-Blender mesh detail (Lv 0 -> 1 -> 2 -> 3...) to an existing model's skin.glb.
+        models.MapPost("/{id}/refine-mesh", async (string id, ModelImporter importer, CancellationToken ct) =>
+            {
+                var (job, problem) = await importer.StartRefineMeshAsync(id, ct);
+                return job is not null
+                    ? Results.Accepted($"/api/global/models/import/{job.Id}", job)
+                    : Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+            })
+            .WithName("RefineModelMesh")
+            .RequireSameOrigin();
+
         // Delete model (UNITE Home): stops any in-progress training, removes all behaviours, runs, non-deployed brains,
         // and local/cloud traces. Never the Unitree R1. See TrainingWiper.
         models.MapDelete("/{id}", async (string id, bool? force, TrainingWiper wiper, GlobalDataStore dataStore,

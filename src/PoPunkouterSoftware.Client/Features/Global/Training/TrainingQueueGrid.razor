@@ -95,6 +95,10 @@
                             {
                                 <span class="app-note training-queue__facts">@string.Join(" · ", live.Facts)</span>
                             }
+                            @if (PlainLiveMetrics(q) is { Length: > 0 } plainMetrics)
+                            {
+                                <span class="training-queue__plain-metrics">@plainMetrics</span>
+                            }
                         </div>
                     }
                     @if (!TrainingQueueText.IsModel(q))
@@ -102,32 +106,52 @@
                         var corners = CornersOf(q);
                         if (corners is { Count: > 0 })
                         {
-                            var passed = corners.Count(kv => kv.Value);
-                            var total = corners.Count;
-                            var failedLabels = corners
+                            var (mandatoryCorners, optionalCorners) = UniteCorners.Split(q.Creature, corners, q.Skill);
+                            var passed = mandatoryCorners.Count(kv => kv.Value);
+                            var total = mandatoryCorners.Count;
+                            var optPassed = optionalCorners.Count(kv => kv.Value);
+                            var failedLabels = mandatoryCorners
                                 .Where(kv => !kv.Value)
-                                .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                                 .Select(kv => GlobalBrainStore.CornerLabel(kv.Key, q.Creature))
                                 .ToList();
-                            <div class="training-queue__contracts" aria-label="@($"{passed} of {total} contract conditions passed")">
-                                @foreach (var kv in corners.OrderBy(c => c.Key, StringComparer.Ordinal))
+                            var optSuffix = optionalCorners.Count > 0 ? $" (+{optPassed}/{optionalCorners.Count} opt)" : "";
+                            <div class="training-queue__contracts" aria-label="@($"{passed} of {total} mandatory contract conditions passed")">
+                                @foreach (var kv in mandatoryCorners)
                                 {
                                     <span class="@($"training-queue__cdot {(kv.Value ? "is-pass" : "is-fail")}")"
-                                          title="@($"{GlobalBrainStore.CornerLabel(kv.Key, q.Creature)}: {(kv.Value ? "passed" : "failed")}")"
+                                          title="@($"{GlobalBrainStore.CornerLabel(kv.Key, q.Creature)} (required): {(kv.Value ? "passed" : "failed")}")"
                                           aria-hidden="true"></span>
                                 }
-                                <span class="training-queue__cdot-count">@passed/@total@(failedLabels.Count == 0 ? " passed" : $" · failed: {string.Join(", ", failedLabels)}")</span>
+                                @if (optionalCorners.Count > 0)
+                                {
+                                    <span class="training-queue__cdot-sep" aria-hidden="true" title="Optional real-Earth checks (non-blocking)"></span>
+                                    @foreach (var kv in optionalCorners)
+                                    {
+                                        <span class="@($"training-queue__cdot {(kv.Value ? "is-opt-pass" : "is-opt-fail")}")"
+                                              title="@($"{GlobalBrainStore.CornerLabel(kv.Key, q.Creature)} (optional — does not block Complete): {(kv.Value ? "passed" : "did not pass")}")"
+                                              aria-hidden="true"></span>
+                                    }
+                                }
+                                <span class="training-queue__cdot-count">@passed/@total@optSuffix@(failedLabels.Count == 0 ? " passed" : $" · failed: {string.Join(", ", failedLabels)}")</span>
                             </div>
                         }
                         else if (q.Status == "training" || live is not null || q.Attempts is > 0)
                         {
-                            var expected = string.Equals(q.Creature, GlobalBrainStore.DefaultCreature, StringComparison.OrdinalIgnoreCase) ? 10 : 5;
-                            <div class="training-queue__contracts" aria-label="@($"0 of {expected} contract conditions evaluated yet")">
-                                @for (var dot = 0; dot < expected; dot++)
+                            var isPhys = UniteCorners.IsPhysicalRobot(q.Creature);
+                            <div class="training-queue__contracts" aria-label="Awaiting evaluation">
+                                @for (var dot = 0; dot < (isPhys ? 10 : 5); dot++)
                                 {
-                                    <span class="training-queue__cdot is-pending" title="Awaiting evaluation" aria-hidden="true"></span>
+                                    <span class="training-queue__cdot is-pending" title="Required check — awaiting eval" aria-hidden="true"></span>
                                 }
-                                <span class="training-queue__cdot-count">0/@expected · awaiting eval</span>
+                                @if (!isPhys)
+                                {
+                                    <span class="training-queue__cdot-sep" aria-hidden="true"></span>
+                                    @for (var dot = 0; dot < 5; dot++)
+                                    {
+                                        <span class="training-queue__cdot is-opt-fail" title="Optional check — tried on eval, never blocks Complete" aria-hidden="true"></span>
+                                    }
+                                }
+                                <span class="training-queue__cdot-count">@(isPhys ? "0/10 · awaiting eval" : "0/5 req + 5 opt · awaiting eval")</span>
                             </div>
                         }
                     }
@@ -164,6 +188,13 @@
                 {
                     var name = TrainingQueueText.Name(q);
                     <span class="training-queue__actions">
+                        @if (q.Kind == "behaviour" && !string.IsNullOrWhiteSpace(q.Behaviour) && OnInspectMetrics.HasDelegate
+                             && (live is not null || q.Status == "training" || q.Attempts is > 0 || HasProgressFor(q)))
+                        {
+                            <RadzenButton Icon="timeline" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="@(() => OnInspectMetrics.InvokeAsync(q))"
+                                          aria-label="@($"Inspect live training metrics for {name}")" title="Inspect live training metrics" />
+                        }
                         @if (live is { IsRunning: true, BehaviourId.Length: > 0 } && (q.Status == "training" || live.Percent.HasValue) && OnStop.HasDelegate)
                         {
                             <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
@@ -226,6 +257,9 @@
     /// <summary>Per-condition contract pass map (5 or 10 conditions) keyed by queue row id.</summary>
     [Parameter] public IReadOnlyDictionary<string, Dictionary<string, bool>> CornersById { get; set; } = new Dictionary<string, Dictionary<string, bool>>();
 
+    /// <summary>Live training metrics from train_log.csv keyed by behaviour id.</summary>
+    [Parameter] public IReadOnlyDictionary<string, BehaviourRunProgressDto> ProgressByBehaviourId { get; set; } = new Dictionary<string, BehaviourRunProgressDto>();
+
     /// <summary>Optional highlighted behavior id (from ?behaviour=...).</summary>
     [Parameter] public string? HighlightBehaviour { get; set; }
 
@@ -247,6 +281,7 @@
     [Parameter] public EventCallback<FactoryQueueDto> OnRetry { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnTrain { get; set; }
     [Parameter] public EventCallback<TrainingNowRow> OnStop { get; set; }
+    [Parameter] public EventCallback<FactoryQueueDto> OnInspectMetrics { get; set; }
 
     private RadzenDataGrid<FactoryQueueDto>? _grid;
     private FactoryQueueDto? _dragged;
@@ -286,6 +321,35 @@
 
     private TrainingNowRow? LiveOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && LiveById.TryGetValue(id, out var live) ? live : null;
+
+    private BehaviourRunProgressDto? ProgressOf(FactoryQueueDto q) =>
+        !string.IsNullOrWhiteSpace(q.Behaviour) && ProgressByBehaviourId.TryGetValue(q.Behaviour, out var p) ? p : null;
+
+    private bool HasProgressFor(FactoryQueueDto q) => ProgressOf(q) is not null;
+
+    private string? PlainLiveMetrics(FactoryQueueDto q)
+    {
+        var p = ProgressOf(q);
+        if (p is null)
+            return null;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var parts = new List<string>(6);
+        if (p.EpisodeSeconds is { } ep)
+            parts.Add($"Stays up {ep.ToString("0.0", inv)}s/15s");
+        if (p.FallsPerMinute is { } fpm)
+            parts.Add($"{fpm.ToString("0.0", inv)} falls/min");
+        if (p.Metrics?.PeakTorquePct is { } torque)
+            parts.Add($"motor {torque.ToString("0", inv)}%");
+        else if (p.Metrics?.TorqueSatPenalty is { } sat)
+            parts.Add(sat >= -0.005 ? "motor low" : sat >= -0.05 ? "motor med" : "motor high");
+        if (p.Metrics?.SmoothnessPct is { } smooth)
+            parts.Add($"smooth {smooth.ToString("0", inv)}%");
+        if (p.MeanReturn is { } ret)
+            parts.Add($"score {ret.ToString("0.0", inv)}");
+        if (p.EtaMinutes is > 0 and var eta && p.State == SessionStates.Running)
+            parts.Add($"~{SpeedFormat.Duration(eta / 60.0)} left");
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
 
     private int? CompletionOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && CompletionById.TryGetValue(id, out var pct) ? pct : null;

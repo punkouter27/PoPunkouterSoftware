@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Client;
 
 public partial class GlobalFactory
 {
-    private enum DrawerMode { None, AddModel, AddBehaviour, Benchmarks }
+    private enum DrawerMode { None, AddModel, AddBehaviour, Benchmarks, Insights, Metrics }
 
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(10);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
@@ -53,6 +53,13 @@ public partial class GlobalFactory
     private ModelImportStatusDto? _modelImports;
     private UniteBehaviourListDto? _behavioursList;
     private GlobalUniteDto? _unite;
+    private Dictionary<string, BehaviourRunProgressDto> _progressByBehaviourId = new(StringComparer.OrdinalIgnoreCase);
+    private FactoryQueueDto? _metricsRow;
+    private TrainingNowRow? _metricsLiveRow;
+    private BehaviourRunProgressDto? _metricsLiveRun;
+    private BehaviourResultDto? _metricsResult;
+    private UniteRunReportItemDto? _metricsReport;
+    private List<BehaviourResultDto> _metricsAllResults = [];
     private bool _loading = true;
     private string? _error;
     private PeriodicTimer? _timer;
@@ -165,6 +172,55 @@ public partial class GlobalFactory
         _drawerKey++;
         if (_drawer is not null)
             await _drawer.OpenAsync();
+    }
+
+    private List<HomeModelRow> FactoryHomeModels =>
+        _inventory is null ? [] : UniteHomeTree.BuildHomeModels(_inventory.Items, _data?.Training);
+
+    private async Task OpenInsightsDrawerAsync()
+    {
+        _drawerMode = DrawerMode.Insights;
+        _drawerTitle = "UNITE Insights & History";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private async Task OpenMetricsDrawerAsync(FactoryQueueDto row)
+    {
+        _metricsRow = row;
+        _metricsLiveRow = InProgressRows.FirstOrDefault(r =>
+            !string.IsNullOrWhiteSpace(row.Behaviour)
+            && string.Equals(r.BehaviourId, row.Behaviour, StringComparison.OrdinalIgnoreCase));
+        _metricsLiveRun = !string.IsNullOrWhiteSpace(row.Behaviour) && _progressByBehaviourId.TryGetValue(row.Behaviour, out var lp) ? lp : null;
+        _metricsResult = null;
+        _metricsReport = null;
+        _drawerMode = DrawerMode.Metrics;
+        _drawerTitle = $"Live metrics · {TrainingQueueText.Name(row)}";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+
+        try
+        {
+            var resultsTask = Api.GetResultsAsync();
+            var reportsTask = Api.GetRunReportsAsync();
+            var res = await resultsTask;
+            var reps = await reportsTask;
+            _metricsAllResults = res?.Results ?? [];
+            _metricsResult = _metricsAllResults.FirstOrDefault(r =>
+                !string.IsNullOrWhiteSpace(row.Behaviour)
+                && string.Equals(r.BehaviourId, row.Behaviour, StringComparison.OrdinalIgnoreCase));
+            _metricsReport = reps?.Reports.FirstOrDefault(r =>
+                !string.IsNullOrWhiteSpace(row.Creature) && !string.IsNullOrWhiteSpace(row.Skill)
+                && string.Equals(r.Creature, row.Creature, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(r.Skill, row.Skill, StringComparison.OrdinalIgnoreCase));
+            StateHasChanged();
+        }
+        catch (Exception)
+        {
+            // Non-fatal: live metrics still display from train_log.csv progress.
+        }
     }
 
     private async Task StartSignalRAsync()
@@ -285,9 +341,11 @@ public partial class GlobalFactory
             var factoryTask = LoadFactoryAsync(cts.Token);
             var invTask = LoadInventoryQuietlyAsync(cts.Token);
             var importsTask = LoadModelImportsQuietlyAsync(cts.Token);
+            var progressTask = LoadProgressQuietlyAsync(cts.Token);
             var (factory, factoryErr) = await factoryTask;
             _inventory = await invTask;
             _modelImports = await importsTask;
+            _progressByBehaviourId = await progressTask;
             if (factory is not null)
             {
                 _data = factory;
@@ -339,6 +397,24 @@ public partial class GlobalFactory
         catch (Exception) when (!ct.IsCancellationRequested)
         {
             return _modelImports;
+        }
+    }
+
+    private async Task<Dictionary<string, BehaviourRunProgressDto>> LoadProgressQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            var progress = await Api.GetTrainingProgressAsync(ct);
+            if (progress?.Runs is not { Count: > 0 })
+                return _progressByBehaviourId;
+            return progress.Runs
+                .Where(r => !string.IsNullOrWhiteSpace(r.BehaviourId))
+                .GroupBy(r => r.BehaviourId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return _progressByBehaviourId;
         }
     }
 

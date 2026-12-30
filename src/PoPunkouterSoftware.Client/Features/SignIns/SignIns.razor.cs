@@ -21,6 +21,28 @@ public partial class SignIns
     private string _personSearch = string.Empty;
     private string? _searchValidationError;
     private bool _showAnonymous;
+    private bool _showAllPeople;
+
+    private void ToggleShowAll() => _showAllPeople = !_showAllPeople;
+
+    private void FilterByApp(string? appName)
+    {
+        if (string.IsNullOrWhiteSpace(appName))
+            return;
+        _personSearch = string.Equals(_personSearch, appName, StringComparison.OrdinalIgnoreCase) ? string.Empty : appName;
+        _searchValidationError = null;
+    }
+
+    private int TotalMatchingPeople => FilteredPeople.Count();
+
+    private List<OpsMetricPoint> DailyTrendPoints =>
+        _report?.Recent is { Count: > 0 } recent
+            ? recent
+                .GroupBy(e => e.Timestamp.Date)
+                .OrderBy(g => g.Key)
+                .Select(g => new OpsMetricPoint(g.Key.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture), g.Count()))
+                .ToList()
+            : [];
 
     private void OnSearchInput(ChangeEventArgs e)
     {
@@ -68,18 +90,17 @@ public partial class SignIns
         }
     }
 
-    private List<SignInPerson> RecentTenPeople =>
-        FilteredPeople
-            .OrderByDescending(p => p.LastSeen)
-            .Take(GridLimit)
-            .ToList();
+    private List<SignInPerson> RecentPeople =>
+        (_showAllPeople
+            ? FilteredPeople.OrderByDescending(p => p.LastSeen)
+            : FilteredPeople.OrderByDescending(p => p.LastSeen).Take(GridLimit))
+        .ToList();
 
-    private List<SignInPerson> TopTenPeople =>
-        FilteredPeople
-            .OrderByDescending(p => p.SignIns)
-            .ThenByDescending(p => p.LastSeen)
-            .Take(GridLimit)
-            .ToList();
+    private List<SignInPerson> TopPeople =>
+        (_showAllPeople
+            ? FilteredPeople.OrderByDescending(p => p.SignIns).ThenByDescending(p => p.LastSeen)
+            : FilteredPeople.OrderByDescending(p => p.SignIns).ThenByDescending(p => p.LastSeen).Take(GridLimit))
+        .ToList();
 
     private static string SubtitleOf(SignInPerson person) =>
         person.MaskedEmail == "(unknown)" && !string.IsNullOrWhiteSpace(person.ClientInfo)

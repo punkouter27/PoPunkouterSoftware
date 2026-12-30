@@ -69,6 +69,7 @@ import site_runs  # noqa: E402  (the local site's API)
 from unite_factory_helpers import (  # noqa: E402  (re-exported pure helpers)
     DEVICE_SPEED_ORDER,
     NO_WINDOW,
+    grade_eval_corners,
     has_local_nvidia_gpu,
     iso,
     last_iter_line,
@@ -411,8 +412,8 @@ def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str]
         ev_path, pol_path = brain_dir / "eval.json", brain_dir / "policy.json"
         ev = json.loads(ev_path.read_text(encoding="utf-8")) if ev_path.is_file() else {}
         pol = json.loads(pol_path.read_text(encoding="utf-8")) if pol_path.is_file() else {}
-        passed = sum(1 for c in ev.values() if isinstance(c, dict) and c.get("pass"))
-        failing = [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")]
+        passed, req_total, failing, opt_passed, opt_total = grade_eval_corners(ev, t.get("creature"))
+        opt_label = f" (+{opt_passed}/{opt_total} optional)" if opt_total else ""
         beh = behaviours.get(behaviour_key(t.get("creature"), t["skill"]), {}).get("id")
         ended = parse_iso(rec["summary"].get("ended"))
         tries = attempts_of(state, t.get("creature") or "", t["skill"])
@@ -426,25 +427,40 @@ def judge_finished(cloud: Cloud, state: State, charter: dict, finished: set[str]
             state.data["pending_adopt"] = True
             continue
         state.event(
-            "finished", f"{t['skill']}: {passed}/{len(ev)} cloud test conditions passed", beh, run_id, passed == len(ev)
+            "finished",
+            f"{t['skill']}: {passed}/{req_total}{opt_label} cloud test conditions passed",
+            beh,
+            run_id,
+            req_total > 0 and passed == req_total,
         )
         r1 = t.get("creature") == charter["creature"]
         verdict = accept_brain(charter, brain_dir) if r1 else None  # PoRobotTrain is the R1's twin only
         accepted = bool(verdict and verdict.get("accepted")) if r1 else bool(pol.get("ready"))
         if (brain_dir / "latest.pt").is_file():  # keep the best checkpoint as warm start (never regress)
             seed = SEEDS / f"{t.get('creature')}__{t['skill']}"
-            if should_update_seed(state, t.get("creature") or "", t["skill"], accepted, passed, seed / "latest.pt"):
+            if should_update_seed(
+                state, t.get("creature") or "", t["skill"], accepted, passed + opt_passed, seed / "latest.pt"
+            ):
                 seed.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(brain_dir / "latest.pt", seed / "latest.pt")
         chips = rehearsal_chips(verdict)
         stage_fails = [s for s, v in chips.items() if v != "pass"]
-        summary = (f"{passed}/{len(ev)} conditions" + (f"; failing {', '.join(failing)}" if failing else "")
-                   + ("; robot rehearsal passed" if chips and not stage_fails else
-                      f"; robot rehearsal failed at {', '.join(stage_fails)}" if stage_fails else
-                      "; not rehearsed" if r1 and (not verdict or verdict.get("error")) else ""))  # fmt: skip
-        final_verdict = verdict_of(passed, len(ev), pol.get("ready"), accepted, tries, max_attempts)
+        summary = (
+            f"{passed}/{req_total} conditions{opt_label}"
+            + (f"; failing {', '.join(failing)}" if failing else "")
+            + (
+                "; robot rehearsal passed"
+                if chips and not stage_fails
+                else f"; robot rehearsal failed at {', '.join(stage_fails)}"
+                if stage_fails
+                else "; not rehearsed"
+                if r1 and (not verdict or verdict.get("error"))
+                else ""
+            )
+        )
+        final_verdict = verdict_of(passed, req_total, pol.get("ready"), accepted, tries, max_attempts)
         rec["result"] = {"run_id": run_id, "behaviour": beh, "skill": t["skill"], "finished_at": iso(ended),
-                         "corners_passed": passed, "corners_total": len(ev), "failing": failing, "accepted": accepted,
+                         "corners_passed": passed, "corners_total": req_total, "failing": failing, "accepted": accepted,
                          "rehearsal": chips, "verdict": final_verdict,
                          "summary": summary,
                          "brain_dir": str(brain_dir.relative_to(REPO)).replace("\\", "/")}  # fmt: skip
@@ -611,8 +627,8 @@ def judge_finished_colab(
         ev_path, pol_path = brain_dir / "eval.json", brain_dir / "policy.json"
         ev = json.loads(ev_path.read_text(encoding="utf-8")) if ev_path.is_file() else {}
         pol = json.loads(pol_path.read_text(encoding="utf-8")) if pol_path.is_file() else {}
-        passed = sum(1 for c in ev.values() if isinstance(c, dict) and c.get("pass"))
-        failing = [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")]
+        passed, req_total, failing, opt_passed, opt_total = grade_eval_corners(ev, creature)
+        opt_label = f" (+{opt_passed}/{opt_total} optional)" if opt_total else ""
         beh = st.get("behaviour") or behaviours.get(behaviour_key(creature, skill), {}).get("id")
         ended = parse_iso(st.get("ended_at")) or parse_iso((rec.get("summary") or {}).get("ended"))
         tries = attempts_of(state, creature, skill)
@@ -663,23 +679,23 @@ def judge_finished_colab(
             continue
         state.event(
             "finished",
-            f"{skill}: {passed}/{len(ev)} cloud test conditions passed (Colab GPU)",
+            f"{skill}: {passed}/{req_total}{opt_label} cloud test conditions passed (Colab GPU)",
             beh,
             run_id,
-            passed == len(ev),
+            req_total > 0 and passed == req_total,
         )
         r1 = creature == charter["creature"]
         verdict = accept_brain(charter, brain_dir) if r1 else None
         accepted = bool(verdict and verdict.get("accepted")) if r1 else bool(pol.get("ready"))
         if (brain_dir / "latest.pt").is_file():
             seed = SEEDS / f"{creature}__{skill}"
-            if should_update_seed(state, creature, skill, accepted, passed, seed / "latest.pt"):
+            if should_update_seed(state, creature, skill, accepted, passed + opt_passed, seed / "latest.pt"):
                 seed.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(brain_dir / "latest.pt", seed / "latest.pt")
         chips = rehearsal_chips(verdict)
         stage_fails = [s for s, v in chips.items() if v != "pass"]
         summary = (
-            f"{passed}/{len(ev)} conditions"
+            f"{passed}/{req_total} conditions{opt_label}"
             + (f"; failing {', '.join(failing)}" if failing else "")
             + (
                 "; robot rehearsal passed"
@@ -691,7 +707,7 @@ def judge_finished_colab(
                 else ""
             )
         )
-        final_verdict = verdict_of(passed, len(ev), pol.get("ready"), accepted, tries, max_attempts)
+        final_verdict = verdict_of(passed, req_total, pol.get("ready"), accepted, tries, max_attempts)
         rel_brain = str(brain_dir.relative_to(REPO)).replace("\\", "/") if REPO in brain_dir.parents else str(brain_dir)
         rec["result"] = {
             "run_id": run_id,
@@ -699,7 +715,7 @@ def judge_finished_colab(
             "skill": skill,
             "finished_at": iso(ended),
             "corners_passed": passed,
-            "corners_total": len(ev),
+            "corners_total": req_total,
             "failing": failing,
             "accepted": accepted,
             "rehearsal": chips,
@@ -793,27 +809,27 @@ def judge_finished_laptop(
             state.event("rejected", f"{skill}: Laptop training run failed (exit {exit_code})", beh, run_id, False)
             state.data["pending_adopt"] = True
             continue
-        passed = sum(1 for c in ev.values() if isinstance(c, dict) and c.get("pass"))
-        failing = [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")]
+        passed, req_total, failing, opt_passed, opt_total = grade_eval_corners(ev, creature)
+        opt_label = f" (+{opt_passed}/{opt_total} optional)" if opt_total else ""
         state.event(
             "finished",
-            f"{skill}: {passed}/{len(ev)} test conditions passed (Laptop)",
+            f"{skill}: {passed}/{req_total}{opt_label} test conditions passed (Laptop)",
             beh,
             run_id,
-            bool(ev) and passed == len(ev),
+            req_total > 0 and passed == req_total,
         )
         r1 = creature == charter["creature"]
         rehearsal = accept_brain(charter, run_dir) if r1 else None
         accepted = bool(rehearsal and rehearsal.get("accepted")) if r1 else bool(pol.get("ready"))
         if (run_dir / "latest.pt").is_file():
             seed = SEEDS / f"{creature}__{skill}"
-            if should_update_seed(state, creature, skill, accepted, passed, seed / "latest.pt"):
+            if should_update_seed(state, creature, skill, accepted, passed + opt_passed, seed / "latest.pt"):
                 seed.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(run_dir / "latest.pt", seed / "latest.pt")
         chips = rehearsal_chips(rehearsal)
         stage_fails = [s for s, v in chips.items() if v != "pass"]
         summary = (
-            f"{passed}/{len(ev)} conditions"
+            f"{passed}/{req_total} conditions{opt_label}"
             + (f"; failing {', '.join(failing)}" if failing else "")
             + (
                 "; robot rehearsal passed"
@@ -825,7 +841,7 @@ def judge_finished_laptop(
                 else ""
             )
         )
-        final_verdict = verdict_of(passed, len(ev), pol.get("ready"), accepted, tries, max_attempts)
+        final_verdict = verdict_of(passed, req_total, pol.get("ready"), accepted, tries, max_attempts)
         rel_brain = str(run_dir.relative_to(REPO)).replace("\\", "/") if REPO in run_dir.parents else str(run_dir)
         rec["result"] = {
             "run_id": run_id,
@@ -833,7 +849,7 @@ def judge_finished_laptop(
             "skill": skill,
             "finished_at": iso(ended),
             "corners_passed": passed,
-            "corners_total": len(ev),
+            "corners_total": req_total,
             "failing": failing,
             "accepted": accepted,
             "rehearsal": chips,

@@ -111,3 +111,24 @@
         flex: 1 1 100%;
     }
 }
+
+
+.portfolio-public-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    margin-bottom: var(--po-space-3);
+}
+
+.portfolio-search-input {
+    min-width: min(260px, 100%);
+    flex: 1 1 240px;
+}
+
+.portfolio-public-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-1);
+}

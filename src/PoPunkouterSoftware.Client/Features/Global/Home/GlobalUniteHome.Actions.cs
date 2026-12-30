@@ -89,11 +89,78 @@ public partial class GlobalUniteHome
             Importance = 5,
         };
         _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
+        _editIsNew = true;
+        _editRequirementsLocked = false;
         _drawerMode = DrawerMode.AddBehaviour;
         _drawerTitle = $"Add behaviour · {UniteStepper.ModelName(modelId)}";
         _drawerKey++;
         if (_drawer is not null)
             await _drawer.OpenAsync();
+    }
+
+    private bool CanEditBehaviourRow(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && !string.IsNullOrWhiteSpace(item.BehaviourId)
+        && _behavioursList?.Behaviours.Any(b => string.Equals(b.Id, item.BehaviourId, StringComparison.Ordinal)) == true;
+
+    private async Task OpenEditBehaviourDrawerAsync(UniteInventoryItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        var beh = _behavioursList?.Behaviours.FirstOrDefault(b => string.Equals(b.Id, item.BehaviourId, StringComparison.Ordinal));
+        if (beh is null)
+            return;
+        _editForm = new UniteBehaviourEditRequest
+        {
+            Id = beh.Id,
+            Creature = UniteCreatures.OrDefault(beh.Creature),
+            Title = beh.Title,
+            Requirements = beh.Requirements,
+            Skill = beh.Skill,
+            Importance = beh.Importance,
+            Queued = beh.Queued,
+            MinTrainingHours = beh.MinTrainingHours,
+            HardenExtraTime = beh.HardenExtraTime,
+        };
+        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == _editForm.Creature)?.Kind;
+        _editIsNew = false;
+        _editRequirementsLocked = beh.Status == BehaviourStatuses.Complete;
+        _drawerMode = DrawerMode.AddBehaviour;
+        _drawerTitle = $"Edit behaviour · {beh.Title}";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private async Task OpenInsightsDrawerAsync()
+    {
+        _drawerMode = DrawerMode.Insights;
+        _drawerTitle = "UNITE Insights & History";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private string DownloadPackHref(string modelId)
+    {
+        var brains = AvailablePackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var query = brains.Count > 0 ? $"?brains={Uri.EscapeDataString(string.Join(",", brains))}" : "";
+        return $"/api/global/models/{Uri.EscapeDataString(modelId)}/download-pack{query}";
+    }
+
+    private async Task LoadAcceptanceAsync(string brainName, string repo)
+    {
+        _packAcceptance = null;
+        try
+        {
+            _packAcceptance = await Api.GetBrainAcceptanceAsync(brainName, repo);
+            if (_packAcceptance is null)
+                StatusMessage = $"No saved acceptance check yet for {brainName} in {repo}.";
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+        }
     }
 
     private void CloseDrawer()
@@ -273,8 +340,11 @@ public partial class GlobalUniteHome
         await LoadAsync();
     }
 
-    /// <summary>The complete brains a model export copies to target Unreal repos.</summary>
+    /// <summary>The default pre-selected brains (one per skill) a model export copies to target Unreal repos.</summary>
     private List<string> PackBrains(string modelId) => UniteModelPack.Brains(_data?.Items ?? [], modelId);
+
+    /// <summary>All non-legacy published brains selectable in the model export modal (includes multiple versions of the same skill).</summary>
+    private List<string> AvailablePackBrains(string modelId) => UniteModelPack.AvailableBrains(_data?.Items ?? [], modelId);
 
     /// <summary>Passing behaviours (5/5 or 10/10) not yet published; auto-published when exporting.</summary>
     private List<UniteInventoryItemDto> UnpublishedReadyBehaviours(string modelId) =>
@@ -358,7 +428,7 @@ public partial class GlobalUniteHome
 
     private (string Text, StatusTone Tone) RepoDeployStatus(string modelId, string repo)
     {
-        var selectedPublished = PackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var selectedPublished = AvailablePackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
         var selectedUnpubCount = UnpublishedReadyBehaviours(modelId).Count(b => _packSelectedUnpublished.Contains(b.BehaviourId ?? b.Id));
         var modelRow = _models.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.Ordinal));
         var modelInRepo = modelRow is not null && DeployedReposForModel(modelRow).Contains(repo, StringComparer.Ordinal);
@@ -401,7 +471,7 @@ public partial class GlobalUniteHome
     /// </summary>
     private async Task CopyPackAsync(string modelId)
     {
-        var brains = PackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var brains = AvailablePackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
         var readyToPublish = UnpublishedReadyBehaviours(modelId)
             .Where(b => _packSelectedUnpublished.Contains(b.BehaviourId ?? b.Id))
             .ToList();
@@ -452,7 +522,7 @@ public partial class GlobalUniteHome
             {
                 _packProgress = $"Exporting {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
                 StateHasChanged();
-                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: false, includeUe5Presets: true, dryRun: false);
+                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: _packRunAccept, includeUe5Presets: true, dryRun: _packDryRun);
                 done++;
                 log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {name} → {repo} (GitHub): {(resp.Ok ? "OK" : "FAILED")} ===");
                 log.AppendLine(resp.Output);
@@ -475,6 +545,60 @@ public partial class GlobalUniteHome
         {
             _packBusy = false;
             _packProgress = null;
+        }
+    }
+
+    private string? _refiningModelId;
+
+    private bool CanRefineMesh => _host?.IsLocalPc == true;
+
+    private async Task RefineModelMeshAsync(HomeModelRow model)
+    {
+        if (_refiningModelId is not null || !CanRefineMesh)
+            return;
+        _refiningModelId = model.Id;
+        _problem = null;
+        var nextLv = model.Model.MeshDetailLevel + 1;
+        StatusMessage = $"Adding headless Blender mesh detail to {model.Name} (Lv {model.Model.MeshDetailLevel} → Lv {nextLv})…";
+        StateHasChanged();
+        try
+        {
+            var (job, problem) = await Api.RefineModelMeshAsync(model.Id);
+            if (job is null)
+            {
+                _problem = problem ?? $"Could not add mesh detail to {model.Name}.";
+                return;
+            }
+            var current = job;
+            while (current.State == ModelImportStates.Running && !_disposed)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1.5));
+                current = await Api.GetModelImportAsync(job.Id) ?? current;
+            }
+            if (_disposed)
+                return;
+            if (current.State == ModelImportStates.Failed)
+            {
+                _problem = current.Error ?? $"Adding mesh detail to {model.Name} failed.";
+                return;
+            }
+            var r = current.Result;
+            var lvlText = r?.DetailLevel is { } dl ? $"Lv {dl}" : $"Lv {nextLv}";
+            var meshStats = r is { Verts: > 0, Tris: > 0 }
+                ? $" ({r.Verts.Value:N0} verts · {r.Tris.Value:N0} tris)"
+                : "";
+            StatusMessage = $"Refined {model.Name} mesh to {lvlText}{meshStats}. Click Detail again to add more detail.";
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _problem = $"Could not add mesh detail to {model.Name}: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _refiningModelId = null;
+            StateHasChanged();
         }
     }
 

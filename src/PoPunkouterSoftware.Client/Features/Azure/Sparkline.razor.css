@@ -1,0 +1,48 @@
+.app-sparkline {
+    --tone-accent: var(--po-accent);
+    width: 100%;
+    height: 52px;
+    margin-top: var(--po-space-1);
+    overflow: hidden;
+}
+
+.app-sparkline.has-tooltip {
+    overflow: visible;
+}
+
+.app-sparkline__tip {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: var(--po-text-xs);
+    line-height: 1.25;
+}
+
+.app-sparkline__tip-date {
+    color: var(--po-text-muted);
+}
+
+.app-sparkline__tip-val {
+    font-variant-numeric: tabular-nums;
+    color: var(--po-text);
+}
+
+.app-sparkline.tone-good { --tone-accent: var(--po-tone-good); }
+.app-sparkline.tone-warn { --tone-accent: var(--po-warning); }
+.app-sparkline.tone-bad { --tone-accent: var(--po-danger); }
+
+.app-sparkline ::deep .rz-chart {
+    height: 100%;
+    padding: 0;
+}
+
+.app-sparkline ::deep .rz-area-series path[fill="none"] {
+    stroke: var(--tone-accent);
+    stroke-width: 1.75px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.app-sparkline ::deep .rz-area-series path[stroke="none"] {
+    fill: color-mix(in srgb, var(--tone-accent) 16%, transparent);
+}

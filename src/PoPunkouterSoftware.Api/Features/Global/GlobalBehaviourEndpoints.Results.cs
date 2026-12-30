@@ -15,6 +15,10 @@ namespace PoPunkouterSoftware.Api;
 /// </remarks>
 internal static partial class GlobalBehaviourEndpoints
 {
+    private static readonly string[] CoreCreatureFiles = ["contract.json", "creature.xml", "scene.xml", "role_map.json", "hardware.json", "skin.glb"];
+    private static readonly string[] PackBrainFiles = ["policy.onnx", "policy.json", "policy.training.json", "eval.json"];
+    private static readonly System.Text.Json.JsonSerializerOptions PackManifestJsonOptions = new() { WriteIndented = true };
+
     private static void MapResultsAndExportRoutes(WebApplication app, RouteGroupBuilder behaviours)
     {
         // ── Mark Complete and Improve (slice 6) ──
@@ -430,6 +434,122 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("DeleteOrphanGlobalBrains")
             .RequireAuthorization()
             .RequireSameOrigin();
+
+        // Portable offline UNITE pack download (.zip): works from Azure or local PC without needing direct repo access.
+        app.MapGet("/api/global/models/{modelId}/download-pack", async (string modelId, string? brains,
+                BrainRepoExporter exporter, UniteBrainStore brainStore, UniteCloudCreatures cloudModels,
+                UniteHistoryService history, IWebHostEnvironment env, CancellationToken ct) =>
+            {
+                if (!BehaviourIds.IsValid(modelId))
+                    return Results.Problem($"'{modelId}' is not a valid UNITE model id.", statusCode: StatusCodes.Status400BadRequest);
+
+                var index = exporter.ReadIndex();
+                var requestedNames = string.IsNullOrWhiteSpace(brains)
+                    ? []
+                    : brains.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+
+                var selectedBrains = (requestedNames.Count > 0
+                        ? requestedNames.Select(n => BrainStoreIndex.Find(index, n)).Where(e => e is not null).Cast<BrainStoreIndex.Entry>()
+                        : index.Where(e => string.Equals(e.Creature, modelId, StringComparison.OrdinalIgnoreCase)))
+                    .Where(e => string.Equals(e.Creature, modelId, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                await using var ms = new MemoryStream();
+                var addedFiles = 0;
+                using (var archive = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    // 1. Creature package files (local repo first, then cloud creature store).
+                    var creatureRoot = UnitePaths.CreaturesRoot(env.ContentRootPath);
+                    var creatureDir = creatureRoot is null ? null : Path.Combine(creatureRoot, modelId);
+                    if (creatureDir is not null && Directory.Exists(creatureDir))
+                    {
+                        foreach (var rel in CoreCreatureFiles)
+                        {
+                            var full = Path.Combine(creatureDir, rel);
+                            if (!File.Exists(full))
+                                continue;
+                            var entry = archive.CreateEntry($"creature/{modelId}/{rel}", System.IO.Compression.CompressionLevel.Optimal);
+                            await using var entryStream = entry.Open();
+                            await using var fileStream = File.OpenRead(full);
+                            await fileStream.CopyToAsync(entryStream, ct);
+                            addedFiles++;
+                        }
+                    }
+                    else if (cloudModels.IsEnabled)
+                    {
+                        foreach (var rel in CoreCreatureFiles)
+                        {
+                            var bytes = await cloudModels.GetFileAsync(modelId, "files", rel, ct);
+                            if (bytes is null)
+                                continue;
+                            var entry = archive.CreateEntry($"creature/{modelId}/{rel}", System.IO.Compression.CompressionLevel.Optimal);
+                            await using var entryStream = entry.Open();
+                            await entryStream.WriteAsync(bytes, ct);
+                            addedFiles++;
+                        }
+                    }
+
+                    // 2. Selected brains (ONNX + sidecar + card from shared blob store).
+                    var packagedBrains = new List<string>();
+                    foreach (var brain in selectedBrains)
+                    {
+                        var sha = brain.PolicySha256;
+                        if (string.IsNullOrWhiteSpace(sha))
+                            continue;
+                        var anyForBrain = false;
+                        foreach (var file in PackBrainFiles)
+                        {
+                            var blobName = $"{modelId}/{sha}/{file}";
+                            byte[]? bytes = null;
+                            try
+                            {
+                                bytes = await brainStore.GetAsync(blobName, ct);
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                bytes = null;
+                            }
+                            if (bytes is null)
+                                continue;
+                            var entry = archive.CreateEntry($"brains/{brain.Name}/{file}", System.IO.Compression.CompressionLevel.Optimal);
+                            await using var entryStream = entry.Open();
+                            await entryStream.WriteAsync(bytes, ct);
+                            addedFiles++;
+                            anyForBrain = true;
+                        }
+                        if (anyForBrain)
+                            packagedBrains.Add(brain.Name);
+                    }
+
+                    // 3. Always include a plain-text README / manifest inside the archive.
+                    var manifestText = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        modelId,
+                        exportedAtUtc = DateTimeOffset.UtcNow,
+                        brainsRequested = selectedBrains.Select(b => b.Name).ToArray(),
+                        brainsBundled = packagedBrains,
+                        note = "Place creature/<modelId>/ into unite/creatures/ and brains/<name>/ into unite/brains/ of any UNITE v4 consumer app.",
+                    }, PackManifestJsonOptions);
+                    var manifestEntry = archive.CreateEntry("unite-pack-manifest.json", System.IO.Compression.CompressionLevel.Optimal);
+                    await using (var writer = new StreamWriter(manifestEntry.Open()))
+                        await writer.WriteAsync(manifestText);
+                }
+
+                if (addedFiles == 0 && selectedBrains.Count == 0)
+                    return Results.Problem($"No downloadable creature or brain files were found for '{modelId}'.", statusCode: StatusCodes.Status404NotFound);
+
+                await history.RecordAsync(HistoryKinds.Export, $"zip:{modelId}",
+                    $"Downloaded {modelId} UNITE zip pack ({selectedBrains.Count} brain(s))", ct,
+                    creature: modelId,
+                    details: [$"Model: {modelId}", $"Brains: {string.Join(", ", selectedBrains.Select(b => b.Name))}", $"Files bundled: {addedFiles}"]);
+
+                return Results.File(ms.ToArray(), "application/zip", $"{modelId}-unite-pack.zip");
+            })
+            .WithTags("Global")
+            .WithName("DownloadModelPackZip")
+            .RequireAuthorization();
 
         app.MapDelete("/api/global/brains/{key}", async (string key, TrainingWiper wiper, CancellationToken ct) =>
                 ToResult(await wiper.DeletePublishedBrainAsync(key, ct)))

@@ -50,21 +50,48 @@ public static class BehaviourResults
             row.DurationMinutes = Math.Round((ended - session.StartedAt).TotalMinutes, 1);
         }
 
+        var metrics = row.Metrics ?? new TrainingMetricDetailsDto();
         if (BehaviourProgress.ReadLog(log) is { } read)
         {
             var episode = BehaviourProgress.LastEpisodeRow(log) ?? read.Last;
             row.FinalReturn = Value(episode, "mean_return");
             row.FallsPerMinute = Value(read.Last, "fall_rate");
             row.EpisodeSeconds = Value(episode, "mean_ep_len_s");
+
+            var envSteps = read.Last.TryGetValue("env_steps", out var es) && es > 0 ? (long)es : row.Result.EnvSteps;
+            var iter = read.Last.TryGetValue("iter", out var it) ? (int?)it : null;
+            var planned = session?.PlannedIterations ?? iter ?? TrainingSchedule.Iterations;
+            var extracted = BehaviourProgress.ExtractLogMetrics(episode, read.Last, iter, planned, envSteps, isFinished: true);
+            metrics.SmoothnessPct = extracted.SmoothnessPct;
+            metrics.ActionRatePenalty = extracted.ActionRatePenalty;
+            metrics.ActionStd = extracted.ActionStd;
+            metrics.ConfidencePct = extracted.ConfidencePct;
+            metrics.CurriculumPercent = extracted.CurriculumPercent;
+            metrics.CurriculumStage = extracted.CurriculumStage;
+            metrics.PracticeHours = extracted.PracticeHours;
+            metrics.WallMinutes = extracted.WallMinutes;
+            metrics.TopGain = extracted.TopGain;
+            metrics.TopDrag = extracted.TopDrag;
+        }
+        else
+        {
+            if (row.Result.EnvSteps > 0)
+                metrics.PracticeHours ??= Math.Round(row.Result.EnvSteps * TrainingMetricsRollup.ControlDtSeconds / 3600.0, 1);
+            metrics.CurriculumPercent ??= 100.0;
+            metrics.CurriculumStage ??= "Full real-Earth";
         }
 
+        if (metrics.WallMinutes is null && row.DurationMinutes is > 0)
+            metrics.WallMinutes = row.DurationMinutes;
+
+        row.Metrics = metrics;
         row.Curve = BehaviourProgress.Curve(log);
     }
 
     /// <summary>
-    /// Adds the accuracy number from the run's <c>eval.json</c> (<c>{environment: {track_rms_rad, lin_vel_err_mps, ...}}</c>):
-    /// the worst environment's tracking error for a posture skill, else the worst speed error. Every run of a behaviour
-    /// "passes" once it is good enough, so this is the one number that tells two passing runs apart.
+    /// Adds the accuracy number and extended physical safety metrics (motor strain, joint end-stop slams, worst test
+    /// condition) from the run's <c>eval.json</c> (<c>{environment: {track_rms_rad, lin_vel_err_mps, peak_torque_frac,
+    /// joint_limit_hits_per_min, falls_per_min, pass, ...}}</c>).
     /// </summary>
     public static void AddAccuracy(BehaviourResultDto row, string? evalJson)
     {
@@ -81,13 +108,21 @@ public static class BehaviourResults
             return;
         }
 
-        var corners = (root?["corners"] as System.Text.Json.Nodes.JsonObject ?? root)?
-            .Select(kv => kv.Value).OfType<System.Text.Json.Nodes.JsonObject>().ToList() ?? [];
+        var cornerEntries = (root?["corners"] as System.Text.Json.Nodes.JsonObject ?? root)?
+            .Where(kv => kv.Value is System.Text.Json.Nodes.JsonObject)
+            .Select(kv => (Key: kv.Key, Obj: (System.Text.Json.Nodes.JsonObject)kv.Value!))
+            .ToList() ?? [];
+        var corners = cornerEntries.Select(e => e.Obj).ToList();
+
+        static double? Num(System.Text.Json.Nodes.JsonObject obj, string key) =>
+            obj[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : null;
+
+        static bool? Flag(System.Text.Json.Nodes.JsonObject obj, string key) =>
+            obj[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
+
         double? Worst(string key)
         {
-            var values = corners
-                .Select(c => c[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : (double?)null)
-                .Where(d => d is not null).Select(d => d!.Value).ToList();
+            var values = corners.Select(c => Num(c, key)).Where(d => d is not null).Select(d => d!.Value).ToList();
             return values.Count > 0 ? values.Max() : null;
         }
 
@@ -95,6 +130,30 @@ public static class BehaviourResults
             row.TrackErrorDegrees = Math.Round(rad * 180.0 / Math.PI, 1);
         else if (Worst("lin_vel_err_mps") is { } mps)
             row.SpeedErrorMps = Math.Round(mps, 2);
+
+        var metrics = row.Metrics ?? new TrainingMetricDetailsDto();
+        if (Worst("peak_torque_frac") is { } torqueFrac)
+            metrics.PeakTorquePct = Math.Round(torqueFrac * 100.0, 1);
+        if (Worst("joint_limit_hits_per_min") is { } slams)
+            metrics.JointSlamsPerMin = Math.Round(slams, 1);
+
+        if (cornerEntries.Count > 0)
+        {
+            var worstCorner = cornerEntries
+                .OrderBy(e => Flag(e.Obj, "pass") == false ? 0 : 1)
+                .ThenByDescending(e => Num(e.Obj, "falls_per_min") ?? 0.0)
+                .ThenByDescending(e => Num(e.Obj, "lin_vel_err_mps") ?? 0.0)
+                .ThenByDescending(e => Num(e.Obj, "peak_torque_frac") ?? 0.0)
+                .First();
+
+            metrics.WorstCornerKey = worstCorner.Key;
+            metrics.WorstCornerLabel = TrainingMetricsRollup.CornerLabel(worstCorner.Key);
+            metrics.WorstCornerFallsPerMin = Num(worstCorner.Obj, "falls_per_min") is { } fpm ? Math.Round(fpm, 1) : null;
+            metrics.WorstCornerVelErrMps = Num(worstCorner.Obj, "lin_vel_err_mps") is { } ve ? Math.Round(ve, 2) : null;
+            metrics.WorstCornerPassed = Flag(worstCorner.Obj, "pass");
+        }
+
+        row.Metrics = metrics;
     }
 
     private static double? Value(Dictionary<string, double> row, string key) => row.TryGetValue(key, out var v) ? v : null;

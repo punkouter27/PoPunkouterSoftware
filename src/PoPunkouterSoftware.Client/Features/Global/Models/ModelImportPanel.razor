@@ -80,6 +80,19 @@
                     </div>
                 </div>
             </details>
+            <div class="behaviour-field">
+                <span class="tp-quick">
+                    <RadzenCheckBox TValue="bool" Name="mg-generate-mesh" @bind-Value="_generateMesh"
+                                    Disabled="@(_busy || _previewBusy || !_status.BlenderAvailable)"
+                                    AriaLabel="Generate skinned mesh with Blender for the MuJoCo rig" />
+                    <RadzenLabel Component="mg-generate-mesh" Text="Generate skinned mesh (Blender) with the MuJoCo rig" />
+                </span>
+                <span class="global-note">
+                    @(_status.BlenderAvailable
+                        ? "When checked, headless Blender sculpts and smooth-skins a skin.glb mesh onto the MuJoCo rig; leave unchecked for fast primitive shapes only."
+                        : "Requires Blender on this host (not detected); unchecked builds primitive MuJoCo shapes only.")
+                </span>
+            </div>
             <div class="behaviour-actions">
                 @if (_preview is null)
                 {

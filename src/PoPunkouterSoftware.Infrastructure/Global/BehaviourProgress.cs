@@ -55,7 +55,112 @@ public static class BehaviourProgress
         if (session.State == SessionStates.Running && done > 0 && last.TryGetValue("wall_s", out var wall) && wall > 0)
             row.EtaMinutes = Math.Round(Math.Max(0, row.Iterations - row.Iteration.Value) * wall / done / 60.0, 1);
 
+        row.Metrics = ExtractLogMetrics(
+            episode,
+            last,
+            row.Iteration,
+            row.Iterations,
+            row.EnvSteps,
+            launch,
+            session.State == SessionStates.Finished);
+
         return row;
+    }
+
+    /// <summary>
+    /// Extracts extended plain-English metrics (smoothness, confidence, curriculum difficulty, simulated practice hours,
+    /// wall-clock time, and top reward gain / drag) from parsed <c>train_log.csv</c> rows.
+    /// </summary>
+    public static TrainingMetricDetailsDto ExtractLogMetrics(
+        Dictionary<string, double> episode,
+        Dictionary<string, double> last,
+        int? iteration,
+        int plannedIterations,
+        long? envSteps,
+        string? launch = null,
+        bool isFinished = false)
+    {
+        var details = new TrainingMetricDetailsDto();
+
+        if (TryGet(episode, last, "r_task_torque_sat", out var torqueSat))
+            details.TorqueSatPenalty = Math.Round(torqueSat, 4);
+
+        if (TryGet(episode, last, "r_action_rate", out var actionRate))
+        {
+            details.ActionRatePenalty = Math.Round(actionRate, 4);
+            details.SmoothnessPct = Math.Round(Math.Clamp((1.0 - Math.Abs(actionRate) / 0.5) * 100.0, 0.0, 100.0), 0);
+        }
+
+        if (TryGet(last, episode, "action_std", out var actionStd))
+        {
+            details.ActionStd = Math.Round(actionStd, 3);
+            details.ConfidencePct = Math.Round(Math.Clamp((1.0 - Math.Clamp(actionStd, 0.0, 1.0)) * 100.0, 0.0, 100.0), 0);
+        }
+
+        var (curPct, curStage) = ResolveCurriculum(iteration, plannedIterations, launch, isFinished);
+        details.CurriculumPercent = curPct;
+        details.CurriculumStage = curStage;
+
+        if (envSteps is > 0)
+            details.PracticeHours = Math.Round(envSteps.Value * TrainingMetricsRollup.ControlDtSeconds / 3600.0, 1);
+        if (last.TryGetValue("wall_s", out var wallS) && double.IsFinite(wallS) && wallS > 0)
+            details.WallMinutes = Math.Round(wallS / 60.0, 1);
+
+        var (topGain, topDrag) = TopRewardDrivers(episode.Count > 0 ? episode : last);
+        details.TopGain = topGain;
+        details.TopDrag = topDrag;
+
+        return details;
+    }
+
+    /// <summary>Matches <c>unite_train.py</c>'s <c>CURRICULUM_STAGES</c> (0–25% nominal, 25–45% mild, 45–60% full).</summary>
+    public static (double Percent, string Stage) ResolveCurriculum(int? iteration, int plannedIterations, string? launch, bool isFinished)
+    {
+        if (isFinished
+            || (!string.IsNullOrEmpty(launch)
+                && (launch.Contains("--curriculum full", StringComparison.OrdinalIgnoreCase)
+                    || launch.Contains("--start-stage full_earth", StringComparison.OrdinalIgnoreCase))))
+        {
+            return (100.0, "Full real-Earth");
+        }
+
+        if (iteration is null || plannedIterations <= 0)
+            return (0.0, "Nominal");
+
+        var frac = Math.Clamp((double)iteration.Value / plannedIterations, 0.0, 1.0);
+        if (frac <= 0.25)
+            return (0.0, "Nominal");
+        if (frac <= 0.45)
+            return (Math.Round(((frac - 0.25) / 0.20) * 50.0, 0), "Ramping (mild)");
+        if (frac <= 0.60)
+            return (Math.Round(50.0 + ((frac - 0.45) / 0.15) * 50.0, 0), "Ramping (real-Earth)");
+        return (100.0, "Full real-Earth");
+    }
+
+    private static (TrainingRewardTermDto? TopGain, TrainingRewardTermDto? TopDrag) TopRewardDrivers(Dictionary<string, double> row)
+    {
+        TrainingRewardTermDto? bestGain = null;
+        TrainingRewardTermDto? bestDrag = null;
+        foreach (var (key, value) in row)
+        {
+            if (!key.StartsWith("r_", StringComparison.Ordinal) || !double.IsFinite(value) || Math.Abs(value) < 1e-5)
+                continue;
+            if (value > 0 && (bestGain is null || value > bestGain.Value))
+                bestGain = new TrainingRewardTermDto { Key = key, Label = TrainingMetricsRollup.RewardTermLabel(key), Value = Math.Round(value, 3) };
+            else if (value < 0 && (bestDrag is null || value < bestDrag.Value))
+                bestDrag = new TrainingRewardTermDto { Key = key, Label = TrainingMetricsRollup.RewardTermLabel(key), Value = Math.Round(value, 3) };
+        }
+        return (bestGain, bestDrag);
+    }
+
+    private static bool TryGet(Dictionary<string, double> primary, Dictionary<string, double> fallback, string key, out double value)
+    {
+        if (primary.TryGetValue(key, out value) && double.IsFinite(value))
+            return true;
+        if (fallback.TryGetValue(key, out value) && double.IsFinite(value))
+            return true;
+        value = 0;
+        return false;
     }
 
     /// <summary>The <c>--iters N</c> of a launch command, or null when it has none.</summary>

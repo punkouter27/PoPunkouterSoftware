@@ -104,16 +104,24 @@ public static class CandidateEvaluator
             (notPortable.FirstOrDefault(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)) is { } std ? $": {std}" : ""));
         Add("U7", card is not null && Str(sc, "training_card") is not null, "no training card (policy.training.json)");
         var sandbox = UniteSandbox.IsEnabled;
-        var failed = corners.Where(c => !c.Value).Select(c => c.Key).ToList();
-        var isPhysicalRobot = string.Equals(creature, UniteBehaviourCatalog.R1, StringComparison.OrdinalIgnoreCase);
+        var isPhysicalRobot = UniteCorners.IsPhysicalRobot(creature);
         var needCorners = posture switch { "gantry" => 5, "supine" => 7, _ => isPhysicalRobot ? 10 : 5 };
+        var (mandatoryCorners, _) = UniteCorners.Split(creature, corners, posture);
+        var failed = mandatoryCorners.Where(c => !c.Value).Select(c => c.Key).ToList();
+        var mandatoryKeys = mandatoryCorners.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        var mandatoryMinEpisodes = evalNode is JsonObject evalObj && mandatoryKeys.Count > 0
+            ? evalObj.Where(kv => mandatoryKeys.Contains(kv.Key))
+                .Select(kv => kv.Value?["episodes"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : 0)
+                .DefaultIfEmpty(0)
+                .Min()
+            : minEpisodes;
         var u8Ok = sandbox
-            ? corners.Count >= needCorners && minEpisodes >= 1
-            : corners.Count >= needCorners && failed.Count == 0 && minEpisodes >= MinEpisodes;
+            ? mandatoryCorners.Count >= needCorners && mandatoryMinEpisodes >= 1
+            : mandatoryCorners.Count >= needCorners && failed.Count == 0 && mandatoryMinEpisodes >= MinEpisodes;
         Add("U8", u8Ok,
-            corners.Count < needCorners ? $"only {corners.Count} of {needCorners} environments were checked"
+            mandatoryCorners.Count < needCorners ? $"only {mandatoryCorners.Count} of {needCorners} required environments were checked"
             : failed.Count > 0 ? $"failed in {string.Join(", ", failed)}"
-            : $"only {minEpisodes} episode(s) per environment; R40 needs at least {MinEpisodes}");
+            : $"only {mandatoryMinEpisodes} episode(s) per environment; R40 needs at least {MinEpisodes}");
         var u9Ok = sandbox ? conforming : ready;
         Add("U9", u9Ok,
             appScene is not null && !sandbox ? $"app brain for {appName}: the card has errors (not ready)"

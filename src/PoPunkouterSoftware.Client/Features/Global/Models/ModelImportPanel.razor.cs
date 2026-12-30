@@ -124,6 +124,7 @@ public partial class ModelImportPanel
     private string _prompt = "";
     private string _motionMode = "auto";
     private string _genKind = "auto";
+    private bool _generateMesh;
     private string _feedback = "";
     private ModelGeneratePreviewDto? _preview;
     private ElementReference _previewCanvas;
@@ -460,6 +461,7 @@ public partial class ModelImportPanel
         _previewDirty = false;
         _id = "";
         _prompt = "";
+        _generateMesh = false;
         _feedback = "";
         _starterStatus = null;
         _starterOverrides.Clear();

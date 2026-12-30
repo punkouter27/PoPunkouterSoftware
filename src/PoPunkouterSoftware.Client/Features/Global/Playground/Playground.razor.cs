@@ -85,6 +85,30 @@ public partial class Playground
     private DateTimeOffset? _factorySyncedAt;
     private string _rosterSearch = "";
     private bool _activeOnly;
+    private string _steerMode = "auto";
+    private string _envPresetId = "nominal";
+    private string? _compareBrainA;
+    private string? _compareBrainB;
+
+    private sealed record BrainChoice(string Name, string Label);
+    private sealed record EnvPreset(string Id, string Label, double GravityScale, double Friction, double WindMps, double NoiseScale, double MotorScale);
+
+    private static readonly EnvPreset[] EnvPresets =
+    [
+        new("nominal", "Nominal", 1.0, 1.0, 0.0, 0.0, 1.0),
+        new("slippery", "Slippery ice", 1.0, 0.35, 0.0, 0.0, 1.0),
+        new("weak_motors", "Weak motors (75%)", 1.0, 1.0, 0.0, 0.0, 0.75),
+        new("wind", "Wind gusts", 1.0, 1.0, 0.85, 0.0, 1.0),
+        new("noise", "Sensor noise", 1.0, 1.0, 0.0, 1.0, 1.0),
+        new("heavy", "Heavy gravity (1.2×)", 1.2, 1.0, 0.0, 0.0, 1.0),
+    ];
+
+    private string ActiveEnvLabel => EnvPresets.FirstOrDefault(p => p.Id == _envPresetId)?.Label ?? "Nominal";
+
+    private List<BrainChoice> CompareBrainChoices =>
+        (_manifest?.Brains ?? [])
+            .Select(b => new BrainChoice(b.Name, $"{UniteStepper.ModelName(b.CreatureId)} · {DisplayName(b.Name)} ({b.Skill})"))
+            .ToList();
 
     private List<IGrouping<string, PlaygroundBrainDto>> FilteredCreatureGroups()
     {
@@ -240,6 +264,11 @@ public partial class Playground
             _manifest = await Api.GetPlaygroundAsync();
             _behaviourTitles = await titles;
             _factorySyncedAt = await syncTask;
+            if (_manifest is { Brains.Count: >= 2 })
+            {
+                _compareBrainA ??= _manifest.Brains[0].Name;
+                _compareBrainB ??= _manifest.Brains[1].Name;
+            }
         }
         catch (Exception ex)
         {
@@ -498,6 +527,50 @@ public partial class Playground
     {
         if (_pgId is not null && _module is not null && !IsFixedPosture)
             await SafeJsInterop.TryInvokeVoidAsync(_module, "shoveSelected", _pgId.Value);
+    }
+
+    private async Task ShoveAllAsync()
+    {
+        if (_pgId is not null && _module is not null)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "shoveAll", _pgId.Value);
+    }
+
+    private async Task SetSteerAsync(string mode, double vx, double vy, double wz, bool clear)
+    {
+        _steerMode = mode;
+        if (_pgId is not null && _module is not null && _selectedAgentId is not null)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setAgentCommand", _pgId.Value, _selectedAgentId, vx, vy, wz, clear);
+    }
+
+    private async Task ApplyEnvPresetAsync(EnvPreset preset)
+    {
+        _envPresetId = preset.Id;
+        if (_pgId is not null && _module is not null)
+        {
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setEnvironment", _pgId.Value, new
+            {
+                gravityScale = preset.GravityScale,
+                friction = preset.Friction,
+                windMps = preset.WindMps,
+                noiseScale = preset.NoiseScale,
+                motorScale = preset.MotorScale,
+            });
+        }
+    }
+
+    private async Task CompareBrainsAsync()
+    {
+        if (_manifest is null || _pgId is null || string.IsNullOrWhiteSpace(_compareBrainA) || string.IsNullOrWhiteSpace(_compareBrainB))
+            return;
+        var a = _manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, _compareBrainA, StringComparison.Ordinal));
+        var b = _manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, _compareBrainB, StringComparison.Ordinal));
+        if (a is null || b is null)
+            return;
+        await ClearParkAsync();
+        await SpawnBrainAsync(a, [-0.9, 0.0, 0.02], 0);
+        await SpawnBrainAsync(b, [0.9, 0.0, 0.02], 0);
+        _selectedAgentId = a.Name;
+        await SetCameraAsync("overview");
     }
 
     [JSInvokable]

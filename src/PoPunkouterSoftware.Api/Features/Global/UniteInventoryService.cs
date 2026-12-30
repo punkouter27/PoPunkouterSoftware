@@ -98,6 +98,9 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 : ("No contract", "warn");
 
             var details = BuildModelDetails(c, hasContract);
+            var meshDetailLevel = ReadSkinDetailLevel(local.RepoRoot, id);
+            if (meshDetailLevel > 0)
+                details = string.IsNullOrWhiteSpace(details) ? $"skin Lv {meshDetailLevel}" : $"{details} · skin Lv {meshDetailLevel}";
             DateTimeOffset? updatedAt = null;
             if (local.RepoRoot is { } root)
             {
@@ -116,6 +119,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Status = status,
                 Tone = tone,
                 DeployedTo = [.. apps],
+                MeshDetailLevel = meshDetailLevel,
                 Where = apps.Count > 0 ? (isLocal ? $"PC · {FormatApps(apps)}" : FormatApps(apps)) : c?.Cloud == true ? "Azure blob store" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
                 Details = details,
                 UpdatedAt = updatedAt ?? unite.Generated,
@@ -623,6 +627,46 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         }
 
         return creature is not null && creature.Skinned.Count == 0 && creature.Meshes == 0;
+    }
+
+    private static int ReadSkinDetailLevel(string? repoRoot, string modelId)
+    {
+        if (string.IsNullOrWhiteSpace(repoRoot))
+            return 0;
+        var cdir = UnitePaths.CreatureDir(repoRoot, modelId);
+        var skinPath = Path.Combine(cdir, "skin.glb");
+        if (!File.Exists(skinPath))
+            return 0;
+        try
+        {
+            using var fs = File.OpenRead(skinPath);
+            Span<byte> hdr = stackalloc byte[20];
+            if (fs.Read(hdr) == 20 && hdr[0] == (byte)'g' && hdr[1] == (byte)'l' && hdr[2] == (byte)'T' && hdr[3] == (byte)'F')
+            {
+                var jsonLen = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(hdr.Slice(12, 4));
+                if (jsonLen > 0 && jsonLen <= 2 * 1024 * 1024)
+                {
+                    var jsonBytes = new byte[jsonLen];
+                    if (fs.Read(jsonBytes, 0, jsonLen) == jsonLen)
+                    {
+                        using var doc = JsonDocument.Parse(jsonBytes);
+                        if (doc.RootElement.TryGetProperty("asset", out var asset)
+                            && asset.TryGetProperty("extras", out var extras)
+                            && extras.TryGetProperty("unite", out var unite)
+                            && unite.TryGetProperty("detail_level", out var lvl)
+                            && lvl.TryGetInt32(out var n) && n > 0)
+                        {
+                            return n;
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            // Fall back to level 1 when skin.glb exists.
+        }
+        return 1;
     }
 
     private static string BuildModelDetails(GlobalCreatureDto? c, bool hasContract)

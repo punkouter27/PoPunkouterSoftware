@@ -664,6 +664,7 @@ public sealed class TrainingServicesTests
         Step.Run("BehaviourPlan_StartAndContinueRules", () => BehaviourPlan_StartAndContinueRules());
         Step.Run("Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract", () => Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract());
         Step.Run("Progress_ReadsTheTrainLog_AndTimesTheRestAtThisSessionsPace", () => Progress_ReadsTheTrainLog_AndTimesTheRestAtThisSessionsPace());
+        Step.Run("ExtendedMetrics_ExtractsAllEightMetrics_AndComputesRollingWindows", () => ExtendedMetrics_ExtractsAllEightMetrics_AndComputesRollingWindows());
     }
 
     // The progress grid: a continued run's log starts at iteration 501; the pace and the time left are this session's.
@@ -707,6 +708,113 @@ public sealed class TrainingServicesTests
         empty.Iteration.Should().BeNull();
         empty.Percent.Should().BeNull();
         BehaviourProgress.ReadLog("iter,env_steps\n").Should().BeNull("a header alone is no progress yet");
+    }
+
+    private static void ExtendedMetrics_ExtractsAllEightMetrics_AndComputesRollingWindows()
+    {
+        var crab = new UniteBehaviourRecord { Id = "crab_bob", Title = "Victory Bob", Creature = "armored_racing_crab", Skill = "bob_dance" };
+        var now = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
+        var session = new UniteBehaviourSession
+        {
+            BehaviourId = crab.Id,
+            RunId = "crab_bob_r1",
+            Target = TrainingTargets.Laptop,
+            Checkpoint = "gs://x/checkpoint.pt",
+            State = SessionStates.Finished,
+            StartedAt = now.AddMinutes(-20),
+            EndedAt = now.AddMinutes(-10),
+            PlannedIterations = 500,
+        };
+        const string log =
+            "iter,env_steps,wall_s,mean_return,mean_ep_len_s,fall_rate,r_alive,r_upright,r_action_l2,r_action_rate,r_task_bob,action_std\n" +
+            "1,98304,3.5,80.0,0.48,0.0,0.6,0.5,-0.1,-0.15,0.3,0.75\n" +
+            "500,49152000,600.0,3760.9,15.0,0.0,0.6,0.5,-0.67,-0.10,1.54,0.38\n";
+        const string evalJson = """
+            {
+              "nominal": { "episodes": 20, "falls_per_min": 0.0, "lin_vel_err_mps": 0.02, "peak_torque_frac": 0.35, "joint_limit_hits_per_min": 0.0, "pass": true },
+              "latency_max": { "episodes": 20, "falls_per_min": 0.6, "lin_vel_err_mps": 0.38, "peak_torque_frac": 0.68, "joint_limit_hits_per_min": 0.4, "pass": false }
+            }
+            """;
+
+        var result = new BehaviourResultDto
+        {
+            BehaviourId = crab.Id,
+            BehaviourTitle = crab.Title,
+            Creature = crab.Creature,
+            Skill = crab.Skill,
+            FinishedAt = now.AddMinutes(-10),
+            Result = new BehaviourCandidateDto { RunId = session.RunId, EnvSteps = 49_152_000, PolicySha256 = "abc" },
+        };
+        BehaviourResults.AddTraining(result, session, log);
+        BehaviourResults.AddAccuracy(result, evalJson);
+
+        result.Metrics.Should().NotBeNull();
+        result.Metrics!.PeakTorquePct.Should().Be(68.0);
+        result.Metrics.JointSlamsPerMin.Should().Be(0.4);
+        result.Metrics.SmoothnessPct.Should().Be(80.0);
+        result.Metrics.ActionStd.Should().Be(0.38);
+        result.Metrics.ConfidencePct.Should().Be(62.0);
+        result.Metrics.CurriculumPercent.Should().Be(100.0);
+        result.Metrics.PracticeHours.Should().Be(273.1);
+        result.Metrics.WallMinutes.Should().Be(10.0);
+        result.Metrics.TopGain!.Label.Should().Be("Bob");
+        result.Metrics.TopDrag!.Label.Should().Be("Motor effort");
+        result.Metrics.WorstCornerKey.Should().Be("latency_max");
+        result.Metrics.WorstCornerLabel.Should().Be("Delayed");
+        result.Metrics.WorstCornerPassed.Should().BeFalse();
+
+        // Mid-run curriculum ramp (35% of schedule -> halfway through mild_dr -> 25%)
+        var mid = BehaviourProgress.Build(crab, session with { State = SessionStates.Running, EndedAt = null, PlannedIterations = 1000 },
+            "iter,env_steps,wall_s,mean_return,mean_ep_len_s,fall_rate,r_action_rate,action_std\n1,100,1.0,10,1.0,1.0,-0.25,0.6\n350,350000,120.0,500,10.0,1.2,-0.1,0.4\n");
+        mid.Metrics!.CurriculumPercent.Should().Be(25.0);
+        mid.Metrics.CurriculumStage.Should().Be("Ramping (mild)");
+
+        // 24h / 7d / All-time rollups across 3 runs at different ages
+        var weekOld = new BehaviourResultDto
+        {
+            BehaviourId = "crab_walk",
+            Creature = crab.Creature,
+            FinishedAt = now.AddDays(-3),
+            EpisodeSeconds = 12.0,
+            FallsPerMinute = 1.0,
+            FinalReturn = 1500.0,
+            Result = new BehaviourCandidateDto { RunId = "r_week", EnvSteps = 18_000_000 },
+            Metrics = new TrainingMetricDetailsDto { PeakTorquePct = 52.0, JointSlamsPerMin = 0.0, SmoothnessPct = 90.0, ConfidencePct = 70.0, CurriculumPercent = 100.0, PracticeHours = 100.0, WorstCornerLabel = "5° slope" },
+        };
+        var monthOld = new BehaviourResultDto
+        {
+            BehaviourId = "crab_stand",
+            Creature = crab.Creature,
+            FinishedAt = now.AddDays(-20),
+            EpisodeSeconds = 15.0,
+            FallsPerMinute = 0.0,
+            FinalReturn = 2000.0,
+            Result = new BehaviourCandidateDto { RunId = "r_old", EnvSteps = 36_000_000 },
+            Metrics = new TrainingMetricDetailsDto { PeakTorquePct = 40.0, JointSlamsPerMin = 0.0, SmoothnessPct = 94.0, ConfidencePct = 85.0, CurriculumPercent = 100.0, PracticeHours = 200.0, WorstCornerLabel = "5° slope" },
+        };
+
+        var rollup = TrainingMetricsRollup.Build([result, weekOld, monthOld], null, now, crab.Creature);
+        rollup.Day1.RunCount.Should().Be(1);
+        rollup.Day1.PeakTorquePct.Should().Be(68.0);
+        rollup.Day1.TotalPracticeHours.Should().Be(273.1);
+        rollup.Days7.RunCount.Should().Be(2);
+        rollup.Days7.PeakTorquePct.Should().Be(60.0);
+        rollup.Days7.TotalPracticeHours.Should().Be(373.1);
+        rollup.AllTime.RunCount.Should().Be(3);
+        rollup.AllTime.TotalPracticeHours.Should().Be(573.1);
+        rollup.AllTime.WorstCornerLabel.Should().Be("5° slope");
+
+        // Chronological improvement series: every graph is oriented so UP always means improvement
+        rollup.AllTimeSeries.RunCount.Should().Be(3);
+        rollup.AllTimeSeries.StayUp.Select(p => p.Value).Should().Equal(15.0, 12.0, 15.0);
+        // Stability: 0 falls/min -> 100%, 1 fall/min -> 91.7%, 0 falls/min -> 100%
+        rollup.AllTimeSeries.Stability[0].Value.Should().BeGreaterThan(rollup.AllTimeSeries.Stability[1].Value);
+        // Motor headroom: lower peak torque (40%) -> higher graph value (60%) than higher torque (68% -> 32%)
+        rollup.AllTimeSeries.MotorHeadroom.Select(p => p.Value).Should().Equal(60.0, 48.0, 32.0);
+        // Joint safety: 0 slams -> 100%, 0.4 slams -> 96%
+        rollup.AllTimeSeries.JointSafety.Select(p => p.Value).Should().Equal(100.0, 100.0, 96.0);
+        // Cumulative practice hours climbs chronologically: 200 -> 300 -> 573.1
+        rollup.AllTimeSeries.CumulativePracticeHours.Select(p => p.Value).Should().Equal(200.0, 300.0, 573.1);
     }
 
     [Fact]

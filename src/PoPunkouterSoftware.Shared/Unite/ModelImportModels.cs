@@ -55,6 +55,7 @@ public sealed class ModelCustomCreateRequest
     public string? Description { get; set; }
     public string Mjcf { get; set; } = "";
     public string? AiModel { get; set; }
+    public bool GenerateMesh { get; set; }
     public bool Force { get; set; }
 }
 
@@ -113,6 +114,7 @@ public sealed class ModelImportStatusDto
     public int MaxMegabytes { get; set; }
     public bool UploadAvailable { get; set; }
     public string? UploadReason { get; set; }
+    public bool BlenderAvailable { get; set; }
     public bool Cloud { get; set; }
     public List<ModelImportJobDto> Jobs { get; set; } = [];
 }
@@ -155,6 +157,10 @@ public sealed class ModelImportResultDto
     public double? MassKg { get; set; }
     public double? HeightM { get; set; }
     public string? OutDir { get; set; }
+    public int? PreviousLevel { get; set; }
+    public int? DetailLevel { get; set; }
+    public int? Verts { get; set; }
+    public int? Tris { get; set; }
     public List<string> Warnings { get; set; } = [];
     public string? Error { get; set; }
 }

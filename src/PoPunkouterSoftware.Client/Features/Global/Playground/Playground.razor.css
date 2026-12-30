@@ -369,3 +369,31 @@
         justify-content: flex-end;
     }
 }
+
+
+.pg-lab-panel {
+    margin-top: var(--po-space-2);
+    padding: var(--po-space-2) var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius);
+    background: var(--po-surface);
+}
+
+.pg-lab-grid {
+    display: grid;
+    gap: var(--po-space-3);
+    margin-top: var(--po-space-2);
+}
+
+.pg-lab-section {
+    display: grid;
+    gap: var(--po-space-1);
+}
+
+.pg-lab-chips,
+.pg-compare-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+}

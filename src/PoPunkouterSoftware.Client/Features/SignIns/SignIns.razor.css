@@ -278,3 +278,15 @@
         overflow-wrap: anywhere;
     }
 }
+
+
+.signins-trend,
+.signins-apps,
+.signins-recent-feed {
+    margin-bottom: var(--po-space-3);
+}
+
+.signins-recent-feed summary {
+    cursor: pointer;
+    padding: var(--po-space-1) 0;
+}

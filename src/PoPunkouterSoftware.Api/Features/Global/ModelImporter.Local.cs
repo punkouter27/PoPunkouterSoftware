@@ -219,8 +219,32 @@ public sealed partial class ModelImporter
                 return;
             }
             job.Finish(ModelImportSteps.Physics, ok: true);
+
+            if (request.GenerateMesh)
+            {
+                job.Begin(ModelImportSteps.Skin);
+                var (skinExe, skinArgs) = ModelPrimitiveGenerator.ResolvePython(local.RepoRoot!, ToolsDir!);
+                skinArgs.AddRange(["unite_blender_skin.py", job.ModelId, "--json"]);
+                var (skinCode, skinJson) = await RunProcessAsync(job, skinExe, skinArgs, ToolsDir!);
+                if (skinCode != 0)
+                {
+                    var skinErr = skinJson is not null ? TryParse(skinJson)?.Error : null;
+                    job.Fail(skinErr ?? $"Blender skin generation failed (exit {skinCode}). See the log.");
+                    return;
+                }
+                var skinGlb = Path.Combine(UnitePaths.CreatureDir(local.RepoRoot!, job.ModelId), "skin.glb");
+                var assetOpt = Path.Combine(ToolsDir!, "unite_asset_opt.py");
+                if (File.Exists(skinGlb) && File.Exists(assetOpt))
+                {
+                    var (optCode, _) = await RunProcessAsync(job, Uv, [.. UniteToolRunner.UvArgs(), "-X", "utf8", assetOpt, skinGlb, "--no-cli"], ToolsDir!);
+                    if (optCode != 0)
+                        job.AddLog($"note: skin.glb optimization skipped (unite_asset_opt.py exited {optCode}).");
+                }
+                job.Finish(ModelImportSteps.Skin, ok: true);
+            }
+
             if (await CheckAndListAsync(job))
-                logger.LogInformation("Custom programmatic model {Id} built ({Category}/{Kind})", job.ModelId, request.Category, request.Kind);
+                logger.LogInformation("Custom programmatic model {Id} built ({Category}/{Kind}, mesh={GenerateMesh})", job.ModelId, request.Category, request.Kind, request.GenerateMesh);
         }
         catch (Exception ex)
         {
@@ -232,6 +256,46 @@ public sealed partial class ModelImporter
             job.EndedAt ??= clock.GetUtcNow();
             await PersistAsync(job, CancellationToken.None);
             TryDeleteTempUploadDir(xmlPath);
+            _one.Release();
+        }
+    }
+
+    private async Task RunRefineMeshAsync(Job job)
+    {
+        try
+        {
+            job.Begin(ModelImportSteps.Skin);
+            var (skinExe, skinArgs) = ModelPrimitiveGenerator.ResolvePython(local.RepoRoot!, ToolsDir!);
+            skinArgs.AddRange(["unite_blender_skin.py", job.ModelId, "--refine", "--json"]);
+            var (code, lastJson) = await RunProcessAsync(job, skinExe, skinArgs, ToolsDir!);
+            if (lastJson is { } json)
+                job.Result = TryParse(json);
+            if (code != 0 || job.Result is not { Ok: true })
+            {
+                job.Fail(job.Result?.Error ?? $"Blender mesh refinement stopped (exit {code}). See the log.");
+                return;
+            }
+            var skinGlb = Path.Combine(UnitePaths.CreatureDir(local.RepoRoot!, job.ModelId), "skin.glb");
+            var assetOpt = Path.Combine(ToolsDir!, "unite_asset_opt.py");
+            if (File.Exists(skinGlb) && File.Exists(assetOpt))
+            {
+                var (optCode, _) = await RunProcessAsync(job, Uv, [.. UniteToolRunner.UvArgs(), "-X", "utf8", assetOpt, skinGlb, "--no-cli"], ToolsDir!);
+                if (optCode != 0)
+                    job.AddLog($"note: skin.glb optimization skipped (unite_asset_opt.py exited {optCode}).");
+            }
+            job.Finish(ModelImportSteps.Skin, ok: true);
+            if (await CheckAndListAsync(job))
+                logger.LogInformation("Refined mesh for {Id} to Lv {Level} ({Tris} tris)", job.ModelId, job.Result?.DetailLevel, job.Result?.Tris);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Refining mesh for {Id} failed", job.ModelId);
+            job.Fail($"Could not refine mesh: {ex.Message}");
+        }
+        finally
+        {
+            job.EndedAt ??= clock.GetUtcNow();
+            await PersistAsync(job, CancellationToken.None);
             _one.Release();
         }
     }

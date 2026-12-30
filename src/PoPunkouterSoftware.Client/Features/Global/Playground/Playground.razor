@@ -143,6 +143,60 @@
                                       Disabled="@zoneDisabled" title="@TeleportTitle(z)" />
                     }
                 </div>
+
+                <details class="pg-lab-panel">
+                    <summary>
+                        <strong>Lab controls</strong> · Steer selected · Environment (@ActiveEnvLabel) · Compare 2 brains
+                    </summary>
+                    <div class="pg-lab-grid">
+                        <div class="pg-lab-section" role="group" aria-label="Steer selected creature">
+                            <span class="pg-tool-label">Steer selected</span>
+                            <div class="pg-lab-chips">
+                                <FilterChip On="@(_steerMode == "auto")" Disabled="@(_selectedAgentId is null || IsFixedPosture)" Click="@(() => SetSteerAsync("auto", 0, 0, 0, true))">Auto roam</FilterChip>
+                                <FilterChip On="@(_steerMode == "fwd")" Disabled="@(_selectedAgentId is null || IsFixedPosture)" Click="@(() => SetSteerAsync("fwd", 0.65, 0, 0, false))">Walk forward</FilterChip>
+                                <FilterChip On="@(_steerMode == "fast")" Disabled="@(_selectedAgentId is null || IsFixedPosture)" Click="@(() => SetSteerAsync("fast", 1.1, 0, 0, false))">Sprint</FilterChip>
+                                <FilterChip On="@(_steerMode == "left")" Disabled="@(_selectedAgentId is null || IsFixedPosture)" Click="@(() => SetSteerAsync("left", 0.45, 0, 0.65, false))">Turn left</FilterChip>
+                                <FilterChip On="@(_steerMode == "right")" Disabled="@(_selectedAgentId is null || IsFixedPosture)" Click="@(() => SetSteerAsync("right", 0.45, 0, -0.65, false))">Turn right</FilterChip>
+                                <FilterChip On="@(_steerMode == "stop")" Disabled="@(_selectedAgentId is null || IsFixedPosture)" Click="@(() => SetSteerAsync("stop", 0, 0, 0, false))">Hold still</FilterChip>
+                            </div>
+                        </div>
+
+                        <div class="pg-lab-section" role="group" aria-label="Real-Earth environment test conditions">
+                            <span class="pg-tool-label">Environment</span>
+                            <div class="pg-lab-chips">
+                                @foreach (var preset in EnvPresets)
+                                {
+                                    var p = preset;
+                                    <FilterChip On="@(_envPresetId == p.Id)" Disabled="@(!_ready)" Click="@(() => ApplyEnvPresetAsync(p))">@p.Label</FilterChip>
+                                }
+                            </div>
+                        </div>
+
+                        @if (_manifest is { Brains.Count: >= 2 })
+                        {
+                            <div class="pg-lab-section pg-lab-compare" role="group" aria-label="Side-by-side brain comparison">
+                                <span class="pg-tool-label">Compare 2 brains side-by-side</span>
+                                <div class="pg-compare-row">
+                                    <RadzenDropDown TValue="string" Data="@CompareBrainChoices"
+                                                    TextProperty="@nameof(BrainChoice.Label)" ValueProperty="@nameof(BrainChoice.Name)"
+                                                    @bind-Value="_compareBrainA" Disabled="@(!_ready)"
+                                                    aria-label="Select first brain to compare" />
+                                    <RadzenDropDown TValue="string" Data="@CompareBrainChoices"
+                                                    TextProperty="@nameof(BrainChoice.Label)" ValueProperty="@nameof(BrainChoice.Name)"
+                                                    @bind-Value="_compareBrainB" Disabled="@(!_ready)"
+                                                    aria-label="Select second brain to compare" />
+                                    <RadzenButton Text="Compare" Icon="visibility" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                                  Click="CompareBrainsAsync"
+                                                  Disabled="@(!_ready || string.IsNullOrWhiteSpace(_compareBrainA) || string.IsNullOrWhiteSpace(_compareBrainB) || _compareBrainA == _compareBrainB)"
+                                                  aria-label="Spawn selected two brains side-by-side for comparison" />
+                                    <RadzenButton Text="Shove all" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
+                                                  Click="ShoveAllAsync" Disabled="@(!_ready || _activeBrains.Count == 0)"
+                                                  aria-label="Shove all spawned creatures simultaneously" />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </details>
             </section>
 
             <aside class="pg-side" aria-label="Finished models and behaviors">
@@ -173,7 +227,7 @@
                         var creatureGroups = FilteredCreatureGroups();
                         <div class="pg-side-toolbar" role="search" aria-label="Filter park roster">
                             <RadzenTextBox @bind-Value="_rosterSearch" Placeholder="Search models or behaviors…"
-                                           class="pg-search" AriaLabel="Search Playground models and behaviors"
+                                           class="pg-search" aria-label="Search Playground models and behaviors"
                                            @oninput="@(e => _rosterSearch = e.Value?.ToString() ?? "")" />
                             <div class="pg-quick-actions">
                                 <RadzenButton Text="Active only" Size="ButtonSize.ExtraSmall"

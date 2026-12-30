@@ -1,0 +1,557 @@
+@namespace PoPunkouterSoftware.Client
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* UNITE Insights, Adoption Matrix & Activity History panel (opened in a drawer from UNITE Home or Software Factory).
+   Shows: (1) Complete vs In-progress vs Untrained charts, (2) Deployed packages per target repo chart,
+   (3) Cross-repo adoption & drift matrix + R1 bring-up checklist, and (4) 7/30/90/all-time History & Spend log. *@
+<div class="uih-root">
+    <div class="uih-tabs" role="tablist" aria-label="UNITE insights sections">
+        <FilterChip On="@(_tab == "overview")" Click="@(() => _tab = "overview")">Overview &amp; Charts</FilterChip>
+        <FilterChip On="@(_tab == "adoption")" Click="@(() => _tab = "adoption")">Repo Adoption &amp; R1</FilterChip>
+        <FilterChip On="@(_tab == "history")" Click="@(() => SelectHistoryTabAsync())">Activity &amp; Spend</FilterChip>
+    </div>
+
+    @if (_tab == "overview")
+    {
+        var complete = BehaviourItems.Count(UniteHomeTree.IsCompleteBehaviour);
+        var training = BehaviourItems.Count(b => !UniteHomeTree.IsCompleteBehaviour(b) && UniteHomeTree.IsTraining(b));
+        var failed = BehaviourItems.Count(b => !UniteHomeTree.IsCompleteBehaviour(b) && !UniteHomeTree.IsTraining(b) && b.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase));
+        var pending = Math.Max(0, BehaviourItems.Count - complete - training - failed);
+        var total = Math.Max(1, BehaviourItems.Count);
+        var completePct = 100.0 * complete / total;
+        var trainingPct = 100.0 * training / total;
+        var pendingPct = 100.0 * pending / total;
+        var failedPct = 100.0 * failed / total;
+
+        <section class="uih-card" aria-labelledby="uih-completion-heading">
+            <div class="uih-card__head">
+                <h2 id="uih-completion-heading">Complete vs Non-Complete Behaviors</h2>
+                <span class="app-note">@complete of @BehaviourItems.Count complete (@($"{completePct:0.#}%"))</span>
+            </div>
+
+            <div class="uih-kpis">
+                <div class="uih-kpi is-good">
+                    <strong>@complete</strong>
+                    <span>Complete</span>
+                </div>
+                <div class="uih-kpi is-info">
+                    <strong>@training</strong>
+                    <span>Training now</span>
+                </div>
+                <div class="uih-kpi is-muted">
+                    <strong>@pending</strong>
+                    <span>Queued / Untrained</span>
+                </div>
+                <div class="uih-kpi is-bad">
+                    <strong>@failed</strong>
+                    <span>Needs retry</span>
+                </div>
+            </div>
+
+            <div class="uih-stacked-bar" role="img"
+                 aria-label="@($"Behaviors breakdown: {complete} complete, {training} training, {pending} queued or untrained, {failed} failed")">
+                @if (complete > 0)
+                {
+                    <div class="uih-seg is-good" style="@($"width: {completePct.ToString("0.##", CultureInfo.InvariantCulture)}%;")" title="@($"Complete: {complete}")"></div>
+                }
+                @if (training > 0)
+                {
+                    <div class="uih-seg is-info" style="@($"width: {trainingPct.ToString("0.##", CultureInfo.InvariantCulture)}%;")" title="@($"Training now: {training}")"></div>
+                }
+                @if (pending > 0)
+                {
+                    <div class="uih-seg is-muted" style="@($"width: {pendingPct.ToString("0.##", CultureInfo.InvariantCulture)}%;")" title="@($"Queued / Untrained: {pending}")"></div>
+                }
+                @if (failed > 0)
+                {
+                    <div class="uih-seg is-bad" style="@($"width: {failedPct.ToString("0.##", CultureInfo.InvariantCulture)}%;")" title="@($"Needs retry: {failed}")"></div>
+                }
+            </div>
+
+            @if (ModelBreakdowns.Count > 0)
+            {
+                <h3 class="uih-subhead">Completion by model</h3>
+                <div class="uih-bar-list">
+                    @foreach (var m in ModelBreakdowns)
+                    {
+                        var mTotal = Math.Max(1, m.Total);
+                        var mCompPct = 100.0 * m.Complete / mTotal;
+                        var mInProgPct = 100.0 * m.InProgress / mTotal;
+                        <div class="uih-bar-row">
+                            <div class="uih-bar-row__label">
+                                <strong>@m.Name</strong>
+                                <span class="app-note">@m.Complete/@m.Total complete</span>
+                            </div>
+                            <div class="uih-stacked-bar is-thin" aria-hidden="true">
+                                @if (m.Complete > 0)
+                                {
+                                    <div class="uih-seg is-good" style="@($"width: {mCompPct.ToString("0.##", CultureInfo.InvariantCulture)}%;")"></div>
+                                }
+                                @if (m.InProgress > 0)
+                                {
+                                    <div class="uih-seg is-info" style="@($"width: {mInProgPct.ToString("0.##", CultureInfo.InvariantCulture)}%;")"></div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="uih-card" aria-labelledby="uih-repos-heading">
+            <div class="uih-card__head">
+                <h2 id="uih-repos-heading">Deployed Packages by Target Repo</h2>
+                <span class="app-note">@RepoDeployStats.Count(r => r.BrainCount > 0 || r.ModelCount > 0) of @RepoDeployStats.Count repos have UNITE packages</span>
+            </div>
+
+            <div class="uih-bar-list">
+                @{
+                    var maxBrains = Math.Max(1, RepoDeployStats.Select(r => Math.Max(r.BrainCount, r.ModelCount)).DefaultIfEmpty(1).Max());
+                }
+                @foreach (var repo in RepoDeployStats)
+                {
+                    var widthPct = 100.0 * Math.Max(repo.BrainCount, repo.ModelCount) / maxBrains;
+                    <div class="uih-bar-row">
+                        <div class="uih-bar-row__label">
+                            <strong>@repo.Repo</strong>
+                            <span class="app-note">
+                                @repo.ModelCount @(repo.ModelCount == 1 ? "model" : "models") · @repo.BrainCount @(repo.BrainCount == 1 ? "brain" : "brains")
+                            </span>
+                        </div>
+                        <div class="uih-stacked-bar is-thin" aria-hidden="true">
+                            @if (repo.BrainCount > 0 || repo.ModelCount > 0)
+                            {
+                                <div class="uih-seg is-accent" style="@($"width: {Math.Max(6, widthPct).ToString("0.##", CultureInfo.InvariantCulture)}%;")"></div>
+                            }
+                        </div>
+                        @if (repo.Models.Count > 0)
+                        {
+                            <div class="uih-chips">
+                                @foreach (var modelName in repo.Models)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Good" Text="@modelName" />
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+    else if (_tab == "adoption")
+    {
+        <section class="uih-card" aria-labelledby="uih-matrix-heading">
+            <div class="uih-card__head">
+                <div>
+                    <h2 id="uih-matrix-heading">Cross-Repo UNITE Adoption &amp; Drift Matrix</h2>
+                    <p class="app-note">Shows which target apps have the latest Complete brains vs. outdated SHAs or undeployed models.</p>
+                </div>
+            </div>
+
+            @if (Models.Count == 0)
+            {
+                <p class="app-note">No models available yet.</p>
+            }
+            else
+            {
+                <div class="app-table-scroll" tabindex="0" role="group" aria-label="UNITE model to repository deployment matrix">
+                    <table class="app-table uih-matrix">
+                        <thead>
+                            <tr>
+                                <th scope="col">Model</th>
+                                @foreach (var target in EffectiveTargets)
+                                {
+                                    <th scope="col">@target.Repo</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var model in Models)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        <strong>@model.Name</strong>
+                                        <div class="app-note">@model.CompleteCount complete</div>
+                                    </th>
+                                    @foreach (var target in EffectiveTargets)
+                                    {
+                                        var cell = AdoptionCell(model, target);
+                                        <td>
+                                            <SeverityBadge Tone="@cell.Tone" Text="@cell.Label" />
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="uih-card" aria-labelledby="uih-r1-heading">
+            <div class="uih-card__head">
+                <h2 id="uih-r1-heading">Unitree R1 Physical Bring-Up Readiness</h2>
+                <SeverityBadge Tone="@(R1ReadinessCount >= 3 ? StatusTone.Good : StatusTone.Info)"
+                               Text="@($"{R1ReadinessCount}/4 milestones")" />
+            </div>
+            <ul class="uih-checklist">
+                <li>
+                    <SeverityBadge Tone="@(R1HasV4 ? StatusTone.Good : StatusTone.Warn)" Text="@(R1HasV4 ? "Ready" : "Check")" />
+                    <span><strong>UNITE v4 contract:</strong> <code>unitree_r1_a5</code> uses portable v4 hashes &amp; decoupled hardware wiring.</span>
+                </li>
+                <li>
+                    <SeverityBadge Tone="@(R1CompleteCount > 0 ? StatusTone.Good : StatusTone.Muted)" Text="@($"{R1CompleteCount} complete")" />
+                    <span><strong>Core R1 brains certified:</strong> stand, walk, and posture skills passing all 10 real-Earth corners.</span>
+                </li>
+                <li>
+                    <SeverityBadge Tone="@(R1InRobotTrain ? StatusTone.Good : StatusTone.Warn)" Text="@(R1InRobotTrain ? "Deployed" : "Pending")" />
+                    <span><strong>Adopted in PoRobotTrain:</strong> latest R1 brains exported into <code>PoRobotTrain/unite/brains/</code>.</span>
+                </li>
+                <li>
+                    <SeverityBadge Tone="StatusTone.Info" Text="Hardware step" />
+                    <span><strong>Physical twin calibration:</strong> capture <code>measured.json</code> (parity RMS ≤ 2°), retrain warm-started R1 brains, and pass <code>sim_real_diff</code> deploy gate.</span>
+                </li>
+            </ul>
+        </section>
+    }
+    else
+    {
+        <section class="uih-card" aria-labelledby="uih-history-heading">
+            <div class="uih-card__head">
+                <h2 id="uih-history-heading">UNITE Activity &amp; Compute Spend</h2>
+                <div class="uih-range-chips" role="group" aria-label="History date range">
+                    @foreach (var (d, lbl) in RangeOptions)
+                    {
+                        var daysVal = d;
+                        <FilterChip On="@(_days == daysVal)" Click="@(() => LoadHistoryAsync(daysVal))" Disabled="@_historyLoading">@lbl</FilterChip>
+                    }
+                </div>
+            </div>
+
+            @if (_historyLoading && _history is null)
+            {
+                <LoadingSkeleton Variant="summary" TileCount="3" AriaLabel="Loading UNITE activity history" />
+            }
+            else if (_historyError is not null && _history is null)
+            {
+                <ErrorRetryBanner Title="Could not load UNITE history" Message="@_historyError" OnRetry="@(() => LoadHistoryAsync(_days))" />
+            }
+            else if (_history is { } hist)
+            {
+                @if (!string.IsNullOrWhiteSpace(hist.Note))
+                {
+                    <p class="app-note" role="status">@hist.Note</p>
+                }
+
+                <div class="uih-kpis">
+                    <div class="uih-kpi is-accent">
+                        <strong>@hist.Summary.TotalActions</strong>
+                        <span>Total actions</span>
+                    </div>
+                    <div class="uih-kpi is-good">
+                        <strong>@(hist.Summary.SuccessRate is { } sr ? $"{sr * 100:0}%" : "—")</strong>
+                        <span>Run success (@hist.Summary.Finished/@(hist.Summary.Finished + hist.Summary.Stopped + hist.Summary.Failed))</span>
+                    </div>
+                    <div class="uih-kpi is-info">
+                        <strong>@($"{hist.Summary.CloudHours + hist.Summary.LaptopHours:0.1} h")</strong>
+                        <span>@($"Cloud {hist.Summary.CloudHours:0.1}h · PC {hist.Summary.LaptopHours:0.1}h")</span>
+                    </div>
+                    <div class="uih-kpi is-muted">
+                        <strong>@(hist.Summary.CloudCostUsd is { } usd ? usd.ToString("C2", CultureInfo.GetCultureInfo("en-US")) : "—")</strong>
+                        <span>Est. cloud spend</span>
+                    </div>
+                </div>
+
+                @if (DailyActivityBars.Count > 1)
+                {
+                    <div class="uih-spark-wrap">
+                        <div class="uih-subhead">Activity over time (@hist.Bucket buckets)</div>
+                        <Sparkline Points="@DailyActivityBars" Tone="accent" AriaLabel="UNITE actions over selected history range" />
+                    </div>
+                }
+
+                <div class="uih-filters">
+                    <RadzenTextBox @bind-Value="_historySearch" Placeholder="Filter actions, models, behaviors…"
+                                   class="global-search" aria-label="Filter UNITE activity history"
+                                   @oninput="@(e => _historySearch = e.Value?.ToString() ?? "")" />
+                    <div class="uih-chips" role="group" aria-label="Filter by action type">
+                        <FilterChip On="@(string.IsNullOrEmpty(_kindFilter))" Click="@(() => _kindFilter = "")">All</FilterChip>
+                        @foreach (var kind in HistoryKinds.All)
+                        {
+                            var k = kind;
+                            if (hist.Entries.Any(e => e.Kind == k))
+                            {
+                                <FilterChip On="@(_kindFilter == k)" Click="@(() => _kindFilter = k)">@HistoryKinds.Label(k)</FilterChip>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <div class="app-table-scroll">
+                    <RadzenDataGrid TItem="UniteHistoryEntryDto" Data="@FilteredHistoryEntries"
+                                    AllowPaging="true" PageSize="15" AllowSorting="true"
+                                    Density="Density.Compact" class="global-datagrid"
+                                    EmptyText="No activity recorded in this time window."
+                                    AriaLabel="UNITE activity and compute spend log">
+                        <Columns>
+                            <RadzenDataGridColumn Property="At" Title="When" Width="96px">
+                                <Template Context="e">
+                                    <span title="@e.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)">@GlobalFormat.Ago(e.At)</span>
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="Kind" Title="Type" Width="118px">
+                                <Template Context="e">
+                                    <SeverityBadge Tone="@KindTone(e.Kind)" Text="@HistoryKinds.Label(e.Kind)" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="Action" Title="Action">
+                                <Template Context="e">
+                                    <strong>@e.Action</strong>
+                                    @if (!string.IsNullOrWhiteSpace(e.Creature))
+                                    {
+                                        <span class="app-note"> · @UniteStepper.ModelName(e.Creature)</span>
+                                    }
+                                    @if (e.Details.Count > 0)
+                                    {
+                                        <div class="app-note">@string.Join(" · ", e.Details.Take(2))</div>
+                                    }
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="Outcome" Title="Result" Width="88px">
+                                <Template Context="e">
+                                    <SeverityBadge Tone="@OutcomeTone(e.Outcome)" Text="@HistoryOutcomes.Label(e.Outcome)" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="Hours" Title="Time / Cost" Width="110px" TextAlign="TextAlign.Right">
+                                <Template Context="e">
+                                    @if (e.Hours is > 0 and var h)
+                                    {
+                                        <span>@SpeedFormat.Duration(h)</span>
+                                    }
+                                    @if (e.CostUsd is > 0 and var c)
+                                    {
+                                        <div class="app-note">@c.ToString("C2", CultureInfo.GetCultureInfo("en-US"))</div>
+                                    }
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private sealed record ModelBreakdown(string Id, string Name, int Complete, int InProgress, int Total);
+    private sealed record RepoStat(string Repo, int ModelCount, int BrainCount, List<string> Models);
+
+    private static readonly (int Days, string Label)[] RangeOptions =
+    [
+        (7, "7d"),
+        (30, "30d"),
+        (90, "90d"),
+        (0, "All time"),
+    ];
+
+    [Parameter] public IReadOnlyList<HomeModelRow> Models { get; set; } = [];
+    [Parameter] public IReadOnlyList<UniteInventoryItemDto> InventoryItems { get; set; } = [];
+    [Parameter] public IReadOnlyList<BrainExportTargetDto> ExportTargets { get; set; } = [];
+    [Parameter] public string InitialTab { get; set; } = "overview";
+
+    private string _tab = "overview";
+    private int _days = 30;
+    private string _kindFilter = "";
+    private string _historySearch = "";
+    private UniteHistoryDto? _history;
+    private bool _historyLoading;
+    private string? _historyError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(InitialTab))
+            _tab = InitialTab;
+        if (_tab == "history")
+            await LoadHistoryAsync(_days);
+    }
+
+    private List<UniteInventoryItemDto> BehaviourItems =>
+        Models.Count > 0
+            ? Models.SelectMany(m => m.AllBehaviours).ToList()
+            : InventoryItems.Where(i => i.Category == UniteInventoryCategories.Behaviour).ToList();
+
+    private List<BrainExportTargetDto> EffectiveTargets =>
+        ExportTargets.Count > 0
+            ? [.. ExportTargets]
+            : [.. BrainExportTargets.All.Select(t => new BrainExportTargetDto
+            {
+                Repo = t.Repo,
+                Folder = t.Folder,
+                AllowedCreatures = t.AllowedCreatures?.ToList(),
+            })];
+
+    private List<ModelBreakdown> ModelBreakdowns =>
+        Models
+            .Select(m => new ModelBreakdown(m.Id, m.Name, m.CompleteCount, m.InProgressCount, m.AllBehaviours.Count))
+            .OrderByDescending(m => m.Complete)
+            .ThenByDescending(m => m.Total)
+            .ToList();
+
+    private List<RepoStat> RepoDeployStats
+    {
+        get
+        {
+            var stats = new List<RepoStat>(EffectiveTargets.Count);
+            foreach (var target in EffectiveTargets)
+            {
+                var repo = target.Repo;
+                var models = new SortedSet<string>(StringComparer.Ordinal);
+                var brainCount = 0;
+                foreach (var m in Models)
+                {
+                    var modelMatched = m.Model.DeployedTo.Contains(repo, StringComparer.Ordinal);
+                    foreach (var b in m.CompleteBehaviours)
+                    {
+                        if (b.DeployedTo.Contains(repo, StringComparer.Ordinal))
+                        {
+                            brainCount++;
+                            modelMatched = true;
+                        }
+                    }
+                    if (modelMatched)
+                        models.Add(m.Name);
+                }
+                stats.Add(new RepoStat(repo, models.Count, brainCount, [.. models]));
+            }
+            return [.. stats.OrderByDescending(s => s.BrainCount).ThenByDescending(s => s.ModelCount).ThenBy(s => s.Repo, StringComparer.Ordinal)];
+        }
+    }
+
+    private static (string Label, StatusTone Tone) AdoptionCell(HomeModelRow model, BrainExportTargetDto target)
+    {
+        var allowed = target.AllowedCreatures;
+        if (string.Equals(target.Repo, "PoRobotTrain", StringComparison.Ordinal)
+            && !string.Equals(model.Id, UniteCreatures.R1, StringComparison.Ordinal))
+        {
+            return ("R1 only", StatusTone.Muted);
+        }
+        if (allowed is { Count: > 0 } && !allowed.Contains("*", StringComparer.Ordinal) && !allowed.Contains(model.Id, StringComparer.Ordinal))
+            return ("—", StatusTone.Muted);
+        if (model.CompleteCount == 0)
+            return ("No brains", StatusTone.Muted);
+
+        var deployedComplete = 0;
+        var stale = false;
+        foreach (var b in model.CompleteBehaviours)
+        {
+            if (!b.DeployedTo.Contains(target.Repo, StringComparer.Ordinal))
+                continue;
+            deployedComplete++;
+            var expectedSha = b.PublishedSha256.Length > 0 ? b.PublishedSha256 : b.PolicySha256;
+            if (b.DeployedShas.TryGetValue(target.Repo, out var sha)
+                && !string.IsNullOrWhiteSpace(sha)
+                && !string.IsNullOrWhiteSpace(expectedSha)
+                && !string.Equals(sha, expectedSha, StringComparison.OrdinalIgnoreCase))
+            {
+                stale = true;
+            }
+        }
+
+        if (deployedComplete == 0 && !model.Model.DeployedTo.Contains(target.Repo, StringComparer.Ordinal))
+            return ("Not deployed", StatusTone.Muted);
+        if (stale || deployedComplete < model.CompleteCount)
+            return ($"Update ({deployedComplete}/{model.CompleteCount})", StatusTone.Warn);
+        return ($"Up to date ({deployedComplete})", StatusTone.Good);
+    }
+
+    private HomeModelRow? R1Model => Models.FirstOrDefault(m => string.Equals(m.Id, UniteCreatures.R1, StringComparison.Ordinal));
+    private bool R1HasV4 => R1Model?.Model.Details.Contains("v4", StringComparison.OrdinalIgnoreCase) == true;
+    private int R1CompleteCount => R1Model?.CompleteCount ?? 0;
+    private bool R1InRobotTrain => R1Model is not null
+        && (R1Model.Model.DeployedTo.Contains("PoRobotTrain", StringComparer.Ordinal)
+            || R1Model.CompleteBehaviours.Any(b => b.DeployedTo.Contains("PoRobotTrain", StringComparer.Ordinal)));
+    private int R1ReadinessCount => (R1HasV4 ? 1 : 0) + (R1CompleteCount > 0 ? 1 : 0) + (R1InRobotTrain ? 1 : 0);
+
+    private List<OpsMetricPoint> DailyActivityBars
+    {
+        get
+        {
+            if (_history is not { ActionsOverTime.Count: > 0 })
+                return [];
+            var buckets = new SortedDictionary<DateTime, double>();
+            foreach (var series in _history.ActionsOverTime)
+            {
+                foreach (var pt in series.Points)
+                    buckets[pt.Bucket] = buckets.GetValueOrDefault(pt.Bucket) + pt.Value;
+            }
+            return buckets.Select(kv => new OpsMetricPoint(kv.Key.ToString("MMM d", CultureInfo.InvariantCulture), kv.Value)).ToList();
+        }
+    }
+
+    private List<UniteHistoryEntryDto> FilteredHistoryEntries
+    {
+        get
+        {
+            if (_history is null)
+                return [];
+            IEnumerable<UniteHistoryEntryDto> q = _history.Entries;
+            if (!string.IsNullOrWhiteSpace(_kindFilter))
+                q = q.Where(e => string.Equals(e.Kind, _kindFilter, StringComparison.Ordinal));
+            if (!string.IsNullOrWhiteSpace(_historySearch))
+            {
+                var term = _historySearch.Trim();
+                q = q.Where(e =>
+                    e.Action.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || (e.Creature?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)
+                    || (e.BehaviourTitle?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)
+                    || (e.Skill?.Contains(term, StringComparison.OrdinalIgnoreCase) == true));
+            }
+            return [.. q];
+        }
+    }
+
+    private async Task SelectHistoryTabAsync()
+    {
+        _tab = "history";
+        if (_history is null && !_historyLoading)
+            await LoadHistoryAsync(_days);
+    }
+
+    private async Task LoadHistoryAsync(int days)
+    {
+        _days = days;
+        _historyLoading = true;
+        _historyError = null;
+        try
+        {
+            _history = await Api.GetUniteHistoryAsync(days);
+        }
+        catch (Exception ex)
+        {
+            _historyError = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _historyLoading = false;
+        }
+    }
+
+    private static StatusTone KindTone(string kind) => kind switch
+    {
+        HistoryKinds.Version => StatusTone.Good,
+        HistoryKinds.Export => StatusTone.Info,
+        HistoryKinds.Delete or HistoryKinds.Wipe => StatusTone.Warn,
+        _ => StatusTone.Muted,
+    };
+
+    private static StatusTone OutcomeTone(string outcome) => outcome switch
+    {
+        HistoryOutcomes.Ok => StatusTone.Good,
+        HistoryOutcomes.Running => StatusTone.Info,
+        HistoryOutcomes.Stopped => StatusTone.Warn,
+        HistoryOutcomes.Failed => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+}

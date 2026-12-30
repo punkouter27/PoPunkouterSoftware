@@ -955,3 +955,40 @@
 
 .azure-ops-page ::deep .azure-app-detail__list { margin: 0; padding-left: 1.2rem; color: var(--app-text-muted); }
 .azure-ops-page ::deep .azure-app-detail__link { justify-self: start; color: var(--app-accent); }
+
+
+.azure-attention-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+}
+
+.azure-attention-link {
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    color: var(--po-text);
+}
+
+.azure-cost-shares {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-2);
+    margin-top: var(--po-space-2);
+}
+
+.azure-alert-monitors {
+    margin-top: var(--po-space-3);
+    padding-top: var(--po-space-2);
+    border-top: 1px solid var(--po-border);
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+}
+
+.azure-alert-monitors__list {
+    margin: var(--po-space-1) 0 0;
+    padding-left: var(--po-space-4);
+    display: grid;
+    gap: 2px;
+}

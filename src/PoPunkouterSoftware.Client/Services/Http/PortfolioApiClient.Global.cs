@@ -28,4 +28,10 @@ public sealed partial class PortfolioApiClient
 
     public Task<GlobalUniteGalleryDto?> GetGlobalUniteGalleryAsync(CancellationToken ct = default) =>
         Cached("/api/global/unite/gallery", GlobalJsonContext.Default.GlobalUniteGalleryDto, ct);
+
+    public Task<UniteHistoryDto?> GetUniteHistoryAsync(int days = 30, CancellationToken ct = default) =>
+        _http.GetFromJsonAsync($"/api/global/history?days={days}", GlobalJsonContext.Default.UniteHistoryDto, ct);
+
+    public Task<UniteRunReportListDto?> GetRunReportsAsync(CancellationToken ct = default) =>
+        Cached("/api/global/reports/runs", GlobalJsonContext.Default.UniteRunReportListDto, ct);
 }

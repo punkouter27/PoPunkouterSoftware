@@ -69,7 +69,7 @@
                     </div>
 
                     <div class="global-toolbar fleet-toolbar">
-                        <RadzenTextBox Name="fleet-search" type="search" class="global-search" Placeholder="Filter apps, repos, branches or commits…" Immediate="true"
+                        <RadzenTextBox Name="fleet-search" type="search" class="global-search" Placeholder="Filter apps, tech, repos, branches or commits…" Immediate="true"
                                        @bind-Value="_search" @bind-Value:after="ApplyFilters" aria-label="Filter apps and repos" />
                         @foreach (var (key, label) in FleetHealthSection.Chips)
                         {
@@ -83,6 +83,24 @@
                 }
             </section>
         </Authorized>
+        <NotAuthorized>
+            @if (_allRows.Count > 0)
+            {
+                <section class="portfolio-public-toolbar" aria-label="Filter apps by category or technology">
+                    <RadzenTextBox Name="public-app-search" type="search" class="portfolio-search-input"
+                                   Placeholder="Search apps, tech stack, AI, .NET, Unreal, Unity…" Immediate="true"
+                                   @bind-Value="_search" @bind-Value:after="ApplyFilters" aria-label="Search apps and technologies" />
+                    <div class="portfolio-public-chips" role="group" aria-label="Filter by category">
+                        @foreach (var (key, label) in FleetHealthSection.PublicChips)
+                        {
+                            var k = key;
+                            <FilterChip On="@(_filter == k)" Click="() => SetPublicFilter(k)">@label</FilterChip>
+                        }
+                    </div>
+                    <span class="app-note">@_visibleRows.Count of @_allRows.Count apps</span>
+                </section>
+            }
+        </NotAuthorized>
     </AuthorizeView>
 
     @if (_loading && data is null)
@@ -101,8 +119,15 @@
     {
         <PortfolioStackTable Rows="_visibleRows"
                              ShowFleet="@(_isAuthenticated && _fleet is not null)"
+                             OnInspectApp="OpenAppDetailAsync"
                              Label="Applications and fleet health: how each app is built" />
     }
+
+    <AppDrawer @ref="_appDetailDrawer" Title="@(_inspectedApp?.Name ?? "App details")">
+        <div class="app-page portfolio-page app-drawer__body">
+            <PortfolioAppDetail Row="@_inspectedApp" />
+        </div>
+    </AppDrawer>
     </DevErrorBoundary>
 </main>
 
@@ -121,6 +146,8 @@
     private string _search = "";
     private List<FleetHealthSection.UnifiedAppRow> _allRows = [];
     private IReadOnlyList<FleetHealthSection.UnifiedAppRow> _visibleRows = [];
+    private AppDrawer? _appDetailDrawer;
+    private FleetHealthSection.UnifiedAppRow? _inspectedApp;
 
     protected override async Task OnInitializedAsync()
     {
@@ -154,6 +181,21 @@
     private string? Current(string key) => _filter == key ? "true" : null;
 
     private void SetFilter(string key) => Nav.NavigateTo(FleetHealthSection.FilterHref(key), replace: true);
+
+    private void SetPublicFilter(string key)
+    {
+        _filter = key;
+        ApplyFilters();
+    }
+
+    private async Task OpenAppDetailAsync(FleetHealthSection.UnifiedAppRow row)
+    {
+        _inspectedApp = row;
+        StateHasChanged();
+        await Task.Yield();
+        if (_appDetailDrawer is not null)
+            await _appDetailDrawer.OpenAsync();
+    }
 
     private async Task LoadAppsAsync()
     {
@@ -202,8 +244,6 @@
 
     private void ApplyFilters()
     {
-        _visibleRows = _isAuthenticated && _fleet is not null
-            ? FleetHealthSection.FilterRows(_allRows, _filter, _search)
-            : [.. _allRows];
+        _visibleRows = FleetHealthSection.FilterRows(_allRows, _filter, _search);
     }
 }

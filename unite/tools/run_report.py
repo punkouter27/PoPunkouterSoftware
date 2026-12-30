@@ -200,6 +200,14 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     posture = sc.get("posture") or (card.get("posture") or {}).get("name")
     is_posture = bool(posture and posture != "standing")
     n_corners = len(corners) if is_posture and corners else len(profile_corners)
+    req_passed = (
+        passed
+        if is_posture
+        else [k for k in profile_corners if corners.get(k, {}).get("pass")]
+    )
+    opt_corners = [] if is_posture else [k for k in corners if k not in profile_corners]
+    opt_passed = [k for k in opt_corners if corners.get(k, {}).get("pass")]
+    opt_note = f" (+{len(opt_passed)}/{len(opt_corners)} optional)" if opt_corners else ""
     scope = sc.get("scope") or ("posture" if is_posture else "portable")
     portable = bool(sc.get("ready"))  # v4: the brain passes the gate of its scope
     h = contract_hashes(creature)
@@ -217,9 +225,9 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
         ),
         ("It carries its proof", bool(sc) and bool(card), "a sidecar and a training card describe exactly what it is"),
         (
-            f"It passed all {n_corners} test conditions",
-            len(passed) == n_corners and card.get("tier") in ("release", "robot"),
-            f"{len(passed)} of {n_corners} passed; tier {card.get('tier')}",
+            f"It passed all {n_corners} required test conditions",
+            len(req_passed) == n_corners and card.get("tier") in ("release", "robot"),
+            f"{len(req_passed)} of {n_corners} required{opt_note} passed; tier {card.get('tier')}",
         ),
         ("It is in the shared brain store", published(sc.get("policy_sha256")), "where other apps fetch it by hash"),
         (

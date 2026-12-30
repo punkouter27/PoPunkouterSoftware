@@ -69,6 +69,35 @@
                     identity. Nothing else on this site depends on it.
                 </p>
             </section>
+
+            @if (report.Recent.Count > 0)
+            {
+                <details class="app-card signins-recent-feed">
+                    <summary><strong>Recent sign-in events (@report.Recent.Count)</strong> · reverse chronological feed</summary>
+                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Recent sign-in events">
+                        <RadzenDataGrid TItem="SignInEvent" Data="@report.Recent"
+                                        Density="Density.Compact" AllowPaging="true" PageSize="15" AllowSorting="true"
+                                        class="signins-grid" AriaLabel="Recent sign-in events feed">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Timestamp" Title="When" Width="7.5rem">
+                                    <Template Context="ev">@RelativeTime.Format(ev.Timestamp)</Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="App" Title="App" Width="11rem" />
+                                <RadzenDataGridColumn Property="DisplayName" Title="Person">
+                                    <Template Context="ev">
+                                        <span>@ev.DisplayName</span>
+                                        @if (!string.IsNullOrWhiteSpace(ev.ClientInfo))
+                                        {
+                                            <div class="app-note">@ev.ClientInfo</div>
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="Provider" Title="Provider" Width="8rem" />
+                            </Columns>
+                        </RadzenDataGrid>
+                    </div>
+                </details>
+            }
         }
         else if (report.TotalSignIns == 0)
         {
@@ -96,17 +125,79 @@
                         @(_showAnonymous ? "Hide anonymous visits" : $"Show {AnonymousCount} anonymous {(AnonymousCount == 1 ? "visit" : "visits")}")
                     </RadzenButton>
                 }
+                @if (TotalMatchingPeople > GridLimit)
+                {
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain signins-anon-toggle"
+                                  aria-pressed="@(_showAllPeople ? "true" : "false")" Click="ToggleShowAll">
+                        @(_showAllPeople ? "Show top 10 only" : $"Show all {TotalMatchingPeople} people")
+                    </RadzenButton>
+                }
             </div>
             @if (_searchValidationError is not null)
             {
                 <p class="app-note" role="alert">@_searchValidationError</p>
             }
 
+            @if (DailyTrendPoints.Count > 1)
+            {
+                <section class="app-card signins-trend" aria-label="Daily sign-in trend">
+                    <div class="signins-panel__header">
+                        <div>
+                            <h2 class="signins-panel__title">Daily sign-in activity</h2>
+                            <div class="signins-panel__subtitle">Recent @report.Recent.Count sign-ins grouped by day</div>
+                        </div>
+                    </div>
+                    <Sparkline Points="@DailyTrendPoints" Tone="accent" AriaLabel="Daily sign-ins trend over recent events" />
+                </section>
+            }
+
+            @if (report.Apps.Count > 0)
+            {
+                <section class="app-card signins-apps" aria-label="Reach and cost by app">
+                    <div class="signins-panel__header">
+                        <div>
+                            <h2 class="signins-panel__title">Reach &amp; cost by app</h2>
+                            <div class="signins-panel__subtitle">Click an app to filter people below</div>
+                        </div>
+                    </div>
+                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Sign-in reach and cost per app">
+                        <RadzenDataGrid TItem="SignInAppReach" Data="@report.Apps"
+                                        Density="Density.Compact" AllowSorting="true"
+                                        RowClick="@(args => FilterByApp(args.Data?.App))"
+                                        class="signins-grid"
+                                        AriaLabel="Sign-in reach and 30-day cost by application">
+                            <Columns>
+                                <RadzenDataGridColumn Property="App" Title="App">
+                                    <Template Context="a">
+                                        <strong>@a.App</strong>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="People" Title="People" Width="5.5rem" TextAlign="TextAlign.Right" />
+                                <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.75rem" TextAlign="TextAlign.Right" />
+                                <RadzenDataGridColumn Property="Cost30Days" Title="30d cost" Width="6.25rem" TextAlign="TextAlign.Right">
+                                    <Template Context="a">
+                                        @(a.Cost30Days is > 0 and var c ? $"${c:F2}" : "—")
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="CostPerPerson" Title="$/person" Width="6.25rem" TextAlign="TextAlign.Right">
+                                    <Template Context="a">
+                                        @(a.CostPerPerson is > 0 and var cpp ? $"${cpp:F2}" : "—")
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="LastSeen" Title="Last seen" Width="6.75rem">
+                                    <Template Context="a">@RelativeTime.Format(a.LastSeen)</Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </div>
+                </section>
+            }
+
             <section class="signins-panels" aria-label="Recent and top users">
                 @foreach (var panel in new (string Title, string Subtitle, string AriaLabel, IReadOnlyList<SignInPerson> People)[]
                 {
-                    ("Past 10 users", "Most recent first", "Past 10 users, most recent first", RecentTenPeople),
-                    ("Top 10 users", "Most sign-ins first", "Top 10 users by sign-ins", TopTenPeople),
+                    (_showAllPeople ? $"All matching users ({TotalMatchingPeople})" : "Past 10 users", "Most recent first", "Recent users, most recent first", RecentPeople),
+                    (_showAllPeople ? $"All matching users by volume ({TotalMatchingPeople})" : "Top 10 users", "Most sign-ins first", "Top users by sign-ins", TopPeople),
                 })
                 {
                     <article class="app-card">
@@ -160,6 +251,35 @@
                     </article>
                 }
             </section>
+
+            @if (report.Recent.Count > 0)
+            {
+                <details class="app-card signins-recent-feed">
+                    <summary><strong>Recent sign-in events (@report.Recent.Count)</strong> · reverse chronological feed</summary>
+                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Recent sign-in events">
+                        <RadzenDataGrid TItem="SignInEvent" Data="@report.Recent"
+                                        Density="Density.Compact" AllowPaging="true" PageSize="15" AllowSorting="true"
+                                        class="signins-grid" AriaLabel="Recent sign-in events feed">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Timestamp" Title="When" Width="7.5rem">
+                                    <Template Context="ev">@RelativeTime.Format(ev.Timestamp)</Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="App" Title="App" Width="11rem" />
+                                <RadzenDataGridColumn Property="DisplayName" Title="Person">
+                                    <Template Context="ev">
+                                        <span>@ev.DisplayName</span>
+                                        @if (!string.IsNullOrWhiteSpace(ev.ClientInfo))
+                                        {
+                                            <div class="app-note">@ev.ClientInfo</div>
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="Provider" Title="Provider" Width="8rem" />
+                            </Columns>
+                        </RadzenDataGrid>
+                    </div>
+                </details>
+            }
         }
     }
     </DevErrorBoundary>

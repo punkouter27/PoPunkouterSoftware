@@ -81,14 +81,16 @@ public partial class AzureDashboard
         Clipboard.CopyAndNotifyAsync(text, "Azure CLI command copied to the clipboard.",
             "The clipboard is unavailable — copy the command manually.");
 
-    private async Task RestartSiteAsync(PriorityQueueItem item)
+    private Task RestartSiteAsync(PriorityQueueItem item) => RestartSiteByNameAsync(item.Item);
+
+    private async Task RestartSiteByNameAsync(string siteName)
     {
         try
         {
-            using var resp = await Api.RestartSiteAsync(item.Item);
+            using var resp = await Api.RestartSiteAsync(siteName);
             if (resp.IsSuccessStatusCode)
                 Notifications.Notify(NotificationSeverity.Success, "Restart sent",
-                    $"{item.Item} is restarting. Rescan in a minute to see whether it came back.");
+                    $"{siteName} is restarting. Rescan in a minute to see whether it came back.");
             else
                 Notifications.Notify(NotificationSeverity.Error, "Restart failed",
                     await ProblemDetailsParser.TryReadDetailAsync(resp) ?? $"The server rejected the restart ({(int)resp.StatusCode}).");
@@ -98,6 +100,12 @@ public partial class AzureDashboard
             Notifications.Notify(NotificationSeverity.Error, "Restart failed", ex.Message);
         }
     }
+
+    private static UptimeRow? MatchAttentionRow(OpsSummary summary, string attentionItem) =>
+        summary.Uptime.Rows
+            .OrderByDescending(r => r.Name.Length)
+            .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.Name)
+                && attentionItem.Contains(r.Name, StringComparison.OrdinalIgnoreCase));
 
     // /azure?focus=<service>, the outage notification's link: highlight and scroll to that uptime row once.
     [SupplyParameterFromQuery] public string? Focus { get; set; }

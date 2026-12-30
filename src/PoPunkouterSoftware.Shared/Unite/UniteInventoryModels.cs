@@ -96,6 +96,8 @@ public sealed class UniteInventoryItemDto
 
     public List<string> DeployedTo { get; set; } = [];
     public Dictionary<string, string> DeployedShas { get; set; } = [];
+    /// <summary>Headless-Blender / skinned mesh detail level (0 = primitive shapes only, 1+ = skinned mesh level).</summary>
+    public int MeshDetailLevel { get; set; }
     public string Where { get; set; } = "";
     public string Details { get; set; } = "";
     public DateTimeOffset? UpdatedAt { get; set; }
