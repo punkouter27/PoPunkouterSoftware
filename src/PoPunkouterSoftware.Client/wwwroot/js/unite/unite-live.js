@@ -4,6 +4,7 @@ import * as THREE from "../../lib/unite/three/three.module.min.js";
 import { OrbitControls } from "../../lib/unite/three/OrbitControls.js";
 import { GLTFLoader } from "../../lib/unite/three/GLTFLoader.js";
 import { buildGantryStand, buildSupineMat } from "./unite-gantry-stand.js";
+import { applyStudioLighting, setMeshShaderMode } from "./unite-vfx.js";
 
 const API = "/api/global/unite";
 const players = new Map();
@@ -286,6 +287,7 @@ export function start(canvas, opts, dotnet) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x141821);
+  applyStudioLighting(renderer, scene, { outdoor: false });
   const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
   camera.up.set(0, 0, 1);
 
@@ -520,6 +522,17 @@ export function setView(id, view) {
   if (!p) return;
   p.view = { skin: !!view?.skin, physics: !!view?.physics };
   applyView(p);
+  scheduleRender(p);
+}
+
+/** Item 2: Toggle PBR / Glass / X-Ray shader mode on live viewer meshes. */
+export function setShaderMode(id, mode = "pbr") {
+  const p = players.get(id);
+  if (!p) return;
+  for (const obj of p.objects.values()) {
+    if (!obj.userData.plane) setMeshShaderMode(obj, mode);
+  }
+  if (p.skin?.root) setMeshShaderMode(p.skin.root, mode);
   scheduleRender(p);
 }
 

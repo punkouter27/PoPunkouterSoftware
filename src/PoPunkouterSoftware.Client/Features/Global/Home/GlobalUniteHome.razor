@@ -345,7 +345,7 @@
                                                           title="@(atBehaviorCap ? $"Maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")"
                                                           aria-label="@(atBehaviorCap ? $"Add behavior disabled: maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")" />
                                         </span>
-                                        @if (CanRefineMesh)
+                                        @if (CanRefineMesh(model))
                                         {
                                             var curLv = model.Model.MeshDetailLevel;
                                             var nextLv = curLv + 1;
@@ -359,6 +359,11 @@
                                                               IsBusy="@isRefiningThis"
                                                               title="@(curLv > 0 ? $"Add more mesh detail to {model.Name} with headless Blender (Lv {curLv} -> Lv {nextLv})" : $"Generate a skinned mesh for {model.Name} with headless Blender (Lv 1)")"
                                                               aria-label="@($"Add Blender mesh detail to {model.Name} (level {curLv} to {nextLv})")" />
+                                                <a class="unite-btn-subtle rz-button rz-button-xs rz-light"
+                                                   href="@($"/api/global/models/{Uri.EscapeDataString(model.Id)}/source.blend")"
+                                                   download="@($"{model.Id}.blend")"
+                                                   title="@($"Download editable Blender scene for {model.Name} (.blend)")"
+                                                   aria-label="@($"Download Blender scene for {model.Name}")">.blend</a>
                                             </span>
                                         }
                                         @if (CanOpenExport(model))

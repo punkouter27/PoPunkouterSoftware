@@ -69,6 +69,7 @@ UPLOAD_PREFIX = os.environ.get("UNITE_UPLOAD_PREFIX", "https://stpopunkoutersoft
 MAX_UPLOAD = 200 * 1024 * 1024
 UPLOAD_STEPS = ("upload", "convert", "physics", "skin", "checks", "catalogue")
 CUSTOM_SKINNED_STEPS = ("physics", "skin", "checks", "catalogue")
+REFINE_MESH_STEPS = ("skin", "checks", "catalogue")
 DEFAULT_MODEL_STEPS = ("physics", "checks", "catalogue")
 CONVENTIONS = ("auto", "mixamo", "ue5", "generic")
 FORWARDS = ("auto", "+x", "-x", "+y", "-y", "+z", "-z")
@@ -138,6 +139,8 @@ def sync_one(cid: str) -> bool:
     """Copies one cloud model into creatures/ (fresh); False when the store has no files for it."""
     prefix = f"{cid}/files/"
     names = [b.name for b in container().list_blobs(name_starts_with=prefix)]
+    if not names:
+        return False
     cdir = CREATURES / cid
     if cdir.is_dir():
         shutil.rmtree(cdir)
@@ -148,9 +151,8 @@ def sync_one(cid: str) -> bool:
         target = cdir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(container().download_blob(name).readall())
-    if names:
-        (cdir / ".cloud").write_text("from the blob store\n", encoding="utf-8")
-    return bool(names)
+    (cdir / ".cloud").write_text("from the blob store\n", encoding="utf-8")
+    return True
 
 
 def delete_prefix(cid: str) -> int:
@@ -176,6 +178,7 @@ def content_type(path: str) -> str:
         ".webp": "image/webp",
         ".js": "text/javascript",
         ".glb": "model/gltf-binary",
+        ".blend": "application/octet-stream",
         ".stl": "model/stl",
         ".png": "image/png",
     }.get(Path(path).suffix.lower(), "application/octet-stream")
@@ -312,6 +315,8 @@ def import_args(body: dict, cid: str, path: Path) -> list[str]:
 def model_steps(body: dict) -> tuple[str, ...]:
     if body.get("mode") == "upload":
         return UPLOAD_STEPS
+    if body.get("mode") == "refine":
+        return REFINE_MESH_STEPS
     if body.get("mode") == "custom" and body.get("generateMesh") is True:
         return CUSTOM_SKINNED_STEPS
     return DEFAULT_MODEL_STEPS
@@ -509,6 +514,51 @@ def build(job: Job, body: dict) -> None:
     finally:
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+def refine_mesh(job: Job, body: dict) -> None:
+    cid = job.model_id
+    try:
+        with _build_lock:
+            if built_in(cid):
+                raise RuntimeError(
+                    f"'{cid}' is a built-in repo model; refine its mesh on your PC (localhost:8000) so changes stay in git."
+                )
+            job.add(f"Fetching cloud model '{cid}' from the blob store...")
+            if not sync_one(cid):
+                raise RuntimeError(f"Model '{cid}' was not found in the cloud model store.")
+
+            job.begin("skin")
+            code, result = run_step(job, ["unite_blender_skin.py", cid, "--refine", "--json"], TOOLS)
+            job.result = result
+            if code != 0 or not (result or {}).get("ok"):
+                err = (result or {}).get("error")
+                raise RuntimeError(err or f"Blender mesh refinement stopped (exit {code}). See the log.")
+            skin = CREATURES / cid / "skin.glb"
+            if (
+                skin.is_file()
+                and (TOOLS / "unite_asset_opt.py").is_file()
+                and run_step(job, ["unite_asset_opt.py", str(skin), "--no-cli"], TOOLS)[0] != 0
+            ):
+                job.add("note: skin.glb optimization skipped; the model itself is ready.")
+            job.finish("skin")
+
+            job.begin("checks")
+            for check in (["check_creatures.py", cid], ["build_skin.py", "--check", cid]):
+                if run_step(job, check, TOOLS)[0] != 0:
+                    raise RuntimeError("The refined mesh did not pass the UNITE checks. See the log.")
+            job.finish("checks")
+
+            job.begin("catalogue")
+            code, _ = run_step(job, [str(GLOBAL_SCRIPTS / "unite_gallery.py"), "--creature", cid], GLOBAL_SCRIPTS)
+            if code != 0:
+                job.add(f"note: preview turntable skipped (unite_gallery.py exited {code}); the model itself is ready.")
+            store(job, cid)
+            job.finish("catalogue")
+            with job.lock:
+                job.state = "done"
+    except Exception as ex:  # noqa: BLE001 - every failure is reported on the job
+        job.fail(str(ex))
 
 
 def catalogue_entry(cid: str) -> dict:
@@ -1226,8 +1276,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not ID_RE.match(cid):
                     error = "id must be 2-32 lowercase letters, digits or _, starting with a letter"
                     return self.reply(400, {"error": error})
-                if body.get("mode") not in ("preset", "custom", "upload"):
-                    return self.reply(400, {"error": "mode must be preset, custom or upload"})
+                if body.get("mode") not in ("preset", "custom", "upload", "refine"):
+                    return self.reply(400, {"error": "mode must be preset, custom, upload or refine"})
+                if body.get("mode") == "refine":
+                    return self.start(Job(cid, model_steps(body)), refine_mesh, body)
                 if body.get("mode") == "preset":
                     preset_args(body)
                 if body.get("mode") == "upload":

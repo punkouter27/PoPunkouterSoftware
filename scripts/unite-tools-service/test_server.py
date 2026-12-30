@@ -160,6 +160,7 @@ class InputChecks(unittest.TestCase):
         self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": False}), server.DEFAULT_MODEL_STEPS)
         self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": "false"}), server.DEFAULT_MODEL_STEPS)
         self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": True}), server.CUSTOM_SKINNED_STEPS)
+        self.assertEqual(server.model_steps({"mode": "refine"}), server.REFINE_MESH_STEPS)
         self.assertEqual(server.model_steps({"mode": "upload"}), server.UPLOAD_STEPS)
 
     def test_last_json_line_is_the_tool_summary(self) -> None:

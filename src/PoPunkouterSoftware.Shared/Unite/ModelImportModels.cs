@@ -25,6 +25,9 @@ public sealed class ModelGenerateRequest
     public bool? Actuated { get; set; }
     public string? Feedback { get; set; }
     public string? PreviousMjcf { get; set; }
+
+    /// <summary>Optional base64 data URL (PNG/JPEG/WebP) of a reference sketch/photo for Azure Vision image-to-MJCF.</summary>
+    public string? ImageDataUrl { get; set; }
 }
 
 /// <summary>Body of <c>POST /api/global/models/preview-mjcf</c>.</summary>

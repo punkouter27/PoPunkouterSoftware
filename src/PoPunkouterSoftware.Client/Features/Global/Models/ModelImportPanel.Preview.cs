@@ -40,6 +40,33 @@ public partial class ModelImportPanel
         _ => ("auto", null),
     };
 
+    private string? _referenceImageDataUrl;
+    private string? _referenceImageName;
+
+    private async Task OnReferenceImageSelectedAsync(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null)
+        {
+            _referenceImageDataUrl = null;
+            _referenceImageName = null;
+            return;
+        }
+        const long maxBytes = 4 * 1024 * 1024;
+        if (file.Size > maxBytes)
+        {
+            _problem = "Reference image must be 4 MB or smaller (PNG, JPEG, or WebP).";
+            return;
+        }
+        await using var stream = file.OpenReadStream(maxBytes, _stop.Token);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms, _stop.Token);
+        var mime = string.IsNullOrWhiteSpace(file.ContentType) ? "image/png" : file.ContentType;
+        _referenceImageDataUrl = $"data:{mime};base64,{Convert.ToBase64String(ms.ToArray())}";
+        _referenceImageName = file.Name;
+        _problem = null;
+    }
+
     private async Task GeneratePreviewAsync()
     {
         _problem = null;
@@ -55,6 +82,7 @@ public partial class ModelImportPanel
             Category = cat,
             Kind = _genKind,
             Actuated = actuated,
+            ImageDataUrl = _referenceImageDataUrl,
         }, _stop.Token), updateId: true);
     }
 

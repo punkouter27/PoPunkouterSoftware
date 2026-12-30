@@ -69,4 +69,12 @@ public sealed partial class PortfolioApiClient
             return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not add mesh detail ({(int)resp.StatusCode}).");
     }
+
+    /// <summary>Fetches a deterministic PCG arena heightfield &amp; UE5 descriptor from <c>/api/global/playground/pcg</c>.</summary>
+    public async Task<System.Text.Json.JsonElement?> GetPlaygroundPcgAsync(string preset, int seed, CancellationToken ct = default)
+    {
+        var json = await _http.GetStringAsync($"/api/global/playground/pcg?preset={Uri.EscapeDataString(preset)}&seed={seed}&n=65&halfSize=5.5", ct);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
 }

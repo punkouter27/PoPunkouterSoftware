@@ -9,6 +9,11 @@ import {
   BUMPY_HFIELD, GANTRY_STAND_ROW, PLAYGROUND_BOXES, PLAYGROUND_ZONES, sampleBumpyNorm,
 } from "./unite-playground-terrain.js";
 import { buildGantryStand, buildSupineMat } from "./unite-gantry-stand.js";
+import {
+  applyStudioLighting, createContactHeatmap, createForceVisualizer, createInstancedPerimeter,
+  createParticleSystem, createSoftMat, createWaterPuddle, hasWebGpuSupport, setMeshShaderMode,
+} from "./unite-vfx.js";
+import { UniteAudioEngine } from "./unite-audio.js";
 
 const WORKER_URL = new URL("./unite-playground-worker.js", import.meta.url);
 const MAX_WORKERS = 2;
@@ -189,6 +194,8 @@ function buildPlaygroundLandscape(world) {
   hfMesh.position.set(hf.centerX, hf.centerY, 0.003);
   hfMesh.receiveShadow = true;
   hfMesh.castShadow = true;
+  hfMesh.userData.isPcgHeightfield = true;
+  world.userData.hfMesh = hfMesh;
   world.add(hfMesh);
 
   // Static boxes: Ramps, Plateau, Stairs, Curbs, Hurdles, Pillars
@@ -456,6 +463,25 @@ export function createPlayground(canvas, dotNetRef) {
   scene.add(world);
   buildPlaygroundLandscape(world);
 
+  // Studio PBR + procedural HDR IBL reflections (Item 1)
+  applyStudioLighting(renderer, scene, { outdoor: true });
+
+  // Water puddle/ripple shader zone (Item 3), GPU particles (Item 4), contact heatmap (Item 8),
+  // deformable soft-mat <flexcomp> (Item 9), instanced perimeter bollards (Item 7), force vectors (Item 10)
+  const waterPuddle = createWaterPuddle({ x: 5.2, y: -3.8, radius: 2.6 });
+  world.add(waterPuddle.mesh);
+  const particles = createParticleSystem(260);
+  world.add(particles.points);
+  const heatmap = createContactHeatmap({ halfExtent: 16.0, size: 128 });
+  world.add(heatmap.mesh);
+  const softMat = createSoftMat({ x: -5.5, y: -3.8, width: 4.2, depth: 3.2, segs: 22 });
+  world.add(softMat.mesh);
+  const perimeter = createInstancedPerimeter({ radius: 17.5, count: 24 });
+  world.add(perimeter.mesh);
+  const forces = createForceVisualizer(16);
+  world.add(forces.group);
+  const audio = new UniteAudioEngine();
+
   // Selection ring under the currently selected agent
   const selectRing = new THREE.Mesh(
     new THREE.RingGeometry(0.48, 0.62, 36),
@@ -496,6 +522,11 @@ export function createPlayground(canvas, dotNetRef) {
     contextLost: false,
     wasPlayingBeforeLoss: false,
     env: { gravityScale: 1.0, friction: 1.0, windMps: 0.0, noiseScale: 0.0, motorScale: 1.0 },
+    waterPuddle, particles, heatmap, softMat, perimeter, forces, audio,
+    shaderMode: "pbr",
+    lastFrameMs: performance.now(),
+    prevAgentPos: new Map(),
+    sparklineSamples: [],
     loader: new GLTFLoader(),
     raycaster: new THREE.Raycaster(),
     pointer: new THREE.Vector2(),
@@ -623,6 +654,54 @@ export function createPlayground(canvas, dotNetRef) {
     } else {
       selectRing.visible = false;
     }
+
+    const dt = Math.min(0.05, Math.max(0.001, (now - (pg.lastFrameMs || now)) * 0.001));
+    pg.lastFrameMs = now;
+    const tSec = now * 0.001;
+    const agentSnapshots = [];
+    for (const [aid, ag] of pg.agents) {
+      if (!ag.ready) continue;
+      const prev = pg.prevAgentPos.get(aid);
+      const vx = prev ? (ag.rootPos.x - prev.x) / dt : 0;
+      const vy = prev ? (ag.rootPos.y - prev.y) / dt : 0;
+      pg.prevAgentPos.set(aid, { x: ag.rootPos.x, y: ag.rootPos.y });
+      agentSnapshots.push({
+        agentId: aid, x: ag.rootPos.x, y: ag.rootPos.y, z: ag.rootPos.z,
+        vx, vy, speed: ag.speed || 0, fell: !!ag.fell,
+      });
+      if (ag.speed > 0.25 && Math.random() < Math.min(0.28, ag.speed * 0.14)) {
+        const hitWater = pg.waterPuddle.inject(ag.rootPos.x, ag.rootPos.y, 0.35 + ag.speed * 0.45, tSec);
+        if (hitWater) {
+          pg.particles.emit(ag.rootPos.x, ag.rootPos.y, 0.06, 3, { color: [0.76, 0.92, 1.0], speed: 0.9, lift: 1.1, pSize: 0.22 });
+          pg.audio.playFootstep(aid, { surface: "water", speed: ag.speed, x: ag.rootPos.x, y: ag.rootPos.y, z: 0.05 });
+        } else {
+          pg.particles.emit(ag.rootPos.x, ag.rootPos.y, 0.04, 1, { color: [0.80, 0.76, 0.70], speed: 0.45, lift: 0.45, pSize: 0.26 });
+          const surf = ag.zone?.toLowerCase().includes("bumpy") ? "rocky"
+            : ag.zone?.toLowerCase().includes("stair") ? "stairs" : "concrete";
+          pg.audio.playFootstep(aid, { surface: surf, speed: ag.speed, x: ag.rootPos.x, y: ag.rootPos.y, z: 0.05 });
+        }
+        pg.heatmap.stamp(ag.rootPos.x, ag.rootPos.y, Math.min(1.0, ag.speed * 0.65));
+      }
+      if (ag.fell && !ag._vocalFell) {
+        ag._vocalFell = true;
+        pg.particles.emit(ag.rootPos.x, ag.rootPos.y, 0.12, 8, { color: [0.92, 0.65, 0.42], speed: 1.2, lift: 0.9, pSize: 0.38 });
+        pg.audio.playVocal(aid, { kind: ag.creatureId, fell: true, speed: ag.speed, x: ag.rootPos.x, y: ag.rootPos.y });
+      } else if (!ag.fell) {
+        ag._vocalFell = false;
+        if (Math.random() < 0.0025) {
+          pg.audio.playVocal(aid, { kind: ag.creatureId, fell: false, speed: ag.speed, x: ag.rootPos.x, y: ag.rootPos.y });
+        }
+        if (ag.speed > 1.1 && Math.random() < 0.05) {
+          pg.audio.playServoBlip(ag.speed, { x: ag.rootPos.x, y: ag.rootPos.y });
+        }
+      }
+    }
+    pg.waterPuddle.update(tSec);
+    pg.particles.update(dt);
+    pg.heatmap.update();
+    pg.softMat.update(dt, agentSnapshots);
+    pg.forces.update(agentSnapshots);
+    pg.audio.setListener(camera.position.x, -camera.position.z, camera.position.y);
 
     controls.update();
     renderer.render(scene, camera);
@@ -1023,7 +1102,119 @@ export function disposePlayground(instanceId) {
   }
   pg.workerPool.length = 0;
   pg.skinBufferCache.clear();
+  pg.waterPuddle?.dispose?.();
+  pg.particles?.dispose?.();
+  pg.heatmap?.dispose?.();
+  pg.softMat?.dispose?.();
+  pg.perimeter?.dispose?.();
+  pg.forces?.dispose?.();
+  pg.audio?.dispose?.();
   pg.controls?.dispose();
   pg.renderer?.dispose();
   instances.delete(instanceId);
+}
+
+/** Item 2: Toggle PBR / Glass (refraction) / X-Ray (Fresnel) shader mode on every spawned agent. */
+export function setShaderMode(instanceId, mode = "pbr") {
+  const pg = instances.get(instanceId);
+  if (!pg) return;
+  pg.shaderMode = mode;
+  for (const ag of pg.agents.values()) {
+    for (const obj of ag.objects.values()) setMeshShaderMode(obj, mode);
+    if (ag.skin?.root) setMeshShaderMode(ag.skin.root, mode);
+  }
+}
+
+/** Items 12–14: Toggle procedural/spatial Web Audio cues (muted by default). */
+export async function setAudioEnabled(instanceId, enabled) {
+  const pg = instances.get(instanceId);
+  if (!pg) return false;
+  return pg.audio.setEnabled(Boolean(enabled));
+}
+
+/** Item 8: Toggle ground contact/foot-pressure heatmap. */
+export function setShowHeatmap(instanceId, visible) {
+  instances.get(instanceId)?.heatmap?.setVisible(Boolean(visible));
+}
+
+/** Item 10: Toggle 3D force/velocity arrows & load rings. */
+export function setShowForces(instanceId, visible) {
+  instances.get(instanceId)?.forces?.setVisible(Boolean(visible));
+}
+
+/** Item 7: Report browser WebGPU capability & active shader mode. */
+export function getCapabilities(instanceId) {
+  const pg = instances.get(instanceId);
+  return {
+    webGpu: hasWebGpuSupport(),
+    shaderMode: pg?.shaderMode ?? "pbr",
+    audioEnabled: pg?.audio?.enabled ?? false,
+  };
+}
+
+/** Item 20: Live PCG heightfield arena swap driven by GET /api/global/playground/pcg. */
+export function applyPcgArena(instanceId, payload) {
+  const pg = instances.get(instanceId);
+  if (!pg || !payload?.heights || !payload?.n) return false;
+  const old = pg.world.userData.hfMesh;
+  if (old) {
+    pg.world.remove(old);
+    old.geometry?.dispose?.();
+    old.material?.dispose?.();
+  }
+  const n = payload.n;
+  const half = payload.halfSizeM || 5.5;
+  const topM = Math.max(0.02, payload.topM || 0.08);
+  const geo = new THREE.PlaneGeometry(half * 2, half * 2, n - 1, n - 1);
+  const posAttr = geo.attributes.position;
+  const colors = new Float32Array(n * n * 3);
+  const rgba = payload.rgba || [0.45, 0.42, 0.38, 1];
+  const colLow = new THREE.Color(rgba[0] * 0.65, rgba[1] * 0.65, rgba[2] * 0.65);
+  const colHigh = new THREE.Color(Math.min(1, rgba[0] * 1.25), Math.min(1, rgba[1] * 1.25), Math.min(1, rgba[2] * 1.25));
+  const tmpC = new THREE.Color();
+  for (let row = 0; row < n; row++) {
+    const iy = (n - 1) - row;
+    for (let ix = 0; ix < n; ix++) {
+      const idx = row * n + ix;
+      const h = payload.heights[iy * n + ix] ?? 0;
+      posAttr.setZ(idx, h * topM * 2.2);
+      tmpC.copy(colLow).lerp(colHigh, h);
+      colors[idx * 3] = tmpC.r;
+      colors[idx * 3 + 1] = tmpC.g;
+      colors[idx * 3 + 2] = tmpC.b;
+    }
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 }),
+  );
+  mesh.position.set(BUMPY_HFIELD.centerX, BUMPY_HFIELD.centerY, 0.004);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  mesh.userData.isPcgHeightfield = true;
+  pg.world.userData.hfMesh = mesh;
+  pg.world.add(mesh);
+  return true;
+}
+
+/** Item 17: One-shot browser Web Speech API voice command capture (graceful fallback when unsupported). */
+export function listenVoiceCommand() {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec) {
+    return Promise.resolve({ ok: false, transcript: "", error: "Speech recognition is not supported in this browser (try Edge or Chrome)." });
+  }
+  return new Promise((resolve) => {
+    const rec = new Rec();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    let done = false;
+    const finish = (res) => { if (!done) { done = true; resolve(res); } };
+    rec.onresult = (e) => finish({ ok: true, transcript: e.results?.[0]?.[0]?.transcript ?? "", error: "" });
+    rec.onerror = (e) => finish({ ok: false, transcript: "", error: `Voice error: ${e.error ?? "unknown"}` });
+    rec.onend = () => finish({ ok: false, transcript: "", error: "No speech heard." });
+    try { rec.start(); } catch (err) { finish({ ok: false, transcript: "", error: String(err?.message ?? err) }); }
+  });
 }

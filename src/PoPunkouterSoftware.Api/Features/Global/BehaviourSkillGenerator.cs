@@ -30,6 +30,13 @@ public sealed class BehaviourSkillGenerator(
 
     public bool IsAvailable => ai.IsEnabled;
 
+    private string? FastDeploymentOverride =>
+        config["BehaviourGenerator:FastDeployment"] is { Length: > 0 } fast
+            ? fast
+            : config["AzureOpenAI:FastDeployment"] is { Length: > 0 } shared
+                ? shared
+                : AiTriageService.DefaultDeployment;
+
     private string? DeploymentOverride =>
         config["BehaviourGenerator:Deployment"] is { Length: > 0 } dep ? dep : null;
 
@@ -66,8 +73,13 @@ public sealed class BehaviourSkillGenerator(
                   "read env attributes directly (env.home_z) and use `key in dict` / dict.get for optional keys.\n\n" +
                   $"Previous output (fix the issue and return the full corrected JSON):\n{TextFormat.Truncate(lastOutput ?? "", 2500)}";
 
-            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: MaxCompletionTokens,
-                DeploymentOverride, validKeyframe, bypassCache: true, ct: ct);
+            // Two-tier AI routing: cheap/fast Azure deployment on attempt 1; escalate to reasoning deployment on retry.
+            var deployment = attempt == 1 ? FastDeploymentOverride : (DeploymentOverride ?? FastDeploymentOverride);
+            var tokenBudget = attempt == 1 && !string.Equals(deployment, DeploymentOverride, StringComparison.OrdinalIgnoreCase)
+                ? 4500
+                : MaxCompletionTokens;
+            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: tokenBudget,
+                deployment, validKeyframe, bypassCache: true, ct: ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
                 return (null, AiTriageService.FormatConfigError(completion.Reason, "reward"));
 

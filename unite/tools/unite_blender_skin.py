@@ -255,6 +255,27 @@ for i, g in accent_geoms:
         "faces": af,
     })
 
+# Save editable .blend scene and optional Smart UV unwrap when requested (items 18 & 19).
+save_blend_path = spec.get("save_blend_path")
+if save_blend_path:
+    blend_mesh = bpy.data.meshes.new(f"{spec.get('creature', 'model')}_shell")
+    blend_mesh.from_pydata([tuple(v) for v in sv], [], [tuple(f) for f in sf])
+    blend_mesh.update()
+    blend_obj = bpy.data.objects.new(f"{spec.get('creature', 'model')}_shell", blend_mesh)
+    bpy.context.collection.objects.link(blend_obj)
+    for poly in blend_mesh.polygons:
+        poly.use_smooth = True
+    if spec.get("unwrap_uv"):
+        bpy.ops.object.select_all(action="DESELECT")
+        blend_obj.select_set(True)
+        bpy.context.view_layer.objects.active = blend_obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.02)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.wm.save_as_mainfile(filepath=save_blend_path)
+    print(f"BLENDER_BLEND_SAVED path={save_blend_path}")
+
 import numpy as np
 np.savez_compressed(
     out_npz,
@@ -263,7 +284,7 @@ np.savez_compressed(
     shell_faces=np.asarray(sf, dtype=np.int32),
 )
 with open(out_meta, "w", encoding="utf-8") as f:
-    json.dump({"accents": accents_out, "shell_verts": len(sv), "shell_faces": len(sf), "level": level}, f)
+    json.dump({"accents": accents_out, "shell_verts": len(sv), "shell_faces": len(sf), "level": level, "blend_saved": bool(save_blend_path)}, f)
 print(f"BLENDER_SKIN_OK level={level} shell_verts={len(sv)} shell_faces={len(sf)} accents={len(accents_out)}")
 """
 
@@ -677,12 +698,65 @@ def _refine_existing_artist_skin(cid: str, target_level: int, prev_level: int, b
     }
 
 
+def _export_decimated_lods(
+    cdir: Path,
+    ratios: tuple[tuple[str, float], ...] = (("skin_lod1.glb", 0.5), ("skin_lod2.glb", 0.25)),
+) -> list[str]:
+    """Generate lightweight decimated glTF LOD files preserving valid skin attributes and bones."""
+    src = cdir / BS.SKIN
+    if not src.is_file():
+        return []
+    gltf, binary = BS._read_glb(src)
+    exported: list[str] = []
+    for fname, ratio in ratios:
+        lod_gltf = json.loads(json.dumps(gltf))
+        lod_bin = bytearray(binary)
+        for mesh in lod_gltf.get("meshes", []):
+            for prim in mesh.get("primitives", []):
+                if "indices" not in prim:
+                    continue
+                idx_acc = prim["indices"]
+                idx = BS._accessor(gltf, binary, idx_acc).reshape(-1, 3)
+                step = max(2, int(round(1.0 / max(0.05, ratio))))
+                sub = idx[::step]
+                if len(sub) < 4:
+                    continue
+                acc_obj = lod_gltf["accessors"][idx_acc]
+                if acc_obj["componentType"] == 5125:
+                    raw = sub.astype(np.uint32).tobytes()
+                elif acc_obj["componentType"] == 5123:
+                    raw = sub.astype(np.uint16).tobytes()
+                else:
+                    continue
+                pad = (4 - (len(lod_bin) % 4)) % 4
+                lod_bin.extend(b"\x00" * pad)
+                new_bv_idx = len(lod_gltf["bufferViews"])
+                lod_gltf["bufferViews"].append({
+                    "buffer": 0,
+                    "byteOffset": len(lod_bin),
+                    "byteLength": len(raw),
+                    "target": 34963,
+                })
+                lod_bin.extend(raw)
+                lod_gltf["buffers"][0]["byteLength"] = len(lod_bin)
+                acc_obj["bufferView"] = new_bv_idx
+                acc_obj["byteOffset"] = 0
+                acc_obj["count"] = int(sub.size)
+        lod_gltf.setdefault("asset", {}).setdefault("extras", {}).setdefault("unite", {})["lod_ratio"] = ratio
+        BS._write_glb(cdir / fname, lod_gltf, bytes(lod_bin))
+        exported.append(fname)
+    return exported
+
+
 def build_blender_skin(
     cid: str,
     blender_exe: str | None = None,
     *,
     refine: bool = False,
     level: int | None = None,
+    save_blend: bool = True,
+    export_lods: bool = False,
+    unwrap_uv: bool = False,
 ) -> dict:
     import mujoco
 
@@ -776,13 +850,17 @@ def build_blender_skin(
         script_path = tmp_p / "sculpt.py"
         out_npz = tmp_p / "mesh.npz"
         out_meta = tmp_p / "meta.json"
+        save_blend_target = (cdir / "source.blend") if save_blend else None
         spec_path.write_text(
             json.dumps(
                 {
+                    "creature": cid,
                     "detail_level": target_level,
                     "voxel_size": voxel_size,
                     "target_polys": target_polys,
                     "geoms": geoms,
+                    "save_blend_path": str(save_blend_target) if save_blend_target else None,
+                    "unwrap_uv": bool(unwrap_uv),
                 }
             ),
             encoding="utf-8",
@@ -961,6 +1039,9 @@ def build_blender_skin(
     out_glb = cdir / BS.SKIN
     BS._write_glb(out_glb, gltf, bytes(bin_.data))
     _stamp_import_json(cdir, target_level)
+    lod_files = _export_decimated_lods(cdir) if export_lods else []
+    blend_file = cdir / "source.blend"
+    blend_rel = f"creatures/{cid}/source.blend" if save_blend and blend_file.is_file() else None
 
     errs = BS.check(cid)
     if errs:
@@ -975,6 +1056,9 @@ def build_blender_skin(
         "id": cid,
         "creature": cid,
         "skin_glb": rel_glb,
+        "blend_file": blend_rel,
+        "lods": lod_files,
+        "uv_unwrapped": bool(unwrap_uv),
         "bytes": out_glb.stat().st_size,
         "bones": len(bodies),
         "verts": total_verts,
@@ -992,10 +1076,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--refine", action="store_true", help="Increment mesh detail level on each run (0->1->2->3...)")
     ap.add_argument("--level", type=int, default=None, help="Explicit target detail level (>= 1)")
     ap.add_argument("--blender", default=None, help="Explicit path to blender executable")
+    ap.add_argument("--no-save-blend", action="store_true", help="Skip saving editable creatures/<id>/source.blend")
+    ap.add_argument("--export-lods", action="store_true", help="Also emit decimated skin_lod1.glb and skin_lod2.glb")
+    ap.add_argument("--unwrap-uv", action="store_true", help="Run Smart UV Project on the saved .blend scene")
     ap.add_argument("--json", action="store_true", help="Emit single-line JSON summary to stdout")
     a = ap.parse_args(argv)
     try:
-        res = build_blender_skin(a.creature, a.blender, refine=a.refine, level=a.level)
+        res = build_blender_skin(
+            a.creature,
+            a.blender,
+            refine=a.refine,
+            level=a.level,
+            save_blend=not a.no_save_blend,
+            export_lods=a.export_lods,
+            unwrap_uv=a.unwrap_uv,
+        )
         if a.json:
             print(json.dumps(res))
         else:

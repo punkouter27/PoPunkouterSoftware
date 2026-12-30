@@ -67,6 +67,76 @@ internal static partial class PlaygroundEndpoints
             })
             .WithName("GetPlaygroundBrainFile");
 
+        // Deterministic PCG arena generator (mirrors unite/tools/unite_pcg.py) for live Playground & UE5 PCG export.
+        group.MapGet("/pcg", (string? preset, int? seed, int? n, double? halfSize) =>
+            {
+                var p = (preset ?? "rocky").Trim().ToLowerInvariant();
+                if (!PcgPresetConfigs.TryGetValue(p, out var cfg))
+                    return Results.BadRequest(new { error = "preset must be rocky, stairs, curbs, court, track, or soft_mat" });
+                var gridN = Math.Clamp(n ?? 65, 17, 129);
+                var half = Math.Clamp(halfSize ?? 5.5, 2.0, 20.0);
+                var s = seed ?? 20261204;
+                var cell = (2.0 * half) / (gridN - 1);
+                var rng = new Random(s);
+                var phases = Enumerable.Range(0, 4)
+                    .Select(_ => (fx: 0.3 + rng.NextDouble() * 1.1, fy: 0.3 + rng.NextDouble() * 1.1, ph: rng.NextDouble() * Math.Tau))
+                    .ToArray();
+                var heights = new float[gridN * gridN];
+                for (var r = 0; r < gridN; r++)
+                {
+                    var y = r * cell - half;
+                    for (var c = 0; c < gridN; c++)
+                    {
+                        var x = c * cell - half;
+                        double v = p switch
+                        {
+                            "stairs" => Math.Max(Math.Abs(x), Math.Abs(y)) < 0.8 ? 0.0 : Math.Min(1.0, Math.Floor((Math.Max(Math.Abs(x), Math.Abs(y)) - 0.8) / 0.45) * 0.34),
+                            "curbs" => (Math.Abs(x) % 2.2) is >= 0.9 and <= 1.35 ? 0.85 : 0.0,
+                            "court" or "track" => 0.05 + 0.05 * Math.Sin(r * 0.15) * Math.Cos(c * 0.15),
+                            "soft_mat" => 0.2 + 0.12 * Math.Sin(r * 0.25) * Math.Sin(c * 0.25),
+                            _ => ComputeRocky(x, y, phases, rng),
+                        };
+                        heights[r * gridN + c] = (float)Math.Clamp(v, 0.0, 1.0);
+                    }
+                }
+                return Results.Ok(new
+                {
+                    preset = p,
+                    seed = s,
+                    n = gridN,
+                    halfSizeM = half,
+                    topM = cfg.TopM,
+                    friction = cfg.Friction,
+                    solref = cfg.Solref,
+                    ueLightingProfile = cfg.Lighting,
+                    rgba = cfg.Rgba,
+                    description = cfg.Description,
+                    heights,
+                    uePcgArena = new { version = 1, preset = p, seed = s, gridSize = gridN, halfSizeM = half, topM = cfg.TopM, friction = cfg.Friction, lightingProfile = cfg.Lighting },
+                });
+            })
+            .WithName("GetPlaygroundPcgArena");
+
         return app;
+    }
+
+    private sealed record PcgConfig(double TopM, double Friction, double[] Solref, string Lighting, double[] Rgba, string Description);
+
+    private static readonly Dictionary<string, PcgConfig> PcgPresetConfigs = new(StringComparer.Ordinal)
+    {
+        ["stairs"] = new(0.18, 0.95, [0.02, 1.0], "lab_neutral", [0.50, 0.52, 0.56, 1.0], "Concentric stepped stairs & curbs"),
+        ["curbs"] = new(0.08, 0.9, [0.02, 1.0], "lab_neutral", [0.48, 0.49, 0.51, 1.0], "Urban curb ledges and tactile strips"),
+        ["court"] = new(0.01, 1.15, [0.018, 1.0], "court_megalights", [0.72, 0.56, 0.36, 1.0], "Hardwood basketball court"),
+        ["track"] = new(0.02, 1.05, [0.02, 1.0], "track_stadium", [0.66, 0.27, 0.22, 1.0], "High-grip oval athletics track"),
+        ["soft_mat"] = new(0.015, 0.82, [0.048, 0.72], "lab_neutral", [0.24, 0.42, 0.62, 1.0], "Compliant deformable gym mat"),
+        ["rocky"] = new(0.03, 0.9, [0.02, 1.0], "outdoor_overcast", [0.45, 0.42, 0.38, 1.0], "Natural rocky/lumpy R37 heightfield"),
+    };
+
+    private static double ComputeRocky(double x, double y, (double fx, double fy, double ph)[] phases, Random rng)
+    {
+        var val = 0.5;
+        for (var i = 0; i < phases.Length; i++)
+            val += (0.25 / (i + 1)) * Math.Sin(x * phases[i].fx + phases[i].ph) * Math.Cos(y * phases[i].fy - phases[i].ph);
+        return val + (rng.NextDouble() * 0.08 - 0.04);
     }
 }

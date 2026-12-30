@@ -43,6 +43,13 @@ public sealed partial class ModelPrimitiveGenerator(
                 ? null
                 : "Previewing and building models needs the UNITE tools service (UniteTools:BaseUrl and UniteTools:ApiKey are not set on this host).";
 
+    private string? FastDeploymentOverride =>
+        config["ModelGenerator:FastDeployment"] is { Length: > 0 } fast
+            ? fast
+            : config["AzureOpenAI:FastDeployment"] is { Length: > 0 } shared
+                ? shared
+                : AiTriageService.DefaultDeployment;
+
     private string? DeploymentOverride =>
         config["ModelGenerator:Deployment"] is { Length: > 0 } dep
             ? dep
@@ -66,6 +73,7 @@ public sealed partial class ModelPrimitiveGenerator(
         string? lastError = null;
         string? lastOutput = null;
 
+        var validImage = AiTriageService.IsValidImageDataUrl(request.ImageDataUrl) ? request.ImageDataUrl : null;
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
             var attemptPrompt = lastError is null
@@ -74,7 +82,13 @@ public sealed partial class ModelPrimitiveGenerator(
                   $"Fix the MJCF error and return ONLY the full corrected JSON object.\n" +
                   $"Previous output excerpt:\n{TextFormat.Truncate(lastOutput ?? "", 3000)}";
 
-            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 8000, DeploymentOverride, imageDataUrl: null, ct: ct);
+            // Two-tier AI routing (cost optimization): use fast/cheap deployment on attempt 1, escalating to the reasoning
+            // deployment only when validation/MuJoCo repair is needed (attempt >= 2).
+            var deployment = attempt == 1 ? FastDeploymentOverride : (DeploymentOverride ?? FastDeploymentOverride);
+            var tokenBudget = attempt == 1 && !string.Equals(deployment, DeploymentOverride, StringComparison.OrdinalIgnoreCase)
+                ? 4500
+                : 8000;
+            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: tokenBudget, deployment, imageDataUrl: validImage, ct: ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
                 return (null, AiTriageService.FormatConfigError(completion.Reason, "model"));
 

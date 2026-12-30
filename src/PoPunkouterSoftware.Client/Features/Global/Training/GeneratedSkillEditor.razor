@@ -68,7 +68,16 @@
                 }
                 <RadzenButton Text="Edit Python" Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                               Click="StartEdit" Disabled="@Disabled" aria-label="Edit Python reward code" />
+                <RadzenButton Text="Run critic" Icon="psychology" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined"
+                              Size="ButtonSize.ExtraSmall" Click="RunCriticAsync" Disabled="@(_criticBusy || Disabled)"
+                              IsBusy="@_criticBusy" BusyText="Checking…" aria-label="Run reward-shaping critic and early-stop check" />
             </div>
+        }
+
+        @if (_criticResult is { } cr)
+        {
+            <ActionResult Ok="@(!cr.EarlyStop && cr.Ok)" Summary="@($"Critic ({cr.Decision}): {GlobalFormat.FirstLine(cr.Summary)}")"
+                          Details="@($"{cr.Summary}{(string.IsNullOrEmpty(cr.Model) ? "" : $"\nModel: {cr.Model}")}")" OpenDetails="@cr.EarlyStop" />
         }
 
         @if (_result is { } res)
@@ -100,7 +109,29 @@
     private string _draft = "";
     private string _feedback = "";
     private bool _include3dContext = true;
+    private bool _criticBusy;
+    private (bool Ok, bool EarlyStop, string Decision, string Summary, string Model)? _criticResult;
     private GenerateSkillResponse? _result;
+
+    private async Task RunCriticAsync()
+    {
+        if (_criticBusy || string.IsNullOrWhiteSpace(BehaviourId))
+            return;
+        _criticBusy = true;
+        _criticResult = null;
+        try
+        {
+            _criticResult = await Api.EvaluateBehaviourCriticAsync(BehaviourId);
+        }
+        catch (Exception ex)
+        {
+            _criticResult = (false, false, "error", FriendlyError.Describe(ex), "");
+        }
+        finally
+        {
+            _criticBusy = false;
+        }
+    }
 
     private void StartEdit()
     {

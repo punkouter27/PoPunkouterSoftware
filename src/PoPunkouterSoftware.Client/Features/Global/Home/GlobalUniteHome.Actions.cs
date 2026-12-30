@@ -550,11 +550,18 @@ public partial class GlobalUniteHome
 
     private string? _refiningModelId;
 
-    private bool CanRefineMesh => _host?.IsLocalPc == true;
+    private bool CanRefineMesh(HomeModelRow model)
+    {
+        if (_host is null)
+            return false;
+        if (_host.IsLocalPc)
+            return true;
+        return _host.CanImportModels && _host.CloudModels.Contains(model.Id, StringComparer.Ordinal);
+    }
 
     private async Task RefineModelMeshAsync(HomeModelRow model)
     {
-        if (_refiningModelId is not null || !CanRefineMesh)
+        if (_refiningModelId is not null || !CanRefineMesh(model))
             return;
         _refiningModelId = model.Id;
         _problem = null;

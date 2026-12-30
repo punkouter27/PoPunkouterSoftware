@@ -261,4 +261,29 @@ public sealed partial class PortfolioApiClient
         return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.GenerateSkillResponse, ct)
             ?? new GenerateSkillResponse { Ok = false, Message = "Empty response from skill generator." };
     }
+
+    /// <summary>Runs the reward-shaping critic &amp; early-stop heuristic for one behaviour (trim-safe JSON parsing).</summary>
+    public async Task<(bool Ok, bool EarlyStop, string Decision, string Summary, string Model)> EvaluateBehaviourCriticAsync(
+        string id, CancellationToken ct = default)
+    {
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/critic", content, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Critic request failed ({(int)resp.StatusCode}).";
+            return (false, false, "error", detail, "");
+        }
+        var raw = await resp.Content.ReadAsStringAsync(ct);
+        using var doc = JsonDocument.Parse(raw);
+        var root = doc.RootElement;
+        var decision = root.TryGetProperty("decision", out var d) ? d.GetString() ?? "continue" : "continue";
+        var earlyStop = root.TryGetProperty("recommendEarlyStop", out var e) && e.ValueKind == JsonValueKind.True;
+        var summary = root.TryGetProperty("summary", out var s) ? s.GetString() ?? "" : "";
+        var model = root.TryGetProperty("model", out var m) ? m.GetString() ?? "" : "";
+        var signals = root.TryGetProperty("signals", out var sig) && sig.ValueKind == JsonValueKind.Array
+            ? string.Join(" · ", sig.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x)))
+            : "";
+        var text = string.IsNullOrWhiteSpace(signals) ? summary : $"{summary}\nSignals: {signals}";
+        return (true, earlyStop, decision, text, model);
+    }
 }

@@ -591,6 +591,138 @@ public partial class Playground
         StateHasChanged();
     }
 
+    private string _shaderMode = "pbr";
+    private bool _audioEnabled;
+    private bool _showHeatmap;
+    private bool _showForces;
+    private string _pcgPreset = "rocky";
+    private int _pcgSeed = 20261204;
+    private string? _pcgStatus;
+    private readonly List<double> _speedHistory = [];
+    private static readonly string[] PcgPresets = ["rocky", "stairs", "curbs", "court", "track", "soft_mat"];
+
+    private async Task SetShaderModeAsync(string mode)
+    {
+        _shaderMode = mode;
+        if (_pgId is not null && _module is not null)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setShaderMode", _pgId.Value, mode);
+    }
+
+    private async Task ToggleAudioAsync()
+    {
+        if (_pgId is null || _module is null)
+            return;
+        var next = !_audioEnabled;
+        _audioEnabled = await _module.InvokeAsync<bool>("setAudioEnabled", _pgId.Value, next);
+    }
+
+    private async Task ToggleHeatmapAsync()
+    {
+        _showHeatmap = !_showHeatmap;
+        if (_pgId is not null && _module is not null)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setShowHeatmap", _pgId.Value, _showHeatmap);
+    }
+
+    private async Task ToggleForcesAsync()
+    {
+        _showForces = !_showForces;
+        if (_pgId is not null && _module is not null)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setShowForces", _pgId.Value, _showForces);
+    }
+
+    private async Task ApplyPcgArenaAsync(string? preset = null, int? seed = null)
+    {
+        if (preset is not null) _pcgPreset = preset;
+        if (seed is not null) _pcgSeed = seed.Value;
+        if (_pgId is null || _module is null)
+            return;
+        try
+        {
+            var payload = await Api.GetPlaygroundPcgAsync(_pcgPreset, _pcgSeed);
+            if (payload is { } el)
+            {
+                await SafeJsInterop.TryInvokeVoidAsync(_module, "applyPcgArena", _pgId.Value, el);
+                _pcgStatus = $"{_pcgPreset} · seed {_pcgSeed}";
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _pcgStatus = $"PCG unavailable: {FriendlyError.Describe(ex)}";
+        }
+    }
+
+    private Task BumpPcgSeedAsync() => ApplyPcgArenaAsync(_pcgPreset, _pcgSeed + 1);
+
+    private bool _voiceListening;
+    private string? _voiceNote;
+
+    private async Task TriggerVoiceCommandAsync()
+    {
+        if (_voiceListening || _module is null)
+            return;
+        _voiceListening = true;
+        _voiceNote = "Listening…";
+        StateHasChanged();
+        try
+        {
+            var raw = await _module.InvokeAsync<System.Text.Json.JsonElement>("listenVoiceCommand");
+            var ok = raw.TryGetProperty("ok", out var okEl) && okEl.ValueKind == System.Text.Json.JsonValueKind.True;
+            var transcript = raw.TryGetProperty("transcript", out var trEl) ? (trEl.GetString() ?? "").Trim() : "";
+            var err = raw.TryGetProperty("error", out var erEl) ? erEl.GetString() ?? "" : "";
+            if (!ok || string.IsNullOrWhiteSpace(transcript))
+            {
+                _voiceNote = string.IsNullOrWhiteSpace(err) ? "No command heard." : err;
+                return;
+            }
+            var cmd = transcript.ToLowerInvariant();
+            if (cmd.Contains("glass")) await SetShaderModeAsync("glass");
+            else if (cmd.Contains("x-ray") || cmd.Contains("xray")) await SetShaderModeAsync("xray");
+            else if (cmd.Contains("pbr") || cmd.Contains("normal")) await SetShaderModeAsync("pbr");
+            else if (cmd.Contains("sound on") || cmd.Contains("unmute")) { if (!_audioEnabled) await ToggleAudioAsync(); }
+            else if (cmd.Contains("mute") || cmd.Contains("sound off")) { if (_audioEnabled) await ToggleAudioAsync(); }
+            else if (cmd.Contains("heatmap")) await ToggleHeatmapAsync();
+            else if (cmd.Contains("force")) await ToggleForcesAsync();
+            else if (cmd.Contains("shove") || cmd.Contains("push")) await ShoveSelectedAsync();
+            else if (cmd.Contains("crate") || cmd.Contains("box")) await DropPropAsync("box");
+            else if (cmd.Contains("ball")) await DropPropAsync("sphere");
+            else if (cmd.Contains("reset")) await ResetAllAsync();
+            else if (cmd.Contains("pause") || cmd.Contains("stop")) { if (_playing) await TogglePlayAsync(); }
+            else if (cmd.Contains("play") || cmd.Contains("resume")) { if (!_playing) await TogglePlayAsync(); }
+            else if (cmd.Contains("stairs")) await ApplyPcgArenaAsync("stairs");
+            else if (cmd.Contains("curb")) await ApplyPcgArenaAsync("curbs");
+            else if (cmd.Contains("court")) await ApplyPcgArenaAsync("court");
+            else if (cmd.Contains("track")) await ApplyPcgArenaAsync("track");
+            else if (cmd.Contains("soft mat") || cmd.Contains("mat")) await ApplyPcgArenaAsync("soft_mat");
+            else if (cmd.Contains("rocky") || cmd.Contains("hills")) await ApplyPcgArenaAsync("rocky");
+            else if (cmd.Contains("seed")) await BumpPcgSeedAsync();
+            _voiceNote = $"Heard: \"{transcript}\"";
+        }
+        catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException)
+        {
+            _voiceNote = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _voiceListening = false;
+            StateHasChanged();
+        }
+    }
+
+    private string SparklinePoints()
+    {
+        if (_speedHistory.Count < 2)
+            return "0,20 120,20";
+        var max = Math.Max(1.0, _speedHistory.Max());
+        var pts = new List<string>(_speedHistory.Count);
+        for (var i = 0; i < _speedHistory.Count; i++)
+        {
+            var x = i * (120.0 / Math.Max(1, _speedHistory.Count - 1));
+            var y = 20.0 - Math.Clamp(_speedHistory[i] / max, 0, 1) * 18.0;
+            pts.Add($"{x:0.#},{y:0.#}");
+        }
+        return string.Join(" ", pts);
+    }
+
     [JSInvokable]
     public void OnPlaygroundTelemetry(string? selectedAgentId, string cameraMode, List<TelemetryRow> rows)
     {
@@ -599,6 +731,12 @@ public partial class Playground
         _selectedAgentId = selectedAgentId;
         _cameraMode = cameraMode;
         _telemetry = rows;
+        var selSpeed = selectedAgentId is not null
+            ? rows.FirstOrDefault(r => string.Equals(r.AgentId, selectedAgentId, StringComparison.Ordinal))?.Speed ?? 0
+            : rows.Count > 0 ? rows.Average(r => r.Speed) : 0;
+        _speedHistory.Add(Math.Max(0, selSpeed));
+        if (_speedHistory.Count > 28)
+            _speedHistory.RemoveAt(0);
         StateHasChanged();
     }
 

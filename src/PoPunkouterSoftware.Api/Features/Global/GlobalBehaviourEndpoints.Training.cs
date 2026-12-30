@@ -46,6 +46,22 @@ internal static partial class GlobalBehaviourEndpoints
             })
             .WithName("GetBehaviourSkillFiles");
 
+        // Automated reward-shaping critic & early-stop heuristic (item 16): saves GCP Spot GPU budget.
+        behaviours.MapPost("/{id}/critic", async (string id, UniteBehaviourStore store, TrainingCriticService critic, CancellationToken ct) =>
+            {
+                var (found, record, _) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+                var sessions = await store.ListSessionsAsync(id, ct) ?? [];
+                var candidates = await store.ListCandidatesAsync(id, ct) ?? [];
+                var (_, skill) = await store.GetSkillAsync(record.Skill, ct);
+                return Results.Ok(await critic.EvaluateAsync(record, sessions, candidates, skill, ct));
+            })
+            .WithName("EvaluateBehaviourCritic")
+            .RequireSameOrigin();
+
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
                 GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher,
                 BehaviourSkillGenerator generator, LocalTrainingService local, UniteCloudCreatures cloudModels,

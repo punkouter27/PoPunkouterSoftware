@@ -147,6 +147,23 @@ internal static class ModelImportEndpoints
             .WithName("RefineModelMesh")
             .RequireSameOrigin();
 
+        // Download editable Blender scene (.blend) saved alongside skin.glb (local PC or stpobrains cloud store).
+        models.MapGet("/{id}/source.blend", async (string id, LocalTrainingService local, UniteCloudCreatures cloud, CancellationToken ct) =>
+            {
+                if (!ModelPrimitives.IsValidModelId(id))
+                    return Results.BadRequest();
+                if (local.RepoRoot is { } root)
+                {
+                    var blendPath = Path.Combine(UnitePaths.CreatureDir(root, id), "source.blend");
+                    if (File.Exists(blendPath))
+                        return Results.File(await File.ReadAllBytesAsync(blendPath, ct), "application/octet-stream", $"{id}.blend");
+                }
+                if (await cloud.GetFileAsync(id, "files", "source.blend", ct) is { } bytes)
+                    return Results.File(bytes, "application/octet-stream", $"{id}.blend");
+                return Results.NotFound(new { error = $"No saved source.blend found for '{id}'. Run Mesh Lv1 / Refine with Blender first." });
+            })
+            .WithName("DownloadModelBlendScene");
+
         // Delete model (UNITE Home): stops any in-progress training, removes all behaviours, runs, non-deployed brains,
         // and local/cloud traces. Never the Unitree R1. See TrainingWiper.
         models.MapDelete("/{id}", async (string id, bool? force, TrainingWiper wiper, GlobalDataStore dataStore,

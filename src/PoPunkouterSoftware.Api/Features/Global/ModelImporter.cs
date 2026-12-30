@@ -354,7 +354,23 @@ public sealed partial class ModelImporter(
     {
         if (!ModelPrimitives.IsValidModelId(id))
             return (null, "Invalid model id.");
-        if (!IsLocal || local.RepoRoot is not { } root)
+        if (!IsLocal)
+        {
+            if (!tools.IsConfigured)
+                return (null, "Adding mesh detail in Azure needs the UNITE tools service (UniteTools:BaseUrl and UniteTools:ApiKey are not set).");
+            if (!cloud.Current.Has(id))
+                return (null, $"'{id}' is a built-in repo model; refine its mesh on your PC (localhost:8000) so changes stay in git.");
+            if (!await _one.WaitAsync(0, ct))
+                return (null, "Another model build or mesh refinement is already running. Wait for it to finish.");
+
+            var remoteJob = new Job(Guid.NewGuid().ToString("N")[..12], id, $"Refine {id} mesh (Blender)", 0, clock.GetUtcNow(),
+                ModelImportSteps.RefineMesh, primitive: false);
+            _jobs[remoteJob.Id] = remoteJob;
+            await PersistAsync(remoteJob, ct);
+            _ = Task.Run(() => RunRemoteAsync(remoteJob, new { mode = "refine", id }), CancellationToken.None);
+            return (remoteJob.Snapshot(), null);
+        }
+        if (local.RepoRoot is not { } root)
             return (null, "Adding Blender mesh detail runs on your PC (localhost:8000).");
         if (!HasBlender())
             return (null, "Adding mesh detail requires Blender on this PC (not found in Program Files, PATH or BLENDER env var).");

@@ -81,6 +81,42 @@
                         <RadzenButton Text="Shove" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
                                       Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null || IsFixedPosture)" title="@ShoveTitle" />
                     </div>
+
+                    <div class="pg-tool-group" role="group" aria-label="Shaders, audio, physics overlays and PCG terrain">
+                        <span class="pg-tool-label">VFX</span>
+                        <RadzenButton Text="PBR" Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_shaderMode == "pbr" ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                      Click="@(() => SetShaderModeAsync("pbr"))" aria-label="PBR shader mode" />
+                        <RadzenButton Text="Glass" Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_shaderMode == "glass" ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                      Click="@(() => SetShaderModeAsync("glass"))" aria-label="Glass refraction shader mode" />
+                        <RadzenButton Text="X-Ray" Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_shaderMode == "xray" ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                      Click="@(() => SetShaderModeAsync("xray"))" aria-label="Fresnel X-Ray shader mode" />
+                        <RadzenButton Text="@(_audioEnabled ? "Sound on" : "Muted")" Icon="@(_audioEnabled ? "volume_up" : "volume_off")"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_audioEnabled ? ButtonStyle.Success : ButtonStyle.Light)"
+                                      Click="ToggleAudioAsync" aria-label="Toggle procedural spatial audio" />
+                        <RadzenButton Text="Heatmap" Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_showHeatmap ? ButtonStyle.Info : ButtonStyle.Light)"
+                                      Click="ToggleHeatmapAsync" aria-label="Toggle ground contact pressure heatmap" />
+                        <RadzenButton Text="Forces" Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_showForces ? ButtonStyle.Info : ButtonStyle.Light)"
+                                      Click="ToggleForcesAsync" aria-label="Toggle 3D velocity and load vectors" />
+                        <RadzenDropDown TValue="string" Data="@PcgPresets" Value="@_pcgPreset"
+                                        Change="@(v => ApplyPcgArenaAsync(v?.ToString()))"
+                                        class="global-select" aria-label="PCG terrain preset" />
+                        <RadzenButton Text="Seed" Icon="casino" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                      class="pg-btn-subtle" Click="BumpPcgSeedAsync"
+                                      title="@(_pcgStatus ?? $"Generate next PCG terrain seed ({_pcgSeed + 1})")"
+                                      aria-label="Generate next PCG terrain seed" />
+                        <RadzenButton Text="@(_voiceListening ? "Listening…" : "Voice")" Icon="mic" Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_voiceListening ? ButtonStyle.Warning : ButtonStyle.Light)"
+                                      class="@(_voiceListening ? null : "pg-btn-subtle")"
+                                      Click="TriggerVoiceCommandAsync" Disabled="@_voiceListening"
+                                      title="@(_voiceNote ?? "Speak a command: glass, x-ray, heatmap, forces, shove, crate, stairs, sound on")"
+                                      aria-label="Voice command for Playground controls" />
+                    </div>
                 </div>
 
                 @if (_activeBrains.Count == 0)
@@ -101,6 +137,12 @@
                         {
                             <span>·</span>
                             <span>@(_manifest?.Models.Count ?? 0) models · @(_manifest?.Brains.Count ?? 0) behaviors</span>
+                        }
+                        @if (_speedHistory.Count >= 2)
+                        {
+                            <svg width="84" height="16" viewBox="0 0 120 22" aria-label="Speed telemetry sparkline" style="vertical-align:middle;margin-left:6px;">
+                                <polyline fill="none" stroke="currentColor" stroke-width="2" points="@SparklinePoints()" />
+                            </svg>
                         }
                     </div>
                     @if (_selectedAgentId is { } selId)

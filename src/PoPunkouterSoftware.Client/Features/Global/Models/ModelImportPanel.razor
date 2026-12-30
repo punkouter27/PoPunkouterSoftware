@@ -93,6 +93,14 @@
                         : "Requires Blender on this host (not detected); unchecked builds primitive MuJoCo shapes only.")
                 </span>
             </div>
+            <div class="behaviour-field">
+                <label for="mg-ref-image" class="rz-label">Reference image / sketch (optional, Azure Vision)</label>
+                <InputFile id="mg-ref-image" accept="image/png,image/jpeg,image/webp" OnChange="OnReferenceImageSelectedAsync" class="model-import__file" />
+                @if (!string.IsNullOrEmpty(_referenceImageName))
+                {
+                    <span class="global-note">Attached: @_referenceImageName</span>
+                }
+            </div>
             <div class="behaviour-actions">
                 @if (_preview is null)
                 {

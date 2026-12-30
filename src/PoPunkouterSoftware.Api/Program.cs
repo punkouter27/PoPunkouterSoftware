@@ -149,6 +149,7 @@ try
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<BenchmarkService>();
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
+    builder.Services.AddSingleton<TrainingCriticService>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<ModelPrimitiveGenerator>();

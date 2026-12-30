@@ -50,7 +50,8 @@ Same semantics as RealEarthEnv, per world, in torch on the GPU:
   * Postures (R49): the model, reset pose, cycle clock, command latch, reference motion, posture task terms
     and posture termination come from unite_posture.py (the same numpy/torch code RealEarthEnv runs); the gantry anchor
     is per world (dw.mocap_pos / dw.mocap_quat), push / slope / roughness are drawn and then zeroed, as on the CPU.
-Not supported on this backend: --task-reward plugins (they take a CPU RealEarthEnv instance).
+Supported with `--task-reward`: plugins providing a vectorized `def reward_torch(state)` function run natively on GPU
+inside `WarpEnvPool` (NaN/Inf-clamped per world so one diverged world cannot poison the batch).
 Known numerical differences from CPU MuJoCo (both physically valid): MuJoCo Warp raises opt.tolerance to >= 1e-6 and
 runs in float32; `selftest()` reports the one-step physics difference against CPU MuJoCo 4.1.0.
 """
@@ -1102,6 +1103,10 @@ class WarpEnvPool:
                 tval = torch.as_tensor(tv, dtype=torch.float64, device=self.dev)
                 if tval.ndim == 0:
                     tval = tval.expand(self.N)
+                elif tval.shape[0] != self.N:
+                    raise ValueError(
+                        f"reward_torch term '{tk}' returned shape {tuple(tval.shape)}; expected scalar or ({self.N},)."
+                    )
                 terms[key] = torch.nan_to_num(tval, nan=0.0, posinf=0.0, neginf=0.0)
         if self.app is not None:  # R53: the app task's terms; losing the object ends the episode (not a fall)
             app_terms, lost = self.app.update(
