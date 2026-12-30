@@ -1,7 +1,7 @@
 # /// script
 # requires-python = "==3.12.*"
 # dependencies = [
-#   "mujoco==4.1.0",
+#   "mujoco==4.2.0",
 #   "numpy==2.5.5",
 #   "onnx==1.23.2",
 #   "onnxruntime==1.32.0",
@@ -34,7 +34,7 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     # The same run on an NVIDIA GPU: --backend warp steps 4096 worlds of the same env (unite_warp_env.py) on MuJoCo
     # Warp 4.1.0 (UNITE v2.0); the PPO, curriculum, checkpoints, export, card and CPU 10-corner eval are unchanged.
     # Defaults on warp: --num-envs 4096 --steps 24 (98,304 env steps per iteration). Needs mujoco-warp and CUDA torch:
-    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0 --with warp-lang==1.19.0 \\
+    uv run --no-project --python 3.12 --with mujoco==4.2.0 --with mujoco-warp==4.2.0 --with warp-lang==1.19.0 \\
         --with numpy==2.5.5 --with onnx==1.23.2 --with onnxruntime==1.32.0 --with torch==2.14.1+cu130 \\
         --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match \\
         python unite_train.py --backend warp --creature unitree_r1_a5 --skill stand --iters 400 --out runs/r1_stand_gpu

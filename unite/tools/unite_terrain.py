@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = ["mujoco==4.1.0", "numpy==2.5.5"]
+# dependencies = ["mujoco==4.2.0", "numpy==2.5.5"]
 # ///
 
 """UNITE rocky terrain: the R37 "terrain roughness" as real rocky, lumpy ground (2026-12-02).

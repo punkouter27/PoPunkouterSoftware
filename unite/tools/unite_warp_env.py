@@ -1,8 +1,8 @@
 # /// script
 # requires-python = "==3.12.*"
 # dependencies = [
-#   "mujoco==4.1.0",
-#   "mujoco-warp==4.1.0",
+#   "mujoco==4.2.0",
+#   "mujoco-warp==4.2.0",
 #   "warp-lang==1.19.0",
 #   "numpy==2.5.5",
 #   "onnx==1.23.2",
@@ -20,7 +20,7 @@ unite_train's own. This module only replaces the env pool (`_EnvPool`) with `War
 `reset(dr_scale)` / `step(actions, dr_scale)` interface and returns the same numpy tuples, so the rollouts feed the same
 PPO code. Install (torch is the CUDA 13.0 build):
 
-    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0 --with warp-lang==1.19.0 \\
+    uv run --no-project --python 3.12 --with mujoco==4.2.0 --with mujoco-warp==4.2.0 --with warp-lang==1.19.0 \\
         --with numpy==2.5.5 --with onnx==1.23.2 --with onnxruntime==1.32.0 --with torch==2.14.1+cu130 \\
         --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match \\
         python unite_train.py --backend warp ...

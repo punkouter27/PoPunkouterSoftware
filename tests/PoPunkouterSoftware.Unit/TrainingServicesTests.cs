@@ -295,7 +295,7 @@ public sealed class TrainingServicesTests
         fresh.Command.Should().Contain("--creature unitree_r1_a5 --skill walk")
             .And.Contain($"--iters {TrainingSchedule.Iterations} --num-envs {TrainingSchedule.NumEnvs} --steps {TrainingSchedule.StepsPerEnv}")
             .And.NotContain("--continue-from").And.NotContain("gcloud storage cp");
-        fresh.Setup.Should().Contain("mujoco==4.1.0", "the contract's MuJoCo version");
+        fresh.Setup.Should().Contain("mujoco==4.2.0", "the contract's MuJoCo version");
         ((long)TrainingSchedule.Iterations * TrainingSchedule.NumEnvs * TrainingSchedule.StepsPerEnv).Should().BeGreaterThanOrEqualTo(10_000_000,
             "a full schedule must reach the release tier (R41)");
 
@@ -310,26 +310,26 @@ public sealed class TrainingServicesTests
             .And.Contain("finish 0 \"stopped by the owner\"").And.Contain("stopped at the time limit");
 
         var laptop = BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_c", "../behaviour_runs/r1_walk_b/checkpoint.pt");
-        laptop.Should().StartWith("uv run --no-project --python 3.12 --with mujoco==4.1.0")
+        laptop.Should().StartWith("uv run --no-project --python 3.12 --with mujoco==4.2.0")
             .And.Contain("--out '../behaviour_runs/r1_walk_c'")
             .And.Contain("--continue-from '../behaviour_runs/r1_walk_b/checkpoint.pt'");
         BehaviourTrainingPlan.RunId("r1_walk", new DateTimeOffset(2026, 11, 30, 9, 5, 7, TimeSpan.Zero)).Should().Be("r1_walk_20261130_090507");
 
         // Export now: the stopped run's own checkpoint, exported into its own folder, with no training schedule.
         var export = BehaviourTrainingPlan.LaptopExportCommand(walk, "r1_walk_b");
-        export.Should().StartWith("uv run --no-project --python 3.12 --with mujoco==4.1.0")
+        export.Should().StartWith("uv run --no-project --python 3.12 --with mujoco==4.2.0")
             .And.Contain("--creature unitree_r1_a5 --skill walk")
             .And.Contain("--export-from '../behaviour_runs/r1_walk_b/checkpoint.pt' --out '../behaviour_runs/r1_walk_b'")
             .And.NotContain("--iters").And.NotContain("--continue-from");
 
         // A Windows ARM laptop: torch has no win_arm64 wheels, so the x64 Python runs under emulation.
         BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_c", null, python: BehaviourTrainingPlan.WindowsArm64Python)
-            .Should().StartWith("uv run --no-project --python cpython-3.12-windows-x86_64-none --with mujoco==4.1.0");
+            .Should().StartWith("uv run --no-project --python cpython-3.12-windows-x86_64-none --with mujoco==4.2.0");
 
         // The laptop GPU (MuJoCo Warp): CUDA torch from the cu130 index, 500 iters for posture / 1200 for locomotion
         // (4096 × 24 steps/iter), no CPU workers.
         var gpu = BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_g", null, gpu: true);
-        gpu.Should().Contain("--with mujoco-warp==4.1.0").And.Contain("torch==2.14.1+cu130").And.Contain("download.pytorch.org/whl/cu130")
+        gpu.Should().Contain("--with mujoco-warp==4.2.0").And.Contain("torch==2.14.1+cu130").And.Contain("download.pytorch.org/whl/cu130")
             .And.Contain("--backend warp").And.Contain("--iters 1200 --num-envs 4096 --steps 24").And.NotContain("--cpu").And.NotContain("--curriculum");
         TrainingSchedule.PlannedIterations(gpu: true, quick: false).Should().Be(500);
         TrainingSchedule.PlannedIterations(gpu: true, quick: false, skill: "walk").Should().Be(TrainingSchedule.GpuLocomotionIterations);
