@@ -16,7 +16,7 @@ import {
 import { UniteAudioEngine } from "./unite-audio.js";
 
 const WORKER_URL = new URL("./unite-playground-worker.js", import.meta.url);
-const MAX_WORKERS = 2;
+const MAX_WORKERS = 4;
 const GEOM = { PLANE: 0, SPHERE: 2, CAPSULE: 3, ELLIPSOID: 4, CYLINDER: 5, BOX: 6, MESH: 7 };
 const instances = new Map();
 let nextInstanceId = 1;

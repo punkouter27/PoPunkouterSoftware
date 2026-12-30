@@ -374,11 +374,12 @@ public partial class Playground
             }
         }
 
-        // 2. Line up all stand-only (gantry) behaviors adjacent to each other on their stands.
+        // 2. Line up up to 4 stand-only (gantry) behaviors so auto-spawn stays well inside WASM heap limits.
         var gantryBrains = _manifest.Brains
             .Where(IsGantryBrain)
             .OrderBy(b => b.Skill, StringComparer.OrdinalIgnoreCase)
             .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(4)
             .ToList();
         for (var i = 0; i < gantryBrains.Count; i++)
         {
