@@ -557,6 +557,21 @@
       "before": null
     },
     {
+      "slug": "unite-factory-colab-armored-racing-crab-stretch-tall-20261229-221008",
+      "title": "UNITE: stretch_tall on armored_racing_crab",
+      "brain": "factory_colab_armored_racing_crab_stretch_tall_20261229_221008",
+      "app": "UNITE",
+      "creature": "armored_racing_crab",
+      "skill": "stretch_tall",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-factory-colab-armored-racing-crab-stand-20261229-142516",
       "title": "UNITE: stand on armored_racing_crab",
       "brain": "factory_colab_armored_racing_crab_stand_20261229_142516",

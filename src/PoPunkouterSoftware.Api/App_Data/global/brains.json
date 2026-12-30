@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30T02:40:06+00:00",
+ "generated": "2026-12-30T04:10:31+00:00",
  "brains": [
   {
    "name": "armored_racing_crab_bump_balance_v1",
@@ -67,6 +67,81 @@
    "model": {
     "sha256": "3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd",
     "blob": "stpobrains/brains/_models/armored_racing_crab/3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd/",
+    "files": 7
+   },
+   "corners_passed": null,
+   "corners_total": null,
+   "failing_corners": [],
+   "run_path": null,
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
+   "name": "armored_racing_crab_high_stance_v1",
+   "app": "UNITE",
+   "creature": "armored_racing_crab",
+   "skill": "stretch_tall",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "adf9de5c4c10db36bcd581e9c1704b8d78fa513ff4e0544c3bc439e5ce27c17f",
+   "contract_version": 4,
+   "interface_sha256_16": "44e72a469e502288",
+   "morphology_sha256_16": "5ee9d853a1495a33",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv"
+   ],
+   "published": "2026-12-29",
+   "note": "High Stance v1 (behaviour armored_racing_crab_high_stance, run factory_colab_armored_racing_crab_stretch_tall_20261229_221008)",
+   "model": {
+    "sha256": "3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd",
+    "blob": "stpobrains/brains/_models/armored_racing_crab/3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd/",
+    "files": 7
+   },
+   "corners_passed": null,
+   "corners_total": null,
+   "failing_corners": [],
+   "run_path": null,
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
+   "name": "armored_racing_crab_lateral_dodge_v1",
+   "app": "UNITE",
+   "creature": "armored_racing_crab",
+   "skill": "side_scuttle",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "d7a3dd398e2d4f51d6666f806e542d184f2b6dd520e56ace28ed2782faf083e0",
+   "contract_version": 4,
+   "interface_sha256_16": "44e72a469e502288",
+   "morphology_sha256_16": "5ee9d853a1495a33",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-29",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "fe255d4ce871554329a60b3dc55b2451e49672782cfc7c81108cdbde7287208c",
+   "note": "Lateral Dodge v1 (behaviour armored_racing_crab_lateral_dodge, run armored_racing_crab_lateral_dodge_20261230_024918)",
+   "model": {
+    "sha256": "c1b3889fcc13398e8585f5c75d84e2ad2f886674cdd968ed69cbdff179c1c902",
+    "blob": "stpobrains/brains/_models/armored_racing_crab/c1b3889fcc13398e8585f5c75d84e2ad2f886674cdd968ed69cbdff179c1c902/",
     "files": 7
    },
    "corners_passed": null,
@@ -3126,6 +3201,36 @@
    "local_runs": 0
   },
   {
+   "id": "armored_racing_crab_side_scuttle",
+   "creature": "armored_racing_crab",
+   "skill": "side_scuttle",
+   "title": "side_scuttle",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "portable",
+   "best": {
+    "name": "armored_racing_crab_lateral_dodge_v1",
+    "policy_sha256": "d7a3dd398e2d4f51d6666f806e542d184f2b6dd520e56ace28ed2782faf083e0",
+    "source": "store",
+    "tier": "release",
+    "portable": true,
+    "scope": "portable",
+    "ready": true,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": null,
+    "corners_total": null,
+    "failing_corners": [],
+    "path": null,
+    "date": "2026-12-29"
+   },
+   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
+   "store_brains": 1,
+   "local_runs": 0
+  },
+  {
    "id": "armored_racing_crab_spin_around",
    "creature": "armored_racing_crab",
    "skill": "spin_around",
@@ -3168,6 +3273,36 @@
    "best": {
     "name": "armored_racing_crab_grid_stand_v1",
     "policy_sha256": "dd9df8a402e539607a9b5708b169346affbb06fcb304ecfcf43c3aad3cc5dc9c",
+    "source": "store",
+    "tier": "release",
+    "portable": true,
+    "scope": "portable",
+    "ready": true,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": null,
+    "corners_total": null,
+    "failing_corners": [],
+    "path": null,
+    "date": "2026-12-29"
+   },
+   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
+   "store_brains": 1,
+   "local_runs": 0
+  },
+  {
+   "id": "armored_racing_crab_stretch_tall",
+   "creature": "armored_racing_crab",
+   "skill": "stretch_tall",
+   "title": "stretch_tall",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "portable",
+   "best": {
+    "name": "armored_racing_crab_high_stance_v1",
+    "policy_sha256": "adf9de5c4c10db36bcd581e9c1704b8d78fa513ff4e0544c3bc439e5ce27c17f",
     "source": "store",
     "tier": "release",
     "portable": true,

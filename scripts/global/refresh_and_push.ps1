@@ -78,6 +78,12 @@ if (-not $NoCrawl) {
     & $python (Join-Path $PSScriptRoot 'build_global_data.py') 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
     if ($LASTEXITCODE -ne 0) { Log "Crawl failed with exit code $LASTEXITCODE - nothing committed."; exit 1 }
     Log 'Crawl finished.'
+
+    # Refresh Google Cloud credits (from BigQuery export once populated) and live Colab CU snapshot. Best effort.
+    Push-Location $repo
+    & $python (Join-Path $PSScriptRoot 'refresh_cloud_credits.py') 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
+    Pop-Location
+    Log "Cloud credits refreshed (exit $LASTEXITCODE)."
 }
 if ($NoPush) { Log 'Done (no push requested).'; exit 0 }
 
