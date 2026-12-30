@@ -18,32 +18,41 @@
 @if (Delta.HasBaseline)
 {
     <section class="azure-changed" aria-label="Changes since the previous scan">
-        <h2 class="azure-changed__title">
-            Since the last scan
-            @if (Delta.PreviousScanAt is DateTime prev)
-            {
-                <AppHint Text="@($"Compared with the scan at {prev:u}.")"><span class="azure-changed__when">· @RelativeTime.Format(prev)</span></AppHint>
-            }
-        </h2>
         @if (Delta.Changes.Count == 0)
         {
-            <p class="azure-changed__none">Nothing changed.</p>
+            <h2 class="azure-changed__title">
+                Since the last scan
+                @if (Delta.PreviousScanAt is DateTime prev)
+                {
+                    <AppHint Text="@($"Compared with the scan at {prev:u}.")"><span class="azure-changed__when">· @RelativeTime.Format(prev)</span></AppHint>
+                }
+                <span class="azure-changed__when">· Nothing changed.</span>
+            </h2>
         }
         else
         {
-            <ul class="azure-change-list">
-                @foreach (var change in Delta.Changes)
-                {
-                    <li class="azure-change @($"dir-{change.Direction}")">
-                        <RadzenIcon Icon="@IconFor(change)" />
-                        <span class="azure-change__text">@change.Text</span>
-                        @if (!string.IsNullOrWhiteSpace(change.Detail))
-                        {
-                            <span class="azure-change__detail">@change.Detail</span>
-                        }
-                    </li>
-                }
-            </ul>
+            <details class="azure-changed-details">
+                <summary class="azure-changed__title">
+                    Since the last scan · @Delta.Changes.Count @(Delta.Changes.Count == 1 ? "change" : "changes")
+                    @if (Delta.PreviousScanAt is DateTime prev)
+                    {
+                        <span class="azure-changed__when">&nbsp;· @RelativeTime.Format(prev)</span>
+                    }
+                </summary>
+                <ul class="azure-change-list">
+                    @foreach (var change in Delta.Changes)
+                    {
+                        <li class="azure-change @($"dir-{change.Direction}")">
+                            <RadzenIcon Icon="@IconFor(change)" />
+                            <span class="azure-change__text">@change.Text</span>
+                            @if (!string.IsNullOrWhiteSpace(change.Detail))
+                            {
+                                <span class="azure-change__detail">@change.Detail</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </details>
         }
     </section>
 }

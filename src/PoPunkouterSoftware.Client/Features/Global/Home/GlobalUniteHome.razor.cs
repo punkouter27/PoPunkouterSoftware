@@ -863,29 +863,6 @@ public partial class GlobalUniteHome
         return (stills?.MeshGif ?? stills?.Gif) is { } spin ? GlobalBrainStore.GalleryUrl(spin) : null;
     }
 
-    private static string CreditsTooltip(CloudCreditsDto cc)
-    {
-        var lines = cc.Credits.Select(c =>
-            $"{c.Name}: ${c.UsedUsd:0.00} used / ${c.OriginalUsd:0.00} (${c.RemainingUsd:0.00} left, exp {c.ExpiresOn ?? "n/a"})");
-        var plan = string.IsNullOrWhiteSpace(cc.PlanName) ? "" : $" · {cc.PlanName}";
-        return $"{cc.Source ?? "GCP Billing"}{plan}\n{string.Join("\n", lines)}";
-    }
-
-    private static string ColabCreditsTooltip(CloudCreditsDto? cc, ColabUsageDto? cu)
-    {
-        var plan = cc?.ColabPlan ?? "Google Colab";
-        var expiry = string.IsNullOrWhiteSpace(cc?.ColabExpiryNote) ? "" : $" · {cc.ColabExpiryNote}";
-        var mode = cu is { Authenticated: true, BalanceCu: not null } ? "Live probe" : "Saved snapshot";
-        return $"{plan} ({mode}){expiry}";
-    }
-
-    private static string ColabCreditsBadge(double balanceCu, ColabUsageDto? cu, bool isLive)
-    {
-        if (isLive && cu is { RateCuPerHr: { } rate and > 0.05 })
-            return $"{balanceCu:N1} CU left · {rate:0.00}/hr ({cu.ActiveAssignments ?? 0} active)";
-        return isLive ? $"{balanceCu:N1} CU left" : $"{balanceCu:N1} CU left (snapshot)";
-    }
-
     private static string Noun(int n, string singular) => n == 1 ? singular : singular + "s";
 
     internal static string Plural(int n, string singular) => $"{n} {Noun(n, singular)}";

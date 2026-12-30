@@ -26,13 +26,6 @@
             {
                 <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
             }
-            <RadzenButton Text="Insights &amp; History" Icon="timeline" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                          Click="OpenInsightsDrawerAsync" aria-label="Open UNITE insights charts and activity history" />
-            @if (CanImport)
-            {
-                <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                              Click="OpenAddModelDrawerAsync" aria-label="Add model to Software Factory" />
-            }
             <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
                           Click="@(() => OpenAddBehaviourDrawerAsync(DefaultModelId))" aria-label="Add behavior to Software Factory" />
         </div>
@@ -123,7 +116,6 @@
                                 ActiveTraining="@_data?.Training"
                                 AriaLabel="Dark software factory compute backends"
                                 ShowChips="true"
-                                OnOpenBenchmarks="OpenBenchmarksDrawerAsync"
                                 AllowToggleUnavailable="@(_host is { IsLocalPc: false })"
                                 Disabled="@_acting"
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
@@ -162,39 +154,6 @@
                             <RadzenButton Text="Clear" Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
                                           Click="ClearHighlight" aria-label="Clear highlight" />
                         }
-                        @if (consolidated.Count > 0 || (_inventory?.Items.Any(i => i.Category == UniteInventoryCategories.Behaviour) == true))
-                        {
-                            @if (_confirmDeleteAllBehaviours)
-                            {
-                                <span class="training-queue__confirm" role="status">
-                                    <span class="app-note">Delete all behaviors &amp; runs?</span>
-                                    <RadzenButton Text="Yes, delete all" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
-                                                  Click="DeleteAllBehavioursAsync" Disabled="@_deletingAllBehaviours" IsBusy="@_deletingAllBehaviours"
-                                                  aria-label="Yes, delete all behaviors and training runs" />
-                                    <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                  Click="@(() => { _confirmDeleteAllBehaviours = false; _showMoreActions = false; })" Disabled="@_deletingAllBehaviours"
-                                                  aria-label="Keep all behaviors" />
-                                </span>
-                            }
-                            else if (_showMoreActions)
-                            {
-                                <span class="training-queue__confirm" role="menu" aria-label="More queue actions">
-                                    <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
-                                                  Size="ButtonSize.ExtraSmall" Click="@(() => _confirmDeleteAllBehaviours = true)"
-                                                  Disabled="@(_saving || _acting || _deletingAllBehaviours)"
-                                                  aria-label="Delete all behaviors and training runs" />
-                                    <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                                  Click="@(() => _showMoreActions = false)" aria-label="Close more actions" title="Close" />
-                                </span>
-                            }
-                            else
-                            {
-                                <RadzenButton Icon="more_vert" Text="More" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
-                                              Size="ButtonSize.ExtraSmall" Click="@(() => _showMoreActions = true)"
-                                              Disabled="@(_saving || _acting || _deletingAllBehaviours)"
-                                              aria-label="More queue actions" title="More queue actions" />
-                            }
-                        }
                     </span>
                 </div>
                 @if (_data is { } waitingFor && TrainingQueueText.WaitingLine(waitingFor, consolidated, DateTimeOffset.UtcNow, activeCount, liveById.Keys.ToHashSet(StringComparer.Ordinal)) is { } why)
@@ -203,7 +162,7 @@
                 }
                 @if (consolidated.Count == 0)
                 {
-                    <p class="app-note">Nothing building, training, or queued right now. Use Add model or Add behavior above to start work.</p>
+                    <p class="app-note">Nothing building, training, or queued right now. Use Add behavior above or add models on <a href="/global/home">UNITE Home</a>.</p>
                 }
                 else
                 {
@@ -243,21 +202,6 @@
                                        RequirementsLocked="false"
                                        OnCreatureSelected="OnEditCreatureSelected"
                                        OnSaved="OnBehaviourSavedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
-                </div>
-            }
-            else if (_drawerMode == DrawerMode.Benchmarks)
-            {
-                <div class="app-page global-page app-drawer__body">
-                    <BenchmarksPanel @key="_drawerKey" />
-                </div>
-            }
-            else if (_drawerMode == DrawerMode.Insights)
-            {
-                <div class="app-page global-page app-drawer__body">
-                    <UniteInsightsHistoryPanel @key="_drawerKey"
-                                               Models="@FactoryHomeModels"
-                                               InventoryItems="@(_inventory?.Items ?? [])"
-                                               InitialTab="overview" />
                 </div>
             }
             else if (_drawerMode == DrawerMode.Metrics && _metricsRow is { } mRow)

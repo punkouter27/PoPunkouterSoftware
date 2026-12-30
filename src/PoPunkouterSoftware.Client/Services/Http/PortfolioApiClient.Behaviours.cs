@@ -89,37 +89,6 @@ public sealed partial class PortfolioApiClient
     public Task<(FactoryStatusDto? Status, string? Problem)> RestartFactoryBehaviourAsync(string behaviourId, bool launchNow = false, CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/restart", JsonContent.Create(new FactoryRestartRequest { BehaviourId = behaviourId, LaunchNow = launchNow }, GlobalJsonContext.Default.FactoryRestartRequest), ct);
 
-    /// <summary>Loads compute backend availability and persisted throughput benchmark history.</summary>
-    public Task<BenchmarkSuiteDto?> GetBenchmarksAsync(bool refresh = false, CancellationToken ct = default) =>
-        _http.GetFromJsonAsync(refresh ? "/api/global/benchmarks?refresh=true" : "/api/global/benchmarks", GlobalJsonContext.Default.BenchmarkSuiteDto, ct);
-
-    /// <summary>Starts a throughput benchmark probe across selected compute methods for one model + behavior.</summary>
-    public async Task<(BenchmarkSuiteDto? Suite, string? Problem)> RunBenchmarksAsync(BenchmarkRunRequest request, CancellationToken ct = default)
-    {
-        using var resp = await _http.PostAsJsonAsync("/api/global/benchmarks/run", request, GlobalJsonContext.Default.BenchmarkRunRequest, ct);
-        if (resp.IsSuccessStatusCode)
-            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BenchmarkSuiteDto, ct), null);
-        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not start benchmark ({(int)resp.StatusCode}).");
-    }
-
-    /// <summary>Deletes one saved benchmark history entry.</summary>
-    public async Task<(BenchmarkSuiteDto? Suite, string? Problem)> DeleteBenchmarkAsync(string id, CancellationToken ct = default)
-    {
-        using var resp = await _http.DeleteAsync($"/api/global/benchmarks/{Uri.EscapeDataString(id)}", ct);
-        if (resp.IsSuccessStatusCode)
-            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BenchmarkSuiteDto, ct), null);
-        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Delete failed ({(int)resp.StatusCode}).");
-    }
-
-    /// <summary>Clears all saved benchmark history.</summary>
-    public async Task<(BenchmarkSuiteDto? Suite, string? Problem)> ClearBenchmarksAsync(CancellationToken ct = default)
-    {
-        using var resp = await _http.DeleteAsync("/api/global/benchmarks", ct);
-        if (resp.IsSuccessStatusCode)
-            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BenchmarkSuiteDto, ct), null);
-        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Clear failed ({(int)resp.StatusCode}).");
-    }
-
     private async Task<(FactoryStatusDto? Status, string? Problem)> PostFactoryAsync(string path, HttpContent? body, CancellationToken ct)
     {
         using var resp = await _http.PostAsync(path, body, ct);

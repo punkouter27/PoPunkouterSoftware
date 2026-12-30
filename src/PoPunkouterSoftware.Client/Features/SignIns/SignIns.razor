@@ -69,35 +69,6 @@
                     identity. Nothing else on this site depends on it.
                 </p>
             </section>
-
-            @if (report.Recent.Count > 0)
-            {
-                <details class="app-card signins-recent-feed">
-                    <summary><strong>Recent sign-in events (@report.Recent.Count)</strong> · reverse chronological feed</summary>
-                    <div class="app-table-scroll" tabindex="0" role="group" aria-label="Recent sign-in events">
-                        <RadzenDataGrid TItem="SignInEvent" Data="@report.Recent"
-                                        Density="Density.Compact" AllowPaging="true" PageSize="15" AllowSorting="true"
-                                        class="signins-grid" AriaLabel="Recent sign-in events feed">
-                            <Columns>
-                                <RadzenDataGridColumn Property="Timestamp" Title="When" Width="7.5rem">
-                                    <Template Context="ev">@RelativeTime.Format(ev.Timestamp)</Template>
-                                </RadzenDataGridColumn>
-                                <RadzenDataGridColumn Property="App" Title="App" Width="11rem" />
-                                <RadzenDataGridColumn Property="DisplayName" Title="Person">
-                                    <Template Context="ev">
-                                        <span>@ev.DisplayName</span>
-                                        @if (!string.IsNullOrWhiteSpace(ev.ClientInfo))
-                                        {
-                                            <div class="app-note">@ev.ClientInfo</div>
-                                        }
-                                    </Template>
-                                </RadzenDataGridColumn>
-                                <RadzenDataGridColumn Property="Provider" Title="Provider" Width="8rem" />
-                            </Columns>
-                        </RadzenDataGrid>
-                    </div>
-                </details>
-            }
         }
         else if (report.TotalSignIns == 0)
         {

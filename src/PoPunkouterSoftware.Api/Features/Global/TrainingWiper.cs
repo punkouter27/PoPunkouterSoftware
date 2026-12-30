@@ -18,7 +18,7 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
     LocalTrainingService local, UniteCloudCreatures cloudModels, UniteCloudBrains cloudBrains, UniteToolsClient tools,
-    BenchmarkService benchmarks, GlobalDataStore dataStore, TimeProvider clock, UniteHistoryService history, ILogger<TrainingWiper> logger)
+    ComputeBackendService compute, GlobalDataStore dataStore, TimeProvider clock, UniteHistoryService history, ILogger<TrainingWiper> logger)
 {
     /// <summary>An outcome the endpoint turns into a response: a result (200), or a status code and the reason.</summary>
     public sealed record Outcome(TrainingDeleteResultDto? Result, int Status, string? Problem)
@@ -204,7 +204,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
                 if (string.Equals(tr.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
                     || tr.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
                 {
-                    stopTasks.Add(benchmarks.TryStopColabRunAsync(tr.RunId, ct));
+                    stopTasks.Add(compute.TryStopColabRunAsync(tr.RunId, ct));
                 }
                 else if (tr.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
                 {
@@ -227,7 +227,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             if (session.Target == TrainingTargets.Cloud)
             {
                 stopTasks.Add(Task.WhenAll(
-                    benchmarks.TryStopColabRunAsync(session.RunId, ct),
+                    compute.TryStopColabRunAsync(session.RunId, ct),
                     cloud.Mode != "unconfigured" ? BestEffortStopCloudAsync(session.RunId, ct) : Task.CompletedTask));
             }
             else
@@ -397,7 +397,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
 
         // 1. Stop any active Colab or factory-launched cloud runs for this model FIRST (in parallel).
         var alreadyStoppedRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var colabStopTask = benchmarks.StopColabRunsForModelAsync(id, ownIds, ct);
+        var colabStopTask = compute.StopColabRunsForModelAsync(id, ownIds, ct);
         var factoryCloudStopTasks = new List<Task>();
 
         if (local.RepoRoot is { } factoryRoot)
@@ -673,7 +673,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
                     {
                         if (session.Target == TrainingTargets.Cloud)
                         {
-                            var colabTask = benchmarks.TryStopColabRunAsync(session.RunId, ct);
+                            var colabTask = compute.TryStopColabRunAsync(session.RunId, ct);
                             var gcpTask = cloud.Mode != "unconfigured"
                                 ? cloud.RequestStopAsync(session.RunId, ct)
                                 : Task.CompletedTask;

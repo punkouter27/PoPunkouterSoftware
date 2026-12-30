@@ -115,7 +115,7 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("nav.unite-nav a.is-on")).ToHaveTextAsync("Software Factory");
 
         await page.GotoAsync($"{BaseUrl}/global/benchmarks", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory\?benchmarks=1$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/factory$"), new() { Timeout = 40_000 });
 
         // The old Fleet page lands on the home page's unified fleet filter bar, with no Unite bar.
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });

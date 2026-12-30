@@ -1,0 +1,55 @@
+.unite-delete-modal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-2);
+}
+
+.unite-delete-modal__list {
+    margin: 0;
+    padding-left: 1.25rem;
+    max-height: 11rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--po-text-sm);
+}
+
+.unite-delete-modal__list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--po-space-2);
+}
+
+.unite-delete-modal__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--po-space-2);
+}
+
+.unite-delete-modal__counts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+}
+
+.unite-delete-modal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    margin-top: var(--po-space-1);
+}
+
+::deep .unite-btn-subtle.rz-button {
+    color: var(--po-text) !important;
+    background: var(--po-surface-2) !important;
+    border: 1px solid var(--po-border) !important;
+}
+
+::deep .unite-btn-subtle.rz-button:hover {
+    border-color: var(--po-accent) !important;
+}

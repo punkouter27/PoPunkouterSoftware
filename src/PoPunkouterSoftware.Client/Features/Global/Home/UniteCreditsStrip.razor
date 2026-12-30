@@ -1,0 +1,87 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+
+@if (Factory?.CloudCredits is not null || Factory?.ColabUsage is { Authenticated: true, BalanceCu: not null } || Factory?.Budget?.MonthUsd is not null)
+{
+    var cc = Factory?.CloudCredits;
+    var cu = Factory?.ColabUsage;
+    var budget = Factory?.Budget;
+    var cuLeft = cu is { Authenticated: true, BalanceCu: { } liveCu } ? liveCu : cc?.ColabSnapshotBalanceCu;
+    var cuIsLive = cu is { Authenticated: true, BalanceCu: not null };
+    var expiringCredit = cc?.Credits.FirstOrDefault(c => string.Equals(c.Status, "expiring_soon", StringComparison.OrdinalIgnoreCase));
+    <section class="unite-credits-strip" aria-label="Google Cloud and Colab credits">
+        @if (cc is not null && cc.TotalOriginalUsd > 0)
+        {
+            <div class="unite-credits-strip__item" title="@CreditsTooltip(cc)">
+                <span class="unite-credits-strip__label">GCP credits</span>
+                <strong>@($"${cc.TotalUsedUsd:0.00} used")</strong>
+                <span class="unite-credits-strip__muted">@($"of ${cc.TotalOriginalUsd:0.00} (${cc.TotalRemainingUsd:0.00} left)")</span>
+                @if (expiringCredit is not null)
+                {
+                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"{expiringCredit.Name}: ${expiringCredit.RemainingUsd:0.00} exp {expiringCredit.ExpiresOn}")" />
+                }
+            </div>
+            @if (cc.MonthGrossUsd is { } gross)
+            {
+                <div class="unite-credits-strip__item">
+                    <span class="unite-credits-strip__label">@(cc.MonthLabel ?? "Month")</span>
+                    <span>@($"${gross:0.00} gross · ${(cc.MonthNetUsd ?? 0):0.00} net")</span>
+                </div>
+            }
+        }
+        @if (cuLeft is { } bal)
+        {
+            <div class="unite-credits-strip__item" title="@ColabCreditsTooltip(cc, cu)">
+                <span class="unite-credits-strip__label">Colab</span>
+                <SeverityBadge Tone="@(bal >= 100 ? StatusTone.Good : bal >= 10 ? StatusTone.Warn : StatusTone.Bad)"
+                               Text="@ColabCreditsBadge(bal, cu, cuIsLive)" />
+            </div>
+        }
+        @if (budget?.MonthUsd is { } mUsd)
+        {
+            <div class="unite-credits-strip__item" title="Factory-tracked GCP compute estimate (intra-day between Cloud Billing updates)">
+                <span class="unite-credits-strip__label">Factory est.</span>
+                <span>@($"${(budget.DayUsd ?? 0):0.00} day · ${mUsd:0.00} mo")</span>
+            </div>
+        }
+        <div class="unite-credits-strip__meta">
+            @if (cc?.FetchedAt is { } asOf)
+            {
+                <span>As of @GlobalFormat.Stamp(asOf)</span>
+            }
+            @if (cc?.BillingAccountId is { Length: > 0 } acct)
+            {
+                <a class="unite-credits-strip__link"
+                   href="@($"https://console.cloud.google.com/billing/{acct}/credits/all")"
+                   target="_blank" rel="noopener noreferrer">Billing ↗</a>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public FactoryStatusDto? Factory { get; set; }
+
+    private static string CreditsTooltip(CloudCreditsDto cc)
+    {
+        var lines = cc.Credits.Select(c =>
+            $"{c.Name}: ${c.UsedUsd:0.00} used / ${c.OriginalUsd:0.00} (${c.RemainingUsd:0.00} left, exp {c.ExpiresOn ?? "n/a"})");
+        var plan = string.IsNullOrWhiteSpace(cc.PlanName) ? "" : $" · {cc.PlanName}";
+        return $"{cc.Source ?? "GCP Billing"}{plan}\n{string.Join("\n", lines)}";
+    }
+
+    private static string ColabCreditsTooltip(CloudCreditsDto? cc, ColabUsageDto? cu)
+    {
+        var plan = cc?.ColabPlan ?? "Google Colab";
+        var expiry = string.IsNullOrWhiteSpace(cc?.ColabExpiryNote) ? "" : $" · {cc.ColabExpiryNote}";
+        var mode = cu is { Authenticated: true, BalanceCu: not null } ? "Live probe" : "Saved snapshot";
+        return $"{plan} ({mode}){expiry}";
+    }
+
+    private static string ColabCreditsBadge(double balanceCu, ColabUsageDto? cu, bool isLive)
+    {
+        if (isLive && cu is { RateCuPerHr: { } rate and > 0.05 })
+            return $"{balanceCu:N1} CU left · {rate:0.00}/hr ({cu.ActiveAssignments ?? 0} active)";
+        return isLive ? $"{balanceCu:N1} CU left" : $"{balanceCu:N1} CU left (snapshot)";
+    }
+}

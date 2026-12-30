@@ -267,9 +267,9 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         behaviours.MapPost("/{id}/stop", async (string id, UniteBehaviourStore store, GcpTrainingService cloud,
-                BehaviourLaptopTrainer laptop, BenchmarkService benchmarks, TimeProvider clock, CancellationToken ct) =>
+                BehaviourLaptopTrainer laptop, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
-                if (benchmarks.TryStopColabRun(id) is { } colabStopped)
+                if (compute.TryStopColabRun(id) is { } colabStopped)
                     return Results.Ok(colabStopped);
 
                 var stored = await store.ListSessionsAsync(id, ct);

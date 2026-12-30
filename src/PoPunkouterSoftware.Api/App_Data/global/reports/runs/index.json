@@ -767,21 +767,6 @@
       "before": null
     },
     {
-      "slug": "unite-factory-colab-go2-hop-in-place-20261227-204158",
-      "title": "UNITE: hop_in_place on go2",
-      "brain": "factory_colab_go2_hop_in_place_20261227_204158",
-      "app": "UNITE",
-      "creature": "go2",
-      "skill": "hop_in_place",
-      "date": "2026-12-27",
-      "unite": true,
-      "portable": true,
-      "passed": 5,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
       "slug": "unite-factory-colab-go2-get-up-20261227-200634",
       "title": "UNITE: get_up on go2",
       "brain": "factory_colab_go2_get_up_20261227_200634",
@@ -842,21 +827,6 @@
       "before": null
     },
     {
-      "slug": "unite-run",
-      "title": "UNITE: crawl on test_bball_worm",
-      "brain": "run",
-      "app": "UNITE",
-      "creature": "test_bball_worm",
-      "skill": "crawl",
-      "date": "2026-12-21",
-      "unite": false,
-      "portable": false,
-      "passed": 0,
-      "conditions": 10,
-      "verdict": "Not UNITE-ready yet: only this app can use it.",
-      "before": null
-    },
-    {
       "slug": "unite-factory-unitree-r1-a5-walk-slow-20261215-184436",
       "title": "UNITE: walk_slow on unitree_r1_a5",
       "brain": "factory_unitree_r1_a5_walk_slow_20261215_184436",
@@ -897,36 +867,6 @@
       "unite": true,
       "portable": true,
       "passed": 10,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-factory-grandma-stand-20261218-173859",
-      "title": "UNITE: stand on grandma",
-      "brain": "factory_grandma_stand_20261218_173859",
-      "app": "UNITE",
-      "creature": "grandma",
-      "skill": "stand",
-      "date": "2026-12-18",
-      "unite": true,
-      "portable": true,
-      "passed": 5,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-factory-audience-worm3-crawl-patrol-20261218-143849",
-      "title": "UNITE: crawl_patrol on audience_worm3",
-      "brain": "factory_audience_worm3_crawl_patrol_20261218_143849",
-      "app": "UNITE",
-      "creature": "audience_worm3",
-      "skill": "crawl_patrol",
-      "date": "2026-12-18",
-      "unite": true,
-      "portable": true,
-      "passed": 5,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null

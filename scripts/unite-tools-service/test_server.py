@@ -105,6 +105,14 @@ class InputChecks(unittest.TestCase):
         self.assertEqual(
             server.import_args(up, "my_bot", Path("/t/my_bot.glb"))[-4:], ["+y", "--keep-textures", "--height-m", "1.2"]
         )
+        # Model pipeline steps include headless Blender skinning only when generateMesh is truthy.
+        self.assertEqual(server.model_steps({"mode": "preset"}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom"}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": False}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": "false"}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": True}), server.CUSTOM_SKINNED_STEPS)
+        self.assertEqual(server.model_steps({"mode": "refine"}), server.REFINE_MESH_STEPS)
+        self.assertEqual(server.model_steps({"mode": "upload"}), server.UPLOAD_STEPS)
 
     def test_export_pack_validation_scrub_and_registry_upsert(self) -> None:
         base = {
@@ -153,15 +161,6 @@ class InputChecks(unittest.TestCase):
         )
         self.assertEqual(outcome2, "updated")
         self.assertIn("b" * 64, updated_json)
-
-    def test_model_steps_include_skin_for_custom_generate_mesh(self) -> None:
-        self.assertEqual(server.model_steps({"mode": "preset"}), server.DEFAULT_MODEL_STEPS)
-        self.assertEqual(server.model_steps({"mode": "custom"}), server.DEFAULT_MODEL_STEPS)
-        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": False}), server.DEFAULT_MODEL_STEPS)
-        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": "false"}), server.DEFAULT_MODEL_STEPS)
-        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": True}), server.CUSTOM_SKINNED_STEPS)
-        self.assertEqual(server.model_steps({"mode": "refine"}), server.REFINE_MESH_STEPS)
-        self.assertEqual(server.model_steps({"mode": "upload"}), server.UPLOAD_STEPS)
 
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})

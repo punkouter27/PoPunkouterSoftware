@@ -82,8 +82,27 @@
                                       Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null || IsFixedPosture)" title="@ShoveTitle" />
                     </div>
 
-                    <div class="pg-tool-group" role="group" aria-label="Shaders, audio, physics overlays and PCG terrain">
-                        <span class="pg-tool-label">VFX</span>
+                    <div class="pg-tool-group" role="group" aria-label="Audio and advanced VFX controls">
+                        <RadzenButton Text="@(_audioEnabled ? "Sound on" : "Muted")"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_audioEnabled ? ButtonStyle.Success : ButtonStyle.Light)"
+                                      class="@(_audioEnabled ? null : "pg-btn-subtle")"
+                                      Click="ToggleAudioAsync" aria-label="Toggle procedural spatial audio" />
+                        <RadzenButton Text="@(VfxActiveCount > 0 ? $"VFX & Lab ({VfxActiveCount})" : "VFX & Lab")"
+                                      Icon="@(_showVfxBar ? "expand_less" : "tune")"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_showVfxBar || VfxActiveCount > 0 ? ButtonStyle.Info : ButtonStyle.Light)"
+                                      class="@(_showVfxBar || VfxActiveCount > 0 ? null : "pg-btn-subtle")"
+                                      Click="@(() => _showVfxBar = !_showVfxBar)"
+                                      aria-expanded="@(_showVfxBar ? "true" : "false")"
+                                      aria-label="Toggle shaders, physics overlays, PCG terrain, and voice controls" />
+                    </div>
+                </div>
+
+                @if (_showVfxBar)
+                {
+                    <div class="pg-toolbar pg-toolbar--vfx" role="group" aria-label="Shaders, physics overlays, PCG terrain, and voice">
+                        <span class="pg-tool-label">Shader</span>
                         <RadzenButton Text="PBR" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_shaderMode == "pbr" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Click="@(() => SetShaderModeAsync("pbr"))" aria-label="PBR shader mode" />
@@ -93,10 +112,6 @@
                         <RadzenButton Text="X-Ray" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_shaderMode == "xray" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Click="@(() => SetShaderModeAsync("xray"))" aria-label="Fresnel X-Ray shader mode" />
-                        <RadzenButton Text="@(_audioEnabled ? "Sound on" : "Muted")"
-                                      Size="ButtonSize.ExtraSmall"
-                                      ButtonStyle="@(_audioEnabled ? ButtonStyle.Success : ButtonStyle.Light)"
-                                      Click="ToggleAudioAsync" aria-label="Toggle procedural spatial audio" />
                         <RadzenButton Text="Heatmap" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_showHeatmap ? ButtonStyle.Info : ButtonStyle.Light)"
                                       Click="ToggleHeatmapAsync" aria-label="Toggle ground contact pressure heatmap" />
@@ -118,7 +133,7 @@
                                       title="@(_voiceNote ?? "Speak a command: glass, x-ray, heatmap, forces, shove, crate, stairs, sound on")"
                                       aria-label="Voice command for Playground controls" />
                     </div>
-                </div>
+                }
 
                 @if (_activeBrains.Count == 0)
                 {

@@ -95,63 +95,7 @@
             <p class="behaviour-problem" role="alert">@_problem</p>
         }
 
-        @if (_factory?.CloudCredits is not null || _factory?.ColabUsage is { Authenticated: true, BalanceCu: not null } || _factory?.Budget?.MonthUsd is not null)
-        {
-            var cc = _factory?.CloudCredits;
-            var cu = _factory?.ColabUsage;
-            var budget = _factory?.Budget;
-            var cuLeft = cu is { Authenticated: true, BalanceCu: { } liveCu } ? liveCu : cc?.ColabSnapshotBalanceCu;
-            var cuIsLive = cu is { Authenticated: true, BalanceCu: not null };
-            var expiringCredit = cc?.Credits.FirstOrDefault(c => string.Equals(c.Status, "expiring_soon", StringComparison.OrdinalIgnoreCase));
-            <section class="unite-credits-strip" aria-label="Google Cloud and Colab credits">
-                @if (cc is not null && cc.TotalOriginalUsd > 0)
-                {
-                    <div class="unite-credits-strip__item" title="@CreditsTooltip(cc)">
-                        <span class="unite-credits-strip__label">GCP credits</span>
-                        <strong>@($"${cc.TotalUsedUsd:0.00} used")</strong>
-                        <span class="unite-credits-strip__muted">@($"of ${cc.TotalOriginalUsd:0.00} (${cc.TotalRemainingUsd:0.00} left)")</span>
-                        @if (expiringCredit is not null)
-                        {
-                            <SeverityBadge Tone="StatusTone.Warn" Text="@($"{expiringCredit.Name}: ${expiringCredit.RemainingUsd:0.00} exp {expiringCredit.ExpiresOn}")" />
-                        }
-                    </div>
-                    @if (cc.MonthGrossUsd is { } gross)
-                    {
-                        <div class="unite-credits-strip__item">
-                            <span class="unite-credits-strip__label">@(cc.MonthLabel ?? "Month")</span>
-                            <span>@($"${gross:0.00} gross · ${(cc.MonthNetUsd ?? 0):0.00} net")</span>
-                        </div>
-                    }
-                }
-                @if (cuLeft is { } bal)
-                {
-                    <div class="unite-credits-strip__item" title="@ColabCreditsTooltip(cc, cu)">
-                        <span class="unite-credits-strip__label">Colab</span>
-                        <SeverityBadge Tone="@(bal >= 100 ? StatusTone.Good : bal >= 10 ? StatusTone.Warn : StatusTone.Bad)"
-                                       Text="@ColabCreditsBadge(bal, cu, cuIsLive)" />
-                    </div>
-                }
-                @if (budget?.MonthUsd is { } mUsd)
-                {
-                    <div class="unite-credits-strip__item" title="Factory-tracked GCP compute estimate (intra-day between Cloud Billing updates)">
-                        <span class="unite-credits-strip__label">Factory est.</span>
-                        <span>@($"${(budget.DayUsd ?? 0):0.00} day · ${mUsd:0.00} mo")</span>
-                    </div>
-                }
-                <div class="unite-credits-strip__meta">
-                    @if (cc?.FetchedAt is { } asOf)
-                    {
-                        <span>As of @GlobalFormat.Stamp(asOf)</span>
-                    }
-                    @if (cc?.BillingAccountId is { Length: > 0 } acct)
-                    {
-                        <a class="unite-credits-strip__link"
-                           href="@($"https://console.cloud.google.com/billing/{acct}/credits/all")"
-                           target="_blank" rel="noopener noreferrer">Billing ↗</a>
-                    }
-                </div>
-            </section>
-        }
+        <UniteCreditsStrip Factory="@_factory" />
 
         @if (_loading && _data is null)
         {
@@ -451,105 +395,8 @@
                                                                     }
                                                                 </div>
                                                             }
-                                                            @if (item.Corners.Count > 0)
-                                                            {
-                                                                var (mandatoryCorners, optionalCorners) = UniteCorners.Split(item.ModelId, item.Corners, item.Skill);
-                                                                var reqPassed = mandatoryCorners.Count(kv => kv.Value);
-                                                                var optPassed = optionalCorners.Count(kv => kv.Value);
-                                                                var canWatch = CanWatchIn3D(item);
-                                                                var ariaSummary = optionalCorners.Count > 0
-                                                                    ? $"{reqPassed} of {mandatoryCorners.Count} mandatory checks passed, plus {optPassed} of {optionalCorners.Count} optional checks"
-                                                                    : $"{reqPassed} of {mandatoryCorners.Count} test conditions passed";
-                                                                <div class="unite-corner-dots" @onclick:stopPropagation="true" aria-label="@ariaSummary">
-                                                                    @foreach (var kv in mandatoryCorners)
-                                                                    {
-                                                                        var cKey = kv.Key;
-                                                                        var pass = kv.Value;
-                                                                        @if (canWatch)
-                                                                        {
-                                                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
-                                                                                          class="@($"ppk-plain unite-cdot {(pass ? "is-pass" : "is-fail")}")"
-                                                                                          Click="@(() => OpenWatchModalAsync(item, cKey))"
-                                                                                          title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} (required): {(pass ? "passed" : "failed")}. Click to watch it in 3D.")"
-                                                                                          aria-label="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} required {(pass ? "passed" : "failed")}")" />
-                                                                        }
-                                                                        else
-                                                                        {
-                                                                            <span class="@($"unite-cdot-static {(pass ? "is-pass" : "is-fail")}")"
-                                                                                  title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} (required): {(pass ? "passed" : "failed")}")"
-                                                                                  aria-hidden="true"></span>
-                                                                        }
-                                                                    }
-                                                                    @if (optionalCorners.Count > 0)
-                                                                    {
-                                                                        <span class="unite-cdot-sep" aria-hidden="true" title="Optional real-Earth checks (do not block Complete)"></span>
-                                                                        @foreach (var kv in optionalCorners)
-                                                                        {
-                                                                            var cKey = kv.Key;
-                                                                            var pass = kv.Value;
-                                                                            @if (canWatch)
-                                                                            {
-                                                                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
-                                                                                              class="@($"ppk-plain unite-cdot {(pass ? "is-opt-pass" : "is-opt-fail")}")"
-                                                                                              Click="@(() => OpenWatchModalAsync(item, cKey))"
-                                                                                              title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} (optional — does not block Complete): {(pass ? "passed" : "did not pass")}. Click to watch in 3D.")"
-                                                                                              aria-label="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} optional {(pass ? "passed" : "did not pass")}")" />
-                                                                            }
-                                                                            else
-                                                                            {
-                                                                                <span class="@($"unite-cdot-static {(pass ? "is-opt-pass" : "is-opt-fail")}")"
-                                                                                      title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} (optional — does not block Complete): {(pass ? "passed" : "did not pass")}")"
-                                                                                      aria-hidden="true"></span>
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                    <span class="unite-cdot-count">@UniteHomeTree.CornerScoreText(item)@if (UniteHomeTree.FailedChecksSummary(item) is { } failedSummary) { <text> · @failedSummary</text> }</span>
-                                                                </div>
-                                                            }
-                                                            else
-                                                            {
-                                                                var isPhys = UniteCorners.IsPhysicalRobot(item.ModelId);
-                                                                <div class="unite-corner-dots" aria-label="Not evaluated yet">
-                                                                    @for (var dot = 0; dot < (isPhys ? 10 : 5); dot++)
-                                                                    {
-                                                                        <span class="unite-cdot-static is-pending" title="Required check — not evaluated yet" aria-hidden="true"></span>
-                                                                    }
-                                                                    @if (!isPhys)
-                                                                    {
-                                                                        <span class="unite-cdot-sep" aria-hidden="true"></span>
-                                                                        @for (var dot = 0; dot < 5; dot++)
-                                                                        {
-                                                                            <span class="unite-cdot-static is-opt-fail" title="Optional real-Earth check — tried on eval, never blocks Complete" aria-hidden="true"></span>
-                                                                        }
-                                                                    }
-                                                                    <span class="unite-cdot-count">@(isPhys ? "Not evaluated yet (10 req)" : "Not evaluated yet (5 req + 5 opt)")</span>
-                                                                </div>
-                                                            }
-                                                            @if (item.BonusCorners.Count > 0)
-                                                            {
-                                                                var bonusPassed = item.BonusCorners.Count(kv => kv.Value);
-                                                                <div class="unite-corner-dots unite-bonus-dots" aria-label="@($"{bonusPassed} of {item.BonusCorners.Count} bonus hardening checks passed")">
-                                                                    @foreach (var kv in UniteHomeTree.OrderedBonusCorners(item.BonusCorners))
-                                                                    {
-                                                                        var cKey = kv.Key;
-                                                                        var pass = kv.Value;
-                                                                        <span class="@($"unite-cdot-static {(pass ? "is-bonus-pass" : "is-bonus-fail")}")"
-                                                                              title="@($"{GlobalBrainStore.CornerLabel(cKey, item.ModelId)} (bonus): {(pass ? "passed" : "failed")}")"
-                                                                              aria-hidden="true"></span>
-                                                                    }
-                                                                    <span class="unite-cdot-count unite-bonus-count">Bonus +@bonusPassed/@item.BonusCorners.Count</span>
-                                                                </div>
-                                                            }
-                                                            else if (item.HardenExtraTime && item.Category == UniteInventoryCategories.Behaviour && !TrainingSchedule.IsPostureSkill(item.Skill))
-                                                            {
-                                                                <div class="unite-corner-dots unite-bonus-dots" aria-label="5 bonus hardening checks pending">
-                                                                    @for (var dot = 0; dot < 5; dot++)
-                                                                    {
-                                                                        <span class="unite-cdot-static is-pending" title="Bonus hardening check runs with extra hours" aria-hidden="true"></span>
-                                                                    }
-                                                                    <span class="unite-cdot-count">Bonus 0/5 (hardening enabled)</span>
-                                                                </div>
-                                                            }
+                                                            <UniteCornerDots Item="@item" CanWatch="@CanWatchIn3D(item)"
+                                                                             OnWatchCorner="@(e => OpenWatchModalAsync(e.Item, e.Corner))" />
                                                         </div>
                                                     </Template>
                                                 </RadzenDataGridColumn>
@@ -854,59 +701,8 @@
         </AppModal>
 
         <AppModal @ref="_deleteModelModal" Title="@DeleteModalTitle" Width="min(560px, 92vw)" CloseOnOverlayClick="@(!_deleteBusy)" OnClosed="OnDeleteModelModalClosed">
-            @if (_deleteTargets.Count > 0)
-            {
-                var totalComplete = _deleteTargets.Sum(t => t.CompleteCount);
-                var totalTraining = _deleteTargets.Sum(t => t.InProgressCount);
-                <div class="app-page global-page app-modal__body unite-delete-modal">
-                    @if (_deleteTargets.Count == 1)
-                    {
-                        var del = _deleteTargets[0];
-                        <div class="unite-delete-modal__meta">
-                            <strong>@del.Name</strong>
-                            <span class="global-mono global-note">@del.Id</span>
-                        </div>
-                    }
-                    else
-                    {
-                        <ul class="unite-delete-modal__list">
-                            @foreach (var del in _deleteTargets)
-                            {
-                                <li>
-                                    <strong>@del.Name</strong>
-                                    <span class="global-mono global-note">@del.Id</span>
-                                </li>
-                            }
-                        </ul>
-                    }
-                    <div class="unite-delete-modal__counts">
-                        <SeverityBadge Tone="@(totalComplete > 0 ? StatusTone.Good : StatusTone.Muted)" Text="@($"{totalComplete} complete")" />
-                        <SeverityBadge Tone="@(totalTraining > 0 ? StatusTone.Info : StatusTone.Muted)" Text="@($"{totalTraining} in-progress training")" />
-                    </div>
-                    <p>
-                        This stops any in-progress training and permanently removes
-                        @(_deleteTargets.Count == 1 ? "the model" : $"all {_deleteTargets.Count} models"), all behaviors
-                        (done or training), run files, checkpoints, and local/cloud traces.
-                    </p>
-                    @if (_deleteProgress is not null)
-                    {
-                        <p class="global-note" role="status">@_deleteProgress</p>
-                    }
-                    @if (_deleteError is not null)
-                    {
-                        <p class="behaviour-problem" role="alert">@_deleteError</p>
-                    }
-                    <div class="unite-delete-modal__actions">
-                        <RadzenButton Text="@(_deleteTargets.Count == 1 ? "Delete model & behaviors" : $"Delete {_deleteTargets.Count} models & behaviors")"
-                                      Icon="delete_forever" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
-                                      Click="ConfirmDeleteModelAsync" Disabled="@_deleteBusy" IsBusy="@_deleteBusy" BusyText="Deleting…"
-                                      aria-label="@($"Confirm delete {Plural(_deleteTargets.Count, "model")} and all behaviors")" />
-                        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
-                                      Click="@(() => _deleteModelModal?.Close())" Disabled="@_deleteBusy"
-                                      aria-label="Cancel deleting models" />
-                    </div>
-                </div>
-            }
+            <UniteDeleteModalBody Targets="@_deleteTargets" Busy="@_deleteBusy" Progress="@_deleteProgress" Error="@_deleteError"
+                                  OnConfirm="ConfirmDeleteModelAsync" OnCancel="@(() => _deleteModelModal?.Close())" />
         </AppModal>
 
         <AppDrawer @ref="_drawer" Title="@_drawerTitle" CloseOnOverlayClick="false" OnClosed="OnDrawerClosed">

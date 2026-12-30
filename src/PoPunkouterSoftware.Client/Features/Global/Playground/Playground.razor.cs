@@ -583,6 +583,7 @@ public partial class Playground
         StateHasChanged();
     }
 
+    private bool _showVfxBar;
     private string _shaderMode = "pbr";
     private bool _audioEnabled;
     private bool _showHeatmap;
@@ -592,6 +593,9 @@ public partial class Playground
     private string? _pcgStatus;
     private readonly List<double> _speedHistory = [];
     private static readonly string[] PcgPresets = ["rocky", "stairs", "curbs", "court", "track", "soft_mat"];
+
+    private int VfxActiveCount =>
+        (_shaderMode != "pbr" ? 1 : 0) + (_showHeatmap ? 1 : 0) + (_showForces ? 1 : 0) + (_pcgStatus is not null ? 1 : 0);
 
     private async Task SetShaderModeAsync(string mode)
     {

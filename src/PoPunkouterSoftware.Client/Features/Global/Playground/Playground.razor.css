@@ -52,6 +52,11 @@
     background: var(--po-surface);
 }
 
+.pg-toolbar--vfx {
+    gap: var(--po-space-2);
+    background: var(--po-surface-2);
+}
+
 .pg-tool-group {
     display: flex;
     flex-wrap: wrap;

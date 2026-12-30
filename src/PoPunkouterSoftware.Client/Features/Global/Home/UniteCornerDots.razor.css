@@ -1,0 +1,111 @@
+.unite-corner-dots {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0;
+    margin-top: 2px;
+}
+
+::deep .unite-cdot.rz-button,
+.unite-cdot-static {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+}
+
+::deep .unite-cdot.rz-button::after,
+.unite-cdot-static::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid var(--po-border);
+}
+
+::deep .unite-cdot.is-pass.rz-button::after,
+.unite-cdot-static.is-pass::after {
+    background: var(--po-success);
+    border-color: var(--po-success);
+}
+
+::deep .unite-cdot.is-fail.rz-button::after,
+.unite-cdot-static.is-fail::after {
+    background: var(--po-danger);
+    border-color: var(--po-danger);
+}
+
+.unite-cdot-static.is-pending::after {
+    background: var(--po-border);
+    border-color: var(--po-border);
+    opacity: 0.7;
+}
+
+.unite-cdot-count {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    margin-left: 3px;
+}
+
+.unite-bonus-dots {
+    margin-top: 2px;
+}
+
+.unite-cdot-static.is-bonus-pass::after {
+    background: var(--po-accent);
+    border-color: var(--po-accent);
+}
+
+.unite-cdot-static.is-bonus-fail::after {
+    background: transparent;
+    border-color: var(--po-text-muted);
+    opacity: 0.7;
+}
+
+.unite-bonus-count {
+    font-weight: 600;
+}
+
+.unite-cdot-sep {
+    display: inline-block;
+    width: 1px;
+    height: 12px;
+    margin: 0 3px;
+    background: var(--po-border);
+    align-self: center;
+}
+
+::deep .unite-cdot.is-opt-pass.rz-button::after,
+.unite-cdot-static.is-opt-pass::after {
+    background: var(--po-info);
+    border-color: var(--po-info);
+}
+
+::deep .unite-cdot.is-opt-fail.rz-button::after,
+.unite-cdot-static.is-opt-fail::after {
+    background: transparent;
+    border-color: var(--po-text-muted);
+    opacity: 0.65;
+}
+
+@media (max-width: 640px) {
+    ::deep .unite-cdot.rz-button {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    ::deep .unite-cdot.rz-button::after {
+        width: 12px;
+        height: 12px;
+    }
+}

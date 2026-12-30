@@ -1,0 +1,65 @@
+@namespace PoPunkouterSoftware.Client
+@using Radzen
+
+@if (Targets.Count > 0)
+{
+    var totalComplete = Targets.Sum(t => t.CompleteCount);
+    var totalTraining = Targets.Sum(t => t.InProgressCount);
+    <div class="app-page global-page app-modal__body unite-delete-modal">
+        @if (Targets.Count == 1)
+        {
+            var del = Targets[0];
+            <div class="unite-delete-modal__meta">
+                <strong>@del.Name</strong>
+                <span class="global-mono global-note">@del.Id</span>
+            </div>
+        }
+        else
+        {
+            <ul class="unite-delete-modal__list">
+                @foreach (var del in Targets)
+                {
+                    <li>
+                        <strong>@del.Name</strong>
+                        <span class="global-mono global-note">@del.Id</span>
+                    </li>
+                }
+            </ul>
+        }
+        <div class="unite-delete-modal__counts">
+            <SeverityBadge Tone="@(totalComplete > 0 ? StatusTone.Good : StatusTone.Muted)" Text="@($"{totalComplete} complete")" />
+            <SeverityBadge Tone="@(totalTraining > 0 ? StatusTone.Info : StatusTone.Muted)" Text="@($"{totalTraining} in-progress training")" />
+        </div>
+        <p>
+            This stops any in-progress training and permanently removes
+            @(Targets.Count == 1 ? "the model" : $"all {Targets.Count} models"), all behaviors
+            (done or training), run files, checkpoints, and local/cloud traces.
+        </p>
+        @if (Progress is not null)
+        {
+            <p class="global-note" role="status">@Progress</p>
+        }
+        @if (Error is not null)
+        {
+            <p class="behaviour-problem" role="alert">@Error</p>
+        }
+        <div class="unite-delete-modal__actions">
+            <RadzenButton Text="@(Targets.Count == 1 ? "Delete model & behaviors" : $"Delete {Targets.Count} models & behaviors")"
+                          Icon="delete_forever" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                          Click="OnConfirm" Disabled="@Busy" IsBusy="@Busy" BusyText="Deleting…"
+                          aria-label="@($"Confirm delete {GlobalUniteHome.Plural(Targets.Count, "model")} and all behaviors")" />
+            <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
+                          Click="OnCancel" Disabled="@Busy"
+                          aria-label="Cancel deleting models" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<HomeModelRow> Targets { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Progress { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

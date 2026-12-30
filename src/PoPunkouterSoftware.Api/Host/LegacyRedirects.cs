@@ -30,7 +30,7 @@ internal static class LegacyRedirects
             .RequireAuthorization()
             .ExcludeFromDescription();
         app.MapGet("/global/benchmarks", () =>
-            Results.Redirect("/global/factory?benchmarks=1", permanent: false))
+            Results.Redirect("/global/factory", permanent: false))
             .RequireAuthorization()
             .ExcludeFromDescription();
         // Fleet health is a section of the home page (owner, 2026-12-16); ?filter= carries over as ?fleet=.

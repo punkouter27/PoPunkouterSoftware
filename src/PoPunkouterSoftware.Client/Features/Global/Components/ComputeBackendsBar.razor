@@ -26,13 +26,6 @@
                     <SeverityBadge Tone="StatusTone.Warn" Text="No enabled backend available" />
                 }
                 @RenderColabStatus()
-                @if (OnOpenBenchmarks.HasDelegate)
-                {
-                    <RadzenButton Text="Compare speed" Icon="speed" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text"
-                                  Size="ButtonSize.ExtraSmall" class="compute-bar__bench"
-                                  Click="@(() => OnOpenBenchmarks.InvokeAsync())"
-                                  aria-label="Compare speed across compute backends" />
-                }
             </div>
             <div class="compute-bar__list">
                 @foreach (var backend in list.OrderByDescending(x => x.Available).ThenBy(x => x.SpeedRank))
@@ -127,7 +120,6 @@ else
     [Parameter] public string ActivePrefix { get; set; } = "Active";
     [Parameter] public string AriaLabel { get; set; } = "Compute backends";
     [Parameter] public bool ShowChips { get; set; } = true;
-    [Parameter] public EventCallback OnOpenBenchmarks { get; set; }
     [Parameter] public bool AllowToggleUnavailable { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<(string Id, bool Enabled)> OnToggleBackend { get; set; }

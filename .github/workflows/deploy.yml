@@ -1,21 +1,19 @@
 name: Build & Deploy
 
-# Focused build and deploy pipeline. Lint, tests, conventions, and E2E run locally via scripts/verify.ps1.
+# Focused single-job build and deploy pipeline for master.
+# Lint, tests, conventions, and E2E run locally via scripts/verify.ps1.
 # Actions are pinned to commit SHAs. Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
 # AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP.
 
 on:
   push:
     branches: [master]
-    paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**']
-  pull_request:
-    branches: [master]
-    paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**']
+    paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**', 'runs/**']
   workflow_dispatch:
 
 concurrency:
-  group: deploy-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'master' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: deploy-master
+  cancel-in-progress: false
 
 env:
   DOTNET_NOLOGO: 'true'
@@ -24,43 +22,8 @@ env:
   TOOLS_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
 
 jobs:
-  build:
-    name: Build & Publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
-        with:
-          fetch-depth: 1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
-        with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
-          restore-keys: nuget-${{ runner.os }}-
-
-      - name: Restore, build & publish (.NET)
-        run: |
-          dotnet restore PoPunkouterSoftware.slnx
-          dotnet build PoPunkouterSoftware.slnx -c Release --no-restore
-          dotnet publish src/PoPunkouterSoftware.Api -c Release --no-build -o publish
-
-      - name: Enforce WASM _framework budget (<= 35 MB)
-        run: |
-          fw_mb=$(du -sm publish/wwwroot/_framework | awk '{print $1}')
-          echo "publish/wwwroot/_framework: ${fw_mb} MB (budget 35 MB)"
-          [ "$fw_mb" -le 35 ] || { echo "::error::_framework exceeded 35 MB (${fw_mb} MB)"; exit 1; }
-
-  deploy:
-    name: Deploy
-    needs: build
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+  build-and-deploy:
+    name: Build & Deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -85,19 +48,28 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - name: Restore, build & publish (.NET)
+        run: |
+          dotnet restore PoPunkouterSoftware.slnx
+          dotnet build PoPunkouterSoftware.slnx -c Release --no-restore
+          dotnet publish src/PoPunkouterSoftware.Api -c Release --no-build -o publish
+
+      - name: Enforce WASM _framework budget (<= 35 MB)
+        run: |
+          fw_mb=$(du -sm publish/wwwroot/_framework | awk '{print $1}')
+          echo "publish/wwwroot/_framework: ${fw_mb} MB (budget 35 MB)"
+          [ "$fw_mb" -le 35 ] || { echo "::error::_framework exceeded 35 MB (${fw_mb} MB)"; exit 1; }
+
       - name: Detect UNITE tools changes
         id: tools
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD~1 HEAD | grep -Eq '^(scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/|scripts/global/(build_global_data|build_brains|station_common|unite_gallery)\.py$|unite/)'; then
+          elif git diff --name-only HEAD~1 HEAD | grep -Eq '^(scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/|scripts/global/(build_global_data|build_brains|station_common|unite_gallery)\.py$|unite/tools/)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Publish API
-        run: dotnet publish src/PoPunkouterSoftware.Api -c Release -o publish
 
       - name: Build & push UNITE tools image (GHCR)
         if: steps.tools.outputs.changed == 'true'
@@ -136,9 +108,9 @@ jobs:
 
       - name: Confirm live commit (/health/live X-Commit)
         run: |
-          for attempt in $(seq 1 30); do
-            commit=$(curl -sI --max-time 20 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
+          for attempt in $(seq 1 40); do
+            commit=$(curl -sI --max-time 15 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
             [ "$commit" = "$GITHUB_SHA" ] && { echo "Live on $GITHUB_SHA (attempt $attempt)"; exit 0; }
-            sleep 10
+            sleep 5
           done
           echo "::error::/health/live serves ${commit:-none}, not $GITHUB_SHA"; exit 1

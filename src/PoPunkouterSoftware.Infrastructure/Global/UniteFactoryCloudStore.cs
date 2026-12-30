@@ -22,18 +22,10 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
     public const string PrioritiesBlobName = "_factory/priorities.json";
     public const string RequestsBlobName = "_factory/requests.json";
     public const string CheckRequestBlobName = "_factory/check_request.json";
-    public const string BenchmarkRequestBlobName = "_factory/benchmark_request.json";
-    public const string BenchmarkHistoryBlobName = "_factory/benchmark_history.json";
 
     private static readonly TimeSpan ReadCacheFor = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ControlCacheFor = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan LocalSyncInterval = TimeSpan.FromSeconds(30);
-    private static readonly System.Text.Json.JsonSerializerOptions BenchmarkJson = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-    };
 
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private BlobContainerClient? _container;
@@ -44,8 +36,6 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
     private (DateTimeOffset At, string? RawJson) _prioritiesCached;
     private (DateTimeOffset At, string? RawJson) _requestsCached;
     private (DateTimeOffset At, DateTimeOffset? RequestedAt) _checkCached;
-    private (DateTimeOffset At, string? RawJson) _benchmarkRequestCached;
-    private (DateTimeOffset At, string? RawJson) _benchmarkHistoryCached;
     private DateTimeOffset _lastLocalSyncUtc;
     private DateTimeOffset _lastHandledCheckUtc;
 
@@ -433,126 +423,6 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         {
             logger.LogWarning(ex, "Could not write factory check signal to Azure Blob Storage");
             return (false, "Could not request a factory check in Azure Blob Storage.");
-        }
-        finally
-        {
-            _syncLock.Release();
-        }
-    }
-
-    /// <summary>Reads <c>_factory/benchmark_request.json</c> from Azure Blob Storage (15s cache unless <paramref name="force"/>).</summary>
-    public async Task<string?> ReadBenchmarkRequestAsync(CancellationToken ct, bool force = false)
-    {
-        if (Container() is not { } container)
-            return null;
-        if (!force && _benchmarkRequestCached.At != default && DateTimeOffset.UtcNow - _benchmarkRequestCached.At < ControlCacheFor)
-            return _benchmarkRequestCached.RawJson;
-
-        try
-        {
-            var content = (await container.GetBlobClient(BenchmarkRequestBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
-            _benchmarkRequestCached = (DateTimeOffset.UtcNow, content);
-            return content;
-        }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            _benchmarkRequestCached = (DateTimeOffset.UtcNow, null);
-            return null;
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not read benchmark request from Azure Blob Storage");
-            return _benchmarkRequestCached.RawJson;
-        }
-    }
-
-    /// <summary>Uploads a queued benchmark request JSON payload to <c>_factory/benchmark_request.json</c>.</summary>
-    public async Task<(bool Ok, string? Error)> SaveBenchmarkRequestAsync(string json, CancellationToken ct)
-    {
-        if (Container() is not { } container)
-            return (false, "Azure Blob Storage is not configured.");
-
-        await _syncLock.WaitAsync(ct);
-        try
-        {
-            await EnsureContainerAsync(container, ct);
-            await container.GetBlobClient(BenchmarkRequestBlobName).UploadAsync(BinaryData.FromString(json), overwrite: true, ct);
-            _benchmarkRequestCached = (DateTimeOffset.UtcNow, json);
-            return (true, null);
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not write benchmark request to Azure Blob Storage");
-            return (false, "Could not queue the benchmark in Azure Blob Storage.");
-        }
-        finally
-        {
-            _syncLock.Release();
-        }
-    }
-
-    /// <summary>Reads <c>_factory/benchmark_history.json</c> from Azure Blob Storage (15s cache unless <paramref name="force"/>).</summary>
-    public async Task<List<BenchmarkResultDto>?> ReadBenchmarkHistoryAsync(CancellationToken ct, bool force = false)
-    {
-        if (Container() is not { } container)
-            return null;
-        string? raw;
-        if (!force && _benchmarkHistoryCached.At != default && DateTimeOffset.UtcNow - _benchmarkHistoryCached.At < ControlCacheFor)
-        {
-            raw = _benchmarkHistoryCached.RawJson;
-        }
-        else
-        {
-            try
-            {
-                raw = (await container.GetBlobClient(BenchmarkHistoryBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
-                _benchmarkHistoryCached = (DateTimeOffset.UtcNow, raw);
-            }
-            catch (RequestFailedException ex) when (ex.Status == 404)
-            {
-                _benchmarkHistoryCached = (DateTimeOffset.UtcNow, null);
-                return null;
-            }
-            catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-            {
-                logger.LogWarning(ex, "Could not read benchmark history from Azure Blob Storage");
-                return null;
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(raw))
-            return [];
-        try
-        {
-            var items = System.Text.Json.JsonSerializer.Deserialize<List<BenchmarkResultDto>>(raw, BenchmarkJson);
-            return items?.OrderByDescending(r => r.RecordedAt).ToList() ?? [];
-        }
-        catch (System.Text.Json.JsonException ex)
-        {
-            logger.LogWarning(ex, "Could not parse benchmark history from Azure Blob Storage");
-            return null;
-        }
-    }
-
-    /// <summary>Uploads benchmark history to <c>_factory/benchmark_history.json</c> in Azure Blob Storage.</summary>
-    public async Task<bool> SaveBenchmarkHistoryAsync(IReadOnlyList<BenchmarkResultDto> items, CancellationToken ct)
-    {
-        if (Container() is not { } container)
-            return false;
-
-        await _syncLock.WaitAsync(ct);
-        try
-        {
-            var serialized = System.Text.Json.JsonSerializer.Serialize(items, BenchmarkJson);
-            await EnsureContainerAsync(container, ct);
-            await container.GetBlobClient(BenchmarkHistoryBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
-            _benchmarkHistoryCached = (DateTimeOffset.UtcNow, serialized);
-            return true;
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not write benchmark history to Azure Blob Storage");
-            return false;
         }
         finally
         {
