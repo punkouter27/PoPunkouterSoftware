@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -25,6 +26,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     private static readonly TimeSpan RemoteExportPoll = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan RemoteExportLimit = TimeSpan.FromMinutes(10);
     private const int MaxRemoteMissedPolls = 20;
+    private readonly ConcurrentDictionary<string, PackExportJob> _packJobs = new(StringComparer.Ordinal);
 
     private bool IsLocal => laptop.IsAvailable && !tools.UseOnPc;
     private bool IsRemote => tools.IsConfigured && GitHubToken is not null;
@@ -649,8 +651,137 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             }
         }
 
-        var output = string.Join('\n', job.Log);
         if (job.State == ModelImportStates.Done)
+        {
+            return new TrainActionResponse
+            {
+                Ok = true,
+                Mode = dryRun ? "copy-pack-dry-run" : "copy-pack-github",
+                Output = string.Join('\n', job.Log),
+            };
+        }
+
+        return Fail(BuildRemoteFailure(job));
+    }
+
+    /// <summary>
+    /// Starts a GitHub model-pack export asynchronously so Azure App Service requests never stay open for minutes while
+    /// <c>ca-unite-tools</c> cold-starts, clones, fetches brains, and pushes. Clients poll <see cref="GetCopyPackJobAsync"/>.
+    /// </summary>
+    public ModelPackExportJobDto StartCopyPackJob(string modelId, IReadOnlyList<BrainStoreIndex.Entry> brains,
+        BrainExportTargets.Target target, bool runAccept, bool includeUe5Presets, bool dryRun,
+        Func<TrainActionResponse, Task>? onCompleted = null)
+    {
+        var cutoff = DateTimeOffset.UtcNow - TimeSpan.FromHours(2);
+        foreach (var (id, existing) in _packJobs)
+        {
+            if (existing.StartedAt < cutoff && existing.State != ModelImportStates.Running)
+                _packJobs.TryRemove(id, out _);
+        }
+
+        var job = new PackExportJob(Guid.NewGuid().ToString("N")[..12], modelId, target.Repo, dryRun);
+        _packJobs[job.JobId] = job;
+        _ = Task.Run(async () =>
+        {
+            TrainActionResponse result;
+            try
+            {
+                result = !IsLocal && IsRemote
+                    ? await RunRemotePackJobAsync(job, modelId, brains, target, includeUe5Presets, dryRun)
+                    : await CopyPackToGitHubAsync(modelId, brains, target, runAccept, includeUe5Presets, dryRun, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Async copy-pack {JobId} ({Model} -> {Repo}) failed", job.JobId, modelId, target.Repo);
+                result = Fail($"Export failed: {ex.Message}");
+            }
+
+            job.Complete(result);
+            if (onCompleted is not null)
+            {
+                try
+                {
+                    await onCompleted(result);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "Post-export callback failed for {JobId}", job.JobId);
+                }
+            }
+        }, CancellationToken.None);
+        return job.Snapshot();
+    }
+
+    public async Task<ModelPackExportJobDto?> GetCopyPackJobAsync(string jobId, string? remoteJobId, CancellationToken ct)
+    {
+        if (_packJobs.TryGetValue(jobId, out var job))
+            return job.Snapshot();
+
+        // If the App Service worker recycled mid-export, recover directly from ca-unite-tools using its job id.
+        if (!string.IsNullOrWhiteSpace(remoteJobId) && IsRemote && await tools.GetJobAsync(remoteJobId, ct) is { } remote)
+        {
+            var dto = new ModelPackExportJobDto
+            {
+                JobId = jobId,
+                RemoteJobId = remote.Id,
+                ModelId = remote.ModelId,
+                State = remote.State,
+                Phase = ActiveRemotePhase(remote),
+            };
+            if (remote.State == ModelImportStates.Done)
+                dto.Result = new TrainActionResponse { Ok = true, Mode = "copy-pack-github", Output = string.Join('\n', remote.Log) };
+            else if (remote.State == ModelImportStates.Failed)
+                dto.Result = Fail(BuildRemoteFailure(remote));
+            return dto;
+        }
+
+        return null;
+    }
+
+    private async Task<TrainActionResponse> RunRemotePackJobAsync(PackExportJob job, string modelId,
+        IReadOnlyList<BrainStoreIndex.Entry> brains, BrainExportTargets.Target target, bool includeUe5Presets, bool dryRun)
+    {
+        var token = GitHubToken;
+        if (string.IsNullOrWhiteSpace(token))
+            return Fail(NotOnPc);
+
+        job.SetPhase("waking tools service");
+        var (remote, problem) = await tools.StartExportPackAsync(new
+        {
+            owner = GitHubOwner,
+            repo = target.Repo,
+            modelId,
+            brains = brains.Select(b => b.Name).ToList(),
+            folder = target.Folder,
+            index = target.Index,
+            runtimeLang = target.RuntimeLang ?? "py",
+            outDir = target.OutDir ?? "unite",
+            includeUe5Presets,
+            dryRun,
+            githubToken = token,
+        }, CancellationToken.None);
+        if (remote is null)
+            return Fail(problem ?? "The UNITE tools service could not start the GitHub export.");
+
+        job.SetRemote(remote.Id, ActiveRemotePhase(remote));
+        var deadline = DateTimeOffset.UtcNow + RemoteExportLimit;
+        for (var missed = 0; remote.State == ModelImportStates.Running && DateTimeOffset.UtcNow < deadline && missed < MaxRemoteMissedPolls;)
+        {
+            await Task.Delay(RemoteExportPoll, CancellationToken.None);
+            if (await tools.GetJobAsync(remote.Id, CancellationToken.None) is { } next)
+            {
+                remote = next;
+                missed = 0;
+                job.SetRemote(remote.Id, ActiveRemotePhase(remote));
+            }
+            else
+            {
+                missed++;
+            }
+        }
+
+        var output = string.Join('\n', remote.Log);
+        if (remote.State == ModelImportStates.Done)
         {
             return new TrainActionResponse
             {
@@ -660,10 +791,73 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             };
         }
 
-        var err = job.State == ModelImportStates.Running
+        return Fail(BuildRemoteFailure(remote));
+    }
+
+    private static string ActiveRemotePhase(UniteToolsClient.RemoteJob remote)
+    {
+        var running = remote.Steps.FirstOrDefault(s => s.State == ModelImportStates.Running)?.Name;
+        return !string.IsNullOrWhiteSpace(running) ? running : remote.State;
+    }
+
+    private static string BuildRemoteFailure(UniteToolsClient.RemoteJob remote)
+    {
+        var output = string.Join('\n', remote.Log);
+        var err = remote.State == ModelImportStates.Running
             ? "The export job timed out or lost contact with the UNITE tools service."
-            : job.Error ?? "The remote export job failed. See the log.";
-        return Fail(string.IsNullOrWhiteSpace(output) ? err : $"{output}\n{err}");
+            : remote.Error ?? "The remote export job failed. See the log.";
+        return string.IsNullOrWhiteSpace(output) ? err : $"{output}\n{err}";
+    }
+
+    private sealed class PackExportJob(string jobId, string modelId, string repo, bool dryRun)
+    {
+        private readonly Lock _gate = new();
+        public string JobId { get; } = jobId;
+        public DateTimeOffset StartedAt { get; } = DateTimeOffset.UtcNow;
+        private string? _remoteJobId;
+        private string _state = ModelImportStates.Running;
+        private string _phase = "starting";
+        private TrainActionResponse? _result;
+
+        public string State { get { lock (_gate) return _state; } }
+
+        public void SetPhase(string phase) { lock (_gate) _phase = phase; }
+
+        public void SetRemote(string remoteId, string phase)
+        {
+            lock (_gate)
+            {
+                _remoteJobId = remoteId;
+                _phase = phase;
+            }
+        }
+
+        public void Complete(TrainActionResponse result)
+        {
+            lock (_gate)
+            {
+                _result = result;
+                _state = result.Ok ? ModelImportStates.Done : ModelImportStates.Failed;
+                _phase = dryRun && result.Ok ? "dry-run done" : _state;
+            }
+        }
+
+        public ModelPackExportJobDto Snapshot()
+        {
+            lock (_gate)
+            {
+                return new ModelPackExportJobDto
+                {
+                    JobId = JobId,
+                    RemoteJobId = _remoteJobId,
+                    ModelId = modelId,
+                    Repo = repo,
+                    State = _state,
+                    Phase = _phase,
+                    Result = _result,
+                };
+            }
+        }
     }
 
     public const string NotOnPc = "Exporting to GitHub repos needs your PC (localhost:8000) or the UNITE tools service with a GitHub token configured.";

@@ -520,9 +520,15 @@ public partial class GlobalUniteHome
 
             foreach (var repo in repos)
             {
-                _packProgress = $"Exporting {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
+                var idx = done + 1;
+                _packProgress = $"Exporting {idx} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
                 StateHasChanged();
-                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: _packRunAccept, includeUe5Presets: true, dryRun: _packDryRun);
+                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: _packRunAccept, includeUe5Presets: true, dryRun: _packDryRun,
+                    onProgress: phase =>
+                    {
+                        _packProgress = $"Exporting {idx} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} ({phase})…";
+                        StateHasChanged();
+                    });
                 done++;
                 log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {name} → {repo} (GitHub): {(resp.Ok ? "OK" : "FAILED")} ===");
                 log.AppendLine(resp.Output);

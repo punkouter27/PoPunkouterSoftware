@@ -412,6 +412,70 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireAuthorization()
             .RequireSameOrigin();
 
+        // Async version of copy-pack: returns 202 immediately and clients poll /copy-pack/jobs/{jobId} so Azure App Service
+        // never hits gateway timeouts (502) while ca-unite-tools cold-starts, clones, fetches brains, and pushes.
+        app.MapPost("/api/global/models/{modelId}/copy-pack/start", (string modelId, ModelPackExportRequest request,
+                BrainRepoExporter exporter, UniteHistoryService history, GitHubDeployedAssetsCache ghDeployed) =>
+            {
+                var targets = exporter.Targets;
+                if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
+                {
+                    return Results.Problem(
+                        $"'{request.Repo}' is not a registered UNITE app repo. Choose one of: {string.Join(", ", targets.Select(t => t.Repo))}.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+                if (BrainExportTargets.CreatureNotAllowedReason(target, modelId) is { } disallowed)
+                    return Results.Problem(disallowed, statusCode: StatusCodes.Status400BadRequest);
+                if (request.Brains.Count == 0)
+                    return Results.Problem("Select at least one brain to copy in the pack.", statusCode: StatusCodes.Status400BadRequest);
+                if (!exporter.IsAvailable)
+                    return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
+
+                var index = exporter.ReadIndex();
+                var brains = new List<BrainStoreIndex.Entry>(request.Brains.Count);
+                foreach (var name in request.Brains.Distinct(StringComparer.Ordinal))
+                {
+                    if (BrainStoreIndex.ExportProblem(index, name) is { } problem)
+                        return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                    brains.Add(BrainStoreIndex.Find(index, name)!);
+                }
+
+                var shas = string.Join(", ", brains.Select(b => b.PolicySha256).Where(s => !string.IsNullOrWhiteSpace(s)));
+                var job = exporter.StartCopyPackJob(modelId, brains, target, request.RunAccept, request.IncludeUe5Presets, request.DryRun,
+                    async exported =>
+                    {
+                        if (exported.Ok && !request.DryRun)
+                            ghDeployed.Invalidate();
+                        await history.RecordAsync(HistoryKinds.Export, $"pack:{target.Repo}:{modelId}",
+                            request.DryRun
+                                ? $"Dry-run verified {modelId} pack ({brains.Count} brain(s)) for {target.Repo}"
+                                : $"Pushed {modelId} pack ({brains.Count} brain(s)) to GitHub ({target.Repo})", CancellationToken.None,
+                            outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: modelId,
+                            details: [$"Model: {modelId}", $"Repo: {target.Repo}", $"Brains: {string.Join(", ", brains.Select(b => b.Name))}",
+                                shas.Length > 0 ? $"SHA-256: {shas}" : "",
+                                request.DryRun ? "Mode: dry-run (no commit/push)" : ""]);
+                    });
+                return Results.Accepted($"/api/global/models/copy-pack/jobs/{job.JobId}", job);
+            })
+            .WithTags("Global")
+            .WithName("StartCopyModelPackToGitHub")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapGet("/api/global/models/copy-pack/jobs/{jobId}", async (string jobId, string? remoteId,
+                BrainRepoExporter exporter, GitHubDeployedAssetsCache ghDeployed, CancellationToken ct) =>
+            {
+                var job = await exporter.GetCopyPackJobAsync(jobId, remoteId, ct);
+                if (job is null)
+                    return Results.NotFound();
+                if (job.State == ModelImportStates.Done && job.Result is { Ok: true })
+                    ghDeployed.Invalidate();
+                return Results.Ok(job);
+            })
+            .WithTags("Global")
+            .WithName("GetCopyModelPackJob")
+            .RequireAuthorization();
+
         // The last acceptance check of a brain for one app (Step 6): accept_app.py's verdict, and its filmed rollout. PC only;
         // the brain and repo are looked up in the store index and the target list, never used as paths. No check yet is
         // 204, not 404: picking a repo on Step 6 asks every time, and that is not an error.

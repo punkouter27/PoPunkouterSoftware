@@ -1089,17 +1089,18 @@ def export_pack(job: Job, body: dict) -> None:
                     raise RuntimeError(f"Model '{model_id}' is missing and could not be restored from the brain store.")
 
             target_brains_dir = repo_dir / folder
+            if not _is_creature_locked(repo_dir, model_id):
+                code, _ = run_step(
+                    job,
+                    ["adopt_creature.py", model_id, "--repo", str(repo_dir), "--lang", lang, "--out-dir", out_dir],
+                    TOOLS,
+                    brain_env,
+                )
+                if code != 0:
+                    raise RuntimeError(f"Could not adopt model '{model_id}' into {repo}.")
+
             for brain_name in brains:
                 job.add(f"=== {brain_name} -> {owner}/{repo} ===")
-                if not _is_creature_locked(repo_dir, model_id):
-                    code, _ = run_step(
-                        job,
-                        ["adopt_creature.py", model_id, "--repo", str(repo_dir), "--lang", lang, "--out-dir", out_dir],
-                        TOOLS,
-                        brain_env,
-                    )
-                    if code != 0:
-                        raise RuntimeError(f"Could not adopt model '{model_id}' into {repo}.")
                 code, _ = run_step(
                     job, ["brains.py", "fetch", brain_name, "--out", str(target_brains_dir)], TOOLS, brain_env
                 )
@@ -1122,11 +1123,6 @@ def export_pack(job: Job, body: dict) -> None:
                         )
                         (repo_dir / index_rel).write_text(updated, encoding="utf-8")
                         job.add(f"Listed in {repo}/{index_rel} ({outcome}).")
-                code, _ = run_step(
-                    job, ["brains.py", "deploy-model", model_id, "--repo", str(repo_dir)], TOOLS, brain_env
-                )
-                if code != 0:
-                    raise RuntimeError(f"Could not deploy model '{model_id}' into {repo}.")
                 if include_ue5 and repo.endswith("Unreal"):
                     arena = "track" if "race" in repo.lower() else "court"
                     run_step(
@@ -1135,6 +1131,20 @@ def export_pack(job: Job, body: dict) -> None:
                         TOOLS,
                         brain_env,
                     )
+
+            code, _ = run_step(
+                job, ["brains.py", "deploy-model", model_id, "--repo", str(repo_dir)], TOOLS, brain_env
+            )
+            if code != 0:
+                raise RuntimeError(f"Could not deploy model '{model_id}' into {repo}.")
+
+            if not index_rel and (repo_dir / "scripts" / "agent_registry.py").is_file():
+                code, out = run_git(["add", "-A"], repo_dir, timeout_s=60)
+                if code != 0:
+                    raise RuntimeError(f"git add failed before registry refresh: {out[-300:]}")
+                code, _ = run_step(job, ["scripts/agent_registry.py"], repo_dir, brain_env)
+                if code != 0:
+                    raise RuntimeError(f"Refreshing agents/registry.json failed in {repo}.")
             job.finish("export")
 
             job.begin("push")

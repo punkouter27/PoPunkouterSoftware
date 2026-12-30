@@ -101,9 +101,9 @@ public sealed partial class PortfolioApiClient
     public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);
 
-    /// <summary>Copies a model and its brains into a registered Unreal app's GitHub repo (clone, deploy, commit and push).</summary>
+    /// <summary>Copies a model and its brains into a registered UNITE app's GitHub repo asynchronously (202 + poll) so Azure App Service never 502-timeouts.</summary>
     public async Task<TrainActionResponse> CopyModelPackToGitHubAsync(string modelId, IReadOnlyList<string> brains, string repo,
-        bool runAccept = false, bool includeUe5Presets = true, bool dryRun = false, CancellationToken ct = default)
+        bool runAccept = false, bool includeUe5Presets = true, bool dryRun = false, Action<string>? onProgress = null, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new ModelPackExportRequest
         {
@@ -114,8 +114,54 @@ public sealed partial class PortfolioApiClient
             DryRun = dryRun,
         }, GlobalJsonContext.Default.ModelPackExportRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync($"/api/global/models/{Uri.EscapeDataString(modelId)}/copy-pack", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Copy pack to GitHub", ct);
+        using var startResp = await _http.PostAsync($"/api/global/models/{Uri.EscapeDataString(modelId)}/copy-pack/start", content, ct);
+        if (!startResp.IsSuccessStatusCode)
+            return await ReadTrainingResponseAsync(startResp, "Copy pack to GitHub", ct);
+
+        var job = await startResp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelPackExportJobDto, ct);
+        if (job is null || string.IsNullOrWhiteSpace(job.JobId))
+            return new TrainActionResponse { Ok = false, Mode = "export-to-repo", Output = "Export job did not return a job id." };
+
+        var remoteId = job.RemoteJobId;
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(12);
+        for (var missed = 0; job.State == ModelImportStates.Running && DateTimeOffset.UtcNow < deadline && missed < 20;)
+        {
+            if (!string.IsNullOrWhiteSpace(job.Phase))
+                onProgress?.Invoke(job.Phase);
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            var query = string.IsNullOrWhiteSpace(remoteId) ? "" : $"?remoteId={Uri.EscapeDataString(remoteId)}";
+            try
+            {
+                using var pollResp = await _http.GetAsync($"/api/global/models/copy-pack/jobs/{Uri.EscapeDataString(job.JobId)}{query}", ct);
+                if (pollResp.IsSuccessStatusCode && await pollResp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelPackExportJobDto, ct) is { } next)
+                {
+                    job = next;
+                    if (!string.IsNullOrWhiteSpace(job.RemoteJobId))
+                        remoteId = job.RemoteJobId;
+                    missed = 0;
+                    continue;
+                }
+                if (pollResp.StatusCode == System.Net.HttpStatusCode.NotFound && string.IsNullOrWhiteSpace(remoteId))
+                    return new TrainActionResponse { Ok = false, Mode = "export-to-repo", Output = "Export job was lost (host restarted before remote job started). Try again." };
+            }
+            catch (HttpRequestException)
+            {
+                // Transient gateway/restart blip while polling; retry.
+            }
+            missed++;
+        }
+
+        if (job.Result is not null)
+            return job.Result;
+
+        return new TrainActionResponse
+        {
+            Ok = false,
+            Mode = "export-to-repo",
+            Output = job.State == ModelImportStates.Running
+                ? "Export job timed out waiting for the UNITE tools service."
+                : "Export job failed without details.",
+        };
     }
 
     /// <summary>THE PLAYGROUND's standalone manifest of finished models and brains.</summary>

@@ -209,6 +209,18 @@ public sealed class ModelPackExportRequest
     public bool DryRun { get; set; }
 }
 
+/// <summary>Live status of an async <c>copy-pack</c> export job (started via <c>/copy-pack/start</c>, polled until <c>done</c> or <c>failed</c>).</summary>
+public sealed class ModelPackExportJobDto
+{
+    public string JobId { get; set; } = "";
+    public string? RemoteJobId { get; set; }
+    public string ModelId { get; set; } = "";
+    public string Repo { get; set; } = "";
+    public string State { get; set; } = "running";
+    public string? Phase { get; set; }
+    public TrainActionResponse? Result { get; set; }
+}
+
 /// <summary>A repo "Export to repo" can write to, as the Results page lists it.</summary>
 public sealed class BrainExportTargetDto
 {
