@@ -1066,6 +1066,8 @@ def export_pack(job: Job, body: dict) -> None:
                     "/sim/**",
                     "/Scripts/**",
                     "/scripts/**",
+                    "/RobotControl/configs/**",
+                    "/RobotControl/models/**",
                     "*.uproject",
                 ],
                 repo_dir,
