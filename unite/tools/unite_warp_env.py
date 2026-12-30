@@ -246,8 +246,12 @@ class WarpEnvPool:
         term = self.env_def["env"]["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
-        self.is_getup = skill == "getup"
-        if self.is_getup:  # fall-recovery curriculum starts fallen: do not terminate on step 1
+        self._base_fall_h = self.fall_h
+        self._base_fall_gz = self.fall_gz
+        self.is_getup = skill in ("getup", "get_up")
+        self.getup_fall_armed = torch.zeros(self.N, dtype=torch.bool, device=dev)
+        self.getup_upright_steps = torch.zeros(self.N, dtype=torch.long, device=dev)
+        if self.is_getup:  # fall-recovery curriculum starts fallen: arm fall termination on standing starts & after recovery
             self.fall_h, self.fall_gz = 0.0, 0.0
         self.anchor = P.anchor_mocap_id(m)
         if self.posture_on:  # RealEarthEnv.__init__: the posture's reset pose replaces the keyframe; no fall rule
@@ -682,6 +686,8 @@ class WarpEnvPool:
                     hi_t = torch.tensor(hi_list, dtype=q_noise.dtype, device=q_noise.device)
                     q_noise = torch.maximum(torch.minimum(q_noise, hi_t), lo_t)
                 qp[:, self.reset_qadr] = torch.where(m_apply[:, None], q_noise, qp[:, self.reset_qadr])
+                self.getup_fall_armed[ids] = ~m_apply
+                self.getup_upright_steps[ids] = 0
             elif h > 0.0:
                 tilt_lim = HARDEN_RESET_TILT_MAX * h
                 roll = self._u(-tilt_lim, tilt_lim, k)
@@ -990,6 +996,16 @@ class WarpEnvPool:
         gz = gravity_in_body(qpos[:, 3:7], self.f_grav.double())[:, 2]
         finite = torch.isfinite(qpos).all(-1)
         terminated = ~finite
+        if self.is_getup:
+            upright_now = (qpos[:, 2] >= 0.80 * self.home_z) & ((-gz) >= 0.85)
+            self.getup_upright_steps = torch.where(
+                upright_now, self.getup_upright_steps + 1, torch.zeros_like(self.getup_upright_steps)
+            )
+            self.getup_fall_armed = self.getup_fall_armed | (self.getup_upright_steps >= 25)
+            if self._base_fall_h > 0.0:
+                terminated = terminated | (self.getup_fall_armed & (qpos[:, 2] < self._base_fall_h))
+            if self._base_fall_gz > 0.0:
+                terminated = terminated | (self.getup_fall_armed & (gz.abs() < self._base_fall_gz))
         if self.fall_h > 0.0:
             terminated = terminated | (qpos[:, 2] < self.fall_h)
         if self.fall_gz > 0.0:

@@ -17,5 +17,5 @@ public static class UniteLimits
     public const int MaxModels = 20;
 
     /// <summary>Maximum number of behaviors allowed per model on UNITE Home.</summary>
-    public const int MaxBehaviorsPerModel = 20;
+    public const int MaxBehaviorsPerModel = 30;
 }

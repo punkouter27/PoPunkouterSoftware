@@ -328,8 +328,12 @@ class RealEarthEnv:
         term = self.env_def["env"]["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
-        self.is_getup = skill == "getup"
-        if self.is_getup:  # fall-recovery curriculum starts fallen: do not terminate on step 1
+        self._base_fall_h = self.fall_h
+        self._base_fall_gz = self.fall_gz
+        self.is_getup = skill in ("getup", "get_up")
+        self._getup_fall_armed = False
+        self._getup_upright_steps = 0
+        if self.is_getup:  # fall-recovery curriculum starts fallen: arm fall termination on standing starts & after recovery
             self.fall_h, self.fall_gz = 0.0, 0.0
         self.pending_cmd = None
         if self.posture_on:  # the posture's reset pose, termination (no fall rule), reference motion and limits
@@ -572,6 +576,8 @@ class RealEarthEnv:
                         g_roll = 0.0
                         g_pitch = 0.0
                         g_z = self.home_z
+                self._getup_fall_armed = bool(standing_reset)
+                self._getup_upright_steps = 0
                 if not standing_reset:
                     cr, sr = math.cos(g_roll / 2), math.sin(g_roll / 2)
                     cp, sp = math.cos(g_pitch / 2), math.sin(g_pitch / 2)
@@ -781,9 +787,18 @@ class RealEarthEnv:
         # R36 termination vs truncation
         gz = float(gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[2]) if self.m.nq >= 7 else -1.0
         z = float(self.d.qpos[2]) if self.m.nq >= 3 else self.home_z
+        if self.is_getup and not self._getup_fall_armed:
+            if z >= 0.80 * self.home_z and (-gz) >= 0.85:
+                self._getup_upright_steps += 1
+                if self._getup_upright_steps >= 25:  # 0.5 s standing upright -> arm real-Earth fall rule
+                    self._getup_fall_armed = True
+            else:
+                self._getup_upright_steps = 0
+        eff_fall_h = self._base_fall_h if (self.is_getup and self._getup_fall_armed) else self.fall_h
+        eff_fall_gz = self._base_fall_gz if (self.is_getup and self._getup_fall_armed) else self.fall_gz
         terminated = (
-            (self.fall_h > 0.0 and z < self.fall_h)
-            or (self.fall_gz > 0.0 and abs(gz) < self.fall_gz)
+            (eff_fall_h > 0.0 and z < eff_fall_h)
+            or (eff_fall_gz > 0.0 and abs(gz) < eff_fall_gz)
             or (not np.isfinite(self.d.qpos).all())
         )
         if self.posture_on:  # R49: no fall rule; gantry anchor drift / supine roll-over
