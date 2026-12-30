@@ -100,6 +100,15 @@ def eval_profile(env: dict, creature: str | None = None, contract: dict | None =
     return corners, dict(virt["pass"]), int(virt.get("episodes_min", env["eval"]["episodes_min"])), "virtual"
 
 
+def eval_optional_corners(env: dict, creature: str | None = None) -> dict:
+    """Return the 5 extra real-Earth corners tried for non-R1 virtual models (optional, never block Complete)."""
+    virt = env.get("eval_virtual")
+    if not virt or is_physical_robot(creature, env):
+        return {}
+    mandatory = set(virt.get("corners") or {})
+    return {k: dict(v) for k, v in env["eval"]["corners"].items() if k not in mandatory}
+
+
 REWARD_SCALE_ENV = "UNITE_REWARD_SCALE"
 
 

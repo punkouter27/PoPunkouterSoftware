@@ -63,13 +63,13 @@ public static class UniteHomeTree
             && !IsTraining(item)
             && !string.IsNullOrWhiteSpace(PlayablePolicySha256(item)));
 
-    /// <summary>True when the behavior passed all evaluated corners (100%) and has a candidate ready to mark Complete.</summary>
+    /// <summary>True when the behavior passed all mandatory evaluated corners (10/10 for R1, 5/5 mandatory for non-R1) and has a candidate ready to mark Complete.</summary>
     public static bool IsReadyToComplete(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Behaviour
         && !IsCompleteBehaviour(item)
         && !IsTraining(item)
         && item.Corners.Count > 0
-        && item.Corners.Values.All(pass => pass)
+        && UniteCorners.AllMandatoryPassed(item.ModelId, item.Corners, item.Skill)
         && !string.IsNullOrWhiteSpace(item.PolicySha256)
         && !string.IsNullOrWhiteSpace(item.BehaviourId);
 
@@ -161,11 +161,18 @@ public static class UniteHomeTree
             ? "Start"
             : "Restart";
 
-    /// <summary>Corner check ratio string (e.g. "8/10", "5/5"), or null when no corners have been evaluated yet.</summary>
-    public static string? CornerScoreText(UniteInventoryItemDto item) =>
-        item.Corners.Count > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{item.Corners.Count(kv => kv.Value)}/{item.Corners.Count}")
-            : null;
+    /// <summary>Corner check ratio string (e.g. "8/10", "5/5", or "5/5 (+3/5 opt)"), or null when no corners have been evaluated yet.</summary>
+    public static string? CornerScoreText(UniteInventoryItemDto item)
+    {
+        if (item.Corners.Count == 0)
+            return null;
+        var (mandatory, optional) = UniteCorners.Split(item.ModelId, item.Corners, item.Skill);
+        var reqPass = mandatory.Count(kv => kv.Value);
+        if (optional.Count == 0)
+            return string.Create(CultureInfo.InvariantCulture, $"{reqPass}/{mandatory.Count}");
+        var optPass = optional.Count(kv => kv.Value);
+        return string.Create(CultureInfo.InvariantCulture, $"{reqPass}/{mandatory.Count} (+{optPass}/{optional.Count} opt)");
+    }
 
     /// <summary>Bonus hardening check score string (e.g. "+4/5 bonus"), or null when no bonus checks exist.</summary>
     public static string? BonusScoreText(UniteInventoryItemDto item) =>
@@ -188,14 +195,14 @@ public static class UniteHomeTree
             return BonusCornerOrder.Count;
         }).ThenBy(kv => kv.Key, StringComparer.Ordinal);
 
-    /// <summary>Short summary of failed checks next to corner dots (e.g. "failed: Slippery" or "3 failed").</summary>
+    /// <summary>Short summary of failed mandatory checks next to corner dots (optional failures never block Complete).</summary>
     public static string? FailedChecksSummary(UniteInventoryItemDto item)
     {
         if (item.Corners.Count == 0)
             return null;
-        var failed = item.Corners
+        var (mandatory, _) = UniteCorners.Split(item.ModelId, item.Corners, item.Skill);
+        var failed = mandatory
             .Where(kv => !kv.Value)
-            .OrderBy(kv => kv.Key, StringComparer.Ordinal)
             .Select(kv => GlobalBrainStore.CornerLabel(kv.Key, item.ModelId))
             .ToList();
         return failed.Count switch
@@ -309,13 +316,17 @@ public static class UniteHomeTree
         : LiveTrainingFor(item, factory) is not null || queuePosition is > 0 ? "info"
         : item.Tone;
 
-    /// <summary>Completion percentage (0–100) for an in-progress behavior: evaluated corner pass rate, else live run progress, else 0.</summary>
+    /// <summary>Completion percentage (0–100) for an in-progress behavior: mandatory corner pass rate, else live run progress, else 0.</summary>
     public static int CompletionPercent(UniteInventoryItemDto item)
     {
         if (item.Corners.Count > 0)
         {
-            var passed = item.Corners.Count(kv => kv.Value);
-            return (int)Math.Clamp(Math.Round(100.0 * passed / item.Corners.Count), 0, 100);
+            var (mandatory, _) = UniteCorners.Split(item.ModelId, item.Corners, item.Skill);
+            if (mandatory.Count > 0)
+            {
+                var passed = mandatory.Count(kv => kv.Value);
+                return (int)Math.Clamp(Math.Round(100.0 * passed / mandatory.Count), 0, 100);
+            }
         }
 
         if (item.ProgressPercent is { } p && !double.IsNaN(p) && !double.IsInfinity(p))

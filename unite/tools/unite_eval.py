@@ -776,7 +776,7 @@ def evaluate_policy(
     c_path = L.CREATURES / str(creature) / "contract.json"
     contract = json.loads(c_path.read_text(encoding="utf-8")) if c_path.is_file() else None
     corners_spec, _, _, _ = T.eval_profile(env_def, creature, contract)
-    return _evaluate_corners(
+    results = _evaluate_corners(
         policy,
         creature,
         corners_spec,
@@ -786,6 +786,23 @@ def evaluate_policy(
         seed=seed,
         smoke=smoke,
     )
+    optional_spec = T.eval_optional_corners(env_def, creature)
+    if optional_spec:
+        print(f"[UNITE] optional real-Earth checks ({len(optional_spec)}, non-blocking):", flush=True)
+        opt_results = _evaluate_corners(
+            policy,
+            creature,
+            optional_spec,
+            episodes=episodes,
+            episode_s=episode_s,
+            command_mode=command_mode,
+            seed=seed + 50,
+            smoke=smoke,
+        )
+        for name, entry in opt_results.items():
+            entry["optional"] = True
+            results[name] = entry
+    return results
 
 
 def evaluate_bonus_corners(
@@ -899,8 +916,12 @@ def main() -> int:
     )
     out = a.out or (a.policy.parent / "eval.json")
     out.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
-    all_pass = all(r["pass"] for r in res.values())
-    print(f"WROTE {out}  all_corners_pass={all_pass}")
+    req_entries = [r for r in res.values() if isinstance(r, dict) and not r.get("optional")]
+    opt_entries = [r for r in res.values() if isinstance(r, dict) and r.get("optional")]
+    all_pass = bool(req_entries) and all(r["pass"] for r in req_entries)
+    req_pass = sum(1 for r in req_entries if r["pass"])
+    opt_note = f"  optional={sum(1 for r in opt_entries if r['pass'])}/{len(opt_entries)}" if opt_entries else ""
+    print(f"WROTE {out}  all_corners_pass={all_pass}  required={req_pass}/{len(req_entries)}{opt_note}")
 
     bonus_res = None
     if a.bonus:

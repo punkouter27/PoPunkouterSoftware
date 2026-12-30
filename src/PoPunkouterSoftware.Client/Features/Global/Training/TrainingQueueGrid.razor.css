@@ -272,3 +272,23 @@
     font-weight: 600;
     color: var(--po-info);
 }
+
+
+.training-queue__cdot-sep {
+    display: inline-block;
+    width: 1px;
+    height: 10px;
+    margin: 0 2px;
+    background: var(--po-border);
+}
+
+.training-queue__cdot.is-opt-pass {
+    background: var(--po-info);
+    border-color: var(--po-info);
+}
+
+.training-queue__cdot.is-opt-fail {
+    background: transparent;
+    border-color: var(--po-text-muted);
+    opacity: 0.65;
+}

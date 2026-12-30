@@ -684,3 +684,26 @@
     border-radius: var(--po-radius-sm);
     border: 1px solid var(--po-border);
 }
+
+
+.unite-cdot-sep {
+    display: inline-block;
+    width: 1px;
+    height: 12px;
+    margin: 0 3px;
+    background: var(--po-border);
+    align-self: center;
+}
+
+::deep .unite-cdot.is-opt-pass.rz-button::after,
+.unite-cdot-static.is-opt-pass::after {
+    background: var(--po-info);
+    border-color: var(--po-info);
+}
+
+::deep .unite-cdot.is-opt-fail.rz-button::after,
+.unite-cdot-static.is-opt-fail::after {
+    background: transparent;
+    border-color: var(--po-text-muted);
+    opacity: 0.65;
+}

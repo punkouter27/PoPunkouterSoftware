@@ -172,6 +172,35 @@ def pick_fastest_device(
     return None, "; ".join(reasons) or "no backend available"
 
 
+VIRTUAL_OPTIONAL_CORNERS = frozenset({"friction_hi", "payload_hi", "motor_weak", "latency_max", "sensor_noise"})
+VIRTUAL_MANDATORY_CORNERS = frozenset({"nominal", "friction_lo", "push", "slope", "rough"})
+
+
+def grade_eval_corners(ev: dict, creature: str | None = None) -> tuple[int, int, list[str], int, int]:
+    """Split eval.json into required vs optional corners for grading.
+
+    Physical R1 (`unitree_r1_a5`) requires all 10 corners. Non-R1 virtual models require their 5 game-world
+    corners (`nominal`, `friction_lo`, `push`, `slope`, `rough`) and try the other 5 real-Earth corners as
+    non-blocking optional checks (tagged `optional: true` or matched by key).
+    """
+    rows = {k: v for k, v in (ev or {}).items() if isinstance(v, dict)}
+    if not rows:
+        return 0, 0, [], 0, 0
+    is_r1 = not creature or creature == "unitree_r1_a5"
+    has_mandatory = not is_r1 and any(k in VIRTUAL_MANDATORY_CORNERS for k in rows)
+    req: dict[str, dict] = {}
+    opt: dict[str, dict] = {}
+    for k, v in rows.items():
+        if not is_r1 and (v.get("optional") or (has_mandatory and k in VIRTUAL_OPTIONAL_CORNERS)):
+            opt[k] = v
+        else:
+            req[k] = v
+    req_passed = sum(1 for c in req.values() if c.get("pass"))
+    req_failing = [k for k, c in req.items() if not c.get("pass")]
+    opt_passed = sum(1 for c in opt.values() if c.get("pass"))
+    return req_passed, len(req), req_failing, opt_passed, len(opt)
+
+
 def verdict_of(
     corners_passed: int | None,
     corners_total: int | None,

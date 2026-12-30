@@ -98,11 +98,15 @@ public partial class UniteLivePlayer
                 return _gallery.Corners.Where(kv => GantryCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
             if (_posture == "supine")
                 return _gallery.Corners.Where(kv => SupineCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
-            if (!IsPhysicalRobot && (EffectiveCornerResults is null || EffectiveCornerResults.Count <= 5))
+            if (!IsPhysicalRobot)
             {
                 var isHumanoid = string.IsNullOrEmpty(Creature?.Kind)
                     || string.Equals(Creature.Kind, "humanoid", StringComparison.OrdinalIgnoreCase);
-                return isHumanoid ? VirtualHumanoidCorners : VirtualSmallCreatureCorners;
+                var virtualFive = isHumanoid ? VirtualHumanoidCorners : VirtualSmallCreatureCorners;
+                var merged = new Dictionary<string, Dictionary<string, JsonElement>>(virtualFive, StringComparer.Ordinal);
+                foreach (var kv in _gallery.Corners)
+                    merged.TryAdd(kv.Key, kv.Value);
+                return merged;
             }
 
             return _gallery.Corners;

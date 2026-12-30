@@ -370,17 +370,19 @@
             {
                 foreach (var check in candidate.Checks.Where(c => c.State == ContractChecks.Fail))
                     reasons.Add($"{check.Id} {check.Label}: {check.Reason ?? "did not pass"}");
-                foreach (var corner in candidate.Corners.Where(kv => !kv.Value).OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                var (mandatory, _) = UniteCorners.Split(ModelId, candidate.Corners, Item.Skill);
+                foreach (var corner in mandatory.Where(kv => !kv.Value))
                 {
                     var label = GlobalBrainStore.CornerLabel(corner.Key, ModelId);
                     if (!reasons.Any(r => r.Contains(label, StringComparison.OrdinalIgnoreCase)))
-                        reasons.Add($"Corner failed: {label}");
+                        reasons.Add($"Required corner failed: {label}");
                 }
             }
             else if (Item.Corners.Any(kv => !kv.Value))
             {
-                foreach (var corner in Item.Corners.Where(kv => !kv.Value).OrderBy(kv => kv.Key, StringComparer.Ordinal))
-                    reasons.Add($"Corner failed: {GlobalBrainStore.CornerLabel(corner.Key, ModelId)}");
+                var (mandatory, _) = UniteCorners.Split(ModelId, Item.Corners, Item.Skill);
+                foreach (var corner in mandatory.Where(kv => !kv.Value))
+                    reasons.Add($"Required corner failed: {GlobalBrainStore.CornerLabel(corner.Key, ModelId)}");
             }
             return reasons;
         }

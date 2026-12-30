@@ -106,32 +106,52 @@
                         var corners = CornersOf(q);
                         if (corners is { Count: > 0 })
                         {
-                            var passed = corners.Count(kv => kv.Value);
-                            var total = corners.Count;
-                            var failedLabels = corners
+                            var (mandatoryCorners, optionalCorners) = UniteCorners.Split(q.Creature, corners, q.Skill);
+                            var passed = mandatoryCorners.Count(kv => kv.Value);
+                            var total = mandatoryCorners.Count;
+                            var optPassed = optionalCorners.Count(kv => kv.Value);
+                            var failedLabels = mandatoryCorners
                                 .Where(kv => !kv.Value)
-                                .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                                 .Select(kv => GlobalBrainStore.CornerLabel(kv.Key, q.Creature))
                                 .ToList();
-                            <div class="training-queue__contracts" aria-label="@($"{passed} of {total} contract conditions passed")">
-                                @foreach (var kv in corners.OrderBy(c => c.Key, StringComparer.Ordinal))
+                            var optSuffix = optionalCorners.Count > 0 ? $" (+{optPassed}/{optionalCorners.Count} opt)" : "";
+                            <div class="training-queue__contracts" aria-label="@($"{passed} of {total} mandatory contract conditions passed")">
+                                @foreach (var kv in mandatoryCorners)
                                 {
                                     <span class="@($"training-queue__cdot {(kv.Value ? "is-pass" : "is-fail")}")"
-                                          title="@($"{GlobalBrainStore.CornerLabel(kv.Key, q.Creature)}: {(kv.Value ? "passed" : "failed")}")"
+                                          title="@($"{GlobalBrainStore.CornerLabel(kv.Key, q.Creature)} (required): {(kv.Value ? "passed" : "failed")}")"
                                           aria-hidden="true"></span>
                                 }
-                                <span class="training-queue__cdot-count">@passed/@total@(failedLabels.Count == 0 ? " passed" : $" · failed: {string.Join(", ", failedLabels)}")</span>
+                                @if (optionalCorners.Count > 0)
+                                {
+                                    <span class="training-queue__cdot-sep" aria-hidden="true" title="Optional real-Earth checks (non-blocking)"></span>
+                                    @foreach (var kv in optionalCorners)
+                                    {
+                                        <span class="@($"training-queue__cdot {(kv.Value ? "is-opt-pass" : "is-opt-fail")}")"
+                                              title="@($"{GlobalBrainStore.CornerLabel(kv.Key, q.Creature)} (optional — does not block Complete): {(kv.Value ? "passed" : "did not pass")}")"
+                                              aria-hidden="true"></span>
+                                    }
+                                }
+                                <span class="training-queue__cdot-count">@passed/@total@optSuffix@(failedLabels.Count == 0 ? " passed" : $" · failed: {string.Join(", ", failedLabels)}")</span>
                             </div>
                         }
                         else if (q.Status == "training" || live is not null || q.Attempts is > 0)
                         {
-                            var expected = string.Equals(q.Creature, GlobalBrainStore.DefaultCreature, StringComparison.OrdinalIgnoreCase) ? 10 : 5;
-                            <div class="training-queue__contracts" aria-label="@($"0 of {expected} contract conditions evaluated yet")">
-                                @for (var dot = 0; dot < expected; dot++)
+                            var isPhys = UniteCorners.IsPhysicalRobot(q.Creature);
+                            <div class="training-queue__contracts" aria-label="Awaiting evaluation">
+                                @for (var dot = 0; dot < (isPhys ? 10 : 5); dot++)
                                 {
-                                    <span class="training-queue__cdot is-pending" title="Awaiting evaluation" aria-hidden="true"></span>
+                                    <span class="training-queue__cdot is-pending" title="Required check — awaiting eval" aria-hidden="true"></span>
                                 }
-                                <span class="training-queue__cdot-count">0/@expected · awaiting eval</span>
+                                @if (!isPhys)
+                                {
+                                    <span class="training-queue__cdot-sep" aria-hidden="true"></span>
+                                    @for (var dot = 0; dot < 5; dot++)
+                                    {
+                                        <span class="training-queue__cdot is-opt-fail" title="Optional check — tried on eval, never blocks Complete" aria-hidden="true"></span>
+                                    }
+                                }
+                                <span class="training-queue__cdot-count">@(isPhys ? "0/10 · awaiting eval" : "0/5 req + 5 opt · awaiting eval")</span>
                             </div>
                         }
                     }
