@@ -402,41 +402,6 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             }
         }
 
-        // Populate IsBaseSkill and direct ChildBehaviours on each model's behaviour rows so base skills clearly show what inherits from them.
-        var behaviourItemsByModel = items
-            .Where(i => i.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(i.ModelId))
-            .GroupBy(i => i.ModelId, StringComparer.OrdinalIgnoreCase);
-        foreach (var group in behaviourItemsByModel)
-        {
-            var list = group.ToList();
-            foreach (var child in list)
-            {
-                if (child.BaseBehaviours.Count == 0)
-                    continue;
-                var directParentLabel = child.BaseBehaviours[^1];
-                var parentSlug = directParentLabel.Trim().ToLowerInvariant().Replace(' ', '_');
-                var parent = list.FirstOrDefault(p =>
-                    !string.Equals(p.Id, child.Id, StringComparison.OrdinalIgnoreCase)
-                    && (string.Equals(p.Name, directParentLabel, StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(p.Skill, parentSlug, StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(p.Skill?.Replace('_', ' '), directParentLabel, StringComparison.OrdinalIgnoreCase)));
-                if (parent is not null)
-                {
-                    parent.IsBaseSkill = true;
-                    if (!parent.ChildBehaviours.Contains(child.Name, StringComparer.OrdinalIgnoreCase))
-                        parent.ChildBehaviours.Add(child.Name);
-                }
-            }
-            foreach (var row in list)
-            {
-                if (row.ChildBehaviours.Count > 1)
-                    row.ChildBehaviours.Sort(StringComparer.OrdinalIgnoreCase);
-                else if (row.ChildBehaviours.Count == 0
-                    && string.Equals(row.Skill, BehaviourSkills.Stand, StringComparison.OrdinalIgnoreCase))
-                    row.IsBaseSkill = true;
-            }
-        }
-
         // ── 3. Orphan Training Folders on PC Disk ───────────────────────────────────────
         var orphanCount = 0;
         if (isLocal && local.RepoRoot is { } localRoot)
@@ -527,16 +492,20 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 ? parsed : null;
 
             galleryCornersBySha.TryGetValue(brain.PolicySha256, out var brainCorners);
+            var brainCreature = UniteCreatures.OrDefault(brain.Creature);
+            var brainBases = ResolveBrainBaseBehaviours(brain, brainCreature, skillsById, behaviourByCreatureSkill, publishedBySha);
             items.Add(new UniteInventoryItemDto
             {
                 Category = UniteInventoryCategories.Brain,
                 CategoryLabel = UniteInventoryCategories.Label(UniteInventoryCategories.Brain),
                 Id = string.IsNullOrWhiteSpace(brain.PolicySha256) ? brain.Name : brain.PolicySha256,
                 Name = brain.Name,
-                ModelId = UniteCreatures.OrDefault(brain.Creature),
+                ModelId = brainCreature,
                 PolicySha256 = brain.PolicySha256,
                 ParentSha256 = brain.ParentSha256,
                 Skill = brain.Skill,
+                FromScratch = BehaviourInheritance.IsScratchOnlySkill(brain.Skill),
+                BaseBehaviours = brainBases,
                 InStore = true,
                 PublishedBrain = brain.Name,
                 PublishedSha256 = brain.PolicySha256,
@@ -554,6 +523,47 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     : "/global/brains",
                 ActionLabel = "View in 3D",
             });
+        }
+
+        // Populate IsBaseSkill and direct ChildBehaviours across both Behaviour rows and non-legacy published Brain rows per model
+        // (so CLI/factory-published brains like Unitree R1's Stand/Walk also clearly display their inheritance hierarchy).
+        var lineageItemsByModel = items
+            .Where(i => !string.IsNullOrWhiteSpace(i.ModelId)
+                && (i.Category == UniteInventoryCategories.Behaviour
+                    || (i.Category == UniteInventoryCategories.Brain
+                        && !i.Status.StartsWith("Legacy", StringComparison.OrdinalIgnoreCase))))
+            .GroupBy(i => i.ModelId, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in lineageItemsByModel)
+        {
+            var list = group.ToList();
+            foreach (var child in list)
+            {
+                if (child.BaseBehaviours.Count == 0)
+                    continue;
+                var directParentLabel = child.BaseBehaviours[^1];
+                var parentSlug = directParentLabel.Trim().ToLowerInvariant().Replace(' ', '_');
+                var childDisplay = !string.IsNullOrWhiteSpace(child.Skill) && child.Category == UniteInventoryCategories.Brain
+                    ? BehaviourInheritance.FormatSkillLabel(child.Skill)
+                    : child.Name;
+                foreach (var parent in list.Where(p =>
+                    !string.Equals(p.Id, child.Id, StringComparison.OrdinalIgnoreCase)
+                    && (string.Equals(p.Name, directParentLabel, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(p.Skill, parentSlug, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(p.Skill?.Replace('_', ' '), directParentLabel, StringComparison.OrdinalIgnoreCase))))
+                {
+                    parent.IsBaseSkill = true;
+                    if (!parent.ChildBehaviours.Contains(childDisplay, StringComparer.OrdinalIgnoreCase))
+                        parent.ChildBehaviours.Add(childDisplay);
+                }
+            }
+            foreach (var row in list)
+            {
+                if (row.ChildBehaviours.Count > 1)
+                    row.ChildBehaviours.Sort(StringComparer.OrdinalIgnoreCase);
+                else if (row.ChildBehaviours.Count == 0
+                    && string.Equals(row.Skill, BehaviourSkills.Stand, StringComparison.OrdinalIgnoreCase))
+                    row.IsBaseSkill = true;
+            }
         }
 
         // ── 5. AI-Generated Custom Skills ───────────────────────────────────────────────
@@ -662,6 +672,70 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         foreach (var sk in chainSkills)
         {
             if (string.Equals(sk, b.Skill, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var label = LabelForSkill(sk);
+            if (!string.IsNullOrWhiteSpace(label) && seen.Add(label))
+                list.Add(label);
+        }
+        return list;
+    }
+
+    private static List<string> ResolveBrainBaseBehaviours(
+        PublishedBrainRow brain,
+        string creature,
+        IReadOnlyDictionary<string, UniteGeneratedSkillRecord> skillsById,
+        IReadOnlyDictionary<string, UniteBehaviourRecord> byCreatureSkill,
+        IReadOnlyDictionary<string, PublishedBrainRow> publishedBySha)
+    {
+        if (string.IsNullOrWhiteSpace(brain.Skill))
+            return [];
+
+        string LabelForSkill(string skillId)
+        {
+            if (byCreatureSkill.TryGetValue($"{creature}__{skillId}", out var beh)
+                && !string.IsNullOrWhiteSpace(beh.Title))
+            {
+                return beh.Title.Trim();
+            }
+            return BehaviourInheritance.FormatSkillLabel(skillId);
+        }
+
+        (string? ExplicitParent, string? GeneratedBase) LookupParent(string skillId)
+        {
+            byCreatureSkill.TryGetValue($"{creature}__{skillId}", out var beh);
+            skillsById.TryGetValue(skillId, out var sk);
+            return (beh?.ParentSkill, sk?.Base);
+        }
+
+        skillsById.TryGetValue(brain.Skill, out var genSkill);
+        byCreatureSkill.TryGetValue($"{creature}__{brain.Skill}", out var matchingBeh);
+        var chainSkills = BehaviourTrainingPlan.ResolveInheritanceChain(
+            brain.Skill,
+            matchingBeh?.ParentSkill,
+            genSkill?.Base,
+            LookupParent);
+
+        // If ParentSha256 points to a published parent brain of a different skill and canonical chain is empty, include its lineage.
+        if (chainSkills.Count == 0
+            && !string.IsNullOrWhiteSpace(brain.ParentSha256)
+            && publishedBySha.TryGetValue(brain.ParentSha256, out var parentBrain)
+            && !string.IsNullOrWhiteSpace(parentBrain.Skill)
+            && !string.Equals(parentBrain.Skill, brain.Skill, StringComparison.OrdinalIgnoreCase))
+        {
+            var parentChain = BehaviourTrainingPlan.ResolveInheritanceChain(
+                parentBrain.Skill,
+                null,
+                skillsById.GetValueOrDefault(parentBrain.Skill)?.Base,
+                LookupParent);
+            parentChain.Add(parentBrain.Skill);
+            chainSkills = parentChain;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>(chainSkills.Count);
+        foreach (var sk in chainSkills)
+        {
+            if (string.Equals(sk, brain.Skill, StringComparison.OrdinalIgnoreCase))
                 continue;
             var label = LabelForSkill(sk);
             if (!string.IsNullOrWhiteSpace(label) && seen.Add(label))
