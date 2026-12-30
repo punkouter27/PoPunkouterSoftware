@@ -1,6 +1,6 @@
 {
-  "fetchedAt": "2026-12-30T03:56:26Z",
-  "source": "Google Cloud Billing Console (0121DC-FCCB0C-F66FB2)",
+  "fetchedAt": "2026-12-30T13:40:46Z",
+  "source": "BigQuery (po-rl-training-7106.billing_export.gcp_billing_export_v1_0121DC_FCCB0C_F66FB2)",
   "billingAccountId": "0121DC-FCCB0C-F66FB2",
   "bigQueryDataset": "po-rl-training-7106.billing_export",
   "currency": "USD",
@@ -11,7 +11,7 @@
   "monthCreditsAppliedUsd": 25.87,
   "monthNetUsd": 0.0,
   "previousMonthLabel": "Nov 2026",
-  "previousMonthInvoiceUsd": 5.99,
+  "previousMonthInvoiceUsd": 0.18,
   "credits": [
     {
       "name": "Welcome credit",
@@ -31,6 +31,6 @@
     }
   ],
   "colabPlan": "Google AI Plans (bundled)",
-  "colabSnapshotBalanceCu": 2881.98,
+  "colabSnapshotBalanceCu": 2881.88,
   "colabExpiryNote": "Compute units expire after 90 days"
 }
