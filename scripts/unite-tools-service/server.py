@@ -78,6 +78,9 @@ LOG_LINES = 60
 # Files that stay on the PC: big, private or only used by checks that already ran here.
 SKIP_SUFFIXES = (".md",)
 SKIP_NAMES = ("hardware.json",)
+# Hardware robots that ship official manufacturer CAD meshes: never run procedural Blender skin refinement on them.
+OFFICIAL_MESH_MODELS = frozenset({"unitree_r1_a5"})
+VISUAL_OVERLAY_FILES = ("skin.glb", "source.blend", "skin_meta.json", "mesh_spec.json")
 
 _jobs: dict[str, dict] = {}
 _jobs_lock = threading.Lock()
@@ -516,17 +519,64 @@ def build(job: Job, body: dict) -> None:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def sync_visual_overlay(cid: str) -> int:
+    """Overlays any cloud-refined visual mesh files onto a built-in model without touching its physics/contract."""
+    cdir = CREATURES / cid
+    if not cdir.is_dir():
+        return 0
+    count = 0
+    for rel in VISUAL_OVERLAY_FILES:
+        blob_name = f"{cid}/files/{rel}"
+        try:
+            data = container().download_blob(blob_name).readall()
+        except Exception:  # noqa: BLE001 - missing optional overlay file (404)
+            continue
+        (cdir / rel).write_bytes(data)
+        count += 1
+    return count
+
+
+def store_mesh_overlay(job: Job, cid: str) -> None:
+    """Uploads refined visual assets + catalogue/gallery overlay for a built-in model without deleting repo files."""
+    cdir = CREATURES / cid
+    job.add("Saving refined visual mesh overlay to the blob store...")
+    count = 0
+    for rel in VISUAL_OVERLAY_FILES:
+        path = cdir / rel
+        if path.is_file():
+            upload(f"{cid}/files/{rel}", path.read_bytes(), content_type(rel))
+            count += 1
+    gallery = gallery_entry(cid)
+    for rel in gallery_rel_paths(cid):
+        path = GALLERY_OUT / rel
+        if path.is_file():
+            upload(f"{cid}/gallery/{rel}", path.read_bytes(), content_type(rel))
+            count += 1
+    if gallery is not None:
+        upload(f"{cid}/gallery.json", json.dumps(gallery).encode("utf-8"), "application/json")
+    entry = catalogue_entry(cid)
+    entry["savedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    upload(f"{cid}/unite.json", json.dumps(entry).encode("utf-8"), "application/json")
+    job.add(f"Saved {count} visual overlay file(s) to {BLOB_CONTAINER}/{cid}/.")
+
+
 def refine_mesh(job: Job, body: dict) -> None:
     cid = job.model_id
     try:
         with _build_lock:
-            if built_in(cid):
+            if cid in OFFICIAL_MESH_MODELS:
                 raise RuntimeError(
-                    f"'{cid}' is a built-in repo model; refine its mesh on your PC (localhost:8000) so changes stay in git."
+                    f"Unitree R1 uses its official Unitree CAD meshes; Blender mesh refinement is disabled for {cid}."
                 )
-            job.add(f"Fetching cloud model '{cid}' from the blob store...")
-            if not sync_one(cid):
-                raise RuntimeError(f"Model '{cid}' was not found in the cloud model store.")
+            is_builtin = built_in(cid)
+            if is_builtin:
+                pulled = sync_visual_overlay(cid)
+                if pulled:
+                    job.add(f"Loaded {pulled} existing cloud mesh overlay file(s) for built-in model '{cid}'.")
+            else:
+                job.add(f"Fetching cloud model '{cid}' from the blob store...")
+                if not sync_one(cid):
+                    raise RuntimeError(f"Model '{cid}' was not found in the cloud model store.")
 
             job.begin("skin")
             code, result = run_step(job, ["unite_blender_skin.py", cid, "--refine", "--json"], TOOLS)
@@ -553,7 +603,10 @@ def refine_mesh(job: Job, body: dict) -> None:
             code, _ = run_step(job, [str(GLOBAL_SCRIPTS / "unite_gallery.py"), "--creature", cid], GLOBAL_SCRIPTS)
             if code != 0:
                 job.add(f"note: preview turntable skipped (unite_gallery.py exited {code}); the model itself is ready.")
-            store(job, cid)
+            if is_builtin:
+                store_mesh_overlay(job, cid)
+            else:
+                store(job, cid)
             job.finish("catalogue")
             with job.lock:
                 job.state = "done"
@@ -1089,6 +1142,8 @@ def export_pack(job: Job, body: dict) -> None:
                 code, _ = run_step(job, ["brains.py", "restore-model", brains[0]], TOOLS, brain_env)
                 if code != 0:
                     raise RuntimeError(f"Model '{model_id}' is missing and could not be restored from the brain store.")
+            elif built_in(model_id) and model_id not in OFFICIAL_MESH_MODELS:
+                sync_visual_overlay(model_id)
 
             target_brains_dir = repo_dir / folder
             if not _is_creature_locked(repo_dir, model_id):

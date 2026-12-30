@@ -102,6 +102,8 @@ public sealed partial class ModelImporter
                 }
                 if (now.State == ModelImportStates.Done)
                 {
+                    await RecordRemoteMeshOverlayAsync(job.ModelId, job.Result, CancellationToken.None);
+                    cloud.InvalidateModelCache(job.ModelId);
                     await cloud.RefreshAsync(CancellationToken.None);
                     job.AddLog($"Saved in the cloud model store (creatures/{job.ModelId}).");
                     job.Done(clock.GetUtcNow());
@@ -152,6 +154,8 @@ public sealed partial class ModelImporter
                 }
                 else if (now.State == ModelImportStates.Done)
                 {
+                    await RecordRemoteMeshOverlayAsync(persisted.ModelId, persisted.Result, ct);
+                    cloud.InvalidateModelCache(persisted.ModelId);
                     await cloud.RefreshAsync(ct);
                     persisted.State = ModelImportStates.Done;
                     persisted.EndedAt = clock.GetUtcNow();
@@ -188,4 +192,20 @@ public sealed partial class ModelImporter
 
     private Task PersistAsync(Job job, CancellationToken ct) =>
         store.SaveModelImportJobAsync(job.Snapshot(), ct);
+
+    private async Task RecordRemoteMeshOverlayAsync(string modelId, ModelImportResultDto? result, CancellationToken ct)
+    {
+        if (result?.DetailLevel is not { } dl || dl <= 0)
+            return;
+        await store.SaveMeshOverlayAsync(new UniteMeshOverlayRecord
+        {
+            ModelId = modelId,
+            DetailLevel = dl,
+            Verts = result.Verts,
+            Tris = result.Tris,
+            HasBlend = true,
+            UpdatedAt = clock.GetUtcNow(),
+            UpdatedBy = "azure",
+        }, ct);
+    }
 }

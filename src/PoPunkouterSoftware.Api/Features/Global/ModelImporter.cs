@@ -354,12 +354,16 @@ public sealed partial class ModelImporter(
     {
         if (!ModelPrimitives.IsValidModelId(id))
             return (null, "Invalid model id.");
-        if (!IsLocal)
+        if (string.Equals(id, UniteCreatures.R1, StringComparison.Ordinal))
+            return (null, "Unitree R1 uses its official Unitree CAD meshes; Blender mesh refinement is disabled for unitree_r1_a5.");
+
+        var hasLocalContract = IsLocal && local.RepoRoot is { } localRoot
+            && File.Exists(Path.Combine(UnitePaths.CreatureDir(localRoot, id), "contract.json"));
+
+        if (!IsLocal || (!hasLocalContract && tools.IsConfigured && cloud.Current.Has(id)))
         {
             if (!tools.IsConfigured)
                 return (null, "Adding mesh detail in Azure needs the UNITE tools service (UniteTools:BaseUrl and UniteTools:ApiKey are not set).");
-            if (!cloud.Current.Has(id))
-                return (null, $"'{id}' is a built-in repo model; refine its mesh on your PC (localhost:8000) so changes stay in git.");
             if (!await _one.WaitAsync(0, ct))
                 return (null, "Another model build or mesh refinement is already running. Wait for it to finish.");
 
@@ -388,6 +392,48 @@ public sealed partial class ModelImporter(
         await PersistAsync(job, ct);
         _ = Task.Run(() => RunRefineMeshAsync(job), CancellationToken.None);
         return (job.Snapshot(), null);
+    }
+
+    /// <summary>
+    /// Pulls a cloud-refined visual mesh overlay (<c>skin.glb</c>, <c>source.blend</c>, metadata) from
+    /// <c>stpobrains/creatures/&lt;id&gt;/files/</c> into the local repo copy and refreshes the local catalogue.
+    /// </summary>
+    public async Task<(MeshSyncResultDto? Result, string? Problem)> SyncCloudMeshToLocalAsync(string id, CancellationToken ct = default)
+    {
+        if (!ModelPrimitives.IsValidModelId(id))
+            return (null, "Invalid model id.");
+        if (string.Equals(id, UniteCreatures.R1, StringComparison.Ordinal))
+            return (null, "Unitree R1 uses its official Unitree CAD meshes.");
+        if (!IsLocal || local.RepoRoot is not { } root)
+            return (null, "Syncing a cloud mesh to git runs only on your PC (localhost:8000).");
+
+        var creatureDir = UnitePaths.CreatureDir(root, id);
+        if (!File.Exists(Path.Combine(creatureDir, "contract.json")))
+            return (null, $"Model '{id}' is not in local unite/creatures/{id}.");
+
+        var synced = await cloud.DownloadMeshOverlayAsync(id, creatureDir, ct);
+        if (synced == 0)
+            return (null, $"No cloud-refined mesh files were found in stpobrains for '{id}'.");
+
+        var overlay = await store.GetMeshOverlayAsync(id, ct);
+        var localLevel = UniteInventoryService.ReadSkinDetailLevel(root, id);
+        var level = Math.Max(localLevel, overlay?.DetailLevel ?? 0);
+
+        // Best-effort refresh of local turntable & unite.json so localhost UI reflects the pulled mesh immediately.
+        var gallery = Path.Combine(root, "scripts", "global", "unite_gallery.py");
+        if (File.Exists(gallery))
+            await ProcessRunner.RunAsync(Uv, [.. UniteToolRunner.UvArgs(GalleryPackages), gallery, "--creature", id], root, TimeSpan.FromMinutes(3), ct: ct);
+        var crawl = Path.Combine(root, "scripts", "global", "build_global_data.py");
+        if (File.Exists(crawl))
+            await ProcessRunner.RunAsync("python", ["-X", "utf8", crawl, "--only", "unite"], root, TimeSpan.FromMinutes(2), ct: ct);
+
+        return (new MeshSyncResultDto
+        {
+            ModelId = id,
+            DetailLevel = level,
+            FilesSynced = synced,
+            Message = $"Synced {synced} mesh file(s) for {id} (Lv {level}) into unite/creatures/{id}.",
+        }, null);
     }
 
     public void Dispose() => _one.Dispose();

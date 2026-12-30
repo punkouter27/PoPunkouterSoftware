@@ -55,6 +55,8 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(ComputeBackendStatusDto))]
 [JsonSerializable(typeof(ModelImportStatusDto))]
 [JsonSerializable(typeof(ModelImportJobDto))]
+[JsonSerializable(typeof(UniteMeshOverlayRecord))]
+[JsonSerializable(typeof(MeshSyncResultDto))]
 [JsonSerializable(typeof(ModelPrimitiveRequest))]
 [JsonSerializable(typeof(ModelGenerateRequest))]
 [JsonSerializable(typeof(ModelPreviewMjcfRequest))]

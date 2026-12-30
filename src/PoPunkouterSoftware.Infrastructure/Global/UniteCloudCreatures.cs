@@ -125,10 +125,19 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
     /// </summary>
     public async Task<byte[]?> GetFileAsync(string id, string area, string path, CancellationToken ct)
     {
+        if (!_current.Has(id))
+            return null;
+        return await GetOverlayFileAsync(id, area, path, ct);
+    }
+
+    /// <summary>
+    /// Reads a file under <c>&lt;id&gt;/&lt;area&gt;/&lt;path&gt;</c> from <c>stpobrains/creatures</c> for either a cloud
+    /// model or a built-in repo model with a cloud visual mesh overlay (<c>skin.glb</c>, <c>source.blend</c>, turntables).
+    /// </summary>
+    public async Task<byte[]?> GetOverlayFileAsync(string id, string area, string path, CancellationToken ct)
+    {
         if (!IsEnabled || !BehaviourIds.IsValid(id) || area is not ("files" or "gallery")
             || path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.StartsWith('/'))
-            return null;
-        if (!_current.Has(id))
             return null;
 
         var name = $"{id}/{area}/{path}";
@@ -145,6 +154,106 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
         catch (Azure.RequestFailedException ex) when (ex.Status == 404)
         {
             return null;
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException)
+        {
+            logger.LogWarning(ex, "Could not read overlay file {Blob}", name);
+            return null;
+        }
+    }
+
+    private static readonly string[] VisualOverlayFiles = ["skin.glb", "source.blend", "skin_meta.json", "mesh_spec.json"];
+
+    /// <summary>
+    /// Uploads locally refined visual mesh files (<c>skin.glb</c>, <c>source.blend</c>, metadata, and gallery turntables)
+    /// to <c>stpobrains/creatures/&lt;id&gt;/</c> so Azure and localhost share the same refined mesh.
+    /// </summary>
+    public async Task<bool> UploadMeshOverlayAsync(string id, string creatureDir, string? galleryDir, CancellationToken ct)
+    {
+        if (!IsEnabled || !BehaviourIds.IsValid(id) || !Directory.Exists(creatureDir))
+            return false;
+        try
+        {
+            var container = Container();
+            var uploaded = 0;
+            foreach (var rel in VisualOverlayFiles)
+            {
+                var full = Path.Combine(creatureDir, rel);
+                if (!File.Exists(full))
+                    continue;
+                await using var stream = File.OpenRead(full);
+                await container.GetBlobClient($"{id}/files/{rel}").UploadAsync(stream, overwrite: true, ct);
+                uploaded++;
+            }
+
+            if (!string.IsNullOrWhiteSpace(galleryDir) && Directory.Exists(galleryDir))
+            {
+                string[] turntables = [$"{id}.gif", $"{id}.mesh.gif", $"{id}.webp", $"{id}.mesh.webp"];
+                foreach (var rel in turntables)
+                {
+                    var full = Path.Combine(galleryDir, rel);
+                    if (!File.Exists(full))
+                        continue;
+                    await using var stream = File.OpenRead(full);
+                    await container.GetBlobClient($"{id}/gallery/{rel}").UploadAsync(stream, overwrite: true, ct);
+                    uploaded++;
+                }
+            }
+
+            InvalidateModelCache(id);
+            return uploaded > 0;
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException or IOException)
+        {
+            logger.LogWarning(ex, "Could not upload mesh overlay for {Id} to the cloud model store", id);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Downloads cloud-refined visual mesh files (<c>skin.glb</c>, <c>source.blend</c>, metadata) into a local creature
+    /// folder so localhost edits or git commits build on top of the latest Azure refinement.
+    /// </summary>
+    public async Task<int> DownloadMeshOverlayAsync(string id, string creatureDir, CancellationToken ct)
+    {
+        if (!IsEnabled || !BehaviourIds.IsValid(id) || !Directory.Exists(creatureDir))
+            return 0;
+        var synced = 0;
+        try
+        {
+            var container = Container();
+            foreach (var rel in VisualOverlayFiles)
+            {
+                try
+                {
+                    var bytes = (await container.GetBlobClient($"{id}/files/{rel}").DownloadContentAsync(ct)).Value.Content.ToArray();
+                    await File.WriteAllBytesAsync(Path.Combine(creatureDir, rel), bytes, ct);
+                    synced++;
+                }
+                catch (Azure.RequestFailedException ex) when (ex.Status == 404)
+                {
+                    // Optional overlay file absent in blob store.
+                }
+            }
+            InvalidateModelCache(id);
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException or IOException)
+        {
+            logger.LogWarning(ex, "Could not download mesh overlay for {Id} from the cloud model store", id);
+        }
+        return synced;
+    }
+
+    public void InvalidateModelCache(string id)
+    {
+        var prefix = $"{id}/";
+        foreach (var key in _files.Keys)
+        {
+            if (key.StartsWith(prefix, StringComparison.Ordinal))
+                _files.TryRemove(key, out _);
         }
     }
 

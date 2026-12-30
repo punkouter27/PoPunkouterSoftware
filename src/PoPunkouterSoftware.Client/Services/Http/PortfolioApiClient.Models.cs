@@ -70,6 +70,15 @@ public sealed partial class PortfolioApiClient
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not add mesh detail ({(int)resp.StatusCode}).");
     }
 
+    /// <summary>Pulls a cloud-refined visual mesh overlay from Azure Blob Storage into local <c>unite/creatures/&lt;id&gt;/</c>.</summary>
+    public async Task<(MeshSyncResultDto? Result, string? Problem)> SyncModelMeshFromCloudAsync(string modelId, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsync($"/api/global/models/{Uri.EscapeDataString(modelId)}/sync-mesh", content: null, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.MeshSyncResultDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not sync cloud mesh ({(int)resp.StatusCode}).");
+    }
+
     /// <summary>Fetches a deterministic PCG arena heightfield &amp; UE5 descriptor from <c>/api/global/playground/pcg</c>.</summary>
     public async Task<System.Text.Json.JsonElement?> GetPlaygroundPcgAsync(string preset, int seed, CancellationToken ct = default)
     {

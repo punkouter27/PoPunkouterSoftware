@@ -258,4 +258,105 @@ public sealed partial class UniteBehaviourStore
         }
     }
 
+    /// <summary>Saves or updates a model's cloud visual mesh overlay metadata in <c>_mesh_overlays</c>.</summary>
+    public Task<UniteBehaviourWrite> SaveMeshOverlayAsync(UniteMeshOverlayRecord record, CancellationToken ct = default)
+    {
+        if (!BehaviourIds.IsValid(record.ModelId) || record.DetailLevel <= 0)
+            return Task.FromResult(UniteBehaviourWrite.Unavailable);
+        if (_sandbox)
+        {
+            var e = MeshOverlayToEntity(record);
+            _sandboxRows[SandboxKey(e.PartitionKey, e.RowKey)] = CloneEntity(e, NextSandboxETag());
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.UpsertEntityAsync(MeshOverlayToEntity(record), TableUpdateMode.Replace, ct), record.ModelId, ct);
+    }
+
+    /// <summary>Reads one model's cloud mesh overlay metadata, or null when none exists or table is unavailable.</summary>
+    public async Task<UniteMeshOverlayRecord?> GetMeshOverlayAsync(string modelId, CancellationToken ct = default)
+    {
+        if (!BehaviourIds.IsValid(modelId))
+            return null;
+        if (_sandbox)
+        {
+            return _sandboxRows.TryGetValue(SandboxKey(MeshOverlaysPartition, MeshOverlayPrefix + modelId), out var row)
+                ? MeshOverlayFromEntity(row)
+                : null;
+        }
+
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var row = await table.GetEntityIfExistsAsync<TableEntity>(MeshOverlaysPartition, MeshOverlayPrefix + modelId, cancellationToken: ct);
+            return row.HasValue ? MeshOverlayFromEntity(row.Value!) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read mesh overlay metadata for {ModelId}", modelId);
+            return null;
+        }
+    }
+
+    /// <summary>Lists every model's cloud mesh overlay metadata keyed by model id (empty when table is unavailable).</summary>
+    public async Task<Dictionary<string, UniteMeshOverlayRecord>> ListMeshOverlaysAsync(CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            return _sandboxRows.Values
+                .Where(e => e.PartitionKey == MeshOverlaysPartition && e.RowKey.StartsWith(MeshOverlayPrefix, StringComparison.Ordinal))
+                .Select(MeshOverlayFromEntity)
+                .OfType<UniteMeshOverlayRecord>()
+                .ToDictionary(r => r.ModelId, StringComparer.Ordinal);
+        }
+
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return new Dictionary<string, UniteMeshOverlayRecord>(StringComparer.Ordinal);
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter(
+                $"PartitionKey eq {MeshOverlaysPartition} and RowKey ge {MeshOverlayPrefix} and RowKey lt {"mesh."}");
+            var map = new Dictionary<string, UniteMeshOverlayRecord>(StringComparer.Ordinal);
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (MeshOverlayFromEntity(entity) is { } rec)
+                    map[rec.ModelId] = rec;
+            }
+            return map;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not list mesh overlay metadata");
+            return new Dictionary<string, UniteMeshOverlayRecord>(StringComparer.Ordinal);
+        }
+    }
+
+    public static TableEntity MeshOverlayToEntity(UniteMeshOverlayRecord r) => new(MeshOverlaysPartition, MeshOverlayPrefix + r.ModelId)
+    {
+        ["ModelId"] = r.ModelId,
+        ["DetailLevel"] = r.DetailLevel,
+        ["UpdatedAt"] = r.UpdatedAt,
+        ["UpdatedBy"] = r.UpdatedBy,
+        ["Json"] = System.Text.Json.JsonSerializer.Serialize(r, GlobalJsonContext.Default.UniteMeshOverlayRecord),
+    };
+
+    public static UniteMeshOverlayRecord? MeshOverlayFromEntity(TableEntity e)
+    {
+        try
+        {
+            return e.GetString("Json") is { Length: > 0 } json
+                ? System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.UniteMeshOverlayRecord)
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
 }

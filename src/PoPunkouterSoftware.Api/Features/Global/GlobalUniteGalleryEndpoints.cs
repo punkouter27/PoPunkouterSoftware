@@ -79,28 +79,43 @@ internal static partial class GlobalUniteGalleryEndpoints
         unite.MapGet("/gallery", (GlobalDataStore store) => Results.Ok(store.LoadUniteGallery()))
             .WithName("GetGlobalUniteGallery");
 
-        unite.MapGet("/gallery/{**path}", async (string path, HttpContext http, UniteCloudCreatures cloud, CancellationToken ct) =>
+        unite.MapGet("/gallery/{**path}", async (string path, HttpContext http, UniteCloudCreatures cloud,
+                UniteBehaviourStore store, LocalTrainingService local, CancellationToken ct) =>
             {
                 if (!GalleryFile().IsMatch(path))
                     return Results.NotFound();
                 http.Response.Headers.CacheControl = path.Contains('/') && !path.StartsWith("runtime/", StringComparison.Ordinal)
                     ? ImmutableCache
                     : ShortCache;
+                var cid = GalleryCreatureId(path);
+                if (!path.StartsWith("runtime/", StringComparison.Ordinal)
+                    && await PreferCloudVisualOverlayAsync(cid, local.RepoRoot, store, ct)
+                    && await cloud.GetOverlayFileAsync(cid, "gallery", path, ct) is { } cloudGalleryBytes)
+                {
+                    return Results.Bytes(cloudGalleryBytes, ContentType(path));
+                }
                 if (Inside(galleryRoot, path) is { } full && File.Exists(full))
                     return Results.File(full, ContentType(path));
 
                 // A model made on the Azure site keeps its turntable and runtime in the blob store.
-                return await cloud.GetFileAsync(GalleryCreatureId(path), "gallery", path, ct) is { } bytes
+                return await cloud.GetFileAsync(cid, "gallery", path, ct) is { } bytes
                     ? Results.Bytes(bytes, ContentType(path))
                     : Results.NotFound();
             })
             .WithName("GetGlobalUniteGalleryFile");
 
-        unite.MapGet("/creatures/{id}/{**path}", async (string id, string path, HttpContext http, UniteCloudCreatures cloud, CancellationToken ct) =>
+        unite.MapGet("/creatures/{id}/{**path}", async (string id, string path, HttpContext http, UniteCloudCreatures cloud,
+                UniteBehaviourStore store, LocalTrainingService local, CancellationToken ct) =>
             {
                 if (!CreatureId().IsMatch(id) || !CreatureFile().IsMatch(path))
                     return Results.NotFound();
                 http.Response.Headers.CacheControl = ShortCache;
+                if (IsVisualOverlayPath(path)
+                    && await PreferCloudVisualOverlayAsync(id, local.RepoRoot, store, ct)
+                    && await cloud.GetOverlayFileAsync(id, "files", path, ct) is { } cloudVisualBytes)
+                {
+                    return Results.Bytes(cloudVisualBytes, ContentType(path));
+                }
                 if (creaturesRoot is not null && Inside(creaturesRoot, Path.Combine(id, path)) is { } full && File.Exists(full))
                     return Results.File(full, ContentType(path));
 
@@ -135,5 +150,20 @@ internal static partial class GlobalUniteGalleryEndpoints
             .WithName("GetGlobalUniteBrainFile");
 
         return app;
+    }
+
+    private static bool IsVisualOverlayPath(string path) =>
+        path is "skin.glb" or "source.blend" or "skin_meta.json" or "mesh_spec.json";
+
+    private static async Task<bool> PreferCloudVisualOverlayAsync(string id, string? repoRoot, UniteBehaviourStore store, CancellationToken ct)
+    {
+        if (string.Equals(id, PoPunkouterSoftware.Shared.UniteCreatures.R1, StringComparison.Ordinal))
+            return false;
+        var overlay = await store.GetMeshOverlayAsync(id, ct);
+        if (overlay is not { DetailLevel: > 0 })
+            return false;
+        if (string.IsNullOrWhiteSpace(repoRoot))
+            return true;
+        return overlay.DetailLevel >= UniteInventoryService.ReadSkinDetailLevel(repoRoot, id);
     }
 }

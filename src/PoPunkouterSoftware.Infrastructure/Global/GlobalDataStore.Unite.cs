@@ -15,7 +15,7 @@ public sealed partial class GlobalDataStore
         foreach (var creature in unite.Creatures)
             creature.Files ??= [];
 
-        unite.Creatures = OverlayCloud(unite.Creatures, CloudCreatures?.Current.Unite, c => c.Id, c => c.Cloud);
+        unite.Creatures = OverlayCloudUnite(unite.Creatures, CloudCreatures?.Current.Unite);
 
         // The brain list comes from the store index (brains.json, rewritten on every publish) rather than unite.json's
         // copy, which only the 07:00 crawl refreshes: otherwise /global/unite said "0 brains in the store" all day
@@ -66,21 +66,72 @@ public sealed partial class GlobalDataStore
             creature.Termination ??= new GlobalUniteTerminationDto();
         }
 
-        gallery.Creatures = OverlayCloud(gallery.Creatures, CloudCreatures?.Current.Gallery, c => c.Id, c => c.Cloud);
+        gallery.Creatures = OverlayCloudGallery(gallery.Creatures, CloudCreatures?.Current.Gallery);
 
         return gallery;
     }
 
-    private static List<T> OverlayCloud<T>(List<T> current, IReadOnlyList<T>? cloud, Func<T, string> getId, Func<T, bool> isCloud)
+    private static List<GlobalCreatureDto> OverlayCloudUnite(List<GlobalCreatureDto> current, IReadOnlyList<GlobalCreatureDto>? cloud)
     {
-        if (cloud is { Count: > 0 })
+        var repo = current.Where(c => !c.Cloud).ToList();
+        if (cloud is not { Count: > 0 })
+            return repo;
+
+        var byId = cloud.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        foreach (var entry in repo)
         {
-            var repo = current.Where(c => !isCloud(c)).ToList();
-            var ids = repo.Select(getId).ToHashSet(StringComparer.Ordinal);
-            return [.. repo, .. cloud.Where(c => !ids.Contains(getId(c)))];
+            if (!byId.TryGetValue(entry.Id, out var ov))
+                continue;
+            if (ov.Skinned is { Count: > 0 })
+            {
+                entry.Skinned ??= [];
+                foreach (var s in ov.Skinned)
+                {
+                    if (!entry.Skinned.Contains(s, StringComparer.Ordinal))
+                        entry.Skinned.Add(s);
+                }
+            }
+            if (ov.Files is { Count: > 0 })
+            {
+                entry.Files ??= [];
+                foreach (var kv in ov.Files)
+                {
+                    if (kv.Key is "skin.glb" or "source.blend" or "skin_meta.json" or "mesh_spec.json")
+                        entry.Files[kv.Key] = kv.Value;
+                }
+            }
         }
 
-        return current.Any(isCloud) ? current.Where(c => !isCloud(c)).ToList() : current;
+        var repoIds = repo.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. repo, .. cloud.Where(c => !repoIds.Contains(c.Id))];
+    }
+
+    private static List<GlobalUniteGalleryCreatureDto> OverlayCloudGallery(List<GlobalUniteGalleryCreatureDto> current,
+        IReadOnlyList<GlobalUniteGalleryCreatureDto>? cloud)
+    {
+        var repo = current.Where(c => !c.Cloud).ToList();
+        if (cloud is not { Count: > 0 })
+            return repo;
+
+        var byId = cloud.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        foreach (var entry in repo)
+        {
+            if (!byId.TryGetValue(entry.Id, out var ov))
+                continue;
+            if (!string.IsNullOrWhiteSpace(ov.Skin))
+                entry.Skin = ov.Skin;
+            if (!string.IsNullOrWhiteSpace(ov.MeshGif))
+                entry.MeshGif = ov.MeshGif;
+            if (ov.Files is { Count: > 0 })
+            {
+                entry.Files ??= [];
+                if (ov.Files.Contains("skin.glb", StringComparer.Ordinal) && !entry.Files.Contains("skin.glb", StringComparer.Ordinal))
+                    entry.Files.Add("skin.glb");
+            }
+        }
+
+        var repoIds = repo.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. repo, .. cloud.Where(c => !repoIds.Contains(c.Id))];
     }
 
     /// <summary>The gallery entry of the brain whose policy hash is <paramref name="sha256"/>, or null.</summary>

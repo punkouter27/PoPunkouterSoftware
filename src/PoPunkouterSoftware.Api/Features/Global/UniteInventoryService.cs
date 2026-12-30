@@ -142,6 +142,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             }
         }
 
+        var meshOverlays = await store.ListMeshOverlaysAsync(ct);
         var modelCount = 0;
         var generatedCount = 0;
         foreach (var id in creatureIds.OrderBy(x => x == UniteCreatures.R1 ? 0 : 1).ThenBy(x => x, StringComparer.Ordinal))
@@ -160,16 +161,29 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 : hasContract ? ("Ready to train", "info")
                 : ("No contract", "warn");
 
-            var details = BuildModelDetails(c, hasContract);
-            var meshDetailLevel = ReadSkinDetailLevel(local.RepoRoot, id);
+            var localDetailLevel = ReadSkinDetailLevel(local.RepoRoot, id);
+            var cloudOverlay = meshOverlays.GetValueOrDefault(id);
+            var cloudDetailLevel = cloudOverlay?.DetailLevel ?? 0;
+            var meshDetailLevel = string.Equals(id, UniteCreatures.R1, StringComparison.Ordinal)
+                ? localDetailLevel
+                : Math.Max(localDetailLevel, cloudDetailLevel);
+            var cloudMeshAhead = isLocal
+                && !string.Equals(id, UniteCreatures.R1, StringComparison.Ordinal)
+                && cloudDetailLevel > localDetailLevel
+                && local.RepoRoot is { } syncRoot
+                && File.Exists(Path.Combine(UnitePaths.CreatureDir(syncRoot, id), "contract.json"));
+            var details = BuildModelDetails(c, hasContract, hasCloudSkin: cloudDetailLevel > 0);
             if (meshDetailLevel > 0)
                 details = string.IsNullOrWhiteSpace(details) ? $"skin Lv {meshDetailLevel}" : $"{details} · skin Lv {meshDetailLevel}";
-            DateTimeOffset? updatedAt = null;
+            DateTimeOffset? updatedAt = cloudOverlay?.UpdatedAt;
             if (local.RepoRoot is { } root)
             {
                 var cdir = UnitePaths.CreatureDir(root, id);
                 if (Directory.Exists(cdir))
-                    updatedAt = new DateTimeOffset(Directory.GetLastWriteTimeUtc(cdir), TimeSpan.Zero);
+                {
+                    var localTime = new DateTimeOffset(Directory.GetLastWriteTimeUtc(cdir), TimeSpan.Zero);
+                    updatedAt = updatedAt is { } ctTime && ctTime > localTime ? ctTime : localTime;
+                }
             }
 
             items.Add(new UniteInventoryItemDto
@@ -183,6 +197,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Tone = tone,
                 DeployedTo = [.. apps],
                 MeshDetailLevel = meshDetailLevel,
+                CloudMeshAhead = cloudMeshAhead,
                 Where = apps.Count > 0 ? (isLocal ? $"PC · {FormatApps(apps)}" : FormatApps(apps)) : c?.Cloud == true ? "Azure blob store" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
                 Details = details,
                 UpdatedAt = updatedAt ?? unite.Generated,
@@ -692,7 +707,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         return creature is not null && creature.Skinned.Count == 0 && creature.Meshes == 0;
     }
 
-    private static int ReadSkinDetailLevel(string? repoRoot, string modelId)
+    internal static int ReadSkinDetailLevel(string? repoRoot, string modelId)
     {
         if (string.IsNullOrWhiteSpace(repoRoot))
             return 0;
@@ -732,7 +747,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         return 1;
     }
 
-    private static string BuildModelDetails(GlobalCreatureDto? c, bool hasContract)
+    private static string BuildModelDetails(GlobalCreatureDto? c, bool hasContract, bool hasCloudSkin = false)
     {
         var parts = new List<string>();
         if (c is not null)
@@ -740,7 +755,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             if (!string.IsNullOrWhiteSpace(c.Kind))
                 parts.Add(c.Kind);
             parts.Add(c.Joints == 0 ? "rigid (0 joints)" : $"{c.Joints} joints");
-            parts.Add(c.Skinned.Count > 0 ? "3D skinned mesh" : "physics shapes");
+            parts.Add(c.Skinned.Count > 0 || hasCloudSkin ? "3D skinned mesh" : "physics shapes");
             if (c.ContractVersion is { } v)
                 parts.Add($"UNITE v{v}");
         }

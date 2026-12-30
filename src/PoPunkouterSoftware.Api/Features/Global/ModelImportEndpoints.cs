@@ -147,19 +147,37 @@ internal static class ModelImportEndpoints
             .WithName("RefineModelMesh")
             .RequireSameOrigin();
 
-        // Download editable Blender scene (.blend) saved alongside skin.glb (local PC or stpobrains cloud store).
-        models.MapGet("/{id}/source.blend", async (string id, LocalTrainingService local, UniteCloudCreatures cloud, CancellationToken ct) =>
+        // Pull a cloud-refined visual mesh overlay (skin.glb + source.blend) into local unite/creatures/<id>/ for git.
+        models.MapPost("/{id}/sync-mesh", async (string id, ModelImporter importer, GlobalDataStore dataStore, CancellationToken ct) =>
+            {
+                var (result, problem) = await importer.SyncCloudMeshToLocalAsync(id, ct);
+                if (result is null)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                dataStore.InvalidateCache();
+                return Results.Ok(result);
+            })
+            .WithName("SyncModelMeshFromCloud")
+            .RequireSameOrigin();
+
+        // Download editable Blender scene (.blend) saved alongside skin.glb (prefers newest cloud overlay when ahead or on Azure).
+        models.MapGet("/{id}/source.blend", async (string id, LocalTrainingService local, UniteCloudCreatures cloud,
+                UniteBehaviourStore store, CancellationToken ct) =>
             {
                 if (!ModelPrimitives.IsValidModelId(id))
                     return Results.BadRequest();
+                var localLevel = UniteInventoryService.ReadSkinDetailLevel(local.RepoRoot, id);
+                var overlay = await store.GetMeshOverlayAsync(id, ct);
+                var preferCloud = local.RepoRoot is null || (overlay is { DetailLevel: > 0 } && overlay.DetailLevel >= localLevel);
+                if (preferCloud && await cloud.GetOverlayFileAsync(id, "files", "source.blend", ct) is { } cloudBytes)
+                    return Results.File(cloudBytes, "application/octet-stream", $"{id}.blend");
                 if (local.RepoRoot is { } root)
                 {
                     var blendPath = Path.Combine(UnitePaths.CreatureDir(root, id), "source.blend");
                     if (File.Exists(blendPath))
                         return Results.File(await File.ReadAllBytesAsync(blendPath, ct), "application/octet-stream", $"{id}.blend");
                 }
-                if (await cloud.GetFileAsync(id, "files", "source.blend", ct) is { } bytes)
-                    return Results.File(bytes, "application/octet-stream", $"{id}.blend");
+                if (await cloud.GetOverlayFileAsync(id, "files", "source.blend", ct) is { } fallbackBytes)
+                    return Results.File(fallbackBytes, "application/octet-stream", $"{id}.blend");
                 return Results.NotFound(new { error = $"No saved source.blend found for '{id}'. Run Mesh Lv1 / Refine with Blender first." });
             })
             .WithName("DownloadModelBlendScene");

@@ -265,6 +265,16 @@ public sealed partial class ModelImporter
         try
         {
             job.Begin(ModelImportSteps.Skin);
+            var creatureDir = UnitePaths.CreatureDir(local.RepoRoot!, job.ModelId);
+            var localLevel = UniteInventoryService.ReadSkinDetailLevel(local.RepoRoot!, job.ModelId);
+            var cloudOverlay = await store.GetMeshOverlayAsync(job.ModelId, CancellationToken.None);
+            if (cloudOverlay is { DetailLevel: > 0 } ov && ov.DetailLevel > localLevel)
+            {
+                var pulled = await cloud.DownloadMeshOverlayAsync(job.ModelId, creatureDir, CancellationToken.None);
+                if (pulled > 0)
+                    job.AddLog($"Synced cloud mesh Lv {ov.DetailLevel} ({pulled} file(s)) before refining locally.");
+            }
+
             var (skinExe, skinArgs) = ModelPrimitiveGenerator.ResolvePython(local.RepoRoot!, ToolsDir!);
             skinArgs.AddRange(["unite_blender_skin.py", job.ModelId, "--refine", "--json"]);
             var (code, lastJson) = await RunProcessAsync(job, skinExe, skinArgs, ToolsDir!);
@@ -275,7 +285,7 @@ public sealed partial class ModelImporter
                 job.Fail(job.Result?.Error ?? $"Blender mesh refinement stopped (exit {code}). See the log.");
                 return;
             }
-            var skinGlb = Path.Combine(UnitePaths.CreatureDir(local.RepoRoot!, job.ModelId), "skin.glb");
+            var skinGlb = Path.Combine(creatureDir, "skin.glb");
             var assetOpt = Path.Combine(ToolsDir!, "unite_asset_opt.py");
             if (File.Exists(skinGlb) && File.Exists(assetOpt))
             {
@@ -285,7 +295,27 @@ public sealed partial class ModelImporter
             }
             job.Finish(ModelImportSteps.Skin, ok: true);
             if (await CheckAndListAsync(job))
-                logger.LogInformation("Refined mesh for {Id} to Lv {Level} ({Tris} tris)", job.ModelId, job.Result?.DetailLevel, job.Result?.Tris);
+            {
+                var galleryDir = Path.Combine(local.RepoRoot!, "src", "PoPunkouterSoftware.Api", "App_Data", "global", "unite_gallery");
+                await cloud.UploadMeshOverlayAsync(job.ModelId, creatureDir, galleryDir, CancellationToken.None);
+                var newLevel = job.Result?.DetailLevel is { } dl && dl > 0
+                    ? dl
+                    : UniteInventoryService.ReadSkinDetailLevel(local.RepoRoot!, job.ModelId);
+                if (newLevel > 0)
+                {
+                    await store.SaveMeshOverlayAsync(new UniteMeshOverlayRecord
+                    {
+                        ModelId = job.ModelId,
+                        DetailLevel = newLevel,
+                        Verts = job.Result?.Verts,
+                        Tris = job.Result?.Tris,
+                        HasBlend = File.Exists(Path.Combine(creatureDir, "source.blend")),
+                        UpdatedAt = clock.GetUtcNow(),
+                        UpdatedBy = "local",
+                    }, CancellationToken.None);
+                }
+                logger.LogInformation("Refined mesh for {Id} to Lv {Level} ({Tris} tris)", job.ModelId, newLevel, job.Result?.Tris);
+            }
         }
         catch (Exception ex)
         {

@@ -202,3 +202,28 @@ public sealed class GlobalHostCapabilitiesDto
     public bool CanGenerateSkills { get; set; }
     public List<GlobalPreflightItemDto> Preflight { get; set; } = [];
 }
+
+/// <summary>
+/// Shared Azure Table Storage record (<c>_mesh_overlays</c>) tracking the highest Blender-refined visual mesh
+/// (<c>skin.glb</c> + <c>source.blend</c>) stored in <c>stpobrains/creatures/&lt;modelId&gt;/</c> so both Azure and
+/// localhost see the same <see cref="DetailLevel"/> across built-in and cloud models without changing physics contracts.
+/// </summary>
+public sealed class UniteMeshOverlayRecord
+{
+    public string ModelId { get; set; } = "";
+    public int DetailLevel { get; set; }
+    public int? Verts { get; set; }
+    public int? Tris { get; set; }
+    public bool HasBlend { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string UpdatedBy { get; set; } = "";
+}
+
+/// <summary>Response of <c>POST /api/global/models/{id}/sync-mesh</c> (pulling a cloud-refined mesh into the local repo).</summary>
+public sealed class MeshSyncResultDto
+{
+    public string ModelId { get; set; } = "";
+    public int DetailLevel { get; set; }
+    public int FilesSynced { get; set; }
+    public string Message { get; set; } = "";
+}

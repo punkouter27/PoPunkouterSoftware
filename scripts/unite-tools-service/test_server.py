@@ -112,6 +112,7 @@ class InputChecks(unittest.TestCase):
         self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": "false"}), server.DEFAULT_MODEL_STEPS)
         self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": True}), server.CUSTOM_SKINNED_STEPS)
         self.assertEqual(server.model_steps({"mode": "refine"}), server.REFINE_MESH_STEPS)
+        self.assertIn("unitree_r1_a5", server.OFFICIAL_MESH_MODELS)
         self.assertEqual(server.model_steps({"mode": "upload"}), server.UPLOAD_STEPS)
 
     def test_export_pack_validation_scrub_and_registry_upsert(self) -> None:

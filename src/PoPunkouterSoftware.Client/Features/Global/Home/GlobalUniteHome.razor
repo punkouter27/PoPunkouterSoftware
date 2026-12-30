@@ -308,6 +308,17 @@
                                                    download="@($"{model.Id}.blend")"
                                                    title="@($"Download editable Blender scene for {model.Name} (.blend)")"
                                                    aria-label="@($"Download Blender scene for {model.Name}")">.blend</a>
+                                                @if (_host?.IsLocalPc == true && model.Model.CloudMeshAhead)
+                                                {
+                                                    <RadzenButton Text="@($"Sync Lv{curLv}")"
+                                                                  Icon="cloud_download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                                  class="unite-btn-subtle"
+                                                                  Click="@(() => SyncCloudMeshAsync(model))"
+                                                                  Disabled="@(_syncingMeshModelId is not null || _refiningModelId is not null)"
+                                                                  IsBusy="@(string.Equals(_syncingMeshModelId, model.Id, StringComparison.Ordinal))"
+                                                                  title="@($"Pull Azure-refined mesh (Lv {curLv}) into local unite/creatures/{model.Id}/")"
+                                                                  aria-label="@($"Sync cloud mesh level {curLv} for {model.Name} to local repo")" />
+                                                }
                                             </span>
                                         }
                                         @if (CanOpenExport(model))

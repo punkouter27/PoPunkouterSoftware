@@ -555,14 +555,42 @@ public partial class GlobalUniteHome
     }
 
     private string? _refiningModelId;
+    private string? _syncingMeshModelId;
 
-    private bool CanRefineMesh(HomeModelRow model)
+    private bool CanRefineMesh(HomeModelRow model) =>
+        _host is not null
+        && !string.Equals(model.Id, UniteCreatures.R1, StringComparison.Ordinal)
+        && (_host.IsLocalPc || _host.CanImportModels);
+
+    private async Task SyncCloudMeshAsync(HomeModelRow model)
     {
-        if (_host is null)
-            return false;
-        if (_host.IsLocalPc)
-            return true;
-        return _host.CanImportModels && _host.CloudModels.Contains(model.Id, StringComparer.Ordinal);
+        if (_syncingMeshModelId is not null || _host?.IsLocalPc != true)
+            return;
+        _syncingMeshModelId = model.Id;
+        _problem = null;
+        StatusMessage = $"Syncing cloud mesh Lv {model.Model.MeshDetailLevel} for {model.Name} into local repo…";
+        StateHasChanged();
+        try
+        {
+            var (res, problem) = await Api.SyncModelMeshFromCloudAsync(model.Id);
+            if (res is null)
+            {
+                _problem = problem ?? $"Could not sync cloud mesh for {model.Name}.";
+                return;
+            }
+            StatusMessage = res.Message;
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _problem = $"Could not sync cloud mesh for {model.Name}: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _syncingMeshModelId = null;
+            StateHasChanged();
+        }
     }
 
     private async Task RefineModelMeshAsync(HomeModelRow model)
