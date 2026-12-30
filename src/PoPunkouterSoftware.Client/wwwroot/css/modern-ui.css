@@ -1333,6 +1333,15 @@ a.app-kpi.is-link:focus-visible {
 
 a.global-chip { text-decoration: none; color: inherit; }
 
+/* Prevent any missing Material Symbols ligature from overflowing its 1em box and intercepting clicks. */
+.rzi {
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+}
+
 @media (max-width: 640px) {
     .global-chip,
     .rz-button.ppk-plain.global-chip {

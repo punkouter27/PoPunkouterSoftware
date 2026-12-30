@@ -59,7 +59,8 @@ function geometryFor(d) {
       if (!d.vertices) return null;
       const s = new THREE.BufferGeometry();
       s.setAttribute("position", new THREE.BufferAttribute(d.vertices, 3));
-      s.setIndex(new THREE.BufferAttribute(d.faces, 1));
+      const idx = d.faces instanceof Uint32Array ? d.faces : new Uint32Array(d.faces);
+      s.setIndex(new THREE.BufferAttribute(idx, 1));
       s.computeVertexNormals();
       return s;
     }

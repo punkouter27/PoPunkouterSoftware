@@ -129,11 +129,11 @@ export function setMeshShaderMode(root, mode = "pbr") {
       const fx = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+        side: THREE.FrontSide,
         uniforms: {
-          uColor: { value: new THREE.Color(0x38bdf8) },
-          uEdge: { value: new THREE.Color(0xe0f2fe) },
+          uColor: { value: new THREE.Color(0x0f172a) },
+          uEdge: { value: new THREE.Color(0x06b6d4) },
         },
         vertexShader: `
           varying vec3 vNormalV;
@@ -151,9 +151,9 @@ export function setMeshShaderMode(root, mode = "pbr") {
           varying vec3 vNormalV;
           varying vec3 vViewPos;
           void main() {
-            float fresnel = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewPos))), 2.6);
-            vec3 col = mix(uColor * 0.25, uEdge * 1.15, fresnel);
-            gl_FragColor = vec4(col, clamp(0.14 + fresnel * 0.78, 0.0, 0.92));
+            float fresnel = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewPos))), 2.2);
+            vec3 col = mix(uColor, uEdge, fresnel);
+            gl_FragColor = vec4(col, clamp(0.26 + fresnel * 0.68, 0.0, 0.94));
           }
         `,
       });

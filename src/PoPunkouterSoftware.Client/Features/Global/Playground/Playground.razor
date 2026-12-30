@@ -59,7 +59,7 @@
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
-                        <RadzenButton Text="Focus selected" Icon="center_focus_strong" ButtonStyle="ButtonStyle.Light"
+                        <RadzenButton Text="Focus selected" ButtonStyle="ButtonStyle.Light"
                                       Size="ButtonSize.ExtraSmall" class="pg-btn-subtle"
                                       Click="FocusSelectedAsync" Disabled="@(_selectedAgentId is null)"
                                       title="Zoom in and follow the selected creature"
@@ -93,7 +93,7 @@
                         <RadzenButton Text="X-Ray" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_shaderMode == "xray" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Click="@(() => SetShaderModeAsync("xray"))" aria-label="Fresnel X-Ray shader mode" />
-                        <RadzenButton Text="@(_audioEnabled ? "Sound on" : "Muted")" Icon="@(_audioEnabled ? "volume_up" : "volume_off")"
+                        <RadzenButton Text="@(_audioEnabled ? "Sound on" : "Muted")"
                                       Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_audioEnabled ? ButtonStyle.Success : ButtonStyle.Light)"
                                       Click="ToggleAudioAsync" aria-label="Toggle procedural spatial audio" />
@@ -105,12 +105,12 @@
                                       Click="ToggleForcesAsync" aria-label="Toggle 3D velocity and load vectors" />
                         <RadzenDropDown TValue="string" Data="@PcgPresets" Value="@_pcgPreset"
                                         Change="@(v => ApplyPcgArenaAsync(v?.ToString()))"
-                                        class="global-select" aria-label="PCG terrain preset" />
-                        <RadzenButton Text="Seed" Icon="casino" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                        style="width:118px;" class="global-select" aria-label="PCG terrain preset" />
+                        <RadzenButton Text="Seed" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
                                       class="pg-btn-subtle" Click="BumpPcgSeedAsync"
-                                      title="@(_pcgStatus ?? $"Generate next PCG terrain seed ({_pcgSeed + 1})")"
+                                      title="@(_pcgStatus is not null ? $"{_pcgStatus} (click for seed {_pcgSeed + 1})" : $"Seed {_pcgSeed} (click for seed {_pcgSeed + 1})")"
                                       aria-label="Generate next PCG terrain seed" />
-                        <RadzenButton Text="@(_voiceListening ? "Listening…" : "Voice")" Icon="mic" Size="ButtonSize.ExtraSmall"
+                        <RadzenButton Text="@(_voiceListening ? "Listening…" : "Voice")" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_voiceListening ? ButtonStyle.Warning : ButtonStyle.Light)"
                                       class="@(_voiceListening ? null : "pg-btn-subtle")"
                                       Click="TriggerVoiceCommandAsync" Disabled="@_voiceListening"
@@ -159,7 +159,7 @@
                                 }
                             </div>
                             <div class="pg-selected-hud__actions">
-                                <RadzenButton Text="Focus" Icon="center_focus_strong" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                <RadzenButton Text="Focus" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
                                               Click="FocusSelectedAsync" aria-label="Focus selected creature" />
                                 <RadzenButton Text="Shove" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
                                               Click="ShoveSelectedAsync" Disabled="@IsFixedPosture" title="@ShoveTitle"
