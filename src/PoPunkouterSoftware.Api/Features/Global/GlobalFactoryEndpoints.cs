@@ -16,7 +16,8 @@ internal static class GlobalFactoryEndpoints
         // A missing or bad status file is an empty state (HasRun = false), never an error.
         // On the owner's PC, reads local status.json and mirrors changes to Azure Blob Storage; on Azure, reads that mirror.
         app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, BenchmarkService benchmarks,
-                FactoryCheckRunner checks, UniteBehaviourStore store, UniteRunArchive runArchive, TimeProvider clock, CancellationToken ct) =>
+                FactoryCheckRunner checks, UniteBehaviourStore store, UniteRunArchive runArchive, TimeProvider clock,
+                IWebHostEnvironment env, CancellationToken ct) =>
             {
                 if (local.RepoRoot is { } root)
                 {
@@ -25,6 +26,7 @@ internal static class GlobalFactoryEndpoints
                     await OverlayCloudColabProgressAsync(status, runArchive, clock.GetUtcNow(), ct);
                     status.ComputeBackends = benchmarks.GetComputeBackends();
                     status.ColabUsage = benchmarks.GetColabUsage();
+                    status.CloudCredits = CloudCreditsReader.Read(env.ContentRootPath, root);
                     if (cloud.IsEnabled)
                     {
                         if (status.HasRun)
@@ -34,7 +36,7 @@ internal static class GlobalFactoryEndpoints
                     return Results.Ok(status);
                 }
 
-                var cloudStatus = await BuildCloudStatusAsync(cloud, benchmarks, ct);
+                var cloudStatus = await BuildCloudStatusAsync(cloud, benchmarks, ct, contentRoot: env.ContentRootPath);
                 await PruneStaleBehavioursAsync(cloudStatus, store, null, cloud, clock.GetUtcNow(), ct);
                 await OverlayCloudColabProgressAsync(cloudStatus, runArchive, clock.GetUtcNow(), ct);
                 return Results.Ok(cloudStatus);
@@ -656,7 +658,8 @@ internal static class GlobalFactoryEndpoints
         CancellationToken ct,
         JsonObject? controlsOverride = null,
         JsonArray? requestsOverride = null,
-        DateTimeOffset? checkRequestedAtOverride = null)
+        DateTimeOffset? checkRequestedAtOverride = null,
+        string? contentRoot = null)
     {
         var statusTask = cloud.ReadAsync(ct);
         var controlsTask = controlsOverride is not null ? Task.FromResult<JsonObject?>(controlsOverride) : cloud.ReadControlsAsync(ct);
@@ -674,6 +677,7 @@ internal static class GlobalFactoryEndpoints
         remote.ComputeBackends = benchmarks.GetComputeBackends(
             enabledDevicesOverride: controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices);
         remote.ColabUsage = benchmarks.GetColabUsage();
+        remote.CloudCredits = CloudCreditsReader.Read(contentRoot);
         return remote;
     }
 

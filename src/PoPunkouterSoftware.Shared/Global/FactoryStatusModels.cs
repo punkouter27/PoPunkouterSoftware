@@ -33,6 +33,46 @@ public sealed class FactoryStatusDto
 
     /// <summary>Live Google Colab Pro+/Ultra compute-unit balance and burn rate (when running locally with google-colab-cli).</summary>
     public ColabUsageDto? ColabUsage { get; set; }
+
+    /// <summary>Snapshot of Google Cloud billing credits, monthly spend, and Google AI Ultra plan details.</summary>
+    public CloudCreditsDto? CloudCredits { get; set; }
+}
+
+/// <summary>Google Cloud billing credit pool and Google AI Ultra / Colab snapshot (<c>App_Data/global/cloud_credits.json</c>).</summary>
+public sealed class CloudCreditsDto
+{
+    public DateTimeOffset? FetchedAt { get; set; }
+    public string? Source { get; set; }
+    public string? BillingAccountId { get; set; }
+    public string? BigQueryDataset { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string? PlanName { get; set; }
+    public double? PlanMonthlyUsd { get; set; }
+    public string? MonthLabel { get; set; }
+    public double? MonthGrossUsd { get; set; }
+    public double? MonthCreditsAppliedUsd { get; set; }
+    public double? MonthNetUsd { get; set; }
+    public string? PreviousMonthLabel { get; set; }
+    public double? PreviousMonthInvoiceUsd { get; set; }
+    public List<CloudCreditItemDto> Credits { get; set; } = [];
+    public string? ColabPlan { get; set; }
+    public double? ColabSnapshotBalanceCu { get; set; }
+    public string? ColabExpiryNote { get; set; }
+
+    public double TotalOriginalUsd => Credits.Sum(c => c.OriginalUsd);
+    public double TotalRemainingUsd => Credits.Sum(c => c.RemainingUsd);
+    public double TotalUsedUsd => Credits.Sum(c => c.UsedUsd);
+}
+
+/// <summary>One promotional or monthly credit grant on the Google Cloud billing account.</summary>
+public sealed class CloudCreditItemDto
+{
+    public string Name { get; set; } = "";
+    public double OriginalUsd { get; set; }
+    public double RemainingUsd { get; set; }
+    public double UsedUsd { get; set; }
+    public string? ExpiresOn { get; set; }
+    public string? Status { get; set; }
 }
 
 /// <summary>Something only the owner can provide. <see cref="Kind"/> is asset | decision | hardware | access; <see cref="Status"/> is open | done | dismissed.</summary>

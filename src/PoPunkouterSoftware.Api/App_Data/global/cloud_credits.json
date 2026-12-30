@@ -1,0 +1,36 @@
+{
+  "fetchedAt": "2026-12-30T03:56:26Z",
+  "source": "Google Cloud Billing Console (0121DC-FCCB0C-F66FB2)",
+  "billingAccountId": "0121DC-FCCB0C-F66FB2",
+  "bigQueryDataset": "po-rl-training-7106.billing_export",
+  "currency": "USD",
+  "planName": "Google AI Ultra (30 TB)",
+  "planMonthlyUsd": 199.99,
+  "monthLabel": "Dec 2026",
+  "monthGrossUsd": 25.87,
+  "monthCreditsAppliedUsd": 25.87,
+  "monthNetUsd": 0.0,
+  "previousMonthLabel": "Nov 2026",
+  "previousMonthInvoiceUsd": 5.99,
+  "credits": [
+    {
+      "name": "Welcome credit",
+      "originalUsd": 300.0,
+      "remainingUsd": 273.79,
+      "usedUsd": 26.21,
+      "expiresOn": "2027-01-29",
+      "status": "expiring_soon"
+    },
+    {
+      "name": "GDP monthly benefit",
+      "originalUsd": 40.0,
+      "remainingUsd": 38.92,
+      "usedUsd": 1.08,
+      "expiresOn": "2027-12-02",
+      "status": "available"
+    }
+  ],
+  "colabPlan": "Google AI Plans (bundled)",
+  "colabSnapshotBalanceCu": 2881.98,
+  "colabExpiryNote": "Compute units expire after 90 days"
+}

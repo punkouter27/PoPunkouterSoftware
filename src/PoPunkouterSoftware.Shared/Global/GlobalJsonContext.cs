@@ -42,6 +42,8 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(UniteRunReportItemDto))]
 [JsonSerializable(typeof(GlobalSpeedDto))]
 [JsonSerializable(typeof(FactoryStatusDto))]
+[JsonSerializable(typeof(CloudCreditsDto))]
+[JsonSerializable(typeof(CloudCreditItemDto))]
 [JsonSerializable(typeof(FactoryPrioritiesRequest))]
 [JsonSerializable(typeof(FactoryBatchRequest))]
 [JsonSerializable(typeof(FactoryRestartRequest))]
