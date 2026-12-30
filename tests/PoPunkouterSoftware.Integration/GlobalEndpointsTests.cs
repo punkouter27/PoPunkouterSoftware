@@ -168,7 +168,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         {
             var offPc = await Export(stored.Name, "PoRobotTrain");
             offPc.Status.Should().Be(HttpStatusCode.Conflict);
-            offPc.Body.Should().Contain("runs on the PC");
+            offPc.Body.Should().Contain(BrainRepoExporter.NotOnPc);
         }
 
         // Lockfile v1/v2 detection and pip-to-module mapping used by Step 6 export & acceptance.

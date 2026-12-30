@@ -361,6 +361,47 @@ public partial class UniteLivePlayer
         await SafeJsInterop.TryInvokeVoidAsync(_module, "setCommand", id, _presets[idx].Cmd);
     }
 
+    /// <summary>Captures a compact JPEG data URL of the current 3D viewport for AI reward tuning.</summary>
+    public async Task<string?> CaptureKeyframeAsync()
+    {
+        if (_disposed || !_ready || _module is null || _player is not { } id)
+            return null;
+        try
+        {
+            return await _module.InvokeAsync<string?>("captureKeyframe", id);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Plain-English rollout telemetry summary of the active 3D test session for AI reward tuning.</summary>
+    public string DescribeRolloutTelemetry()
+    {
+        var parts = new List<string>
+        {
+            $"creature={_creatureId}",
+            $"posture={_posture}",
+            $"sim_time={_time.ToString("0.00", CultureInfo.InvariantCulture)}s",
+            _fellAtStep is { } fell && _controlDt > 0
+                ? $"fell_at={(fell * _controlDt).ToString("0.00", CultureInfo.InvariantCulture)}s"
+                : "upright=true",
+        };
+        if (!_conditions.IsNominal)
+        {
+            parts.Add($"conditions=friction:{(_conditions.Friction?.ToString("0.00", CultureInfo.InvariantCulture) ?? "nominal")},payloadFrac:{_conditions.PayloadMassFrac:0.00},motor:{_conditions.MotorScale:0.00},slope:{_conditions.SlopeDeg:0.0}deg,latencyMs:{_conditions.LatencyMs:0},noise:{_conditions.Noise}");
+        }
+        if (EffectiveCornerResults is { Count: > 0 } corners)
+        {
+            var failed = corners.Where(kv => !kv.Value).Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            parts.Add(failed.Count == 0
+                ? $"corners={corners.Count}/{corners.Count} passed"
+                : $"corners={corners.Count - failed.Count}/{corners.Count} passed; failed=[{string.Join(",", failed)}]");
+        }
+        return string.Join("; ", parts);
+    }
+
     [JSInvokable]
     public void OnProgress(string text)
     {

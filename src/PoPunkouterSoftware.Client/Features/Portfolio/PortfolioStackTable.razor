@@ -55,19 +55,23 @@
                         {
                             <p class="portfolio-stack__copy">@row.Description</p>
                         }
-                        @if (row.SourceUrl is not null || row.PlayStoreUrl is not null)
-                        {
-                            <p class="portfolio-stack__links">
-                                @if (row.SourceUrl is { } source)
-                                {
-                                    <a href="@source" target="_blank" rel="noopener noreferrer">Source code<span class="app-sr-only"> for @row.Name on GitHub</span></a>
-                                }
-                                @if (row.PlayStoreUrl is { } play)
-                                {
-                                    <a href="@play" target="_blank" rel="noopener noreferrer">Google Play<span class="app-sr-only">: @row.Name</span></a>
-                                }
-                            </p>
-                        }
+                        <p class="portfolio-stack__links">
+                            @if (row.SourceUrl is { } source)
+                            {
+                                <a href="@source" target="_blank" rel="noopener noreferrer">Source code<span class="app-sr-only"> for @row.Name on GitHub</span></a>
+                            }
+                            @if (row.PlayStoreUrl is { } play)
+                            {
+                                <a href="@play" target="_blank" rel="noopener noreferrer">Google Play<span class="app-sr-only">: @row.Name</span></a>
+                            }
+                            @if (OnInspectApp.HasDelegate && app is not null)
+                            {
+                                <RadzenButton Text="Details" Icon="info" ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
+                                              Size="ButtonSize.ExtraSmall" class="ppk-plain portfolio-stack__detail-btn"
+                                              Click="@(() => OnInspectApp.InvokeAsync(row))"
+                                              aria-label="@($"Inspect architecture details for {row.Name}")" />
+                            }
+                        </p>
                     </th>
                     @foreach (var column in _columns)
                     {
@@ -280,6 +284,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<FleetHealthSection.UnifiedAppRow> Rows { get; set; } = [];
     [Parameter, EditorRequired] public string Label { get; set; } = "";
     [Parameter] public bool ShowFleet { get; set; }
+    [Parameter] public EventCallback<FleetHealthSection.UnifiedAppRow> OnInspectApp { get; set; }
 
     private sealed record Column(string Key, string Label, Func<AppStack, string?> Value);
 

@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Client;
 
 public partial class GlobalUniteHome
 {
-    private enum DrawerMode { None, AddModel, AddBehaviour }
+    private enum DrawerMode { None, AddModel, AddBehaviour, Insights }
 
     private const int StatusSeconds = 8;
     private const int LoadTotalSteps = 5;
@@ -165,6 +165,9 @@ public partial class GlobalUniteHome
     private HashSet<string> _packSelectedBrains = new(StringComparer.Ordinal);
     private HashSet<string> _packSelectedUnpublished = new(StringComparer.Ordinal);
     private bool _packBusy;
+    private bool _packDryRun;
+    private bool _packRunAccept;
+    private BrainAcceptanceDto? _packAcceptance;
     private string? _packProgress;
     private (string ModelId, bool Ok, string Summary, string Details)? _packResult;
     private string ExportModalTitle => _exportModel is null ? "Export model" : $"Export · {_exportModel.Name}";
@@ -186,6 +189,8 @@ public partial class GlobalUniteHome
     private (string JobId, string ModelId)? _pendingBuild;
     private UniteBehaviourEditRequest? _editForm;
     private string? _editBodyType;
+    private bool _editIsNew = true;
+    private bool _editRequirementsLocked;
 
     private string? _statusMessage;
     private string? _busyBehaviourId;
@@ -822,6 +827,8 @@ public partial class GlobalUniteHome
         _packSelectedBrains = [.. PackBrains(model.Id)];
         _packSelectedUnpublished = [.. UnpublishedReadyBehaviours(model.Id).Select(b => b.BehaviourId ?? b.Id).Where(id => !string.IsNullOrWhiteSpace(id))];
         _packProgress = null;
+        _packAcceptance = null;
+        _packDryRun = false;
         if (_packResult?.ModelId != model.Id)
             _packResult = null;
         StateHasChanged();

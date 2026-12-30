@@ -981,6 +981,32 @@ export function shoveSelected(instanceId) {
   pg.shoveHideAt = performance.now() + 700;
 }
 
+export function shoveAll(instanceId) {
+  const pg = instances.get(instanceId);
+  if (!pg) return;
+  const vx = 1.1, vy = 0.35;
+  for (const entry of pg.workerPool) {
+    entry.worker.postMessage({ type: "push", vx, vy });
+  }
+}
+
+export function setEnvironment(instanceId, env) {
+  const pg = instances.get(instanceId);
+  if (!pg) return;
+  pg.env = { ...pg.env, ...(env ?? {}) };
+  for (const entry of pg.workerPool) {
+    entry.worker.postMessage({ type: "env", env: pg.env });
+  }
+}
+
+export function setAgentCommand(instanceId, agentId, vx, vy, wz, clear = false) {
+  const pg = instances.get(instanceId);
+  if (!pg || !agentId) return;
+  const ag = pg.agents.get(agentId);
+  if (!ag) return;
+  ag.workerEntry.worker.postMessage({ type: "command", agentId, vx, vy, wz, clear });
+}
+
 export function disposePlayground(instanceId) {
   const pg = instances.get(instanceId);
   if (!pg) return;

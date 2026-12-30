@@ -26,6 +26,8 @@
             {
                 <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
             }
+            <RadzenButton Text="Insights &amp; History" Icon="timeline" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                          Click="OpenInsightsDrawerAsync" aria-label="Open UNITE insights charts and activity history" />
             @if (CanImport)
             {
                 <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
@@ -206,10 +208,12 @@
                 {
                     <TrainingQueueGrid Rows="consolidated" ById="@QueueById" LiveById="@liveById"
                                        CompletionById="@completionById" BestScoreById="@bestScoreById" CornersById="@cornersById"
+                                       ProgressByBehaviourId="@_progressByBehaviourId"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync"
-                                       OnRetry="RetryAsync" OnTrain="TrainNowAsync" OnStop="StopRunAsync" />
+                                       OnRetry="RetryAsync" OnTrain="TrainNowAsync" OnStop="StopRunAsync"
+                                       OnInspectMetrics="OpenMetricsDrawerAsync" />
                 }
             </section>
 
@@ -244,6 +248,34 @@
             {
                 <div class="app-page global-page app-drawer__body">
                     <BenchmarksPanel @key="_drawerKey" />
+                </div>
+            }
+            else if (_drawerMode == DrawerMode.Insights)
+            {
+                <div class="app-page global-page app-drawer__body">
+                    <UniteInsightsHistoryPanel @key="_drawerKey"
+                                               Models="@FactoryHomeModels"
+                                               InventoryItems="@(_inventory?.Items ?? [])"
+                                               InitialTab="overview" />
+                </div>
+            }
+            else if (_drawerMode == DrawerMode.Metrics && _metricsRow is { } mRow)
+            {
+                <div class="app-page global-page app-drawer__body">
+                    <TrainingMetricsPanel @key="_drawerKey"
+                                          LiveRun="@_metricsLiveRun"
+                                          Result="@_metricsResult"
+                                          Report="@_metricsReport"
+                                          FallbackPercent="@(_metricsLiveRow?.Percent)" />
+                    <div class="behaviour-actions">
+                        @if (!string.IsNullOrWhiteSpace(mRow.Behaviour))
+                        {
+                            <a class="po-link-btn small"
+                               href="@($"/global/home?behaviour={Uri.EscapeDataString(mRow.Behaviour)}")">
+                                Watch in 3D on UNITE Home →
+                            </a>
+                        }
+                    </div>
                 </div>
             }
         </AppDrawer>

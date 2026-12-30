@@ -14,11 +14,20 @@ public static class FleetHealthSection
     /// <summary>GLOBAL's threshold for "stale": no commit for this many days.</summary>
     public const int StaleDays = 14;
 
+    public static readonly (string Key, string Label)[] PublicChips =
+    [
+        ("all", "All"),
+        ("apps", "Web apps"),
+        ("rl", "RL games"),
+        ("ai", "AI-powered"),
+    ];
+
     public static readonly (string Key, string Label)[] Chips =
     [
         ("all", "All"),
         ("apps", "Web apps"),
         ("rl", "RL games"),
+        ("ai", "AI-powered"),
         ("alerts", "Needs attention"),
     ];
 
@@ -157,6 +166,7 @@ public static class FleetHealthSection
         {
             "rl" => rows.Where(r => r.IsRl),
             "apps" => rows.Where(r => !r.IsRl),
+            "ai" => rows.Where(r => r.App is { Stack: { } s } && (s.AiServices.Count > 0 || !string.IsNullOrWhiteSpace(s.Ai))),
             "alerts" => rows.Where(r => r.Fleet is { Weight: > 0 }),
             "ci" => rows.Where(r => r.Fleet is { CiFailing: true }),
             "dirty" => rows.Where(r => r.Fleet is { Repo.Git.DirtyCount: > 0 }),
@@ -171,6 +181,7 @@ public static class FleetHealthSection
             filtered = filtered.Where(r =>
                 r.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || (r.Description ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                || MatchesStack(r.App?.Stack, q)
                 || (r.Fleet?.Repo.Git.Branch ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
                 || (r.Fleet?.Repo.Git.LastCommitMsg ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
                 || (r.Fleet?.Repo.Kind ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
@@ -178,6 +189,24 @@ public static class FleetHealthSection
         }
 
         return filtered.ToList();
+    }
+
+    private static bool MatchesStack(AppStack? s, string q)
+    {
+        if (s is null)
+            return false;
+        return (s.Frontend?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.Backend?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.Realtime?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.Physics?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.Training?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.Data?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.Extras?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.Ai?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || (s.SignIn?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            || s.AiServices.Any(a => a.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || a.Cloud.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || a.Use.Contains(q, StringComparison.OrdinalIgnoreCase));
     }
 
     private static IEnumerable<string> RepoCandidates(PortfolioApp app)

@@ -523,6 +523,26 @@ export function setView(id, view) {
   scheduleRender(p);
 }
 
+/** Renders the current 3D frame and returns a compact JPEG data URL for AI reward tuning. */
+export function captureKeyframe(id) {
+  const p = players.get(id);
+  if (!p || p.disposed || p.contextLost) return null;
+  try {
+    p.renderer.render(p.scene, p.camera);
+    const src = p.canvas;
+    const maxW = 512;
+    const scale = src.width > maxW ? maxW / src.width : 1;
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(src.width * scale));
+    out.height = Math.max(1, Math.round(src.height * scale));
+    const ctx = out.getContext("2d");
+    ctx.drawImage(src, 0, 0, out.width, out.height);
+    return out.toDataURL("image/jpeg", 0.72);
+  } catch {
+    return null;
+  }
+}
+
 export function dispose(id) {
   const p = players.get(id);
   if (!p) return;

@@ -2,7 +2,9 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Centered 3D behavior modal: live 3D player with integrated test-condition controls and Mark Complete for unfinished candidates. *@
+@* Centered 3D behavior modal: live 3D player with integrated test-condition controls,
+   candidate/version switcher, Improve (vN -> vN+1), easy-to-understand training metrics,
+   AI reward tuning with 3D keyframe capture, and Mark Complete. *@
 <div class="uwm">
     @if (Item is not null)
     {
@@ -40,6 +42,15 @@
                         }
                     </div>
                 }
+                @if (ShowImprove)
+                {
+                    <RadzenButton Text="@($"Improve → v{NextVersionNumber}")" Icon="trending_up"
+                                  ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.Small"
+                                  Click="@(() => { _improvingForm = !_improvingForm; _improveReq = _detail?.Behaviour.Requirements ?? ""; })"
+                                  Disabled="@(_completing || _trainingBusy || _improvingBusy)"
+                                  title="Start improving this Complete behavior toward the next version while keeping the current version frozen and exportable."
+                                  aria-label="@($"Improve {Item.Name} to version {NextVersionNumber}")" />
+                }
                 @if (ShowContinue)
                 {
                     <RadzenButton Text="Continue training" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
@@ -69,9 +80,86 @@
             </div>
         </div>
 
+        @if (_improvingForm && ShowImprove)
+        {
+            <section class="uwm-improve" aria-label="@($"Improve {Item.Name} to version {NextVersionNumber}")">
+                <strong>Start v@(NextVersionNumber) while keeping v@(_detail?.Behaviour.LatestVersion) frozen &amp; exportable</strong>
+                <RadzenTextArea @bind-Value="_improveReq" Rows="3" class="global-search"
+                                Placeholder="What should vN+1 do better? (optional — leave as-is to retrain against the same goal)"
+                                Disabled="@_improvingBusy" aria-label="Updated requirements for next version" />
+                <div class="behaviour-actions">
+                    <RadzenButton Text="@($"Start v{NextVersionNumber}")" Icon="trending_up" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                  Click="ImproveAsync" Disabled="@_improvingBusy" IsBusy="@_improvingBusy" BusyText="Starting…"
+                                  aria-label="@($"Confirm start improving {Item.Name} to version {NextVersionNumber}")" />
+                    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                  Click="@(() => _improvingForm = false)" Disabled="@_improvingBusy"
+                                  aria-label="Cancel improve" />
+                </div>
+            </section>
+        }
+
+        @if (CheckpointOptions.Count > 1)
+        {
+            <div class="uwm-picker" role="group" aria-label="Select candidate or frozen version to inspect in 3D">
+                <RadzenLabel Component="uwm-checkpoint-select" Text="Version / candidate" />
+                <RadzenDropDown Name="uwm-checkpoint-select" TValue="string" Data="@CheckpointOptions"
+                                TextProperty="@nameof(CheckpointChoice.Label)"
+                                ValueProperty="@nameof(CheckpointChoice.PolicySha256)"
+                                Value="@ActivePolicySha256"
+                                Change="@OnCheckpointSelected"
+                                class="global-select"
+                                aria-label="Select version or training candidate to watch in 3D" />
+            </div>
+        }
+
+        @if (_detail is { Versions.Count: > 0 } withVersions)
+        {
+            <details class="uwm-versions">
+                <summary>
+                    <strong>Version history</strong> · @withVersions.Versions.Count frozen @(withVersions.Versions.Count == 1 ? "version" : "versions")
+                    @if (_detail.Candidates.Count > 0)
+                    {
+                        <span> · @_detail.Candidates.Count @( _detail.Candidates.Count == 1 ? "candidate" : "candidates")</span>
+                    }
+                </summary>
+                <ul class="uwm-versions__list">
+                    @foreach (var v in withVersions.Versions)
+                    {
+                        var sha = v.PolicySha256;
+                        <li class="uwm-versions__row">
+                            <SeverityBadge Tone="StatusTone.Good" Text="@($"v{v.Version}")" />
+                            <code>@v.BrainName</code>
+                            <span class="global-mono global-note">@TextFormat.ShortSha(v.PolicySha256)</span>
+                            <span class="global-note">@GlobalFormat.Ago(v.ApprovedAt)</span>
+                            @if (!string.Equals(ActivePolicySha256, sha, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <RadzenButton Text="Watch" Icon="visibility" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                              Click="@(() => _selectedPolicySha = sha)" aria-label="@($"Watch version {v.Version} in 3D")" />
+                            }
+                            else
+                            {
+                                <SeverityBadge Tone="StatusTone.Info" Text="Playing" />
+                            }
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+
         @if (_actionResult is { } res)
         {
             <ActionResult Ok="@res.Ok" Summary="@_actionSummary" Details="@res.Output" OpenDetails="@(!res.Ok)" />
+        }
+
+        @if (ShowTrainingMetrics)
+        {
+            <TrainingMetricsPanel LiveRun="@_liveRun"
+                                  Result="@_matchedResult"
+                                  Report="@_matchedReport"
+                                  FallbackPercent="@Item.ProgressPercent"
+                                  FallbackEpisodeSeconds="@Item.EpisodeSeconds"
+                                  FallbackFallsPerMinute="@Item.FallsPerMinute"
+                                  FallbackEnvSteps="@Item.EnvSteps" />
         }
 
         @if (FailureReasons.Count > 0)
@@ -105,17 +193,19 @@
         @if (_detail?.GeneratedSkill is { } gs)
         {
             <GeneratedSkillEditor BehaviourId="@BehaviourId" Skill="@gs" Disabled="@(_completing || _trainingBusy)"
+                                  CaptureContext="CaptureTuningContextAsync"
                                   OnSaved="OnSkillSavedAsync" />
         }
 
-        @if (!string.IsNullOrWhiteSpace(PolicySha256))
+        @if (!string.IsNullOrWhiteSpace(ActivePolicySha256))
         {
-            <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}")"
-                             BehaviourId="@BehaviourId"
-                             PolicySha256="@PolicySha256"
+            <UniteLivePlayer @ref="_livePlayer"
+                             @key="@($"{BehaviourId}:{ActivePolicySha256}")"
+                             BehaviourId="@(IsSelectedShaInCandidates ? BehaviourId : "")"
+                             PolicySha256="@ActivePolicySha256"
                              CreatureId="@ModelId"
                              Corner="@SelectedCorner"
-                             CornerResults="@Item.Corners"
+                             CornerResults="@ActiveCornerResults"
                              Title="@Item.Name"
                              AutoPlay="true" />
         }
@@ -127,21 +217,86 @@
 </div>
 
 @code {
+    private sealed record CheckpointChoice(string PolicySha256, string Label);
+
     [Parameter] public UniteInventoryItemDto? Item { get; set; }
     [Parameter] public string? SelectedCorner { get; set; }
     [Parameter] public bool CanComplete { get; set; }
     [Parameter] public EventCallback<TrainActionResponse> OnCompleted { get; set; }
 
+    private UniteLivePlayer? _livePlayer;
     private bool _completing;
     private bool _trainingBusy;
+    private bool _improvingForm;
+    private bool _improvingBusy;
+    private string _improveReq = "";
+    private string? _selectedPolicySha;
     private TrainActionResponse? _actionResult;
     private string _actionSummary = "";
     private string? _loadedBehaviourId;
     private UniteBehaviourDetailDto? _detail;
+    private BehaviourRunProgressDto? _liveRun;
+    private BehaviourResultDto? _matchedResult;
+    private UniteRunReportItemDto? _matchedReport;
 
     private string ModelId => Item?.ModelId ?? "";
     private string BehaviourId => Item?.BehaviourId ?? "";
-    private string PolicySha256 => Item is null ? "" : UniteHomeTree.PlayablePolicySha256(Item);
+    private string DefaultPolicySha256 => Item is null ? "" : UniteHomeTree.PlayablePolicySha256(Item);
+    private string ActivePolicySha256 => !string.IsNullOrWhiteSpace(_selectedPolicySha) ? _selectedPolicySha : DefaultPolicySha256;
+
+    private bool IsSelectedShaInCandidates =>
+        !string.IsNullOrWhiteSpace(BehaviourId)
+        && (_detail?.Candidates.Any(c => string.Equals(c.PolicySha256, ActivePolicySha256, StringComparison.OrdinalIgnoreCase)) ?? true);
+
+    private IReadOnlyDictionary<string, bool>? ActiveCornerResults
+    {
+        get
+        {
+            if (_detail?.Candidates.FirstOrDefault(c => string.Equals(c.PolicySha256, ActivePolicySha256, StringComparison.OrdinalIgnoreCase)) is { Corners.Count: > 0 } cand)
+                return cand.Corners;
+            return Item?.Corners;
+        }
+    }
+
+    private List<CheckpointChoice> CheckpointOptions
+    {
+        get
+        {
+            var opts = new List<CheckpointChoice>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (_detail is not null)
+            {
+                foreach (var v in _detail.Versions)
+                {
+                    if (!string.IsNullOrWhiteSpace(v.PolicySha256) && seen.Add(v.PolicySha256))
+                        opts.Add(new(v.PolicySha256, $"v{v.Version} (frozen) · {v.BrainName} · {TextFormat.ShortSha(v.PolicySha256)}"));
+                }
+                foreach (var c in _detail.Candidates)
+                {
+                    if (!string.IsNullOrWhiteSpace(c.PolicySha256) && seen.Add(c.PolicySha256))
+                    {
+                        var passCount = c.Corners.Count(kv => kv.Value);
+                        var score = c.Corners.Count > 0 ? $" · {passCount}/{c.Corners.Count}" : "";
+                        opts.Add(new(c.PolicySha256, $"Candidate {TextFormat.ShortSha(c.PolicySha256)} ({c.Tier}{score}) · {GlobalFormat.Ago(c.ProducedAt)}"));
+                    }
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(DefaultPolicySha256) && seen.Add(DefaultPolicySha256))
+                opts.Add(new(DefaultPolicySha256, $"Current · {TextFormat.ShortSha(DefaultPolicySha256)}"));
+            return opts;
+        }
+    }
+
+    private bool ShowTrainingMetrics =>
+        _liveRun is not null || _matchedResult is not null || _matchedReport is not null
+        || Item?.EpisodeSeconds is not null || Item?.FallsPerMinute is not null || Item?.ProgressPercent is not null;
+
+    private int NextVersionNumber => (_detail?.Behaviour.LatestVersion ?? 0) + 1;
+
+    private bool ShowImprove =>
+        _detail is { Behaviour.Status: BehaviourStatuses.Complete }
+        && !string.IsNullOrWhiteSpace(BehaviourId);
+
     private List<string> BaseBehaviours
     {
         get
@@ -188,14 +343,17 @@
         var text = skill.Trim().Replace('_', ' ');
         return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
+
     private bool ShowMarkComplete => Item is not null
         && !string.IsNullOrWhiteSpace(BehaviourId)
-        && !string.IsNullOrWhiteSpace(PolicySha256)
-        && !UniteHomeTree.IsCompleteBehaviour(Item);
+        && !string.IsNullOrWhiteSpace(ActivePolicySha256)
+        && (_detail is null ? !UniteHomeTree.IsCompleteBehaviour(Item) : _detail.Behaviour.Status != BehaviourStatuses.Complete);
+
     private bool ShowQuickSmoke => Item is not null
         && !string.IsNullOrWhiteSpace(BehaviourId)
-        && !UniteHomeTree.IsCompleteBehaviour(Item)
+        && (_detail is null ? !UniteHomeTree.IsCompleteBehaviour(Item) : _detail.Behaviour.Status != BehaviourStatuses.Complete)
         && _detail?.LaptopAvailable == true;
+
     private bool ShowContinue => ShowQuickSmoke
         && !string.IsNullOrWhiteSpace(_detail?.ContinueRunId);
 
@@ -203,10 +361,10 @@
     {
         get
         {
-            if (Item is null || UniteHomeTree.IsCompleteBehaviour(Item))
+            if (Item is null || (_detail is not null && _detail.Behaviour.Status == BehaviourStatuses.Complete && string.Equals(ActivePolicySha256, DefaultPolicySha256, StringComparison.OrdinalIgnoreCase)))
                 return [];
             var reasons = new List<string>();
-            var candidate = _detail?.Candidates.FirstOrDefault(c => string.Equals(c.PolicySha256, PolicySha256, StringComparison.OrdinalIgnoreCase))
+            var candidate = _detail?.Candidates.FirstOrDefault(c => string.Equals(c.PolicySha256, ActivePolicySha256, StringComparison.OrdinalIgnoreCase))
                 ?? _detail?.Candidates.FirstOrDefault();
             if (candidate is not null)
             {
@@ -228,19 +386,104 @@
         }
     }
 
+    private void OnCheckpointSelected(object? value)
+    {
+        if (value is string sha && !string.IsNullOrWhiteSpace(sha))
+            _selectedPolicySha = sha;
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         if (string.IsNullOrWhiteSpace(BehaviourId) || string.Equals(_loadedBehaviourId, BehaviourId, StringComparison.Ordinal))
             return;
         _loadedBehaviourId = BehaviourId;
+        _selectedPolicySha = null;
+        _improvingForm = false;
         _detail = null;
+        _liveRun = null;
+        _matchedResult = null;
+        _matchedReport = null;
+
         try
         {
-            _detail = await Api.GetBehaviourAsync(BehaviourId);
+            var detailTask = Api.GetBehaviourAsync(BehaviourId);
+            var reportsTask = LoadReportQuietlyAsync();
+            var progressTask = LoadProgressQuietlyAsync();
+            var resultsTask = LoadResultsQuietlyAsync();
+
+            _detail = await detailTask;
+            var reports = await reportsTask;
+            var progress = await progressTask;
+            var results = await resultsTask;
+
+            _liveRun = progress?.Runs.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
+            _matchedResult = results?.Results.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
+            _matchedReport = reports?.Reports.FirstOrDefault(r =>
+                string.Equals(r.Creature, ModelId, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(Item?.Skill)
+                && string.Equals(r.Skill, Item.Skill, StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception)
         {
             // Non-fatal: the 3D player and Mark Complete button still work without candidate diagnostics.
+        }
+    }
+
+    private async Task<UniteRunReportListDto?> LoadReportQuietlyAsync()
+    {
+        try { return await Api.GetRunReportsAsync(); }
+        catch (Exception) { return null; }
+    }
+
+    private async Task<BehaviourProgressDto?> LoadProgressQuietlyAsync()
+    {
+        try { return await Api.GetTrainingProgressAsync(); }
+        catch (Exception) { return null; }
+    }
+
+    private async Task<BehaviourResultsDto?> LoadResultsQuietlyAsync()
+    {
+        try { return await Api.GetResultsAsync(); }
+        catch (Exception) { return null; }
+    }
+
+    private async Task<(string? TelemetrySummary, string? KeyframeDataUrl)> CaptureTuningContextAsync()
+    {
+        if (_livePlayer is null)
+            return (null, null);
+        var telemetry = _livePlayer.DescribeRolloutTelemetry();
+        var keyframe = await _livePlayer.CaptureKeyframeAsync();
+        return (telemetry, keyframe);
+    }
+
+    private async Task ImproveAsync()
+    {
+        if (_improvingBusy || string.IsNullOrWhiteSpace(BehaviourId))
+            return;
+        _improvingBusy = true;
+        _actionResult = null;
+        try
+        {
+            var resp = await Api.ImproveBehaviourAsync(BehaviourId, string.IsNullOrWhiteSpace(_improveReq) ? null : _improveReq.Trim());
+            _actionResult = resp;
+            _actionSummary = GlobalFormat.FirstLine(resp.Output);
+            if (resp.Ok)
+            {
+                _improvingForm = false;
+                _detail = await Api.GetBehaviourAsync(BehaviourId);
+                if (OnCompleted.HasDelegate)
+                    await OnCompleted.InvokeAsync(resp);
+            }
+        }
+        catch (Exception ex)
+        {
+            var msg = FriendlyError.Describe(ex);
+            _actionResult = new TrainActionResponse { Ok = false, Mode = "improve", Output = msg };
+            _actionSummary = msg;
+        }
+        finally
+        {
+            _improvingBusy = false;
         }
     }
 
@@ -252,7 +495,7 @@
         _actionResult = null;
         try
         {
-            var resp = await Api.CompleteBehaviourAsync(BehaviourId, PolicySha256);
+            var resp = await Api.CompleteBehaviourAsync(BehaviourId, ActivePolicySha256);
             _actionResult = resp;
             _actionSummary = GlobalFormat.FirstLine(resp.Output);
             if (resp.Ok && OnCompleted.HasDelegate)

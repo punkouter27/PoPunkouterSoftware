@@ -452,6 +452,21 @@
       "before": null
     },
     {
+      "slug": "unite-armored-racing-crab-victory-bob-20261229-234907",
+      "title": "UNITE: bob_dance on armored_racing_crab",
+      "brain": "armored_racing_crab_victory_bob_20261229_234907",
+      "app": "UNITE",
+      "creature": "armored_racing_crab",
+      "skill": "bob_dance",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-armored-racing-crab-track-sprint-20261229-174947",
       "title": "UNITE: walk on armored_racing_crab",
       "brain": "armored_racing_crab_track_sprint_20261229_174947",

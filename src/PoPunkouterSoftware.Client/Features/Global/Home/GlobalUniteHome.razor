@@ -27,6 +27,9 @@
                     Updated @GlobalFormat.Stamp(d.Generated)@(_hub?.State == HubConnectionState.Connected ? " · live" : "")
                 </span>
             }
+            <RadzenButton Text="Insights &amp; History" Icon="timeline" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                          class="unite-btn-subtle" Click="OpenInsightsDrawerAsync"
+                          aria-label="Open UNITE charts, repo adoption matrix, and activity history" />
             @if (CanImport)
             {
                 <span class="global-stamp" title="@($"Up to {UniteLimits.MaxModels} models and {UniteLimits.MaxBehaviorsPerModel} behaviors per model")">
@@ -130,7 +133,7 @@
                 }
                 <div class="unite-home-toolbar" role="search" aria-label="Filter and sort UNITE models">
                     <RadzenTextBox @bind-Value="_searchText" Placeholder="Search models or behaviors…"
-                                   class="unite-home-search" AriaLabel="Search models or behaviors"
+                                   class="unite-home-search" aria-label="Search models or behaviors"
                                    @oninput="@(e => _searchText = e.Value?.ToString() ?? "")" />
                     <div class="unite-home-filters" role="group" aria-label="Filter models">
                         @foreach (var (key, label) in HomeFilters)
@@ -511,6 +514,14 @@
                                                                                   Click="@(() => OpenWatchModalAsync(item))"
                                                                                   aria-label="@($"View 3D: {item.Name}")" />
                                                                 }
+                                                                @if (CanEditBehaviourRow(item))
+                                                                {
+                                                                    <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text"
+                                                                                  Size="ButtonSize.ExtraSmall"
+                                                                                  Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
+                                                                                  Click="@(() => OpenEditBehaviourDrawerAsync(item))"
+                                                                                  aria-label="@($"Edit {item.Name}")" title="@($"Edit {item.Name}")" />
+                                                                }
                                                                 @if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
                                                                 {
                                                                     var label = UniteHomeTree.StartButtonLabel(item);
@@ -639,9 +650,21 @@
                             }
                         </ul>
                     }
+                    @if (totalPackCount > 0)
+                    {
+                        <div class="unite-pack__download">
+                            <a class="po-link-btn small"
+                               href="@DownloadPackHref(exp.Id)"
+                               target="_blank" rel="noopener noreferrer"
+                               aria-label="@($"Download {exp.Name} UNITE zip pack")">
+                                <RadzenIcon Icon="download" /> Download pack (.zip)
+                            </a>
+                            <span class="global-note">Portable archive (creature + selected brains) usable from any PC.</span>
+                        </div>
+                    }
                     @if (!CanExport)
                     {
-                        <p class="global-note">Exporting to GitHub repos needs your PC (<code>localhost:8000</code>) or the UNITE tools service with a GitHub token configured.</p>
+                        <p class="global-note">Direct GitHub repo push needs your PC (<code>localhost:8000</code>) or the UNITE tools service with a GitHub token configured — use Download pack (.zip) above from anywhere.</p>
                     }
                     else if (totalPackCount > 0)
                     {
@@ -660,16 +683,57 @@
                                                         AriaLabel="@($"Export to {repoName} ({repoStatus.Text})")" />
                                         <span class="unite-pack__repo-name">@repoName</span>
                                         <SeverityBadge Tone="@repoStatus.Tone" Text="@repoStatus.Text" />
+                                        @if (packBrains.Count > 0)
+                                        {
+                                            <RadzenButton Text="Check verdict" Icon="check_circle" ButtonStyle="ButtonStyle.Base"
+                                                          Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                                          Disabled="@_packBusy"
+                                                          Click="@(() => LoadAcceptanceAsync(packBrains[0], repoName))"
+                                                          aria-label="@($"Load acceptance verdict for {packBrains[0]} in {repoName}")" />
+                                        }
                                     </li>
                                 }
                             </ul>
                         </div>
+                        <div class="unite-pack__options" role="group" aria-label="Export verification options">
+                            <span class="tp-quick">
+                                <RadzenCheckBox TValue="bool" Name="pack-dry-run" @bind-Value="_packDryRun"
+                                                Disabled="@_packBusy" AriaLabel="Dry-run without committing or pushing" />
+                                <RadzenLabel Component="pack-dry-run" Text="Dry-run (verify hashes &amp; files without pushing)" />
+                            </span>
+                            <span class="tp-quick">
+                                <RadzenCheckBox TValue="bool" Name="pack-run-accept" @bind-Value="_packRunAccept"
+                                                Disabled="@_packBusy" AriaLabel="Run engine acceptance test during export" />
+                                <RadzenLabel Component="pack-run-accept" Text="Run acceptance check &amp; capture rollout clip" />
+                            </span>
+                        </div>
+                        @if (_packAcceptance is { } acc)
+                        {
+                            <div class="unite-pack__acceptance" role="region" aria-label="Brain acceptance check result">
+                                <div class="unite-pack__acceptance-head">
+                                    <SeverityBadge Tone="@(acc.Accepted ? StatusTone.Good : StatusTone.Bad)"
+                                                   Text="@(acc.Accepted ? "Accepted" : "Rejected")" />
+                                    <strong>@acc.Brain</strong>
+                                    <span class="global-note">in @acc.Repo · @GlobalFormat.Ago(acc.CheckedAt)</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(acc.Refused))
+                                {
+                                    <p class="behaviour-problem">@acc.Refused</p>
+                                }
+                                @if (acc.HasClip)
+                                {
+                                    <img class="unite-pack__clip"
+                                         src="@($"/api/global/brains/{Uri.EscapeDataString(acc.Brain)}/acceptance/clip?repo={Uri.EscapeDataString(acc.Repo)}")"
+                                         alt="@($"Acceptance rollout clip for {acc.Brain} in {acc.Repo}")" />
+                                }
+                            </div>
+                        }
                         <div class="unite-pack__controls">
                             <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="upload"
-                                          Text="@(_packSelectedRepos.Count > 0 ? $"Export ({Plural(_packSelectedRepos.Count, "repo")})" : "Export")"
+                                          Text="@(_packDryRun ? "Verify dry-run" : _packSelectedRepos.Count > 0 ? $"Export ({Plural(_packSelectedRepos.Count, "repo")})" : "Export")"
                                           Click="@(() => CopyPackAsync(exp.Id))"
                                           Disabled="@(_packBusy || _packSelectedRepos.Count == 0 || selectedBrainCount == 0)"
-                                          IsBusy="@_packBusy" BusyText="Exporting…" />
+                                          IsBusy="@_packBusy" BusyText="@(_packDryRun ? "Verifying…" : "Exporting…")" />
                             <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Close" class="unite-btn-subtle"
                                           Click="@(() => _exportModal?.Close())" Disabled="@_packBusy" />
                         </div>
@@ -755,13 +819,22 @@
             else if (_drawerMode == DrawerMode.AddBehaviour && _editForm is not null)
             {
                 <div class="app-page global-page app-drawer__body">
-                    <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="true" LockModel="true"
+                    <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="@_editIsNew" LockModel="true"
                                        Models="@AvailableModels"
                                        BodyType="@_editBodyType" Skills="@_behavioursList?.Skills"
                                        CanGenerateSkills="@(_behavioursList?.CanGenerateSkills == true)"
-                                       RequirementsLocked="false"
+                                       RequirementsLocked="@_editRequirementsLocked"
                                        OnCreatureSelected="OnEditCreatureSelected"
                                        OnSaved="OnBehaviourSavedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
+                </div>
+            }
+            else if (_drawerMode == DrawerMode.Insights)
+            {
+                <div class="app-page global-page app-drawer__body">
+                    <UniteInsightsHistoryPanel @key="_drawerKey"
+                                               Models="@_models"
+                                               InventoryItems="@(_data?.Items ?? [])"
+                                               ExportTargets="@_exportTargets" />
                 </div>
             }
         </AppDrawer>

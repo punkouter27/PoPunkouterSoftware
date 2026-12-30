@@ -1,0 +1,131 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+
+@* Public app detail drawer for /: reveals the full architecture notes (stack.Details), AI service purposes,
+   public links, and live status badge for any portfolio app. *@
+@if (Row is { } row)
+{
+    var app = row.App;
+    <div class="pad-root">
+        <div class="pad-head">
+            <SeverityBadge Tone="@StatusToneFor(app?.Status)" Text="@StatusLabel(app?.Status)" />
+            <SeverityBadge Tone="StatusTone.Muted" Text="@row.CategoryBadge" />
+            @if (app is not null && !string.IsNullOrWhiteSpace(app.Id))
+            {
+                <img src="@($"/api/portfolio/badge/{Uri.EscapeDataString(app.Id)}.svg")"
+                     alt="@($"Status badge for {row.Name}")" height="20" loading="lazy" />
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(row.Description))
+        {
+            <p class="pad-desc">@row.Description</p>
+        }
+
+        <div class="pad-links">
+            @if (!string.IsNullOrWhiteSpace(row.Url))
+            {
+                <a class="po-link-btn filled small" href="@row.Url" target="_blank" rel="noopener noreferrer">
+                    <RadzenIcon Icon="open_in_new" /> Open live app
+                </a>
+            }
+            @if (!string.IsNullOrWhiteSpace(row.SourceUrl))
+            {
+                <a class="po-link-btn small" href="@row.SourceUrl" target="_blank" rel="noopener noreferrer">
+                    <RadzenIcon Icon="link" /> Source on GitHub
+                </a>
+            }
+            @if (!string.IsNullOrWhiteSpace(row.PlayStoreUrl))
+            {
+                <a class="po-link-btn small" href="@row.PlayStoreUrl" target="_blank" rel="noopener noreferrer">
+                    <RadzenIcon Icon="open_in_new" /> Google Play
+                </a>
+            }
+        </div>
+
+        @if (app?.Stack is { } stack)
+        {
+            <section class="pad-section" aria-label="Architecture &amp; technology stack">
+                <h3>Architecture &amp; stack</h3>
+                <dl class="pad-dl">
+                    @foreach (var (key, label, value) in StackEntries(stack))
+                    {
+                        var note = stack.Details.GetValueOrDefault(key);
+                        <div class="pad-dl__row">
+                            <dt>@label</dt>
+                            <dd>
+                                <strong>@value</strong>
+                                @if (!string.IsNullOrWhiteSpace(note))
+                                {
+                                    <div class="app-note">@note</div>
+                                }
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+
+            @if (stack.AiServices.Count > 0)
+            {
+                <section class="pad-section" aria-label="AI services used">
+                    <h3>AI services</h3>
+                    <ul class="pad-ai-list">
+                        @foreach (var ai in stack.AiServices)
+                        {
+                            <li>
+                                <SeverityBadge Tone="StatusTone.Info" Text="@ai.Cloud" />
+                                <strong>@ai.Name</strong>
+                                @if (ai.Optional)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="optional" />
+                                }
+                                @if (!string.IsNullOrWhiteSpace(ai.Use))
+                                {
+                                    <span class="app-note"> — @ai.Use</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public FleetHealthSection.UnifiedAppRow? Row { get; set; }
+
+    private static IEnumerable<(string Key, string Label, string Value)> StackEntries(AppStack s)
+    {
+        var game = s.Backend is null && s.Training is not null;
+        (string Key, string Label, string? Value)[] items =
+        [
+            ("frontend", game ? "Engine" : "Frontend", s.Frontend),
+            ("backend", "Backend", s.Backend),
+            ("realtime", "Real-time", s.Realtime),
+            ("physics", "Physics", s.Physics),
+            ("training", "RL training", s.Training),
+            ("data", "Data", s.Data),
+            ("signIn", "Sign-in", s.SignIn),
+            ("extras", "Unique tech", s.Extras),
+            ("delivery", "Delivery", s.Delivery),
+        ];
+        return items.Where(x => !string.IsNullOrWhiteSpace(x.Value)).Select(x => (x.Key, x.Label, x.Value!));
+    }
+
+    private static StatusTone StatusToneFor(string? status) => status switch
+    {
+        "healthy" or "ok" => StatusTone.Good,
+        "degraded" => StatusTone.Warn,
+        "unavailable" => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+
+    private static string StatusLabel(string? status) => status switch
+    {
+        "healthy" or "ok" => "Online",
+        "degraded" => "Degraded",
+        "unavailable" => "Down",
+        _ => "Catalog",
+    };
+}

@@ -34,6 +34,31 @@ public sealed partial class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Complete", ct);
     }
 
+    /// <summary>Start improving a Complete behaviour toward vN+1 while keeping vN frozen and exportable.</summary>
+    public async Task<TrainActionResponse> ImproveBehaviourAsync(string id, string? requirements = null, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(
+            new BehaviourImproveRequest { Requirements = requirements ?? "" },
+            GlobalJsonContext.Default.BehaviourImproveRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/improve", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Improve", ct);
+    }
+
+    /// <summary>Live training run metrics parsed from train_log.csv across laptop and cloud.</summary>
+    public Task<BehaviourProgressDto?> GetTrainingProgressAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto, ct);
+
+    /// <summary>Last acceptance verdict (accept_app.py + engine test) for one published brain and target repo; null when none yet.</summary>
+    public async Task<BrainAcceptanceDto?> GetBrainAcceptanceAsync(string brainName, string repo, CancellationToken ct = default)
+    {
+        using var resp = await _http.GetAsync(
+            $"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance?repo={Uri.EscapeDataString(repo)}", ct);
+        if (resp.StatusCode == System.Net.HttpStatusCode.NoContent || !resp.IsSuccessStatusCode)
+            return null;
+        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BrainAcceptanceDto, ct);
+    }
+
     /// <summary>What the training factory is doing now and did recently (Factory page).</summary>
     public Task<FactoryStatusDto?> GetFactoryAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/factory", GlobalJsonContext.Default.FactoryStatusDto, ct);

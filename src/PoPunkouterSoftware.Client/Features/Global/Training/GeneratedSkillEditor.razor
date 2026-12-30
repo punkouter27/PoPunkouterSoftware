@@ -2,10 +2,11 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Inline viewer/editor for an AI-generated Python reward plug-in: validates AST safety and runs MuJoCo + GPU reward_torch smoke checks on save. *@
+@* Inline viewer/editor + AI feedback tuner for an AI-generated Python reward plug-in:
+   validates AST safety and runs MuJoCo + GPU reward_torch smoke checks on save or AI rewrite. *@
 @if (Skill is { } gs)
 {
-    <details class="training-ai-skill" open="@_editing">
+    <details class="training-ai-skill" open="@(_editing || _tuning)">
         <summary>
             <strong>AI-generated reward</strong> · base <code>@gs.Base</code> · @(gs.SmokeVerified ? "MuJoCo verified" : "AST checked") · <code>@gs.CodeSha256[..Math.Min(10, gs.CodeSha256.Length)]</code>
         </summary>
@@ -13,7 +14,37 @@
             Generated with <code>@gs.Model</code>@if (gs.SmokeTerms.Count > 0) { <span> · terms: <code>@string.Join(", ", gs.SmokeTerms)</code></span> }.
         </p>
 
-        @if (_editing)
+        @if (_tuning)
+        {
+            <div class="skill-tuner" role="region" aria-label="Tune reward with AI">
+                <div class="model-import__examples" role="group" aria-label="Quick tuning suggestions">
+                    @foreach (var suggestion in QuickFeedbacks)
+                    {
+                        var text = suggestion;
+                        <FilterChip Click="@(() => AppendFeedback(text))" Disabled="@_saving">@text</FilterChip>
+                    }
+                </div>
+                <RadzenTextArea @bind-Value="_feedback" Rows="3" class="global-search"
+                                Placeholder="Describe what looks wrong in 3D (e.g. 'knees crouch too low on slopes, keep torso upright and take smoother steps')"
+                                Disabled="@_saving" aria-label="Feedback for AI reward tuning" />
+                @if (CaptureContext is not null)
+                {
+                    <div class="tp-quick">
+                        <RadzenCheckBox TValue="bool" Name="skill-include-3d" @bind-Value="_include3dContext"
+                                        Disabled="@_saving" AriaLabel="Attach current 3D frame and rollout telemetry" />
+                        <RadzenLabel Component="skill-include-3d" Text="Attach current 3D snapshot &amp; corner failure telemetry" />
+                    </div>
+                }
+                <div class="behaviour-actions">
+                    <RadzenButton Text="Tune with AI" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                  Click="TuneWithAiAsync" Disabled="@(_saving || string.IsNullOrWhiteSpace(_feedback))" IsBusy="@_saving"
+                                  BusyText="Tuning reward…" aria-label="Tune reward with AI" />
+                    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                  Click="CancelTune" Disabled="@_saving" aria-label="Cancel AI reward tuning" />
+                </div>
+            </div>
+        }
+        else if (_editing)
         {
             <RadzenTextArea @bind-Value="_draft" Rows="14" class="skill-editor__textarea" Disabled="@_saving"
                             aria-label="Python reward code" />
@@ -29,6 +60,12 @@
         {
             <pre class="global-code" tabindex="0"><code>@gs.Code</code></pre>
             <div class="behaviour-actions">
+                @if (CanTuneWithAi)
+                {
+                    <RadzenButton Text="Tune with AI" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
+                                  Size="ButtonSize.ExtraSmall" Click="StartTune" Disabled="@Disabled"
+                                  aria-label="Tune reward with AI using 3D feedback" />
+                }
                 <RadzenButton Text="Edit Python" Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                               Click="StartEdit" Disabled="@Disabled" aria-label="Edit Python reward code" />
             </div>
@@ -42,14 +79,27 @@
 }
 
 @code {
+    private static readonly string[] QuickFeedbacks =
+    [
+        "Stay upright longer with less wobble",
+        "Take smoother, less jerky steps",
+        "Recover faster from side shoves",
+        "Handle slopes and rough ground without tripping",
+    ];
+
     [Parameter, EditorRequired] public string BehaviourId { get; set; } = "";
     [Parameter, EditorRequired] public GeneratedSkillSummaryDto? Skill { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool CanTuneWithAi { get; set; } = true;
+    [Parameter] public Func<Task<(string? TelemetrySummary, string? KeyframeDataUrl)>>? CaptureContext { get; set; }
     [Parameter] public EventCallback<GeneratedSkillSummaryDto> OnSaved { get; set; }
 
     private bool _editing;
+    private bool _tuning;
     private bool _saving;
     private string _draft = "";
+    private string _feedback = "";
+    private bool _include3dContext = true;
     private GenerateSkillResponse? _result;
 
     private void StartEdit()
@@ -58,6 +108,7 @@
             return;
         _draft = Skill.Code;
         _result = null;
+        _tuning = false;
         _editing = true;
     }
 
@@ -65,6 +116,61 @@
     {
         _editing = false;
         _result = null;
+    }
+
+    private void StartTune()
+    {
+        if (Skill is null || Disabled)
+            return;
+        _result = null;
+        _editing = false;
+        _tuning = true;
+    }
+
+    private void CancelTune()
+    {
+        _tuning = false;
+        _result = null;
+    }
+
+    private void AppendFeedback(string phrase)
+    {
+        _feedback = string.IsNullOrWhiteSpace(_feedback)
+            ? phrase
+            : $"{_feedback.TrimEnd('.', ' ')}. {phrase}";
+    }
+
+    private async Task TuneWithAiAsync()
+    {
+        if (_saving || string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(_feedback))
+            return;
+        _saving = true;
+        _result = null;
+        try
+        {
+            string? telemetry = null;
+            string? keyframe = null;
+            if (_include3dContext && CaptureContext is not null)
+                (telemetry, keyframe) = await CaptureContext();
+
+            var resp = await Api.GenerateBehaviourSkillAsync(BehaviourId, _feedback.Trim(), telemetry, keyframe);
+            _result = resp;
+            if (resp.Ok && resp.Skill is not null)
+            {
+                _tuning = false;
+                _feedback = "";
+                if (OnSaved.HasDelegate)
+                    await OnSaved.InvokeAsync(resp.Skill);
+            }
+        }
+        catch (Exception ex)
+        {
+            _result = new GenerateSkillResponse { Ok = false, Message = FriendlyError.Describe(ex) };
+        }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     private async Task SaveAsync()

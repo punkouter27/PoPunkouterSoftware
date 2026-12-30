@@ -485,6 +485,10 @@ function updateArenaSteering(ag) {
     ag.sim.setCommand(0, 0, 0);
     return;
   }
+  if (ag.manualCommand) {
+    ag.sim.setCommand(ag.manualCommand[0], ag.manualCommand[1], ag.manualCommand[2]);
+    return;
+  }
   if (!isLocomotionSkill(ag.skill)) return;
   const d = ag.sim.data;
   const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0;
@@ -682,6 +686,7 @@ async function initAgent(msg) {
       spawnPos: (msg.spawnPos ?? [0, 0, 0.02]).slice(),
       spawnYaw: msg.spawnYaw ?? 0,
       stayInFlatPlaza: false,
+      manualCommand: null,
       standPose: null,
       matPose: null,
       envState: {
@@ -792,9 +797,22 @@ async function handleMessage(msg) {
       break;
     }
     case "push": {
-      const ag = agents.get(msg.agentId);
-      if (!ag?.sim || ag.posture === "gantry" || ag.posture === "supine") break;
-      ag.sim.push(msg.vx ?? 0.8, msg.vy ?? 0);
+      for (const ag of targetAgents(msg.agentId)) {
+        if (!ag?.sim || ag.posture === "gantry" || ag.posture === "supine") continue;
+        ag.sim.push(msg.vx ?? 0.8, msg.vy ?? 0);
+      }
+      break;
+    }
+    case "command": {
+      for (const ag of targetAgents(msg.agentId)) {
+        if (!ag?.sim) continue;
+        if (msg.clear) {
+          ag.manualCommand = null;
+        } else {
+          ag.manualCommand = [Number(msg.vx) || 0, Number(msg.vy) || 0, Number(msg.wz) || 0];
+          ag.sim.setCommand(ag.manualCommand[0], ag.manualCommand[1], ag.manualCommand[2]);
+        }
+      }
       break;
     }
     case "env":

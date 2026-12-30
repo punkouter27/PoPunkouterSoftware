@@ -95,6 +95,10 @@
                             {
                                 <span class="app-note training-queue__facts">@string.Join(" · ", live.Facts)</span>
                             }
+                            @if (PlainLiveMetrics(q) is { Length: > 0 } plainMetrics)
+                            {
+                                <span class="training-queue__plain-metrics">@plainMetrics</span>
+                            }
                         </div>
                     }
                     @if (!TrainingQueueText.IsModel(q))
@@ -164,6 +168,13 @@
                 {
                     var name = TrainingQueueText.Name(q);
                     <span class="training-queue__actions">
+                        @if (q.Kind == "behaviour" && !string.IsNullOrWhiteSpace(q.Behaviour) && OnInspectMetrics.HasDelegate
+                             && (live is not null || q.Status == "training" || q.Attempts is > 0 || HasProgressFor(q)))
+                        {
+                            <RadzenButton Icon="timeline" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="@(() => OnInspectMetrics.InvokeAsync(q))"
+                                          aria-label="@($"Inspect live training metrics for {name}")" title="Inspect live training metrics" />
+                        }
                         @if (live is { IsRunning: true, BehaviourId.Length: > 0 } && (q.Status == "training" || live.Percent.HasValue) && OnStop.HasDelegate)
                         {
                             <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
@@ -226,6 +237,9 @@
     /// <summary>Per-condition contract pass map (5 or 10 conditions) keyed by queue row id.</summary>
     [Parameter] public IReadOnlyDictionary<string, Dictionary<string, bool>> CornersById { get; set; } = new Dictionary<string, Dictionary<string, bool>>();
 
+    /// <summary>Live training metrics from train_log.csv keyed by behaviour id.</summary>
+    [Parameter] public IReadOnlyDictionary<string, BehaviourRunProgressDto> ProgressByBehaviourId { get; set; } = new Dictionary<string, BehaviourRunProgressDto>();
+
     /// <summary>Optional highlighted behavior id (from ?behaviour=...).</summary>
     [Parameter] public string? HighlightBehaviour { get; set; }
 
@@ -247,6 +261,7 @@
     [Parameter] public EventCallback<FactoryQueueDto> OnRetry { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnTrain { get; set; }
     [Parameter] public EventCallback<TrainingNowRow> OnStop { get; set; }
+    [Parameter] public EventCallback<FactoryQueueDto> OnInspectMetrics { get; set; }
 
     private RadzenDataGrid<FactoryQueueDto>? _grid;
     private FactoryQueueDto? _dragged;
@@ -286,6 +301,28 @@
 
     private TrainingNowRow? LiveOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && LiveById.TryGetValue(id, out var live) ? live : null;
+
+    private BehaviourRunProgressDto? ProgressOf(FactoryQueueDto q) =>
+        !string.IsNullOrWhiteSpace(q.Behaviour) && ProgressByBehaviourId.TryGetValue(q.Behaviour, out var p) ? p : null;
+
+    private bool HasProgressFor(FactoryQueueDto q) => ProgressOf(q) is not null;
+
+    private string? PlainLiveMetrics(FactoryQueueDto q)
+    {
+        var p = ProgressOf(q);
+        if (p is null)
+            return null;
+        var parts = new List<string>(4);
+        if (p.EpisodeSeconds is { } ep)
+            parts.Add($"Stays up {ep:0.1}s/15s");
+        if (p.FallsPerMinute is { } fpm)
+            parts.Add($"{fpm:0.1} falls/min");
+        if (p.MeanReturn is { } ret)
+            parts.Add($"score {ret:0.0}");
+        if (p.EtaMinutes is > 0 and var eta && p.State == SessionStates.Running)
+            parts.Add($"~{SpeedFormat.Duration(eta / 60.0)} left");
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
 
     private int? CompletionOf(FactoryQueueDto q) =>
         q.Id is { Length: > 0 } id && CompletionById.TryGetValue(id, out var pct) ? pct : null;

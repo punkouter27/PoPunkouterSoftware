@@ -264,3 +264,11 @@
     text-overflow: clip;
     overflow-wrap: anywhere;
 }
+
+
+.training-queue__plain-metrics {
+    display: inline-block;
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+    color: var(--po-info);
+}

@@ -1,0 +1,213 @@
+@namespace PoPunkouterSoftware.Client
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+
+@* Easy-to-understand training metrics panel: translates RL telemetry (stay-up time, falls/min, reward curve, ETA)
+   into plain-English health indicators and visual cards for both active training runs and completed evaluations. *@
+<section class="tm-panel" aria-label="Training metrics">
+    <div class="tm-head">
+        <div class="tm-head__title">
+            <SeverityBadge Tone="@HealthTone" Text="@HealthLabel" />
+            <span class="tm-head__summary">@HealthExplanation</span>
+        </div>
+        @if (Report is { } rep)
+        {
+            <a class="po-link-btn small tm-report-link"
+               href="@($"/api/global/reports/runs/{Uri.EscapeDataString(rep.Slug)}")"
+               target="_blank" rel="noopener noreferrer">
+                <RadzenIcon Icon="article" /> Full report (@rep.Passed/@rep.Conditions)
+            </a>
+        }
+    </div>
+
+    <div class="tm-grid">
+        <article class="tm-card">
+            <div class="tm-card__label">Stay-up time</div>
+            <div class="tm-card__value">
+                @(EpisodeSeconds is { } ep ? $"{ep:0.1}s" : "—")
+                @if (EpisodeSeconds is not null)
+                {
+                    <span class="tm-card__unit">/ 15s</span>
+                }
+            </div>
+            @if (EpisodeSeconds is { } epBar)
+            {
+                var pct = Math.Clamp(epBar / 15.0 * 100.0, 0, 100);
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill @($"is-{StayUpTone.Slug()}")" style="@($"width: {pct.ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">How long the robot stays upright per try</div>
+        </article>
+
+        <article class="tm-card">
+            <div class="tm-card__label">Stability</div>
+            <div class="tm-card__value">
+                @(FallsPerMinute is { } fpm ? $"{fpm:0.1}" : "—")
+                @if (FallsPerMinute is not null)
+                {
+                    <span class="tm-card__unit">falls/min</span>
+                }
+            </div>
+            @if (FallsPerMinute is { } fpmVal)
+            {
+                var steadyPct = Math.Clamp((1.0 - fpmVal / 12.0) * 100.0, 4, 100);
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill @($"is-{StabilityTone.Slug()}")" style="@($"width: {steadyPct.ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">Lower is steadier (under 2/min is solid)</div>
+        </article>
+
+        <article class="tm-card">
+            <div class="tm-card__label">Training progress</div>
+            <div class="tm-card__value">
+                @if (ProgressPercent is { } pctVal)
+                {
+                    @($"{pctVal:0}%")
+                }
+                else if (DurationMinutes is { } dur)
+                {
+                    @SpeedFormat.Duration(dur / 60.0)
+                }
+                else
+                {
+                    @("—")
+                }
+            </div>
+            @if (ProgressPercent is { } progBar)
+            {
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill is-info" style="@($"width: {Math.Clamp(progBar, 0, 100).ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">@ProgressSubtext</div>
+        </article>
+
+        <article class="tm-card">
+            <div class="tm-card__label">Learning score</div>
+            <div class="tm-card__value">
+                @(MeanReturn is { } ret ? ret.ToString("0.0", CultureInfo.InvariantCulture) : "—")
+            </div>
+            @if (CurvePoints.Count > 1)
+            {
+                <Sparkline Points="@CurvePoints" Tone="@CurveTone" AriaLabel="Learning reward curve over training iterations" />
+            }
+            <div class="tm-card__hint">@ScoreSubtext</div>
+        </article>
+    </div>
+
+    @if (TrackErrorDegrees is not null || SpeedErrorMps is not null)
+    {
+        <div class="tm-precision" role="group" aria-label="Evaluation accuracy metrics">
+            @if (TrackErrorDegrees is { } deg)
+            {
+                <span class="tm-precision__chip">
+                    Joint tracking error: <strong>@deg.ToString("0.1", CultureInfo.InvariantCulture)°</strong> (lower is tighter)
+                </span>
+            }
+            @if (SpeedErrorMps is { } mps)
+            {
+                <span class="tm-precision__chip">
+                    Speed tracking error: <strong>@mps.ToString("0.00", CultureInfo.InvariantCulture) m/s</strong> (lower is closer to target)
+                </span>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public BehaviourRunProgressDto? LiveRun { get; set; }
+    [Parameter] public BehaviourResultDto? Result { get; set; }
+    [Parameter] public UniteRunReportItemDto? Report { get; set; }
+    [Parameter] public double? FallbackPercent { get; set; }
+    [Parameter] public double? FallbackEpisodeSeconds { get; set; }
+    [Parameter] public double? FallbackFallsPerMinute { get; set; }
+    [Parameter] public long? FallbackEnvSteps { get; set; }
+
+    private double? EpisodeSeconds => LiveRun?.EpisodeSeconds ?? Result?.EpisodeSeconds ?? FallbackEpisodeSeconds;
+    private double? FallsPerMinute => LiveRun?.FallsPerMinute ?? Result?.FallsPerMinute ?? FallbackFallsPerMinute;
+    private double? MeanReturn => LiveRun?.MeanReturn ?? Result?.FinalReturn;
+    private double? ProgressPercent => LiveRun?.Percent ?? FallbackPercent;
+    private double? DurationMinutes => Result?.DurationMinutes;
+    private double? TrackErrorDegrees => Result?.TrackErrorDegrees;
+    private double? SpeedErrorMps => Result?.SpeedErrorMps;
+    private long? EnvSteps => LiveRun?.EnvSteps ?? Result?.Result.EnvSteps ?? FallbackEnvSteps;
+
+    private List<OpsMetricPoint> CurvePoints =>
+        Result?.Curve is { Count: > 1 } curve
+            ? curve.Select((v, i) => new OpsMetricPoint($"#{i + 1}", v)).ToList()
+            : [];
+
+    private StatusTone StayUpTone => EpisodeSeconds switch
+    {
+        >= 12.0 => StatusTone.Good,
+        >= 7.0 => StatusTone.Info,
+        >= 3.5 => StatusTone.Warn,
+        not null => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+
+    private StatusTone StabilityTone => FallsPerMinute switch
+    {
+        <= 2.0 => StatusTone.Good,
+        <= 5.0 => StatusTone.Info,
+        <= 9.0 => StatusTone.Warn,
+        not null => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+
+    private string CurveTone => CurvePoints.Count > 1 && CurvePoints[^1].Value >= CurvePoints[0].Value ? "good" : "warn";
+
+    private (StatusTone Tone, string Label, string Explanation) Health
+    {
+        get
+        {
+            if (Result is { Result.MeetsContract: true })
+                return (StatusTone.Good, "Passed contract", "Meets all required UNITE stability and robustness checks.");
+            if (EpisodeSeconds is null && FallsPerMinute is null && MeanReturn is null)
+                return (StatusTone.Info, "Warming up", "Collecting initial rollout telemetry — live numbers appear after the first iterations.");
+            if (EpisodeSeconds >= 12.5 && (FallsPerMinute is null or <= 2.0))
+                return (StatusTone.Good, "Looking strong", "Stays upright reliably with very few falls.");
+            if (ProgressPercent is >= 50 && FallsPerMinute is > 6.0)
+                return (StatusTone.Warn, "Struggling with falls", "Still falling often past halfway — consider more hours or tuning the reward.");
+            if (EpisodeSeconds is >= 6.0 || (CurvePoints.Count > 1 && CurvePoints[^1].Value > CurvePoints[0].Value))
+                return (StatusTone.Info, "Learning steadily", "Balance and task score are climbing as training progresses.");
+            return (StatusTone.Info, "Early learning", "Still exploring basic balance and limb coordination.");
+        }
+    }
+
+    private StatusTone HealthTone => Health.Tone;
+    private string HealthLabel => Health.Label;
+    private string HealthExplanation => Health.Explanation;
+
+    private string ProgressSubtext
+    {
+        get
+        {
+            var parts = new List<string>(3);
+            if (LiveRun is { Iteration: { } iter, Iterations: > 0 and var total })
+                parts.Add($"iter {iter:N0}/{total:N0}");
+            if (EnvSteps is > 0 and var steps)
+                parts.Add($"{SpeedFormat.Steps(steps)} steps");
+            if (LiveRun is { EtaMinutes: > 0 and var eta, State: SessionStates.Running })
+                parts.Add($"~{SpeedFormat.Duration(eta / 60.0)} left");
+            return parts.Count > 0 ? string.Join(" · ", parts) : "Completed run telemetry";
+        }
+    }
+
+    private string ScoreSubtext
+    {
+        get
+        {
+            if (CurvePoints.Count > 1)
+            {
+                var delta = CurvePoints[^1].Value - CurvePoints[0].Value;
+                return delta >= 0
+                    ? $"Up +{delta:0.1} from start (higher is better)"
+                    : $"Down {delta:0.1} from start — watch for instability";
+            }
+            return "Reward per episode (higher means closer to goal)";
+        }
+    }
+}

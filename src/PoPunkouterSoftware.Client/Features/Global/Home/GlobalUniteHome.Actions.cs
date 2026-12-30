@@ -89,11 +89,78 @@ public partial class GlobalUniteHome
             Importance = 5,
         };
         _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == modelId)?.Kind;
+        _editIsNew = true;
+        _editRequirementsLocked = false;
         _drawerMode = DrawerMode.AddBehaviour;
         _drawerTitle = $"Add behaviour · {UniteStepper.ModelName(modelId)}";
         _drawerKey++;
         if (_drawer is not null)
             await _drawer.OpenAsync();
+    }
+
+    private bool CanEditBehaviourRow(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && !string.IsNullOrWhiteSpace(item.BehaviourId)
+        && _behavioursList?.Behaviours.Any(b => string.Equals(b.Id, item.BehaviourId, StringComparison.Ordinal)) == true;
+
+    private async Task OpenEditBehaviourDrawerAsync(UniteInventoryItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        var beh = _behavioursList?.Behaviours.FirstOrDefault(b => string.Equals(b.Id, item.BehaviourId, StringComparison.Ordinal));
+        if (beh is null)
+            return;
+        _editForm = new UniteBehaviourEditRequest
+        {
+            Id = beh.Id,
+            Creature = UniteCreatures.OrDefault(beh.Creature),
+            Title = beh.Title,
+            Requirements = beh.Requirements,
+            Skill = beh.Skill,
+            Importance = beh.Importance,
+            Queued = beh.Queued,
+            MinTrainingHours = beh.MinTrainingHours,
+            HardenExtraTime = beh.HardenExtraTime,
+        };
+        _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == _editForm.Creature)?.Kind;
+        _editIsNew = false;
+        _editRequirementsLocked = beh.Status == BehaviourStatuses.Complete;
+        _drawerMode = DrawerMode.AddBehaviour;
+        _drawerTitle = $"Edit behaviour · {beh.Title}";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private async Task OpenInsightsDrawerAsync()
+    {
+        _drawerMode = DrawerMode.Insights;
+        _drawerTitle = "UNITE Insights & History";
+        _drawerKey++;
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private string DownloadPackHref(string modelId)
+    {
+        var brains = AvailablePackBrains(modelId).Where(b => _packSelectedBrains.Contains(b)).ToList();
+        var query = brains.Count > 0 ? $"?brains={Uri.EscapeDataString(string.Join(",", brains))}" : "";
+        return $"/api/global/models/{Uri.EscapeDataString(modelId)}/download-pack{query}";
+    }
+
+    private async Task LoadAcceptanceAsync(string brainName, string repo)
+    {
+        _packAcceptance = null;
+        try
+        {
+            _packAcceptance = await Api.GetBrainAcceptanceAsync(brainName, repo);
+            if (_packAcceptance is null)
+                StatusMessage = $"No saved acceptance check yet for {brainName} in {repo}.";
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+        }
     }
 
     private void CloseDrawer()
@@ -455,7 +522,7 @@ public partial class GlobalUniteHome
             {
                 _packProgress = $"Exporting {done + 1} of {repos.Count}: {name} ({Plural(brains.Count, "brain")}) → {repo} on GitHub…";
                 StateHasChanged();
-                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: false, includeUe5Presets: true, dryRun: false);
+                var resp = await Api.CopyModelPackToGitHubAsync(modelId, brains, repo, runAccept: _packRunAccept, includeUe5Presets: true, dryRun: _packDryRun);
                 done++;
                 log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {name} → {repo} (GitHub): {(resp.Ok ? "OK" : "FAILED")} ===");
                 log.AppendLine(resp.Output);
