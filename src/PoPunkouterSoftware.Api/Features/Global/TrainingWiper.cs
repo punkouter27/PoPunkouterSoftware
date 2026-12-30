@@ -40,8 +40,17 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     public string? CloudModelDeleteUnavailable =>
         tools.IsConfigured ? null : "The UNITE tools service is not set up on this host, so cloud models cannot be deleted here.";
 
-    /// <summary>Ids of the models kept in the blob store (made on the Azure site).</summary>
-    public List<string> CloudModelIds() => [.. cloudModels.Current.Unite.Select(c => c.Id)];
+    /// <summary>Ids of true cloud-created models in the blob store (excludes built-in repo models that only have a cloud mesh overlay).</summary>
+    public List<string> CloudModelIds()
+    {
+        var repoIds = dataStore.LoadUnite().Creatures
+            .Where(c => !c.Cloud)
+            .Select(c => c.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        return [.. cloudModels.Current.Unite
+            .Select(c => c.Id)
+            .Where(id => !repoIds.Contains(id))];
+    }
 
     private string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
 
@@ -374,9 +383,10 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         var hasCloud = cloudModels.Current.Has(id);
         var canDeleteLocal = ModelDeleteUnavailable is null && local.RepoRoot is not null;
         var hasLocalDir = canDeleteLocal && Directory.Exists(UnitePaths.CreatureDir(local.RepoRoot!, id));
-        var inLocalCatalog = canDeleteLocal && dataStore.LoadUnite().Creatures.Any(c => string.Equals(c.Id, id, StringComparison.Ordinal));
+        var inRepoCatalog = dataStore.LoadUnite().Creatures.Any(c => !c.Cloud && string.Equals(c.Id, id, StringComparison.Ordinal));
+        var inLocalCatalog = canDeleteLocal && inRepoCatalog;
 
-        if (!canDeleteLocal && !hasCloud)
+        if (!canDeleteLocal && (inRepoCatalog || !hasCloud))
             return Outcome.Refused(StatusCodes.Status409Conflict, ModelDeleteUnavailable!);
         if (hasCloud && !hasLocalDir && !inLocalCatalog && CloudModelDeleteUnavailable is { } cloudWhy)
             return Outcome.Refused(StatusCodes.Status409Conflict, cloudWhy);

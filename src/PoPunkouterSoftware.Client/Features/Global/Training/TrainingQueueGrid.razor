@@ -47,16 +47,22 @@
                         <span class="training-queue__title" title="@(q.Title ?? live?.Tooltip ?? q.Reason)">@itemTitle</span>
                         @if (baseBehaviours.Count > 0)
                         {
-                            <span class="training-queue__bases" aria-label="@($"Trained from base behaviors: {string.Join(", ", baseBehaviours)}")">
-                                <span class="app-note">from</span>
-                                @foreach (var baseName in baseBehaviours)
+                            <span class="training-queue__bases" aria-label="@($"Inheritance chain: {string.Join(" → ", baseBehaviours)} → {itemTitle}")">
+                                <span class="app-note">chain:</span>
+                                @for (var idx = 0; idx < baseBehaviours.Count; idx++)
                                 {
-                                    var baseLabel = baseName;
+                                    var baseLabel = baseBehaviours[idx];
                                     var href = BaseBehaviourHref(q, baseLabel);
+                                    @if (idx > 0)
+                                    {
+                                        <span class="app-note" aria-hidden="true">→</span>
+                                    }
                                     <RadzenLink Path="@href" Text="@baseLabel" class="training-queue__base-link"
-                                                title="@($"Open base behavior {baseLabel}")"
-                                                aria-label="@($"Open base behavior {baseLabel}")" />
+                                                title="@($"Open parent behavior {baseLabel}")"
+                                                aria-label="@($"Open parent behavior {baseLabel}")" />
                                 }
+                                <span class="app-note" aria-hidden="true">→</span>
+                                <span class="app-note">@itemTitle</span>
                             </span>
                         }
                         @if ((q.Status == "training" || live is not null) && BestScoreOf(q) is { Length: > 0 } bestScore)

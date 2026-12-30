@@ -76,6 +76,20 @@
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Requirements)" />
     </div>
 
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-parent-skill" Text="Parent skill (inheritance)" />
+        <RadzenDropDown TValue="string" Name="bf-parent-skill" Data="@ParentSkillOptions"
+                        TextProperty="@nameof(SkillOption.Label)"
+                        ValueProperty="@nameof(SkillOption.Id)"
+                        Value="@SelectedParentSkill" Change="@OnParentSkillChanged"
+                        Disabled="@_saving" class="global-select"
+                        aria-label="Parent skill for warm-start inheritance" />
+        <div class="global-note" role="status" aria-live="polite">
+            <strong>Inheritance chain:</strong> @InheritanceChainPreview
+        </div>
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.ParentSkill)" />
+    </div>
+
     <details class="training-more">
         <summary>Training options (@(Request.MinTrainingHours is { } mh ? $"{mh:0.##} h min" : "auto schedule")@(Request.HardenExtraTime ? ", hardening on" : ""))</summary>
         <div class="behaviour-field">
@@ -261,6 +275,70 @@
             var steps = iters * TrainingSchedule.StepsPerIteration(usesGpu);
             var canHarden = iters > baseIters && !TrainingSchedule.IsPostureSkill(skill);
             return new EstimateInfo(hours, iters, steps, backendLabel, basis, iters > baseIters, baseIters, baseHours, extraHours, canHarden);
+        }
+    }
+
+    private string SelectedParentSkill => Request.ParentSkill ?? "";
+
+    private List<SkillOption> ParentSkillOptions
+    {
+        get
+        {
+            var opts = new List<SkillOption>
+            {
+                new("", "Auto (recommended parent chain)"),
+                new(BehaviourInheritance.ScratchParent, "From scratch (no parent)"),
+            };
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "", BehaviourInheritance.ScratchParent };
+            var selfSkill = EffectiveSkill;
+            foreach (var baseId in BehaviourSkills.StandingBases)
+            {
+                if (!string.Equals(baseId, selfSkill, StringComparison.OrdinalIgnoreCase) && seen.Add(baseId))
+                    opts.Add(new(baseId, $"{FormatSkillTitle(baseId)} ({baseId})"));
+            }
+            foreach (var s in BehaviourSkills.All(Skills))
+            {
+                if ((s.BodyTypes.Count == 0 || BehaviourSkills.Fits(s.Id, EffectiveBodyType, Skills))
+                    && !string.Equals(s.Id, selfSkill, StringComparison.OrdinalIgnoreCase)
+                    && seen.Add(s.Id))
+                {
+                    opts.Add(new(s.Id, $"{FormatSkillTitle(s.Id)} ({s.Id})"));
+                }
+            }
+            return opts;
+        }
+    }
+
+    private void OnParentSkillChanged(object? value)
+    {
+        var chosen = value as string;
+        Request.ParentSkill = string.IsNullOrWhiteSpace(chosen) ? null : chosen.Trim();
+    }
+
+    private string InheritanceChainPreview
+    {
+        get
+        {
+            var selfLabel = !string.IsNullOrWhiteSpace(Request.Title)
+                ? Request.Title.Trim()
+                : !string.IsNullOrWhiteSpace(EffectiveSkill)
+                    ? FormatSkillTitle(EffectiveSkill)
+                    : "This behavior";
+            if (BehaviourInheritance.IsExplicitScratch(Request.ParentSkill))
+                return $"{selfLabel} (from scratch)";
+            var skillId = EffectiveSkill;
+            if (string.IsNullOrWhiteSpace(skillId) && string.IsNullOrWhiteSpace(Request.ParentSkill))
+                return $"Stand → {selfLabel} (auto standing base)";
+            var genBase = !string.IsNullOrWhiteSpace(skillId) ? BehaviourSkills.Find(skillId, Skills)?.Base : null;
+            var chain = BehaviourInheritance.ResolveChain(skillId, Request.ParentSkill, genBase);
+            if (chain.Count == 0)
+            {
+                return BehaviourInheritance.IsScratchOnlySkill(skillId)
+                    ? $"{selfLabel} (from scratch)"
+                    : $"{selfLabel} (root base skill)";
+            }
+            var parts = chain.Select(BehaviourInheritance.FormatSkillLabel).Append(selfLabel);
+            return string.Join(" → ", parts);
         }
     }
 

@@ -83,8 +83,20 @@ public sealed class UniteInventoryItemDto
     /// <summary>True when this behaviour is configured to use extra training hours for push &amp; shove hardening.</summary>
     public bool HardenExtraTime { get; set; }
 
-    /// <summary>Base behaviour/skill names this behaviour or run was trained from (empty when trained from scratch).</summary>
+    /// <summary>Ordered inheritance chain of ancestor behaviour/skill names from root base to direct parent (e.g. Stand → Walk for Run).</summary>
     public List<string> BaseBehaviours { get; set; } = [];
+
+    /// <summary>Optional explicit parent skill override (null = auto, "none" = from scratch, or a skill id).</summary>
+    public string? ParentSkill { get; set; }
+
+    /// <summary>True when other behaviours on the same model inherit from this behaviour (e.g. Stand or Walk).</summary>
+    public bool IsBaseSkill { get; set; }
+
+    /// <summary>True when this behaviour is trained from scratch (recovery skill like Get Up or explicit "none").</summary>
+    public bool FromScratch { get; set; }
+
+    /// <summary>Names of behaviours on the same model that inherit directly from this behaviour.</summary>
+    public List<string> ChildBehaviours { get; set; } = [];
 
     /// <summary>Live training metrics for active/recent runs.</summary>
     public string TrainingTarget { get; set; } = "";

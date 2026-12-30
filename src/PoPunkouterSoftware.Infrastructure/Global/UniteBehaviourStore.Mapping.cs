@@ -78,6 +78,8 @@ public sealed partial class UniteBehaviourStore
         };
         if (r.MinTrainingHours is > 0 and var minHours)
             entity["MinTrainingHours"] = minHours;
+        if (!string.IsNullOrWhiteSpace(r.ParentSkill))
+            entity["ParentSkill"] = r.ParentSkill;
         return entity;
     }
 
@@ -101,6 +103,7 @@ public sealed partial class UniteBehaviourStore
             Status = UniteBehaviourCatalog.Normalise(e.GetString("Status")),
             Requirements = e.GetString("Requirements") ?? "",
             MinTrainingHours = e.GetDouble("MinTrainingHours") is > 0 and var mh ? mh : null,
+            ParentSkill = BehaviourInheritance.NormaliseParent(e.GetString("ParentSkill")),
             HardenExtraTime = e.GetBoolean("HardenExtraTime") ?? false,
             LatestVersion = e.GetInt32("LatestVersion"),
             BasedOnVersion = e.GetInt32("BasedOnVersion"),

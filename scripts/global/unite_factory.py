@@ -2753,6 +2753,7 @@ def _creature_kind(creature: str) -> str:
 
 
 _SCRATCH_ONLY_SKILLS = {"get_up", "getup"}
+_ROOT_BASE_SKILLS = {"stand", "crawl"}
 
 _LOCO_BASE_FALLBACK = {
     "trot",
@@ -2767,22 +2768,67 @@ _LOCO_BASE_FALLBACK = {
     "walk_slow",
 }
 
+_STAND_BASE_FALLBACK = {
+    "walk",
+    "hold_centre",
+    "slap_strike",
+    "bow_play",
+    "sit_down",
+    "hop_in_place",
+    "paw_wave",
+    "crouch_low",
+    "turn_spin",
+    "dribble",
+    "shoot",
+    "sprint",
+}
 
-def _base_skill_of(skill: str | None) -> str | None:
-    """Return a skill's base skill from its generated spec JSON, or fallback for known locomotion skills."""
-    if not skill or str(skill).strip().lower() in _SCRATCH_ONLY_SKILLS:
+
+def _base_skill_of(skill: str | None, explicit_parent: str | None = None) -> str | None:
+    """Return a skill's direct parent skill (respecting explicit_parent='none' for scratch-only)."""
+    if isinstance(explicit_parent, str) and explicit_parent.strip():
+        ep = explicit_parent.strip().lower()
+        if ep == "none":
+            return None
+        if not skill or ep != str(skill).strip().lower():
+            return ep
+    if not skill:
+        return None
+    sk = str(skill).strip().lower()
+    if sk in _SCRATCH_ONLY_SKILLS or sk in _ROOT_BASE_SKILLS:
         return None
     spec_path = GENERATED / f"{skill}.json"
     if spec_path.is_file():
         try:
             base = json.loads(spec_path.read_text(encoding="utf-8")).get("base")
             if isinstance(base, str) and base.strip():
-                return base.strip()
+                b = base.strip().lower()
+                if b != "none" and b != sk:
+                    return b
         except (OSError, ValueError):
             pass
-    if skill in _LOCO_BASE_FALLBACK:
+    if sk in _LOCO_BASE_FALLBACK:
         return "walk"
+    if sk == "crawl_patrol":
+        return "crawl"
+    if sk in _STAND_BASE_FALLBACK:
+        return "stand"
     return None
+
+
+def _inheritance_chain(skill: str | None, explicit_parent: str | None = None) -> list[str]:
+    """Return ordered ancestor skill ids from root base to direct parent (e.g. ['stand', 'walk'] for 'run')."""
+    if not skill:
+        return []
+    visited = {str(skill).strip().lower()}
+    chain: list[str] = []
+    cur = _base_skill_of(skill, explicit_parent=explicit_parent)
+    while cur and len(chain) < 6 and cur.lower() not in visited:
+        visited.add(cur.lower())
+        chain.append(cur)
+        cur = _base_skill_of(cur)
+    chain.reverse()
+    return chain
 
 
 def _format_skill_label(skill: str) -> str:
@@ -2795,24 +2841,27 @@ def _base_behaviours_for(
     skill: str | None,
     command: str | None = None,
     plan: dict | None = None,
+    explicit_parent: str | None = None,
 ) -> list[str]:
-    """Extract distinct human-readable base behaviour labels a skill or run builds on."""
-    raw_skills: list[str] = []
+    """Extract ordered root->parent human-readable inheritance chain for a skill or run."""
     self_skill = (skill or "").strip().lower()
+    chain = _inheritance_chain(skill, explicit_parent=explicit_parent)
+    seed_skill: str | None = None
     if command:
         m = re.search(r"--resume-from\s+\S*factory_seeds/[^/\s]+__([^/\s]+)/latest\.pt", str(command))
         if m:
-            raw_skills.append(m.group(1))
-    if isinstance(plan, dict) and plan.get("seed"):
+            seed_skill = m.group(1).strip()
+    if not seed_skill and isinstance(plan, dict) and plan.get("seed"):
         parent_name = Path(str(plan["seed"])).parent.name
         if "__" in parent_name:
-            raw_skills.append(parent_name.split("__", 1)[1])
-    base = _base_skill_of(skill)
-    if base:
-        raw_skills.append(base)
+            seed_skill = parent_name.split("__", 1)[1].strip()
+    if seed_skill and seed_skill.lower() != self_skill and seed_skill.lower() not in {c.lower() for c in chain}:
+        seed_chain = _inheritance_chain(seed_skill) + [seed_skill]
+        if not chain:
+            chain = seed_chain
     seen: set[str] = set()
     out: list[str] = []
-    for s in raw_skills:
+    for s in chain:
         sk = s.strip()
         if not sk or sk.lower() == self_skill or sk.lower() in seen:
             continue
@@ -2938,14 +2987,25 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
     best_seed_score = (state.data.get("best_seeds") or {}).get(f"{creature}__{skill}")
     zero_pass_seed = isinstance(best_seed_score, list) and len(best_seed_score) == 2 and best_seed_score == [0, 0]
     chosen_seed = seed if (seed.is_file() and not zero_pass_seed) else None
-    if chosen_seed is None and not is_app_scene:
-        base_skill = _base_skill_of(skill)
-        if base_skill and base_skill != skill:
-            base_seed = SEEDS / f"{creature}__{base_skill}" / "latest.pt"
-            base_score = (state.data.get("best_seeds") or {}).get(f"{creature}__{base_skill}")
-            base_zero = isinstance(base_score, list) and len(base_score) == 2 and base_score == [0, 0]
-            if base_seed.is_file() and not base_zero:
-                chosen_seed = base_seed
+    explicit_parent = item.get("parent_skill")
+    if chosen_seed is None and not is_app_scene and str(explicit_parent or "").strip().lower() != "none":
+        for ancestor in reversed(_inheritance_chain(skill, explicit_parent=explicit_parent)):
+            if ancestor == skill:
+                continue
+            anc_seed = SEEDS / f"{creature}__{ancestor}" / "latest.pt"
+            anc_score = (state.data.get("best_seeds") or {}).get(f"{creature}__{ancestor}")
+            anc_zero = isinstance(anc_score, list) and len(anc_score) == 2 and anc_score == [0, 0]
+            if not anc_seed.is_file() and r1 and ancestor in R1_SEED:
+                guard_anc = GUARD_SEEDS / R1_SEED[ancestor] / "latest.pt"
+                if guard_anc.is_file():
+                    anc_seed = guard_anc
+            if not anc_seed.is_file() and not anc_zero:
+                fetched = ensure_base_seed(creature, ancestor)
+                if fetched and fetched.is_file():
+                    anc_seed = fetched
+            if anc_seed.is_file() and not anc_zero:
+                chosen_seed = anc_seed
+                break
     curriculum = "full" if chosen_seed is not None else "staged"
     flags = ["--creature", creature, "--skill", skill, "--app", "UNITE", "--cpu", "--workers", "8",
              "--torch-threads", "2", "--steps", "64", "--curriculum", curriculum, "--ckpt-every", "100"]  # fmt: skip
@@ -3112,6 +3172,12 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
                 flags += ["--harden", "--harden-after", str(base_iters)]
                 hours = max(float(hours), target_h)
                 notes.append(f"push hardening after {base_iters} iters")
+    if skill == "stand" and "--harden" not in flags and "--iters" in flags:
+        total_iters = int(flags[flags.index("--iters") + 1])
+        if total_iters >= 1000:
+            harden_after = int(round(total_iters * 0.70))
+            flags += ["--harden", "--harden-after", str(harden_after)]
+            notes.append(f"stand base disturbance + upper-body hardening after {harden_after} iters")
     return {"flags": flags, "hours": hours, "notes": notes, "creature": creature, "skill": skill, "seed": chosen_seed}
 
 

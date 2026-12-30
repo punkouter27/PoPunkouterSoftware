@@ -50,7 +50,12 @@ public static class BehaviourTrainingPlan
     {
         var baseIters = TrainingSchedule.PlannedIterations(gpu, quick, b.Skill);
         var plannedIters = TrainingSchedule.PlannedIterations(gpu, quick, b.Skill, b.MinTrainingHours, stepsPerSecond);
-        var harden = !quick && b.HardenExtraTime && plannedIters > baseIters && !TrainingSchedule.IsPostureSkill(b.Skill);
+        var extraHarden = !quick && b.HardenExtraTime && plannedIters > baseIters && !TrainingSchedule.IsPostureSkill(b.Skill);
+        var standBaseHarden = !quick && !extraHarden
+            && string.Equals(b.Skill, BehaviourSkills.Stand, StringComparison.OrdinalIgnoreCase)
+            && plannedIters >= 1000;
+        var harden = extraHarden || standBaseHarden;
+        var hardenAfter = extraHarden ? baseIters : (int)Math.Round(plannedIters * 0.70);
         var getupTuning = !quick
             && (string.Equals(b.Skill, "getup", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(b.Skill, "get_up", StringComparison.OrdinalIgnoreCase));
@@ -61,48 +66,27 @@ public static class BehaviourTrainingPlan
             : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {plannedIters} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
               $"--cpu --workers {Workers} --out {outDir}")
         + (getupTuning ? " --desired-kl 0.02 --reward-scale alive=0.1,upright=2.0,action_l2=0.25,action_rate=0.25,torque_l2=0.5,joint_limit=2.0" : "")
-        + (harden ? $" --harden --harden-after {baseIters}" : "")
+        + (harden ? $" --harden --harden-after {hardenAfter}" : "")
         + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")
         + (fullCurriculum || (continueFrom is null && improveFrom is not null) ? " --curriculum full" : "");
     }
 
-    private static readonly HashSet<string> ScratchOnlySkills = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "get_up",
-    };
-
-    private static readonly HashSet<string> WalkBaseSkills = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "trotting_pace", "trot", "run", "scuttle", "sprint_start", "banked_turn",
-        "hurdle_jump", "slope_climb", "walk_slow", "footwork",
-    };
-
-    private static readonly HashSet<string> StandBaseSkills = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "hold_centre", "bow_play", "sit_down", "hop_in_place", "paw_wave", "crouch_low", "turn_spin", "getup",
-    };
-
     /// <summary>True for skills whose start state conflicts with standing/walking (e.g. supine get-up recovery).</summary>
     public static bool IsScratchOnlySkill(string? skill) =>
-        !string.IsNullOrWhiteSpace(skill) && ScratchOnlySkills.Contains(skill.Trim());
+        BehaviourInheritance.IsScratchOnlySkill(skill);
 
-    /// <summary>Preferred base skill to warm-start <paramref name="skill"/> from, or null for scratch-only/unknown skills.</summary>
-    public static string? ResolveBaseSkill(string? skill, string? explicitBase = null)
-    {
-        if (IsScratchOnlySkill(skill))
-            return null;
-        if (!string.IsNullOrWhiteSpace(explicitBase))
-            return explicitBase.Trim();
-        if (string.IsNullOrWhiteSpace(skill))
-            return null;
-        var s = skill.Trim();
-        if (WalkBaseSkills.Contains(s))
-            return "walk";
-        if (StandBaseSkills.Contains(s))
-            return "stand";
-        return null;
-    }
+    /// <summary>Preferred direct base skill to warm-start <paramref name="skill"/> from, or null for root/scratch-only skills.</summary>
+    public static string? ResolveBaseSkill(string? skill, string? explicitBase = null) =>
+        BehaviourInheritance.ResolveDirectParent(skill, explicitParent: null, generatedBase: explicitBase);
+
+    /// <summary>Ordered inheritance chain of ancestor skills from root ancestor to direct parent (e.g. <c>["stand", "walk"]</c> for <c>run</c>).</summary>
+    public static List<string> ResolveInheritanceChain(
+        string? skill,
+        string? explicitParent = null,
+        string? generatedBase = null,
+        Func<string, (string? ExplicitParent, string? GeneratedBase)>? lookup = null) =>
+        BehaviourInheritance.ResolveChain(skill, explicitParent, generatedBase, lookup);
 
     /// <summary>A finished brain a new run could start from: its behaviour, its candidate, session and optional body type (archetype).</summary>
     public sealed record SeedBrain(UniteBehaviourRecord Behaviour, BehaviourCandidateDto Candidate, UniteBehaviourSession? Session, string? BodyType = null);
@@ -139,8 +123,14 @@ public static class BehaviourTrainingPlan
         }
 
         var creature = CreatureOf(b);
-        var scratchOnly = IsScratchOnlySkill(b.Skill);
-        var preferredBase = ResolveBaseSkill(b.Skill, baseSkill);
+        var scratchOnly = IsScratchOnlySkill(b.Skill) || BehaviourInheritance.IsExplicitScratch(b.ParentSkill);
+        var chain = scratchOnly
+            ? []
+            : ResolveInheritanceChain(b.Skill, b.ParentSkill, baseSkill);
+        // Priority rank along the inheritance chain: direct parent gets highest rank, then grandparent (e.g. Stand for Run).
+        var chainRank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < chain.Count; i++)
+            chainRank[chain[i]] = i + 1;
         var best = brains
             .Where(x => !x.Behaviour.Retired && x.Candidate.Target == target)
             .Where(x => target != TrainingTargets.Cloud || !IsColabCheckpoint(x.Candidate.RunId, x.Session?.Checkpoint))
@@ -153,7 +143,7 @@ public static class BehaviourTrainingPlan
             .OrderByDescending(x => x.Brain.Behaviour.Id == b.Id)
             .ThenByDescending(x => CreatureOf(x.Brain.Behaviour) == creature)
             .ThenByDescending(x => string.Equals(x.Brain.Behaviour.Skill, b.Skill, StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(x => preferredBase is not null && string.Equals(x.Brain.Behaviour.Skill, preferredBase, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(x => chainRank.TryGetValue(x.Brain.Behaviour.Skill, out var rank) ? rank : 0)
             .ThenByDescending(x => x.Brain.Candidate.Corners.Count(c => c.Value))
             .ThenByDescending(x => x.Brain.Candidate.MeetsContract)
             .ThenByDescending(x => x.Brain.Candidate.ProducedAt)

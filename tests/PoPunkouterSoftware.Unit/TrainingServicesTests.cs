@@ -1083,4 +1083,78 @@ public sealed class TrainingServicesTests
         CandidateEvaluator.SameVerdict(cand, candImproved).Should().BeFalse("bonus corner flips must be detected");
         CandidateEvaluator.SameVerdict(cand, cand).Should().BeTrue();
     }
+
+    [Fact]
+    public void BehaviourInheritance_ResolvesMultiHopChain_RespectsParentOverride_AndHardensStandBase()
+    {
+        // Canonical inheritance chains: Stand -> Walk -> Run/Walk Slow/Footwork; Stand -> Hold Centre/Slap Strike; Get Up -> scratch.
+        BehaviourTrainingPlan.ResolveInheritanceChain("stand").Should().BeEmpty();
+        BehaviourTrainingPlan.ResolveInheritanceChain("get_up").Should().BeEmpty();
+        BehaviourTrainingPlan.ResolveInheritanceChain("getup").Should().BeEmpty();
+        BehaviourTrainingPlan.IsScratchOnlySkill("getup").Should().BeTrue();
+        BehaviourTrainingPlan.ResolveInheritanceChain("walk").Should().Equal("stand");
+        BehaviourTrainingPlan.ResolveInheritanceChain("hold_centre").Should().Equal("stand");
+        BehaviourTrainingPlan.ResolveInheritanceChain("slap_strike").Should().Equal("stand");
+        BehaviourTrainingPlan.ResolveInheritanceChain("run").Should().Equal("stand", "walk");
+        BehaviourTrainingPlan.ResolveInheritanceChain("walk_slow").Should().Equal("stand", "walk");
+        BehaviourTrainingPlan.ResolveInheritanceChain("footwork").Should().Equal("stand", "walk");
+
+        // Explicit ParentSkill override: "none" forces scratch; explicit parent builds its chain cleanly.
+        BehaviourTrainingPlan.ResolveInheritanceChain("run", explicitParent: "none").Should().BeEmpty();
+        BehaviourTrainingPlan.ResolveInheritanceChain("custom_wave", explicitParent: "stand").Should().Equal("stand");
+        BehaviourTrainingPlan.ResolveInheritanceChain("custom_sprint", explicitParent: "walk").Should().Equal("stand", "walk");
+
+        // ParentSkill round-trips through Table Storage mapping and EditRequest validation.
+        var stand = new UniteBehaviourRecord { Id = "r1_stand", Title = "Stand", Creature = UniteBehaviourCatalog.R1, Skill = "stand" };
+        var wave = stand with { Id = "r1_wave", Title = "Wave Hand", Skill = "wave_hand", ParentSkill = "stand" };
+        UniteBehaviourStore.FromEntity(UniteBehaviourStore.ToEntity(wave))!.ParentSkill.Should().Be("stand");
+
+        var validator = new UniteBehaviourEditRequestValidator();
+        validator.Validate(new UniteBehaviourEditRequest
+        {
+            Id = "r1_wave", Creature = UniteBehaviourCatalog.R1, Skill = "wave_hand",
+            Title = "Wave Hand", Requirements = "Wave right hand while balancing", ParentSkill = "stand",
+        }).IsValid.Should().BeTrue();
+        validator.Validate(new UniteBehaviourEditRequest
+        {
+            Id = "r1_wave", Creature = UniteBehaviourCatalog.R1, Skill = "wave_hand",
+            Title = "Wave Hand", Requirements = "Wave right hand while balancing", ParentSkill = "none",
+        }).IsValid.Should().BeTrue();
+        validator.Validate(new UniteBehaviourEditRequest
+        {
+            Id = "r1_wave", Creature = UniteBehaviourCatalog.R1, Skill = "wave_hand",
+            Title = "Wave Hand", Requirements = "Wave right hand while balancing", ParentSkill = "BAD/ID!",
+        }).IsValid.Should().BeFalse();
+
+        // Seed selection follows inheritance chain priority (direct parent > grandparent) and honors ParentSkill = "none".
+        var walk = stand with { Id = "r1_walk", Title = "Walk", Skill = "walk" };
+        var run = stand with { Id = "r1_run", Title = "Run", Skill = "run" };
+        var runScratch = run with { ParentSkill = "none" };
+        BehaviourCandidateDto Cand(string runId, int held) => new()
+        {
+            RunId = runId,
+            Target = TrainingTargets.Laptop,
+            ProducedAt = new DateTimeOffset(2026, 12, 30, 0, 0, 0, TimeSpan.Zero),
+            Corners = Enumerable.Range(0, 10).ToDictionary(i => $"c{i}", i => i < held),
+            ContractMajor = 4,
+            CurrentContractMajor = 4,
+        };
+        var standAndWalk = new List<BehaviourTrainingPlan.SeedBrain>
+        {
+            new(stand, Cand("r1_stand_v1", 10), null),
+            new(walk, Cand("r1_walk_v1", 9), null),
+        };
+        BehaviourTrainingPlan.Seed(run, TrainingTargets.Laptop, null, standAndWalk, "gs://b")!.Skill
+            .Should().Be("walk", "direct parent Walk beats grandparent Stand even with 1 fewer corner");
+        BehaviourTrainingPlan.Seed(run, TrainingTargets.Laptop, null, [standAndWalk[0]], "gs://b")!.Skill
+            .Should().Be("stand", "falls back to grandparent Stand when Walk is not trained yet");
+        BehaviourTrainingPlan.Seed(runScratch, TrainingTargets.Laptop, null, standAndWalk, "gs://b")
+            .Should().BeNull("explicit ParentSkill='none' prevents cross-skill warm-starting");
+
+        // Stand base runs automatically enable disturbance hardening (--harden) on full schedules.
+        var standArgs = BehaviourTrainingPlan.TrainerArgs(stand, "../out", continueFrom: null, quick: false, gpu: false);
+        standArgs.Should().Contain("--harden --harden-after ");
+        var quickStandArgs = BehaviourTrainingPlan.TrainerArgs(stand, "../out", continueFrom: null, quick: true, gpu: true);
+        quickStandArgs.Should().NotContain("--harden");
+    }
 }

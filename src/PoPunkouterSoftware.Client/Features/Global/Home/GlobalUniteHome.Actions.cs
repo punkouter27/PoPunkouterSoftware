@@ -120,6 +120,7 @@ public partial class GlobalUniteHome
             Importance = beh.Importance,
             Queued = beh.Queued,
             MinTrainingHours = beh.MinTrainingHours,
+            ParentSkill = beh.ParentSkill,
             HardenExtraTime = beh.HardenExtraTime,
         };
         _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == _editForm.Creature)?.Kind;

@@ -26,6 +26,12 @@
     gap: 0.25rem;
 }
 
+.uwm-chain-arrow {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    user-select: none;
+}
+
 .uwm-picker {
     display: flex;
     flex-wrap: wrap;

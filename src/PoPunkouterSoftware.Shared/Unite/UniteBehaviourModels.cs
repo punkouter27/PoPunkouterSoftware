@@ -66,6 +66,12 @@ public sealed class UniteBehaviourDto
     public double? MinTrainingHours { get; set; }
 
     /// <summary>
+    /// Optional explicit parent skill override for warm-start inheritance: null/empty = auto, <c>"none"</c> = train from scratch,
+    /// or a skill id such as <c>"stand"</c> or <c>"walk"</c>.
+    /// </summary>
+    public string? ParentSkill { get; set; }
+
+    /// <summary>
     /// When true and <see cref="MinTrainingHours"/> scales iterations beyond the standard base schedule (on non-posture skills),
     /// the extra time runs adaptive push &amp; shove hardening after the base curriculum finishes.
     /// </summary>
@@ -324,6 +330,12 @@ public sealed class UniteBehaviourEditRequest
     public double? MinTrainingHours { get; set; }
 
     /// <summary>
+    /// Optional explicit parent skill override: null/empty = auto-resolve inheritance chain, <c>"none"</c> = train from scratch,
+    /// or a skill id such as <c>"stand"</c> or <c>"walk"</c>.
+    /// </summary>
+    public string? ParentSkill { get; set; }
+
+    /// <summary>
     /// When true and <see cref="MinTrainingHours"/> scales iterations beyond the standard base schedule (on non-posture skills),
     /// the extra time runs adaptive push &amp; shove hardening after the base curriculum finishes.
     /// </summary>
@@ -368,5 +380,132 @@ public sealed class UniteBehaviourEditRequestValidator : AbstractValidator<Unite
             RuleFor(x => x.MinTrainingHours!.Value)
                 .InclusiveBetween(0.25, 12.0)
                 .WithMessage("Minimum training hours must be between 0.25 and 12 (or leave blank for default)."));
+        When(x => !string.IsNullOrWhiteSpace(x.ParentSkill), () =>
+            RuleFor(x => x.ParentSkill)
+                .Must(p => string.Equals(p!.Trim(), BehaviourInheritance.ScratchParent, StringComparison.OrdinalIgnoreCase)
+                    || BehaviourIds.IsValid(p!.Trim()))
+                .WithMessage("Pick a valid parent skill, leave Auto, or choose From scratch."));
+    }
+}
+
+/// <summary>
+/// Canonical parent-skill inheritance rules shared by the trainer plan, live inventory, and UI drawer.
+/// Root balance skills (<c>stand</c>, <c>crawl</c>) and scratch-only recovery skills (<c>get_up</c>) train from scratch;
+/// locomotion and upper-body standing skills build on their parent chain (e.g. <c>Stand → Walk → Run</c>,
+/// <c>Stand → Hold Centre</c>, <c>Stand → Slap Strike</c>).
+/// </summary>
+public static class BehaviourInheritance
+{
+    public const string ScratchParent = "none";
+
+    private static readonly HashSet<string> ScratchOnlySkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "get_up", "getup",
+    };
+
+    private static readonly HashSet<string> RootBaseSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "stand", "crawl",
+    };
+
+    private static readonly HashSet<string> WalkBaseSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "trotting_pace", "trot", "run", "scuttle", "sprint_start", "banked_turn",
+        "hurdle_jump", "slope_climb", "walk_slow", "footwork",
+    };
+
+    private static readonly HashSet<string> StandBaseSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "walk", "hold_centre", "slap_strike", "bow_play", "sit_down", "hop_in_place",
+        "paw_wave", "crouch_low", "turn_spin", "dribble", "shoot", "sprint",
+    };
+
+    public static string? NormaliseParent(string? parentSkill)
+    {
+        if (string.IsNullOrWhiteSpace(parentSkill))
+            return null;
+        var trimmed = parentSkill.Trim().ToLowerInvariant();
+        return trimmed.Length == 0 ? null : trimmed;
+    }
+
+    /// <summary>True when the skill's start state conflicts with standing/walking (e.g. supine get-up recovery).</summary>
+    public static bool IsScratchOnlySkill(string? skill) =>
+        !string.IsNullOrWhiteSpace(skill) && ScratchOnlySkills.Contains(skill.Trim());
+
+    /// <summary>True when the user explicitly forced training from scratch via <c>ParentSkill = "none"</c>.</summary>
+    public static bool IsExplicitScratch(string? explicitParent) =>
+        string.Equals(explicitParent?.Trim(), ScratchParent, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Resolves the direct parent skill id for <paramref name="skill"/>, or null when the skill is a root base,
+    /// posture skill, scratch-only skill, or explicitly configured as <c>"none"</c>.
+    /// </summary>
+    public static string? ResolveDirectParent(string? skill, string? explicitParent = null, string? generatedBase = null)
+    {
+        if (IsExplicitScratch(explicitParent))
+            return null;
+
+        var self = skill?.Trim();
+        if (!string.IsNullOrWhiteSpace(explicitParent))
+        {
+            var chosen = explicitParent.Trim();
+            return !string.IsNullOrWhiteSpace(self) && string.Equals(chosen, self, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : chosen;
+        }
+
+        if (string.IsNullOrWhiteSpace(self))
+            return null;
+        if (IsScratchOnlySkill(self) || RootBaseSkills.Contains(self) || TrainingSchedule.IsPostureSkill(self))
+            return null;
+
+        if (!string.IsNullOrWhiteSpace(generatedBase))
+        {
+            var gen = generatedBase.Trim();
+            if (!string.Equals(gen, self, StringComparison.OrdinalIgnoreCase) && !IsExplicitScratch(gen))
+                return gen;
+        }
+
+        if (WalkBaseSkills.Contains(self))
+            return "walk";
+        if (string.Equals(self, "crawl_patrol", StringComparison.OrdinalIgnoreCase))
+            return "crawl";
+        if (StandBaseSkills.Contains(self))
+            return "stand";
+        return null;
+    }
+
+    /// <summary>
+    /// Returns the ordered inheritance chain of ancestor skill ids from root ancestor to direct parent
+    /// (e.g. <c>["stand", "walk"]</c> for <c>run</c>, <c>["stand"]</c> for <c>walk</c>, <c>[]</c> for <c>stand</c>).
+    /// </summary>
+    public static List<string> ResolveChain(
+        string? skill,
+        string? explicitParent = null,
+        string? generatedBase = null,
+        Func<string, (string? ExplicitParent, string? GeneratedBase)>? lookup = null)
+    {
+        var chain = new List<string>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(skill))
+            visited.Add(skill.Trim());
+
+        var current = ResolveDirectParent(skill, explicitParent, generatedBase);
+        const int maxDepth = 6;
+        while (!string.IsNullOrWhiteSpace(current) && chain.Count < maxDepth && visited.Add(current))
+        {
+            chain.Add(current);
+            var (nextParent, nextGen) = lookup?.Invoke(current) ?? (null, null);
+            current = ResolveDirectParent(current, nextParent, nextGen);
+        }
+
+        chain.Reverse();
+        return chain;
+    }
+
+    public static string FormatSkillLabel(string skill)
+    {
+        var text = skill.Trim().Replace('_', ' ');
+        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 }

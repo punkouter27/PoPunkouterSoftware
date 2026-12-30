@@ -226,6 +226,8 @@ public sealed class BehaviourSkillGenerator(
         sb.AppendLine(inv, $"Target skill id: {behaviour.Skill}");
         sb.AppendLine(inv, $"Behaviour title: {behaviour.Title}");
         sb.AppendLine(inv, $"Requirements (what the robot must learn): {behaviour.Requirements}");
+        if (!string.IsNullOrWhiteSpace(behaviour.ParentSkill) && !BehaviourInheritance.IsExplicitScratch(behaviour.ParentSkill))
+            sb.AppendLine(inv, $"Preferred parent/base skill to inherit from: {behaviour.ParentSkill} (use \"base\": \"{behaviour.ParentSkill}\" when it is a supported standing base).");
         if (!string.IsNullOrWhiteSpace(behaviour.Description) && behaviour.Description != behaviour.Requirements)
             sb.AppendLine(inv, $"Additional description: {behaviour.Description}");
         sb.AppendLine();

@@ -283,7 +283,9 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var runningCloudLogs = entry.RunningCloudLogs;
             var creature = UniteCreatures.OrDefault(b.Creature);
             skillsById.TryGetValue(b.Skill, out var genSkill);
-            var baseBehaviours = ResolveBaseBehaviours(b, sessions, genSkill, behaviourByCreatureSkill, behaviourByRunId);
+            var baseBehaviours = ResolveBaseBehaviours(b, sessions, genSkill, skillsById, behaviourByCreatureSkill, behaviourByRunId);
+            var fromScratch = BehaviourInheritance.IsScratchOnlySkill(b.Skill)
+                || BehaviourInheritance.IsExplicitScratch(b.ParentSkill);
             var candidateByRun = candidates
                 .Where(c => !string.IsNullOrWhiteSpace(c.RunId))
                 .GroupBy(c => c.RunId, StringComparer.Ordinal)
@@ -322,6 +324,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 DeployedTo = latestRow is null ? [] : [.. deployed.AppsUsingBrain(latestRow.PolicySha256, latestRow.Name)],
                 DeployedShas = latestRow is null ? [] : deployed.DeployedBrainShas(latestRow.PolicySha256, latestRow.Name),
                 Skill = b.Skill,
+                ParentSkill = b.ParentSkill,
+                FromScratch = fromScratch,
                 Status = bStatus,
                 Tone = bTone,
                 Corners = newestCandidate?.Corners is { Count: > 0 } bc ? new Dictionary<string, bool>(bc, StringComparer.Ordinal) : [],
@@ -375,12 +379,14 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     PublishedSha256 = runPublished?.PolicySha256 ?? "",
                     InPlayground = runPublished is not null && inPlayground.Contains(runPublished.Name),
                     Skill = b.Skill,
+                    ParentSkill = b.ParentSkill,
+                    FromScratch = fromScratch,
                     Status = runStatus,
                     Tone = runTone,
                     Corners = runCorners,
                     BonusCorners = runCandidate?.BonusCorners is { Count: > 0 } rbc ? new Dictionary<string, bool>(rbc, StringComparer.Ordinal) : [],
                     HardenExtraTime = b.HardenExtraTime,
-                    BaseBehaviours = ResolveBaseBehaviours(b, [s], genSkill, behaviourByCreatureSkill, behaviourByRunId),
+                    BaseBehaviours = ResolveBaseBehaviours(b, [s], genSkill, skillsById, behaviourByCreatureSkill, behaviourByRunId),
                     TrainingTarget = s.Target,
                     ProgressPercent = progress.Percent,
                     EnvSteps = progress.EnvSteps,
@@ -393,6 +399,41 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     Href = $"/global/factory?model={Uri.EscapeDataString(creature)}&behaviour={Uri.EscapeDataString(b.Id)}",
                     ActionLabel = s.State == SessionStates.Finished ? "View in 3D" : "Status",
                 });
+            }
+        }
+
+        // Populate IsBaseSkill and direct ChildBehaviours on each model's behaviour rows so base skills clearly show what inherits from them.
+        var behaviourItemsByModel = items
+            .Where(i => i.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(i.ModelId))
+            .GroupBy(i => i.ModelId, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in behaviourItemsByModel)
+        {
+            var list = group.ToList();
+            foreach (var child in list)
+            {
+                if (child.BaseBehaviours.Count == 0)
+                    continue;
+                var directParentLabel = child.BaseBehaviours[^1];
+                var parentSlug = directParentLabel.Trim().ToLowerInvariant().Replace(' ', '_');
+                var parent = list.FirstOrDefault(p =>
+                    !string.Equals(p.Id, child.Id, StringComparison.OrdinalIgnoreCase)
+                    && (string.Equals(p.Name, directParentLabel, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(p.Skill, parentSlug, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(p.Skill?.Replace('_', ' '), directParentLabel, StringComparison.OrdinalIgnoreCase)));
+                if (parent is not null)
+                {
+                    parent.IsBaseSkill = true;
+                    if (!parent.ChildBehaviours.Contains(child.Name, StringComparer.OrdinalIgnoreCase))
+                        parent.ChildBehaviours.Add(child.Name);
+                }
+            }
+            foreach (var row in list)
+            {
+                if (row.ChildBehaviours.Count > 1)
+                    row.ChildBehaviours.Sort(StringComparer.OrdinalIgnoreCase);
+                else if (row.ChildBehaviours.Count == 0
+                    && string.Equals(row.Skill, BehaviourSkills.Stand, StringComparison.OrdinalIgnoreCase))
+                    row.IsBaseSkill = true;
             }
         }
 
@@ -559,51 +600,74 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         UniteBehaviourRecord b,
         IReadOnlyList<UniteBehaviourSession> sessions,
         UniteGeneratedSkillRecord? genSkill,
+        IReadOnlyDictionary<string, UniteGeneratedSkillRecord> skillsById,
         IReadOnlyDictionary<string, UniteBehaviourRecord> byCreatureSkill,
         IReadOnlyDictionary<string, UniteBehaviourRecord> byRunId)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var list = new List<string>();
         var creature = UniteCreatures.OrDefault(b.Creature);
 
-        void Add(string? label)
+        string LabelForSkill(string skillId)
         {
-            if (!string.IsNullOrWhiteSpace(label) && seen.Add(label.Trim()))
-                list.Add(label.Trim());
+            if (byCreatureSkill.TryGetValue($"{creature}__{skillId}", out var beh)
+                && !string.Equals(beh.Id, b.Id, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(beh.Title))
+            {
+                return beh.Title.Trim();
+            }
+            return BehaviourInheritance.FormatSkillLabel(skillId);
         }
 
-        foreach (var s in sessions)
+        (string? ExplicitParent, string? GeneratedBase) LookupParent(string skillId)
         {
-            if (string.IsNullOrWhiteSpace(s.StartedFrom))
+            byCreatureSkill.TryGetValue($"{creature}__{skillId}", out var beh);
+            skillsById.TryGetValue(skillId, out var sk);
+            return (beh?.ParentSkill, sk?.Base);
+        }
+
+        // 1. Canonical ordered inheritance chain from root ancestor -> direct parent (e.g. ["stand", "walk"] for "run").
+        var chainSkills = BehaviourTrainingPlan.ResolveInheritanceChain(
+            b.Skill,
+            b.ParentSkill,
+            genSkill?.Base,
+            LookupParent);
+
+        // 2. If a session actually warm-started from a different behaviour on the same model (and not explicit scratch),
+        // prepend its own ancestry so the lineage reflects reality.
+        if (!BehaviourInheritance.IsExplicitScratch(b.ParentSkill))
+        {
+            var latestSessionParent = sessions
+                .OrderByDescending(s => s.StartedAt)
+                .Select(s => s.StartedFrom)
+                .Where(sf => !string.IsNullOrWhiteSpace(sf))
+                .Select(sf => byRunId.TryGetValue(sf!, out var other) ? other : null)
+                .FirstOrDefault(other => other is not null && !string.Equals(other.Id, b.Id, StringComparison.OrdinalIgnoreCase));
+
+            if (latestSessionParent is not null
+                && !string.IsNullOrWhiteSpace(latestSessionParent.Skill)
+                && !chainSkills.Contains(latestSessionParent.Skill, StringComparer.OrdinalIgnoreCase))
+            {
+                var sessionChain = BehaviourTrainingPlan.ResolveInheritanceChain(
+                    latestSessionParent.Skill,
+                    latestSessionParent.ParentSkill,
+                    skillsById.GetValueOrDefault(latestSessionParent.Skill)?.Base,
+                    LookupParent);
+                sessionChain.Add(latestSessionParent.Skill);
+                if (chainSkills.Count == 0)
+                    chainSkills = sessionChain;
+            }
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>(chainSkills.Count);
+        foreach (var sk in chainSkills)
+        {
+            if (string.Equals(sk, b.Skill, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (byRunId.TryGetValue(s.StartedFrom, out var other) && !string.Equals(other.Id, b.Id, StringComparison.OrdinalIgnoreCase))
-            {
-                Add(!string.IsNullOrWhiteSpace(other.Title) ? other.Title : FormatSkillLabel(other.Skill));
-            }
+            var label = LabelForSkill(sk);
+            if (!string.IsNullOrWhiteSpace(label) && seen.Add(label))
+                list.Add(label);
         }
-
-        var baseSkill = BehaviourTrainingPlan.ResolveBaseSkill(b.Skill, genSkill?.Base);
-        if (!string.IsNullOrWhiteSpace(baseSkill)
-            && !string.Equals(baseSkill, b.Skill, StringComparison.OrdinalIgnoreCase))
-        {
-            if (byCreatureSkill.TryGetValue($"{creature}__{baseSkill}", out var baseBeh)
-                && !string.Equals(baseBeh.Id, b.Id, StringComparison.OrdinalIgnoreCase))
-            {
-                Add(!string.IsNullOrWhiteSpace(baseBeh.Title) ? baseBeh.Title : FormatSkillLabel(baseSkill));
-            }
-            else
-            {
-                Add(FormatSkillLabel(baseSkill));
-            }
-        }
-
         return list;
-    }
-
-    private static string FormatSkillLabel(string skill)
-    {
-        var text = skill.Trim().Replace('_', ' ');
-        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 
     private sealed record PublishedBrainRow(string Name, string Creature, string Skill, string Status, string PolicySha256, bool Portable, string? Published, string? ParentSha256, bool LocalOnly = false);

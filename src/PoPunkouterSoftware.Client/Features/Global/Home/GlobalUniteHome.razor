@@ -373,6 +373,10 @@
                                                                     <span class="unite-home-posture" data-posture="@posture">@UnitePostures.Label(posture)</span>
                                                                 }
                                                                 <span class="unite-home-name" title="@item.Name">@item.Name</span>
+                                                                @if (item.IsBaseSkill)
+                                                                {
+                                                                    <span class="unite-home-base-pill" title="Base skill inherited by child behaviors">Base</span>
+                                                                }
                                                             </div>
                                                             @if (UniteHomeTree.ItemLine(item, isNestedRun: false, includeWhere: false) is { Length: > 0 } detailsLine)
                                                             {
@@ -382,28 +386,52 @@
                                                             }
                                                             @if (item.BaseBehaviours.Count > 0)
                                                             {
-                                                                <div class="unite-item__bases" @onclick:stopPropagation="true" aria-label="@($"Trained from base behaviors: {string.Join(", ", item.BaseBehaviours)}")">
-                                                                    <span class="global-note">From</span>
-                                                                    @foreach (var baseName in item.BaseBehaviours)
+                                                                var chainAria = $"Inheritance chain: {string.Join(" → ", item.BaseBehaviours)} → {item.Name}";
+                                                                <div class="unite-item__bases unite-item__chain" @onclick:stopPropagation="true" aria-label="@chainAria">
+                                                                    <span class="unite-chain-label">Chain:</span>
+                                                                    @for (var idx = 0; idx < item.BaseBehaviours.Count; idx++)
                                                                     {
-                                                                        var baseLabel = baseName;
+                                                                        var baseLabel = item.BaseBehaviours[idx];
                                                                         var baseItem = FindBaseBehaviourItem(item, baseLabel);
+                                                                        @if (idx > 0)
+                                                                        {
+                                                                            <span class="unite-chain-arrow" aria-hidden="true">→</span>
+                                                                        }
                                                                         @if (baseItem is not null && CanWatchIn3D(baseItem))
                                                                         {
                                                                             <RadzenButton Text="@baseLabel" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
                                                                                           Size="ButtonSize.ExtraSmall" class="unite-base-chip"
                                                                                           Click="@(() => OpenWatchModalAsync(baseItem))"
-                                                                                          title="@($"Preview base behavior {baseLabel} in 3D")"
-                                                                                          aria-label="@($"Preview base behavior {baseLabel} in 3D")" />
+                                                                                          title="@($"Preview parent behavior {baseLabel} in 3D")"
+                                                                                          aria-label="@($"Preview parent behavior {baseLabel} in 3D")" />
                                                                         }
                                                                         else
                                                                         {
                                                                             <RadzenLink Path="@BaseBehaviourHref(item, baseLabel, baseItem)" Text="@baseLabel"
                                                                                         class="unite-base-chip"
-                                                                                        title="@($"Open base behavior {baseLabel} in Factory")"
-                                                                                        aria-label="@($"Open base behavior {baseLabel} in Factory")" />
+                                                                                        title="@($"Open parent behavior {baseLabel} in Factory")"
+                                                                                        aria-label="@($"Open parent behavior {baseLabel} in Factory")" />
                                                                         }
                                                                     }
+                                                                    <span class="unite-chain-arrow" aria-hidden="true">→</span>
+                                                                    <span class="unite-chain-current">@item.Name</span>
+                                                                </div>
+                                                            }
+                                                            else if (item.IsBaseSkill && item.ChildBehaviours.Count > 0)
+                                                            {
+                                                                var preview = item.ChildBehaviours.Take(4).ToList();
+                                                                var extra = item.ChildBehaviours.Count - preview.Count;
+                                                                var summary = string.Join(", ", preview) + (extra > 0 ? $" +{extra} more" : "");
+                                                                <div class="unite-item__bases unite-item__chain" title="@($"Inherited by: {string.Join(", ", item.ChildBehaviours)}")"
+                                                                     aria-label="@($"Base skill inherited by {string.Join(", ", item.ChildBehaviours)}")">
+                                                                    <span class="unite-chain-label">Base →</span>
+                                                                    <span class="unite-chain-children">Inherited by @summary</span>
+                                                                </div>
+                                                            }
+                                                            else if (item.FromScratch)
+                                                            {
+                                                                <div class="unite-item__bases unite-item__chain" aria-label="Trained from scratch">
+                                                                    <span class="unite-chain-scratch">From scratch</span>
                                                                 </div>
                                                             }
                                                             <UniteCornerDots Item="@item" CanWatch="@CanWatchIn3D(item)"

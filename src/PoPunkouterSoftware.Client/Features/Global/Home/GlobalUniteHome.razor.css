@@ -309,6 +309,59 @@
     min-width: 0;
 }
 
+.unite-home-base-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.4rem;
+    min-height: 1.15rem;
+    font-size: var(--po-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--po-accent);
+    background: var(--po-surface-2);
+    border: 1px solid var(--po-accent);
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.unite-chain-label {
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+    color: var(--po-text-muted);
+    white-space: nowrap;
+}
+
+.unite-chain-arrow {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    user-select: none;
+}
+
+.unite-chain-current {
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+    color: var(--po-text);
+    white-space: nowrap;
+}
+
+.unite-chain-children {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+}
+
+.unite-chain-scratch {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.4rem;
+    min-height: 1.15rem;
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    background: var(--po-surface-2);
+    border: 1px dashed var(--po-border);
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
 ::deep .unite-base-chip {
     display: inline-flex;
     align-items: center;

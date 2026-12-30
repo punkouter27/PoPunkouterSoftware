@@ -146,6 +146,7 @@ HARDEN_INTERVAL_LO_MIN = 1.5  # push interval lower bound 4.0 -> 1.5 s
 HARDEN_INTERVAL_HI_MIN = 4.0  # push interval upper bound 10.0 -> 4.0 s
 HARDEN_ANG_PUSH_MAX = 0.6  # rad/s random roll/pitch knock when shoved
 HARDEN_RESET_TILT_MAX = 0.08  # rad random reset roll/pitch tilt (<= 0.1 envelope cap)
+HARDEN_STAND_ARM_DISTURB_MAX = 0.35  # rad sinusoidal upper-body/arm perturbation during stand base hardening
 HARDEN_UP_FALL_MAX = 0.6  # ratchet up when rolling falls/min <= 0.6
 HARDEN_DOWN_FALL_MIN = 2.5  # back off when rolling falls/min >= 2.5
 HARDEN_STEP_UP = 0.04
@@ -357,6 +358,14 @@ class RealEarthEnv:
         self.push_timer = 0
         self.push_mps = 0.0
         self.harden_level = 0.0
+        upper_prefixes = ("shoulder_", "elbow_", "wrist_", "head_")
+        self._upper_act_mask = np.array(
+            [any(str(self.jm["roles"][int(ri)]).startswith(p) for p in upper_prefixes) for ri in self._act_ri],
+            dtype=bool,
+        )
+        self._arm_disturb_amp = np.zeros(len(self._act_ri), dtype=np.float64)
+        self._arm_disturb_freq = np.zeros(len(self._act_ri), dtype=np.float64)
+        self._arm_disturb_phase = np.zeros(len(self._act_ri), dtype=np.float64)
         self.gyro_bias = np.zeros(3, dtype=np.float64)
         self.r1_shaping = bool(r1_shaping)
         foot_ids = [mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, s) for s in ("left_foot", "right_foot")]
@@ -620,6 +629,21 @@ class RealEarthEnv:
         self.step_count = 0
         self.gait_phase = 0.0
         self.pending_cmd = None
+        if self.skill == "stand" and h > 0.0 and not self.posture_on and bool(self._upper_act_mask.any()) and self.rng.random() < 0.7:
+            amp = HARDEN_STAND_ARM_DISTURB_MAX * h
+            self._arm_disturb_amp = np.where(
+                self._upper_act_mask, self.rng.uniform(-amp, amp, size=len(self._act_ri)), 0.0
+            )
+            self._arm_disturb_freq = np.where(
+                self._upper_act_mask, self.rng.uniform(0.35, 1.2, size=len(self._act_ri)), 0.0
+            )
+            self._arm_disturb_phase = np.where(
+                self._upper_act_mask, self.rng.uniform(0.0, 2.0 * math.pi, size=len(self._act_ri)), 0.0
+            )
+        else:
+            self._arm_disturb_amp[:] = 0.0
+            self._arm_disturb_freq[:] = 0.0
+            self._arm_disturb_phase[:] = 0.0
         self.prev_act = np.zeros(len(self.jm["roles"]), dtype=np.float32)
         self.act_queue = deque([self.prev_act.copy() for _ in range(delay_steps + 1)], maxlen=delay_steps + 1)
         self.guard_last = self.d.qpos[self._act_qadr].copy()  # the guard's first reference: where the joints are
@@ -708,6 +732,13 @@ class RealEarthEnv:
         jm, ri = self.jm, self._act_ri
         a = np.clip(applied[ri], jm["clip_lo"], jm["clip_hi"]).astype(np.float64)
         q_star = np.clip(jm["default"][ri] + a * jm["scale"][ri], jm["soft_lo"][ri], jm["soft_hi"][ri])
+        if self.skill == "stand" and self.harden_level > 0.0 and not self.posture_on and bool(self._arm_disturb_amp.any()):
+            t_sec = self.step_count * self.control_dt
+            q_star = np.clip(
+                q_star + self._arm_disturb_amp * np.sin(2.0 * math.pi * self._arm_disturb_freq * t_sec + self._arm_disturb_phase),
+                jm["soft_lo"][ri],
+                jm["soft_hi"][ri],
+            )
         if self.guard is not None:  # what the robot's runner sends: slew-limited, torque-clipped
             q_star = self.guard.apply(q_star, self.guard_last, self.d.qpos[self._act_qadr])
             self.guard_last = q_star

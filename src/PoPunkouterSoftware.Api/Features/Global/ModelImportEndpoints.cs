@@ -20,8 +20,18 @@ internal static class ModelImportEndpoints
             })
             .WithName("GetModelImports");
 
-        models.MapGet("/import/{id}", async (string id, ModelImporter importer, CancellationToken ct) =>
-                await importer.GetAsync(id, ct) is { } job ? Results.Ok(job) : Results.NotFound())
+        models.MapGet("/import/{id}", async (string id, ModelImporter importer, UniteInventoryService inventory,
+                GlobalDataStore dataStore, CancellationToken ct) =>
+            {
+                if (await importer.GetAsync(id, ct) is not { } job)
+                    return Results.NotFound();
+                if (job.State == ModelImportStates.Done)
+                {
+                    dataStore.InvalidateCache();
+                    inventory.Invalidate();
+                }
+                return Results.Ok(job);
+            })
             .WithName("GetModelImport");
 
         models.MapPost("/import", async (HttpRequest request, ModelImporter importer, CancellationToken ct) =>
@@ -148,12 +158,14 @@ internal static class ModelImportEndpoints
             .RequireSameOrigin();
 
         // Pull a cloud-refined visual mesh overlay (skin.glb + source.blend) into local unite/creatures/<id>/ for git.
-        models.MapPost("/{id}/sync-mesh", async (string id, ModelImporter importer, GlobalDataStore dataStore, CancellationToken ct) =>
+        models.MapPost("/{id}/sync-mesh", async (string id, ModelImporter importer, GlobalDataStore dataStore,
+                UniteInventoryService inventory, CancellationToken ct) =>
             {
                 var (result, problem) = await importer.SyncCloudMeshToLocalAsync(id, ct);
                 if (result is null)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
                 dataStore.InvalidateCache();
+                inventory.Invalidate();
                 return Results.Ok(result);
             })
             .WithName("SyncModelMeshFromCloud")
