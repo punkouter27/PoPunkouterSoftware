@@ -147,7 +147,7 @@
                         <div>
                             <h2 class="signins-panel__title">Daily sign-in activity</h2>
                             <div class="signins-panel__subtitle">
-                                Recent @report.Recent.Count sign-ins grouped by day@(!string.IsNullOrEmpty(oldestDay) ? $" ({oldestDay} – {newestDay})" : "") · peak @DailyTrendPoints.Max():0/day
+                                Recent @report.Recent.Count sign-ins grouped by day@(!string.IsNullOrEmpty(oldestDay) ? $" ({oldestDay} – {newestDay})" : "") · peak @DailyTrendPoints.Max(p => p.Value):0/day
                             </div>
                         </div>
                     </div>

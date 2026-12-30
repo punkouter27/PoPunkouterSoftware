@@ -79,6 +79,10 @@
     justify-content: flex-end;
 }
 
+.azure-ops-page ::deep .azure-command-feed {
+    grid-column: 1 / -1;
+}
+
 .azure-ops-page ::deep .azure-anchor-section {
     scroll-margin-top: 145px;
 }
@@ -991,15 +995,4 @@
     padding-left: var(--po-space-4);
     display: grid;
     gap: 2px;
-}
-
-@media (max-width: 960px) {
-    .azure-ops-page ::deep .azure-command-kpis {
-        order: -2;
-    }
-
-    .azure-ops-page ::deep .azure-command-actions {
-        order: -1;
-        justify-content: flex-start;
-    }
 }

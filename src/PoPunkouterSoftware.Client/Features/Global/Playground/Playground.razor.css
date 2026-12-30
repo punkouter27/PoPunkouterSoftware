@@ -69,8 +69,8 @@
 .pg-canvas-wrap {
     position: relative;
     width: 100%;
-    height: clamp(340px, calc(100dvh - 21rem), 520px);
-    min-height: 340px;
+    height: clamp(310px, calc(100dvh - 25rem), 445px);
+    min-height: 310px;
     border: 1px solid var(--po-border);
     border-radius: var(--po-radius-md);
     overflow: hidden;
@@ -93,9 +93,11 @@
     position: absolute;
     top: var(--po-space-2);
     left: var(--po-space-2);
+    max-width: calc(100% - var(--po-space-4));
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--po-space-2);
+    gap: 4px var(--po-space-2);
     padding: 4px var(--po-space-3);
     border-radius: var(--po-radius-pill);
     background: var(--po-surface);
@@ -103,6 +105,10 @@
     font-size: var(--po-text-xs);
     color: var(--po-text);
     pointer-events: none;
+}
+
+.pg-hud-pill > span {
+    white-space: nowrap;
 }
 
 .pg-selected-hud {

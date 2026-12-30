@@ -46,7 +46,6 @@ else if (_summary is not null)
                 @(shownAttention switch { 0 => "Everything looks good", 1 => "1 item needs attention", var n => $"{n} items need attention" })
             </h1>
             <AzureStatusNarrative Summary="@CurrentAiSummary" Tone="@narrativeTone" />
-            <AzureWhatChanged Delta="@summary.Changes" />
             <div class="azure-command-meta">
                 <AppHint Focusable="true"
                          Text="@($"Health, cost and uptime on this page are from the last full Azure scan, {ageLabel}.{(summary.IsStale ? " That is past the freshness window, so treat them as a snapshot rather than as the state of the estate now." : "")}")">
@@ -80,6 +79,9 @@ else if (_summary is not null)
                 <AppHint Focusable="true" Text="Rescan runs a full Azure subscription scan (about 30 seconds); progress streams live and you can leave the page." />
             </div>
         }
+        <div class="azure-command-feed">
+            <AzureWhatChanged Delta="@summary.Changes" />
+        </div>
     </header>
 
     @if (_refreshing)

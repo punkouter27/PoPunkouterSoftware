@@ -238,6 +238,8 @@
     width: 28px !important;
     min-width: 28px !important;
     height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
     padding: 0 !important;
     border-radius: var(--po-radius-sm) !important;
     display: inline-flex !important;

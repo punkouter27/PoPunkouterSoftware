@@ -100,7 +100,7 @@
                         <RadzenButton Text="@(!isGo ? "Auto-create off" : "Pause auto-create")" Icon="stop"
                                       ButtonStyle="@(!isGo ? ButtonStyle.Base : ButtonStyle.Danger)"
                                       Variant="@(!isGo ? Variant.Outlined : Variant.Filled)"
-                                      Size="ButtonSize.Small"
+                                      Size="ButtonSize.Small" class="factory-state-btn"
                                       Click="StopAutoCreateAsync"
                                       Disabled="@(_acting || !isGo)"
                                       IsBusy="@_stoppingAutoCreate" BusyText="Stopping…"

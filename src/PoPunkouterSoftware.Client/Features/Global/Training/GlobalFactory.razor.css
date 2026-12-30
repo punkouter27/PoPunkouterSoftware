@@ -91,6 +91,13 @@
     margin-left: auto;
 }
 
+::deep .factory-state-btn.rz-state-disabled {
+    opacity: 0.82 !important;
+    color: var(--po-text-muted) !important;
+    border-color: var(--po-border) !important;
+    background: var(--po-surface) !important;
+}
+
 .factory-active {
     margin-bottom: var(--po-space-3);
 }
