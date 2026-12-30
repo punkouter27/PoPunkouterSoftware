@@ -91,14 +91,20 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
 
         if (!UniteSandbox.IsEnabled)
         {
-            // Refresh the brains snapshot (App_Data/global/brains.json) now, not at the next crawl: Step 2 reads each
-            // behaviour's "Brain:" badge from it, and said "none in the store yet" for a brain just published (2026-12-05).
-            // Best effort: the brain is published either way.
-            var (refreshed, refreshOut) = await RunPythonAsync(Path.Combine(root, "scripts", "global"),
-                ["-X", "utf8", "build_global_data.py", "--only", "brains"], ct);
-            log.AppendLine(refreshed
-                ? "Brain list refreshed: UNITE Home shows the new brain."
-                : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
+            // Refresh the brains snapshot (App_Data/global/brains.json) in the background so Mark Complete does not
+            // block the UI waiting on a full crawl subprocess; unite/brains.json is already updated by brains.py publish.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await RunPythonAsync(Path.Combine(root, "scripts", "global"),
+                        ["-X", "utf8", "build_global_data.py", "--only", "brains"], CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "Background brains snapshot refresh failed after publishing {Brain}", name);
+                }
+            }, CancellationToken.None);
 
             log.AppendLine("The brain is in the shared brain store's index: the Azure site shows it now. unite/brains.json (its git snapshot) changed: commit it with the next git sync.");
         }

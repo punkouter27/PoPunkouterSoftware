@@ -463,7 +463,14 @@ internal static partial class GlobalBehaviourEndpoints
                 autoPublisher?.TryAutoPublishInBackground(record.Id, candidate.PolicySha256);
         }
 
-        return [.. result.OrderByDescending(c => c.ProducedAt)];
+        var ordered = result.OrderByDescending(c => c.ProducedAt).ToList();
+        if (autoPublisher is not null && record.Status != BehaviourStatuses.Complete && !record.Retired)
+        {
+            var passing = ordered.FirstOrDefault(c => c.MeetsContract && !string.IsNullOrWhiteSpace(c.PolicySha256));
+            if (passing is not null)
+                autoPublisher.TryAutoPublishInBackground(record.Id, passing.PolicySha256);
+        }
+        return ordered;
     }
 
     /// <summary>

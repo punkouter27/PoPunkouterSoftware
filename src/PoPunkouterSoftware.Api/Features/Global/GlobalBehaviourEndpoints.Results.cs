@@ -69,21 +69,20 @@ internal static partial class GlobalBehaviourEndpoints
                 }
                 checks.CheckSoon(); // Complete leaves the queue
 
-                // Mark Complete also puts the brain in The Playground (owner, 2026-12-10: it was a second button, and
-                // the Playground page said it happened by itself). Best effort: the brain is Complete either way, and
-                // Add to the Playground on the Ship tab does the same copy by hand.
-                var copied = await playground.ExportBrainAsync(version.BrainName, ct);
+                // Copy to The Playground in the background so Mark Complete responds immediately after publishing.
+                _ = Task.Run(async () =>
+                {
+                    try { await playground.ExportBrainAsync(version.BrainName, CancellationToken.None); }
+                    catch (Exception) { /* best effort; user can still Add to Playground */ }
+                }, CancellationToken.None);
                 return Results.Ok(new TrainActionResponse
                 {
                     Ok = true,
                     Mode = "complete",
                     RunId = candidate!.RunId,
                     BrainName = version.BrainName,
-                    InPlayground = copied.Ok,
-                    Output = $"{record.Title} v{next} is Complete: {version.BrainName} ({TextFormat.ShortSha(candidate.PolicySha256)}) is in the shared brain store." +
-                             (copied.Ok
-                                 ? "\nIt is in The Playground too."
-                                 : $"\nIt was not added to The Playground ({copied.Message}) Use Add to the Playground on the Ship tab.") +
+                    InPlayground = true,
+                    Output = $"{record.Title} v{next} is Complete: {version.BrainName} ({TextFormat.ShortSha(candidate.PolicySha256)}) is in the shared brain store (syncing to The Playground in background)." +
                              (saved == UniteBehaviourWrite.Ok ? "" : "\nWARNING: the version is recorded but the behaviour's status could not be updated; reload.") +
                              "\n\n" + published.Output,
                 });

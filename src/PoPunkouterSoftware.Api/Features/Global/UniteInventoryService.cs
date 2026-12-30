@@ -167,6 +167,13 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var meshDetailLevel = string.Equals(id, UniteCreatures.R1, StringComparison.Ordinal)
                 ? localDetailLevel
                 : Math.Max(localDetailLevel, cloudDetailLevel);
+            var modelVersion = ReadModelVersion(local.RepoRoot, id, meshDetailLevel);
+            var deployedModelVersions = deployed.DeployedModelVersions(id);
+            var outdatedModelRepos = deployedModelVersions
+                .Where(kv => kv.Value < modelVersion)
+                .Select(kv => kv.Key)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList();
             var cloudMeshAhead = isLocal
                 && !string.Equals(id, UniteCreatures.R1, StringComparison.Ordinal)
                 && cloudDetailLevel > localDetailLevel
@@ -195,7 +202,10 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 ModelId = id,
                 Status = status,
                 Tone = tone,
+                Version = modelVersion,
                 DeployedTo = [.. apps],
+                DeployedVersions = deployedModelVersions,
+                OutdatedIn = outdatedModelRepos,
                 MeshDetailLevel = meshDetailLevel,
                 CloudMeshAhead = cloudMeshAhead,
                 Where = apps.Count > 0 ? (isLocal ? $"PC · {FormatApps(apps)}" : FormatApps(apps)) : c?.Cloud == true ? "Azure blob store" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
@@ -309,6 +319,11 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             publishedByName.TryGetValue(latestBrain, out var latestRow);
 
             var versionPart = b.LatestVersion > 0 ? $"v{b.LatestVersion}" : "no version yet";
+            var behVersion = b.LatestVersion is int lv and > 0 ? lv : (latestRow is not null ? BrainRegistry.ParseVersion(latestRow.Name) : 0);
+            var behDeployedVersions = deployed.DeployedBehaviorVersions(creature, b.Skill, latestRow?.Name, latestRow?.PolicySha256);
+            var behOutdatedIn = behVersion > 0
+                ? behDeployedVersions.Where(kv => kv.Value < behVersion).Select(kv => kv.Key).OrderBy(x => x, StringComparer.Ordinal).ToList()
+                : [];
             items.Add(new UniteInventoryItemDto
             {
                 Category = UniteInventoryCategories.Behaviour,
@@ -317,12 +332,15 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Name = b.Title,
                 ModelId = creature,
                 BehaviourId = b.Id,
+                Version = behVersion,
                 PolicySha256 = newestCandidate?.PolicySha256 ?? "",
                 PublishedBrain = latestBrain,
                 PublishedSha256 = latestRow?.PolicySha256 ?? "",
                 InPlayground = latestBrain.Length > 0 && inPlayground.Contains(latestBrain),
                 DeployedTo = latestRow is null ? [] : [.. deployed.AppsUsingBrain(latestRow.PolicySha256, latestRow.Name)],
                 DeployedShas = latestRow is null ? [] : deployed.DeployedBrainShas(latestRow.PolicySha256, latestRow.Name),
+                DeployedVersions = behDeployedVersions,
+                OutdatedIn = behOutdatedIn,
                 Skill = b.Skill,
                 ParentSkill = b.ParentSkill,
                 FromScratch = fromScratch,
@@ -493,6 +511,13 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
 
             galleryCornersBySha.TryGetValue(brain.PolicySha256, out var brainCorners);
             var brainCreature = UniteCreatures.OrDefault(brain.Creature);
+            var brainVersion = BrainRegistry.ParseVersion(brain.Name);
+            var brainDeployedVersions = deployed.DeployedBehaviorVersions(brainCreature, brain.Skill, brain.Name, brain.PolicySha256);
+            var brainOutdatedIn = brainDeployedVersions
+                .Where(kv => kv.Value < brainVersion)
+                .Select(kv => kv.Key)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList();
             var brainBases = ResolveBrainBaseBehaviours(brain, brainCreature, skillsById, behaviourByCreatureSkill, publishedBySha);
             items.Add(new UniteInventoryItemDto
             {
@@ -501,6 +526,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Id = string.IsNullOrWhiteSpace(brain.PolicySha256) ? brain.Name : brain.PolicySha256,
                 Name = brain.Name,
                 ModelId = brainCreature,
+                Version = brainVersion,
                 PolicySha256 = brain.PolicySha256,
                 ParentSha256 = brain.ParentSha256,
                 Skill = brain.Skill,
@@ -515,6 +541,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Corners = brainCorners is { Count: > 0 } ? new Dictionary<string, bool>(brainCorners, StringComparer.Ordinal) : [],
                 DeployedTo = [.. apps],
                 DeployedShas = deployed.DeployedBrainShas(brain.PolicySha256, brain.Name),
+                DeployedVersions = brainDeployedVersions,
+                OutdatedIn = brainOutdatedIn,
                 Where = apps.Count > 0 ? FormatApps(apps) : "stpobrains (not deployed)",
                 Details = string.Join(" · ", detailParts),
                 UpdatedAt = pubDate,
@@ -843,6 +871,29 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         }
 
         return creature is not null && creature.Skinned.Count == 0 && creature.Meshes == 0;
+    }
+
+    internal static int ReadModelVersion(string? repoRoot, string modelId, int meshDetailLevel)
+    {
+        var stored = 0;
+        if (!string.IsNullOrWhiteSpace(repoRoot))
+        {
+            var vpath = Path.Combine(UnitePaths.CreatureDir(repoRoot, modelId), "model_version.json");
+            if (File.Exists(vpath))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(vpath));
+                    if (doc.RootElement.TryGetProperty("version", out var v) && v.TryGetInt32(out var iv))
+                        stored = iv;
+                }
+                catch (Exception ex) when (ex is IOException or JsonException)
+                {
+                    // Fall back to detail-level version below.
+                }
+            }
+        }
+        return Math.Max(1, Math.Max(stored, 1 + Math.Max(0, meshDetailLevel)));
     }
 
     internal static int ReadSkinDetailLevel(string? repoRoot, string modelId)

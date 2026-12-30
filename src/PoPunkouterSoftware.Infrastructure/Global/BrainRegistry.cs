@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace PoPunkouterSoftware.Infrastructure;
 
@@ -12,7 +14,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// The text is written the way the index's own tools write it (2-space indent, no ASCII escaping, the file's line ending
 /// and final newline), so an update touches only the entry's lines.
 /// </summary>
-public static class BrainRegistry
+public static partial class BrainRegistry
 {
     private static readonly JsonSerializerOptions LfOptions = new()
     {
@@ -35,7 +37,19 @@ public static class BrainRegistry
     public const string Unchanged = "already listed";
 
     /// <summary>What the exporter knows about the brain: the store entry and the sidecar it fetched next to the .onnx.</summary>
-    public sealed record Brain(string Name, string App, string Status, string PolicySha256, string RelativeOnnxPath, JsonObject? Sidecar);
+    public sealed record Brain(string Name, string App, string Status, string PolicySha256, string RelativeOnnxPath, JsonObject? Sidecar,
+        int? Version = null, int? ModelVersion = null);
+
+    public static int ParseVersion(string? brainName)
+    {
+        if (string.IsNullOrWhiteSpace(brainName))
+            return 1;
+        var m = VersionRegex().Match(brainName);
+        return m.Success && int.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : 1;
+    }
+
+    [GeneratedRegex(@"_v(\d+)(?:_|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex VersionRegex();
 
     /// <summary>The index with the brain listed, and how (<see cref="Added"/>, <see cref="Updated"/>, <see cref="Unchanged"/>).
     /// Json is null when nothing needs writing; Problem is set (and nothing is written) when the index is not one.</summary>
@@ -87,6 +101,9 @@ public static class BrainRegistry
         string? Short(string key) => Str(key) is { Length: >= 16 } sha ? sha[..16] : null;
 
         yield return ("name", b.Name);
+        yield return ("version", b.Version ?? Int("version") ?? ParseVersion(b.Name));
+        if (b.ModelVersion is { } mv && mv > 0)
+            yield return ("model_version", mv);
         yield return ("path", b.RelativeOnnxPath);
         yield return ("app", b.App);
         yield return ("creature", Str("creature"));

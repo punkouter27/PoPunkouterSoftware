@@ -2,6 +2,36 @@
   "_comment": "Written by unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-robot-ostrich-racer-aero-lean-20261230-094907",
+      "title": "UNITE: lean_bow on robot_ostrich_racer",
+      "brain": "robot_ostrich_racer_aero_lean_20261230_094907",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "lean_bow",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
+      "slug": "unite-racing-panther-stand-20261230-205621",
+      "title": "UNITE: stand on racing_panther",
+      "brain": "racing_panther_stand_20261230_205621",
+      "app": "UNITE",
+      "creature": "racing_panther",
+      "skill": "stand",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-racing-beetle-bot-finish-cheer-20261230-044928",
       "title": "UNITE: cheer_shake on racing_beetle_bot",
       "brain": "racing_beetle_bot_finish_cheer_20261230_044928",
@@ -30,6 +60,21 @@
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
+    },
+    {
+      "slug": "unite-factory-colab-robot-ostrich-racer-cheer-shake-20261230-112411",
+      "title": "UNITE: cheer_shake on robot_ostrich_racer",
+      "brain": "factory_colab_robot_ostrich_racer_cheer_shake_20261230_112411",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "cheer_shake",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
     },
     {
       "slug": "unite-audience-spider8-stretch-tall-20261230-090419",
@@ -1079,6 +1124,21 @@
       "passed": 5,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-run",
+      "title": "UNITE: crawl on test_bball_worm",
+      "brain": "run",
+      "app": "UNITE",
+      "creature": "test_bball_worm",
+      "skill": "crawl",
+      "date": "2026-12-21",
+      "unite": false,
+      "portable": false,
+      "passed": 0,
+      "conditions": 10,
+      "verdict": "Not UNITE-ready yet: only this app can use it.",
       "before": null
     },
     {

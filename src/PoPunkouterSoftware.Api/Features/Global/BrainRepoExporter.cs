@@ -596,8 +596,11 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             var sidecarPath = Path.ChangeExtension(onnx, ".json");
             var sidecar = File.Exists(sidecarPath) ? JsonNode.Parse(File.ReadAllText(sidecarPath)) as JsonObject : null;
             var relative = Path.GetRelativePath(Path.Combine(workspace, target.Repo), onnx).Replace('\\', '/');
+            var skinLv = UniteInventoryService.ReadSkinDetailLevel(local.RepoRoot, brain.Creature);
+            var modelVer = UniteInventoryService.ReadModelVersion(local.RepoRoot, brain.Creature, skinLv);
             var result = BrainRegistry.Upsert(File.ReadAllText(path), new BrainRegistry.Brain(
-                brain.Name, brain.App.Length > 0 ? brain.App : "UNITE", brain.Status, brain.PolicySha256, relative, sidecar));
+                brain.Name, brain.App.Length > 0 ? brain.App : "UNITE", brain.Status, brain.PolicySha256, relative, sidecar,
+                Version: BrainRegistry.ParseVersion(brain.Name), ModelVersion: modelVer));
             if (result.Problem is { } problem)
                 return $"{display} not changed: {problem}.";
             if (result.Json is { } json)

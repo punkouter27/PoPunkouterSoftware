@@ -1039,6 +1039,27 @@ def build_blender_skin(
     out_glb = cdir / BS.SKIN
     BS._write_glb(out_glb, gltf, bytes(bin_.data))
     _stamp_import_json(cdir, target_level)
+    # Bump creatures/<id>/model_version.json so exported apps and UNITE Home detect the newer model version.
+    vpath = cdir / "model_version.json"
+    prev_ver = 1
+    if vpath.is_file():
+        try:
+            prev_ver = max(1, int(json.loads(vpath.read_text(encoding="utf-8")).get("version") or 1))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            prev_ver = 1
+    model_version = max(prev_ver + 1, 1 + target_level)
+    vpath.write_text(
+        json.dumps(
+            {
+                "version": model_version,
+                "skin_detail_level": target_level,
+                "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     lod_files = _export_decimated_lods(cdir) if export_lods else []
     blend_file = cdir / "source.blend"
     blend_rel = f"creatures/{cid}/source.blend" if save_blend and blend_file.is_file() else None
@@ -1055,6 +1076,7 @@ def build_blender_skin(
         "ok": True,
         "id": cid,
         "creature": cid,
+        "model_version": model_version,
         "skin_glb": rel_glb,
         "blend_file": blend_rel,
         "lods": lod_files,

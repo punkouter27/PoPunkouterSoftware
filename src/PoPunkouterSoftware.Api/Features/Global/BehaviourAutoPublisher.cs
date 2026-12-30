@@ -6,8 +6,8 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Auto-publishes a 100%-passing candidate as Complete when Software Factory is in GO mode
-/// (<c>Paused == false &amp;&amp; AutoCreate == true</c>). Manual runs wait for the owner to click Mark Complete in 3D Watch.
+/// Auto-publishes any 100%-passing candidate (5/5 virtual or 10/10 physical checks) as Complete automatically,
+/// without requiring manual "Mark Complete" clicks or Software Factory AutoCreate mode.
 /// </summary>
 public sealed class BehaviourAutoPublisher(
     UniteBehaviourStore store,
@@ -22,24 +22,8 @@ public sealed class BehaviourAutoPublisher(
 {
     private readonly ConcurrentDictionary<string, byte> _inFlight = new(StringComparer.Ordinal);
 
-    /// <summary>True when Software Factory is in GO mode (unpaused with automated creation/completion enabled).</summary>
-    public async Task<bool> IsFactoryGoAsync(CancellationToken ct)
-    {
-        try
-        {
-            FactoryControls.Snapshot? controls = null;
-            if (local.RepoRoot is { } root)
-                controls = FactoryControls.Read(root);
-            else if (factoryCloud.IsEnabled && await factoryCloud.ReadControlsAsync(ct) is { } node)
-                controls = FactoryControls.Parse(node);
-            return controls is { Paused: false, AutoCreate: true };
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "Could not determine Software Factory GO state for auto-publish");
-            return false;
-        }
-    }
+    /// <summary>True when auto-completion of passing candidates is allowed (always enabled when publisher is available).</summary>
+    public Task<bool> IsFactoryGoAsync(CancellationToken ct) => Task.FromResult(publisher.IsAvailable);
 
     /// <summary>Schedules a non-blocking auto-publish check for <paramref name="behaviourId"/> / <paramref name="policySha256"/>.</summary>
     public void TryAutoPublishInBackground(string behaviourId, string policySha256)
@@ -53,7 +37,7 @@ public sealed class BehaviourAutoPublisher(
         {
             try
             {
-                if (!await IsFactoryGoAsync(CancellationToken.None))
+                if (!publisher.IsAvailable)
                     return;
 
                 var (_, record, etag) = await store.GetAsync(behaviourId, CancellationToken.None);

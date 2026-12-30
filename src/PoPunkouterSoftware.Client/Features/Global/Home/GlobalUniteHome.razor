@@ -309,6 +309,10 @@
                                         <div class="unite-model-meta">
                                             <div class="unite-model-title-line">
                                                 <strong class="unite-model-name" title="@model.Id">@model.Name</strong>
+                                                @if (model.Model.Version > 0)
+                                                {
+                                                    <SeverityBadge Tone="StatusTone.Muted" Text="@($"v{model.Model.Version}")" />
+                                                }
                                                 <span class="unite-home-cat" data-cat="@model.Model.Category">@model.Model.CategoryLabel</span>
                                             </div>
                                             @if (CompactModelDetails(model.Model.Details) is { Length: > 0 } subDetails)
@@ -352,13 +356,18 @@
                                             {
                                                 @foreach (var repo in deployedRepos)
                                                 {
-                                                    <SeverityBadge Tone="StatusTone.Good" Text="@repo" />
+                                                    var repoBadge = DeployedRepoBadge(model, repo);
+                                                    <span title="@repoBadge.Tooltip">
+                                                        <SeverityBadge Tone="@repoBadge.Tone" Text="@repoBadge.Text" />
+                                                    </span>
                                                 }
                                             }
                                             else
                                             {
+                                                var anyBehind = deployedRepos.Any(r => IsModelBehindInRepo(model, r));
                                                 <span title="@string.Join(", ", deployedRepos)">
-                                                    <SeverityBadge Tone="StatusTone.Good" Text="@($"{deployedRepos.Count} repos")" />
+                                                    <SeverityBadge Tone="@(anyBehind ? StatusTone.Warn : StatusTone.Good)"
+                                                                   Text="@(anyBehind ? $"{deployedRepos.Count} repos · update" : $"{deployedRepos.Count} repos")" />
                                                 </span>
                                             }
                                         </div>
@@ -386,9 +395,13 @@
                                     <div class="unite-model-actions-cell" @onclick:stopPropagation="true">
                                         @if (canExportModel)
                                         {
-                                            <RadzenButton Text="Export" Icon="upload" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
+                                            var hasOutdatedRepo = DeployedReposForModel(model).Any(r => IsModelBehindInRepo(model, r));
+                                            <RadzenButton Text="@(hasOutdatedRepo ? "Update" : "Export")" Icon="upload"
+                                                          ButtonStyle="@(hasOutdatedRepo ? ButtonStyle.Warning : ButtonStyle.Primary)"
+                                                          Variant="Variant.Outlined"
                                                           Size="ButtonSize.ExtraSmall" Click="@(() => { _openModelMenuId = null; _ = OpenExportModalAsync(model); })"
-                                                          aria-label="@($"Export {model.Name} to a repo")" />
+                                                          title="@(hasOutdatedRepo ? $"Export newer version (v{model.Model.Version}) of {model.Name} to deployed repos" : $"Export {model.Name} to a repo")"
+                                                          aria-label="@(hasOutdatedRepo ? $"Update {model.Name} in deployed repos" : $"Export {model.Name} to a repo")" />
                                         }
                                         else
                                         {
@@ -506,6 +519,18 @@
                                                                     <span class="unite-home-posture" data-posture="@posture">@UnitePostures.Label(posture)</span>
                                                                 }
                                                                 <span class="unite-home-name" title="@item.Name">@item.Name</span>
+                                                                @if (item.Version > 0)
+                                                                {
+                                                                    <SeverityBadge Tone="StatusTone.Muted" Text="@($"v{item.Version}")" />
+                                                                }
+                                                                @if (item.OutdatedIn.Count > 0)
+                                                                {
+                                                                    var firstBehind = item.OutdatedIn[0];
+                                                                    var depVer = item.DeployedVersions.TryGetValue(firstBehind, out var dv) ? dv : 1;
+                                                                    <span title="@($"Newer behavior v{item.Version} available ({string.Join(", ", item.OutdatedIn)} has v{depVer})")">
+                                                                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"{firstBehind} v{depVer}→v{item.Version}")" />
+                                                                    </span>
+                                                                }
                                                                 @if (item.IsBaseSkill)
                                                                 {
                                                                     <span class="unite-home-base-pill" title="Base skill inherited by child behaviors">Base</span>

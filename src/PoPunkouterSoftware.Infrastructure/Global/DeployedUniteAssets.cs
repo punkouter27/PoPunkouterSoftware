@@ -11,9 +11,12 @@ namespace PoPunkouterSoftware.Infrastructure;
 public sealed class DeployedUniteAssets
 {
     private readonly Dictionary<string, SortedSet<string>> _models = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, int>> _modelVersions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SortedSet<string>> _brainShas = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SortedSet<string>> _brainNames = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, string>> _appBrainShas = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, int>> _appBrainVersions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, int>> _appSkillVersions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _appRawShas = new(StringComparer.Ordinal);
 
     /// <summary>How many sibling UNITE app folders were found beside this repo.</summary>
@@ -27,6 +30,53 @@ public sealed class DeployedUniteAssets
 
     /// <summary>True when at least one sibling UNITE app deploys <paramref name="creatureId"/>.</summary>
     public bool IsModelDeployed(string? creatureId) => AppsUsingModel(creatureId).Count > 0;
+
+    /// <summary>Per-repo deployed model version (v1, v2, ...) read from each repo's <c>unite/deployed.json</c>.</summary>
+    public Dictionary<string, int> DeployedModelVersions(string? creatureId)
+    {
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(creatureId))
+            return result;
+        foreach (var repo in AppsUsingModel(creatureId))
+        {
+            if (_modelVersions.TryGetValue(creatureId, out var map) && map.TryGetValue(repo, out var ver) && ver > 0)
+                result[repo] = ver;
+            else
+                result[repo] = 1;
+        }
+        return result;
+    }
+
+    /// <summary>Per-repo highest deployed behavior/brain version for a creature's skill or brain name.</summary>
+    public Dictionary<string, int> DeployedBehaviorVersions(string? creatureId, string? skill, string? brainName, string? policySha256 = null)
+    {
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        var repos = new SortedSet<string>(AppsUsingBrain(policySha256, brainName), StringComparer.Ordinal);
+        var skillKey = !string.IsNullOrWhiteSpace(creatureId) && !string.IsNullOrWhiteSpace(skill)
+            ? $"{creatureId.Trim()}__{skill.Trim()}"
+            : null;
+        if (skillKey is not null)
+        {
+            foreach (var (repo, bySkill) in _appSkillVersions)
+            {
+                if (bySkill.ContainsKey(skillKey))
+                    repos.Add(repo);
+            }
+        }
+        var trimmedName = brainName?.Trim() ?? "";
+        foreach (var repo in repos)
+        {
+            var ver = 0;
+            if (trimmedName.Length > 0 && _appBrainVersions.TryGetValue(repo, out var byName) && byName.TryGetValue(trimmedName, out var bv))
+                ver = Math.Max(ver, bv);
+            if (skillKey is not null && _appSkillVersions.TryGetValue(repo, out var bySkill) && bySkill.TryGetValue(skillKey, out var sv))
+                ver = Math.Max(ver, sv);
+            if (ver <= 0 && trimmedName.Length > 0)
+                ver = BrainRegistry.ParseVersion(trimmedName);
+            result[repo] = ver > 0 ? ver : 1;
+        }
+        return result;
+    }
 
     /// <summary>Sibling apps that deploy the brain identified by <paramref name="policySha256"/> or <paramref name="name"/>.</summary>
     public IReadOnlyList<string> AppsUsingBrain(string? policySha256, string? name)
@@ -75,16 +125,21 @@ public sealed class DeployedUniteAssets
         }
         if (registryJson is not null)
         {
-            foreach (var (name, sha, creature) in ParseRegistry(registryJson))
-                RecordBrain(repo, name, sha, creature);
+            foreach (var (name, sha, creature, skill, version) in ParseRegistryFull(registryJson))
+                RecordBrain(repo, name, sha, creature, skill, version);
         }
         if (deployedJson is not null)
         {
-            foreach (var (modelId, brains) in ParseDeployedJson(deployedJson))
+            foreach (var (modelId, modelVersion, brains, brainVersions) in ParseDeployedJsonFull(deployedJson))
             {
                 Add(_models, modelId, repo);
+                RecordModelVersion(modelId, repo, modelVersion);
                 foreach (var b in brains)
+                {
                     Add(_brainNames, b, repo);
+                    var bv = brainVersions.TryGetValue(b, out var v) && v > 0 ? v : BrainRegistry.ParseVersion(b);
+                    RecordAppBrainVersion(repo, b, bv);
+                }
             }
         }
     }
@@ -247,6 +302,22 @@ public sealed class DeployedUniteAssets
                 Add(_models, id, repo);
         }
 
+        var deployedPath = Path.Combine(repoDir, "unite", "deployed.json");
+        if (TryRead(deployedPath) is { } deployedJson)
+        {
+            foreach (var (modelId, modelVersion, brains, brainVersions) in ParseDeployedJsonFull(deployedJson))
+            {
+                Add(_models, modelId, repo);
+                RecordModelVersion(modelId, repo, modelVersion);
+                foreach (var b in brains)
+                {
+                    Add(_brainNames, b, repo);
+                    var bv = brainVersions.TryGetValue(b, out var v) && v > 0 ? v : BrainRegistry.ParseVersion(b);
+                    RecordAppBrainVersion(repo, b, bv);
+                }
+            }
+        }
+
         var registryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             Path.Combine(repoDir, "agents", "registry.json"),
@@ -258,8 +329,8 @@ public sealed class DeployedUniteAssets
         {
             if (TryRead(regPath) is not { } regJson)
                 continue;
-            foreach (var (name, sha, creature) in ParseRegistry(regJson))
-                RecordBrain(repo, name, sha, creature);
+            foreach (var (name, sha, creature, skill, version) in ParseRegistryFull(regJson))
+                RecordBrain(repo, name, sha, creature, skill, version);
         }
 
         var brainsDir = Path.Combine(repoDir, target.Folder.Replace('/', Path.DirectorySeparatorChar));
@@ -270,14 +341,16 @@ public sealed class DeployedUniteAssets
         {
             var folderName = Path.GetFileName(sub);
             Add(_brainNames, folderName, repo);
+            RecordAppBrainVersion(repo, folderName, BrainRegistry.ParseVersion(folderName));
             foreach (var file in Directory.EnumerateFiles(sub, "*.json"))
             {
                 if (file.EndsWith(".training.json", StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (TryRead(file) is not { } sidecarJson)
                     continue;
-                var (policyName, sha, creature) = ParseSidecar(sidecarJson);
-                RecordBrain(repo, policyName, sha, creature);
+                var (policyName, sha, creature, skill) = ParseSidecarFull(sidecarJson);
+                var ver = BrainRegistry.ParseVersion(folderName);
+                RecordBrain(repo, policyName, sha, creature, skill, ver);
                 if (!string.IsNullOrWhiteSpace(sha))
                     RecordAppBrainSha(repo, folderName, sha);
             }
@@ -316,9 +389,12 @@ public sealed class DeployedUniteAssets
     }
 
     /// <summary>Policies listed in a sibling app's <c>agents/registry.json</c>.</summary>
-    public static List<(string Name, string Sha256, string Creature)> ParseRegistry(string json)
+    public static List<(string Name, string Sha256, string Creature)> ParseRegistry(string json) =>
+        [.. ParseRegistryFull(json).Select(x => (x.Name, x.Sha256, x.Creature))];
+
+    public static List<(string Name, string Sha256, string Creature, string Skill, int Version)> ParseRegistryFull(string json)
     {
-        var items = new List<(string, string, string)>();
+        var items = new List<(string, string, string, string, int)>();
         try
         {
             using var doc = JsonDocument.Parse(json);
@@ -336,8 +412,12 @@ public sealed class DeployedUniteAssets
                 if (sha.Length == 0)
                     sha = Text(entry, "sha256");
                 var creature = Text(entry, "creature");
+                var skill = Text(entry, "skill");
+                var ver = IntProp(entry, "version");
+                if (ver <= 0)
+                    ver = BrainRegistry.ParseVersion(name);
                 if (name.Length > 0 || sha.Length > 0 || creature.Length > 0)
-                    items.Add((name, sha, creature));
+                    items.Add((name, sha, creature, skill, ver));
             }
         }
         catch (JsonException)
@@ -351,23 +431,34 @@ public sealed class DeployedUniteAssets
     /// <summary>Brain identity and creature read from a deployed sidecar <c>*.json</c> under <c>unite/brains/&lt;name&gt;/</c>.</summary>
     public static (string PolicyName, string Sha256, string Creature) ParseSidecar(string json)
     {
+        var (n, s, c, _) = ParseSidecarFull(json);
+        return (n, s, c);
+    }
+
+    public static (string PolicyName, string Sha256, string Creature, string Skill) ParseSidecarFull(string json)
+    {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
-                return ("", "", "");
+                return ("", "", "", "");
 
             var sha = Text(root, "policy_sha256");
             if (sha.Length == 0)
                 sha = Text(root, "sha256");
-            return (Text(root, "policy_name"), sha, Text(root, "creature"));
+            return (Text(root, "policy_name"), sha, Text(root, "creature"), Text(root, "skill"));
         }
         catch (JsonException)
         {
-            return ("", "", "");
+            return ("", "", "", "");
         }
     }
+
+    private static int IntProp(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i)
+            ? i
+            : 0;
 
     private static string? TryRead(string path)
     {
@@ -387,9 +478,12 @@ public sealed class DeployedUniteAssets
             : "";
 
     /// <summary>Models and their deployed brain names from a consumer repo's <c>unite/deployed.json</c>.</summary>
-    public static List<(string ModelId, List<string> Brains)> ParseDeployedJson(string json)
+    public static List<(string ModelId, List<string> Brains)> ParseDeployedJson(string json) =>
+        [.. ParseDeployedJsonFull(json).Select(x => (x.ModelId, x.Brains))];
+
+    public static List<(string ModelId, int ModelVersion, List<string> Brains, Dictionary<string, int> BrainVersions)> ParseDeployedJsonFull(string json)
     {
-        var items = new List<(string, List<string>)>();
+        var items = new List<(string, int, List<string>, Dictionary<string, int>)>();
         try
         {
             using var doc = JsonDocument.Parse(json);
@@ -403,16 +497,31 @@ public sealed class DeployedUniteAssets
             foreach (var prop in models.EnumerateObject())
             {
                 var brains = new List<string>();
-                if (prop.Value.ValueKind == JsonValueKind.Object
-                    && prop.Value.TryGetProperty("brains", out var list) && list.ValueKind == JsonValueKind.Array)
+                var brainVersions = new Dictionary<string, int>(StringComparer.Ordinal);
+                var modelVersion = 1;
+                if (prop.Value.ValueKind == JsonValueKind.Object)
                 {
-                    foreach (var b in list.EnumerateArray())
+                    var mv = IntProp(prop.Value, "model_version");
+                    var skinLv = IntProp(prop.Value, "skin_detail_level");
+                    modelVersion = Math.Max(1, Math.Max(mv, 1 + skinLv));
+                    if (prop.Value.TryGetProperty("brains", out var list) && list.ValueKind == JsonValueKind.Array)
                     {
-                        if (b.ValueKind == JsonValueKind.String && b.GetString()?.Trim() is { Length: > 0 } brainName)
-                            brains.Add(brainName);
+                        foreach (var b in list.EnumerateArray())
+                        {
+                            if (b.ValueKind == JsonValueKind.String && b.GetString()?.Trim() is { Length: > 0 } brainName)
+                                brains.Add(brainName);
+                        }
+                    }
+                    if (prop.Value.TryGetProperty("brain_versions", out var bvObj) && bvObj.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var bp in bvObj.EnumerateObject())
+                        {
+                            if (bp.Value.ValueKind == JsonValueKind.Number && bp.Value.TryGetInt32(out var v) && v > 0)
+                                brainVersions[bp.Name] = v;
+                        }
                     }
                 }
-                items.Add((prop.Name, brains));
+                items.Add((prop.Name, modelVersion, brains, brainVersions));
             }
         }
         catch (JsonException)
@@ -423,10 +532,43 @@ public sealed class DeployedUniteAssets
         return items;
     }
 
-    private void RecordBrain(string repo, string? name, string? sha, string? creature)
+    private void RecordModelVersion(string modelId, string repo, int version)
+    {
+        if (string.IsNullOrWhiteSpace(modelId) || string.IsNullOrWhiteSpace(repo) || version <= 0)
+            return;
+        if (!_modelVersions.TryGetValue(modelId, out var map))
+            _modelVersions[modelId] = map = new Dictionary<string, int>(StringComparer.Ordinal);
+        map[repo] = map.TryGetValue(repo, out var existing) ? Math.Max(existing, version) : version;
+    }
+
+    private void RecordAppBrainVersion(string repo, string brainName, int version)
+    {
+        if (string.IsNullOrWhiteSpace(repo) || string.IsNullOrWhiteSpace(brainName) || version <= 0)
+            return;
+        if (!_appBrainVersions.TryGetValue(repo, out var map))
+            _appBrainVersions[repo] = map = new Dictionary<string, int>(StringComparer.Ordinal);
+        map[brainName] = map.TryGetValue(brainName, out var existing) ? Math.Max(existing, version) : version;
+    }
+
+    private void RecordAppSkillVersion(string repo, string creature, string skill, int version)
+    {
+        if (string.IsNullOrWhiteSpace(repo) || string.IsNullOrWhiteSpace(creature) || string.IsNullOrWhiteSpace(skill) || version <= 0)
+            return;
+        var key = $"{creature.Trim()}__{skill.Trim()}";
+        if (!_appSkillVersions.TryGetValue(repo, out var map))
+            _appSkillVersions[repo] = map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        map[key] = map.TryGetValue(key, out var existing) ? Math.Max(existing, version) : version;
+    }
+
+    private void RecordBrain(string repo, string? name, string? sha, string? creature, string? skill = null, int version = 0)
     {
         Add(_brainNames, name, repo);
         Add(_models, creature, repo);
+        var ver = version > 0 ? version : BrainRegistry.ParseVersion(name);
+        if (!string.IsNullOrWhiteSpace(name))
+            RecordAppBrainVersion(repo, name, ver);
+        if (!string.IsNullOrWhiteSpace(creature) && !string.IsNullOrWhiteSpace(skill))
+            RecordAppSkillVersion(repo, creature, skill, ver);
         if (!string.IsNullOrWhiteSpace(sha))
         {
             RecordSha(repo, sha);

@@ -108,6 +108,12 @@ public sealed class UniteInventoryItemDto
 
     public List<string> DeployedTo { get; set; } = [];
     public Dictionary<string, string> DeployedShas { get; set; } = [];
+    /// <summary>Explicit integer version number (v1, v2, ...) for models (1 + skin refinements/updates) and behaviors/brains.</summary>
+    public int Version { get; set; }
+    /// <summary>Per-repo deployed version number so UNITE and target projects know when an export is behind.</summary>
+    public Dictionary<string, int> DeployedVersions { get; set; } = [];
+    /// <summary>Repos where this model or behavior is deployed at an older version or stale hash.</summary>
+    public List<string> OutdatedIn { get; set; } = [];
     /// <summary>Headless-Blender / skinned mesh detail level (0 = primitive shapes only, 1+ = skinned mesh level).</summary>
     public int MeshDetailLevel { get; set; }
     public bool CloudMeshAhead { get; set; }

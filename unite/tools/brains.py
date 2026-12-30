@@ -65,6 +65,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -302,6 +303,28 @@ def _find_app_config(start: Path) -> dict | None:
     return None
 
 
+def _parse_brain_version(name: str) -> int:
+    m = re.search(r"_v(\d+)(?:_|$)", str(name or ""))
+    return int(m.group(1)) if m else 1
+
+
+def _model_version_info(folder: Path, skin_meta: dict | None = None) -> tuple[int, int]:
+    """Return (model_version, skin_detail_level) for a UNITE creature folder.
+    Base primitive model starts at v1 (skin Lv 0); each skin detail level bumps version (v1 -> v2 -> v3 ...),
+    and an explicit creatures/<id>/model_version.json can bump it further when model files change."""
+    skin_lv = int((skin_meta or {}).get("detail_level") or 0)
+    stored_ver = 0
+    vpath = folder / "model_version.json"
+    if vpath.is_file():
+        try:
+            vdata = json.loads(vpath.read_text(encoding="utf-8"))
+            stored_ver = int(vdata.get("version") or 0)
+            skin_lv = max(skin_lv, int(vdata.get("skin_detail_level") or 0))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            pass
+    return max(1, stored_ver, 1 + skin_lv), skin_lv
+
+
 def model_manifest(folder: Path, creature: str, exclude: Sequence[str] | None = None) -> dict:
     """Every file of a model folder with its sha256; model_sha256 hashes that list, so equal folders share one."""
     files = []
@@ -314,18 +337,24 @@ def model_manifest(folder: Path, creature: str, exclude: Sequence[str] | None = 
     contract_path = folder / "contract.json"
     contract = json.loads(contract_path.read_text(encoding="utf-8")) if contract_path.is_file() else {}
     hashes = contract.get("hashes") or {}
+    skin_binding = None
+    if any(f["path"] == "skin.glb" for f in files) and contract:
+        binding, skin_errs = UE.inspect_skin_glb(folder, contract)
+        if binding is not None and not skin_errs:
+            skin_binding = binding
+    model_ver, skin_lv = _model_version_info(folder, skin_binding)
     manifest: dict = {
         "creature": creature,
+        "model_version": model_ver,
+        "skin_detail_level": skin_lv,
         "model_sha256": hashlib.sha256(listing.encode("utf-8")).hexdigest(),
         "interface_sha256_16": (hashes.get("interface_sha256") or "")[:16],
         "morphology_sha256_16": (hashes.get("morphology_sha256") or "")[:16],
         "physics_sha256_16": (hashes.get("physics_sha256") or "")[:16],
         "files": files,
     }
-    if any(f["path"] == "skin.glb" for f in files) and contract:
-        binding, skin_errs = UE.inspect_skin_glb(folder, contract)
-        if binding is not None and not skin_errs:
-            manifest["skin"] = binding
+    if skin_binding is not None:
+        manifest["skin"] = skin_binding
     return manifest
 
 
@@ -847,12 +876,15 @@ def cmd_deploy_model(a) -> int:
         "deployed again. Do not hand-edit."
     )
     model_entry = {
+        "model_version": manifest["model_version"],
+        "skin_detail_level": manifest["skin_detail_level"],
         "model_sha256": manifest["model_sha256"],
         "interface_sha256_16": manifest["interface_sha256_16"],
         "morphology_sha256_16": manifest["morphology_sha256_16"],
         "physics_sha256_16": manifest["physics_sha256_16"],
         "files": len(manifest["files"]),
         "brains": brains,
+        "brain_versions": {bname: _parse_brain_version(bname) for bname in brains},
         "deployed_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source_commit": head,
         "source_dirty": dirty,
@@ -871,7 +903,7 @@ def cmd_deploy_model(a) -> int:
             f"(1:1 MuJoCo rig + weights + morphology hash verified)"
         )
     print(
-        f"DEPLOYED model {creature} {manifest['model_sha256'][:12]} ({len(manifest['files'])} files, {size:.1f} MB) "
+        f"DEPLOYED model {creature} v{manifest['model_version']} {manifest['model_sha256'][:12]} ({len(manifest['files'])} files, {size:.1f} MB) "
         f"-> {dest}\n  for {len(brains)} brain(s): {', '.join(brains)}{skin_note}"
         f"\n  data -> {data_dir}: {', '.join(data)}"
         + ("\n  note: PoPunkouterSoftware has uncommitted changes in unite" if dirty else "")

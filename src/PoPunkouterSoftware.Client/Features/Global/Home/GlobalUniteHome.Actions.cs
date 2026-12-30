@@ -376,6 +376,23 @@ public partial class GlobalUniteHome
         return ($"{model.InProgressCount} in progress", StatusTone.Warn);
     }
 
+    private static bool IsModelBehindInRepo(HomeModelRow model, string repo) =>
+        model.Model.OutdatedIn.Contains(repo, StringComparer.Ordinal)
+        || model.CompleteBehaviours.Any(b => b.OutdatedIn.Contains(repo, StringComparer.Ordinal));
+
+    private static (string Text, StatusTone Tone, string Tooltip) DeployedRepoBadge(HomeModelRow model, string repo)
+    {
+        var modelBehind = model.Model.OutdatedIn.Contains(repo, StringComparer.Ordinal);
+        var behBehind = model.CompleteBehaviours.Count(b => b.OutdatedIn.Contains(repo, StringComparer.Ordinal));
+        var curVer = Math.Max(1, model.Model.Version);
+        var depVer = model.Model.DeployedVersions.TryGetValue(repo, out var dv) && dv > 0 ? dv : 1;
+        if (modelBehind)
+            return ($"{repo} v{depVer}→v{curVer}", StatusTone.Warn, $"{repo} has model v{depVer}; UNITE has v{curVer} — export to update.");
+        if (behBehind > 0)
+            return ($"{repo} · {behBehind} update{(behBehind == 1 ? "" : "s")}", StatusTone.Warn, $"{repo} has {behBehind} older behavior version{(behBehind == 1 ? "" : "s")} — export to update.");
+        return ($"{repo} v{depVer}", StatusTone.Good, $"{repo} is on model v{depVer}.");
+    }
+
     private static List<string> DeployedReposForModel(HomeModelRow model)
     {
         var repos = new SortedSet<string>(StringComparer.Ordinal);
@@ -433,12 +450,20 @@ public partial class GlobalUniteHome
         var selectedUnpubCount = UnpublishedReadyBehaviours(modelId).Count(b => _packSelectedUnpublished.Contains(b.BehaviourId ?? b.Id));
         var modelRow = _models.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.Ordinal));
         var modelInRepo = modelRow is not null && DeployedReposForModel(modelRow).Contains(repo, StringComparer.Ordinal);
+        var modelBehind = modelRow is not null && modelRow.Model.OutdatedIn.Contains(repo, StringComparer.Ordinal);
 
         if (selectedPublished.Count == 0 && selectedUnpubCount == 0)
+        {
+            if (modelBehind && modelRow is not null)
+            {
+                var dv = modelRow.Model.DeployedVersions.TryGetValue(repo, out var v) && v > 0 ? v : 1;
+                return ($"Model v{dv} → v{modelRow.Model.Version}", StatusTone.Warn);
+            }
             return modelInRepo ? ("Deployed", StatusTone.Good) : ("Not deployed", StatusTone.Muted);
+        }
 
         var deployedMatches = 0;
-        var hasMismatchOrMissing = selectedUnpubCount > 0;
+        var hasMismatchOrMissing = selectedUnpubCount > 0 || modelBehind;
         foreach (var brainName in selectedPublished)
         {
             var item = FindPublishedBrainItem(modelId, brainName);
@@ -461,6 +486,11 @@ public partial class GlobalUniteHome
 
         if (!hasMismatchOrMissing && deployedMatches == selectedPublished.Count && selectedPublished.Count > 0)
             return ("Up to date", StatusTone.Good);
+        if (modelBehind && modelRow is not null)
+        {
+            var dv = modelRow.Model.DeployedVersions.TryGetValue(repo, out var v) && v > 0 ? v : 1;
+            return ($"Update: model v{dv}→v{modelRow.Model.Version}", StatusTone.Warn);
+        }
         if (modelInRepo || deployedMatches > 0)
             return ("Update available", StatusTone.Warn);
         return ("Not deployed", StatusTone.Muted);
