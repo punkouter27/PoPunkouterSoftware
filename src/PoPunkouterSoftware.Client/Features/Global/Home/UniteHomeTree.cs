@@ -21,6 +21,20 @@ public sealed record HomeModelRow(
 /// <summary>Selectable model option for adding a behaviour.</summary>
 public sealed record BehaviourModelOption(string Id, string Name, string? BodyType);
 
+/// <summary>One behavior positioned in a model's visual inheritance tree (depth 0 = root/standalone, 1+ = child).</summary>
+public sealed record BehaviourTreeNode(UniteInventoryItemDto Item, int Depth, bool HasChildren);
+
+/// <summary>Actionable blocker or ready-to-act item surfaced in the UNITE Home "Needs Attention" banner.</summary>
+public sealed record UniteAttentionItem(
+    string Kind,
+    string Tone,
+    string Title,
+    string Detail,
+    string ActionLabel,
+    string? Href = null,
+    HomeModelRow? Model = null,
+    UniteInventoryItemDto? Behaviour = null);
+
 /// <summary>
 /// Pure projection and ordering for UNITE Home's master-detail Radzen grid.
 /// Parent rows include all created models (including newly imported/idle models with zero behaviors);
@@ -213,11 +227,26 @@ public static class UniteHomeTree
         };
     }
 
+    /// <summary>A training run stuck at 0/null iterations for at least 15 minutes is flagged as Stalled.</summary>
+    public const double StallThresholdSeconds = 900.0;
+
+    /// <summary>True when a factory training run has stayed in "starting" with no completed iterations for >= 15 minutes.</summary>
+    public static bool IsStalledRun(FactoryTrainingDto? run) =>
+        run is not null
+        && (run.Iter is null or <= 0)
+        && (run.ElapsedS ?? 0) >= StallThresholdSeconds;
+
+    /// <summary>All active factory runs currently stalled in startup (>= 15 min without completing iteration 1).</summary>
+    public static List<FactoryTrainingDto> AllStalledRuns(FactoryStatusDto? factory) =>
+        factory?.Training is { Count: > 0 } runs
+            ? [.. runs.Where(IsStalledRun).OrderByDescending(r => r.ElapsedS ?? 0)]
+            : [];
+
     /// <summary>
     /// Plain-language line under the status chip clarifying whether the previous run finished training 100%,
     /// whether a retry is running or queued, and what step the live run is on.
     /// </summary>
-    public static string? StatusDetailLine(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null)
+    public static string? StatusDetailLine(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null, bool showTechnical = true)
     {
         if (item.Category != UniteInventoryCategories.Behaviour)
             return null;
@@ -226,6 +255,8 @@ public static class UniteHomeTree
         if (IsCompleteBehaviour(item) || IsReadyToComplete(item))
         {
             var bonus = BonusScoreText(item);
+            if (!showTechnical)
+                return bonus is not null ? $"Passed {score ?? "all"} · {bonus}" : (score is not null ? $"Passed {score} checks" : "Complete");
             if (score is not null)
                 return bonus is not null ? $"Trained 100% · {score} checks passed · {bonus}" : $"Trained 100% · {score} checks passed";
             return bonus is not null ? $"Trained 100% · complete · {bonus}" : "Trained 100% · complete";
@@ -234,8 +265,12 @@ public static class UniteHomeTree
         var live = LiveTrainingFor(item, factory);
         if (live is not null)
         {
+            if (IsStalledRun(live))
+                return $"Stuck in startup for {UnitePlainText.FormatElapsed(live.ElapsedS ?? 0)}";
             var step = live is { Iter: > 0 and var iter, Iters: > 0 and var total }
-                ? string.Create(CultureInfo.InvariantCulture, $"step {iter:N0}/{total:N0}")
+                ? (showTechnical
+                    ? string.Create(CultureInfo.InvariantCulture, $"step {iter:N0}/{total:N0}")
+                    : string.Create(CultureInfo.InvariantCulture, $"{(int)Math.Clamp(Math.Round(100.0 * iter / total), 0, 100)}% complete"))
                 : "starting up";
             return score is not null ? $"{step} · retrying ({score})" : step;
         }
@@ -244,31 +279,43 @@ public static class UniteHomeTree
             return score is not null ? $"Retrying ({score})" : "Training now";
 
         if (queuePosition is > 0)
-            return score is not null ? $"Last run finished · retrying ({score})" : "Waiting to start";
+            return score is not null
+                ? (showTechnical ? $"Last run finished · retrying ({score})" : $"Queued · last run {score}")
+                : "Waiting to start";
 
         if (score is not null)
-            return $"Last run finished · needs retry ({score})";
+            return showTechnical ? $"Last run finished · needs retry ({score})" : $"Needs retry ({score})";
 
         return string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
             ? "Click Start to queue"
             : null;
     }
 
-    /// <summary>Matches an active factory training run to a UNITE Home behavior row by id or (model, skill).</summary>
+    /// <summary>
+    /// Matches the most informative active factory training run to a UNITE Home behavior row:
+    /// always prefers an actively progressing run (<c>Iter &gt; 0</c>) over a stalled startup run so stale or stuck attempts
+    /// never hide live progress.
+    /// </summary>
     public static FactoryTrainingDto? LiveTrainingFor(UniteInventoryItemDto item, FactoryStatusDto? factory)
     {
         if (factory?.Training is not { Count: > 0 } runs)
             return null;
-        return runs.FirstOrDefault(t =>
-            (!string.IsNullOrWhiteSpace(item.BehaviourId) && string.Equals(t.Behaviour, item.BehaviourId, StringComparison.OrdinalIgnoreCase))
-            || (!string.IsNullOrWhiteSpace(item.ModelId) && !string.IsNullOrWhiteSpace(item.Skill)
-                && string.Equals(t.Creature, item.ModelId, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(t.Skill, item.Skill, StringComparison.OrdinalIgnoreCase)));
+        return runs
+            .Where(t =>
+                (!string.IsNullOrWhiteSpace(item.BehaviourId) && string.Equals(t.Behaviour, item.BehaviourId, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(item.ModelId) && !string.IsNullOrWhiteSpace(item.Skill)
+                    && string.Equals(t.Creature, item.ModelId, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(t.Skill, item.Skill, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(t => t.Iter is > 0)
+            .ThenByDescending(t => !IsStalledRun(t))
+            .ThenByDescending(t => t.Iter ?? -1)
+            .ThenByDescending(t => t.StartedAt ?? DateTimeOffset.MinValue)
+            .FirstOrDefault();
     }
 
     /// <summary>
-    /// Status chip label for UNITE Home child rows: training always shows a percentage (<c>Training · 42%</c>),
-    /// while behavior test checks always show <c>X/Y</c> (<c>Ready · 5/5</c>, <c>Queued #1 · 8/10</c>, <c>Stopped · 8/10</c>).
+    /// Status chip label for UNITE Home child rows: training always shows the active run's percentage (<c>Training · 58%</c>)
+    /// or <c>Stalled · 1h 30m</c> when stuck in startup, while evaluated rows show <c>X/Y</c>.
     /// </summary>
     public static string StatusBadgeText(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null)
     {
@@ -276,10 +323,16 @@ public static class UniteHomeTree
             return CornerScoreText(item) is { } readyScore ? $"Complete · {readyScore}" : "Complete";
 
         var live = LiveTrainingFor(item, factory);
-        if (live is { Iter: { } iter, Iters: > 0 and var total })
+        if (live is not null)
         {
-            var pct = (int)Math.Clamp(Math.Round(100.0 * iter / total), 0, 100);
-            return string.Create(CultureInfo.InvariantCulture, $"Training · {pct}%");
+            if (IsStalledRun(live))
+                return $"Stalled · {UnitePlainText.FormatElapsed(live.ElapsedS ?? 0)}";
+            if (live is { Iter: > 0 and var iter, Iters: > 0 and var total })
+            {
+                var pct = (int)Math.Clamp(Math.Round(100.0 * iter / total), 0, 100);
+                return string.Create(CultureInfo.InvariantCulture, $"Training · {pct}%");
+            }
+            return "Training · starting";
         }
         if (IsTraining(item))
         {
@@ -310,11 +363,163 @@ public static class UniteHomeTree
         return item.Status;
     }
 
-    /// <summary>Severity tone slug for UNITE Home child rows (green for ready, blue for training/queued).</summary>
-    public static string StatusBadgeTone(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null) =>
-        IsReadyToComplete(item) ? "good"
-        : LiveTrainingFor(item, factory) is not null || queuePosition is > 0 ? "info"
-        : item.Tone;
+    /// <summary>Severity tone slug for UNITE Home child rows (green for ready, warn for stalled, blue for active training/queued).</summary>
+    public static string StatusBadgeTone(UniteInventoryItemDto item, int? queuePosition = null, FactoryStatusDto? factory = null)
+    {
+        if (IsReadyToComplete(item))
+            return "good";
+        var live = LiveTrainingFor(item, factory);
+        if (live is not null)
+            return IsStalledRun(live) ? "warn" : "info";
+        if (queuePosition is > 0)
+            return "info";
+        return item.Tone;
+    }
+
+    /// <summary>
+    /// Orders a model's behaviors into an inheritance tree (root base skills -> child skills -> grandchildren,
+    /// followed by standalone / posture / from-scratch behaviors) so lineage is immediately scannable.
+    /// </summary>
+    public static List<BehaviourTreeNode> BuildBehaviourTree(IReadOnlyList<UniteInventoryItemDto> behaviours)
+    {
+        if (behaviours.Count == 0)
+            return [];
+
+        var childrenByParentId = new Dictionary<string, List<UniteInventoryItemDto>>(StringComparer.OrdinalIgnoreCase);
+        var hasResolvedParent = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var child in behaviours)
+        {
+            if (child.BaseBehaviours.Count == 0)
+                continue;
+            var directParentLabel = child.BaseBehaviours[^1].Trim();
+            var parentSlug = directParentLabel.ToLowerInvariant().Replace(' ', '_');
+            var parent = behaviours.FirstOrDefault(p =>
+                !string.Equals(p.Id, child.Id, StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(p.Name, directParentLabel, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(p.Skill, parentSlug, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(p.Skill?.Replace('_', ' '), directParentLabel, StringComparison.OrdinalIgnoreCase)));
+            if (parent is null)
+                continue;
+            if (!childrenByParentId.TryGetValue(parent.Id, out var list))
+                childrenByParentId[parent.Id] = list = [];
+            list.Add(child);
+            hasResolvedParent.Add(child.Id);
+        }
+
+        int RootRank(UniteInventoryItemDto b)
+        {
+            var hasKids = childrenByParentId.TryGetValue(b.Id, out var kids) && kids.Count > 0;
+            if (hasKids || b.IsBaseSkill)
+                return 0;
+            if (IsTraining(b) || IsInProgressItem(b))
+                return 1;
+            if (b.BaseBehaviours.Count > 0)
+                return 2;
+            return 3;
+        }
+
+        var roots = behaviours
+            .Where(b => !hasResolvedParent.Contains(b.Id))
+            .OrderBy(RootRank)
+            .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var result = new List<BehaviourTreeNode>(behaviours.Count);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Visit(UniteInventoryItemDto node, int depth)
+        {
+            if (!visited.Add(node.Id))
+                return;
+            var kids = childrenByParentId.TryGetValue(node.Id, out var list)
+                ? list.OrderByDescending(k => childrenByParentId.ContainsKey(k.Id) || k.IsBaseSkill)
+                      .ThenBy(k => k.Name, StringComparer.OrdinalIgnoreCase)
+                      .ToList()
+                : [];
+            result.Add(new BehaviourTreeNode(node, Math.Min(depth, 4), kids.Count > 0));
+            if (depth < 4)
+            {
+                foreach (var k in kids)
+                    Visit(k, depth + 1);
+            }
+        }
+
+        foreach (var root in roots)
+            Visit(root, 0);
+
+        // Safety net for any cycle: append unvisited items at depth 0.
+        foreach (var item in behaviours)
+        {
+            if (visited.Add(item.Id))
+                result.Add(new BehaviourTreeNode(item, 0, false));
+        }
+
+        return result;
+    }
+
+    /// <summary>Collects actionable items for the UNITE Home "Needs Attention" strip (stalled runs, ready-to-complete behaviors, cloud meshes ahead of local).</summary>
+    public static List<UniteAttentionItem> BuildAttentionItems(
+        IReadOnlyList<HomeModelRow> models,
+        FactoryStatusDto? factory,
+        bool isLocalPc)
+    {
+        var items = new List<UniteAttentionItem>();
+
+        foreach (var stalled in AllStalledRuns(factory))
+        {
+            var creature = UniteStepper.ModelName(stalled.Creature ?? "");
+            var skill = !string.IsNullOrWhiteSpace(stalled.Skill)
+                ? BehaviourInheritance.FormatSkillLabel(stalled.Skill)
+                : (stalled.Behaviour ?? "Training run");
+            var hasNewerActive = factory?.Training.Any(other =>
+                !string.Equals(other.RunId, stalled.RunId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(other.Creature, stalled.Creature, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(other.Skill, stalled.Skill, StringComparison.OrdinalIgnoreCase)
+                && other.Iter is > 0) == true;
+            var detail = hasNewerActive
+                ? $"Old attempt stuck {UnitePlainText.FormatElapsed(stalled.ElapsedS ?? 0)} in starting (newer attempt is active)"
+                : $"Stuck in starting for {UnitePlainText.FormatElapsed(stalled.ElapsedS ?? 0)} with 0 iterations";
+            var href = $"/global/factory?model={Uri.EscapeDataString(stalled.Creature ?? "")}&skill={Uri.EscapeDataString(stalled.Skill ?? "")}";
+            items.Add(new UniteAttentionItem(
+                "stalled",
+                "warn",
+                $"Stalled run: {creature} · {skill}",
+                detail,
+                "Open Factory",
+                Href: href));
+        }
+
+        foreach (var model in models)
+        {
+            foreach (var beh in model.AllBehaviours.Where(b => IsReadyToComplete(b) && !IsCompleteBehaviour(b)))
+            {
+                var score = CornerScoreText(beh) ?? "all";
+                items.Add(new UniteAttentionItem(
+                    "complete",
+                    "good",
+                    $"Ready to complete: {model.Name} · {beh.Name}",
+                    $"Passed {score} required checks — ready to publish and export",
+                    "Mark Complete",
+                    Model: model,
+                    Behaviour: beh));
+            }
+
+            if (isLocalPc && model.Model.CloudMeshAhead)
+            {
+                var lv = model.Model.MeshDetailLevel;
+                items.Add(new UniteAttentionItem(
+                    "sync-mesh",
+                    "info",
+                    $"Cloud mesh ahead: {model.Name}",
+                    $"Mesh Lv {lv} was refined on Azure and can be synced into your local repo",
+                    $"Sync Lv{lv}",
+                    Model: model));
+            }
+        }
+
+        return items;
+    }
 
     /// <summary>Completion percentage (0–100) for an in-progress behavior: mandatory corner pass rate, else live run progress, else 0.</summary>
     public static int CompletionPercent(UniteInventoryItemDto item)

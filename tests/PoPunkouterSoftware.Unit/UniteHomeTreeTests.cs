@@ -468,4 +468,52 @@ public sealed class UniteHomeTreeTests
         rows[0].InProgressItems.Should().ContainSingle();
         rows[0].InProgressItems[0].BaseBehaviours.Should().Equal("Walk");
     }
+
+    [Fact]
+    public void BuildBehaviourTree_StallDetection_AttentionStrip_AndPlainText()
+    {
+        // Inheritance tree nests Walk under Stand and Run under Walk, with Get Up at root.
+        var stand = new UniteInventoryItemDto { Id = "b_stand", Name = "Stand", Skill = "stand", IsBaseSkill = true };
+        var walk = new UniteInventoryItemDto { Id = "b_walk", Name = "Walk", Skill = "walk", IsBaseSkill = true, BaseBehaviours = ["Stand"] };
+        var run = new UniteInventoryItemDto { Id = "b_run", Name = "Run", Skill = "run", BaseBehaviours = ["Stand", "Walk"] };
+        var hold = new UniteInventoryItemDto { Id = "b_hold", Name = "Hold Centre", Skill = "hold_centre", BaseBehaviours = ["Stand"] };
+        var getup = new UniteInventoryItemDto { Id = "b_getup", Name = "Get Up", Skill = "get_up", FromScratch = true };
+
+        var tree = UniteHomeTree.BuildBehaviourTree([run, getup, hold, walk, stand]);
+        tree.Select(n => (n.Item.Id, n.Depth)).Should().Equal(
+            ("b_stand", 0),
+            ("b_walk", 1),
+            ("b_run", 2),
+            ("b_hold", 1),
+            ("b_getup", 0));
+
+        // Stall detection flags >= 15 min at 0/null iter, and LiveTrainingFor prefers an active progressing run over a stalled run.
+        var stalledRun = new FactoryTrainingDto { RunId = "r_old", Creature = "unitree_r1_a5", Skill = "get_up", Behaviour = "r1_getup", Iter = null, Iters = 2000, ElapsedS = 5400 };
+        var activeRun = new FactoryTrainingDto { RunId = "r_new", Creature = "unitree_r1_a5", Skill = "get_up", Behaviour = "r1_getup", Iter = 1160, Iters = 2000, ElapsedS = 1789 };
+        UniteHomeTree.IsStalledRun(stalledRun).Should().BeTrue();
+        UniteHomeTree.IsStalledRun(activeRun).Should().BeFalse();
+
+        var getupRow = new UniteInventoryItemDto { Category = UniteInventoryCategories.Behaviour, BehaviourId = "r1_getup", ModelId = "unitree_r1_a5", Skill = "get_up", Status = "Training now" };
+        var bothFactory = new FactoryStatusDto { Training = [stalledRun, activeRun] };
+        UniteHomeTree.LiveTrainingFor(getupRow, bothFactory)!.RunId.Should().Be("r_new");
+        UniteHomeTree.StatusBadgeText(getupRow, factory: bothFactory).Should().Be("Training · 58%");
+
+        var onlyStalledFactory = new FactoryStatusDto { Training = [stalledRun] };
+        UniteHomeTree.StatusBadgeText(getupRow, factory: onlyStalledFactory).Should().Be("Stalled · 1h 30m");
+        UniteHomeTree.StatusBadgeTone(getupRow, factory: onlyStalledFactory).Should().Be("warn");
+
+        // Attention items surface stalled runs, ready-to-complete behaviors, and cloud-mesh-ahead models on PC.
+        var cabModel = new HomeModelRow(
+            new UniteInventoryItemDto { Category = UniteInventoryCategories.Model, Id = "audience_cabinet2", Name = "Audience cabinet2", MeshDetailLevel = 2, CloudMeshAhead = true },
+            [],
+            []);
+        var attention = UniteHomeTree.BuildAttentionItems([cabModel], bothFactory, isLocalPc: true);
+        attention.Should().Contain(a => a.Kind == "stalled" && a.Title.Contains("Get up", StringComparison.OrdinalIgnoreCase));
+        attention.Should().Contain(a => a.Kind == "sync-mesh" && a.ActionLabel == "Sync Lv2");
+
+        // Plain-English helper simplifies internal jargon while preserving technical mode.
+        UnitePlainText.LocationLabel("stpobrains (not deployed)", showTechnical: false).Should().Be("Cloud store (not deployed)");
+        UnitePlainText.LocationLabel("stpobrains (not deployed)", showTechnical: true).Should().Be("stpobrains (not deployed)");
+        UnitePlainText.FormatElapsed(5400).Should().Be("1h 30m");
+    }
 }

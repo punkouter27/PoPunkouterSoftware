@@ -216,16 +216,34 @@
                                           AllRuns="@_progressByBehaviourId.Values.ToList()"
                                           FallbackPercent="@(_metricsLiveRow?.Percent)" />
                     <div class="behaviour-actions">
+                        @if (FindWatchItemFor(mRow) is { } watchable)
+                        {
+                            <RadzenButton Text="Open 3D Inspector" Icon="visibility" ButtonStyle="ButtonStyle.Primary"
+                                          Size="ButtonSize.Small" Click="@(() => OpenWatchModalFromFactoryAsync(watchable))"
+                                          aria-label="@($"Open 3D Inspector for {watchable.Name}")" />
+                        }
                         @if (!string.IsNullOrWhiteSpace(mRow.Behaviour))
                         {
                             <a class="po-link-btn small"
                                href="@($"/global/home?behaviour={Uri.EscapeDataString(mRow.Behaviour)}")">
-                                Watch in 3D on UNITE Home →
+                                Open on UNITE Home →
                             </a>
                         }
                     </div>
                 </div>
             }
         </AppDrawer>
+
+        <AppModal @ref="_watchModal" Title="@WatchModalTitle" Width="min(1100px, 92vw)" CloseOnOverlayClick="true" OnClosed="@(() => _watchItem = null)">
+            @if (_watchItem is not null)
+            {
+                <div class="app-page global-page app-modal__body">
+                    <UniteWatch3DModal @key="_watchKey"
+                                       Item="_watchItem"
+                                       CanComplete="@(_host is { CanPublish: true })"
+                                       OnCompleted="OnFactoryWatchCompletedAsync" />
+                </div>
+            }
+        </AppModal>
     </ChildContent>
 </GlobalPageShell>

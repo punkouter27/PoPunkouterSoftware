@@ -74,6 +74,41 @@ public partial class GlobalFactory
     private (string JobId, string ModelId)? _pendingBuild;
     private UniteBehaviourEditRequest? _editForm;
     private string? _editBodyType;
+    private AppModal? _watchModal;
+    private UniteInventoryItemDto? _watchItem;
+    private int _watchKey;
+    private string WatchModalTitle => _watchItem is null ? "3D Inspector" : $"3D · {_watchItem.Name}";
+
+    private UniteInventoryItemDto? FindWatchItemFor(FactoryQueueDto row)
+    {
+        if (_inventory?.Items is not { Count: > 0 } items)
+            return null;
+        return items.FirstOrDefault(i =>
+            UniteHomeTree.CanWatchIn3D(i)
+            && ((!string.IsNullOrWhiteSpace(row.Behaviour)
+                    && (string.Equals(i.BehaviourId, row.Behaviour, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(i.Id, row.Behaviour, StringComparison.OrdinalIgnoreCase)))
+                || (!string.IsNullOrWhiteSpace(row.Creature) && !string.IsNullOrWhiteSpace(row.Skill)
+                    && string.Equals(i.ModelId, row.Creature, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(i.Skill, row.Skill, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    private async Task OpenWatchModalFromFactoryAsync(UniteInventoryItemDto item)
+    {
+        CloseDrawer();
+        _watchItem = item;
+        _watchKey++;
+        StateHasChanged();
+        if (_watchModal is not null)
+            await _watchModal.OpenAsync(WatchModalTitle);
+    }
+
+    private async Task OnFactoryWatchCompletedAsync(TrainActionResponse resp)
+    {
+        Notifications.Notify(NotificationSeverity.Success, "UNITE", GlobalFormat.FirstLine(resp.Output), 4500);
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
 
     private string DefaultModelId => AvailableModels.FirstOrDefault()?.Id ?? GlobalBrainStore.DefaultCreature;
 

@@ -22,42 +22,8 @@
         </div>
     }
 
-    @if (IsNew)
-    {
-        <div class="behaviour-field" role="group" aria-label="Quick skill selection">
-            <RadzenLabel Text="Skill" />
-            <div class="model-import__examples">
-                <FilterChip On="@(string.IsNullOrEmpty(_selectedSkill))" Click="@(() => SelectSkillChip(""))"
-                            Disabled="@_saving" Title="Let Azure AI generate a custom reward plug-in from your description">
-                    Custom (AI)
-                </FilterChip>
-                @foreach (var opt in QuickSkillChips)
-                {
-                    var skillId = opt.Id;
-                    <FilterChip On="@(string.Equals(_selectedSkill, skillId, StringComparison.Ordinal))"
-                                Click="@(() => SelectSkillChip(skillId))"
-                                Disabled="@_saving" Title="@opt.Label">
-                        @FormatSkillTitle(skillId)
-                    </FilterChip>
-                }
-            </div>
-            @if (HasExtraSkills)
-            {
-                <details class="training-more">
-                    <summary>More skills (@SkillOptions.Count)</summary>
-                    <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
-                                    TextProperty="@nameof(SkillOption.Label)"
-                                    ValueProperty="@nameof(SkillOption.Id)"
-                                    Value="@_selectedSkill" Change="@OnSkillChanged"
-                                    Disabled="@_saving" class="global-select"
-                                    aria-label="Behavior skill" />
-                </details>
-            }
-        </div>
-    }
-
     <div class="behaviour-field">
-        <RadzenLabel Component="bf-title" Text="Name" />
+        <RadzenLabel Component="bf-title" Text="1. Behavior name" />
         <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
                        Placeholder="@Example.Name" class="global-search" />
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Title)" />
@@ -67,7 +33,7 @@
     <div class="behaviour-field">
         <RadzenLabel Component="bf-requirements" Text="What should it learn?" />
         <RadzenTextArea Name="bf-requirements" @bind-Value="Request.Requirements"
-                        Rows="4" Disabled="@RequirementsLocked" MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements"
+                        Rows="3" Disabled="@RequirementsLocked" MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements"
                         Placeholder="@Example.Learn" class="global-search" />
         @if (RequirementsLocked)
         {
@@ -77,7 +43,7 @@
     </div>
 
     <div class="behaviour-field">
-        <RadzenLabel Component="bf-parent-skill" Text="Parent skill (inheritance)" />
+        <RadzenLabel Component="bf-parent-skill" Text="2. Builds on (parent skill)" />
         <RadzenDropDown TValue="string" Name="bf-parent-skill" Data="@ParentSkillOptions"
                         TextProperty="@nameof(SkillOption.Label)"
                         ValueProperty="@nameof(SkillOption.Id)"
@@ -90,8 +56,54 @@
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.ParentSkill)" />
     </div>
 
+    @{
+        var est = TrainingEstimate;
+    }
+
     <details class="training-more">
-        <summary>Training options (@(Request.MinTrainingHours is { } mh ? $"{mh:0.##} h min" : "auto schedule")@(Request.HardenExtraTime ? ", hardening on" : ""))</summary>
+        <summary>
+            Advanced options · ~@SpeedFormat.Duration(est.Hours)
+            @if (!string.IsNullOrEmpty(_selectedSkill))
+            {
+                <text> · preset: @_selectedSkill</text>
+            }
+            @if (Request.MinTrainingHours is { } mh)
+            {
+                <text> · @($"{mh:0.##} h min")</text>
+            }
+        </summary>
+
+        @if (IsNew)
+        {
+            <div class="behaviour-field" role="group" aria-label="Quick skill selection">
+                <RadzenLabel Text="Skill preset" />
+                <div class="model-import__examples">
+                    <FilterChip On="@(string.IsNullOrEmpty(_selectedSkill))" Click="@(() => SelectSkillChip(""))"
+                                Disabled="@_saving" Title="Let Azure AI generate a custom reward plug-in from your description">
+                        Custom (AI)
+                    </FilterChip>
+                    @foreach (var opt in QuickSkillChips)
+                    {
+                        var skillId = opt.Id;
+                        <FilterChip On="@(string.Equals(_selectedSkill, skillId, StringComparison.Ordinal))"
+                                    Click="@(() => SelectSkillChip(skillId))"
+                                    Disabled="@_saving" Title="@opt.Label">
+                            @FormatSkillTitle(skillId)
+                        </FilterChip>
+                    }
+                </div>
+                @if (HasExtraSkills)
+                {
+                    <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
+                                    TextProperty="@nameof(SkillOption.Label)"
+                                    ValueProperty="@nameof(SkillOption.Id)"
+                                    Value="@_selectedSkill" Change="@OnSkillChanged"
+                                    Disabled="@_saving" class="global-select"
+                                    aria-label="Behavior skill" />
+                }
+            </div>
+        }
+
         <div class="behaviour-field">
             <RadzenLabel Component="bf-min-hours" Text="Minimum training hours (optional)" />
             <RadzenNumeric TValue="double?" Name="bf-min-hours" @bind-Value="Request.MinTrainingHours"
@@ -100,6 +112,7 @@
             <span class="global-note">Leave blank for the standard schedule, or set a floor (0.25–12 h) to scale training iterations.</span>
             <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.MinTrainingHours)" />
         </div>
+
         @if (TrainingEstimate.CanHarden)
         {
             <div class="behaviour-harden">
@@ -111,53 +124,33 @@
                 <div class="global-note">
                     @if (Request.HardenExtraTime)
                     {
-                        <text>Learns the base skill in the first ~@SpeedFormat.Duration(TrainingEstimate.BaseHours) (@TrainingEstimate.BaseIters.ToString("N0") iters), then uses the remaining ~@SpeedFormat.Duration(TrainingEstimate.ExtraHours) to adaptively harden and test <strong>5 bonus challenges</strong> (Heavy shove, Rapid shoves, Tipping knock, Slippery shove, Slope + rock shove) without blocking the required contract checks.</text>
+                        <text>Learns the base skill in the first ~@SpeedFormat.Duration(TrainingEstimate.BaseHours), then uses the remaining ~@SpeedFormat.Duration(TrainingEstimate.ExtraHours) to harden against 5 bonus shove/knock challenges.</text>
                     }
                     else
                     {
-                        <text>Spreads the standard curriculum evenly across all ~@SpeedFormat.Duration(TrainingEstimate.Hours) without extra push hardening.</text>
+                        <text>Spreads the standard curriculum evenly across all ~@SpeedFormat.Duration(TrainingEstimate.Hours).</text>
                     }
                 </div>
             </div>
         }
-    </details>
 
-    @{
-        var est = TrainingEstimate;
-    }
-    <div class="behaviour-estimate" role="status" aria-live="polite">
-        <div><strong>Estimated time to train:</strong> ~@SpeedFormat.Duration(est.Hours)</div>
-        <div class="global-note">
-            @est.Iters.ToString("N0") iters · @SpeedFormat.Steps(est.Steps) steps · @est.BackendLabel · @est.Basis@(est.Scaled ? $" · scaled to {Request.MinTrainingHours:0.##} h minimum" : "")
+        <div class="behaviour-estimate" role="status" aria-live="polite">
+            <div><strong>Estimated training time:</strong> ~@SpeedFormat.Duration(est.Hours) (@est.BackendLabel)</div>
+            <div class="global-note">
+                @est.Iters.ToString("N0") iters · @SpeedFormat.Steps(est.Steps) steps · @est.Basis@(est.Scaled ? $" · scaled to {Request.MinTrainingHours:0.##} h min" : "")
+            </div>
         </div>
-    </div>
+    </details>
 
     @if (IsNew)
     {
         <div class="tp-quick">
             <RadzenCheckBox TValue="bool" Name="bf-queue-now" @bind-Value="Request.Queued"
                             Disabled="@_saving" AriaLabel="Queue for training immediately" />
-            <RadzenLabel Component="bf-queue-now" Text="Queue for training immediately" />
+            <RadzenLabel Component="bf-queue-now" Text="3. Queue for training immediately" />
         </div>
     }
 
-    @if (IsNew)
-    {
-        <p class="global-note" role="status">
-            @if (!string.IsNullOrEmpty(_selectedSkill))
-            {
-                <text>Uses the built-in '@_selectedSkill' trainer skill.@(Request.Queued ? " Queued automatically on save." : " Click Start when you're ready to queue it.")</text>
-            }
-            else if (CanGenerateSkills)
-            {
-                <text>Generates the reward rules with AI and checks them on save.@(Request.Queued ? " Queued automatically on save." : " Click Start when you're ready to queue it.")</text>
-            }
-            else
-            {
-                <text>AI is off on this host — saves as a request until scoring rules are generated.</text>
-            }
-        </p>
-    }
     <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Skill)" />
 
     @if (_progressNote is not null)

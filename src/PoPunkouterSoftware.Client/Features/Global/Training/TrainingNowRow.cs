@@ -20,7 +20,8 @@ public sealed partial record TrainingNowRow(
     bool IsRunning = true,
     string Kind = "behavior",
     DateTimeOffset? EstimatedEnd = null,
-    IReadOnlyList<string>? BaseBehaviours = null)
+    IReadOnlyList<string>? BaseBehaviours = null,
+    bool IsStalled = false)
 {
     public bool IsModel => string.Equals(Kind, "model", StringComparison.OrdinalIgnoreCase);
 
@@ -134,7 +135,10 @@ public sealed partial record TrainingNowRow(
                 && double.TryParse(fallsMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var falls))
                 facts.Add(string.Create(CultureInfo.InvariantCulture, $"{falls:0.0} falls/min"));
         }
-        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd, BaseBehaviours: run.BaseBehaviours);
+        var stalled = UniteHomeTree.IsStalledRun(run);
+        if (stalled)
+            facts.Add("stalled in startup");
+        return new(run.RunId ?? run.Behaviour ?? "run", FactoryText.RunName(run.Skill, run.Creature, run.Behaviour), percent, facts, run.Behaviour, run.LastLine, ModelId: run.Creature, IsRunning: true, Kind: "behavior", EstimatedEnd: estimatedEnd, BaseBehaviours: run.BaseBehaviours, IsStalled: stalled);
     }
 
     [GeneratedRegex(@"\bwall=([0-9]+(?:\.[0-9]+)?)s\b", RegexOptions.CultureInvariant)]

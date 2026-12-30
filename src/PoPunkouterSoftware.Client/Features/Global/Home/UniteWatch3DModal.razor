@@ -16,9 +16,9 @@
                     {
                         <span>@UniteStepper.ModelName(ModelId)</span>
                     }
-                    @if (!string.IsNullOrWhiteSpace(Item.Details))
+                    @if (Item.Corners.Count > 0)
                     {
-                        <span>@(string.IsNullOrWhiteSpace(ModelId) ? "" : " · ")@Item.Details</span>
+                        <span>@(string.IsNullOrWhiteSpace(ModelId) ? "" : " · ")@UnitePlainText.CompactPassSummary(Item)</span>
                     }
                 </span>
                 @if (BaseBehaviours.Count > 0)
@@ -132,6 +132,37 @@
                                 class="global-select"
                                 aria-label="Select version or training candidate to watch in 3D" />
             </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(ActivePolicySha256) || !string.IsNullOrWhiteSpace(Item.Details))
+        {
+            <details class="uwm-versions">
+                <summary>
+                    <strong>Technical details</strong>
+                    @if (!string.IsNullOrWhiteSpace(ActivePolicySha256))
+                    {
+                        <span class="global-mono global-note"> · @TextFormat.ShortSha(ActivePolicySha256)</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Item.Skill))
+                    {
+                        <span class="global-note"> · skill: @Item.Skill</span>
+                    }
+                </summary>
+                <div class="global-note" style="margin-top:6px;">
+                    @if (!string.IsNullOrWhiteSpace(Item.Details))
+                    {
+                        <div><strong>Details:</strong> @Item.Details</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(ActivePolicySha256))
+                    {
+                        <div><strong>Policy SHA-256:</strong> <code class="global-mono">@ActivePolicySha256</code></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Item.Where))
+                    {
+                        <div><strong>Storage:</strong> @Item.Where</div>
+                    }
+                </div>
+            </details>
         }
 
         @if (_detail is { Versions.Count: > 0 } withVersions)

@@ -24,7 +24,7 @@ internal static partial class GlobalBehaviourEndpoints
         // ── Mark Complete and Improve (slice 6) ──
 
         behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
-                BehaviourPublisher publisher, PlaygroundStore playground, LocalTrainingService local,
+                UniteInventoryService inventory, GlobalDataStore dataStore, BehaviourPublisher publisher, PlaygroundStore playground, LocalTrainingService local,
                 UniteFactoryCloudStore cloud, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
@@ -59,6 +59,8 @@ internal static partial class GlobalBehaviourEndpoints
                 }
 
                 var saved = await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, ct);
+                dataStore.InvalidateCache();
+                inventory.Invalidate();
                 if (local.RepoRoot is { } root)
                 {
                     FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
@@ -90,7 +92,7 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         behaviours.MapPost("/{id}/improve", async (string id, BehaviourImproveRequest request, UniteBehaviourStore store,
-                TimeProvider clock, CancellationToken ct) =>
+                UniteInventoryService inventory, TimeProvider clock, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -102,7 +104,10 @@ internal static partial class GlobalBehaviourEndpoints
                 if (improved is null)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
 
-                return await store.ReplaceAsync(improved, etag, ct) switch
+                var write = await store.ReplaceAsync(improved, etag, ct);
+                if (write == UniteBehaviourWrite.Ok)
+                    inventory.Invalidate();
+                return write switch
                 {
                     UniteBehaviourWrite.Ok => Results.Ok(new TrainActionResponse
                     {

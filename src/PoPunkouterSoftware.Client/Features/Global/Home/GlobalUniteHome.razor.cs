@@ -53,8 +53,29 @@ public partial class GlobalUniteHome
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandedModelIds = new(StringComparer.Ordinal);
     private bool _showMoreActions;
+    private bool _treeView = true;
+    private bool _showTechnicalDetails;
+    private string? _openModelMenuId;
     private string _searchText = "";
     private string _homeFilter = "all";
+
+    private void ToggleModelMenu(string modelId) =>
+        _openModelMenuId = string.Equals(_openModelMenuId, modelId, StringComparison.Ordinal) ? null : modelId;
+
+    private List<BehaviourTreeNode> DisplayBehaviourNodes(HomeModelRow model) =>
+        _treeView
+            ? UniteHomeTree.BuildBehaviourTree(model.AllBehaviours)
+            : [.. model.AllBehaviours.Select(b => new BehaviourTreeNode(b, 0, false))];
+
+    private List<FactoryTrainingDto> ActiveProgressingRuns =>
+        _factory?.Training is { Count: > 0 } runs
+            ? [.. runs.Where(r => !UniteHomeTree.IsStalledRun(r))
+                      .GroupBy(r => $"{r.Creature}__{r.Skill}", StringComparer.OrdinalIgnoreCase)
+                      .Select(g => g.OrderByDescending(x => x.Iter ?? -1).First())]
+            : [];
+
+    private List<UniteAttentionItem> AttentionItems =>
+        UniteHomeTree.BuildAttentionItems(_models, _factory, _host?.IsLocalPc == true);
 
     private static readonly (string Key, string Label)[] HomeFilters =
     [
@@ -125,16 +146,8 @@ public partial class GlobalUniteHome
         }
     }
 
-    private string CompactModelDetails(string? details)
-    {
-        if (string.IsNullOrWhiteSpace(details))
-            return "";
-        var parts = details.Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(p => !(AllModelsShareContract && string.Equals(p, "UNITE v4", StringComparison.OrdinalIgnoreCase))
-                && !string.Equals(p, "physics shapes", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        return string.Join(" · ", parts);
-    }
+    private string CompactModelDetails(string? details) =>
+        UnitePlainText.CompactModelSummary(details, AllModelsShareContract, _showTechnicalDetails);
     private bool _initialQueryApplied;
     private string? _resolvingBehaviourQuery;
 
@@ -222,6 +235,13 @@ public partial class GlobalUniteHome
             _statusMessage = value;
             if (value is null)
                 return;
+            Notifications.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Success,
+                Summary = "UNITE",
+                Detail = value,
+                Duration = 4500,
+            });
             var cts = _statusTimer = new CancellationTokenSource();
             _ = HideStatusLaterAsync(cts.Token);
         }

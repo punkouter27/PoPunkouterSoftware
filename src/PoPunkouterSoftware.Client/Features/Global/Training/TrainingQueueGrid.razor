@@ -77,6 +77,10 @@
                     @if (live is not null)
                     {
                         <div class="training-queue__live">
+                            @if (live.IsStalled)
+                            {
+                                <SeverityBadge Tone="StatusTone.Warn" Text="Stalled" />
+                            }
                             @if (live.Percent is { } pct)
                             {
                                 var warmingUp = live.IsRunning && pct < 1;

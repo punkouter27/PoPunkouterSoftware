@@ -85,7 +85,7 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("GetGlobalBehaviours");
 
         behaviours.MapPost("/", async (UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
-                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks,
+                GlobalDataStore data, UniteBehaviourStore store, UniteInventoryService inventory, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks,
                 CancellationToken ct) =>
             {
                 var validation = await validator.ValidateAsync(request, ct);
@@ -121,8 +121,12 @@ internal static partial class GlobalBehaviourEndpoints
 
                 var record = UniteBehaviourCatalog.Create(request, clock.GetUtcNow());
                 var added = await store.AddAsync(record, ct);
-                if (added == UniteBehaviourWrite.Ok && record.Queued)
-                    checks.CheckSoon();
+                if (added == UniteBehaviourWrite.Ok)
+                {
+                    inventory.Invalidate();
+                    if (record.Queued)
+                        checks.CheckSoon();
+                }
                 return added switch
                 {
                     UniteBehaviourWrite.Ok => Results.Created($"/api/global/behaviours/{record.Id}", Project(record, data, dynamicSkills)),
@@ -135,7 +139,7 @@ internal static partial class GlobalBehaviourEndpoints
             .ProducesValidationProblem();
 
         behaviours.MapPut("/{id}", async (string id, UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
-                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks,
+                GlobalDataStore data, UniteBehaviourStore store, UniteInventoryService inventory, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks,
                 CancellationToken ct) =>
             {
                 // The route names the behaviour; an id in the body cannot redirect the edit to another one.
@@ -160,7 +164,10 @@ internal static partial class GlobalBehaviourEndpoints
 
                 var replaced = await store.ReplaceAsync(edited, etag, ct);
                 if (replaced == UniteBehaviourWrite.Ok)
+                {
+                    inventory.Invalidate();
                     checks.CheckSoon();
+                }
                 return replaced switch
                 {
                     UniteBehaviourWrite.Ok => Results.Ok(Project(edited, data, dynamicSkills)),
@@ -175,21 +182,26 @@ internal static partial class GlobalBehaviourEndpoints
 
         // Delete behaviour (Step 2 Edit drawer; owner, 2026-12-08): the behaviour, its runs, candidates and versions and
         // each run's files, never while it trains. Published brains stay in the brain store. See TrainingWiper.
-        behaviours.MapDelete("/{id}", async (string id, TrainingWiper wiper, FactoryCheckRunner checks, CancellationToken ct) =>
+        behaviours.MapDelete("/{id}", async (string id, TrainingWiper wiper, UniteInventoryService inventory, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var outcome = await wiper.DeleteBehaviourAsync(id, ct);
                 if (outcome.Result is not null)
+                {
+                    inventory.Invalidate();
                     checks.CheckSoon();
+                }
                 return ToResult(outcome);
             })
             .WithName("RemoveGlobalBehaviour")
             .RequireSameOrigin();
 
-        behaviours.MapDelete("/", async (TrainingWiper wiper, FactoryCheckRunner checks, LocalTrainingService local,
+        behaviours.MapDelete("/", async (TrainingWiper wiper, UniteInventoryService inventory, FactoryCheckRunner checks, LocalTrainingService local,
                 UniteFactoryCloudStore cloud, TimeProvider clock, CancellationToken ct) =>
             {
                 checks.CancelRunning();
                 var outcome = await wiper.DeleteAllBehavioursAsync(ct);
+                if (outcome.Result is not null)
+                    inventory.Invalidate();
                 if (outcome.Result is not null && local.RepoRoot is { } root && cloud.IsEnabled)
                 {
                     var now = clock.GetUtcNow();
