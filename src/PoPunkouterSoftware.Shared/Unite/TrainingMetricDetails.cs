@@ -9,6 +9,9 @@ public sealed class TrainingMetricDetailsDto
     /// <summary>1. Peak actuator force across test conditions as a percentage of motor limit (pass limit ≤ 90%).</summary>
     public double? PeakTorquePct { get; set; }
 
+    /// <summary>Live per-step motor saturation penalty (<c>r_task_torque_sat</c>) while training before eval runs.</summary>
+    public double? TorqueSatPenalty { get; set; }
+
     /// <summary>2. Worst-case mechanical joint end-stop hits per minute across test conditions.</summary>
     public double? JointSlamsPerMin { get; set; }
 

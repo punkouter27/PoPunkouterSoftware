@@ -6,6 +6,27 @@
     overflow: hidden;
 }
 
+.app-sparkline.has-tooltip {
+    overflow: visible;
+}
+
+.app-sparkline__tip {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: var(--po-text-xs);
+    line-height: 1.25;
+}
+
+.app-sparkline__tip-date {
+    color: var(--po-text-muted);
+}
+
+.app-sparkline__tip-val {
+    font-variant-numeric: tabular-nums;
+    color: var(--po-text);
+}
+
 .app-sparkline.tone-good { --tone-accent: var(--po-tone-good); }
 .app-sparkline.tone-warn { --tone-accent: var(--po-warning); }
 .app-sparkline.tone-bad { --tone-accent: var(--po-danger); }

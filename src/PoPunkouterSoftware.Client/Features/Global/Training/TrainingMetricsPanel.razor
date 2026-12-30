@@ -86,7 +86,7 @@
                 </div>
             }
             <div class="tm-card__hint">How long the robot stays upright per try</div>
-            @RenderTrendGraph(ActiveSeries.StayUp, "Stay-up time over time (higher is longer upright)", min: 0, max: 15.5, strongThreshold: 12.0)
+            @RenderTrendGraph(ActiveSeries.StayUp, "Stay-up time over time (higher is longer upright)", unit: "s", min: 0, max: 15.5, strongThreshold: 12.0)
         </article>
 
         <article class="tm-card">
@@ -106,7 +106,7 @@
                 </div>
             }
             <div class="tm-card__hint">Lower is steadier (under 2/min is solid)</div>
-            @RenderTrendGraph(ActiveSeries.Stability, "Stability score over time (up means fewer falls)", min: 0, max: 105, strongThreshold: 80.0)
+            @RenderTrendGraph(ActiveSeries.Stability, "Stability score over time (up means fewer falls)", unit: "%", min: 0, max: 105, strongThreshold: 80.0)
         </article>
 
         <article class="tm-card">
@@ -132,7 +132,7 @@
                 </div>
             }
             <div class="tm-card__hint">@ProgressSubtext</div>
-            @RenderTrendGraph(ActiveSeries.Progress, "Run completion percent over time (up means more complete)", min: 0, max: 105, strongThreshold: 90.0)
+            @RenderTrendGraph(ActiveSeries.Progress, "Run completion percent over time (up means more complete)", unit: "%", min: 0, max: 105, strongThreshold: 90.0)
         </article>
 
         <article class="tm-card">
@@ -163,7 +163,7 @@
                 </div>
             }
             <div class="tm-card__hint">@TorqueHint</div>
-            @RenderTrendGraph(ActiveSeries.MotorHeadroom, "Motor safety headroom over time (up means less strain)", min: 0, max: 105, strongThreshold: 30.0)
+            @RenderTrendGraph(ActiveSeries.MotorHeadroom, "Motor safety headroom over time (up means less strain)", unit: "% headroom", min: 0, max: 105, strongThreshold: 30.0)
         </article>
 
         @* ── 2. Joint stress ── *@
@@ -184,7 +184,7 @@
                 </div>
             }
             <div class="tm-card__hint">@JointStressHint</div>
-            @RenderTrendGraph(ActiveSeries.JointSafety, "Joint safety over time (up means fewer end-stop slams)", min: 0, max: 105, strongThreshold: 90.0)
+            @RenderTrendGraph(ActiveSeries.JointSafety, "Joint safety over time (up means fewer end-stop slams)", unit: "%", min: 0, max: 105, strongThreshold: 90.0)
         </article>
 
         @* ── 3. Movement smoothness ── *@
@@ -208,7 +208,7 @@
                 </div>
             }
             <div class="tm-card__hint">Lower jitter means calmer, non-twitchy motion</div>
-            @RenderTrendGraph(ActiveSeries.Smoothness, "Movement smoothness over time (up means calmer motion)", min: 0, max: 105, strongThreshold: 80.0)
+            @RenderTrendGraph(ActiveSeries.Smoothness, "Movement smoothness over time (up means calmer motion)", unit: "%", min: 0, max: 105, strongThreshold: 80.0)
         </article>
 
         @* ── 4. Confidence vs exploring ── *@
@@ -232,7 +232,7 @@
                 </div>
             }
             <div class="tm-card__hint">Drops from exploring to locked-in as it learns</div>
-            @RenderTrendGraph(ActiveSeries.Confidence, "Policy confidence over time (up means more locked in)", min: 0, max: 105, strongThreshold: 60.0)
+            @RenderTrendGraph(ActiveSeries.Confidence, "Policy confidence over time (up means more locked in)", unit: "%", min: 0, max: 105, strongThreshold: 60.0)
         </article>
 
         @* ── 5. Difficulty level (Curriculum %) ── *@
@@ -252,7 +252,7 @@
                 </div>
             }
             <div class="tm-card__hint">Share of full shoves, slopes &amp; bumps active</div>
-            @RenderTrendGraph(ActiveSeries.Difficulty, "Curriculum difficulty over time (up means fuller real-Earth mix)", min: 0, max: 105, strongThreshold: 95.0)
+            @RenderTrendGraph(ActiveSeries.Difficulty, "Curriculum difficulty over time (up means fuller real-Earth mix)", unit: "%", min: 0, max: 105, strongThreshold: 95.0)
         </article>
 
         @* ── 6. Simulated practice time & wall time ── *@
@@ -266,7 +266,7 @@
                 }
             </div>
             <div class="tm-card__hint">Cumulative simulated robot practice (@WindowLabel)</div>
-            @RenderTrendGraph(ActiveSeries.CumulativePracticeHours, "Cumulative simulated practice hours over time (up means more experience)", min: 0)
+            @RenderTrendGraph(ActiveSeries.CumulativePracticeHours, "Cumulative simulated practice hours over time (up means more experience)", unit: " hrs", min: 0)
         </article>
 
         @* ── 7. Top gains & penalties (Reward breakdown) ── *@
@@ -316,7 +316,7 @@
                 }
             </div>
             <div class="tm-card__hint">@WorstCornerHint</div>
-            @RenderTrendGraph(ActiveSeries.HardestTestResilience, "Hardest-test resilience over time (up means stronger worst-case performance)", min: 0, max: 105, strongThreshold: 80.0)
+            @RenderTrendGraph(ActiveSeries.HardestTestResilience, "Hardest-test resilience over time (up means stronger worst-case performance)", unit: "%", min: 0, max: 105, strongThreshold: 80.0)
         </article>
     </div>
 
@@ -573,6 +573,7 @@
     private RenderFragment RenderTrendGraph(
         IReadOnlyList<OpsMetricPoint> points,
         string ariaLabel,
+        string? unit = null,
         double? min = null,
         double? max = null,
         double? strongThreshold = null) => __builder =>
@@ -587,7 +588,8 @@
             </div>
             @if (points.Count > 1)
             {
-                <Sparkline Points="@points" Tone="@tone" Min="@min" Max="@max" AriaLabel="@ariaLabel" />
+                <Sparkline Points="@points" Tone="@tone" Min="@min" Max="@max"
+                           ShowTooltip="true" TooltipUnit="@unit" AriaLabel="@ariaLabel" />
             }
             else
             {

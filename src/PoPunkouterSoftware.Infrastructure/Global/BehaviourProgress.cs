@@ -82,6 +82,9 @@ public static class BehaviourProgress
     {
         var details = new TrainingMetricDetailsDto();
 
+        if (TryGet(episode, last, "r_task_torque_sat", out var torqueSat))
+            details.TorqueSatPenalty = Math.Round(torqueSat, 4);
+
         if (TryGet(episode, last, "r_action_rate", out var actionRate))
         {
             details.ActionRatePenalty = Math.Round(actionRate, 4);

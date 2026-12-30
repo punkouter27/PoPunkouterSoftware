@@ -332,13 +332,20 @@
         var p = ProgressOf(q);
         if (p is null)
             return null;
-        var parts = new List<string>(4);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var parts = new List<string>(6);
         if (p.EpisodeSeconds is { } ep)
-            parts.Add($"Stays up {ep:0.1}s/15s");
+            parts.Add($"Stays up {ep.ToString("0.0", inv)}s/15s");
         if (p.FallsPerMinute is { } fpm)
-            parts.Add($"{fpm:0.1} falls/min");
+            parts.Add($"{fpm.ToString("0.0", inv)} falls/min");
+        if (p.Metrics?.PeakTorquePct is { } torque)
+            parts.Add($"motor {torque.ToString("0", inv)}%");
+        else if (p.Metrics?.TorqueSatPenalty is { } sat)
+            parts.Add(sat >= -0.005 ? "motor low" : sat >= -0.05 ? "motor med" : "motor high");
+        if (p.Metrics?.SmoothnessPct is { } smooth)
+            parts.Add($"smooth {smooth.ToString("0", inv)}%");
         if (p.MeanReturn is { } ret)
-            parts.Add($"score {ret:0.0}");
+            parts.Add($"score {ret.ToString("0.0", inv)}");
         if (p.EtaMinutes is > 0 and var eta && p.State == SessionStates.Running)
             parts.Add($"~{SpeedFormat.Duration(eta / 60.0)} left");
         return parts.Count > 0 ? string.Join(" · ", parts) : null;
