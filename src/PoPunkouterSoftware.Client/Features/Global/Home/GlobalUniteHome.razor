@@ -378,11 +378,15 @@
                                         {
                                             <span @onclick:stopPropagation="true">
                                                 <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
-                                                              Size="ButtonSize.ExtraSmall"
+                                                              Size="ButtonSize.ExtraSmall" class="unite-delete-icon-btn"
                                                               Click="@(() => OpenDeleteModelModalAsync(model))"
                                                               title="@DeleteModelTooltip(model)"
                                                               aria-label="@($"Delete {model.Name} and all its behaviors")" />
                                             </span>
+                                        }
+                                        else if (_host?.CanDeleteModels == true)
+                                        {
+                                            <span class="unite-delete-spacer" aria-hidden="true"></span>
                                         }
                                     </div>
                                 </Template>

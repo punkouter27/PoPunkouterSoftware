@@ -69,8 +69,8 @@
 .pg-canvas-wrap {
     position: relative;
     width: 100%;
-    height: calc(100dvh - 15.5rem);
-    min-height: 460px;
+    height: clamp(340px, calc(100dvh - 21rem), 520px);
+    min-height: 340px;
     border: 1px solid var(--po-border);
     border-radius: var(--po-radius-md);
     overflow: hidden;
@@ -377,17 +377,25 @@
     border: 1px solid var(--po-border);
     border-radius: var(--po-radius);
     background: var(--po-surface);
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
 }
 
 .pg-lab-grid {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--po-space-3);
     margin-top: var(--po-space-2);
+    min-width: 0;
 }
 
 .pg-lab-section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--po-space-1);
+    min-width: 0;
+    max-width: 100%;
 }
 
 .pg-lab-chips,
@@ -396,4 +404,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--po-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.pg-compare-row ::deep .rz-dropdown {
+    flex: 1 1 13rem;
+    min-width: 0;
+    max-width: 100%;
 }

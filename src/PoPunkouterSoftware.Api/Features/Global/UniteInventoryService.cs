@@ -15,9 +15,71 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
     PlaygroundStore playground, UniteEventLog eventLog, GitHubDeployedAssetsCache ghDeployed, BehaviourAutoPublisher autoPublisher,
     TimeProvider clock, IWebHostEnvironment env, ILogger<UniteInventoryService> logger)
 {
+    private static readonly TimeSpan FreshTtl = TimeSpan.FromSeconds(25);
+    private static readonly TimeSpan MaxStaleTtl = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan PruneInterval = TimeSpan.FromMinutes(5);
+    private readonly Lock _cacheLock = new();
+    private UniteInventoryDto? _cached;
+    private DateTimeOffset _cachedAt = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastPrunedAt = DateTimeOffset.MinValue;
+    private Task<UniteInventoryDto>? _inflight;
+
     private string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
 
+    public void Invalidate()
+    {
+        lock (_cacheLock)
+            _cachedAt = DateTimeOffset.MinValue;
+    }
+
+    /// <summary>Kicks off a non-blocking background warm-up on server startup so the first /global/home load is instant.</summary>
+    public void StartWarmUp() => _ = EnsureInflightBuild();
+
+    private Task<UniteInventoryDto> EnsureInflightBuild()
+    {
+        lock (_cacheLock)
+        {
+            if (_inflight is { IsCompleted: false } running)
+                return running;
+            // Run with CancellationToken.None so an impatient client disconnect never aborts the shared cache fill!
+            var task = Task.Run(async () =>
+            {
+                var fresh = await BuildCoreAsync(CancellationToken.None);
+                lock (_cacheLock)
+                {
+                    _cached = fresh;
+                    _cachedAt = clock.GetUtcNow();
+                }
+                return fresh;
+            });
+            _inflight = task;
+            return task;
+        }
+    }
+
     public async Task<UniteInventoryDto> BuildAsync(CancellationToken ct)
+    {
+        UniteInventoryDto? snapshot;
+        TimeSpan age;
+        lock (_cacheLock)
+        {
+            snapshot = _cached;
+            age = clock.GetUtcNow() - _cachedAt;
+        }
+
+        if (snapshot is not null && age < FreshTtl)
+            return snapshot;
+
+        var buildTask = EnsureInflightBuild();
+
+        // Stale-while-revalidate: return existing snapshot immediately (<1ms) while background refresh updates _cached.
+        if (snapshot is not null && age < MaxStaleTtl)
+            return snapshot;
+
+        return await buildTask.WaitAsync(ct);
+    }
+
+    private async Task<UniteInventoryDto> BuildCoreAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var isLocal = env.IsDevelopment() && local.RepoRoot is not null;
@@ -34,9 +96,10 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             .GroupBy(b => b.PolicySha256, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Corners!.ToDictionary(kv => kv.Key, kv => kv.Value.Pass, StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
 
-        // Automatically clean up orphan behaviours whose model folder was removed (owner, 2026-12-08).
-        if (isLocal)
+        // Automatically clean up orphan behaviours whose model folder was removed (throttled so cold reads stay fast).
+        if (isLocal && now - _lastPrunedAt >= PruneInterval)
         {
+            _lastPrunedAt = now;
             var pruned = await wiper.PruneOrphanBehavioursAsync(ct);
             if (pruned > 0)
                 notes.Add($"Auto-removed {pruned} orphan behaviour{(pruned == 1 ? "" : "s")} whose model no longer exists.");
@@ -153,7 +216,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             .ThenBy(x => x.Title, StringComparer.Ordinal)
             .ToList();
 
-        using var behaviourGate = new SemaphoreSlim(8, 8);
+        using var behaviourGate = new SemaphoreSlim(24, 24);
         var loadedBehaviours = await Task.WhenAll(orderedBehaviours.Select(async b =>
         {
             await behaviourGate.WaitAsync(ct);

@@ -103,7 +103,8 @@
                         <RadzenButton Text="Forces" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_showForces ? ButtonStyle.Info : ButtonStyle.Light)"
                                       Click="ToggleForcesAsync" aria-label="Toggle 3D velocity and load vectors" />
-                        <RadzenDropDown TValue="string" Data="@PcgPresets" Value="@_pcgPreset"
+                        <RadzenDropDown TValue="string" Name="pg-pcg-preset" id="pg-pcg-preset" Data="@PcgPresets" Value="@_pcgPreset"
+                                        InputAttributes="@(new Dictionary<string, object> { ["id"] = "pg-pcg-preset-input", ["name"] = "pg-pcg-preset" })"
                                         Change="@(v => ApplyPcgArenaAsync(v?.ToString()))"
                                         style="flex:0 0 112px;width:112px;min-width:104px;" class="global-select" aria-label="PCG terrain preset" />
                         <RadzenButton Text="Seed" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
@@ -135,8 +136,9 @@
                         }
                         else
                         {
+                            var rosterModelCount = _manifest?.Brains.Select(b => b.CreatureId).Distinct(StringComparer.OrdinalIgnoreCase).Count() ?? 0;
                             <span>·</span>
-                            <span>@(_manifest?.Models.Count ?? 0) models · @(_manifest?.Brains.Count ?? 0) behaviors</span>
+                            <span>@rosterModelCount models · @(_manifest?.Brains.Count ?? 0) behaviors</span>
                         }
                         @if (_speedHistory.Count >= 2)
                         {
@@ -156,6 +158,10 @@
                                 {
                                     <SeverityBadge Tone="@(selTel.Fell ? StatusTone.Warn : StatusTone.Good)"
                                                    Text="@(selTel.Fell ? "Fell" : $"{selTel.Speed:0.00} m/s")" />
+                                }
+                                else
+                                {
+                                    <SeverityBadge Tone="StatusTone.Info" Text="Warming up…" />
                                 }
                             </div>
                             <div class="pg-selected-hud__actions">
@@ -219,11 +225,13 @@
                             <div class="pg-lab-section pg-lab-compare" role="group" aria-label="Side-by-side brain comparison">
                                 <span class="pg-tool-label">Compare 2 brains side-by-side</span>
                                 <div class="pg-compare-row">
-                                    <RadzenDropDown TValue="string" Data="@CompareBrainChoices"
+                                    <RadzenDropDown TValue="string" Name="pg-compare-a" id="pg-compare-a" Data="@CompareBrainChoices"
+                                                    InputAttributes="@(new Dictionary<string, object> { ["id"] = "pg-compare-a-input", ["name"] = "pg-compare-a" })"
                                                     TextProperty="@nameof(BrainChoice.Label)" ValueProperty="@nameof(BrainChoice.Name)"
                                                     @bind-Value="_compareBrainA" Disabled="@(!_ready)"
                                                     aria-label="Select first brain to compare" />
-                                    <RadzenDropDown TValue="string" Data="@CompareBrainChoices"
+                                    <RadzenDropDown TValue="string" Name="pg-compare-b" id="pg-compare-b" Data="@CompareBrainChoices"
+                                                    InputAttributes="@(new Dictionary<string, object> { ["id"] = "pg-compare-b-input", ["name"] = "pg-compare-b" })"
                                                     TextProperty="@nameof(BrainChoice.Label)" ValueProperty="@nameof(BrainChoice.Name)"
                                                     @bind-Value="_compareBrainB" Disabled="@(!_ready)"
                                                     aria-label="Select second brain to compare" />
@@ -268,7 +276,7 @@
                     {
                         var creatureGroups = FilteredCreatureGroups();
                         <div class="pg-side-toolbar" role="search" aria-label="Filter park roster">
-                            <RadzenTextBox @bind-Value="_rosterSearch" Placeholder="Search models or behaviors…"
+                            <RadzenTextBox Name="pg-roster-search" @bind-Value="_rosterSearch" Placeholder="Search models or behaviors…"
                                            class="pg-search" aria-label="Search Playground models and behaviors"
                                            @oninput="@(e => _rosterSearch = e.Value?.ToString() ?? "")" />
                             <div class="pg-quick-actions">

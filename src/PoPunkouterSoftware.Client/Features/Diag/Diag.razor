@@ -36,7 +36,7 @@
              data-checked-at="@_report.CheckedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">
             <strong>@Headline(_report)</strong>
             <span class="diag-meta">
-                @_report.Environment · version v@(_report.Version) · checks took @Ms(_report.CheckedMs) ·
+                @_report.Environment · version v@(_report.Version) · server checks took @Ms(_report.CheckedMs) ·
                 checked @RelativeTime.FormatDetailed(DateTimeOffset.UtcNow - _report.CheckedAt)
             </span>
         </div>
@@ -76,7 +76,7 @@
                 : report with
                 {
                     Checks = [.. report.Checks.Select(c => c.Group == "api"
-                        ? c with { Detail = "Answered this page's request.", LatencyMs = roundTrip }
+                        ? c with { Detail = "Answered this page's request (browser round-trip).", LatencyMs = roundTrip }
                         : c)],
                 };
         }

@@ -234,6 +234,25 @@
     gap: 6px;
 }
 
+::deep .unite-delete-icon-btn.rz-button {
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    border-radius: var(--po-radius-sm) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0;
+}
+
+.unite-delete-spacer {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
 .unite-model-children {
     padding: var(--po-space-2) var(--po-space-3);
     background: var(--po-surface-2);

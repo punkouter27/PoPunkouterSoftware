@@ -110,7 +110,7 @@
             <div class="signins-toolbar">
                 <div class="signins-search-wrap">
                     <span class="material-symbols-outlined signins-search-icon" aria-hidden="true">search</span>
-                    <RadzenTextBox class="signins-search-input" Placeholder="Filter person, device or app..."
+                    <RadzenTextBox Name="signins-search" class="signins-search-input" Placeholder="Filter person, device or app…"
                                    Value="@_personSearch" @oninput="OnSearchInput" aria-label="Filter people, devices or apps"
                                    aria-invalid="@(_searchValidationError is not null ? "true" : "false")" />
                     @if (!string.IsNullOrWhiteSpace(_personSearch))
@@ -140,14 +140,18 @@
 
             @if (DailyTrendPoints.Count > 1)
             {
+                var oldestDay = report.Recent.Count > 0 ? report.Recent.Min(e => e.Timestamp).ToString("MMM d") : "";
+                var newestDay = report.Recent.Count > 0 ? report.Recent.Max(e => e.Timestamp).ToString("MMM d") : "";
                 <section class="app-card signins-trend" aria-label="Daily sign-in trend">
                     <div class="signins-panel__header">
                         <div>
                             <h2 class="signins-panel__title">Daily sign-in activity</h2>
-                            <div class="signins-panel__subtitle">Recent @report.Recent.Count sign-ins grouped by day</div>
+                            <div class="signins-panel__subtitle">
+                                Recent @report.Recent.Count sign-ins grouped by day@(!string.IsNullOrEmpty(oldestDay) ? $" ({oldestDay} – {newestDay})" : "") · peak @DailyTrendPoints.Max():0/day
+                            </div>
                         </div>
                     </div>
-                    <Sparkline Points="@DailyTrendPoints" Tone="accent" AriaLabel="Daily sign-ins trend over recent events" />
+                    <Sparkline Points="@DailyTrendPoints" Tone="accent" AriaLabel="@($"Daily sign-ins trend from {oldestDay} to {newestDay}")" />
                 </section>
             }
 
@@ -167,13 +171,13 @@
                                         class="signins-grid"
                                         AriaLabel="Sign-in reach and 30-day cost by application">
                             <Columns>
-                                <RadzenDataGridColumn Property="App" Title="App">
+                                <RadzenDataGridColumn Property="App" Title="App" Width="9.5rem" CssClass="is-sticky-app" HeaderCssClass="is-sticky-app">
                                     <Template Context="a">
                                         <strong>@a.App</strong>
                                     </Template>
                                 </RadzenDataGridColumn>
                                 <RadzenDataGridColumn Property="People" Title="People" Width="5.5rem" TextAlign="TextAlign.Right" />
-                                <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.75rem" TextAlign="TextAlign.Right" />
+                                <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="6.6rem" TextAlign="TextAlign.Right" />
                                 <RadzenDataGridColumn Property="Cost30Days" Title="30d cost" Width="6.25rem" TextAlign="TextAlign.Right">
                                     <Template Context="a">
                                         @(a.Cost30Days is > 0 and var c ? $"${c:F2}" : "—")
@@ -239,7 +243,7 @@
                                             </span>
                                         </Template>
                                     </RadzenDataGridColumn>
-                                    <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="5.25rem" TextAlign="TextAlign.Right" />
+                                    <RadzenDataGridColumn Property="SignIns" Title="Sign-ins" Width="6.6rem" TextAlign="TextAlign.Right" />
                                     <RadzenDataGridColumn Property="LastSeen" Title="Last seen" Width="6.75rem" CssClass="is-date-col" HeaderCssClass="is-date-col">
                                         <Template Context="person">
                                             <AppHint Text="@($"{person.DisplayName} last signed in at {person.LastSeen:u}")">@RelativeTime.Format(person.LastSeen)</AppHint>

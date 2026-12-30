@@ -80,11 +80,12 @@
     display: flex;
     align-items: center;
     gap: var(--app-space-2xs);
-    background: var(--app-surface-soft);
-    border: 1px solid var(--app-border);
+    background: var(--app-surface);
+    border: 1px solid var(--app-border-strong);
     border-radius: var(--app-radius-pill);
     padding: 0 var(--app-space-xs);
-    height: 32px;
+    height: 34px;
+    max-width: 100%;
 }
 
 .signins-page ::deep .signins-search-wrap:focus-within {
@@ -238,6 +239,23 @@
 
 .signins-page ::deep .signin-person__dates {
     display: none;
+}
+
+.signins-page ::deep .signins-apps .signins-grid table {
+    table-layout: auto;
+    min-width: 32rem;
+}
+
+.signins-page ::deep .signins-grid th {
+    white-space: nowrap;
+}
+
+.signins-page ::deep .signins-grid .is-sticky-app {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--app-surface);
+    box-shadow: 1px 0 0 var(--app-border);
 }
 
 @media (max-width: 1080px) {

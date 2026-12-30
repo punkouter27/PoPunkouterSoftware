@@ -16,7 +16,7 @@ import {
 import { UniteAudioEngine } from "./unite-audio.js";
 
 const WORKER_URL = new URL("./unite-playground-worker.js", import.meta.url);
-const MAX_WORKERS = 4;
+const MAX_WORKERS = 2;
 const GEOM = { PLANE: 0, SPHERE: 2, CAPSULE: 3, ELLIPSOID: 4, CYLINDER: 5, BOX: 6, MESH: 7 };
 const instances = new Map();
 let nextInstanceId = 1;
@@ -497,15 +497,15 @@ export function createPlayground(canvas, dotNetRef) {
   scene.add(shoveArrow);
 
   const camera = new THREE.PerspectiveCamera(48, 16 / 10, 0.1, 140);
-  camera.position.set(14, 13, 18);
+  camera.position.set(18.5, 16.5, 22.5);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.maxPolarAngle = Math.PI * 0.485;
   controls.minDistance = 0.25; // close enough for Zoom in to fill the view with a small creature
-  controls.maxDistance = 52;
-  controls.target.set(0, 0.6, 0);
+  controls.maxDistance = 56;
+  controls.target.set(0, 0.4, 0);
   controls.update();
 
   const pg = {
@@ -786,6 +786,9 @@ function handleWorkerMessage(pg, entry, msg) {
     }
     ag.badge = makeAgentLabel(`${msg.brainName}`);
     pg.world.add(ag.badge);
+    if (pg.shaderMode !== "pbr") {
+      for (const obj of ag.objects.values()) setMeshShaderMode(obj, pg.shaderMode);
+    }
     if (msg.skinUrl) {
       fetchSkinBuffer(pg, msg.skinUrl)
         .then((buf) => {
@@ -795,11 +798,15 @@ function handleWorkerMessage(pg, entry, msg) {
             const sk = attachAgentSkin(pg.world, gltf, msg.bodies);
             if (sk) {
               ag.skin = sk;
+              if (pg.shaderMode !== "pbr") setMeshShaderMode(sk.root, pg.shaderMode);
               for (const obj of ag.objects.values()) obj.visible = false;
             }
           }, () => { /* keep physics geoms if skin fails */ });
         })
         .catch(() => { /* keep physics geoms if skin fails */ });
+    }
+    if (pg.selectedAgentId === msg.agentId && pg.cameraMode === "follow") {
+      pg.pendingZoomAgentId = msg.agentId;
     }
     pushTelemetry(pg, true);
   } else if (msg.type === "frame") {
@@ -894,6 +901,33 @@ export function despawnAgent(instanceId, agentId) {
   if (pg.selectedAgentId === agentId) {
     pg.selectedAgentId = pg.agents.keys().next().value ?? null;
   }
+  // If all agents are gone, terminate workers immediately to return 100% of WASM linear memory to the browser!
+  if (pg.agents.size === 0) {
+    terminateAllWorkers(pg);
+  }
+  pushTelemetry(pg, true);
+}
+
+function terminateAllWorkers(pg) {
+  for (const entry of pg.workerPool) {
+    try { entry.worker.postMessage({ type: "dispose" }); } catch { /* ignore */ }
+    try { entry.worker.terminate(); } catch { /* ignore */ }
+  }
+  pg.workerPool.length = 0;
+}
+
+/** Clear every creature and recycle all worker WASM heaps cleanly (used by Clear park & Compare 2 brains). */
+export function clearPark(instanceId) {
+  const pg = instances.get(instanceId);
+  if (!pg) return;
+  for (const ag of pg.agents.values()) {
+    removeAgentVisuals(pg, ag);
+  }
+  pg.agents.clear();
+  pg.prevAgentPos.clear();
+  pg.selectedAgentId = null;
+  pg.pendingZoomAgentId = null;
+  terminateAllWorkers(pg);
   pushTelemetry(pg, true);
 }
 
@@ -986,8 +1020,8 @@ export function setCameraMode(instanceId, mode) {
   pg.cameraMode = mode;
   pg.followOffset.set(0, 0, 0);
   if (mode === "overview") {
-    pg.camera.position.set(16, 15, 20);
-    pg.controls.target.set(0, 0.5, 0);
+    pg.camera.position.set(18.5, 16.5, 22.5);
+    pg.controls.target.set(0, 0.4, 0);
     pg.controls.update();
   }
   pushTelemetry(pg, true);

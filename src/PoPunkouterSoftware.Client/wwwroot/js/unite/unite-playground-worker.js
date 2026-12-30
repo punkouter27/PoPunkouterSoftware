@@ -80,12 +80,17 @@ function describeCreatureGeoms(model, playgroundGeomIds) {
   const vadr = model.mesh_vertadr, vnum = model.mesh_vertnum, fadr = model.mesh_faceadr, fnum = model.mesh_facenum;
 
   const visibleBodies = new Set();
+  const primaryVisualBodies = new Set();
   for (let g = 0; g < model.ngeom; g++) {
+    if (body[g] === 0 || playgroundGeomIds.has(g)) continue;
     if (group[g] <= 2 && rgba[g * 4 + 3] > 0) visibleBodies.add(body[g]);
+    if (group[g] <= 1 && rgba[g * 4 + 3] > 0) primaryVisualBodies.add(body[g]);
   }
   for (let g = 0; g < model.ngeom; g++) {
     // Skip worldbody static ground/playground geoms and prop geoms — drawn once by main scene
     if (body[g] === 0 || playgroundGeomIds.has(g)) continue;
+    // Prevent coplanar z-fighting between visual geoms (group 0/1) and collision geoms (group 2) on the same body
+    if (group[g] === 2 && primaryVisualBodies.has(body[g])) continue;
     const bare = group[g] === 3 && body[g] > 0 && !visibleBodies.has(body[g]);
     if (group[g] > 2 && !bare) continue;
     const m = matid[g];
@@ -295,28 +300,27 @@ function placeAtSpawn(ag, pos, yaw, preserveCrates = true) {
   const d = ag.sim.data;
   const gz = groundHeightAt(pos[0], pos[1]);
   const isGantry = ag.sim.posture === "gantry";
+  const keyframeZ = ag.sim.model.nq >= 3 && d.qpos[2] > 0.02
+    ? d.qpos[2]
+    : (ag.sim.homeZ > 0.05 ? ag.sim.homeZ : 0.08);
   const baseZ = isGantry
     ? gz + (ag.sim.homeZ > 0.05 ? ag.sim.homeZ : 0.91)
-    : Math.max(pos[2], gz) + (ag.sim.homeZ > 0.05 ? ag.sim.homeZ : 0.08);
+    : gz + keyframeZ + 0.004;
   if (ag.sim.model.nq >= 7) {
     d.qpos[0] = pos[0];
     d.qpos[1] = pos[1];
+    const half = yaw * 0.5;
+    const cw = Math.cos(half), cz = Math.sin(half);
+    const w = d.qpos[3], x = d.qpos[4], y = d.qpos[5], z = d.qpos[6];
+    // Compose spawn yaw with the creature's home keyframe orientation so low-slung/tilted bases stay balanced
+    d.qpos[3] = cw * w - cz * z;
+    d.qpos[4] = cw * x - cz * y;
+    d.qpos[5] = cw * y + cz * x;
+    d.qpos[6] = cw * z + cz * w;
     if (ag.sim.posture === "supine") {
       d.qpos[2] += gz;
-      const half = yaw * 0.5;
-      const cw = Math.cos(half), cz = Math.sin(half);
-      const w = d.qpos[3], x = d.qpos[4], y = d.qpos[5], z = d.qpos[6];
-      d.qpos[3] = cw * w - cz * z;
-      d.qpos[4] = cw * x - cz * y;
-      d.qpos[5] = cw * y + cz * x;
-      d.qpos[6] = cw * z + cz * w;
     } else {
       d.qpos[2] = baseZ;
-      const half = yaw * 0.5;
-      d.qpos[3] = Math.cos(half);
-      d.qpos[4] = 0;
-      d.qpos[5] = 0;
-      d.qpos[6] = Math.sin(half);
     }
     for (let i = 0; i < Math.min(6, ag.sim.model.nv); i++) d.qvel[i] = 0;
   }
@@ -479,6 +483,26 @@ function dropProp(ag, kind) {
   mujoco.mj_forward(ag.sim.model, ag.sim.data);
 }
 
+function obstacleRepulsion(rx, ry, yaw) {
+  const lookX = rx + Math.cos(yaw) * 1.35;
+  const lookY = ry + Math.sin(yaw) * 1.35;
+  for (const b of PLAYGROUND_BOXES) {
+    // Avoid tall pillars, hurdles, and steep ramp side walls
+    if (b.size[2] < 0.03) continue;
+    const pad = 0.55;
+    const dx = Math.abs(lookX - b.pos[0]) - (b.size[0] + pad);
+    const dy = Math.abs(lookY - b.pos[1]) - (b.size[1] + pad);
+    if (dx < 0 && dy < 0) {
+      const away = Math.atan2(ry - b.pos[1], rx - b.pos[0]);
+      let err = away - yaw;
+      while (err > Math.PI) err -= 2 * Math.PI;
+      while (err < -Math.PI) err += 2 * Math.PI;
+      return err >= 0 ? 0.62 : -0.62;
+    }
+  }
+  return 0;
+}
+
 function updateArenaSteering(ag) {
   if (!ag.sim) return;
   if (ag.sim.fellAtStep !== null) {
@@ -492,19 +516,24 @@ function updateArenaSteering(ag) {
   if (!isLocomotionSkill(ag.skill)) return;
   const d = ag.sim.data;
   const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0;
+  const w = d.qpos[3] ?? 1, x = d.qpos[4] ?? 0, y = d.qpos[5] ?? 0, z = d.qpos[6] ?? 0;
+  const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
   const distFromCenter = Math.hypot(rx, ry);
   const baseCmd = defaultCommandFor(ag.skill);
-  const turnRadius = ag.stayInFlatPlaza ? 2.5 : 15.5;
+  const turnRadius = ag.stayInFlatPlaza ? 3.2 : 13.8;
   if (distFromCenter > turnRadius) {
-    const w = d.qpos[3] ?? 1, x = d.qpos[4] ?? 0, y = d.qpos[5] ?? 0, z = d.qpos[6] ?? 0;
-    const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
     const desired = Math.atan2(-ry, -rx);
     let err = desired - yaw;
     while (err > Math.PI) err -= 2 * Math.PI;
     while (err < -Math.PI) err += 2 * Math.PI;
-    const wz = Math.max(-0.5, Math.min(0.5, err * 0.85));
-    const vx = Math.abs(err) > 1.2 ? baseCmd[0] * 0.65 : baseCmd[0];
+    const wz = Math.max(-0.55, Math.min(0.55, err * 0.9));
+    const vx = Math.abs(err) > 1.15 ? baseCmd[0] * 0.6 : baseCmd[0];
     ag.sim.setCommand(vx, 0, wz);
+    return;
+  }
+  const avoidWz = obstacleRepulsion(rx, ry, yaw);
+  if (avoidWz !== 0) {
+    ag.sim.setCommand(baseCmd[0] * 0.65, 0, avoidWz);
   } else {
     ag.sim.setCommand(baseCmd[0], baseCmd[1], baseCmd[2]);
   }
@@ -654,8 +683,19 @@ async function initAgent(msg) {
     ensureOrtConfigured();
     const session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
     const inName = session.inputNames[0], outName = session.outputNames[0];
-    const policy = async (obs) =>
-      (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
+    let obsBuf = null;
+    const policy = async (obs) => {
+      if (!obsBuf || obsBuf.length !== obs.length) obsBuf = new Float32Array(obs.length);
+      obsBuf.set(obs);
+      const inTensor = new ort.Tensor("float32", obsBuf, [1, obsBuf.length]);
+      const results = await session.run({ [inName]: inTensor });
+      const outTensor = results[outName];
+      const outCopy = Float32Array.from(outTensor.data);
+      // Explicitly free WASM-backed ORT tensors on every control step to prevent linear memory OOM!
+      inTensor.dispose?.();
+      outTensor.dispose?.();
+      return outCopy;
+    };
 
     const { model, playgroundGeomIds, propInfos } = loadPlaygroundModel(
       mj, creatureId, bundle.files, posture, bundle.rootBody, DEFAULT_CRATE_COUNT,

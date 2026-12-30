@@ -98,7 +98,7 @@
                                       title="@(isGo ? "Automated model and behavior creation is running" : "Resume automated model and behavior creation")"
                                       aria-label="@(isGo ? "Auto-create is already active" : "Resume auto-create — start automated model and behavior creation")" />
                         <RadzenButton Text="@(!isGo ? "Auto-create off" : "Pause auto-create")" Icon="stop"
-                                      ButtonStyle="ButtonStyle.Danger"
+                                      ButtonStyle="@(!isGo ? ButtonStyle.Base : ButtonStyle.Danger)"
                                       Variant="@(!isGo ? Variant.Outlined : Variant.Filled)"
                                       Size="ButtonSize.Small"
                                       Click="StopAutoCreateAsync"
@@ -112,8 +112,8 @@
                 {
                     <p class="app-note factory-banner" role="status">
                         @(isQueueOnly
-                            ? "Auto-create stopped: no new models or behaviors will be created. Active and queued training continues normally (use a row's Stop button to stop an individual run). Click GO to resume auto-creation."
-                            : "Paused: queue training and automatic model/behavior creation are off. Click GO to resume.")
+                            ? "Auto-create stopped: no new models or behaviors will be created. Active and queued training continues normally (use a row's Stop button to stop an individual run). Click Resume auto-create above to resume auto-creation."
+                            : "Paused: queue training and automatic model/behavior creation are off. Click Resume auto-create above to resume.")
                     </p>
                 }
             }
@@ -131,13 +131,14 @@
             var (consolidated, liveById) = BuildConsolidatedQueue();
             var (completionById, bestScoreById, cornersById) = BuildEvalProgressByRowId(consolidated);
             var activeCount = InProgressRows.Count;
+            var waitingCount = consolidated.Count(r => string.IsNullOrEmpty(r.Id) || !liveById.ContainsKey(r.Id));
             var queuedHours = EstimateQueuedHours(consolidated);
             var suggested = _data is { HasRun: true } d ? Suggested(d) : new Dictionary<string, FactoryProposalDto>(StringComparer.Ordinal);
 
             <section class="factory-panel factory-queue-panel" aria-labelledby="training-active-title">
                 <div class="factory-panel__head">
                     <div class="factory-panel__title-group">
-                        <h2 id="training-active-title">Priority queue <span class="app-note">(@consolidated.Count)</span></h2>
+                        <h2 id="training-active-title">Priority queue <span class="app-note">(@waitingCount waiting)</span></h2>
                         @if (queuedHours > 0)
                         {
                             <span class="app-note">~@SpeedFormat.Duration(queuedHours) queued</span>
@@ -188,7 +189,7 @@
                             }
                             else
                             {
-                                <RadzenButton Icon="more_vert" Text="More" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                                <RadzenButton Icon="more_vert" Text="More" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
                                               Size="ButtonSize.ExtraSmall" Click="@(() => _showMoreActions = true)"
                                               Disabled="@(_saving || _acting || _deletingAllBehaviours)"
                                               aria-label="More queue actions" title="More queue actions" />

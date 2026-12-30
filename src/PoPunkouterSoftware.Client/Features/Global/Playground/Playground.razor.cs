@@ -344,42 +344,31 @@ public partial class Playground
         if (_manifest is null || _pgId is null)
             return;
 
-        // 1. Spawn the best free-roam brain per creature on Flat Plaza (walkers stay inside the blue ring).
+        // 1. Spawn up to 2 rock-solid free-roam walkers/quadrupeds on Flat Plaza so initial WASM memory stays <30 MB
+        // and the opening scene shows upright, physically stable locomotion immediately.
         var freeRoamPicks = _manifest.Brains
             .Where(b => !IsGantryBrain(b))
             .GroupBy(b => b.CreatureId)
-            .Select(g => g.OrderByDescending(b => b.Skill == "walk" ? 2 : b.Skill == "stand" ? 1 : 0)
+            .Select(g => g.OrderByDescending(b => b.Skill is "walk" or "crawl_patrol" or "trot" ? 3 : b.Skill == "stand" ? 2 : 0)
                 .ThenByDescending(b => b.CornersPassed)
                 .First())
-            .Take(4)
+            .OrderByDescending(b => b.CreatureId is "go2" or "unitree_r1_a5" or "audience_spider8" or "audience_worm3" ? 1 : 0)
+            .ThenByDescending(b => b.CornersPassed)
+            .Take(2)
             .ToList();
 
         var flatZone = Zones[0];
-        var slopeZones = Zones.Where(z => z.Id is "bumpy" or "ramps" or "stairs").ToArray();
-        var flatSlot = 0;
-        var slopeSlot = 0;
         for (var i = 0; i < freeRoamPicks.Count; i++)
         {
-            var pick = freeRoamPicks[i];
-            if (IsLocomotionSkill(pick.Skill) && slopeZones.Length > 0 && i > 0)
-            {
-                var z = slopeZones[slopeSlot % slopeZones.Length];
-                await SpawnBrainAsync(pick, SafeSpawnForZone(z, slopeSlot), z.Yaw);
-                slopeSlot++;
-            }
-            else
-            {
-                await SpawnBrainAsync(pick, SafeSpawnForZone(flatZone, flatSlot), flatZone.Yaw);
-                flatSlot++;
-            }
+            await SpawnBrainAsync(freeRoamPicks[i], SafeSpawnForZone(flatZone, i), flatZone.Yaw);
         }
 
-        // 2. Line up up to 4 stand-only (gantry) behaviors so auto-spawn stays well inside WASM heap limits.
+        // 2. Line up 2 stand-only (gantry) behaviors so auto-spawn stays well inside WASM heap limits.
         var gantryBrains = _manifest.Brains
             .Where(IsGantryBrain)
             .OrderBy(b => b.Skill, StringComparer.OrdinalIgnoreCase)
             .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(4)
+            .Take(2)
             .ToList();
         for (var i = 0; i < gantryBrains.Count; i++)
         {
@@ -387,10 +376,9 @@ public partial class Playground
             await SpawnBrainAsync(gantryBrains[i], [x, StandRowY, 0.0], StandRowYaw);
         }
 
-        // Auto-select and frame the first spawned creature so the user lands directly on an active robot.
+        // Keep Overview camera on initial load so all zones & active creatures are visible immediately.
         await EnsureSelectionAsync();
-        if (_selectedAgentId is not null)
-            await FollowAgentAsync(_selectedAgentId);
+        await SetCameraAsync("overview");
     }
 
     private async Task EnsureSelectionAsync()
@@ -476,12 +464,10 @@ public partial class Playground
     {
         if (_pgId is null || _module is null)
             return;
-        foreach (var id in _activeBrains.ToList())
-        {
-            _activeBrains.Remove(id);
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "despawnAgent", _pgId.Value, id);
-        }
+        _activeBrains.Clear();
         _selectedAgentId = null;
+        _telemetry = [];
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "clearPark", _pgId.Value);
         await SetCameraAsync("overview");
     }
 
@@ -568,8 +554,13 @@ public partial class Playground
         if (a is null || b is null)
             return;
         await ClearParkAsync();
-        await SpawnBrainAsync(a, [-0.9, 0.0, 0.02], 0);
-        await SpawnBrainAsync(b, [0.9, 0.0, 0.02], 0);
+        await Task.Yield();
+        var posA = IsGantryBrain(a) ? new[] { -StandRowSpacing * 0.5, StandRowY, 0.0 } : new[] { -0.95, 0.0, 0.02 };
+        var yawA = IsGantryBrain(a) ? StandRowYaw : 0.0;
+        var posB = IsGantryBrain(b) ? new[] { StandRowSpacing * 0.5, StandRowY, 0.0 } : new[] { 0.95, 0.0, 0.02 };
+        var yawB = IsGantryBrain(b) ? StandRowYaw : 0.0;
+        await SpawnBrainAsync(a, posA, yawA);
+        await SpawnBrainAsync(b, posB, yawB);
         _selectedAgentId = a.Name;
         await SetCameraAsync("overview");
     }

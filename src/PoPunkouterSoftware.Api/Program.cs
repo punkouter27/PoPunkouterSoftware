@@ -404,6 +404,7 @@ try
     _ = app.Services.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>().RefreshAsync(CancellationToken.None);
     _ = app.Services.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudBrains>().RefreshAsync(CancellationToken.None);
     _ = app.Services.GetRequiredService<GitHubDeployedAssetsCache>().GetAsync(CancellationToken.None);
+    app.Services.GetRequiredService<UniteInventoryService>().StartWarmUp();
 
     app.Run();
 }

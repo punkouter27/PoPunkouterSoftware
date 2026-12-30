@@ -1342,6 +1342,36 @@ a.global-chip { text-decoration: none; color: inherit; }
     vertical-align: middle;
 }
 
+/* Keep RadzenAlert close buttons high-contrast in light & dark themes and prevent icon stretching on mobile. */
+.rz-alert {
+    align-items: flex-start;
+}
+
+.rz-alert .rzi {
+    flex-shrink: 0;
+    align-self: center;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.rz-alert .rz-close-button,
+.rz-alert .rz-alert-close {
+    color: var(--po-text) !important;
+    opacity: 0.82 !important;
+    flex-shrink: 0;
+}
+
+.rz-alert .rz-close-button:hover,
+.rz-alert .rz-alert-close:hover {
+    opacity: 1 !important;
+}
+
+/* Clear lingering mouse-click focus ring on top-nav links when navigating away via body/footer links. */
+.po-header__link:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
 @media (max-width: 640px) {
     .global-chip,
     .rz-button.ppk-plain.global-chip {

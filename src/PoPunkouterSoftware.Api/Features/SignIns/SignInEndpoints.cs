@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using PoPunkouterSoftware.Infrastructure;
+using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
@@ -9,25 +11,27 @@ namespace PoPunkouterSoftware.Api;
 /// <remarks>Requires sign-in; email masking and query rate limits remain in place.</remarks>
 internal static class SignInEndpoints
 {
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(45);
+    private static readonly ConcurrentDictionary<int, (DateTimeOffset ReadAt, SignInReport Report)> Cache = new();
+
     internal static WebApplication MapSignInEndpoints(this WebApplication app)
     {
         app.MapGet("/api/signins", async (
             SignInQueryService signIns, AzureReportStore store, IWebHostEnvironment env,
-            ILogger<Program> logger, int? days, CancellationToken ct) =>
+            TimeProvider clock, ILogger<Program> logger, int? days, CancellationToken ct) =>
         {
-            // A caller-supplied window is clamped, never rejected: ?days=9999 means "as much
-            // as you have", and answering 400 to it would be pedantry about a number the page
-            // only offers three values for anyway.
             var window = days is > 0 ? SignInQueryService.ClampWindow(days.Value) : signIns.DefaultWindowDays;
+            var now = clock.GetUtcNow();
+            if (Cache.TryGetValue(window, out var hit) && now - hit.ReadAt < CacheTtl)
+                return Results.Ok(hit.Report);
 
-            // Both reads degrade rather than throw — the sign-in service to an "unavailable"
-            // report, the stored inventory to null — so there is nothing a handler could add.
-            // The inventory is the stored report (same fallback chain as /api/diag/summary),
-            // not a live query: cost per person is a projection like everything else.
             var rosterTask = signIns.GetAsync(window, ct);
             var inventory = await ReportFileCache.LoadLatestOrFileAsync(store, env, logger, ct);
+            var built = SignInReportBuilder.AttachCosts(await rosterTask, inventory);
+            if (built.Available)
+                Cache[window] = (clock.GetUtcNow(), built);
 
-            return Results.Ok(SignInReportBuilder.AttachCosts(await rosterTask, inventory));
+            return Results.Ok(built);
         })
         .RequireRateLimiting(RateLimits.SignIns)
         .RequireAuthorization()

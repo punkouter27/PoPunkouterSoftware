@@ -54,8 +54,11 @@
                         : (b.Available || AllowToggleUnavailable) && !b.Enabled
                             ? $"Turned off · {b.Reason}"
                             : b.Reason;
-                    <div class="compute-bar__chip @chipClass" title="@tip">
-                        <RadzenCheckBox TValue="bool" Value="@(canToggle && b.Enabled)" Disabled="@(Disabled || !canToggle)"
+                    var cbId = $"cb-backend-{b.Id}";
+                    <label for="@cbId" class="compute-bar__chip @chipClass" title="@tip">
+                        <RadzenCheckBox TValue="bool" Name="@cbId" id="@cbId"
+                                        InputAttributes="@(new Dictionary<string, object> { ["id"] = cbId, ["name"] = cbId })"
+                                        Value="@(canToggle && b.Enabled)" Disabled="@(Disabled || !canToggle)"
                                         Change="@((bool enabled) => OnToggleBackend.InvokeAsync((b.Id, enabled)))"
                                         AriaLabel="@(canToggle ? $"Enable {b.Label} for the training factory" : $"{b.Label} is unavailable on this host")" />
                         <span class="compute-bar__name">@b.ShortLabel</span>
@@ -93,7 +96,7 @@
                         {
                             <SeverityBadge Tone="StatusTone.Info" Text="Ready" />
                         }
-                    </div>
+                    </label>
                 }
             </div>
         </section>
