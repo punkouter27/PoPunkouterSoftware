@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30T21:16:36+00:00",
+ "generated": "2026-12-30T22:32:29+00:00",
  "brains": [
   {
    "name": "armored_racing_crab_aero_crouch_v1",
@@ -2518,6 +2518,45 @@
    "current_contract_major": 4
   },
   {
+   "name": "racing_panther_run_v1",
+   "app": "UNITE",
+   "creature": "racing_panther",
+   "skill": "run",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c",
+   "contract_version": 4,
+   "interface_sha256_16": "70c742a5cd874dd4",
+   "morphology_sha256_16": "349a6a0d7f888f99",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-30",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "3c6fd3e2a3feb4e1979c20429a36aa5b2de63aba2c1fd897eada87d3172a116f",
+   "note": "Run v1 (behaviour racing_panther_run, run racing_panther_run_20261230_221034)",
+   "model": {
+    "sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+    "blob": "stpobrains/brains/_models/racing_panther/5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1/",
+    "files": 8
+   },
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_run_20261230_221034/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
    "name": "racing_panther_stand_v1",
    "app": "UNITE",
    "creature": "racing_panther",
@@ -2553,6 +2592,45 @@
    "corners_total": 10,
    "failing_corners": [],
    "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_stand_20261230_205621/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
+   "name": "racing_panther_walk_v1",
+   "app": "UNITE",
+   "creature": "racing_panther",
+   "skill": "walk",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db",
+   "contract_version": 4,
+   "interface_sha256_16": "70c742a5cd874dd4",
+   "morphology_sha256_16": "349a6a0d7f888f99",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-30",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "90b32859da670c416b066d83c9a148549fb0a8c6e22f6c18e91e85e8dadd436a",
+   "note": "Walk v1 (behaviour racing_panther_walk, run racing_panther_walk_20261230_214915)",
+   "model": {
+    "sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+    "blob": "stpobrains/brains/_models/racing_panther/5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1/",
+    "files": 8
+   },
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261230_214915/policy.json",
    "contract_major": 4,
    "current_contract_major": 4
   },
@@ -3823,6 +3901,62 @@
   }
  ],
  "runs": [
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_run_20261230_221034/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "racing_panther_run_20261230_221034",
+   "creature": "racing_panther",
+   "skill": "run",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": true,
+   "modified": "2026-12-30"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261230_214915/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "racing_panther_walk_20261230_214915",
+   "creature": "racing_panther",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": true,
+   "modified": "2026-12-30"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261230_211700/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "racing_panther_walk_20261230_211700",
+   "creature": "racing_panther",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": false,
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "fbdf805e4449a8958c28d1bb6dd3bb82f55470c438dae5d710edc87a4d86c277",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "rough"
+   ],
+   "in_store": false,
+   "modified": "2026-12-30"
+  },
   {
    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_stand_20261230_205621/policy.json",
    "repo": "PoPunkouterSoftware",
@@ -8093,6 +8227,36 @@
    "local_runs": 0
   },
   {
+   "id": "racing_panther_run",
+   "creature": "racing_panther",
+   "skill": "run",
+   "title": "run",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "portable",
+   "best": {
+    "name": "racing_panther_run_v1",
+    "policy_sha256": "3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c",
+    "source": "store",
+    "tier": "release",
+    "portable": true,
+    "scope": "portable",
+    "ready": true,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": 10,
+    "corners_total": 10,
+    "failing_corners": [],
+    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_run_20261230_221034/policy.json",
+    "date": "2026-12-30"
+   },
+   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
+   "store_brains": 1,
+   "local_runs": 0
+  },
+  {
    "id": "racing_panther_stand",
    "creature": "racing_panther",
    "skill": "stand",
@@ -8121,6 +8285,36 @@
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
    "store_brains": 1,
    "local_runs": 0
+  },
+  {
+   "id": "racing_panther_walk",
+   "creature": "racing_panther",
+   "skill": "walk",
+   "title": "walk",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "portable",
+   "best": {
+    "name": "racing_panther_walk_v1",
+    "policy_sha256": "aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db",
+    "source": "store",
+    "tier": "release",
+    "portable": true,
+    "scope": "portable",
+    "ready": true,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": 10,
+    "corners_total": 10,
+    "failing_corners": [],
+    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261230_214915/policy.json",
+    "date": "2026-12-30"
+   },
+   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
+   "store_brains": 1,
+   "local_runs": 1
   },
   {
    "id": "robot_ostrich_racer_cheer_shake",

@@ -60,6 +60,7 @@ Exit codes: 0 = OK, 1 = refused / inconsistent, 2 = cannot decide (missing file,
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import fnmatch
 import hashlib
@@ -70,7 +71,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -111,8 +117,157 @@ def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+_REST_TOKEN: str | None = None
+_REST_TOKEN_LOCK = threading.Lock()
+_REST_VERSION = "2023-11-03"
+
+
+def _storage_token() -> str | None:
+    """Obtain an Azure Storage AAD Bearer token once per process (replaces 6-10 slow az.cmd subprocesses)."""
+    global _REST_TOKEN
+    if _REST_TOKEN:
+        return _REST_TOKEN
+    with _REST_TOKEN_LOCK:
+        if _REST_TOKEN:
+            return _REST_TOKEN
+        exe = shutil.which("az") or shutil.which("az.cmd")
+        if not exe:
+            return None
+        r = subprocess.run(
+            [
+                exe,
+                "account",
+                "get-access-token",
+                "--resource",
+                "https://storage.azure.com/",
+                "--query",
+                "accessToken",
+                "-o",
+                "tsv",
+                "--only-show-errors",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        tok = (r.stdout or "").strip()
+        if r.returncode == 0 and tok:
+            _REST_TOKEN = tok
+            return tok
+        return None
+
+
+def _rest_try(args: tuple[str, ...]) -> tuple[int, str, str] | None:
+    """Fast pure-stdlib HTTPS Azure Blob REST handler for common az storage blob calls; returns None to fall back."""
+    if len(args) < 2 or args[0] != "blob":
+        return None
+    op = args[1]
+    if op not in ("list", "show", "download", "upload"):
+        return None
+
+    opts: dict[str, str] = {}
+    i = 2
+    while i < len(args):
+        k = args[i]
+        if k.startswith("-") and i + 1 < len(args):
+            opts[k] = args[i + 1]
+            i += 2
+        else:
+            return None
+
+    container = opts.get("-c") or opts.get("--container-name")
+    if not container:
+        return None
+    tok = _storage_token()
+    if not tok:
+        return None
+
+    base = f"https://{ACCOUNT}.blob.core.windows.net/{urllib.parse.quote(container, safe='')}"
+    common_headers = {
+        "Authorization": f"Bearer {tok}",
+        "x-ms-version": _REST_VERSION,
+        "x-ms-date": dt.datetime.now(dt.timezone.utc).strftime("%a, %d %b %Y %H:%M:%S GMT"),
+    }
+
+    try:
+        if op == "list" and opts.get("--query") == "[].name":
+            prefix = opts.get("--prefix", "")
+            names: list[str] = []
+            marker = ""
+            while True:
+                qs = {"restype": "container", "comp": "list"}
+                if prefix:
+                    qs["prefix"] = prefix
+                if marker:
+                    qs["marker"] = marker
+                req = urllib.request.Request(f"{base}?{urllib.parse.urlencode(qs)}", headers=common_headers, method="GET")
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    root = ET.fromstring(resp.read())
+                for b in root.findall(".//Blob/Name"):
+                    if b.text:
+                        names.append(b.text)
+                nxt = root.findtext("NextMarker")
+                if not nxt:
+                    break
+                marker = nxt
+            return 0, json.dumps(names), ""
+
+        blob = opts.get("-n") or opts.get("--name")
+        if not blob:
+            return None
+        blob_url = f"{base}/{urllib.parse.quote(blob, safe='/')}"
+
+        if op == "show" and opts.get("--query") == "properties.etag" and opts.get("-o") == "tsv":
+            req = urllib.request.Request(blob_url, headers=common_headers, method="HEAD")
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                etag = (resp.headers.get("ETag") or "").strip()
+            return 0, etag + "\n", ""
+
+        if op == "download":
+            dst = opts.get("-f") or opts.get("--file")
+            if not dst:
+                return None
+            hdrs = dict(common_headers)
+            if if_match := opts.get("--if-match"):
+                hdrs["If-Match"] = if_match
+            req = urllib.request.Request(blob_url, headers=hdrs, method="GET")
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                Path(dst).parent.mkdir(parents=True, exist_ok=True)
+                Path(dst).write_bytes(resp.read())
+            return 0, "", ""
+
+        if op == "upload":
+            src = opts.get("-f") or opts.get("--file")
+            if not src:
+                return None
+            data = Path(src).read_bytes()
+            hdrs = dict(common_headers)
+            hdrs["x-ms-blob-type"] = "BlockBlob"
+            hdrs["Content-Length"] = str(len(data))
+            if if_match := opts.get("--if-match"):
+                hdrs["If-Match"] = if_match
+            if if_none := opts.get("--if-none-match"):
+                hdrs["If-None-Match"] = if_none
+            elif opts.get("--overwrite", "true").lower() == "false":
+                hdrs["If-None-Match"] = "*"
+            req = urllib.request.Request(blob_url, data=data, headers=hdrs, method="PUT")
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                resp.read()
+            return 0, "", ""
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        err_code = exc.headers.get("x-ms-error-code") or ""
+        return 1, "", f"HTTP {exc.code} {err_code}: {body[:300]}"
+    except Exception:
+        return None
+    return None
+
+
 def az_try(*args: str) -> tuple[int, str, str]:
-    """`az storage ...` on the brain store: (exit code, stdout, stderr), without exiting on a failure."""
+    """`az storage ...` on the brain store: uses fast HTTPS Blob REST with cached AAD token, falling back to az CLI."""
+    if os.environ.get("UNITE_BRAINS_FORCE_AZ_CLI") != "1":
+        fast = _rest_try(args)
+        if fast is not None:
+            return fast
     exe = shutil.which("az") or shutil.which("az.cmd")
     if not exe:
         sys.exit("brains: the Azure CLI (az) is not installed")
@@ -581,25 +736,37 @@ def cmd_publish(a) -> int:
         print(f"  cached locally ({len(files)} files): {cache_dst}")
     else:
         existing = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/", "--query", "[].name")))
+        to_upload: list[tuple[Path, str, bool]] = []
         for f in files:
             name = f"{prefix}/{f.name}"
             replace = recertify and f.suffix != ".onnx" and f != ckpt_path
             if name in existing and not replace:
                 print(f"  already stored: {name}")
                 continue
-            az(
-                "blob",
-                "upload",
-                "-c",
-                CONTAINER,
-                "-n",
-                name,
-                "-f",
-                str(f),
-                "--overwrite",
-                "true" if replace else "false",
-            )
-            print(f"  {'replaced' if name in existing else 'uploaded'} {name}")
+            to_upload.append((f, name, replace))
+        if to_upload:
+            # Prime AAD token once before parallel uploads so threads share one token.
+            _storage_token()
+
+            def _upload_one(item: tuple[Path, str, bool]) -> str:
+                f_path, b_name, rep = item
+                az(
+                    "blob",
+                    "upload",
+                    "-c",
+                    CONTAINER,
+                    "-n",
+                    b_name,
+                    "-f",
+                    str(f_path),
+                    "--overwrite",
+                    "true" if rep else "false",
+                )
+                return f"  {'replaced' if b_name in existing else 'uploaded'} {b_name}"
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, len(to_upload))) as pool:
+                for msg in pool.map(_upload_one, to_upload):
+                    print(msg)
     status = "legacy" if a.legacy else (sc.get("tier") or "dev")
     entry = {
         "name": a.name or sc.get("policy_name") or onnx.stem,

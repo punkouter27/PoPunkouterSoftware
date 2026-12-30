@@ -1040,6 +1040,8 @@ def build_blender_skin(
     BS._write_glb(out_glb, gltf, bytes(bin_.data))
     _stamp_import_json(cdir, target_level)
     # Bump creatures/<id>/model_version.json so exported apps and UNITE Home detect the newer model version.
+    import datetime as _dt
+
     vpath = cdir / "model_version.json"
     prev_ver = 1
     if vpath.is_file():
@@ -1053,7 +1055,7 @@ def build_blender_skin(
             {
                 "version": model_version,
                 "skin_detail_level": target_level,
-                "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "updated_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             },
             indent=2,
         )

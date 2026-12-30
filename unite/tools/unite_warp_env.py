@@ -792,9 +792,52 @@ class WarpEnvPool:
             hi = max(abs(float(t["vx"][0])), abs(float(t["vx"][1])))
             sign = torch.where(torch_rand(self, k) < 0.5, -1.0, 1.0).double()
             vx = sign * self._u(min(min_spd, hi), hi, k)
+            cmd = torch.stack([vx, self._u(*t["vy"], k), self._u(*t["wz"], k)], -1)
+        elif E.is_omni_locomotion(t):
+            vx_lo, vx_hi = float(t["vx"][0]), float(t["vx"][1])
+            vy_lo, vy_hi = float(t["vy"][0]), float(t["vy"][1])
+            wz_lo, wz_hi = float(t["wz"][0]), float(t["wz"][1])
+            u = torch_rand(self, k)
+            # Base uniform omnidirectional draw
+            vx = self._u(vx_lo, vx_hi, k)
+            vy = self._u(vy_lo, vy_hi, k)
+            wz = self._u(wz_lo, wz_hi, k)
+            # 25%: forward + hard left turn
+            m_left = u < 0.25
+            vx = torch.where(m_left, self._u(max(0.0, vx_lo), vx_hi, k), vx)
+            wz = torch.where(m_left, self._u(0.4 * wz_hi, wz_hi, k), wz)
+            # 25%: forward + hard right turn
+            m_right = (u >= 0.25) & (u < 0.50)
+            vx = torch.where(m_right, self._u(max(0.0, vx_lo), vx_hi, k), vx)
+            wz = torch.where(m_right, self._u(wz_lo, 0.4 * wz_lo, k), wz)
+            # 15%: lateral strafe / reverse
+            m_lat = (u >= 0.50) & (u < 0.65)
+            vy_mag = max(abs(vy_lo), abs(vy_hi))
+            vy_sgn = torch.where(torch_rand(self, k) < 0.5, -1.0, 1.0).double()
+            vy_strong = (vy_sgn * self._u(0.4 * vy_mag, vy_mag, k)).clamp(vy_lo, vy_hi)
+            vy = torch.where(m_lat, vy_strong, vy)
+            if vx_lo < 0.0:
+                m_rev = m_lat & (torch_rand(self, k) < 0.5)
+                vx = torch.where(m_rev, self._u(vx_lo, 0.0, k), vx)
+            # 10%: pure / sharp pivot turn in place (or tightest curve)
+            m_piv = (u >= 0.65) & (u < 0.75)
+            piv_vx = (
+                self._u(max(vx_lo, -0.15), min(vx_hi, 0.25), k)
+                if vx_lo <= 0.1
+                else self._u(vx_lo, vx_lo + 0.35 * (vx_hi - vx_lo), k)
+            )
+            piv_wz = torch.where(
+                torch_rand(self, k) < 0.5,
+                self._u(0.5 * wz_hi, wz_hi, k),
+                self._u(wz_lo, 0.5 * wz_lo, k),
+            )
+            vx = torch.where(m_piv, piv_vx, vx)
+            vy = torch.where(m_piv, self._u(0.3 * vy_lo, 0.3 * vy_hi, k), vy)
+            wz = torch.where(m_piv, piv_wz, wz)
+            cmd = torch.stack([vx, vy, wz], -1)
         else:
             vx = self._u(*t["vx"], k)
-        cmd = torch.stack([vx, self._u(*t["vy"], k), self._u(*t["wz"], k)], -1)
+            cmd = torch.stack([vx, self._u(*t["vy"], k), self._u(*t["wz"], k)], -1)
         if self.skill == "arm_wave":  # oversample near the vy=0 left/right arm boundary (strictly inside [-1, 1])
             near = torch_rand(self, k) < 0.25
             cmd[:, 1] = torch.where(near, self._u(-0.04, 0.04, k), cmd[:, 1])
@@ -1040,12 +1083,13 @@ class WarpEnvPool:
             track_gate = ((up_z_r - 0.5) / 0.5).clamp(0.0, 1.0) * (
                 (qpos[:, 2] / max(self.home_z, 1e-6) - 0.5) / 0.5
             ).clamp(0.0, 1.0)
+        ang_w = w["track_ang_vel_z"] * (2.5 if E.is_omni_locomotion(E.skill_task(self.skill)) else 1.0)
         terms = {
             "alive": w["alive"] * (1.0 - term_f),
             "track_lin_vel_xy": (
                 w["track_lin_vel_xy"] * torch.exp(-lin_err2 / E.track_sigma_sq(self.skill)) * track_gate
             ),
-            "track_ang_vel_z": w["track_ang_vel_z"] * torch.exp(-ang_err2 / 0.25) * track_gate,
+            "track_ang_vel_z": ang_w * torch.exp(-ang_err2 / 0.25) * track_gate,
             "upright": w["upright"] * (-gz).clamp(0.0, 1.0),
             "ang_vel_xy": w["ang_vel_xy"] * (wx * wx + wy * wy),
             "action_l2": w["action_l2"] * (actd * actd).sum(-1),

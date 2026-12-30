@@ -189,7 +189,7 @@
    "body_types": ["humanoid", "quadruped"],
    "words": ["run", "sprint", "race", "fast", "dash", "gallop"],
    "base": "walk",
-   "command": {"vx": [0.5, 1.2], "vy": [-0.25, 0.25], "wz": [-0.5, 0.5], "still_prob": 0.0},
+   "command": {"vx": [0.3, 1.2], "vy": [-0.35, 0.35], "wz": [-0.8, 0.8], "still_prob": 0.0},
    "reward": "run.py:reward",
    "supports_gpu": true
   },

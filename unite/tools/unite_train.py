@@ -841,12 +841,13 @@ class RealEarthEnv:
                 np.clip((z_r / max(self.home_z, 1e-6) - 0.5) / 0.5, 0.0, 1.0)
             )
 
+        ang_w = float(rw["track_ang_vel_z"]) * (2.5 if E.is_omni_locomotion(E.skill_task(self.skill)) else 1.0)
         terms = {
             "alive": float(rw["alive"]) * (0.0 if terminated else 1.0),
             "track_lin_vel_xy": float(rw["track_lin_vel_xy"])
             * math.exp(-lin_err2 / E.track_sigma_sq(self.skill))
             * track_gate,
-            "track_ang_vel_z": float(rw["track_ang_vel_z"]) * math.exp(-ang_err2 / 0.25) * track_gate,
+            "track_ang_vel_z": ang_w * math.exp(-ang_err2 / 0.25) * track_gate,
             "upright": float(rw["upright"]) * float(np.clip(-gz, 0.0, 1.0)),
             "ang_vel_xy": float(rw["ang_vel_xy"]) * (wx * wx + wy * wy),
             "action_l2": float(rw["action_l2"]) * float(np.sum(act * act)),

@@ -2142,6 +2142,40 @@
       }
     },
     {
+      "name": "racing_panther_run_v1",
+      "app": "UNITE",
+      "creature": "racing_panther",
+      "skill": "run",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c",
+      "contract_version": 4,
+      "interface_sha256_16": "70c742a5cd874dd4",
+      "morphology_sha256_16": "349a6a0d7f888f99",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_panther/3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-30",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "3c6fd3e2a3feb4e1979c20429a36aa5b2de63aba2c1fd897eada87d3172a116f",
+      "note": "Run v1 (behaviour racing_panther_run, run racing_panther_run_20261230_221034)",
+      "model": {
+        "sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+        "blob": "stpobrains/brains/_models/racing_panther/5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1/",
+        "files": 8
+      }
+    },
+    {
       "name": "racing_panther_stand_v1",
       "app": "UNITE",
       "creature": "racing_panther",
@@ -2169,6 +2203,40 @@
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "bb5d144a6a58b699e2a0d7c5e5e6cfcf42ebea653c7bd60b0c4b4277991a4d36",
       "note": "Stand v1 (behaviour racing_panther_stand, run racing_panther_stand_20261230_205621)",
+      "model": {
+        "sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+        "blob": "stpobrains/brains/_models/racing_panther/5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1/",
+        "files": 8
+      }
+    },
+    {
+      "name": "racing_panther_walk_v1",
+      "app": "UNITE",
+      "creature": "racing_panther",
+      "skill": "walk",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db",
+      "contract_version": 4,
+      "interface_sha256_16": "70c742a5cd874dd4",
+      "morphology_sha256_16": "349a6a0d7f888f99",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_panther/aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-30",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "90b32859da670c416b066d83c9a148549fb0a8c6e22f6c18e91e85e8dadd436a",
+      "note": "Walk v1 (behaviour racing_panther_walk, run racing_panther_walk_20261230_214915)",
       "model": {
         "sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
         "blob": "stpobrains/brains/_models/racing_panther/5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1/",

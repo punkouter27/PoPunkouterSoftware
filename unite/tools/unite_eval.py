@@ -56,10 +56,11 @@ SETTLE_S = 1.0
 SKILL_TASKS = {
     "stand": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "hold_centre": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
-    "walk": {"kind": "locomotion", "vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5], "still_prob": 0.0},
+    # All locomotion skills train omnidirectional movement (forward, backward, lateral) + left/right turning.
+    "walk": {"kind": "locomotion", "vx": [-0.5, 0.8], "vy": [-0.4, 0.4], "wz": [-0.8, 0.8], "still_prob": 0.0, "yaw_progress_min": 0.25},
     # The real robot's first walk (owner 2026-12-14, "best practices for a real robot"): slow commands only, and
     # stopping is part of the task, so the brain learns to come to rest when told. Trained under the deploy guard.
-    "walk_slow": {"kind": "locomotion", "vx": [-0.1, 0.3], "vy": [-0.1, 0.1], "wz": [-0.3, 0.3], "still_prob": 0.15},
+    "walk_slow": {"kind": "locomotion", "vx": [-0.15, 0.3], "vy": [-0.15, 0.15], "wz": [-0.4, 0.4], "still_prob": 0.15, "yaw_progress_min": 0.20},
     "crawl": {
         "kind": "locomotion",
         "vx": [0.08, 0.15],
@@ -82,8 +83,32 @@ SKILL_TASKS = {
         "track_sigma_mps": 0.06,
         "progress_frac_min": 0.3,
     },
-    "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
+    "footwork": {"kind": "footwork", "vx": [-0.35, 0.35], "vy": [-0.35, 0.35], "wz": [-0.8, 0.8], "still_prob": 0.25, "yaw_progress_min": 0.20},
 }
+
+OMNI_LOCOMOTION_MIN_VY = 0.3
+OMNI_LOCOMOTION_MIN_WZ = 0.8
+
+
+def is_omni_locomotion(task: dict) -> bool:
+    """True for locomotion/footwork tasks that train omnidirectional movement and turning (excludes 1D worm crawl)."""
+    if task.get("kind") not in ("locomotion", "footwork"):
+        return False
+    wz = task.get("wz") or [0.0, 0.0]
+    return float(wz[0]) < -1e-6 and float(wz[1]) > 1e-6
+
+
+def _enforce_omni_locomotion(task: dict, sid: str) -> dict:
+    """Ensure every locomotion plug-in (catalog or AI-generated) includes lateral + left/right turning commands."""
+    if task.get("kind") != "locomotion" or sid in ("crawl", "crawl_patrol"):
+        return task
+    out = dict(task)
+    vy = list(out.get("vy") or [0.0, 0.0])
+    wz = list(out.get("wz") or [0.0, 0.0])
+    out["vy"] = [min(float(vy[0]), -OMNI_LOCOMOTION_MIN_VY), max(float(vy[1]), OMNI_LOCOMOTION_MIN_VY)]
+    out["wz"] = [min(float(wz[0]), -OMNI_LOCOMOTION_MIN_WZ), max(float(wz[1]), OMNI_LOCOMOTION_MIN_WZ)]
+    out.setdefault("yaw_progress_min", 0.25)
+    return out
 
 
 def _posture_skill_tasks() -> dict:
@@ -124,7 +149,7 @@ def _register_plugin_entry(entry: dict, base_dir: Path) -> dict:
     base = entry.get("base") or "stand"
     if base not in SKILL_TASKS or SKILL_TASKS[base]["kind"] == "posture":
         raise SystemExit(f"skill spec {sid}: plug-in needs a standing base skill, not '{base}'")
-    task = {**SKILL_TASKS[base], **(entry.get("command") or {}), "base": base}
+    task = _enforce_omni_locomotion({**SKILL_TASKS[base], **(entry.get("command") or {}), "base": base}, sid)
     SKILL_TASKS[sid] = task
     if entry.get("app_scene"):
         _DYNAMIC_SPECS.setdefault(sid, {}).update({**entry})
@@ -154,7 +179,7 @@ def _plugin_skill_tasks() -> dict:
         base = s.get("base") or "stand"
         if base not in SKILL_TASKS or SKILL_TASKS[base]["kind"] == "posture":
             raise SystemExit(f"skills/catalog.json: plug-in {s['id']} needs a standing base skill, not '{base}'")
-        out[s["id"]] = {**SKILL_TASKS[base], **(s.get("command") or {}), "base": base}
+        out[s["id"]] = _enforce_omni_locomotion({**SKILL_TASKS[base], **(s.get("command") or {}), "base": base}, s["id"])
     return out
 
 
@@ -217,9 +242,45 @@ def sample_command(skill: str, rng: np.random.Generator) -> np.ndarray:
         hi = max(abs(float(t["vx"][0])), abs(float(t["vx"][1])))
         sign = -1.0 if rng.random() < 0.5 else 1.0
         vx = sign * rng.uniform(min(min_spd, hi), hi)
-    else:
-        vx = rng.uniform(*t["vx"])
-    return np.array([vx, rng.uniform(*t["vy"]), rng.uniform(*t["wz"])], dtype=np.float64)
+        return np.array([vx, rng.uniform(*t["vy"]), rng.uniform(*t["wz"])], dtype=np.float64)
+    if is_omni_locomotion(t):
+        vx_lo, vx_hi = float(t["vx"][0]), float(t["vx"][1])
+        vy_lo, vy_hi = float(t["vy"][0]), float(t["vy"][1])
+        wz_lo, wz_hi = float(t["wz"][0]), float(t["wz"][1])
+        u = rng.random()
+        if u < 0.25:
+            # Forward + hard left turn
+            vx = rng.uniform(max(0.0, vx_lo), vx_hi)
+            vy = rng.uniform(vy_lo, vy_hi)
+            wz = rng.uniform(0.4 * wz_hi, wz_hi)
+        elif u < 0.50:
+            # Forward + hard right turn
+            vx = rng.uniform(max(0.0, vx_lo), vx_hi)
+            vy = rng.uniform(vy_lo, vy_hi)
+            wz = rng.uniform(wz_lo, 0.4 * wz_lo)
+        elif u < 0.65:
+            # Lateral strafe / reverse movement
+            vx = rng.uniform(vx_lo, 0.0) if vx_lo < 0.0 and rng.random() < 0.5 else rng.uniform(vx_lo, vx_hi)
+            vy_sign = -1.0 if rng.random() < 0.5 else 1.0
+            vy_mag = max(abs(vy_lo), abs(vy_hi))
+            vy = float(np.clip(vy_sign * rng.uniform(0.4 * vy_mag, vy_mag), vy_lo, vy_hi))
+            wz = rng.uniform(wz_lo, wz_hi)
+        elif u < 0.75:
+            # Pure / tight pivot turn in place (when vx_lo <= 0) or tightest curve
+            vx = (
+                rng.uniform(max(vx_lo, -0.15), min(vx_hi, 0.25))
+                if vx_lo <= 0.1
+                else rng.uniform(vx_lo, vx_lo + 0.35 * (vx_hi - vx_lo))
+            )
+            vy = rng.uniform(0.3 * vy_lo, 0.3 * vy_hi)
+            wz = rng.uniform(0.5 * wz_hi, wz_hi) if rng.random() < 0.5 else rng.uniform(wz_lo, 0.5 * wz_lo)
+        else:
+            # Full uniform omnidirectional draw
+            vx = rng.uniform(vx_lo, vx_hi)
+            vy = rng.uniform(vy_lo, vy_hi)
+            wz = rng.uniform(wz_lo, wz_hi)
+        return np.array([vx, vy, wz], dtype=np.float64)
+    return np.array([rng.uniform(*t["vx"]), rng.uniform(*t["vy"]), rng.uniform(*t["wz"])], dtype=np.float64)
 
 
 def gravity_in_body(quat, gravity_world) -> np.ndarray:
@@ -539,6 +600,7 @@ def _evaluate_corners(
     noise_std = env_def["obs_noise_min_std"]
     _, passing, _, _ = T.eval_profile(env_def, creature, c)
     progress_min = skill_task(command_mode).get("progress_frac_min")
+    yaw_progress_min = skill_task(command_mode).get("yaw_progress_min")
 
     sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
     inp_name = sess.get_inputs()[0].name
@@ -556,6 +618,10 @@ def _evaluate_corners(
         err_n = 0
         along_sum = 0.0
         cmd_sum = 0.0
+        yaw_err_sum = 0.0
+        yaw_along_sum = 0.0
+        yaw_cmd_sum = 0.0
+        yaw_n = 0
         peak_torque = 0.0
         total_steps = episodes * steps_per_ep
         app_tot = {"bounces": 0.0, "clean": 0.0, "touches": 0.0, "lost": 0}
@@ -691,6 +757,14 @@ def _evaluate_corners(
                     if speed > 1e-6:
                         along_sum += (vx * cmd[0] + vy * cmd[1]) / speed
                         cmd_sum += speed
+                    if m.nv >= 6:
+                        wz_cur = float(d.qvel[5])
+                        yaw_err_sum += abs(float(cmd[2]) - wz_cur)
+                        yaw_n += 1
+                        abs_cwz = abs(float(cmd[2]))
+                        if abs_cwz > 0.2:
+                            yaw_along_sum += wz_cur * (1.0 if cmd[2] > 0.0 else -1.0)
+                            yaw_cmd_sum += abs_cwz
 
                 if fallen:
                     falls += 1
@@ -720,6 +794,10 @@ def _evaluate_corners(
         progress = round(along_sum / cmd_sum, 4) if cmd_sum > 0.0 else None
         if progress_min is not None:
             ok = ok and progress is not None and progress >= float(progress_min)
+        yaw_err = round(yaw_err_sum / max(yaw_n, 1), 4) if yaw_n > 0 else None
+        yaw_progress = round(yaw_along_sum / yaw_cmd_sum, 4) if yaw_cmd_sum > 0.0 else None
+        if yaw_progress_min is not None and yaw_cmd_sum > 0.0:
+            ok = ok and yaw_progress is not None and yaw_progress >= float(yaw_progress_min)
         results[corner_name] = {
             "episodes": int(episodes),
             "falls_per_min": falls_pm,
@@ -732,6 +810,10 @@ def _evaluate_corners(
         }
         if progress is not None:
             results[corner_name]["progress_frac"] = progress
+        if yaw_err is not None:
+            results[corner_name]["ang_vel_err_rads"] = yaw_err
+        if yaw_progress is not None:
+            results[corner_name]["yaw_progress_frac"] = yaw_progress
         if capp is not None:
             app_reset()
             results[corner_name]["app"] = {
