@@ -2469,26 +2469,37 @@ def ensure_focus_behaviours(
 
 
 def _promoted_since_reset(state: State, creature: str, skill: str, behaviour_id: str | None = None) -> bool:
-    """True when a factory run for (creature, skill) already promoted after the latest attempt_reset (if any)."""
-    key = behaviour_key(creature, skill)
-    reset_iso = (state.data.get("attempt_resets") or {}).get(key)
-    reset_at = parse_iso(reset_iso) if reset_iso else None
-    for rid, rec in (state.data.get("runs") or {}).items():
-        r = rec.get("result")
-        if not isinstance(r, dict) or r.get("verdict") != "promote":
-            continue
+    """True when a factory run for (creature, skill) promoted after the latest integer attempt_reset offset."""
+    resets = state.data.get("attempt_resets") or {}
+    try:
+        offset = max(int(resets.get(behaviour_key(creature, skill), 0)), int(resets.get(f"{creature}__{skill}", 0)))
+    except (TypeError, ValueError):
+        offset = 0
+
+    def _matches(rec: dict, r: dict) -> bool:
         plan = rec.get("plan") or trainer_args((rec.get("env") or {}).get("COMMAND", "")) or {}
         rec_creature = r.get("creature") or rec.get("creature") or plan.get("creature")
         rec_skill = r.get("skill") or rec.get("skill") or plan.get("skill")
-        matches_pair = bool(creature and skill and rec_creature == creature and rec_skill == skill)
-        matches_beh = bool(behaviour_id and r.get("behaviour") == behaviour_id)
-        if not (matches_pair or matches_beh):
+        return bool(creature and skill and rec_creature == creature and rec_skill == skill) or bool(
+            behaviour_id and r.get("behaviour") == behaviour_id
+        )
+
+    seen_launched = 0
+    for rid in state.data.get("launched") or []:
+        rec = (state.data.get("runs") or {}).get(rid, {})
+        r = rec.get("result") or {}
+        if r.get("infra_fail"):
             continue
-        if reset_at is None:
+        if not _matches(rec, r):
+            continue
+        seen_launched += 1
+        if seen_launched > offset and r.get("verdict") == "promote":
             return True
-        fin_at = parse_iso(r.get("finished_at")) if r.get("finished_at") else run_started(rid)
-        if fin_at is not None and fin_at > reset_at:
-            return True
+    if offset == 0:
+        for rec in (state.data.get("runs") or {}).values():
+            r = rec.get("result")
+            if isinstance(r, dict) and r.get("verdict") == "promote" and _matches(rec, r):
+                return True
     return False
 
 
