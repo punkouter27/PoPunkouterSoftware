@@ -194,9 +194,32 @@ class EnvFileTest(unittest.TestCase):
     def test_gpu_jobs_wait_for_gpu_quota(self):
         cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
         self.assertTrue(cfg["defaults"]["gpu_enabled"], "GPUS_ALL_REGIONS=1 approved 2026-12-25")
-        settings = gcp_queue.Settings(_args(), cfg)
+        settings = gcp_queue.Settings(_args(zone=None), cfg)
         settings.use_device("gpu")
         self.assertIn("--metadata=install-nvidia-driver=True", gcp_queue.create_args(settings, "z", "f"))
+        # Verify ensure_vm deletes a stopped VM in a stocked-out zone and fails over to zonesAvailable.
+        calls = []
+        orig_status = gcp_queue.instance_status
+        orig_gcloud = gcp_queue.gcloud
+        orig_family = gcp_queue.resolve_image_family
+        try:
+            gcp_queue.instance_status = lambda s: ("us-central1-a", "TERMINATED")
+            gcp_queue.resolve_image_family = lambda s: "common-cu129-ubuntu-2204-nvidia-580"
+            def fake_gcloud(*args, **kwargs):
+                calls.append(args)
+                if args[:3] == ("compute", "instances", "start"):
+                    raise gcp_queue.Failed("ZONE_RESOURCE_POOL_EXHAUSTED_WITH_DETAILS\n  zonesAvailable: us-central1-b")
+                return ""
+            gcp_queue.gcloud = fake_gcloud
+            settings.zone = "us-central1-a"
+            gcp_queue.ensure_vm(settings, wait=False)
+        finally:
+            gcp_queue.instance_status = orig_status
+            gcp_queue.gcloud = orig_gcloud
+            gcp_queue.resolve_image_family = orig_family
+        self.assertEqual(settings.zone, "us-central1-b")
+        self.assertTrue(any(c[:3] == ("compute", "instances", "delete") and "us-central1-a" in c for c in calls))
+        self.assertTrue(any(c[:3] == ("compute", "instances", "create") and "--zone" in c and "us-central1-b" in c for c in calls))
 
 
 def _args(**overrides):

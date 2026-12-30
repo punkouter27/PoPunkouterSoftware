@@ -1200,11 +1200,18 @@ def _auto_export_completed_model(
     py = str(py_exe if py_exe.is_file() else Path(sys.executable))
     exported_map = state.data.setdefault("auto_exported_models", {})
     exported_any = False
+    candidate_roots: list[Path] = [REPO.parent, REPO.parent / "_CODEMATT"]
+    env_ws = (os.environ.get("UNITE_WORKSPACE_ROOT") or "").strip()
+    if env_ws:
+        candidate_roots.insert(0, Path(env_ws))
     for app_name in charter.get("apps") or []:
         if app_name.lower() not in blob:
             continue
-        app_repo = REPO.parent / app_name
-        if not (app_repo / "unite.app.json").is_file():
+        app_repo = next(
+            (root / app_name for root in candidate_roots if (root / app_name / "unite.app.json").is_file()),
+            None,
+        )
+        if app_repo is None:
             continue
         key = f"{app_name}:{creature}"
         if exported_map.get(key) == names:
@@ -1279,10 +1286,10 @@ def _auto_export_completed_model(
 
 
 def auto_publish_promoted(state: State, behaviours: dict, *, site_up: bool = True) -> bool:
-    """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the local site or directly to Azure in GO mode."""
+    """Auto-publish promoted (5/5 virtual or 10/10 R1) runs via the local site or directly to Azure while unpaused."""
     by_id = {str(v.get("id") or ""): v for v in behaviours.values() if isinstance(v, dict)}
     controls = owner_controls()
-    go_mode = (not controls.get("paused")) and bool(controls.get("auto_create"))
+    allow_azure = not controls.get("paused")
     published_any = False
     for rec in (state.data.get("runs") or {}).values():
         res = rec.get("result") or {}
@@ -1292,11 +1299,11 @@ def auto_publish_promoted(state: State, behaviours: dict, *, site_up: bool = Tru
         if not beh_id:
             continue
         beh = by_id.get(beh_id) or behaviours.get(beh_id) or {}
-        if str(beh.get("status") or "").lower() == "complete" or beh.get("publishedBrain") or beh.get("latestVersion"):
+        if str(beh.get("status") or "").lower() == "complete":
             res["auto_published"] = True
             continue
         rel_dir = res.get("brain_dir")
-        sha = str(beh.get("policySha256") or res.get("policy_sha256") or "")
+        sha = str(res.get("policy_sha256") or beh.get("policySha256") or "")
         pol: dict = {}
         if rel_dir:
             pol_path = REPO / rel_dir / "policy.json"
@@ -1308,6 +1315,12 @@ def auto_publish_promoted(state: State, behaviours: dict, *, site_up: bool = Tru
                 if not pol.get("ready"):
                     continue
                 sha = str(pol.get("policy_sha256") or sha)
+        already_published = bool(beh.get("publishedBrain") or beh.get("latestVersion"))
+        if already_published and (not sha or sha == str(beh.get("policySha256") or "")):
+            res["auto_published"] = True
+            if isinstance(beh, dict) and beh:
+                beh["status"] = "complete"
+            continue
         if not sha:
             continue
         brain_name: str | None = None
@@ -1315,7 +1328,7 @@ def auto_publish_promoted(state: State, behaviours: dict, *, site_up: bool = Tru
             ans = site_runs.post(f"/api/global/behaviours/{beh_id}/complete", {"policySha256": sha}, timeout=300.0)
             if isinstance(ans, dict) and ans.get("ok"):
                 brain_name = str(ans.get("brainName") or beh_id)
-        if brain_name is None and go_mode and rel_dir:
+        if brain_name is None and allow_azure and rel_dir:
             brain_name = _azure_complete_behaviour(beh_id, beh, res, REPO / rel_dir, sha, pol)
         if brain_name:
             res["auto_published"] = True
@@ -2455,6 +2468,30 @@ def ensure_focus_behaviours(
     return added
 
 
+def _promoted_since_reset(state: State, creature: str, skill: str, behaviour_id: str | None = None) -> bool:
+    """True when a factory run for (creature, skill) already promoted after the latest attempt_reset (if any)."""
+    key = behaviour_key(creature, skill)
+    reset_iso = (state.data.get("attempt_resets") or {}).get(key)
+    reset_at = parse_iso(reset_iso) if reset_iso else None
+    for rid, rec in (state.data.get("runs") or {}).items():
+        r = rec.get("result")
+        if not isinstance(r, dict) or r.get("verdict") != "promote":
+            continue
+        plan = rec.get("plan") or trainer_args((rec.get("env") or {}).get("COMMAND", "")) or {}
+        rec_creature = r.get("creature") or rec.get("creature") or plan.get("creature")
+        rec_skill = r.get("skill") or rec.get("skill") or plan.get("skill")
+        matches_pair = bool(creature and skill and rec_creature == creature and rec_skill == skill)
+        matches_beh = bool(behaviour_id and r.get("behaviour") == behaviour_id)
+        if not (matches_pair or matches_beh):
+            continue
+        if reset_at is None:
+            return True
+        fin_at = parse_iso(r.get("finished_at")) if r.get("finished_at") else run_started(rid)
+        if fin_at is not None and fin_at > reset_at:
+            return True
+    return False
+
+
 def work_items(
     state: State,
     charter: dict,
@@ -2500,7 +2537,11 @@ def work_items(
             continue
         best = b.get("best") or {}
         passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
-        if b.get("status") == "complete" or passing:
+        if (
+            b.get("status") == "complete"
+            or passing
+            or _promoted_since_reset(state, b.get("creature") or "", b.get("skill") or "", b.get("id"))
+        ):
             continue
         reason = ("no brain yet" if not best else
                   f"best brain passes {best.get('cornersPassed')}/{best.get('cornersTotal')} conditions")  # fmt: skip
@@ -2636,11 +2677,15 @@ def work_items(
                 it.get("creature") != focus_model,
                 it["owner_rank"] is None,
                 it["owner_rank"] or 0,
+                bool(it.get("waiting_for")),
                 -it["score"],
             ),
         )
         return cap_work_queue(sorted_items, charter)
-    return sorted(items, key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, -it["score"]))
+    return sorted(
+        items,
+        key=lambda it: (it["owner_rank"] is None, it["owner_rank"] or 0, bool(it.get("waiting_for")), -it["score"]),
+    )
 
 
 # --------------------------------------------------------------------------- how to train it

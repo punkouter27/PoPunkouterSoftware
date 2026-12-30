@@ -37,6 +37,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -441,6 +442,20 @@ def wait_ssh(s, attempts=60, delay=10):
     raise Failed(f"ssh to {s.instance} did not come up")
 
 
+def _is_zone_stockout(message: str) -> bool:
+    upper = (message or "").upper()
+    return any(tok in upper for tok in ("ZONE_RESOURCE_POOL_EXHAUSTED", "RESOURCE_POOL_EXHAUSTED", "STOCKOUT"))
+
+
+def _zones_available_from_error(message: str) -> list[str]:
+    found: list[str] = []
+    for m in re.finditer(r"zonesAvailable:\s*([a-z0-9,\-\s]+)", message or ""):
+        for z in re.split(r"[,\s]+", m.group(1).strip()):
+            if re.fullmatch(r"[a-z]+-[a-z0-9]+-[a-z]", z) and z not in found:
+                found.append(z)
+    return found
+
+
 def ensure_vm(s, wait=True):
     zone, status = instance_status(s)
     if status in ("RUNNING", "PROVISIONING", "STAGING"):
@@ -448,16 +463,27 @@ def ensure_vm(s, wait=True):
         if status != "RUNNING" and wait:
             wait_ssh(s)
         return
+    fallback_zones = list(s.zones)
     if status in ("TERMINATED", "STOPPED", "SUSPENDED"):
         print(f"[vm] starting {s.instance} in {zone}", flush=True)
-        gcloud("compute", "instances", "start", s.instance, "--zone", s.zone, "--project", s.project)
-        if wait:
-            wait_ssh(s)
-        return
+        try:
+            gcloud("compute", "instances", "start", s.instance, "--zone", s.zone, "--project", s.project)
+            if wait:
+                wait_ssh(s)
+            return
+        except Failed as exc:
+            err_text = str(exc)
+            other_zones = [z for z in s.zones if z != zone]
+            if not _is_zone_stockout(err_text) or not other_zones:
+                raise
+            print(f"[vm] {zone} stocked out for {s.instance}; deleting stopped VM and failing over to another zone", flush=True)
+            gcloud("compute", "instances", "delete", s.instance, "--zone", zone, "--project", s.project, "--quiet")
+            hinted = [z for z in _zones_available_from_error(err_text) if z != zone]
+            fallback_zones = hinted + [z for z in other_zones if z not in hinted]
 
     family = resolve_image_family(s)
     errors = []
-    for zone in s.zones:
+    for zone in fallback_zones:
         s.zone = zone
         print(f"[vm] creating {s.instance} ({s.machine_type}, Spot {s.device.upper()}) in {zone}", flush=True)
         try:

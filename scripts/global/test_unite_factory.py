@@ -1339,18 +1339,30 @@ class ColabCliBridgeTests(unittest.TestCase):
             self.assertTrue(st.data["pending_adopt"])
             self.assertEqual(st.data["runs"][f_rid]["result"]["verdict"], "retry")
 
-            # Verify direct-Azure auto-publish fallback runs only in GO mode when localhost is stopped.
-            beh_map = {"audience_spider8/stand": {"id": "audience_spider8_stand", "status": "in-progress"}}
+            # Verify direct-Azure auto-publish fallback runs whenever unpaused (both Queue-Only and GO), not when paused.
+            beh_map = {
+                "audience_spider8/stand": {
+                    "id": "audience_spider8_stand",
+                    "creature": "audience_spider8",
+                    "skill": "stand",
+                    "status": "in-progress",
+                }
+            }
             # Prevent kim_stand (which has no policy_sha256 here) from interfering; test spider8.
             l_res["brain_dir"] = str(l_dir)
+            # Promoted behavior must not be re-queued by work_items even while cached status is still in-progress.
+            self.assertEqual(
+                [w["id"] for w in F.work_items(st, charter, beh_map, []) if w.get("behaviour") == "audience_spider8_stand"],
+                [],
+            )
             with (
-                mock.patch.object(F, "owner_controls", return_value={"paused": False, "auto_create": False}),
+                mock.patch.object(F, "owner_controls", return_value={"paused": True, "auto_create": False}),
                 mock.patch.object(F, "_azure_complete_behaviour", return_value="audience_spider8_stand_v1") as az_pub,
             ):
                 self.assertFalse(F.auto_publish_promoted(st, beh_map, site_up=False))
                 az_pub.assert_not_called()
             with (
-                mock.patch.object(F, "owner_controls", return_value={"paused": False, "auto_create": True}),
+                mock.patch.object(F, "owner_controls", return_value={"paused": False, "auto_create": False}),
                 mock.patch.object(F, "_azure_complete_behaviour", return_value="audience_spider8_stand_v1") as az_pub,
             ):
                 self.assertTrue(F.auto_publish_promoted(st, beh_map, site_up=False))
