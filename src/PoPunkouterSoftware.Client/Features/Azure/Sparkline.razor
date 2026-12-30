@@ -18,7 +18,7 @@
         <RadzenChart aria-hidden="true" MarginTop="2" MarginBottom="2" MarginLeft="0" MarginRight="0" Animate="false">
             <RadzenAreaSeries TItem="Point" Data="@_series" CategoryProperty="Index" ValueProperty="Value" />
             <RadzenCategoryAxis Visible="false" />
-            <RadzenValueAxis Visible="false" />
+            <RadzenValueAxis Visible="false" Min="@_axisMin" Max="@_axisMax" />
             <RadzenLegend Visible="false" />
             <RadzenChartTooltipOptions Visible="false" />
         </RadzenChart>
@@ -35,11 +35,33 @@
     /// <summary>Screen-reader description. The line itself is decorative without it.</summary>
     [Parameter] public string AriaLabel { get; set; } = "Trend";
 
+    /// <summary>Optional fixed lower bound for the Y-axis (useful for 0–100% bounded metrics).</summary>
+    [Parameter] public double? Min { get; set; }
+
+    /// <summary>Optional fixed upper bound for the Y-axis.</summary>
+    [Parameter] public double? Max { get; set; }
+
     /// <summary>One chart point: its position in the series and its value.</summary>
     public sealed record Point(int Index, double Value);
 
     private List<Point> _series = [];
+    private double? _axisMin;
+    private double? _axisMax;
 
-    protected override void OnParametersSet() =>
+    protected override void OnParametersSet()
+    {
         _series = Points?.Select((p, i) => new Point(i, p.Value)).ToList() ?? [];
+        _axisMin = Min;
+        _axisMax = Max;
+        if (_series.Count > 1 && (_axisMin is null || _axisMax is null))
+        {
+            var lo = _series.Min(p => p.Value);
+            var hi = _series.Max(p => p.Value);
+            if (Math.Abs(hi - lo) < 1e-6)
+            {
+                _axisMin ??= lo > 0 ? 0 : lo - 1;
+                _axisMax ??= lo > 0 ? lo * 1.15 : lo + 1;
+            }
+        }
+    }
 }

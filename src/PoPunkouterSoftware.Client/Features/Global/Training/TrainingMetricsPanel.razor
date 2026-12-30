@@ -2,29 +2,77 @@
 @using System.Globalization
 @using PoPunkouterSoftware.Shared
 
-@* Easy-to-understand training metrics panel: translates RL telemetry (stay-up time, falls/min, reward curve, ETA)
-   into plain-English health indicators and visual cards for both active training runs and completed evaluations. *@
+@* Easy-to-understand training metrics panel: translates RL telemetry (stay-up time, stability, motor strain,
+   joint stress, smoothness, confidence, curriculum difficulty, simulated practice time, reward breakdown,
+   and worst test condition) into plain-English cards with over-time trend graphs (24h / 7d / All).
+   Every graph is oriented so going UP always means improvement. *@
 <section class="tm-panel" aria-label="Training metrics">
     <div class="tm-head">
         <div class="tm-head__title">
             <SeverityBadge Tone="@HealthTone" Text="@HealthLabel" />
             <span class="tm-head__summary">@HealthExplanation</span>
         </div>
-        @if (Report is { } rep)
-        {
-            <a class="po-link-btn small tm-report-link"
-               href="@($"/api/global/reports/runs/{Uri.EscapeDataString(rep.Slug)}")"
-               target="_blank" rel="noopener noreferrer">
-                <RadzenIcon Icon="article" /> Full report (@rep.Passed/@rep.Conditions)
-            </a>
-        }
+        <div class="tm-head__right">
+            @if (HasHistory)
+            {
+                <div class="tm-scope" role="group" aria-label="History time window">
+                    <RadzenButton Text="@($"24h ({Rollup.Day1Series.RunCount})")"
+                                  ButtonStyle="@(ActiveWindow == TimeWindow.Day1 ? ButtonStyle.Primary : ButtonStyle.Base)"
+                                  Variant="@(ActiveWindow == TimeWindow.Day1 ? Variant.Filled : Variant.Outlined)"
+                                  Size="ButtonSize.ExtraSmall"
+                                  Click="@(() => _window = TimeWindow.Day1)"
+                                  aria-label="Show metric graphs over the past 24 hours" />
+                    <RadzenButton Text="@($"7d ({Rollup.Days7Series.RunCount})")"
+                                  ButtonStyle="@(ActiveWindow == TimeWindow.Days7 ? ButtonStyle.Primary : ButtonStyle.Base)"
+                                  Variant="@(ActiveWindow == TimeWindow.Days7 ? Variant.Filled : Variant.Outlined)"
+                                  Size="ButtonSize.ExtraSmall"
+                                  Click="@(() => _window = TimeWindow.Days7)"
+                                  aria-label="Show metric graphs over the past 7 days" />
+                    <RadzenButton Text="@($"All ({Rollup.AllTimeSeries.RunCount})")"
+                                  ButtonStyle="@(ActiveWindow == TimeWindow.AllTime ? ButtonStyle.Primary : ButtonStyle.Base)"
+                                  Variant="@(ActiveWindow == TimeWindow.AllTime ? Variant.Filled : Variant.Outlined)"
+                                  Size="ButtonSize.ExtraSmall"
+                                  Click="@(() => _window = TimeWindow.AllTime)"
+                                  aria-label="Show metric graphs over all time" />
+                </div>
+                <div class="tm-scope" role="group" aria-label="History scope">
+                    @if (!string.IsNullOrWhiteSpace(ModelId))
+                    {
+                        <RadzenButton Text="This model"
+                                      ButtonStyle="@(UseModelScope ? ButtonStyle.Primary : ButtonStyle.Base)"
+                                      Variant="@(UseModelScope ? Variant.Filled : Variant.Outlined)"
+                                      Size="ButtonSize.ExtraSmall"
+                                      Click="@(() => _scopeMode = ScopeMode.Model)"
+                                      aria-label="Show over-time graphs for this model" />
+                    }
+                    <RadzenButton Text="All models"
+                                  ButtonStyle="@(!UseModelScope ? ButtonStyle.Primary : ButtonStyle.Base)"
+                                  Variant="@(!UseModelScope ? Variant.Filled : Variant.Outlined)"
+                                  Size="ButtonSize.ExtraSmall"
+                                  Click="@(() => _scopeMode = ScopeMode.Fleet)"
+                                  aria-label="Show over-time graphs across all models" />
+                </div>
+                <span class="tm-up-legend" title="Every trend graph is oriented so an upward slope always means improvement">
+                    ↑ Up = better
+                </span>
+            }
+            @if (Report is { } rep)
+            {
+                <a class="po-link-btn small tm-report-link"
+                   href="@($"/api/global/reports/runs/{Uri.EscapeDataString(rep.Slug)}")"
+                   target="_blank" rel="noopener noreferrer">
+                    <RadzenIcon Icon="article" /> Full report (@rep.Passed/@rep.Conditions)
+                </a>
+            }
+        </div>
     </div>
 
     <div class="tm-grid">
+        @* ── Core 4 metrics ── *@
         <article class="tm-card">
             <div class="tm-card__label">Stay-up time</div>
             <div class="tm-card__value">
-                @(EpisodeSeconds is { } ep ? $"{ep:0.1}s" : "—")
+                @(EpisodeSeconds is { } ep ? $"{Fmt(ep, "0.0")}s" : "—")
                 @if (EpisodeSeconds is not null)
                 {
                     <span class="tm-card__unit">/ 15s</span>
@@ -34,16 +82,17 @@
             {
                 var pct = Math.Clamp(epBar / 15.0 * 100.0, 0, 100);
                 <div class="tm-meter" aria-hidden="true">
-                    <div class="tm-meter__fill @($"is-{StayUpTone.Slug()}")" style="@($"width: {pct.ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
+                    <div class="tm-meter__fill @($"is-{StayUpTone.Slug()}")" style="@($"width: {Fmt(pct, "0.#")}%;")"></div>
                 </div>
             }
             <div class="tm-card__hint">How long the robot stays upright per try</div>
+            @RenderTrendGraph(ActiveSeries.StayUp, "Stay-up time over time (higher is longer upright)", min: 0, max: 15.5, strongThreshold: 12.0)
         </article>
 
         <article class="tm-card">
             <div class="tm-card__label">Stability</div>
             <div class="tm-card__value">
-                @(FallsPerMinute is { } fpm ? $"{fpm:0.1}" : "—")
+                @(FallsPerMinute is { } fpm ? Fmt(fpm, "0.0") : "—")
                 @if (FallsPerMinute is not null)
                 {
                     <span class="tm-card__unit">falls/min</span>
@@ -53,10 +102,11 @@
             {
                 var steadyPct = Math.Clamp((1.0 - fpmVal / 12.0) * 100.0, 4, 100);
                 <div class="tm-meter" aria-hidden="true">
-                    <div class="tm-meter__fill @($"is-{StabilityTone.Slug()}")" style="@($"width: {steadyPct.ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
+                    <div class="tm-meter__fill @($"is-{StabilityTone.Slug()}")" style="@($"width: {Fmt(steadyPct, "0.#")}%;")"></div>
                 </div>
             }
             <div class="tm-card__hint">Lower is steadier (under 2/min is solid)</div>
+            @RenderTrendGraph(ActiveSeries.Stability, "Stability score over time (up means fewer falls)", min: 0, max: 105, strongThreshold: 80.0)
         </article>
 
         <article class="tm-card">
@@ -64,7 +114,7 @@
             <div class="tm-card__value">
                 @if (ProgressPercent is { } pctVal)
                 {
-                    @($"{pctVal:0}%")
+                    @($"{Fmt(pctVal, "0")}%")
                 }
                 else if (DurationMinutes is { } dur)
                 {
@@ -78,22 +128,195 @@
             @if (ProgressPercent is { } progBar)
             {
                 <div class="tm-meter" aria-hidden="true">
-                    <div class="tm-meter__fill is-info" style="@($"width: {Math.Clamp(progBar, 0, 100).ToString("0.#", CultureInfo.InvariantCulture)}%;")"></div>
+                    <div class="tm-meter__fill is-info" style="@($"width: {Fmt(Math.Clamp(progBar, 0, 100), "0.#")}%;")"></div>
                 </div>
             }
             <div class="tm-card__hint">@ProgressSubtext</div>
+            @RenderTrendGraph(ActiveSeries.Progress, "Run completion percent over time (up means more complete)", min: 0, max: 105, strongThreshold: 90.0)
         </article>
 
         <article class="tm-card">
             <div class="tm-card__label">Learning score</div>
             <div class="tm-card__value">
-                @(MeanReturn is { } ret ? ret.ToString("0.0", CultureInfo.InvariantCulture) : "—")
+                @(MeanReturn is { } ret ? Fmt(ret, "0.0") : "—")
             </div>
-            @if (CurvePoints.Count > 1)
-            {
-                <Sparkline Points="@CurvePoints" Tone="@CurveTone" AriaLabel="Learning reward curve over training iterations" />
-            }
             <div class="tm-card__hint">@ScoreSubtext</div>
+            @RenderTrendGraph(
+                ActiveSeries.LearningScore.Count > 1 ? ActiveSeries.LearningScore : CurvePoints,
+                "Learning reward over time (up means higher reward)")
+        </article>
+
+        @* ── 1. Motor strain ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Motor strain</div>
+            <div class="tm-card__value">
+                @(PeakTorquePct is { } tq ? $"{Fmt(tq, "0")}%" : "—")
+                @if (PeakTorquePct is not null)
+                {
+                    <span class="tm-card__unit">/ 90% limit</span>
+                }
+            </div>
+            @if (PeakTorquePct is { } tqBar)
+            {
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill @($"is-{TorqueTone.Slug()}")" style="@($"width: {Fmt(Math.Clamp(tqBar, 0, 100), "0.#")}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">@TorqueHint</div>
+            @RenderTrendGraph(ActiveSeries.MotorHeadroom, "Motor safety headroom over time (up means less strain)", min: 0, max: 105, strongThreshold: 30.0)
+        </article>
+
+        @* ── 2. Joint stress ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Joint stress</div>
+            <div class="tm-card__value">
+                @(JointSlamsPerMin is { } slams ? Fmt(slams, "0.0") : "—")
+                @if (JointSlamsPerMin is not null)
+                {
+                    <span class="tm-card__unit">slams/min</span>
+                }
+            </div>
+            @if (JointSlamsPerMin is { } slamBar)
+            {
+                var safePct = Math.Clamp((1.0 - slamBar / 10.0) * 100.0, 6, 100);
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill @($"is-{JointStressTone.Slug()}")" style="@($"width: {Fmt(safePct, "0.#")}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">@JointStressHint</div>
+            @RenderTrendGraph(ActiveSeries.JointSafety, "Joint safety over time (up means fewer end-stop slams)", min: 0, max: 105, strongThreshold: 90.0)
+        </article>
+
+        @* ── 3. Movement smoothness ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Movement smoothness</div>
+            <div class="tm-card__value">
+                @if (SmoothnessPct is { } sm)
+                {
+                    @TrainingMetricsRollup.SmoothnessBand(sm)
+                    <span class="tm-card__unit">@($"{Fmt(sm, "0")}%")</span>
+                }
+                else
+                {
+                    @("—")
+                }
+            </div>
+            @if (SmoothnessPct is { } smBar)
+            {
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill @($"is-{SmoothnessTone.Slug()}")" style="@($"width: {Fmt(Math.Clamp(smBar, 0, 100), "0.#")}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">Lower jitter means calmer, non-twitchy motion</div>
+            @RenderTrendGraph(ActiveSeries.Smoothness, "Movement smoothness over time (up means calmer motion)", min: 0, max: 105, strongThreshold: 80.0)
+        </article>
+
+        @* ── 4. Confidence vs exploring ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Confidence</div>
+            <div class="tm-card__value">
+                @if (ActionStd is { } std)
+                {
+                    @TrainingMetricsRollup.ConfidenceBand(std)
+                    <span class="tm-card__unit">σ @Fmt(std, "0.00")</span>
+                }
+                else
+                {
+                    @("—")
+                }
+            </div>
+            @if (ConfidencePct is { } confBar)
+            {
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill @($"is-{ConfidenceTone.Slug()}")" style="@($"width: {Fmt(Math.Clamp(confBar, 0, 100), "0.#")}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">Drops from exploring to locked-in as it learns</div>
+            @RenderTrendGraph(ActiveSeries.Confidence, "Policy confidence over time (up means more locked in)", min: 0, max: 105, strongThreshold: 60.0)
+        </article>
+
+        @* ── 5. Difficulty level (Curriculum %) ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Difficulty level</div>
+            <div class="tm-card__value">
+                @(CurriculumPercent is { } cur ? $"{Fmt(cur, "0")}%" : "—")
+                @if (!string.IsNullOrWhiteSpace(CurriculumStage))
+                {
+                    <span class="tm-card__unit">@CurriculumStage</span>
+                }
+            </div>
+            @if (CurriculumPercent is { } curBar)
+            {
+                <div class="tm-meter" aria-hidden="true">
+                    <div class="tm-meter__fill @($"is-{(curBar >= 100 ? StatusTone.Good : StatusTone.Info).Slug()}")" style="@($"width: {Fmt(Math.Clamp(curBar, 0, 100), "0.#")}%;")"></div>
+                </div>
+            }
+            <div class="tm-card__hint">Share of full shoves, slopes &amp; bumps active</div>
+            @RenderTrendGraph(ActiveSeries.Difficulty, "Curriculum difficulty over time (up means fuller real-Earth mix)", min: 0, max: 105, strongThreshold: 95.0)
+        </article>
+
+        @* ── 6. Simulated practice time & wall time ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Practice time</div>
+            <div class="tm-card__value">
+                @(PracticeHours is { } ph ? FmtHours(ph) : "—")
+                @if (WallMinutes is { } wm)
+                {
+                    <span class="tm-card__unit">in @FmtWall(wm)</span>
+                }
+            </div>
+            <div class="tm-card__hint">Cumulative simulated robot practice (@WindowLabel)</div>
+            @RenderTrendGraph(ActiveSeries.CumulativePracticeHours, "Cumulative simulated practice hours over time (up means more experience)", min: 0)
+        </article>
+
+        @* ── 7. Top gains & penalties (Reward breakdown) ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Reward drivers</div>
+            <div class="tm-drivers">
+                @if (TopGain is { } gain)
+                {
+                    <div class="tm-driver is-gain">
+                        <span class="tm-driver__tag">+</span>
+                        <span class="tm-driver__name" title="@gain.Key">@gain.Label</span>
+                        <strong class="tm-driver__val">+@Fmt(gain.Value, "0.00")</strong>
+                    </div>
+                }
+                @if (TopDrag is { } drag)
+                {
+                    <div class="tm-driver is-drag">
+                        <span class="tm-driver__tag">−</span>
+                        <span class="tm-driver__name" title="@drag.Key">@drag.Label</span>
+                        <strong class="tm-driver__val">@Fmt(drag.Value, "0.00")</strong>
+                    </div>
+                }
+                @if (TopGain is null && TopDrag is null)
+                {
+                    <div class="tm-card__value">—</div>
+                }
+            </div>
+            <div class="tm-card__hint">Top gain vs biggest drag (up means cleaner net balance)</div>
+            @RenderTrendGraph(ActiveSeries.RewardBalance, "Net reward driver balance over time (up means stronger gains vs drag)")
+        </article>
+
+        @* ── 8. Worst test condition ── *@
+        <article class="tm-card">
+            <div class="tm-card__label">Hardest test</div>
+            <div class="tm-card__value tm-card__value--text">
+                @if (!string.IsNullOrWhiteSpace(WorstCornerLabel))
+                {
+                    @WorstCornerLabel
+                    @if (WorstCornerPassed is { } passed)
+                    {
+                        <span class="tm-card__unit @(passed ? "is-ok" : "is-fail")">@(passed ? "passed" : "failed")</span>
+                    }
+                }
+                else
+                {
+                    @("—")
+                }
+            </div>
+            <div class="tm-card__hint">@WorstCornerHint</div>
+            @RenderTrendGraph(ActiveSeries.HardestTestResilience, "Hardest-test resilience over time (up means stronger worst-case performance)", min: 0, max: 105, strongThreshold: 80.0)
         </article>
     </div>
 
@@ -103,13 +326,13 @@
             @if (TrackErrorDegrees is { } deg)
             {
                 <span class="tm-precision__chip">
-                    Joint tracking error: <strong>@deg.ToString("0.1", CultureInfo.InvariantCulture)°</strong> (lower is tighter)
+                    Joint tracking error: <strong>@Fmt(deg, "0.0")°</strong> (lower is tighter)
                 </span>
             }
             @if (SpeedErrorMps is { } mps)
             {
                 <span class="tm-precision__chip">
-                    Speed tracking error: <strong>@mps.ToString("0.00", CultureInfo.InvariantCulture) m/s</strong> (lower is closer to target)
+                    Speed tracking error: <strong>@Fmt(mps, "0.00") m/s</strong> (lower is closer to target)
                 </span>
             }
         </div>
@@ -117,22 +340,94 @@
 </section>
 
 @code {
+    private enum ScopeMode { Auto, Model, Fleet }
+    private enum TimeWindow { Auto, Day1, Days7, AllTime }
+
+    [Parameter] public string? ModelId { get; set; }
     [Parameter] public BehaviourRunProgressDto? LiveRun { get; set; }
     [Parameter] public BehaviourResultDto? Result { get; set; }
     [Parameter] public UniteRunReportItemDto? Report { get; set; }
+    [Parameter] public IReadOnlyList<BehaviourResultDto>? AllResults { get; set; }
+    [Parameter] public IReadOnlyList<BehaviourRunProgressDto>? AllRuns { get; set; }
     [Parameter] public double? FallbackPercent { get; set; }
     [Parameter] public double? FallbackEpisodeSeconds { get; set; }
     [Parameter] public double? FallbackFallsPerMinute { get; set; }
     [Parameter] public long? FallbackEnvSteps { get; set; }
 
+    private ScopeMode _scopeMode = ScopeMode.Auto;
+    private TimeWindow _window = TimeWindow.Auto;
+
+    private TrainingMetricsRollupSet ModelRollup =>
+        string.IsNullOrWhiteSpace(ModelId)
+            ? FleetRollup
+            : TrainingMetricsRollup.Build(AllResults, AllRuns, DateTimeOffset.UtcNow, ModelId);
+
+    private TrainingMetricsRollupSet FleetRollup =>
+        TrainingMetricsRollup.Build(AllResults, AllRuns, DateTimeOffset.UtcNow);
+
+    private bool UseModelScope => _scopeMode switch
+    {
+        ScopeMode.Model => !string.IsNullOrWhiteSpace(ModelId),
+        ScopeMode.Fleet => false,
+        _ => !string.IsNullOrWhiteSpace(ModelId) && ModelRollup.AllTimeSeries.RunCount >= 2,
+    };
+
+    private TrainingMetricsRollupSet Rollup => UseModelScope ? ModelRollup : FleetRollup;
+    private bool HasHistory => FleetRollup.AllTimeSeries.RunCount > 0;
+
+    private TimeWindow ActiveWindow => _window switch
+    {
+        TimeWindow.Day1 or TimeWindow.Days7 or TimeWindow.AllTime => _window,
+        _ => Rollup.Days7Series.RunCount >= 2 ? TimeWindow.Days7
+            : Rollup.Day1Series.RunCount >= 2 ? TimeWindow.Day1
+            : TimeWindow.AllTime,
+    };
+
+    private TrainingMetricsSeriesWindow ActiveSeries => ActiveWindow switch
+    {
+        TimeWindow.Day1 => Rollup.Day1Series,
+        TimeWindow.Days7 => Rollup.Days7Series,
+        _ => Rollup.AllTimeSeries,
+    };
+
+    private string WindowLabel => ActiveWindow switch
+    {
+        TimeWindow.Day1 => "24h",
+        TimeWindow.Days7 => "7d",
+        _ => "All time",
+    };
+
+    private TrainingMetricDetailsDto? LiveDetails => LiveRun?.Metrics;
+    private TrainingMetricDetailsDto? ResultDetails => Result?.Metrics;
+
     private double? EpisodeSeconds => LiveRun?.EpisodeSeconds ?? Result?.EpisodeSeconds ?? FallbackEpisodeSeconds;
     private double? FallsPerMinute => LiveRun?.FallsPerMinute ?? Result?.FallsPerMinute ?? FallbackFallsPerMinute;
     private double? MeanReturn => LiveRun?.MeanReturn ?? Result?.FinalReturn;
-    private double? ProgressPercent => LiveRun?.Percent ?? FallbackPercent;
+    private double? ProgressPercent => LiveRun?.Percent ?? (Result is not null ? 100.0 : FallbackPercent);
     private double? DurationMinutes => Result?.DurationMinutes;
     private double? TrackErrorDegrees => Result?.TrackErrorDegrees;
     private double? SpeedErrorMps => Result?.SpeedErrorMps;
     private long? EnvSteps => LiveRun?.EnvSteps ?? Result?.Result.EnvSteps ?? FallbackEnvSteps;
+
+    // 8 extended metrics
+    private double? PeakTorquePct => ResultDetails?.PeakTorquePct ?? LiveDetails?.PeakTorquePct;
+    private double? JointSlamsPerMin => ResultDetails?.JointSlamsPerMin ?? LiveDetails?.JointSlamsPerMin;
+    private double? SmoothnessPct => LiveDetails?.SmoothnessPct ?? ResultDetails?.SmoothnessPct;
+    private double? ActionStd => LiveDetails?.ActionStd ?? ResultDetails?.ActionStd;
+    private double? ConfidencePct => LiveDetails?.ConfidencePct ?? ResultDetails?.ConfidencePct;
+    private double? CurriculumPercent => LiveDetails?.CurriculumPercent ?? ResultDetails?.CurriculumPercent;
+    private string? CurriculumStage => LiveDetails?.CurriculumStage ?? ResultDetails?.CurriculumStage;
+    private double? PracticeHours =>
+        LiveDetails?.PracticeHours
+        ?? ResultDetails?.PracticeHours
+        ?? (EnvSteps is > 0 ? Math.Round(EnvSteps.Value * TrainingMetricsRollup.ControlDtSeconds / 3600.0, 1) : null);
+    private double? WallMinutes => LiveDetails?.WallMinutes ?? ResultDetails?.WallMinutes ?? DurationMinutes;
+    private TrainingRewardTermDto? TopGain => LiveDetails?.TopGain ?? ResultDetails?.TopGain;
+    private TrainingRewardTermDto? TopDrag => LiveDetails?.TopDrag ?? ResultDetails?.TopDrag;
+    private string? WorstCornerLabel => ResultDetails?.WorstCornerLabel ?? LiveDetails?.WorstCornerLabel;
+    private double? WorstCornerFallsPerMin => ResultDetails?.WorstCornerFallsPerMin ?? LiveDetails?.WorstCornerFallsPerMin;
+    private double? WorstCornerVelErrMps => ResultDetails?.WorstCornerVelErrMps ?? LiveDetails?.WorstCornerVelErrMps;
+    private bool? WorstCornerPassed => ResultDetails?.WorstCornerPassed ?? LiveDetails?.WorstCornerPassed;
 
     private List<OpsMetricPoint> CurvePoints =>
         Result?.Curve is { Count: > 1 } curve
@@ -157,7 +452,71 @@
         _ => StatusTone.Muted,
     };
 
-    private string CurveTone => CurvePoints.Count > 1 && CurvePoints[^1].Value >= CurvePoints[0].Value ? "good" : "warn";
+    private StatusTone TorqueTone => PeakTorquePct switch
+    {
+        <= 70.0 => StatusTone.Good,
+        <= 90.0 => StatusTone.Info,
+        <= 98.0 => StatusTone.Warn,
+        not null => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+
+    private string TorqueHint => PeakTorquePct switch
+    {
+        <= 70.0 => "Safe actuator margin (under 90% limit)",
+        <= 90.0 => "Working hard, still within motor limit",
+        not null => "Near or above 90% motor strain limit",
+        _ => "Measured after eval (limit 90%)",
+    };
+
+    private StatusTone JointStressTone => JointSlamsPerMin switch
+    {
+        <= 0.1 => StatusTone.Good,
+        <= 1.0 => StatusTone.Info,
+        <= 4.0 => StatusTone.Warn,
+        not null => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+
+    private string JointStressHint => JointSlamsPerMin switch
+    {
+        <= 0.1 => "No limbs banging mechanical end-stops",
+        <= 1.0 => "Occasional end-stop contact (within limit)",
+        not null => "Hitting joint end-stops too often",
+        _ => "Mechanical end-stop hits per minute",
+    };
+
+    private StatusTone SmoothnessTone => SmoothnessPct switch
+    {
+        >= 85.0 => StatusTone.Good,
+        >= 65.0 => StatusTone.Info,
+        >= 45.0 => StatusTone.Warn,
+        not null => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+
+    private StatusTone ConfidenceTone => ActionStd switch
+    {
+        <= 0.25 => StatusTone.Good,
+        <= 0.55 => StatusTone.Info,
+        not null => StatusTone.Warn,
+        _ => StatusTone.Muted,
+    };
+
+    private string WorstCornerHint
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(WorstCornerLabel))
+                return "Most challenging of the 10 test conditions";
+            var parts = new List<string>(2);
+            if (WorstCornerFallsPerMin is { } f)
+                parts.Add($"{Fmt(f, "0.0")} falls/min");
+            if (WorstCornerVelErrMps is { } v && v > 0)
+                parts.Add($"{Fmt(v, "0.00")} m/s err");
+            return parts.Count > 0 ? string.Join(" · ", parts) : "Hardest evaluated condition";
+        }
+    }
 
     private (StatusTone Tone, string Label, string Explanation) Health
     {
@@ -204,10 +563,71 @@
             {
                 var delta = CurvePoints[^1].Value - CurvePoints[0].Value;
                 return delta >= 0
-                    ? $"Up +{delta:0.1} from start (higher is better)"
-                    : $"Down {delta:0.1} from start — watch for instability";
+                    ? $"Up +{Fmt(delta, "0.0")} from start (higher is better)"
+                    : $"Down {Fmt(delta, "0.0")} from start — watch for instability";
             }
             return "Reward per episode (higher means closer to goal)";
         }
+    }
+
+    private RenderFragment RenderTrendGraph(
+        IReadOnlyList<OpsMetricPoint> points,
+        string ariaLabel,
+        double? min = null,
+        double? max = null,
+        double? strongThreshold = null) => __builder =>
+    {
+        if (!HasHistory && points.Count <= 1)
+            return;
+        var (tone, badge) = EvaluateTrend(points, strongThreshold);
+        <div class="tm-trend">
+            <div class="tm-trend__meta">
+                <span class="tm-trend__win">@WindowLabel</span>
+                <span class="tm-trend__dir @($"is-{tone}")">@badge</span>
+            </div>
+            @if (points.Count > 1)
+            {
+                <Sparkline Points="@points" Tone="@tone" Min="@min" Max="@max" AriaLabel="@ariaLabel" />
+            }
+            else
+            {
+                <div class="tm-trend__empty">Need 2+ runs in @WindowLabel</div>
+            }
+        </div>
+    };
+
+    private static (string Tone, string Badge) EvaluateTrend(IReadOnlyList<OpsMetricPoint> points, double? strongThreshold)
+    {
+        if (points.Count < 2)
+            return ("accent", "—");
+        var first = points[0].Value;
+        var last = points[^1].Value;
+        var span = Math.Max(1.0, Math.Abs(first));
+        var delta = last - first;
+        if (delta > Math.Max(0.5, span * 0.03))
+            return ("good", "↗ Up");
+        if (delta < -Math.Max(0.5, span * 0.03))
+            return ("warn", "↘ Down");
+        if (strongThreshold is { } th && last >= th)
+            return ("good", "→ High");
+        return ("accent", "→ Steady");
+    }
+
+    private static string Fmt(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+    private static string FmtHours(double hours)
+    {
+        if (hours >= 1000.0)
+            return $"{(hours / 1000.0).ToString("0.0", CultureInfo.InvariantCulture)}k hrs";
+        if (hours >= 10.0)
+            return $"{hours.ToString("0", CultureInfo.InvariantCulture)} hrs";
+        return $"{hours.ToString("0.0", CultureInfo.InvariantCulture)} hrs";
+    }
+
+    private static string FmtWall(double minutes)
+    {
+        if (minutes >= 60.0)
+            return $"{(minutes / 60.0).ToString("0.0", CultureInfo.InvariantCulture)}h";
+        return $"{Math.Max(1, Math.Round(minutes)).ToString("0", CultureInfo.InvariantCulture)}m";
     }
 }

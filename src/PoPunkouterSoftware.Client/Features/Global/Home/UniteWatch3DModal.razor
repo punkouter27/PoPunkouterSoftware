@@ -153,9 +153,12 @@
 
         @if (ShowTrainingMetrics)
         {
-            <TrainingMetricsPanel LiveRun="@_liveRun"
-                                  Result="@_matchedResult"
+            <TrainingMetricsPanel ModelId="@ModelId"
+                                  LiveRun="@_liveRun"
+                                  Result="@ActiveResult"
                                   Report="@_matchedReport"
+                                  AllResults="@_allResults"
+                                  AllRuns="@_allRuns"
                                   FallbackPercent="@Item.ProgressPercent"
                                   FallbackEpisodeSeconds="@Item.EpisodeSeconds"
                                   FallbackFallsPerMinute="@Item.FallsPerMinute"
@@ -238,11 +241,21 @@
     private BehaviourRunProgressDto? _liveRun;
     private BehaviourResultDto? _matchedResult;
     private UniteRunReportItemDto? _matchedReport;
+    private List<BehaviourResultDto> _allResults = [];
+    private List<BehaviourRunProgressDto> _allRuns = [];
 
     private string ModelId => Item?.ModelId ?? "";
     private string BehaviourId => Item?.BehaviourId ?? "";
     private string DefaultPolicySha256 => Item is null ? "" : UniteHomeTree.PlayablePolicySha256(Item);
     private string ActivePolicySha256 => !string.IsNullOrWhiteSpace(_selectedPolicySha) ? _selectedPolicySha : DefaultPolicySha256;
+
+    private BehaviourResultDto? ActiveResult =>
+        (!string.IsNullOrWhiteSpace(ActivePolicySha256)
+            ? _allResults.FirstOrDefault(r =>
+                string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(r.Result.PolicySha256, ActivePolicySha256, StringComparison.OrdinalIgnoreCase))
+            : null)
+        ?? _matchedResult;
 
     private bool IsSelectedShaInCandidates =>
         !string.IsNullOrWhiteSpace(BehaviourId)
@@ -405,6 +418,8 @@
         _liveRun = null;
         _matchedResult = null;
         _matchedReport = null;
+        _allResults = [];
+        _allRuns = [];
 
         try
         {
@@ -418,8 +433,10 @@
             var progress = await progressTask;
             var results = await resultsTask;
 
-            _liveRun = progress?.Runs.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
-            _matchedResult = results?.Results.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
+            _allRuns = progress?.Runs ?? [];
+            _allResults = results?.Results ?? [];
+            _liveRun = _allRuns.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
+            _matchedResult = _allResults.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
             _matchedReport = reports?.Reports.FirstOrDefault(r =>
                 string.Equals(r.Creature, ModelId, StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(Item?.Skill)

@@ -44,5 +44,6 @@ public sealed class BehaviourRunProgressDto
     public double? EpisodeSeconds { get; set; }
     public double? FallsPerMinute { get; set; }
     public double? MeanReturn { get; set; }
+    public TrainingMetricDetailsDto? Metrics { get; set; }
     public string? Note { get; set; }
 }

@@ -698,6 +698,37 @@
       }
     },
     {
+      "name": "racing_beetle_bot_turbo_hop_v1",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "hop_bob",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "2660486ed2c046443a02e3fb5da923eab54c99701e6641df335a2cd2c0dfa2c0",
+      "contract_version": 4,
+      "interface_sha256_16": "d1719911d5ce54b9",
+      "morphology_sha256_16": "276bb2bc36cc2560",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_beetle_bot/2660486ed2c046443a02e3fb5da923eab54c99701e6641df335a2cd2c0dfa2c0/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-29",
+      "note": "Turbo Hop v1 (behaviour racing_beetle_bot_turbo_hop, run factory_colab_racing_beetle_bot_hop_bob_20261229_184005)",
+      "model": {
+        "sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
+        "blob": "stpobrains/brains/_models/racing_beetle_bot/9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522/",
+        "files": 7
+      }
+    },
+    {
       "name": "racing_beetle_bot_victory_sway_v1",
       "app": "UNITE",
       "creature": "racing_beetle_bot",
@@ -1600,6 +1631,71 @@
       ],
       "published": "2026-12-29",
       "note": "Grid Stand v1 (behaviour robot_ostrich_racer_grid_stand, run factory_colab_robot_ostrich_racer_stand_20261229_125425)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
+        "files": 7
+      }
+    },
+    {
+      "name": "robot_ostrich_racer_quick_pivot_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "spin_pivot",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "7b40d79516e0d6722f71aadee011bf04e1d4d2e3ff2df02166decc41b2040d74",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/7b40d79516e0d6722f71aadee011bf04e1d4d2e3ff2df02166decc41b2040d74/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-29",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "f995d4b72c741bd4902f8fbda47837205fe5b9affa10e6ea5f873b2e9a61beae",
+      "note": "Quick Pivot v1 (behaviour robot_ostrich_racer_quick_pivot, run robot_ostrich_racer_quick_pivot_20261230_011909)",
+      "model": {
+        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
+        "files": 7
+      }
+    },
+    {
+      "name": "robot_ostrich_racer_stride_hop_v1",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "hop_bob",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "ba12626a110a660192e047a819ee60cf8a0f81a1500005dda76eb279eec3baa7",
+      "contract_version": 4,
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/robot_ostrich_racer/ba12626a110a660192e047a819ee60cf8a0f81a1500005dda76eb279eec3baa7/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-29",
+      "note": "Stride Hop v1 (behaviour robot_ostrich_racer_stride_hop, run factory_colab_robot_ostrich_racer_hop_bob_20261229_192454)",
       "model": {
         "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
         "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",

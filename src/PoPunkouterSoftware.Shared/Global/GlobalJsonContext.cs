@@ -30,6 +30,8 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(BehaviourProgressDto))]
 [JsonSerializable(typeof(BehaviourImproveRequest))]
 [JsonSerializable(typeof(BehaviourResultsDto))]
+[JsonSerializable(typeof(TrainingMetricDetailsDto))]
+[JsonSerializable(typeof(TrainingRewardTermDto))]
 [JsonSerializable(typeof(BrainExportRequest))]
 [JsonSerializable(typeof(ModelPackExportRequest))]
 [JsonSerializable(typeof(BrainAcceptanceDto))]

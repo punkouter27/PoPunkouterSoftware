@@ -59,6 +59,7 @@ public partial class GlobalFactory
     private BehaviourRunProgressDto? _metricsLiveRun;
     private BehaviourResultDto? _metricsResult;
     private UniteRunReportItemDto? _metricsReport;
+    private List<BehaviourResultDto> _metricsAllResults = [];
     private bool _loading = true;
     private string? _error;
     private PeriodicTimer? _timer;
@@ -206,7 +207,8 @@ public partial class GlobalFactory
             var reportsTask = Api.GetRunReportsAsync();
             var res = await resultsTask;
             var reps = await reportsTask;
-            _metricsResult = res?.Results.FirstOrDefault(r =>
+            _metricsAllResults = res?.Results ?? [];
+            _metricsResult = _metricsAllResults.FirstOrDefault(r =>
                 !string.IsNullOrWhiteSpace(row.Behaviour)
                 && string.Equals(r.BehaviourId, row.Behaviour, StringComparison.OrdinalIgnoreCase));
             _metricsReport = reps?.Reports.FirstOrDefault(r =>

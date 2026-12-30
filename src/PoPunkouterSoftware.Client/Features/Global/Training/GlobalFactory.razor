@@ -263,9 +263,12 @@
             {
                 <div class="app-page global-page app-drawer__body">
                     <TrainingMetricsPanel @key="_drawerKey"
+                                          ModelId="@mRow.Creature"
                                           LiveRun="@_metricsLiveRun"
                                           Result="@_metricsResult"
                                           Report="@_metricsReport"
+                                          AllResults="@_metricsAllResults"
+                                          AllRuns="@_progressByBehaviourId.Values.ToList()"
                                           FallbackPercent="@(_metricsLiveRow?.Percent)" />
                     <div class="behaviour-actions">
                         @if (!string.IsNullOrWhiteSpace(mRow.Behaviour))

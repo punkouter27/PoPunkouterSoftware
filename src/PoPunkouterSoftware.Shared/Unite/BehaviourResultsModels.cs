@@ -376,6 +376,9 @@ public sealed class BehaviourResultDto
     /// <summary>Mean return over training, at most <c>BehaviourProgress.CurvePoints</c> points; empty when the log is not readable here.</summary>
     public List<double> Curve { get; set; } = [];
 
+    /// <summary>Extended plain-English metrics (motor strain, joint stress, smoothness, confidence, curriculum, practice time, reward drivers, worst corner).</summary>
+    public TrainingMetricDetailsDto? Metrics { get; set; }
+
     /// <summary>True when this candidate may be marked Complete now (it meets the contract and the behaviour is In progress).</summary>
     public bool CanMarkComplete { get; set; }
     public string? ReportPath { get; set; }
