@@ -113,7 +113,7 @@
       "githubRepo": "punkouter27/PoMode",
       "expect": "<title>PoMode</title>",
       "stack": {
-        "frontend": "Blazor WASM",
+        "frontend": "Blazor WASM + .NET MAUI (Android)",
         "backend": "ASP.NET Core",
         "data": "Azure Blob Storage",
         "ai": "On-device",
@@ -363,14 +363,14 @@
       "githubRepo": "punkouter27/PoBasketballUnreal",
       "expect": "<title>PoBasketballUnreal</title>",
       "stack": {
-        "frontend": "Unreal Engine 5.8",
+        "frontend": "Unreal Engine 5.9",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.1",
+        "physics": "MuJoCo 4.2",
         "training": "UNITE PyTorch PPO",
         "extras": "NNE (ONNX Runtime) + three.js",
         "details": {
-          "frontend": "The full showcase runs in Unreal Engine 5.8 with Chaos disabled on gameplay actors; the website is a three.js viewer that replays recorded simulation frames",
-          "physics": "MuJoCo 4.1 steps the Unitree R1, basketball, court and rims 200 times a second in both the UNITE trainer and Unreal's MuJoCoRuntime plugin",
+          "frontend": "The full showcase runs in Unreal Engine 5.9 with Chaos disabled on gameplay actors; the website is a three.js viewer that replays recorded simulation frames",
+          "physics": "MuJoCo 4.2 steps the Unitree R1, basketball, court and rims 200 times a second in both the UNITE trainer and Unreal's MuJoCoRuntime plugin",
           "training": "Brains are trained centrally by the UNITE trainer in PoPunkouterSoftware (PyTorch PPO on MuJoCo Warp) and copied in; today the court runs the shared Unitree R1 stand and walk brains, and ball skills are planned as UNITE brains (go2_walk_v1 is also present pending contract alignment in UNITE)",
           "extras": "Unreal's NNE (ONNX Runtime) runs the UNITE brains on the CPU 50 times a second, while three.js renders the recorded replays in the browser"
         },
@@ -509,14 +509,14 @@
       "githubRepo": "punkouter27/PoOlympicUnreal",
       "expect": "<title>PoOlympicUnreal",
       "stack": {
-        "frontend": "Unreal Engine 5.8",
+        "frontend": "Unreal Engine 5.9",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.1",
+        "physics": "MuJoCo 4.2",
         "training": "UNITE PyTorch PPO",
         "extras": "Unreal Robotics Lab + NNE (ONNX Runtime) + three.js",
         "details": {
-          "frontend": "The stadium is Unreal Engine 5.8, which only draws the athletes from MuJoCo's transforms; the website is a static showcase with a three.js 3D viewer that replays recorded events",
-          "physics": "MuJoCo 4.1 is the only physics: it steps every athlete and the track, and Unreal's Chaos is kept off the creatures",
+          "frontend": "The stadium is Unreal Engine 5.9, which only draws the athletes from MuJoCo's transforms; the website is a static showcase with a three.js 3D viewer that replays recorded events",
+          "physics": "MuJoCo 4.2 is the only physics: it steps every athlete and the track, and Unreal's Chaos is kept off the creatures",
           "training": "Brains are trained centrally by the UNITE trainer in PoPunkouterSoftware and exported as ONNX on the shared 131-observation / 28-action interface; this app only loads them",
           "extras": "Unreal Robotics Lab runs MuJoCo inside Unreal and NNE runs each athlete's ONNX brain on the CPU 50 times a second; three.js draws the browser replays"
         },
@@ -619,14 +619,14 @@
       "expect": "<title>PoSlap Arena</title>",
       "androidPackage": "com.poslap.unreal",
       "stack": {
-        "frontend": "Unreal Engine 5.8",
+        "frontend": "Unreal Engine 5.9",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.1",
+        "physics": "MuJoCo 4.2",
         "training": "MuJoCo Warp + PyTorch, now UNITE",
         "extras": "Unreal Robotics Lab + NNE (ONNX Runtime) + three.js + Pixel Streaming 2",
         "details": {
-          "frontend": "The full game is Unreal Engine 5.8, which only draws the slappers while its Chaos physics is switched off on everything; the website is a separate three.js version of the match that runs MuJoCo's WebAssembly build in the browser",
-          "physics": "MuJoCo 4.1 steps both fighters' bodies, the arena and every slap contact 200 times a second, with the same physics in the trainer, the Unreal game and the browser",
+          "frontend": "The full game is Unreal Engine 5.9, which only draws the slappers while its Chaos physics is switched off on everything; the website is a separate three.js version of the match that runs MuJoCo's WebAssembly build in the browser",
+          "physics": "MuJoCo 4.2 steps both fighters' bodies, the arena and every slap contact 200 times a second, with the same physics in the trainer, the Unreal game and the browser",
           "training": "Each character climbed a ladder of levels on the GPU (walk in, stand, hold guard, land a slap, absorb one, then a self-play duel and a full-match exam) while PyTorch PPO learned a policy that reads 136 numbers and moves 30 joints; the Unreal game still runs those brains, the website now runs the shared UNITE Unitree R1 brains, and new brains come from the UNITE trainer in PoPunkouterSoftware",
           "extras": "Unreal Robotics Lab runs MuJoCo inside Unreal and NNE runs each fighter's ONNX brain on the CPU 50 times a second; the browser runs UNITE brains with ONNX Runtime Web and draws them with three.js; Pixel Streaming 2 is only a local script that streams an Unreal match to phones on the same network"
         },
@@ -823,14 +823,14 @@
       "githubRepo": "punkouter27/PoRaceUnreal",
       "expect": "<title>PoRace</title>",
       "stack": {
-        "frontend": "Unreal Engine 5.8",
+        "frontend": "Unreal Engine 5.9",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.1",
+        "physics": "MuJoCo 4.2",
         "training": "UNITE PyTorch PPO",
         "details": {
-          "frontend": "Unreal Engine 5.8 renders and presents the race; the website is a lighter static spectator version that runs the brain in the browser with ONNX Runtime Web, including sideline audience_worm3 spectators",
-          "physics": "MuJoCo is the only physics authority: MuJoCo 4.1 in the UNITE trainer and in Unreal through the pinned, patched URLab plugin",
-          "training": "Racers now run UNITE brains (the Unitree R1 stand and walk brains today), trained centrally with PyTorch PPO by the UNITE trainer in PoPunkouterSoftware; the earlier Brax PPO (MuJoCo Playground) racer brains have been retired"
+          "frontend": "Unreal Engine 5.9 renders and presents the race; the website is a lighter static spectator version that runs the brain in the browser with ONNX Runtime Web, including sideline audience_worm3 spectators",
+          "physics": "MuJoCo is the only physics authority: MuJoCo 4.2 in the UNITE trainer and in Unreal through the pinned, patched URLab plugin",
+          "training": "Racers run UNITE v4 brains (unitree_r1_a5, go2, armored_racing_crab, racing_beetle_bot, racing_cheetah, racing_greyhound, robot_ostrich_racer) trained centrally with PyTorch PPO in PoPunkouterSoftware on MuJoCo 4.2."
         },
         "aiServices": [
           {
@@ -858,11 +858,11 @@
       "stack": {
         "frontend": "Blazor WASM + WebGPU viewer",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.1",
+        "physics": "MuJoCo 4.2",
         "training": "UNITE PyTorch PPO",
         "details": {
           "frontend": "A Blazor WASM operator console with a headless MuJoCo twin and WebGPU 3D viewer that rehearses each R1 behaviour before it runs on the robot",
-          "physics": "MuJoCo 4.1 runs the headless R1 twin that every policy is rehearsed on before the robot",
+          "physics": "MuJoCo 4.2 runs the headless R1 twin that every policy is rehearsed on before the robot",
           "training": "Brains are trained centrally with PPO (PyTorch) by the UNITE trainer in PoPunkouterSoftware (restricted to unitree_r1_a5) and exported as ONNX; the same file drives sim, twin and the real robot",
           "signIn": "Sign in with a Microsoft account (Entra ID, owner-only)"
         },
@@ -880,7 +880,7 @@
     {
       "id": "poboxunreal",
       "name": "PoBoxUnreal",
-      "description": "Two Unitree R1 humanoids box in a pro ring in Unreal Engine 5.8, simulated by MuJoCo 4.1 with sideline audience_worm3 spectators; static showcase in the browser.",
+      "description": "Two Unitree R1 humanoids box in a pro ring in Unreal Engine 5.9, simulated by MuJoCo 4.2 with sideline audience_worm3 spectators; static showcase in the browser.",
       "category": "rl-training",
       "status": "active",
       "technologies": [
@@ -892,14 +892,14 @@
       "githubRepo": "punkouter27/PoBoxUnreal",
       "expect": "<title>PoBoxUnreal</title>",
       "stack": {
-        "frontend": "Unreal Engine 5.8",
+        "frontend": "Unreal Engine 5.9",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.1",
+        "physics": "MuJoCo 4.2",
         "training": "UNITE PyTorch PPO",
         "extras": "Unreal Robotics Lab + NNE (ONNX Runtime)",
         "details": {
-          "frontend": "Unreal Engine 5.8 films the MuJoCo-simulated boxing ring in portrait mode; the website is a static showcase with engine renders and /diag",
-          "physics": "MuJoCo 4.1 steps both Unitree R1 boxers and ring contacts through URLab with Chaos disabled on fighters",
+          "frontend": "Unreal Engine 5.9 films the MuJoCo-simulated boxing ring in portrait mode; the website is a static showcase with engine renders and /diag",
+          "physics": "MuJoCo 4.2 steps both Unitree R1 boxers and ring contacts through URLab with Chaos disabled on fighters",
           "training": "Uses UNITE PyTorch PPO contracts from PoPunkouterSoftware (unitree_r1_a5 and audience_worm3)",
           "extras": "Unreal Robotics Lab hosts MuJoCo inside Unreal and NNE runs ONNX policies on the CPU"
         },
@@ -915,7 +915,7 @@
     {
       "id": "pohillkingunreal",
       "name": "PoHillKingUnreal",
-      "description": "A king-of-the-hill RL arena in Unreal Engine 5.8 where MuJoCo-simulated Unitree R1 fighters compete for the summit.",
+      "description": "A king-of-the-hill RL arena in Unreal Engine 5.9 where MuJoCo-simulated Unitree R1 fighters compete for the summit.",
       "category": "rl-training",
       "status": "active",
       "technologies": [
@@ -926,14 +926,14 @@
       "url": "",
       "githubRepo": "punkouter27/PoHillKingUnreal",
       "stack": {
-        "frontend": "Unreal Engine 5.8",
+        "frontend": "Unreal Engine 5.9",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.1",
+        "physics": "MuJoCo 4.2",
         "training": "UNITE PyTorch PPO",
         "extras": "Unreal Robotics Lab + NNE (ONNX Runtime)",
         "details": {
-          "frontend": "Native Unreal Engine 5.8 Android/desktop app (portrait HUD with live summit showcase); no public web app",
-          "physics": "MuJoCo 4.1 steps the Unitree R1 and summit arena inside Unreal via URLab",
+          "frontend": "Native Unreal Engine 5.9 Android/desktop app (portrait HUD with live summit showcase); no public web app",
+          "physics": "MuJoCo 4.2 steps the Unitree R1 and summit arena inside Unreal via URLab",
           "training": "Runs shared UNITE PyTorch PPO Unitree R1 stand and walk brains authored in PoPunkouterSoftware"
         },
         "aiServices": [

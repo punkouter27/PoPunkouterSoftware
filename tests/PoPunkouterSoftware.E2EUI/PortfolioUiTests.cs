@@ -119,14 +119,14 @@ public class PortfolioUiTests : IAsyncLifetime
         response!.Ok.Should().BeTrue();
         (await page.TitleAsync()).Should().Contain("PoPunkouterSoftware");
         await Assertions.Expect(page.GetByText("PoPunkouterSoftware").First).ToBeVisibleAsync();
-        // Authenticated local tests get the brand plus the three owner links (Azure, Users, Unite); the settings gear stays removed.
-        await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(4);
+        // Authenticated local tests get the brand plus the three owner links (Azure, Users, Unite) and the upper-right settings gear.
+        await Assertions.Expect(page.Locator(".app-topbar > a, .app-topbar > .po-header__actions > a")).ToHaveCountAsync(4);
         // Unite opens on Home (/global/home); The Playground is a Unite tab and Fleet health a section of this page.
         await Assertions.Expect(page.Locator(".app-topbar a[href='/global/fleet']")).ToHaveCountAsync(0);
         foreach (var href in new[] { "/", "/azure", "/users", "/global/home" })
             await Assertions.Expect(page.Locator($".app-topbar a[href='{href}']")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".po-header__email")).ToHaveTextAsync("owner@example.com");
-        await Assertions.Expect(page.Locator(".po-header .po-header__settings")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".app-topbar .po-header__settings")).ToHaveCountAsync(1);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign out", Exact = true })).ToBeVisibleAsync();
         var brand = (await page.Locator(ShellSpec.TitleSelector).BoundingBoxAsync())!;
         brand.X.Should().BeLessThan(width * ShellSpec.TitleMaxLeft, $"the app name sits upper-left at {label}");
