@@ -67,6 +67,37 @@
       }
     },
     {
+      "name": "armored_racing_crab_quick_pivot_v1",
+      "app": "UNITE",
+      "creature": "armored_racing_crab",
+      "skill": "spin_around",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "d2ab492ac051d3afbd7d61b555d652e955610c7beb2adf7203f57d1f550f8907",
+      "contract_version": 4,
+      "interface_sha256_16": "44e72a469e502288",
+      "morphology_sha256_16": "5ee9d853a1495a33",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/armored_racing_crab/d2ab492ac051d3afbd7d61b555d652e955610c7beb2adf7203f57d1f550f8907/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-12-29",
+      "note": "Quick Pivot v1 (behaviour armored_racing_crab_quick_pivot, run factory_colab_armored_racing_crab_spin_around_20261229_205532)",
+      "model": {
+        "sha256": "3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd",
+        "blob": "stpobrains/brains/_models/armored_racing_crab/3f53b9d9735d59029005ea2c3366a950e9faeb895c3134b2eb06366ab03119fd/",
+        "files": 7
+      }
+    },
+    {
       "name": "armored_racing_crab_track_sprint_v1",
       "app": "UNITE",
       "creature": "armored_racing_crab",

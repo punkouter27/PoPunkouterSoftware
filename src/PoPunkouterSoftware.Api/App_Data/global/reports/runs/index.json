@@ -572,6 +572,21 @@
       "before": null
     },
     {
+      "slug": "unite-factory-colab-armored-racing-crab-spin-around-20261229-205532",
+      "title": "UNITE: spin_around on armored_racing_crab",
+      "brain": "factory_colab_armored_racing_crab_spin_around_20261229_205532",
+      "app": "UNITE",
+      "creature": "armored_racing_crab",
+      "skill": "spin_around",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-audience-spider8-bob-dance-20261229-122031",
       "title": "UNITE: bob_dance on audience_spider8",
       "brain": "audience_spider8_bob_dance_20261229_122031",
