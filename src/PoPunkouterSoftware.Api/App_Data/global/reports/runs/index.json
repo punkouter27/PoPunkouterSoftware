@@ -11,7 +11,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -24,11 +24,11 @@
       "creature": "robot_ostrich_racer",
       "skill": "spin_pivot",
       "date": "2026-12-29",
-      "unite": false,
+      "unite": true,
       "portable": true,
       "passed": 10,
       "conditions": 10,
-      "verdict": "Passes every test condition, but not shared yet.",
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
     },
     {
@@ -41,7 +41,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 6,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -56,7 +56,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 8,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -71,7 +71,22 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 6,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-racing-greyhound-victory-bow-20261229-043514",
+      "title": "UNITE: bow_play on racing_greyhound",
+      "brain": "racing_greyhound_victory_bow_20261229_043514",
+      "app": "UNITE",
+      "creature": "racing_greyhound",
+      "skill": "bow_play",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 7,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -86,7 +101,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -101,7 +116,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 6,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -116,7 +131,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 7,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -131,7 +146,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 7,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -146,7 +161,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -161,7 +176,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -176,7 +191,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -191,7 +206,22 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-racing-greyhound-base-walk-20261229-031454",
+      "title": "UNITE: walk on racing_greyhound",
+      "brain": "racing_greyhound_base_walk_20261229_031454",
+      "app": "UNITE",
+      "creature": "racing_greyhound",
+      "skill": "walk",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -206,7 +236,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 7,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -221,7 +251,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -251,7 +281,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 7,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -266,7 +296,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 7,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -281,7 +311,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -296,7 +326,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 7,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -311,7 +341,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -326,7 +356,22 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-racing-cheetah-base-walk-20261229-041737",
+      "title": "UNITE: walk on racing_cheetah",
+      "brain": "racing_cheetah_base_walk_20261229_041737",
+      "app": "UNITE",
+      "creature": "racing_cheetah",
+      "skill": "walk",
+      "date": "2026-12-29",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -341,7 +386,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -356,7 +401,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 6,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -371,7 +416,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -476,7 +521,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 8,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -491,7 +536,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -504,11 +549,11 @@
       "creature": "armored_racing_crab",
       "skill": "self_right_crab",
       "date": "2026-12-29",
-      "unite": true,
+      "unite": false,
       "portable": true,
       "passed": 5,
       "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "verdict": "Passes every test condition, but not shared yet.",
       "before": null
     },
     {
@@ -521,52 +566,7 @@
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
-      "passed": 5,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-racing-greyhound-victory-bow-20261229-043514",
-      "title": "UNITE: bow_play on racing_greyhound",
-      "brain": "racing_greyhound_victory_bow_20261229_043514",
-      "app": "UNITE",
-      "creature": "racing_greyhound",
-      "skill": "bow_play",
-      "date": "2026-12-28",
-      "unite": true,
-      "portable": true,
-      "passed": 5,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-racing-greyhound-base-walk-20261229-031454",
-      "title": "UNITE: walk on racing_greyhound",
-      "brain": "racing_greyhound_base_walk_20261229_031454",
-      "app": "UNITE",
-      "creature": "racing_greyhound",
-      "skill": "walk",
-      "date": "2026-12-28",
-      "unite": true,
-      "portable": true,
-      "passed": 5,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-racing-cheetah-base-walk-20261229-041737",
-      "title": "UNITE: walk on racing_cheetah",
-      "brain": "racing_cheetah_base_walk_20261229_041737",
-      "app": "UNITE",
-      "creature": "racing_cheetah",
-      "skill": "walk",
-      "date": "2026-12-28",
-      "unite": true,
-      "portable": true,
-      "passed": 5,
+      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
