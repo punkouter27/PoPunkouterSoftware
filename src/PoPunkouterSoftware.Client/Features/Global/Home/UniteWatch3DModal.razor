@@ -105,7 +105,14 @@
         @if (_improvingForm && ShowImprove)
         {
             <section class="uwm-improve" aria-label="@($"Improve {Item.Name} to version {NextVersionNumber}")">
-                <strong>Start v@(NextVersionNumber) while keeping v@(_detail?.Behaviour.LatestVersion) frozen &amp; exportable</strong>
+                @if (IsStandalonePublishedBrain)
+                {
+                    <strong>Adopt @Item.Name as v1 and start v2 (keeping @Item.Name frozen &amp; exportable)</strong>
+                }
+                else
+                {
+                    <strong>Start v@(NextVersionNumber) while keeping v@(_detail?.Behaviour.LatestVersion) frozen &amp; exportable</strong>
+                }
                 <RadzenTextArea @bind-Value="_improveReq" Rows="3" class="global-search"
                                 Placeholder="What should vN+1 do better? (optional — leave as-is to retrain against the same goal)"
                                 Disabled="@_improvingBusy" aria-label="Updated requirements for next version" />
@@ -357,11 +364,19 @@
         _liveRun is not null || _matchedResult is not null || _matchedReport is not null
         || Item?.EpisodeSeconds is not null || Item?.FallsPerMinute is not null || Item?.ProgressPercent is not null;
 
-    private int NextVersionNumber => (_detail?.Behaviour.LatestVersion ?? 0) + 1;
+    private bool IsStandalonePublishedBrain =>
+        Item is { Category: UniteInventoryCategories.Brain }
+        && string.IsNullOrWhiteSpace(BehaviourId)
+        && !string.IsNullOrWhiteSpace(ModelId)
+        && !string.IsNullOrWhiteSpace(Item.Skill)
+        && !string.IsNullOrWhiteSpace(ActivePolicySha256)
+        && !Item.Status.StartsWith("Legacy", StringComparison.OrdinalIgnoreCase);
+
+    private int NextVersionNumber => IsStandalonePublishedBrain ? 2 : (_detail?.Behaviour.LatestVersion ?? 0) + 1;
 
     private bool ShowImprove =>
-        _detail is { Behaviour.Status: BehaviourStatuses.Complete }
-        && !string.IsNullOrWhiteSpace(BehaviourId);
+        (_detail is { Behaviour.Status: BehaviourStatuses.Complete } && !string.IsNullOrWhiteSpace(BehaviourId))
+        || IsStandalonePublishedBrain;
 
     private List<string> BaseBehaviours
     {
@@ -530,19 +545,33 @@
 
     private async Task ImproveAsync()
     {
-        if (_improvingBusy || string.IsNullOrWhiteSpace(BehaviourId))
+        if (_improvingBusy)
+            return;
+        if (string.IsNullOrWhiteSpace(BehaviourId) && !IsStandalonePublishedBrain)
             return;
         _improvingBusy = true;
         _actionResult = null;
         try
         {
-            var resp = await Api.ImproveBehaviourAsync(BehaviourId, string.IsNullOrWhiteSpace(_improveReq) ? null : _improveReq.Trim());
+            var req = string.IsNullOrWhiteSpace(_improveReq) ? null : _improveReq.Trim();
+            TrainActionResponse resp;
+            if (IsStandalonePublishedBrain && Item is not null)
+            {
+                var brainName = !string.IsNullOrWhiteSpace(Item.PublishedBrain) ? Item.PublishedBrain : Item.Name;
+                resp = await Api.AdoptAndImproveBrainAsync(ModelId, Item.Skill!, brainName, ActivePolicySha256, req);
+            }
+            else
+            {
+                resp = await Api.ImproveBehaviourAsync(BehaviourId, req);
+            }
             _actionResult = resp;
             _actionSummary = GlobalFormat.FirstLine(resp.Output);
             if (resp.Ok)
             {
                 _improvingForm = false;
-                _detail = await Api.GetBehaviourAsync(BehaviourId);
+                var detailId = !string.IsNullOrWhiteSpace(BehaviourId) ? BehaviourId : resp.BrainName;
+                if (!string.IsNullOrWhiteSpace(detailId))
+                    _detail = await Api.GetBehaviourAsync(detailId);
                 if (OnCompleted.HasDelegate)
                     await OnCompleted.InvokeAsync(resp);
             }

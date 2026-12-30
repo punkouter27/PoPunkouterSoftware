@@ -122,6 +122,129 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("ImproveGlobalBehaviour")
             .RequireSameOrigin();
 
+        behaviours.MapPost("/adopt-improve", async (BehaviourAdoptImproveRequest request, UniteBehaviourStore store,
+                UniteInventoryService inventory, LocalTrainingService local, UniteFactoryCloudStore cloud,
+                FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+            {
+                var creature = UniteCreatures.OrDefault(request.Creature);
+                var skill = (request.Skill ?? "").Trim().ToLowerInvariant();
+                if (!BehaviourIds.IsValid(creature) || !BehaviourIds.IsValid(skill))
+                    return Results.Problem("Provide a valid model id and skill name to adopt and improve.", statusCode: StatusCodes.Status400BadRequest);
+                var brainName = string.IsNullOrWhiteSpace(request.BrainName) ? $"{creature}_{skill}_v1" : request.BrainName.Trim();
+                var title = BehaviourInheritance.FormatSkillLabel(skill);
+                var requirements = string.IsNullOrWhiteSpace(request.Requirements)
+                    ? $"Improve {title} on {creature} while preserving contract compliance."
+                    : request.Requirements.Trim();
+                if (requirements.Length > UniteBehaviourEditRequestValidator.MaxRequirements)
+                    return Results.Problem($"Keep the requirements to {UniteBehaviourEditRequestValidator.MaxRequirements} characters.", statusCode: StatusCodes.Status400BadRequest);
+
+                var now = clock.GetUtcNow();
+                var all = await store.ListAsync(ct);
+                if (all is null)
+                    return Unavailable();
+
+                var existing = all.FirstOrDefault(b =>
+                    !b.Retired
+                    && string.Equals(UniteCreatures.OrDefault(b.Creature), creature, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(b.Skill, skill, StringComparison.OrdinalIgnoreCase));
+
+                if (existing is not null)
+                {
+                    var (_, fresh, etag) = await store.GetAsync(existing.Id, ct);
+                    if (fresh is null)
+                        return Unavailable();
+                    var updated = fresh.Status == BehaviourStatuses.Complete && fresh.LatestVersion is not null
+                        ? BehaviourVersioning.Improve(fresh, requirements, now).Record
+                        : fresh with { Status = BehaviourStatuses.InProgress, Requirements = requirements, Queued = true, UpdatedAt = now };
+                    if (updated is null)
+                        return Results.Problem($"Could not open next version for {fresh.Title}.", statusCode: StatusCodes.Status409Conflict);
+                    updated = updated with { Queued = true };
+                    var replaced = await store.ReplaceAsync(updated, etag, ct);
+                    if (replaced != UniteBehaviourWrite.Ok)
+                        return Unavailable();
+                    inventory.Invalidate();
+                    checks.CheckSoon();
+                    return Results.Ok(new TrainActionResponse
+                    {
+                        Ok = true,
+                        Mode = "adopt-improve",
+                        BrainName = updated.Id,
+                        Output = $"{updated.Title} is now In progress for v{BehaviourVersioning.NextVersion(updated)} and queued for training. {brainName} stays frozen and exportable until the new version is Complete.",
+                    });
+                }
+
+                var id = BehaviourSkills.MakeId(creature, skill);
+                var record = new UniteBehaviourRecord
+                {
+                    Id = id,
+                    Title = title,
+                    Creature = creature,
+                    Skill = skill,
+                    Description = requirements,
+                    Importance = 8,
+                    Status = BehaviourStatuses.InProgress,
+                    Requirements = requirements,
+                    HardenExtraTime = true,
+                    Queued = true,
+                    LatestVersion = 1,
+                    BasedOnVersion = 1,
+                    UpdatedAt = now,
+                };
+
+                var added = await store.AddAsync(record, ct);
+                if (added == UniteBehaviourWrite.Unavailable)
+                    return Unavailable();
+                if (added == UniteBehaviourWrite.Conflict)
+                {
+                    var (_, conflictRow, conflictEtag) = await store.GetAsync(id, ct);
+                    if (conflictRow is null)
+                        return Unavailable();
+                    var revived = record with { Retired = false };
+                    if (await store.ReplaceAsync(revived, conflictEtag, ct) != UniteBehaviourWrite.Ok)
+                        return Unavailable();
+                }
+
+                var frozenV1 = new BehaviourVersionDto
+                {
+                    Version = 1,
+                    PolicySha256 = (request.PolicySha256 ?? "").Trim(),
+                    BrainName = brainName,
+                    RunId = brainName,
+                    Target = TrainingTargets.Cloud,
+                    Requirements = $"Adopted published brain {brainName}",
+                    ApprovedAt = now,
+                    Result = new BehaviourCandidateDto
+                    {
+                        RunId = brainName,
+                        PolicySha256 = (request.PolicySha256 ?? "").Trim(),
+                        Target = TrainingTargets.Cloud,
+                        MeetsContract = true,
+                        Tier = "portable",
+                        ProducedAt = now,
+                    },
+                };
+                await store.AddVersionAsync(id, frozenV1, ct);
+
+                if (local.RepoRoot is { } root)
+                {
+                    FactoryPriorities.EnqueueFront(root, $"behaviour:{id}", now, $"{creature}: {title}");
+                    if (cloud.IsEnabled)
+                        _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
+                }
+                inventory.Invalidate();
+                checks.CheckSoon();
+
+                return Results.Ok(new TrainActionResponse
+                {
+                    Ok = true,
+                    Mode = "adopt-improve",
+                    BrainName = id,
+                    Output = $"Adopted {brainName} as v1 and opened {title} v2 in progress (queued for training). {brainName} stays frozen and exportable until v2 is Complete.",
+                });
+            })
+            .WithName("AdoptAndImproveBrain")
+            .RequireSameOrigin();
+
         // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (archive or brain store fallback) ──
         behaviours.MapGet("/{id}/candidates/{sha}/{kind}", async (string id, string sha, string kind, UniteBehaviourStore store,
                 GcpTrainingService cloud, BehaviourLaptopTrainer laptop, UniteRunArchive runArchive, UniteBrainStore brains, CancellationToken ct) =>

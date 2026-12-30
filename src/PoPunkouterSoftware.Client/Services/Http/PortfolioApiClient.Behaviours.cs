@@ -213,6 +213,23 @@ public sealed partial class PortfolioApiClient
             $"/api/global/models/{Uri.EscapeDataString(id)}{(force ? "?force=true" : "")}",
             body: null, "Deleting the model", ct);
 
+    /// <summary>Adopts a CLI-published store brain as v1 and opens v2 in progress for improvement.</summary>
+    public async Task<TrainActionResponse> AdoptAndImproveBrainAsync(
+        string creature, string skill, string brainName, string policySha256, string? requirements = null, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new BehaviourAdoptImproveRequest
+        {
+            Creature = creature,
+            Skill = skill,
+            BrainName = brainName,
+            PolicySha256 = policySha256,
+            Requirements = requirements ?? "",
+        }, GlobalJsonContext.Default.BehaviourAdoptImproveRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync("/api/global/behaviours/adopt-improve", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Adopt & Improve", ct);
+    }
+
     private async Task<(TrainingDeleteResultDto? Result, string? Problem)> SendDeleteAsync(HttpMethod method, string url, string? body,
         string what, CancellationToken ct)
     {

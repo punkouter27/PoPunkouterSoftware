@@ -45,3 +45,13 @@ public sealed class BehaviourImproveRequest
 {
     public string Requirements { get; set; } = "";
 }
+
+/// <summary>Body of <c>POST /api/global/behaviours/adopt-improve</c>: adopt a CLI-published brain as v1 and open v2 for improvement.</summary>
+public sealed class BehaviourAdoptImproveRequest
+{
+    public string Creature { get; set; } = "";
+    public string Skill { get; set; } = "";
+    public string BrainName { get; set; } = "";
+    public string PolicySha256 { get; set; } = "";
+    public string Requirements { get; set; } = "";
+}

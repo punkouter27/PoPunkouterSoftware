@@ -53,6 +53,10 @@ public static class UniteHomeTree
 
     public static bool IsCompleteBehaviour(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Behaviour
+        && !IsTraining(item)
+        && !string.Equals(item.Status, "In progress", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
+        && !item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase)
         && (HasPublished(item)
             || string.Equals(item.Status, "Complete", StringComparison.OrdinalIgnoreCase));
 
