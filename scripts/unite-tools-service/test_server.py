@@ -36,6 +36,7 @@ class InputChecks(unittest.TestCase):
 
     def test_kind_and_category_fall_back_to_safe_values(self) -> None:
         self.assertEqual(server.safe_kind("quadruped"), "quadruped")
+        self.assertEqual(server.safe_kind("humanoid"), "humanoid")
         self.assertEqual(server.safe_kind("--evil"), "free")
         self.assertEqual(server.safe_category("object"), "object")
         self.assertEqual(server.safe_category(None), "auto")
@@ -152,6 +153,14 @@ class InputChecks(unittest.TestCase):
         )
         self.assertEqual(outcome2, "updated")
         self.assertIn("b" * 64, updated_json)
+
+    def test_model_steps_include_skin_for_custom_generate_mesh(self) -> None:
+        self.assertEqual(server.model_steps({"mode": "preset"}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom"}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": False}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": "false"}), server.DEFAULT_MODEL_STEPS)
+        self.assertEqual(server.model_steps({"mode": "custom", "generateMesh": True}), server.CUSTOM_SKINNED_STEPS)
+        self.assertEqual(server.model_steps({"mode": "upload"}), server.UPLOAD_STEPS)
 
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})

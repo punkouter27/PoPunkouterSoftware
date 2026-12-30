@@ -58,7 +58,7 @@ PORT = int(os.environ.get("PORT", "8080"))
 # The live player serves /creatures/<id>/ for [a-z0-9_] only, so a cloud model id has no "-".
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
 PRESETS = ("worm", "spider", "chair", "cabinet")
-CONTRACT_KINDS = ("free", "worm", "arachnid", "quadruped", "wheeled")
+CONTRACT_KINDS = ("free", "worm", "arachnid", "quadruped", "wheeled", "humanoid")
 CATEGORIES = ("auto", "creature", "object")
 MAX_BODY = 512 * 1024
 PREVIEW_TIMEOUT_S = 45
@@ -68,6 +68,8 @@ SKILL_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 UPLOAD_PREFIX = os.environ.get("UNITE_UPLOAD_PREFIX", "https://stpopunkoutersoftware2.blob.core.windows.net/uploads/")
 MAX_UPLOAD = 200 * 1024 * 1024
 UPLOAD_STEPS = ("upload", "convert", "physics", "skin", "checks", "catalogue")
+CUSTOM_SKINNED_STEPS = ("physics", "skin", "checks", "catalogue")
+DEFAULT_MODEL_STEPS = ("physics", "checks", "catalogue")
 CONVENTIONS = ("auto", "mixamo", "ue5", "generic")
 FORWARDS = ("auto", "+x", "-x", "+y", "-y", "+z", "-z")
 STEP_TIMEOUT_S = 20 * 60
@@ -307,6 +309,14 @@ def import_args(body: dict, cid: str, path: Path) -> list[str]:
     return args
 
 
+def model_steps(body: dict) -> tuple[str, ...]:
+    if body.get("mode") == "upload":
+        return UPLOAD_STEPS
+    if body.get("mode") == "custom" and body.get("generateMesh") is True:
+        return CUSTOM_SKINNED_STEPS
+    return DEFAULT_MODEL_STEPS
+
+
 def safe_kind(value) -> str:
     return value if value in CONTRACT_KINDS else "free"
 
@@ -462,6 +472,21 @@ def build(job: Job, body: dict) -> None:
                 skin = CREATURES / cid / "skin.glb"
                 if skin.is_file() and run_step(job, ["unite_asset_opt.py", str(skin), "--no-cli"], TOOLS)[0] != 0:
                     job.add("note: skin.glb optimization skipped; the model itself is ready.")
+            elif body.get("mode") == "custom" and body.get("generateMesh") is True:
+                job.finish("physics")
+                job.begin("skin")
+                skin_code, skin_result = run_step(job, ["unite_blender_skin.py", cid, "--json"], TOOLS)
+                if skin_code != 0:
+                    err = (skin_result or {}).get("error")
+                    raise RuntimeError(err or f"Blender skin generation failed (exit {skin_code}). See the log.")
+                skin = CREATURES / cid / "skin.glb"
+                if (
+                    skin.is_file()
+                    and (TOOLS / "unite_asset_opt.py").is_file()
+                    and run_step(job, ["unite_asset_opt.py", str(skin), "--no-cli"], TOOLS)[0] != 0
+                ):
+                    job.add("note: skin.glb optimization skipped; the model itself is ready.")
+                job.finish("skin")
             else:
                 job.finish("physics")
 
@@ -1208,8 +1233,7 @@ class Handler(BaseHTTPRequestHandler):
                 if body.get("mode") == "upload":
                     if problem := upload_problem(body):
                         return self.reply(400, {"error": problem})
-                    return self.start(Job(cid, UPLOAD_STEPS), build, body)
-                return self.start(Job(cid), build, body)
+                return self.start(Job(cid, model_steps(body)), build, body)
         except (ValueError, TypeError) as ex:
             return self.reply(400, {"error": str(ex)})
         return self.reply(404, {"error": "not found"})
