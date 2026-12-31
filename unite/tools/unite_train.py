@@ -1489,20 +1489,28 @@ def _load_resume_checkpoint(model, opt, opt_v, resume_ckpt, app_id, n_obs: int, 
             )
         widened = True
         print(f"[UNITE R53] warm start from a {base}-input brain: +{A.N_EXTRA} app input columns at zero", flush=True)
+    if ckpt.get("creature") and ckpt.get("creature") != args.creature:
+        raise SystemExit(
+            f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: "
+            "warm starts must stay within the same creature contract"
+        )
     if (
         actor_first_key not in sd
         or tuple(sd[actor_first_key].shape) != actor_first_shape
         or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)
     ):
+        if ckpt.get("creature") == args.creature:
+            print(
+                f"[UNITE] --resume-from checkpoint ({args.creature}) has older contract shape "
+                f"{tuple(sd.get(actor_first_key, torch.empty(0)).shape)}/{tuple(sd['log_std'].shape)} vs "
+                f"current ({actor_first_shape}/{tuple(model.log_std.shape)}); training fresh from scratch.",
+                flush=True,
+            )
+            return float(args.lr), args.parent_sha
         raise SystemExit(
             f"--resume-from checkpoint ({ckpt.get('creature', '?')}) has incompatible actor shape "
             f"{tuple(sd.get(actor_first_key, torch.empty(0)).shape)}/{tuple(sd['log_std'].shape)} for "
             f"{args.creature} ({actor_first_shape}/{tuple(model.log_std.shape)})"
-        )
-    if ckpt.get("creature") and ckpt.get("creature") != args.creature:
-        raise SystemExit(
-            f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: "
-            "warm starts must stay within the same creature contract"
         )
     if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
         # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic
