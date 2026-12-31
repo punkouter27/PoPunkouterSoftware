@@ -1497,6 +1497,11 @@ def owner_order(path: Path = PRIORITIES) -> list[str]:
     return [i for i in order if isinstance(i, str) and WORK_ID.match(i)]
 
 
+def _is_improving(b: dict) -> bool:
+    """True when a published behavior (latestVersion >= 1) was explicitly reopened via Improve / Adopt & Improve."""
+    return b.get("status") == "in-progress" and bool(b.get("latestVersion"))
+
+
 def prune_completed_priorities(behaviours: dict, path: Path = PRIORITIES) -> bool:
     """Drop completed/passing (cornersPassed == cornersTotal) behaviors from priorities.json."""
     try:
@@ -1512,7 +1517,7 @@ def prune_completed_priorities(behaviours: dict, path: Path = PRIORITIES) -> boo
             continue
         best = b.get("best") or {}
         passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
-        if b.get("status") == "complete" or passing:
+        if b.get("status") == "complete" or (passing and not _is_improving(b)):
             if b.get("id"):
                 drop.add(f"behaviour:{b['id']}")
             if b.get("creature") and b.get("skill"):
@@ -2548,14 +2553,24 @@ def work_items(
             continue
         best = b.get("best") or {}
         passing = bool(best.get("cornersTotal")) and best.get("cornersPassed") == best.get("cornersTotal")
-        if (
-            b.get("status") == "complete"
-            or passing
-            or _promoted_since_reset(state, b.get("creature") or "", b.get("skill") or "", b.get("id"))
+        improving = _is_improving(b)
+        if b.get("status") == "complete" or (
+            not improving
+            and (
+                passing
+                or _promoted_since_reset(state, b.get("creature") or "", b.get("skill") or "", b.get("id"))
+            )
         ):
             continue
-        reason = ("no brain yet" if not best else
-                  f"best brain passes {best.get('cornersPassed')}/{best.get('cornersTotal')} conditions")  # fmt: skip
+        reason = (
+            f"improving v{b.get('latestVersion')} -> v{int(b.get('latestVersion')) + 1}"
+            if improving
+            else (
+                "no brain yet"
+                if not best
+                else f"best brain passes {best.get('cornersPassed')}/{best.get('cornersTotal')} conditions"
+            )
+        )
         blocked = (
             None if b["skill"] in known_skills else f"skill '{b['skill']}' needs new code (generate it on the site)"
         )

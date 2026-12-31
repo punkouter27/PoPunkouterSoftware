@@ -8,8 +8,8 @@
     "tool": "pocontract",
     "tool_version": "4.0.0",
     "source": "PoPunkouterSoftware/unite/creatures/racing_cheetah/import/source.xml",
-    "written_at": "2026-12-29T02:24:39Z",
-    "source_sha256": "beeb9f796209d5cfbf93206a2bf85d9b64506131e3182800356f0d85f9518e95"
+    "written_at": "2026-12-31T01:24:00Z",
+    "source_sha256": "1a6dcb36db3d2032d7d685f8544fb1689969200c5cf176192f5870dd192c267c"
   },
   "physics": {
     "mujoco": "4.1.0",
@@ -80,15 +80,15 @@
       {
         "name": "fl_hip",
         "role": "fl_hip",
-        "parent": "fl_upper",
+        "parent": "fl_abduct",
         "axis": [
-          0.0,
           1.0,
+          0.0,
           0.0
         ],
         "range": [
-          -0.9,
-          1.0
+          -0.55,
+          0.55
         ],
         "default": 0.0,
         "kp": 110.0,
@@ -101,15 +101,15 @@
       {
         "name": "fl_thigh",
         "role": "fl_thigh",
-        "parent": "fl_lower",
+        "parent": "fl_upper",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -1.45,
-          0.15
+          -0.9,
+          1.0
         ],
         "default": 0.0,
         "kp": 120.0,
@@ -122,36 +122,36 @@
       {
         "name": "fl_calf",
         "role": "fl_calf",
-        "parent": "fl_foot",
+        "parent": "fl_lower",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -0.55,
-          0.75
+          -1.45,
+          0.15
         ],
         "default": 0.0,
-        "kp": 80.0,
-        "kd": 10.0,
-        "effort": 120.0,
-        "action_scale": 0.375,
+        "kp": 110.0,
+        "kd": 11.0,
+        "effort": 160.0,
+        "action_scale": 0.36363636363636365,
         "actuator": "fl_calf_act",
         "gear": 1.0
       },
       {
         "name": "fr_hip",
         "role": "fr_hip",
-        "parent": "fr_upper",
+        "parent": "fr_abduct",
         "axis": [
-          0.0,
           1.0,
+          0.0,
           0.0
         ],
         "range": [
-          -0.9,
-          1.0
+          -0.55,
+          0.55
         ],
         "default": 0.0,
         "kp": 110.0,
@@ -164,15 +164,15 @@
       {
         "name": "fr_thigh",
         "role": "fr_thigh",
-        "parent": "fr_lower",
+        "parent": "fr_upper",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -1.45,
-          0.15
+          -0.9,
+          1.0
         ],
         "default": 0.0,
         "kp": 120.0,
@@ -185,36 +185,36 @@
       {
         "name": "fr_calf",
         "role": "fr_calf",
-        "parent": "fr_foot",
+        "parent": "fr_lower",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -0.55,
-          0.75
+          -1.45,
+          0.15
         ],
         "default": 0.0,
-        "kp": 80.0,
-        "kd": 10.0,
-        "effort": 120.0,
-        "action_scale": 0.375,
+        "kp": 110.0,
+        "kd": 11.0,
+        "effort": 160.0,
+        "action_scale": 0.36363636363636365,
         "actuator": "fr_calf_act",
         "gear": 1.0
       },
       {
         "name": "rl_hip",
         "role": "rl_hip",
-        "parent": "rl_upper",
+        "parent": "rl_abduct",
         "axis": [
-          0.0,
           1.0,
+          0.0,
           0.0
         ],
         "range": [
-          -1.05,
-          0.95
+          -0.55,
+          0.55
         ],
         "default": 0.0,
         "kp": 130.0,
@@ -227,15 +227,15 @@
       {
         "name": "rl_thigh",
         "role": "rl_thigh",
-        "parent": "rl_lower",
+        "parent": "rl_upper",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -0.2,
-          1.45
+          -1.05,
+          0.95
         ],
         "default": 0.0,
         "kp": 140.0,
@@ -248,36 +248,36 @@
       {
         "name": "rl_calf",
         "role": "rl_calf",
-        "parent": "rl_foot",
+        "parent": "rl_lower",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -0.8,
-          0.55
+          -0.2,
+          1.45
         ],
         "default": 0.0,
-        "kp": 90.0,
-        "kd": 10.0,
-        "effort": 130.0,
-        "action_scale": 0.3611111111111111,
+        "kp": 120.0,
+        "kd": 12.0,
+        "effort": 180.0,
+        "action_scale": 0.375,
         "actuator": "rl_calf_act",
         "gear": 1.0
       },
       {
         "name": "rr_hip",
         "role": "rr_hip",
-        "parent": "rr_upper",
+        "parent": "rr_abduct",
         "axis": [
-          0.0,
           1.0,
+          0.0,
           0.0
         ],
         "range": [
-          -1.05,
-          0.95
+          -0.55,
+          0.55
         ],
         "default": 0.0,
         "kp": 130.0,
@@ -290,15 +290,15 @@
       {
         "name": "rr_thigh",
         "role": "rr_thigh",
-        "parent": "rr_lower",
+        "parent": "rr_upper",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -0.2,
-          1.45
+          -1.05,
+          0.95
         ],
         "default": 0.0,
         "kp": 140.0,
@@ -311,21 +311,21 @@
       {
         "name": "rr_calf",
         "role": "rr_calf",
-        "parent": "rr_foot",
+        "parent": "rr_lower",
         "axis": [
           0.0,
           1.0,
           0.0
         ],
         "range": [
-          -0.8,
-          0.55
+          -0.2,
+          1.45
         ],
         "default": 0.0,
-        "kp": 90.0,
-        "kd": 10.0,
-        "effort": 130.0,
-        "action_scale": 0.3611111111111111,
+        "kp": 120.0,
+        "kd": 12.0,
+        "effort": 180.0,
+        "action_scale": 0.375,
         "actuator": "rr_calf_act",
         "gear": 1.0
       },
@@ -393,12 +393,12 @@
         ],
         "parent": "world"
       },
-      "fl_upper": {
-        "mass": 1.0,
+      "fl_abduct": {
+        "mass": 0.18,
         "inertia": [
-          0.012,
-          0.012,
-          0.0025
+          0.001,
+          0.001,
+          0.001
         ],
         "pos": [
           0.23,
@@ -412,6 +412,26 @@
           0.0
         ],
         "parent": "torso"
+      },
+      "fl_upper": {
+        "mass": 1.0,
+        "inertia": [
+          0.012,
+          0.012,
+          0.0025
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "fl_abduct"
       },
       "fl_lower": {
         "mass": 0.8,
@@ -453,12 +473,12 @@
         ],
         "parent": "fl_lower"
       },
-      "fr_upper": {
-        "mass": 1.0,
+      "fr_abduct": {
+        "mass": 0.18,
         "inertia": [
-          0.012,
-          0.012,
-          0.0025
+          0.001,
+          0.001,
+          0.001
         ],
         "pos": [
           0.23,
@@ -472,6 +492,26 @@
           0.0
         ],
         "parent": "torso"
+      },
+      "fr_upper": {
+        "mass": 1.0,
+        "inertia": [
+          0.012,
+          0.012,
+          0.0025
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "fr_abduct"
       },
       "fr_lower": {
         "mass": 0.8,
@@ -513,12 +553,12 @@
         ],
         "parent": "fr_lower"
       },
-      "rl_upper": {
-        "mass": 1.2,
+      "rl_abduct": {
+        "mass": 0.18,
         "inertia": [
-          0.014,
-          0.014,
-          0.003
+          0.001,
+          0.001,
+          0.001
         ],
         "pos": [
           -0.21,
@@ -532,6 +572,26 @@
           0.0
         ],
         "parent": "torso"
+      },
+      "rl_upper": {
+        "mass": 1.2,
+        "inertia": [
+          0.014,
+          0.014,
+          0.003
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "rl_abduct"
       },
       "rl_lower": {
         "mass": 0.95,
@@ -573,12 +633,12 @@
         ],
         "parent": "rl_lower"
       },
-      "rr_upper": {
-        "mass": 1.2,
+      "rr_abduct": {
+        "mass": 0.18,
         "inertia": [
-          0.014,
-          0.014,
-          0.003
+          0.001,
+          0.001,
+          0.001
         ],
         "pos": [
           -0.21,
@@ -592,6 +652,26 @@
           0.0
         ],
         "parent": "torso"
+      },
+      "rr_upper": {
+        "mass": 1.2,
+        "inertia": [
+          0.014,
+          0.014,
+          0.003
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "rr_abduct"
       },
       "rr_lower": {
         "mass": 0.95,
@@ -702,8 +782,8 @@
           0.0
         ],
         "ctrlrange": [
-          -0.9,
-          1.0
+          -0.55,
+          0.55
         ],
         "forcerange": [
           -180.0,
@@ -745,8 +825,8 @@
           0.0
         ],
         "ctrlrange": [
-          -1.45,
-          0.15
+          -0.9,
+          1.0
         ],
         "forcerange": [
           -180.0,
@@ -764,7 +844,7 @@
       "fl_calf_act": {
         "joint": "fl_calf",
         "gainprm": [
-          80.0,
+          110.0,
           0.0,
           0.0,
           0.0,
@@ -777,8 +857,8 @@
         ],
         "biasprm": [
           0.0,
-          -80.0,
-          -10.0,
+          -110.0,
+          -11.0,
           0.0,
           0.0,
           0.0,
@@ -788,12 +868,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.55,
-          0.75
+          -1.45,
+          0.15
         ],
         "forcerange": [
-          -120.0,
-          120.0
+          -160.0,
+          160.0
         ],
         "gear": [
           1.0,
@@ -831,8 +911,8 @@
           0.0
         ],
         "ctrlrange": [
-          -0.9,
-          1.0
+          -0.55,
+          0.55
         ],
         "forcerange": [
           -180.0,
@@ -874,8 +954,8 @@
           0.0
         ],
         "ctrlrange": [
-          -1.45,
-          0.15
+          -0.9,
+          1.0
         ],
         "forcerange": [
           -180.0,
@@ -893,7 +973,7 @@
       "fr_calf_act": {
         "joint": "fr_calf",
         "gainprm": [
-          80.0,
+          110.0,
           0.0,
           0.0,
           0.0,
@@ -906,8 +986,8 @@
         ],
         "biasprm": [
           0.0,
-          -80.0,
-          -10.0,
+          -110.0,
+          -11.0,
           0.0,
           0.0,
           0.0,
@@ -917,12 +997,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.55,
-          0.75
+          -1.45,
+          0.15
         ],
         "forcerange": [
-          -120.0,
-          120.0
+          -160.0,
+          160.0
         ],
         "gear": [
           1.0,
@@ -960,8 +1040,8 @@
           0.0
         ],
         "ctrlrange": [
-          -1.05,
-          0.95
+          -0.55,
+          0.55
         ],
         "forcerange": [
           -220.0,
@@ -1003,8 +1083,8 @@
           0.0
         ],
         "ctrlrange": [
-          -0.2,
-          1.45
+          -1.05,
+          0.95
         ],
         "forcerange": [
           -220.0,
@@ -1022,7 +1102,7 @@
       "rl_calf_act": {
         "joint": "rl_calf",
         "gainprm": [
-          90.0,
+          120.0,
           0.0,
           0.0,
           0.0,
@@ -1035,8 +1115,8 @@
         ],
         "biasprm": [
           0.0,
-          -90.0,
-          -10.0,
+          -120.0,
+          -12.0,
           0.0,
           0.0,
           0.0,
@@ -1046,12 +1126,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.8,
-          0.55
+          -0.2,
+          1.45
         ],
         "forcerange": [
-          -130.0,
-          130.0
+          -180.0,
+          180.0
         ],
         "gear": [
           1.0,
@@ -1089,8 +1169,8 @@
           0.0
         ],
         "ctrlrange": [
-          -1.05,
-          0.95
+          -0.55,
+          0.55
         ],
         "forcerange": [
           -220.0,
@@ -1132,8 +1212,8 @@
           0.0
         ],
         "ctrlrange": [
-          -0.2,
-          1.45
+          -1.05,
+          0.95
         ],
         "forcerange": [
           -220.0,
@@ -1151,7 +1231,7 @@
       "rr_calf_act": {
         "joint": "rr_calf",
         "gainprm": [
-          90.0,
+          120.0,
           0.0,
           0.0,
           0.0,
@@ -1164,8 +1244,8 @@
         ],
         "biasprm": [
           0.0,
-          -90.0,
-          -10.0,
+          -120.0,
+          -12.0,
           0.0,
           0.0,
           0.0,
@@ -1175,12 +1255,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.8,
-          0.55
+          -0.2,
+          1.45
         ],
         "forcerange": [
-          -130.0,
-          130.0
+          -180.0,
+          180.0
         ],
         "gear": [
           1.0,
@@ -1314,13 +1394,13 @@
       1
     ],
     "morphology_desc": [
-      0.3942,
+      0.4086,
       0.699,
       0.64,
       0.1,
       0.16667,
       1.0,
-      1.575,
+      1.70357,
       0.0
     ],
     "held_outside_brain": [
@@ -1421,13 +1501,13 @@
   },
   "locomotion": {
     "default_skill": "stand",
-    "body_mass_kg": 19.71,
+    "body_mass_kg": 20.43,
     "body_scale_m": 0.699
   },
   "hashes": {
-    "morphology_sha256": "fc7548b1de658c8cb38707ebdf44aa0970b3399288bcbe896ffdadfdc55c179e",
-    "interface_sha256": "a12006bdd59db936524e55e965364b7679a1ac29062e40abb5821da46ba19bec",
+    "morphology_sha256": "cee467814ff4dfaf9435925d80c20f89400cbabffa638c796600e41c66159ded",
+    "interface_sha256": "674ed44bf5c3c22075fbda05d0585689cf1dbacde2d8b786b9210a8273ff9e00",
     "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
-    "interface_sha256_16": "a12006bdd59db936"
+    "interface_sha256_16": "674ed44bf5c3c220"
   }
 }

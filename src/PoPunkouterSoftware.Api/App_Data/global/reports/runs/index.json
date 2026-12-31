@@ -32,6 +32,21 @@
       "before": "policy"
     },
     {
+      "slug": "unite-racing-panther-walk-20261231-022652",
+      "title": "UNITE: walk on racing_panther",
+      "brain": "racing_panther_walk_20261231_022652",
+      "app": "UNITE",
+      "creature": "racing_panther",
+      "skill": "walk",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 9,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
       "slug": "unite-racing-panther-walk-20261230-214915",
       "title": "UNITE: walk on racing_panther",
       "brain": "racing_panther_walk_20261230_214915",
@@ -77,6 +92,21 @@
       "before": "policy"
     },
     {
+      "slug": "unite-racing-greyhound-walk-20261231-015832",
+      "title": "UNITE: walk on racing_greyhound",
+      "brain": "racing_greyhound_walk_20261231_015832",
+      "app": "UNITE",
+      "creature": "racing_greyhound",
+      "skill": "walk",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 9,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
       "slug": "unite-racing-greyhound-race-sprint-20261229-044415",
       "title": "UNITE: run on racing_greyhound",
       "brain": "racing_greyhound_race_sprint_20261229_044415",
@@ -113,6 +143,21 @@
       "app": "UNITE",
       "creature": "racing_cheetah",
       "skill": "run",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
+      "slug": "unite-racing-cheetah-base-walk-20261231-012650",
+      "title": "UNITE: walk on racing_cheetah",
+      "brain": "racing_cheetah_base_walk_20261231_012650",
+      "app": "UNITE",
+      "creature": "racing_cheetah",
+      "skill": "walk",
       "date": "2026-12-30",
       "unite": true,
       "portable": true,

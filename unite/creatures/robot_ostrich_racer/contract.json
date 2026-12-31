@@ -8,8 +8,8 @@
     "tool": "pocontract",
     "tool_version": "4.0.0",
     "source": "PoPunkouterSoftware/unite/creatures/robot_ostrich_racer/import/source.xml",
-    "written_at": "2026-12-29T12:54:57Z",
-    "source_sha256": "2a6aafe98e6da1182b199383521e2fbb1d5cefbbae678b14be17f446f495a87c"
+    "written_at": "2026-12-31T01:24:00Z",
+    "source_sha256": "8dabfd99e84e6ca3375e741c4d2910617cce5f52538784c564c40309aa2da993"
   },
   "physics": {
     "mujoco": "4.1.0",
@@ -64,14 +64,16 @@
       "neck_pitch",
       "head_pitch",
       "tail_pitch",
+      "left_hip_yaw",
+      "left_hip_roll",
       "left_hip_pitch",
       "left_knee_pitch",
       "left_ankle_pitch",
-      "left_toe_pitch",
+      "right_hip_yaw",
+      "right_hip_roll",
       "right_hip_pitch",
       "right_knee_pitch",
-      "right_ankle_pitch",
-      "right_toe_pitch"
+      "right_ankle_pitch"
     ],
     "joints": [
       {
@@ -138,8 +140,50 @@
         "gear": 1.0
       },
       {
-        "name": "left_hip_pitch",
+        "name": "left_hip_yaw",
         "role": "joint_3",
+        "parent": "left_hip_yaw_body",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.55,
+          0.55
+        ],
+        "default": 0.0,
+        "kp": 110.0,
+        "kd": 12.0,
+        "effort": 180.0,
+        "action_scale": 0.4090909090909091,
+        "actuator": "left_hip_yaw_act",
+        "gear": 1.0
+      },
+      {
+        "name": "left_hip_roll",
+        "role": "joint_4",
+        "parent": "left_hip_roll_body",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -0.4,
+          0.4
+        ],
+        "default": 0.0,
+        "kp": 130.0,
+        "kd": 14.0,
+        "effort": 200.0,
+        "action_scale": 0.38461538461538464,
+        "actuator": "left_hip_roll_act",
+        "gear": 1.0
+      },
+      {
+        "name": "left_hip_pitch",
+        "role": "joint_5",
         "parent": "left_hip",
         "axis": [
           0.0,
@@ -160,7 +204,7 @@
       },
       {
         "name": "left_knee_pitch",
-        "role": "joint_4",
+        "role": "joint_6",
         "parent": "left_shank",
         "axis": [
           0.0,
@@ -181,7 +225,7 @@
       },
       {
         "name": "left_ankle_pitch",
-        "role": "joint_5",
+        "role": "joint_7",
         "parent": "left_ankle",
         "axis": [
           0.0,
@@ -201,29 +245,50 @@
         "gear": 1.0
       },
       {
-        "name": "left_toe_pitch",
-        "role": "joint_6",
-        "parent": "left_foot",
+        "name": "right_hip_yaw",
+        "role": "joint_8",
+        "parent": "right_hip_yaw_body",
         "axis": [
           0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -0.55,
+          0.55
+        ],
+        "default": 0.0,
+        "kp": 110.0,
+        "kd": 12.0,
+        "effort": 180.0,
+        "action_scale": 0.4090909090909091,
+        "actuator": "right_hip_yaw_act",
+        "gear": 1.0
+      },
+      {
+        "name": "right_hip_roll",
+        "role": "joint_9",
+        "parent": "right_hip_roll_body",
+        "axis": [
           1.0,
+          0.0,
           0.0
         ],
         "range": [
           -0.4,
-          0.6
+          0.4
         ],
         "default": 0.0,
-        "kp": 60.0,
-        "kd": 8.0,
-        "effort": 80.0,
-        "action_scale": 0.3333333333333333,
-        "actuator": "left_toe_pitch_act",
+        "kp": 130.0,
+        "kd": 14.0,
+        "effort": 200.0,
+        "action_scale": 0.38461538461538464,
+        "actuator": "right_hip_roll_act",
         "gear": 1.0
       },
       {
         "name": "right_hip_pitch",
-        "role": "joint_7",
+        "role": "joint_10",
         "parent": "right_hip",
         "axis": [
           0.0,
@@ -244,7 +309,7 @@
       },
       {
         "name": "right_knee_pitch",
-        "role": "joint_8",
+        "role": "joint_11",
         "parent": "right_shank",
         "axis": [
           0.0,
@@ -265,7 +330,7 @@
       },
       {
         "name": "right_ankle_pitch",
-        "role": "joint_9",
+        "role": "joint_12",
         "parent": "right_ankle",
         "axis": [
           0.0,
@@ -282,27 +347,6 @@
         "effort": 140.0,
         "action_scale": 0.35,
         "actuator": "right_ankle_pitch_act",
-        "gear": 1.0
-      },
-      {
-        "name": "right_toe_pitch",
-        "role": "joint_10",
-        "parent": "right_foot",
-        "axis": [
-          0.0,
-          1.0,
-          0.0
-        ],
-        "range": [
-          -0.4,
-          0.6
-        ],
-        "default": 0.0,
-        "kp": 60.0,
-        "kd": 8.0,
-        "effort": 80.0,
-        "action_scale": 0.3333333333333333,
-        "actuator": "right_toe_pitch_act",
         "gear": 1.0
       }
     ],
@@ -387,12 +431,12 @@
         ],
         "parent": "torso"
       },
-      "left_hip": {
-        "mass": 2.6,
+      "left_hip_yaw_body": {
+        "mass": 0.22,
         "inertia": [
-          0.05,
-          0.05,
-          0.012
+          0.0018,
+          0.0018,
+          0.0018
         ],
         "pos": [
           -0.02,
@@ -406,6 +450,46 @@
           0.0
         ],
         "parent": "torso"
+      },
+      "left_hip_roll_body": {
+        "mass": 0.22,
+        "inertia": [
+          0.0018,
+          0.0018,
+          0.0018
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "left_hip_yaw_body"
+      },
+      "left_hip": {
+        "mass": 2.6,
+        "inertia": [
+          0.05,
+          0.05,
+          0.012
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "left_hip_roll_body"
       },
       "left_shank": {
         "mass": 2.1,
@@ -467,12 +551,12 @@
         ],
         "parent": "left_ankle"
       },
-      "right_hip": {
-        "mass": 2.6,
+      "right_hip_yaw_body": {
+        "mass": 0.22,
         "inertia": [
-          0.05,
-          0.05,
-          0.012
+          0.0018,
+          0.0018,
+          0.0018
         ],
         "pos": [
           -0.02,
@@ -486,6 +570,46 @@
           0.0
         ],
         "parent": "torso"
+      },
+      "right_hip_roll_body": {
+        "mass": 0.22,
+        "inertia": [
+          0.0018,
+          0.0018,
+          0.0018
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "right_hip_yaw_body"
+      },
+      "right_hip": {
+        "mass": 2.6,
+        "inertia": [
+          0.05,
+          0.05,
+          0.012
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "right_hip_roll_body"
       },
       "right_shank": {
         "mass": 2.1,
@@ -678,6 +802,92 @@
           0.0
         ]
       },
+      "left_hip_yaw_act": {
+        "joint": "left_hip_yaw",
+        "gainprm": [
+          110.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -110.0,
+          -12.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.55,
+          0.55
+        ],
+        "forcerange": [
+          -180.0,
+          180.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "left_hip_roll_act": {
+        "joint": "left_hip_roll",
+        "gainprm": [
+          130.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -130.0,
+          -14.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.4,
+          0.4
+        ],
+        "forcerange": [
+          -200.0,
+          200.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
       "left_hip_pitch_act": {
         "joint": "left_hip_pitch",
         "gainprm": [
@@ -807,10 +1017,10 @@
           0.0
         ]
       },
-      "left_toe_pitch_act": {
-        "joint": "left_toe_pitch",
+      "right_hip_yaw_act": {
+        "joint": "right_hip_yaw",
         "gainprm": [
-          60.0,
+          110.0,
           0.0,
           0.0,
           0.0,
@@ -823,8 +1033,51 @@
         ],
         "biasprm": [
           0.0,
-          -60.0,
-          -8.0,
+          -110.0,
+          -12.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -0.55,
+          0.55
+        ],
+        "forcerange": [
+          -180.0,
+          180.0
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "right_hip_roll_act": {
+        "joint": "right_hip_roll",
+        "gainprm": [
+          130.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -130.0,
+          -14.0,
           0.0,
           0.0,
           0.0,
@@ -835,11 +1088,11 @@
         ],
         "ctrlrange": [
           -0.4,
-          0.6
+          0.4
         ],
         "forcerange": [
-          -80.0,
-          80.0
+          -200.0,
+          200.0
         ],
         "gear": [
           1.0,
@@ -978,49 +1231,6 @@
           0.0,
           0.0
         ]
-      },
-      "right_toe_pitch_act": {
-        "joint": "right_toe_pitch",
-        "gainprm": [
-          60.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "biasprm": [
-          0.0,
-          -60.0,
-          -8.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "ctrlrange": [
-          -0.4,
-          0.6
-        ],
-        "forcerange": [
-          -80.0,
-          80.0
-        ],
-        "gear": [
-          1.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0
-        ]
       }
     },
     "sites": {},
@@ -1041,9 +1251,13 @@
       "joint_7",
       "joint_8",
       "joint_9",
-      "joint_10"
+      "joint_10",
+      "joint_11",
+      "joint_12"
     ],
     "mask": [
+      1,
+      1,
       1,
       1,
       1,
@@ -1057,48 +1271,48 @@
       1
     ],
     "morphology_desc": [
-      0.484,
+      0.5016,
       0.938,
       0.91,
       0.095,
       0.31667,
       1.0,
-      1.31818,
+      1.57692,
       0.0
     ],
     "held_outside_brain": []
   },
   "observation": {
-    "n_obs": 63,
+    "n_obs": 71,
     "order": "roles",
     "slots": [
       {
         "name": "joint_pos_rel",
         "start": 0,
-        "size": 11,
+        "size": 13,
         "scale": 1.0,
         "frame": "pelvis",
         "rule": "q - default, role order, 0 for masked roles"
       },
       {
         "name": "joint_vel",
-        "start": 11,
-        "size": 11,
+        "start": 13,
+        "size": 13,
         "scale": 0.1,
         "frame": "pelvis",
         "rule": "qd, role order, 0 for masked roles"
       },
       {
         "name": "prev_action",
-        "start": 22,
-        "size": 11,
+        "start": 26,
+        "size": 13,
         "scale": 1.0,
         "frame": "none",
         "rule": "raw policy output, role order, 0 after reset"
       },
       {
         "name": "base_ang_vel",
-        "start": 33,
+        "start": 39,
         "size": 3,
         "scale": 0.25,
         "frame": "pelvis",
@@ -1106,7 +1320,7 @@
       },
       {
         "name": "projected_gravity",
-        "start": 36,
+        "start": 42,
         "size": 3,
         "scale": 1.0,
         "frame": "pelvis",
@@ -1114,7 +1328,7 @@
       },
       {
         "name": "velocity_commands",
-        "start": 39,
+        "start": 45,
         "size": 3,
         "scale": 1.0,
         "frame": "heading",
@@ -1122,7 +1336,7 @@
       },
       {
         "name": "gait_phase",
-        "start": 42,
+        "start": 48,
         "size": 2,
         "scale": 1.0,
         "frame": "none",
@@ -1130,15 +1344,15 @@
       },
       {
         "name": "role_mask",
-        "start": 44,
-        "size": 11,
+        "start": 50,
+        "size": 13,
         "scale": 1.0,
         "frame": "none",
         "rule": "1 where this creature has the role, 0 where padded"
       },
       {
         "name": "morphology_desc",
-        "start": 55,
+        "start": 63,
         "size": 8,
         "scale": 1.0,
         "frame": "none",
@@ -1151,7 +1365,7 @@
     }
   },
   "action": {
-    "n_action": 11,
+    "n_action": 13,
     "rule": "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default",
     "clip": [
       -5.0,
@@ -1161,13 +1375,13 @@
   },
   "locomotion": {
     "default_skill": "stand",
-    "body_mass_kg": 24.2,
+    "body_mass_kg": 25.08,
     "body_scale_m": 0.938
   },
   "hashes": {
-    "morphology_sha256": "0cfa51fc3f068d514f280a30b2ea41f99b9f662c76a753463c6e252a2f3d6959",
-    "interface_sha256": "ee5b0991dc411de39007aab374d86d523a8e40c27d5b0164f37855d347a586fa",
+    "morphology_sha256": "450994a82bf5be2d8ee9b0d46743137a4bab740ef1f4c71a1ecea2e9aaf4201c",
+    "interface_sha256": "ef9f612f2feea872e925e6ac2c8280e23dcc43addfe2de6084ebde578d767d5e",
     "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
-    "interface_sha256_16": "ee5b0991dc411de3"
+    "interface_sha256_16": "ef9f612f2feea872"
   }
 }

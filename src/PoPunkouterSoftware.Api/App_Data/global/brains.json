@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30T23:00:16+00:00",
+ "generated": "2026-12-31T02:48:34+00:00",
  "brains": [
   {
    "name": "armored_racing_crab_aero_crouch_v1",
@@ -1703,6 +1703,46 @@
    "current_contract_major": 4
   },
   {
+   "name": "racing_cheetah_base_walk_v3",
+   "app": "UNITE",
+   "creature": "racing_cheetah",
+   "skill": "walk",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "5eadf949a8668c8a06a9051302ceee5100337d62543b061ea0b14ac3d56f9f1a",
+   "contract_version": 4,
+   "interface_sha256_16": "674ed44bf5c3c220",
+   "morphology_sha256_16": "cee467814ff4dfaf",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-30",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "20aaae225b97a1412e9b3cdb997cfc8cb7892c9d1d24df0aa07b88dabbb942aa",
+   "parent_sha256": "eb81527a0504ac1fc7566dc47e203c098aded8e708eec4c66a9b40db07ef9589",
+   "note": "Base Walk v3 (behaviour racing_cheetah_base_walk, run racing_cheetah_base_walk_20261231_012650)",
+   "model": {
+    "sha256": "b20d6860d82dbec5dfbaf6bf022a4cedfa41b53f73d55a7b0ca1770d31224952",
+    "blob": "stpobrains/brains/_models/racing_cheetah/b20d6860d82dbec5dfbaf6bf022a4cedfa41b53f73d55a7b0ca1770d31224952/",
+    "files": 8
+   },
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_base_walk_20261231_012650/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
    "name": "racing_cheetah_bump_balance_v1",
    "app": "UNITE",
    "creature": "racing_cheetah",
@@ -2521,6 +2561,84 @@
    "current_contract_major": 4
   },
   {
+   "name": "racing_greyhound_walk_v3",
+   "app": "UNITE",
+   "creature": "racing_greyhound",
+   "skill": "walk",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "71ea90bc96c840203e93ff816d1d1f23332dc62b15034d196016d9f40b280695",
+   "contract_version": 4,
+   "interface_sha256_16": "ced57363959bc4ce",
+   "morphology_sha256_16": "1bc8ecea23937f5d",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-30",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "6c06d5907b570c1470ca7429b81843b3bfd6b8aa172dd83595c6a6741e98a5ad",
+   "parent_sha256": "d851797506fe5757ef1661f7380de26c1d4e6a9c48ce1a6b91625fca78dc3a29",
+   "note": "Walk v3 (behaviour racing_greyhound_walk, run racing_greyhound_walk_20261231_015832)",
+   "model": {
+    "sha256": "206e5fcf4e244f5cc0b815984c978c9a22a75f8da6aaf022e5ba2ea97bc53582",
+    "blob": "stpobrains/brains/_models/racing_greyhound/206e5fcf4e244f5cc0b815984c978c9a22a75f8da6aaf022e5ba2ea97bc53582/",
+    "files": 8
+   },
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi"
+   ],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_greyhound_walk_20261231_015832/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
+   "name": "racing_panther_getup_v1",
+   "app": "UNITE",
+   "creature": "racing_panther",
+   "skill": "getup",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "84cdda6af54ca97efafc4282895c9849b38fc306d4e74d3e0b0ae69282c2f1de",
+   "contract_version": 4,
+   "interface_sha256_16": "70c742a5cd874dd4",
+   "morphology_sha256_16": "349a6a0d7f888f99",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv"
+   ],
+   "published": "2026-12-31",
+   "note": "Getup v1 (behaviour racing_panther_getup, run factory_colab_racing_panther_getup_20261230_204929)",
+   "model": {
+    "sha256": "7fc6d7c4a80003ed2c8dfea8d242be0d630bba96864a6d9b7d89490c67b13b92",
+    "blob": "stpobrains/brains/_models/racing_panther/7fc6d7c4a80003ed2c8dfea8d242be0d630bba96864a6d9b7d89490c67b13b92/",
+    "files": 8
+   },
+   "corners_passed": null,
+   "corners_total": null,
+   "failing_corners": [],
+   "run_path": null,
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
    "name": "racing_panther_run_v2",
    "app": "UNITE",
    "creature": "racing_panther",
@@ -2636,6 +2754,48 @@
    "corners_total": 10,
    "failing_corners": [],
    "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261230_214915/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
+   "name": "racing_panther_walk_v3",
+   "app": "UNITE",
+   "creature": "racing_panther",
+   "skill": "walk",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "a7c93bd76ec0610a9c8669344f555f36dba0c02c13fb98811ebe681dcbc83154",
+   "contract_version": 4,
+   "interface_sha256_16": "8e6e96f5123342b4",
+   "morphology_sha256_16": "77677c8158b0916a",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-30",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "708af083a32ad03c027e8a8e70d1f285e3e4379cce8c9edfb6baa0413c386646",
+   "parent_sha256": "aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db",
+   "note": "Walk v3 (behaviour racing_panther_walk, run racing_panther_walk_20261231_022652)",
+   "model": {
+    "sha256": "bbb56b662dc57f5c481772e3804a7bb34b934eb65a0b0a0f6020bb68b51cd10d",
+    "blob": "stpobrains/brains/_models/racing_panther/bbb56b662dc57f5c481772e3804a7bb34b934eb65a0b0a0f6020bb68b51cd10d/",
+    "files": 10
+   },
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi"
+   ],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261231_022652/policy.json",
    "contract_major": 4,
    "current_contract_major": 4
   },
@@ -3907,6 +4067,144 @@
   }
  ],
  "runs": [
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261231_022652/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "racing_panther_walk_20261231_022652",
+   "creature": "racing_panther",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "a7c93bd76ec0610a9c8669344f555f36dba0c02c13fb98811ebe681dcbc83154",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi"
+   ],
+   "in_store": true,
+   "modified": "2026-12-31"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_greyhound_walk_20261231_015832/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "racing_greyhound_walk_20261231_015832",
+   "creature": "racing_greyhound",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "71ea90bc96c840203e93ff816d1d1f23332dc62b15034d196016d9f40b280695",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi"
+   ],
+   "in_store": true,
+   "modified": "2026-12-31"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_base_walk_20261231_012650/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "racing_cheetah_base_walk_20261231_012650",
+   "creature": "racing_cheetah",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "5eadf949a8668c8a06a9051302ceee5100337d62543b061ea0b14ac3d56f9f1a",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": true,
+   "modified": "2026-12-31"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/robotic_kangaroo_racer_walk_20261231_001912/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "robotic_kangaroo_racer_walk_20261231_001912",
+   "creature": "robotic_kangaroo_racer",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": false,
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "f991aca798ba219b73db34089bc4079becd179b1fd8c12cc0ce9eb674c9004a9",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-31"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/robotic_kangaroo_racer_walk_20261230_233414/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "robotic_kangaroo_racer_walk_20261230_233414",
+   "creature": "robotic_kangaroo_racer",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": false,
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "23aaf2508c8f54ac7221566e4f42d5d0b2303a13b2f8d153275ff0ee4769fc5d",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-31"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/robotic_kangaroo_racer_stand_20261230_231345/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "robotic_kangaroo_racer_stand_20261230_231345",
+   "creature": "robotic_kangaroo_racer",
+   "skill": "stand",
+   "tier": "release",
+   "scope": "portable",
+   "ready": false,
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "ccb536fbf60a34d287eb089242600a7ab7fd8c3a2ed2a5cb8bef504f04bd3f13",
+   "corners_passed": 7,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_lo",
+    "payload_hi",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-30"
+  },
   {
    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_run_20261230_221034/policy.json",
    "repo": "PoPunkouterSoftware",
@@ -7896,8 +8194,8 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_cheetah_base_walk_v2",
-    "policy_sha256": "eb81527a0504ac1fc7566dc47e203c098aded8e708eec4c66a9b40db07ef9589",
+    "name": "racing_cheetah_base_walk_v3",
+    "policy_sha256": "5eadf949a8668c8a06a9051302ceee5100337d62543b061ea0b14ac3d56f9f1a",
     "source": "store",
     "tier": "release",
     "portable": true,
@@ -7908,11 +8206,11 @@
     "corners_passed": 10,
     "corners_total": 10,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_base_walk_20261229_041737/policy.json",
-    "date": "2026-12-28"
+    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_base_walk_20261231_012650/policy.json",
+    "date": "2026-12-30"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 1,
+   "store_brains": 2,
    "local_runs": 0
   },
   {
@@ -8229,6 +8527,36 @@
     "date": "2026-12-28"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
+   "store_brains": 2,
+   "local_runs": 0
+  },
+  {
+   "id": "racing_panther_getup",
+   "creature": "racing_panther",
+   "skill": "getup",
+   "title": "getup",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "portable",
+   "best": {
+    "name": "racing_panther_getup_v1",
+    "policy_sha256": "84cdda6af54ca97efafc4282895c9849b38fc306d4e74d3e0b0ae69282c2f1de",
+    "source": "store",
+    "tier": "release",
+    "portable": true,
+    "scope": "portable",
+    "ready": true,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": null,
+    "corners_total": null,
+    "failing_corners": [],
+    "path": null,
+    "date": "2026-12-31"
+   },
+   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
    "store_brains": 1,
    "local_runs": 0
   },
@@ -8319,7 +8647,7 @@
     "date": "2026-12-30"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 1,
+   "store_brains": 2,
    "local_runs": 1
   },
   {
@@ -8630,6 +8958,81 @@
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
    "store_brains": 1,
    "local_runs": 0
+  },
+  {
+   "id": "robotic_kangaroo_racer_stand",
+   "creature": "robotic_kangaroo_racer",
+   "skill": "stand",
+   "title": "stand",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "release",
+   "best": {
+    "name": "robotic_kangaroo_racer_stand_20261230_231345",
+    "policy_sha256": "ccb536fbf60a34d287eb089242600a7ab7fd8c3a2ed2a5cb8bef504f04bd3f13",
+    "source": "run",
+    "tier": "release",
+    "portable": false,
+    "robot_ready": false,
+    "scope": "portable",
+    "ready": false,
+    "in_store": false,
+    "corners_passed": 7,
+    "corners_total": 10,
+    "failing_corners": [
+     "friction_lo",
+     "payload_hi",
+     "slope"
+    ],
+    "path": "PoPunkouterSoftware/unite/behaviour_runs/robotic_kangaroo_racer_stand_20261230_231345/policy.json",
+    "date": "2026-12-30"
+   },
+   "next_action": "Close the envelope: 7/10 corners pass (failing: friction_lo, payload_hi, slope). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
+  },
+  {
+   "id": "robotic_kangaroo_racer_walk",
+   "creature": "robotic_kangaroo_racer",
+   "skill": "walk",
+   "title": "walk",
+   "description": "",
+   "importance": 0,
+   "backlog": false,
+   "jobs": [],
+   "status": "release",
+   "best": {
+    "name": "robotic_kangaroo_racer_walk_20261231_001912",
+    "policy_sha256": "f991aca798ba219b73db34089bc4079becd179b1fd8c12cc0ce9eb674c9004a9",
+    "source": "run",
+    "tier": "release",
+    "portable": false,
+    "robot_ready": false,
+    "scope": "portable",
+    "ready": false,
+    "in_store": false,
+    "corners_passed": 0,
+    "corners_total": 10,
+    "failing_corners": [
+     "friction_hi",
+     "friction_lo",
+     "latency_max",
+     "motor_weak",
+     "nominal",
+     "payload_hi",
+     "push",
+     "rough",
+     "sensor_noise",
+     "slope"
+    ],
+    "path": "PoPunkouterSoftware/unite/behaviour_runs/robotic_kangaroo_racer_walk_20261231_001912/policy.json",
+    "date": "2026-12-31"
+   },
+   "next_action": "Close the envelope: 0/10 corners pass (failing: friction_hi, friction_lo, latency_max, motor_weak, nominal, payload_hi, push, rough, sensor_noise, slope). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 2
   },
   {
    "id": "unitree_r1_a5_air_kick",

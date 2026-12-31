@@ -20,67 +20,79 @@
       <geom name="ear_r" type="capsule" fromto="0.41 -0.03 0.095 0.445 -0.038 0.135" size="0.01" rgba="0.12 0.12 0.12 1" contype="0" conaffinity="0" />
       <geom name="eye_l" type="sphere" pos="0.49 0.03 0.06" size="0.009" rgba="0.05 0.08 0.12 1" contype="0" conaffinity="0" />
       <geom name="eye_r" type="sphere" pos="0.49 -0.03 0.06" size="0.009" rgba="0.05 0.08 0.12 1" contype="0" conaffinity="0" />
-      <body name="fl_upper" pos="0.23 0.095 -0.03">
-        <joint name="fl_hip" type="hinge" axis="0 1 0" range="-0.9 1.0" damping="0.9" armature="0.02" />
-        <inertial pos="0 0 -0.13" mass="1.0" diaginertia="0.012 0.012 0.0025" />
-        <geom name="fl_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.26" size="0.033" rgba="0.82 0.84 0.88 1" />
-        <body name="fl_lower" pos="0 0 -0.26">
-          <joint name="fl_thigh" type="hinge" axis="0 1 0" range="-1.45 0.15" damping="0.9" armature="0.02" />
-          <inertial pos="0.01 0 -0.145" mass="0.8" diaginertia="0.01 0.01 0.002" />
-          <geom name="fl_lower_geom" type="capsule" fromto="0 0 0 0.02 0 -0.29" size="0.028" rgba="0.2 0.22 0.24 1" />
-          <body name="fl_foot" pos="0.02 0 -0.29">
-            <joint name="fl_calf" type="hinge" axis="0 1 0" range="-0.55 0.75" damping="0.7" armature="0.01" />
-            <inertial pos="0.06 0 -0.02" mass="0.35" diaginertia="0.0025 0.003 0.0012" />
-            <geom name="fl_foot_geom" type="capsule" fromto="0 0 0 0.12 0 -0.04" size="0.022" rgba="0.78 0.28 0.12 1" />
-            <geom name="fl_toe_pad" type="sphere" pos="0.12 0 -0.04" size="0.026" rgba="0.08 0.08 0.08 1" />
+      <body name="fl_abduct" pos="0.23 0.095 -0.03">
+        <joint name="fl_hip" type="hinge" axis="1 0 0" range="-0.55 0.55" damping="0.9" armature="0.02" />
+        <inertial pos="0 0 0" mass="0.18" diaginertia="0.001 0.001 0.001" />
+        <body name="fl_upper" pos="0 0 0">
+          <joint name="fl_thigh" type="hinge" axis="0 1 0" range="-0.9 1.0" damping="0.9" armature="0.02" />
+          <inertial pos="0 0 -0.13" mass="1.0" diaginertia="0.012 0.012 0.0025" />
+          <geom name="fl_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.26" size="0.033" rgba="0.82 0.84 0.88 1" />
+          <body name="fl_lower" pos="0 0 -0.26">
+            <joint name="fl_calf" type="hinge" axis="0 1 0" range="-1.45 0.15" damping="0.9" armature="0.02" />
+            <inertial pos="0.01 0 -0.145" mass="0.8" diaginertia="0.01 0.01 0.002" />
+            <geom name="fl_lower_geom" type="capsule" fromto="0 0 0 0.02 0 -0.29" size="0.028" rgba="0.2 0.22 0.24 1" />
+            <body name="fl_foot" pos="0.02 0 -0.29">
+              <inertial pos="0.06 0 -0.02" mass="0.35" diaginertia="0.0025 0.003 0.0012" />
+              <geom name="fl_foot_geom" type="capsule" fromto="0 0 0 0.12 0 -0.04" size="0.022" rgba="0.78 0.28 0.12 1" />
+              <geom name="fl_toe_pad" type="sphere" pos="0.12 0 -0.04" size="0.026" rgba="0.08 0.08 0.08 1" />
+            </body>
           </body>
         </body>
       </body>
-      <body name="fr_upper" pos="0.23 -0.095 -0.03">
-        <joint name="fr_hip" type="hinge" axis="0 1 0" range="-0.9 1.0" damping="0.9" armature="0.02" />
-        <inertial pos="0 0 -0.13" mass="1.0" diaginertia="0.012 0.012 0.0025" />
-        <geom name="fr_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.26" size="0.033" rgba="0.82 0.84 0.88 1" />
-        <body name="fr_lower" pos="0 0 -0.26">
-          <joint name="fr_thigh" type="hinge" axis="0 1 0" range="-1.45 0.15" damping="0.9" armature="0.02" />
-          <inertial pos="0.01 0 -0.145" mass="0.8" diaginertia="0.01 0.01 0.002" />
-          <geom name="fr_lower_geom" type="capsule" fromto="0 0 0 0.02 0 -0.29" size="0.028" rgba="0.2 0.22 0.24 1" />
-          <body name="fr_foot" pos="0.02 0 -0.29">
-            <joint name="fr_calf" type="hinge" axis="0 1 0" range="-0.55 0.75" damping="0.7" armature="0.01" />
-            <inertial pos="0.06 0 -0.02" mass="0.35" diaginertia="0.0025 0.003 0.0012" />
-            <geom name="fr_foot_geom" type="capsule" fromto="0 0 0 0.12 0 -0.04" size="0.022" rgba="0.78 0.28 0.12 1" />
-            <geom name="fr_toe_pad" type="sphere" pos="0.12 0 -0.04" size="0.026" rgba="0.08 0.08 0.08 1" />
+      <body name="fr_abduct" pos="0.23 -0.095 -0.03">
+        <joint name="fr_hip" type="hinge" axis="1 0 0" range="-0.55 0.55" damping="0.9" armature="0.02" />
+        <inertial pos="0 0 0" mass="0.18" diaginertia="0.001 0.001 0.001" />
+        <body name="fr_upper" pos="0 0 0">
+          <joint name="fr_thigh" type="hinge" axis="0 1 0" range="-0.9 1.0" damping="0.9" armature="0.02" />
+          <inertial pos="0 0 -0.13" mass="1.0" diaginertia="0.012 0.012 0.0025" />
+          <geom name="fr_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.26" size="0.033" rgba="0.82 0.84 0.88 1" />
+          <body name="fr_lower" pos="0 0 -0.26">
+            <joint name="fr_calf" type="hinge" axis="0 1 0" range="-1.45 0.15" damping="0.9" armature="0.02" />
+            <inertial pos="0.01 0 -0.145" mass="0.8" diaginertia="0.01 0.01 0.002" />
+            <geom name="fr_lower_geom" type="capsule" fromto="0 0 0 0.02 0 -0.29" size="0.028" rgba="0.2 0.22 0.24 1" />
+            <body name="fr_foot" pos="0.02 0 -0.29">
+              <inertial pos="0.06 0 -0.02" mass="0.35" diaginertia="0.0025 0.003 0.0012" />
+              <geom name="fr_foot_geom" type="capsule" fromto="0 0 0 0.12 0 -0.04" size="0.022" rgba="0.78 0.28 0.12 1" />
+              <geom name="fr_toe_pad" type="sphere" pos="0.12 0 -0.04" size="0.026" rgba="0.08 0.08 0.08 1" />
+            </body>
           </body>
         </body>
       </body>
-      <body name="rl_upper" pos="-0.21 0.1 -0.04">
-        <joint name="rl_hip" type="hinge" axis="0 1 0" range="-1.05 0.95" damping="0.9" armature="0.02" />
-        <inertial pos="0 0 -0.145" mass="1.2" diaginertia="0.014 0.014 0.003" />
-        <geom name="rl_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.29" size="0.036" rgba="0.82 0.84 0.88 1" />
-        <body name="rl_lower" pos="0 0 -0.29">
-          <joint name="rl_thigh" type="hinge" axis="0 1 0" range="-0.2 1.45" damping="0.95" armature="0.02" />
-          <inertial pos="0.03 0 -0.155" mass="0.95" diaginertia="0.012 0.012 0.0025" />
-          <geom name="rl_lower_geom" type="capsule" fromto="0 0 0 0.06 0 -0.31" size="0.03" rgba="0.2 0.22 0.24 1" />
-          <body name="rl_foot" pos="0.06 0 -0.31">
-            <joint name="rl_calf" type="hinge" axis="0 1 0" range="-0.8 0.55" damping="0.75" armature="0.01" />
-            <inertial pos="0.08 0 -0.015" mass="0.38" diaginertia="0.0032 0.0035 0.0014" />
-            <geom name="rl_foot_geom" type="capsule" fromto="0 0 0 0.16 0 -0.03" size="0.023" rgba="0.78 0.28 0.12 1" />
-            <geom name="rl_toe_pad" type="sphere" pos="0.16 0 -0.03" size="0.027" rgba="0.08 0.08 0.08 1" />
+      <body name="rl_abduct" pos="-0.21 0.1 -0.04">
+        <joint name="rl_hip" type="hinge" axis="1 0 0" range="-0.55 0.55" damping="0.9" armature="0.02" />
+        <inertial pos="0 0 0" mass="0.18" diaginertia="0.001 0.001 0.001" />
+        <body name="rl_upper" pos="0 0 0">
+          <joint name="rl_thigh" type="hinge" axis="0 1 0" range="-1.05 0.95" damping="0.9" armature="0.02" />
+          <inertial pos="0 0 -0.145" mass="1.2" diaginertia="0.014 0.014 0.003" />
+          <geom name="rl_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.29" size="0.036" rgba="0.82 0.84 0.88 1" />
+          <body name="rl_lower" pos="0 0 -0.29">
+            <joint name="rl_calf" type="hinge" axis="0 1 0" range="-0.2 1.45" damping="0.95" armature="0.02" />
+            <inertial pos="0.03 0 -0.155" mass="0.95" diaginertia="0.012 0.012 0.0025" />
+            <geom name="rl_lower_geom" type="capsule" fromto="0 0 0 0.06 0 -0.31" size="0.03" rgba="0.2 0.22 0.24 1" />
+            <body name="rl_foot" pos="0.06 0 -0.31">
+              <inertial pos="0.08 0 -0.015" mass="0.38" diaginertia="0.0032 0.0035 0.0014" />
+              <geom name="rl_foot_geom" type="capsule" fromto="0 0 0 0.16 0 -0.03" size="0.023" rgba="0.78 0.28 0.12 1" />
+              <geom name="rl_toe_pad" type="sphere" pos="0.16 0 -0.03" size="0.027" rgba="0.08 0.08 0.08 1" />
+            </body>
           </body>
         </body>
       </body>
-      <body name="rr_upper" pos="-0.21 -0.1 -0.04">
-        <joint name="rr_hip" type="hinge" axis="0 1 0" range="-1.05 0.95" damping="0.9" armature="0.02" />
-        <inertial pos="0 0 -0.145" mass="1.2" diaginertia="0.014 0.014 0.003" />
-        <geom name="rr_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.29" size="0.036" rgba="0.82 0.84 0.88 1" />
-        <body name="rr_lower" pos="0 0 -0.29">
-          <joint name="rr_thigh" type="hinge" axis="0 1 0" range="-0.2 1.45" damping="0.95" armature="0.02" />
-          <inertial pos="0.03 0 -0.155" mass="0.95" diaginertia="0.012 0.012 0.0025" />
-          <geom name="rr_lower_geom" type="capsule" fromto="0 0 0 0.06 0 -0.31" size="0.03" rgba="0.2 0.22 0.24 1" />
-          <body name="rr_foot" pos="0.06 0 -0.31">
-            <joint name="rr_calf" type="hinge" axis="0 1 0" range="-0.8 0.55" damping="0.75" armature="0.01" />
-            <inertial pos="0.08 0 -0.015" mass="0.38" diaginertia="0.0032 0.0035 0.0014" />
-            <geom name="rr_foot_geom" type="capsule" fromto="0 0 0 0.16 0 -0.03" size="0.023" rgba="0.78 0.28 0.12 1" />
-            <geom name="rr_toe_pad" type="sphere" pos="0.16 0 -0.03" size="0.027" rgba="0.08 0.08 0.08 1" />
+      <body name="rr_abduct" pos="-0.21 -0.1 -0.04">
+        <joint name="rr_hip" type="hinge" axis="1 0 0" range="-0.55 0.55" damping="0.9" armature="0.02" />
+        <inertial pos="0 0 0" mass="0.18" diaginertia="0.001 0.001 0.001" />
+        <body name="rr_upper" pos="0 0 0">
+          <joint name="rr_thigh" type="hinge" axis="0 1 0" range="-1.05 0.95" damping="0.9" armature="0.02" />
+          <inertial pos="0 0 -0.145" mass="1.2" diaginertia="0.014 0.014 0.003" />
+          <geom name="rr_upper_geom" type="capsule" fromto="0 0 0 0 0 -0.29" size="0.036" rgba="0.82 0.84 0.88 1" />
+          <body name="rr_lower" pos="0 0 -0.29">
+            <joint name="rr_calf" type="hinge" axis="0 1 0" range="-0.2 1.45" damping="0.95" armature="0.02" />
+            <inertial pos="0.03 0 -0.155" mass="0.95" diaginertia="0.012 0.012 0.0025" />
+            <geom name="rr_lower_geom" type="capsule" fromto="0 0 0 0.06 0 -0.31" size="0.03" rgba="0.2 0.22 0.24 1" />
+            <body name="rr_foot" pos="0.06 0 -0.31">
+              <inertial pos="0.08 0 -0.015" mass="0.38" diaginertia="0.0032 0.0035 0.0014" />
+              <geom name="rr_foot_geom" type="capsule" fromto="0 0 0 0.16 0 -0.03" size="0.023" rgba="0.78 0.28 0.12 1" />
+              <geom name="rr_toe_pad" type="sphere" pos="0.16 0 -0.03" size="0.027" rgba="0.08 0.08 0.08 1" />
+            </body>
           </body>
         </body>
       </body>
@@ -98,18 +110,18 @@
     </body>
   </worldbody>
   <actuator>
-    <position name="fl_hip_act" joint="fl_hip" ctrlrange="-0.9 1.0" kp="110" kv="12" forcerange="-180 180" />
-    <position name="fl_thigh_act" joint="fl_thigh" ctrlrange="-1.45 0.15" kp="120" kv="12" forcerange="-180 180" />
-    <position name="fl_calf_act" joint="fl_calf" ctrlrange="-0.55 0.75" kp="80" kv="10" forcerange="-120 120" />
-    <position name="fr_hip_act" joint="fr_hip" ctrlrange="-0.9 1.0" kp="110" kv="12" forcerange="-180 180" />
-    <position name="fr_thigh_act" joint="fr_thigh" ctrlrange="-1.45 0.15" kp="120" kv="12" forcerange="-180 180" />
-    <position name="fr_calf_act" joint="fr_calf" ctrlrange="-0.55 0.75" kp="80" kv="10" forcerange="-120 120" />
-    <position name="rl_hip_act" joint="rl_hip" ctrlrange="-1.05 0.95" kp="130" kv="13" forcerange="-220 220" />
-    <position name="rl_thigh_act" joint="rl_thigh" ctrlrange="-0.2 1.45" kp="140" kv="13" forcerange="-220 220" />
-    <position name="rl_calf_act" joint="rl_calf" ctrlrange="-0.8 0.55" kp="90" kv="10" forcerange="-130 130" />
-    <position name="rr_hip_act" joint="rr_hip" ctrlrange="-1.05 0.95" kp="130" kv="13" forcerange="-220 220" />
-    <position name="rr_thigh_act" joint="rr_thigh" ctrlrange="-0.2 1.45" kp="140" kv="13" forcerange="-220 220" />
-    <position name="rr_calf_act" joint="rr_calf" ctrlrange="-0.8 0.55" kp="90" kv="10" forcerange="-130 130" />
+    <position name="fl_hip_act" joint="fl_hip" ctrlrange="-0.55 0.55" kp="110" kv="12" forcerange="-180 180" />
+    <position name="fl_thigh_act" joint="fl_thigh" ctrlrange="-0.9 1.0" kp="120" kv="12" forcerange="-180 180" />
+    <position name="fl_calf_act" joint="fl_calf" ctrlrange="-1.45 0.15" kp="110" kv="11" forcerange="-160 160" />
+    <position name="fr_hip_act" joint="fr_hip" ctrlrange="-0.55 0.55" kp="110" kv="12" forcerange="-180 180" />
+    <position name="fr_thigh_act" joint="fr_thigh" ctrlrange="-0.9 1.0" kp="120" kv="12" forcerange="-180 180" />
+    <position name="fr_calf_act" joint="fr_calf" ctrlrange="-1.45 0.15" kp="110" kv="11" forcerange="-160 160" />
+    <position name="rl_hip_act" joint="rl_hip" ctrlrange="-0.55 0.55" kp="130" kv="13" forcerange="-220 220" />
+    <position name="rl_thigh_act" joint="rl_thigh" ctrlrange="-1.05 0.95" kp="140" kv="13" forcerange="-220 220" />
+    <position name="rl_calf_act" joint="rl_calf" ctrlrange="-0.2 1.45" kp="120" kv="12" forcerange="-180 180" />
+    <position name="rr_hip_act" joint="rr_hip" ctrlrange="-0.55 0.55" kp="130" kv="13" forcerange="-220 220" />
+    <position name="rr_thigh_act" joint="rr_thigh" ctrlrange="-1.05 0.95" kp="140" kv="13" forcerange="-220 220" />
+    <position name="rr_calf_act" joint="rr_calf" ctrlrange="-0.2 1.45" kp="120" kv="12" forcerange="-180 180" />
     <position name="tail_base_act" joint="tail_base_pitch" ctrlrange="-0.8 0.8" kp="45" kv="8" forcerange="-60 60" />
     <position name="tail_tip_act" joint="tail_tip_pitch" ctrlrange="-0.9 0.9" kp="35" kv="7" forcerange="-45 45" />
   </actuator>

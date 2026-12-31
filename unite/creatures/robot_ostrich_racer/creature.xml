@@ -41,48 +41,62 @@
         <geom name="tail_main" type="capsule" fromto="0 0 0 -0.18 0 0.03" size="0.035" rgba="0.30 0.32 0.36 1" />
         <geom name="tail_fin" type="box" pos="-0.18 0 0.04" size="0.05 0.06 0.01" rgba="0.16 0.17 0.20 1" contype="0" conaffinity="0" />
       </body>
-      <body name="left_hip" pos="-0.02 0.095 -0.05">
-        <joint name="left_hip_pitch" type="hinge" axis="0 1 0" range="-1.0 0.8" damping="1.5" armature="0.02" />
-        <inertial pos="0.01 0 -0.18" mass="2.6" diaginertia="0.05 0.05 0.012" />
-        <geom name="left_thigh" type="capsule" fromto="0 0 0 0.04 0 -0.36" size="0.045" rgba="0.86 0.45 0.18 1" />
-        <geom name="left_hip_cover" type="sphere" pos="0 0 0" size="0.055" rgba="0.22 0.24 0.28 1" contype="0" conaffinity="0" />
-        <body name="left_shank" pos="0.04 0 -0.36">
-          <joint name="left_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 0.35" damping="1.2" armature="0.015" />
-          <inertial pos="0.09 0 -0.22" mass="2.1" diaginertia="0.04 0.04 0.010" />
-          <geom name="left_shank_geom" type="capsule" fromto="0 0 0 0.18 0 -0.44" size="0.036" rgba="0.78 0.80 0.83 1" />
-          <body name="left_ankle" pos="0.18 0 -0.44">
-            <joint name="left_ankle_pitch" type="hinge" axis="0 1 0" range="-0.8 0.5" damping="0.9" armature="0.01" />
-            <inertial pos="0.10 0 -0.03" mass="0.8" diaginertia="0.012 0.014 0.008" />
-            <geom name="left_tarsus" type="capsule" fromto="0 0 0 0.20 0 -0.06" size="0.026" rgba="0.24 0.26 0.30 1" />
-            <body name="left_foot" pos="0.20 0 -0.06">
-              <joint name="left_toe_pitch" type="hinge" axis="0 1 0" range="-0.4 0.6" damping="0.7" armature="0.006" />
-              <inertial pos="0.08 0 -0.005" mass="0.45" diaginertia="0.004 0.006 0.004" />
-              <geom name="left_foot_main" type="capsule" fromto="-0.02 0 0 0.16 0 0" size="0.022" rgba="0.12 0.12 0.14 1" />
-              <geom name="left_toe_inner" type="capsule" fromto="0.04 0 0 0.14 0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
-              <geom name="left_toe_outer" type="capsule" fromto="0.04 0 0 0.14 -0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
+      <body name="left_hip_yaw_body" pos="-0.02 0.095 -0.05">
+        <joint name="left_hip_yaw" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="1.2" armature="0.018" />
+        <inertial pos="0 0 0" mass="0.22" diaginertia="0.0018 0.0018 0.0018" />
+        <body name="left_hip_roll_body" pos="0 0 0">
+          <joint name="left_hip_roll" type="hinge" axis="1 0 0" range="-0.40 0.40" damping="1.4" armature="0.018" />
+          <inertial pos="0 0 0" mass="0.22" diaginertia="0.0018 0.0018 0.0018" />
+          <body name="left_hip" pos="0 0 0">
+            <joint name="left_hip_pitch" type="hinge" axis="0 1 0" range="-1.0 0.8" damping="1.5" armature="0.02" />
+            <inertial pos="0.01 0 -0.18" mass="2.6" diaginertia="0.05 0.05 0.012" />
+            <geom name="left_thigh" type="capsule" fromto="0 0 0 0.04 0 -0.36" size="0.045" rgba="0.86 0.45 0.18 1" />
+            <geom name="left_hip_cover" type="sphere" pos="0 0 0" size="0.055" rgba="0.22 0.24 0.28 1" contype="0" conaffinity="0" />
+            <body name="left_shank" pos="0.04 0 -0.36">
+              <joint name="left_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 0.35" damping="1.2" armature="0.015" />
+              <inertial pos="0.09 0 -0.22" mass="2.1" diaginertia="0.04 0.04 0.010" />
+              <geom name="left_shank_geom" type="capsule" fromto="0 0 0 0.18 0 -0.44" size="0.036" rgba="0.78 0.80 0.83 1" />
+              <body name="left_ankle" pos="0.18 0 -0.44">
+                <joint name="left_ankle_pitch" type="hinge" axis="0 1 0" range="-0.8 0.5" damping="0.9" armature="0.01" />
+                <inertial pos="0.10 0 -0.03" mass="0.8" diaginertia="0.012 0.014 0.008" />
+                <geom name="left_tarsus" type="capsule" fromto="0 0 0 0.20 0 -0.06" size="0.026" rgba="0.24 0.26 0.30 1" />
+                <body name="left_foot" pos="0.20 0 -0.06">
+                  <inertial pos="0.08 0 -0.005" mass="0.45" diaginertia="0.004 0.006 0.004" />
+                  <geom name="left_foot_main" type="capsule" fromto="-0.02 0 0 0.16 0 0" size="0.022" rgba="0.12 0.12 0.14 1" />
+                  <geom name="left_toe_inner" type="capsule" fromto="0.04 0 0 0.14 0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
+                  <geom name="left_toe_outer" type="capsule" fromto="0.04 0 0 0.14 -0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
+                </body>
+              </body>
             </body>
           </body>
         </body>
       </body>
-      <body name="right_hip" pos="-0.02 -0.095 -0.05">
-        <joint name="right_hip_pitch" type="hinge" axis="0 1 0" range="-1.0 0.8" damping="1.5" armature="0.02" />
-        <inertial pos="0.01 0 -0.18" mass="2.6" diaginertia="0.05 0.05 0.012" />
-        <geom name="right_thigh" type="capsule" fromto="0 0 0 0.04 0 -0.36" size="0.045" rgba="0.86 0.45 0.18 1" />
-        <geom name="right_hip_cover" type="sphere" pos="0 0 0" size="0.055" rgba="0.22 0.24 0.28 1" contype="0" conaffinity="0" />
-        <body name="right_shank" pos="0.04 0 -0.36">
-          <joint name="right_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 0.35" damping="1.2" armature="0.015" />
-          <inertial pos="0.09 0 -0.22" mass="2.1" diaginertia="0.04 0.04 0.010" />
-          <geom name="right_shank_geom" type="capsule" fromto="0 0 0 0.18 0 -0.44" size="0.036" rgba="0.78 0.80 0.83 1" />
-          <body name="right_ankle" pos="0.18 0 -0.44">
-            <joint name="right_ankle_pitch" type="hinge" axis="0 1 0" range="-0.8 0.5" damping="0.9" armature="0.01" />
-            <inertial pos="0.10 0 -0.03" mass="0.8" diaginertia="0.012 0.014 0.008" />
-            <geom name="right_tarsus" type="capsule" fromto="0 0 0 0.20 0 -0.06" size="0.026" rgba="0.24 0.26 0.30 1" />
-            <body name="right_foot" pos="0.20 0 -0.06">
-              <joint name="right_toe_pitch" type="hinge" axis="0 1 0" range="-0.4 0.6" damping="0.7" armature="0.006" />
-              <inertial pos="0.08 0 -0.005" mass="0.45" diaginertia="0.004 0.006 0.004" />
-              <geom name="right_foot_main" type="capsule" fromto="-0.02 0 0 0.16 0 0" size="0.022" rgba="0.12 0.12 0.14 1" />
-              <geom name="right_toe_inner" type="capsule" fromto="0.04 0 0 0.14 0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
-              <geom name="right_toe_outer" type="capsule" fromto="0.04 0 0 0.14 -0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
+      <body name="right_hip_yaw_body" pos="-0.02 -0.095 -0.05">
+        <joint name="right_hip_yaw" type="hinge" axis="0 0 1" range="-0.55 0.55" damping="1.2" armature="0.018" />
+        <inertial pos="0 0 0" mass="0.22" diaginertia="0.0018 0.0018 0.0018" />
+        <body name="right_hip_roll_body" pos="0 0 0">
+          <joint name="right_hip_roll" type="hinge" axis="1 0 0" range="-0.40 0.40" damping="1.4" armature="0.018" />
+          <inertial pos="0 0 0" mass="0.22" diaginertia="0.0018 0.0018 0.0018" />
+          <body name="right_hip" pos="0 0 0">
+            <joint name="right_hip_pitch" type="hinge" axis="0 1 0" range="-1.0 0.8" damping="1.5" armature="0.02" />
+            <inertial pos="0.01 0 -0.18" mass="2.6" diaginertia="0.05 0.05 0.012" />
+            <geom name="right_thigh" type="capsule" fromto="0 0 0 0.04 0 -0.36" size="0.045" rgba="0.86 0.45 0.18 1" />
+            <geom name="right_hip_cover" type="sphere" pos="0 0 0" size="0.055" rgba="0.22 0.24 0.28 1" contype="0" conaffinity="0" />
+            <body name="right_shank" pos="0.04 0 -0.36">
+              <joint name="right_knee_pitch" type="hinge" axis="0 1 0" range="-1.4 0.35" damping="1.2" armature="0.015" />
+              <inertial pos="0.09 0 -0.22" mass="2.1" diaginertia="0.04 0.04 0.010" />
+              <geom name="right_shank_geom" type="capsule" fromto="0 0 0 0.18 0 -0.44" size="0.036" rgba="0.78 0.80 0.83 1" />
+              <body name="right_ankle" pos="0.18 0 -0.44">
+                <joint name="right_ankle_pitch" type="hinge" axis="0 1 0" range="-0.8 0.5" damping="0.9" armature="0.01" />
+                <inertial pos="0.10 0 -0.03" mass="0.8" diaginertia="0.012 0.014 0.008" />
+                <geom name="right_tarsus" type="capsule" fromto="0 0 0 0.20 0 -0.06" size="0.026" rgba="0.24 0.26 0.30 1" />
+                <body name="right_foot" pos="0.20 0 -0.06">
+                  <inertial pos="0.08 0 -0.005" mass="0.45" diaginertia="0.004 0.006 0.004" />
+                  <geom name="right_foot_main" type="capsule" fromto="-0.02 0 0 0.16 0 0" size="0.022" rgba="0.12 0.12 0.14 1" />
+                  <geom name="right_toe_inner" type="capsule" fromto="0.04 0 0 0.14 0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
+                  <geom name="right_toe_outer" type="capsule" fromto="0.04 0 0 0.14 -0.03 -0.005" size="0.012" rgba="0.10 0.10 0.10 1" />
+                </body>
+              </body>
             </body>
           </body>
         </body>
@@ -93,13 +107,15 @@
     <position name="neck_pitch_act" joint="neck_pitch" ctrlrange="-0.5 0.7" kp="40" kv="6" forcerange="-60 60" />
     <position name="head_pitch_act" joint="head_pitch" ctrlrange="-0.4 0.4" kp="25" kv="4" forcerange="-30 30" />
     <position name="tail_pitch_act" joint="tail_pitch" ctrlrange="-0.5 0.5" kp="30" kv="5" forcerange="-40 40" />
+    <position name="left_hip_yaw_act" joint="left_hip_yaw" ctrlrange="-0.55 0.55" kp="110" kv="12" forcerange="-180 180" />
+    <position name="left_hip_roll_act" joint="left_hip_roll" ctrlrange="-0.40 0.40" kp="130" kv="14" forcerange="-200 200" />
     <position name="left_hip_pitch_act" joint="left_hip_pitch" ctrlrange="-1.0 0.8" kp="140" kv="14" forcerange="-220 220" />
     <position name="left_knee_pitch_act" joint="left_knee_pitch" ctrlrange="-1.4 0.35" kp="140" kv="14" forcerange="-220 220" />
     <position name="left_ankle_pitch_act" joint="left_ankle_pitch" ctrlrange="-0.8 0.5" kp="100" kv="10" forcerange="-140 140" />
-    <position name="left_toe_pitch_act" joint="left_toe_pitch" ctrlrange="-0.4 0.6" kp="60" kv="8" forcerange="-80 80" />
+    <position name="right_hip_yaw_act" joint="right_hip_yaw" ctrlrange="-0.55 0.55" kp="110" kv="12" forcerange="-180 180" />
+    <position name="right_hip_roll_act" joint="right_hip_roll" ctrlrange="-0.40 0.40" kp="130" kv="14" forcerange="-200 200" />
     <position name="right_hip_pitch_act" joint="right_hip_pitch" ctrlrange="-1.0 0.8" kp="140" kv="14" forcerange="-220 220" />
     <position name="right_knee_pitch_act" joint="right_knee_pitch" ctrlrange="-1.4 0.35" kp="140" kv="14" forcerange="-220 220" />
     <position name="right_ankle_pitch_act" joint="right_ankle_pitch" ctrlrange="-0.8 0.5" kp="100" kv="10" forcerange="-140 140" />
-    <position name="right_toe_pitch_act" joint="right_toe_pitch" ctrlrange="-0.4 0.6" kp="60" kv="8" forcerange="-80 80" />
   </actuator>
 </mujoco>
