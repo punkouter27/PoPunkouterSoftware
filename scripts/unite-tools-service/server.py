@@ -1045,6 +1045,11 @@ def _is_creature_locked(repo_dir: Path, model_id: str) -> bool:
         return False
 
 
+def _is_unite_app_repo(repo_dir: Path, repo: str) -> bool:
+    """True when the cloned repo is PoRobotTrain, has a root unite.app.json, or contains any .uproject (root or nested under unreal/)."""
+    return repo == "PoRobotTrain" or (repo_dir / "unite.app.json").is_file() or any(repo_dir.rglob("*.uproject"))
+
+
 def export_pack(job: Job, body: dict) -> None:
     """Clones a UNITE app repo from GitHub, adopts/fetches/deploys brains + model + UE5 presets, commits & pushes."""
     owner = str(body["owner"])
@@ -1128,8 +1133,8 @@ def export_pack(job: Job, body: dict) -> None:
             )
             if code != 0:
                 raise RuntimeError(f"sparse-checkout failed for {owner}/{repo}: {out[-300:]}")
-            if repo != "PoRobotTrain" and not any(repo_dir.glob("*.uproject")):
-                raise RuntimeError(f"{owner}/{repo} is not a UNITE app (no .uproject found).")
+            if not _is_unite_app_repo(repo_dir, repo):
+                raise RuntimeError(f"{owner}/{repo} is not a UNITE app (no unite.app.json or .uproject found).")
             job.finish("clone")
 
             job.begin("export")

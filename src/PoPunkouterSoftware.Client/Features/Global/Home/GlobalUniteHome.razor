@@ -169,7 +169,7 @@
                 @if (_batchExportProgress is { Length: > 0 } batchProg)
                 {
                     <div class="unite-bulk-bar" role="status">
-                        <RadzenIcon Icon="cloud_upload" aria-hidden="true" />
+                        <RadzenIcon Icon="upload" aria-hidden="true" />
                         <span>@batchProg</span>
                     </div>
                 }
@@ -203,7 +203,7 @@
                         @if (CanExport && OutdatedRepoExports is { Count: > 0 } behindExports)
                         {
                             <RadzenButton Text="@BatchUpdateButtonLabel(behindExports)"
-                                          Icon="cloud_upload"
+                                          Icon="upload"
                                           ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
                                           Disabled="@(_batchExportBusy || _packBusy)" IsBusy="@_batchExportBusy" BusyText="Updating…"
                                           Click="BatchExportOutdatedAsync"
