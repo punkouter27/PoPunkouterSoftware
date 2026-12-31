@@ -243,6 +243,112 @@ public partial class GlobalUniteHome
         await LoadAsync();
     }
 
+    private string? _matrixBusyModelId;
+    private string? _stagingPlaygroundModelId;
+
+    private static List<string> MatrixBehaviourIdsForModel(HomeModelRow model) =>
+        model.AllBehaviours
+            .Where(b => !string.IsNullOrWhiteSpace(b.BehaviourId) && UniteRlMatrix.IsMatrixBehaviourId(b.BehaviourId))
+            .Select(b => b.BehaviourId!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static List<string> TrainedBehaviourIdsForModel(HomeModelRow model) =>
+        model.AllBehaviours
+            .Where(b => !string.IsNullOrWhiteSpace(b.BehaviourId) && (CanWatchIn3D(b) || UniteHomeTree.IsCompleteBehaviour(b)))
+            .Select(b => b.BehaviourId!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private async Task OnRlMatrixCreatedAsync(CreateRlMatrixResponse result)
+    {
+        CloseDrawer();
+        StatusMessage = result.Message;
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
+
+    private async Task CreateRlMatrixForModelAsync(HomeModelRow model)
+    {
+        if (_matrixBusyModelId is not null)
+            return;
+        _matrixBusyModelId = model.Id;
+        _problem = null;
+        try
+        {
+            var bodyType = _unite?.Creatures.FirstOrDefault(c => string.Equals(c.Id, model.Id, StringComparison.OrdinalIgnoreCase))?.Kind;
+            var defaultSkill = UniteRlMatrix.DefaultSkillForBodyType(bodyType, _behavioursList?.Skills);
+            var (result, problem) = await Api.CreateRlMatrixAsync(new CreateRlMatrixRequest
+            {
+                Creature = model.Id,
+                Skill = defaultSkill,
+                ParentSkill = BehaviourInheritance.ScratchParent,
+                Queued = true,
+            });
+            if (_disposed)
+                return;
+            if (result is null)
+            {
+                _problem = problem;
+                return;
+            }
+            StatusMessage = result.Message;
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            if (string.Equals(_matrixBusyModelId, model.Id, StringComparison.Ordinal))
+                _matrixBusyModelId = null;
+        }
+    }
+
+    private async Task CompareBehavioursInPlaygroundAsync(HomeModelRow model, IReadOnlyList<string> behaviourIds)
+    {
+        if (_stagingPlaygroundModelId is not null || behaviourIds.Count == 0)
+            return;
+        _stagingPlaygroundModelId = model.Id;
+        _problem = null;
+        try
+        {
+            var (result, problem) = await Api.StageBehavioursToPlaygroundAsync(new PlaygroundStageBehavioursRequest
+            {
+                Creature = model.Id,
+                BehaviourIds = [.. behaviourIds],
+                IncludeCandidates = true,
+            });
+            if (_disposed)
+                return;
+            if (result is null)
+            {
+                _problem = problem;
+                return;
+            }
+            if (!result.Ok || result.BrainNames.Count == 0)
+            {
+                _problem = result.Message;
+                return;
+            }
+            StatusMessage = result.Message;
+            Nav.NavigateTo(result.PlaygroundUrl);
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            if (string.Equals(_stagingPlaygroundModelId, model.Id, StringComparison.Ordinal))
+                _stagingPlaygroundModelId = null;
+        }
+    }
+
     private bool _deletingAllBehaviours;
     private string? _confirmDeleteBehaviourId;
     private string? _deletingBehaviourId;

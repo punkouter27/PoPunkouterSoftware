@@ -446,6 +446,12 @@
                                                                           title="@(atBehaviorCap ? $"Maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")"
                                                                           aria-label="@(atBehaviorCap ? $"Add behavior disabled: maximum of {UniteLimits.MaxBehaviorsPerModel} behaviors reached for {model.Name}" : $"Add behavior to {model.Name}")" />
                                                         }
+                                                        <RadzenButton Text="8-Way RL Matrix" Icon="grid_view" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text"
+                                                                      Size="ButtonSize.Small" class="unite-overflow-item"
+                                                                      Disabled="@(_matrixBusyModelId is not null || model.AllBehaviours.Count + 8 > UniteLimits.MaxBehaviorsPerModel)"
+                                                                      Click="@(() => { _openModelMenuId = null; _ = CreateRlMatrixForModelAsync(model); })"
+                                                                      title="@($"Create all 8 combinations of SuperMimic, LoRA PEFT, and AMP Style for {model.Name} in one click")"
+                                                                      aria-label="@($"Create 8-Way RL Matrix for {model.Name}")" />
                                                         @if (canRefine)
                                                         {
                                                             <RadzenButton Text="@(curLv > 0 ? $"Refine mesh (Lv{nextLv})" : "Generate mesh (Lv1)")"
@@ -489,6 +495,45 @@
                         </Columns>
                         <Template Context="model">
                             <div class="unite-model-children">
+                                @{
+                                    var trainedIds = TrainedBehaviourIdsForModel(model);
+                                    var matrixIds = MatrixBehaviourIdsForModel(model);
+                                    var canCreateMatrix = model.AllBehaviours.Count + 8 <= UniteLimits.MaxBehaviorsPerModel;
+                                    var isMatrixBusy = string.Equals(_matrixBusyModelId, model.Id, StringComparison.Ordinal);
+                                    var isStageBusy = string.Equals(_stagingPlaygroundModelId, model.Id, StringComparison.Ordinal);
+                                }
+                                <div class="unite-children-bar" @onclick:stopPropagation="true">
+                                    <RadzenButton Text="1-Click 8-Way RL Matrix" Icon="grid_view"
+                                                  ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined"
+                                                  Size="ButtonSize.ExtraSmall"
+                                                  Disabled="@(_matrixBusyModelId is not null || !canCreateMatrix)"
+                                                  IsBusy="@isMatrixBusy" BusyText="Creating 8…"
+                                                  Click="@(() => CreateRlMatrixForModelAsync(model))"
+                                                  title="@(canCreateMatrix ? $"Creates all 8 combinations of SuperMimic, LoRA PEFT, and AMP Style for {model.Name} in one click" : $"Need 8 free slots (currently {model.AllBehaviours.Count}/{UniteLimits.MaxBehaviorsPerModel})")"
+                                                  aria-label="@($"Create 8-Way RL Matrix for {model.Name}")" />
+                                    @if (matrixIds.Count >= 2)
+                                    {
+                                        <RadzenButton Text="@($"Compare Matrix in Playground ({matrixIds.Count})")" Icon="sports_esports"
+                                                      ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
+                                                      Size="ButtonSize.ExtraSmall"
+                                                      Disabled="@(_stagingPlaygroundModelId is not null)"
+                                                      IsBusy="@isStageBusy" BusyText="Staging…"
+                                                      Click="@(() => CompareBehavioursInPlaygroundAsync(model, matrixIds))"
+                                                      title="Stage all trained 8-Way RL Matrix behaviors (including Quick smoke runs) and spawn them side-by-side in The Playground"
+                                                      aria-label="@($"Compare {matrixIds.Count} RL Matrix behaviors for {model.Name} in The Playground")" />
+                                    }
+                                    else if (trainedIds.Count >= 2)
+                                    {
+                                        <RadzenButton Text="@($"Watch all {trainedIds.Count} in Playground")" Icon="sports_esports"
+                                                      ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                                                      Size="ButtonSize.ExtraSmall" class="unite-btn-subtle"
+                                                      Disabled="@(_stagingPlaygroundModelId is not null)"
+                                                      IsBusy="@isStageBusy" BusyText="Staging…"
+                                                      Click="@(() => CompareBehavioursInPlaygroundAsync(model, trainedIds))"
+                                                      title="Stage all trained behaviors for this model and spawn them side-by-side in The Playground"
+                                                      aria-label="@($"Watch all {trainedIds.Count} trained behaviors for {model.Name} in The Playground")" />
+                                    }
+                                </div>
                                 @if (model.AllBehaviours.Count == 0)
                                 {
                                     <p class="unite-children-empty global-note">
@@ -973,7 +1018,7 @@
                                        CanGenerateSkills="@(_behavioursList?.CanGenerateSkills == true)"
                                        RequirementsLocked="@_editRequirementsLocked"
                                        OnCreatureSelected="OnEditCreatureSelected"
-                                       OnSaved="OnBehaviourSavedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
+                                       OnSaved="OnBehaviourSavedAsync" OnMatrixCreated="OnRlMatrixCreatedAsync" OnRemoved="OnBehaviourRemovedAsync" OnCancel="CloseDrawer" />
                 </div>
             }
             else if (_drawerMode == DrawerMode.Insights)

@@ -367,6 +367,87 @@ public sealed class PlaygroundStore(
     }
 
     /// <summary>
+    /// Stages a trained candidate brain (e.g. from Quick smoke or an 8-Way RL Matrix run) straight into The Playground
+    /// without waiting for a full release publish, so all 8 matrix variants can be watched side-by-side immediately.
+    /// </summary>
+    public async Task<PlaygroundSyncResponseDto> StageCandidateBrainAsync(
+        string brainName,
+        string creatureId,
+        string skill,
+        string label,
+        string policySha256,
+        byte[] onnx,
+        byte[] sidecar,
+        int cornersPassed,
+        int cornersTotal,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(brainName) || SanitizeName(brainName) != brainName)
+            return Refused("That is not a valid Playground brain name.");
+        if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creatureId))
+            return Refused($"'{creatureId}' is not a known creature.");
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var gallery = data.LoadUniteGallery().Creatures
+                .FirstOrDefault(c => string.Equals(c.Id, creatureId, StringComparison.OrdinalIgnoreCase));
+            var now = Now();
+            var manifest = await ReadManifestAsync(ct);
+            var model = manifest.Models.FirstOrDefault(m => string.Equals(m.Id, creatureId, StringComparison.OrdinalIgnoreCase))
+                        ?? await CopyModelAsync(creatureId, gallery, now, ct);
+            if (model is null)
+                return Refused($"The model {creatureId} could not be read (its scene and runtime are needed).");
+
+            await Files.WriteAsync(BrainPath(brainName, "policy.json"), sidecar, ct);
+            await Files.WriteAsync(BrainPath(brainName, "policy.onnx"), onnx, ct);
+
+            manifest.Models.RemoveAll(m => string.Equals(m.Id, model.Id, StringComparison.OrdinalIgnoreCase));
+            manifest.Models.Add(model);
+            manifest.Models = [.. manifest.Models.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)];
+            manifest.Brains.RemoveAll(b => string.Equals(b.Name, brainName, StringComparison.OrdinalIgnoreCase));
+            manifest.Brains.Add(new PlaygroundBrainDto
+            {
+                Name = brainName,
+                Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim(),
+                CreatureId = model.Id,
+                Skill = string.IsNullOrWhiteSpace(skill) ? "stand" : skill,
+                Status = "candidate",
+                Portable = false,
+                PolicySha256 = policySha256,
+                Published = now[..10],
+                CopiedAtUtc = now,
+                CornersPassed = cornersPassed,
+                CornersTotal = cornersTotal,
+            });
+            manifest.Brains = [.. manifest.Brains
+                .OrderBy(b => b.CreatureId, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
+            manifest.SyncedAtUtc = now;
+            _unresolvableBrains.Remove(brainName);
+            await WriteManifestAsync(manifest, ct);
+            logger.LogInformation("Staged candidate brain {Brain} ({Creature}) in The Playground ({Where})", brainName, model.Id, Files.Where);
+            return new PlaygroundSyncResponseDto
+            {
+                Ok = true,
+                ModelsCopied = 1,
+                BrainsCopied = 1,
+                Message = $"{brainName} is staged in The Playground.",
+                Manifest = manifest,
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or Azure.RequestFailedException)
+        {
+            logger.LogWarning(ex, "Could not stage candidate brain {Brain} in The Playground", brainName);
+            return Refused($"{brainName} could not be written to The Playground's store.");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
     /// Remove from The Playground: drops one brain's copy, and its model's copy when no other copied brain uses that
     /// model. The original brain and model are not touched (a removed copy can be exported again).
     /// </summary>

@@ -576,7 +576,7 @@
             var resultsTask = LoadResultsQuietlyAsync();
 
             _detail = await detailTask;
-            if (_detail?.Behaviour is { } beh && (beh.UseSuperMimic || beh.UseLoRaPeft || beh.UseAmpStyle))
+            if (_detail?.Behaviour is { } beh)
             {
                 _useSuperMimic = beh.UseSuperMimic;
                 _useLoRaPeft = beh.UseLoRaPeft;

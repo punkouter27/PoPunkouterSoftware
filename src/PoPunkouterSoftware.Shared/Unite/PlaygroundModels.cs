@@ -27,10 +27,11 @@ public sealed class PlaygroundModelDto
     public string CopiedAtUtc { get; set; } = "";
 }
 
-/// <summary>One finished published brain copied into THE PLAYGROUND.</summary>
+/// <summary>One finished or staged brain copied into THE PLAYGROUND.</summary>
 public sealed class PlaygroundBrainDto
 {
     public string Name { get; set; } = "";
+    public string? Label { get; set; }
     public string CreatureId { get; set; } = "";
     public string Skill { get; set; } = "stand";
     public string Status { get; set; } = "release";
@@ -51,4 +52,25 @@ public sealed class PlaygroundSyncResponseDto
     public int Skipped { get; set; }
     public string Message { get; set; } = "";
     public PlaygroundManifestDto Manifest { get; set; } = new();
+}
+
+/// <summary>
+/// Stages a batch of trained behaviours (published or latest trained candidate runs) into THE PLAYGROUND
+/// so they can be spawned and compared side-by-side in one click.
+/// </summary>
+public sealed class PlaygroundStageBehavioursRequest
+{
+    public string? Creature { get; set; }
+    public List<string> BehaviourIds { get; set; } = [];
+    public bool IncludeCandidates { get; set; } = true;
+}
+
+/// <summary>Result of staging behaviours into THE PLAYGROUND for side-by-side comparison.</summary>
+public sealed class PlaygroundStageBehavioursResponse
+{
+    public bool Ok { get; set; }
+    public string Message { get; set; } = "";
+    public List<string> BrainNames { get; set; } = [];
+    public List<string> MissingBehaviours { get; set; } = [];
+    public string PlaygroundUrl { get; set; } = "/playground";
 }

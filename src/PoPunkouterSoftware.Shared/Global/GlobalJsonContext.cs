@@ -70,6 +70,10 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(GlobalUniteGalleryDto))]
 [JsonSerializable(typeof(GlobalRlDto))]
 [JsonSerializable(typeof(TrainActionResponse))]
+[JsonSerializable(typeof(CreateRlMatrixRequest))]
+[JsonSerializable(typeof(CreateRlMatrixResponse))]
 [JsonSerializable(typeof(PlaygroundManifestDto))]
 [JsonSerializable(typeof(PlaygroundSyncResponseDto))]
+[JsonSerializable(typeof(PlaygroundStageBehavioursRequest))]
+[JsonSerializable(typeof(PlaygroundStageBehavioursResponse))]
 public sealed partial class GlobalJsonContext : JsonSerializerContext;

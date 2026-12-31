@@ -184,6 +184,15 @@
 
     <div class="behaviour-actions">
         <RadzenButton ButtonType="ButtonType.Submit" Text="@SubmitText" Disabled="@_saving" IsBusy="@_saving" />
+        @if (IsNew)
+        {
+            <RadzenButton ButtonType="ButtonType.Button" Icon="grid_view" ButtonStyle="ButtonStyle.Secondary"
+                          Text="Create 8-Way Matrix (all 8 combos)"
+                          Click="CreateMatrixAsync" Disabled="@_saving" IsBusy="@_creatingMatrix"
+                          BusyText="Creating 8…"
+                          title="Creates all 8 (2×2×2) combinations of SuperMimic, LoRA PEFT, and AMP Style in one click for head-to-head comparison"
+                          aria-label="Create all 8 combinations of SuperMimic, LoRA PEFT, and AMP Style in one click" />
+        }
         <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Text="Cancel" Click="@(() => OnCancel.InvokeAsync())" Disabled="@_saving" />
     </div>
 
@@ -234,6 +243,7 @@
     [Parameter] public bool CanGenerateSkills { get; set; }
 
     [Parameter] public EventCallback<(UniteBehaviourDto Behaviour, string? Note)> OnSaved { get; set; }
+    [Parameter] public EventCallback<CreateRlMatrixResponse> OnMatrixCreated { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
     /// <summary>The behaviour was deleted (the sentence saying so, with anything left behind): the list reloads.</summary>
@@ -466,6 +476,7 @@
     private string? _problem;
     private string? _progressNote;
     private bool _saving;
+    private bool _creatingMatrix;
 
     protected override void OnInitialized()
     {
@@ -567,6 +578,50 @@
         finally
         {
             _saving = false;
+            _progressNote = null;
+        }
+    }
+
+    private async Task CreateMatrixAsync()
+    {
+        if (_saving || !IsNew)
+            return;
+        _saving = true;
+        _creatingMatrix = true;
+        _problem = null;
+        _progressNote = "Creating all 8 RL power-up combinations (PPO 0/3 through All 3)…";
+        try
+        {
+            var chosenSkill = !string.IsNullOrEmpty(_selectedSkill)
+                ? _selectedSkill
+                : UniteRlMatrix.DefaultSkillForBodyType(EffectiveBodyType, Skills);
+            var req = new CreateRlMatrixRequest
+            {
+                Creature = Model,
+                Skill = chosenSkill,
+                BaseTitle = string.IsNullOrWhiteSpace(Request.Title) ? null : Request.Title.Trim(),
+                Requirements = string.IsNullOrWhiteSpace(Request.Requirements) ? null : Request.Requirements.Trim(),
+                ParentSkill = string.IsNullOrWhiteSpace(Request.ParentSkill) ? BehaviourInheritance.ScratchParent : Request.ParentSkill,
+                MinTrainingHours = Request.MinTrainingHours,
+                Queued = Request.Queued,
+            };
+            var (result, problem) = await Api.CreateRlMatrixAsync(req);
+            if (result is null)
+            {
+                _problem = problem;
+                return;
+            }
+            if (OnMatrixCreated.HasDelegate)
+                await OnMatrixCreated.InvokeAsync(result);
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _saving = false;
+            _creatingMatrix = false;
             _progressNote = null;
         }
     }

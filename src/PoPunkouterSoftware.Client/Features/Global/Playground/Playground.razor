@@ -17,6 +17,9 @@
             <RadzenButton Text="@(_playing ? "Pause" : "Play")"
                           ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="pg-btn-subtle"
                           Click="TogglePlayAsync" Disabled="@(_pgId is null)" />
+            <RadzenButton Text="Shove all" Icon="bolt" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.Small"
+                          Click="ShoveAllAsync" Disabled="@(!_ready || _activeBrains.Count == 0)"
+                          title="Push every creature in the park at the exact same moment to compare balance" />
             <RadzenButton Text="Reset all" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                           class="pg-btn-subtle" Click="ResetAllAsync" Disabled="@(_pgId is null)"
                           title="Puts every creature back where it started" />
@@ -56,6 +59,10 @@
                         <RadzenButton Text="Overview" ButtonStyle="@(_cameraMode == "overview" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "overview" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("overview"))" />
+                        <RadzenButton Text="Lineup" ButtonStyle="@(_cameraMode == "lineup" ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                      Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "lineup" ? null : "pg-btn-subtle")"
+                                      Click="@(() => SetCameraAsync("lineup"))"
+                                      title="Front showroom camera framing all robots on Flat Plaza side-by-side" />
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
@@ -196,6 +203,43 @@
                     }
                 </div>
 
+                @if (_activeBrains.Count >= 2)
+                {
+                    <div class="pg-compare-strip" role="region" aria-label="Live side-by-side robot comparison scoreboard">
+                        <div class="pg-compare-strip__head">
+                            <strong>Live comparison (@_activeBrains.Count robots)</strong>
+                            <span class="global-note">Click any card to focus · use Shove all above to test balance side-by-side</span>
+                        </div>
+                        <div class="pg-compare-cards">
+                            @foreach (var activeName in _activeBrains.OrderBy(MatrixComboOrder).ThenBy(n => n, StringComparer.OrdinalIgnoreCase))
+                            {
+                                var name = activeName;
+                                var tel = _telemetry.FirstOrDefault(t => string.Equals(t.BrainName, name, StringComparison.Ordinal) || string.Equals(t.AgentId, name, StringComparison.Ordinal));
+                                var isSel = string.Equals(_selectedAgentId, name, StringComparison.Ordinal);
+                                <button type="button" class="pg-compare-card @(isSel ? "is-selected" : null) @(tel?.Fell == true ? "is-fell" : null)"
+                                        @onclick="@(() => FollowAgentAsync(name))"
+                                        title="@($"Focus camera on {DisplayName(name)}")">
+                                    <span class="pg-compare-card__title">@OverheadLabel(name)</span>
+                                    <span class="pg-compare-card__meta">
+                                        @if (tel is null || !tel.Ready)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Info" Text="Loading…" />
+                                        }
+                                        else if (tel.Fell)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Warn" Text="Fell" />
+                                        }
+                                        else
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Good" Text="@($"{tel.Speed:0.00} m/s")" />
+                                        }
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+
                 <div class="pg-zones" role="group" aria-label="Teleport selected creature to terrain zone">
                     <span class="pg-tool-label">Teleport to:</span>
                     @foreach (var z in Zones)
@@ -290,6 +334,25 @@
                     else
                     {
                         var creatureGroups = FilteredCreatureGroups();
+                        var matrixGroups = DetectedMatrixGroups();
+                        @if (matrixGroups.Count > 0)
+                        {
+                            <div class="pg-matrix-bar" role="region" aria-label="1-click 8-Way RL Matrix comparison presets">
+                                <span class="pg-tool-label">RL Matrix Showdown:</span>
+                                <div class="pg-quick-actions">
+                                    @foreach (var mg in matrixGroups)
+                                    {
+                                        var group = mg;
+                                        <RadzenButton Text="@($"Spawn {group.Label}")" Icon="grid_view"
+                                                      ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                                      Disabled="@(!_ready)"
+                                                      Click="@(() => SpawnLineupAsync(group.Brains))"
+                                                      title="@($"Clear park and place all {group.Brains.Count} RL Matrix variants side-by-side on Flat Plaza")"
+                                                      aria-label="@($"Spawn {group.Label} side-by-side in The Playground")" />
+                                    }
+                                </div>
+                            </div>
+                        }
                         <div class="pg-side-toolbar" role="search" aria-label="Filter park roster">
                             <RadzenTextBox Name="pg-roster-search" @bind-Value="_rosterSearch" Placeholder="Search models or behaviors…"
                                            class="pg-search" aria-label="Search Playground models and behaviors"
@@ -344,6 +407,19 @@
                                             <strong>@modelName</strong>
                                             <div class="global-note global-mono">@creatureId · @grp.Count() behavior@(grp.Count() == 1 ? "" : "s")</div>
                                         </div>
+                                        @if (grp.Count() >= 2)
+                                        {
+                                            var grpBrains = grp.OrderBy(b => MatrixComboOrder(b.Name)).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                                            <span @onclick:stopPropagation="true">
+                                                <RadzenButton Text="@($"Spawn all ({grpBrains.Count})")" Icon="grid_view"
+                                                              ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined"
+                                                              Size="ButtonSize.ExtraSmall"
+                                                              Disabled="@(!_ready)"
+                                                              Click="@(() => SpawnLineupAsync(grpBrains))"
+                                                              title="@($"Clear park and place all {grpBrains.Count} {modelName} behaviors side-by-side on Flat Plaza")"
+                                                              aria-label="@($"Spawn all {grpBrains.Count} behaviors for {modelName} together")" />
+                                            </span>
+                                        }
                                         @if (activeCount > 0)
                                         {
                                             <SeverityBadge Tone="StatusTone.Good" Text="@($"{activeCount} active")" />

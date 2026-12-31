@@ -383,7 +383,7 @@ function handleWorkerMessage(pg, entry, msg) {
       pg.world.add(mesh);
       ag.objects.set(d.id, mesh);
     }
-    ag.badge = makeAgentLabel(`${msg.brainName}`);
+    ag.badge = makeAgentLabel(ag.displayLabel || `${msg.brainName}`);
     pg.world.add(ag.badge);
     if (pg.shaderMode !== "pbr") {
       for (const obj of ag.objects.values()) setMeshShaderMode(obj, pg.shaderMode);
@@ -444,7 +444,7 @@ function acquireWorkerEntry(pg) {
   return best;
 }
 
-export function spawnAgent(instanceId, agentId, model, brain, spawnPos, spawnYaw) {
+export function spawnAgent(instanceId, agentId, model, brain, spawnPos, spawnYaw, displayLabel = null) {
   const pg = instances.get(instanceId);
   if (!pg || pg.disposed) return;
   despawnAgent(instanceId, agentId);
@@ -455,6 +455,7 @@ export function spawnAgent(instanceId, agentId, model, brain, spawnPos, spawnYaw
     agentId,
     creatureId: model.id,
     brainName: brain.name,
+    displayLabel: displayLabel || brain.label || brain.name,
     skill: brain.skill,
     workerEntry,
     objects: new Map(),
@@ -621,6 +622,10 @@ export function setCameraMode(instanceId, mode) {
   if (mode === "overview") {
     pg.camera.position.set(18.5, 16.5, 22.5);
     pg.controls.target.set(0, 0.4, 0);
+    pg.controls.update();
+  } else if (mode === "lineup") {
+    pg.camera.position.set(0.0, 5.2, 8.8);
+    pg.controls.target.set(0, 0.45, 0);
     pg.controls.update();
   }
   pushTelemetry(pg, true);

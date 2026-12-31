@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
@@ -34,6 +35,123 @@ internal static partial class PlaygroundEndpoints
                 return result.Ok ? Results.Ok(result) : Results.Problem(result.Message, statusCode: StatusCodes.Status409Conflict);
             })
             .WithName("ExportBrainToPlayground")
+            .RequireSameOrigin();
+
+        group.MapPost("/stage-behaviours", async (PlaygroundStageBehavioursRequest request, PlaygroundStore playground,
+                UniteBehaviourStore behaviours, GlobalDataStore data, BehaviourLaptopTrainer laptop, GcpTrainingService cloud,
+                UniteRunArchive runArchive, UniteBrainStore brainStore, CancellationToken ct) =>
+            {
+                var allRecords = await behaviours.ListAsync(ct);
+                if (allRecords is null)
+                    return Results.Problem("The behaviour table cannot be reached right now.", statusCode: StatusCodes.Status503ServiceUnavailable);
+
+                var wantedIds = (request.BehaviourIds ?? [])
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .Select(id => id.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                List<UniteBehaviourRecord> targets;
+                if (wantedIds.Count > 0)
+                {
+                    var byId = allRecords.Where(r => !r.Retired).ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
+                    targets = wantedIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+                }
+                else if (!string.IsNullOrWhiteSpace(request.Creature))
+                {
+                    var cid = UniteCreatures.OrDefault(request.Creature.Trim());
+                    targets = allRecords
+                        .Where(r => !r.Retired && string.Equals(UniteCreatures.OrDefault(r.Creature), cid, StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                }
+                else
+                {
+                    return Results.BadRequest(new { error = "Provide behaviourIds or creature." });
+                }
+
+                var manifest = await playground.GetManifestAsync(ct);
+                var existingBrains = manifest.Brains.ToDictionary(b => b.Name, StringComparer.OrdinalIgnoreCase);
+                var storeBrains = data.LoadBrains().Brains;
+                var stagedNames = new List<string>();
+                var missing = new List<string>();
+
+                foreach (var rec in targets)
+                {
+                    var creature = UniteCreatures.OrDefault(rec.Creature);
+                    // 1. Prefer already-published Complete version if present.
+                    if (rec.LatestVersion is { } ver)
+                    {
+                        var pubName = $"{rec.Id}_v{ver}";
+                        if (existingBrains.ContainsKey(pubName))
+                        {
+                            stagedNames.Add(pubName);
+                            continue;
+                        }
+                        if (storeBrains.Any(b => string.Equals(b.Name, pubName, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            var exp = await playground.ExportBrainAsync(pubName, ct);
+                            if (exp.Ok)
+                            {
+                                stagedNames.Add(pubName);
+                                continue;
+                            }
+                        }
+                    }
+
+                    if (!request.IncludeCandidates)
+                    {
+                        missing.Add(rec.Title);
+                        continue;
+                    }
+
+                    // 2. Fall back to the newest trained candidate (e.g. Quick smoke or 8-Way RL Matrix run).
+                    var candidates = await behaviours.ListCandidatesAsync(rec.Id, ct) ?? [];
+                    var best = candidates
+                        .OrderByDescending(c => c.MeetsContract)
+                        .ThenByDescending(c => c.Corners.Count(kv => kv.Value))
+                        .ThenByDescending(c => c.ProducedAt)
+                        .FirstOrDefault();
+                    if (best is null)
+                    {
+                        missing.Add(rec.Title);
+                        continue;
+                    }
+
+                    var (onnx, sidecar) = await ReadCandidateFilesAsync(best, creature, laptop, cloud, runArchive, brainStore, ct);
+                    if (onnx is null || sidecar is null)
+                    {
+                        missing.Add(rec.Title);
+                        continue;
+                    }
+
+                    var candBrainName = $"{rec.Id}_cand";
+                    var staged = await playground.StageCandidateBrainAsync(
+                        candBrainName, creature, rec.Skill, rec.Title, best.PolicySha256,
+                        onnx, sidecar, best.Corners.Count(kv => kv.Value), best.Corners.Count, ct);
+                    if (staged.Ok)
+                        stagedNames.Add(candBrainName);
+                    else
+                        missing.Add(rec.Title);
+                }
+
+                var url = stagedNames.Count > 0
+                    ? $"/playground?brains={Uri.EscapeDataString(string.Join(",", stagedNames))}"
+                    : "/playground";
+                var msg = stagedNames.Count > 0
+                    ? $"Ready to compare {stagedNames.Count} brain{(stagedNames.Count == 1 ? "" : "s")} in The Playground" +
+                      (missing.Count > 0 ? $" ({missing.Count} not trained yet)." : ".")
+                    : "None of these behaviors have a trained policy yet. Run Quick smoke or queue them first.";
+                return Results.Ok(new PlaygroundStageBehavioursResponse
+                {
+                    Ok = stagedNames.Count > 0,
+                    Message = msg,
+                    BrainNames = stagedNames,
+                    MissingBehaviours = missing,
+                    PlaygroundUrl = url,
+                });
+            })
+            .WithName("StageBehavioursToPlayground")
             .RequireSameOrigin();
 
         group.MapDelete("/brains/{name}", async (string name, PlaygroundStore store, UniteHistoryService history, CancellationToken ct) =>
@@ -138,5 +256,41 @@ internal static partial class PlaygroundEndpoints
         for (var i = 0; i < phases.Length; i++)
             val += (0.25 / (i + 1)) * Math.Sin(x * phases[i].fx + phases[i].ph) * Math.Cos(y * phases[i].fy - phases[i].ph);
         return val + (rng.NextDouble() * 0.08 - 0.04);
+    }
+
+    private static async Task<(byte[]? Onnx, byte[]? Sidecar)> ReadCandidateFilesAsync(
+        BehaviourCandidateDto candidate,
+        string creature,
+        BehaviourLaptopTrainer laptop,
+        GcpTrainingService cloud,
+        UniteRunArchive runArchive,
+        UniteBrainStore brains,
+        CancellationToken ct)
+    {
+        async Task<byte[]?> ReadOneAsync(string file)
+        {
+            var bytes = candidate.Target == TrainingTargets.Cloud
+                ? await cloud.ReadRunBytesAsync(candidate.RunId, file, ct)
+                : await laptop.ReadRunBytesAsync(candidate.RunId, file, ct);
+            if (bytes is null && runArchive.IsEnabled && BehaviourRunAdoption.IsRunId(candidate.RunId))
+            {
+                try { bytes = await runArchive.ReadAsync(candidate.RunId, file, ct); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { bytes = null; }
+            }
+            if (bytes is null && !string.IsNullOrWhiteSpace(candidate.PolicySha256))
+            {
+                try { bytes = await brains.GetAsync($"{creature}/{candidate.PolicySha256}/{file}", ct); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { bytes = null; }
+            }
+            return bytes;
+        }
+
+        var onnx = await ReadOneAsync("policy.onnx");
+        var sidecar = await ReadOneAsync("policy.json");
+        if (onnx is null || sidecar is null)
+            return (null, null);
+        if (!string.IsNullOrWhiteSpace(candidate.PolicySha256) && !UniteBrainStore.HashMatches(onnx, candidate.PolicySha256))
+            return (null, null);
+        return (onnx, sidecar);
     }
 }

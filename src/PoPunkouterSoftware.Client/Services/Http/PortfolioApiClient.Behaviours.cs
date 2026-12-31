@@ -189,6 +189,30 @@ public sealed partial class PortfolioApiClient
         return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundManifestDto, ct);
     }
 
+    /// <summary>Creates all 8 (2×2×2) combinations of the three RL power-up checkboxes for one model + skill in a single click.</summary>
+    public async Task<(CreateRlMatrixResponse? Result, string? Problem)> CreateRlMatrixAsync(
+        CreateRlMatrixRequest request, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.CreateRlMatrixRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync("/api/global/behaviours/rl-matrix", content, ct);
+        if (!resp.IsSuccessStatusCode)
+            return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Creating 8-way RL Matrix failed ({(int)resp.StatusCode}).");
+        return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.CreateRlMatrixResponse, ct), null);
+    }
+
+    /// <summary>Stages published or candidate trained behaviours into The Playground and returns a multi-brain deep link.</summary>
+    public async Task<(PlaygroundStageBehavioursResponse? Result, string? Problem)> StageBehavioursToPlaygroundAsync(
+        PlaygroundStageBehavioursRequest request, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.PlaygroundStageBehavioursRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync("/api/global/playground/stage-behaviours", content, ct);
+        if (!resp.IsSuccessStatusCode)
+            return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Staging brains to The Playground failed ({(int)resp.StatusCode}).");
+        return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundStageBehavioursResponse, ct), null);
+    }
+
     public async Task<TrainActionResponse> StopBehaviourAsync(string id, CancellationToken ct = default)
     {
         using var content = new StringContent("{}", Encoding.UTF8, "application/json");

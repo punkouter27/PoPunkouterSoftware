@@ -138,6 +138,150 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
+        behaviours.MapPost("/rl-matrix", async (CreateRlMatrixRequest request, GlobalDataStore data, UniteBehaviourStore store,
+                UniteInventoryService inventory, UniteFactoryCloudStore factoryCloud, TimeProvider clock, IWebHostEnvironment env,
+                FactoryCheckRunner checks, CancellationToken ct) =>
+            {
+                var creature = UniteCreatures.OrDefault(request.Creature?.Trim());
+                if (!IsKnownCreature(creature, data, env))
+                {
+                    return Results.Problem($"'{creature}' is not a UNITE model. Pick one on UNITE Home.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                var dynamicSkills = await LoadDynamicSkillsAsync(store, ct);
+                var bodyType = BodyType(creature, data, env);
+                var requestedSkill = request.Skill?.Trim().ToLowerInvariant();
+                var skill = !string.IsNullOrWhiteSpace(requestedSkill)
+                    ? requestedSkill
+                    : UniteRlMatrix.DefaultSkillForBodyType(bodyType, dynamicSkills);
+                if (!BehaviourIds.IsValid(skill))
+                    return Results.Problem("Pick a valid skill id for the 8-way RL Matrix.", statusCode: StatusCodes.Status400BadRequest);
+                if (BehaviourSkills.NeedsCode(skill, dynamicSkills))
+                {
+                    return Results.Problem($"Skill '{skill}' has no trainer reward yet. Pick a built-in or already-generated skill for the 8-way RL Matrix.",
+                        statusCode: StatusCodes.Status409Conflict);
+                }
+                if (SkillMismatch(skill, bodyType, dynamicSkills) is { } mismatch)
+                    return mismatch;
+
+                var existingBehaviours = await store.ListAsync(ct);
+                if (existingBehaviours is null)
+                    return Unavailable();
+                var existingById = existingBehaviours
+                    .Where(b => !b.Retired)
+                    .ToDictionary(b => b.Id, StringComparer.OrdinalIgnoreCase);
+
+                var baseTitle = !string.IsNullOrWhiteSpace(request.BaseTitle)
+                    ? request.BaseTitle.Trim()
+                    : BehaviourInheritance.FormatSkillLabel(skill);
+                var requirements = !string.IsNullOrWhiteSpace(request.Requirements)
+                    ? request.Requirements.Trim()
+                    : BehaviourSkills.Label(skill, dynamicSkills);
+                if (requirements.Length > UniteBehaviourEditRequestValidator.MaxRequirements)
+                    requirements = requirements[..UniteBehaviourEditRequestValidator.MaxRequirements];
+                var parentSkill = request.ParentSkill is null
+                    ? BehaviourInheritance.ScratchParent
+                    : BehaviourInheritance.NormaliseParent(request.ParentSkill);
+
+                var planned = UniteRlMatrix.Combos
+                    .Select(combo => (Combo: combo, Id: UniteRlMatrix.MakeBehaviourId(creature, baseTitle, combo.Slug)))
+                    .ToList();
+                var toCreate = planned.Count(p => !existingById.ContainsKey(p.Id));
+                var creatureCount = existingById.Values.Count(b =>
+                    string.Equals(UniteCreatures.OrDefault(b.Creature), creature, StringComparison.OrdinalIgnoreCase));
+                if (creatureCount + toCreate > UniteLimits.MaxBehaviorsPerModel)
+                {
+                    var freeSlots = Math.Max(0, UniteLimits.MaxBehaviorsPerModel - creatureCount);
+                    return Results.Problem(
+                        $"'{creature}' has {creatureCount}/{UniteLimits.MaxBehaviorsPerModel} behaviors ({freeSlots} free slot{(freeSlots == 1 ? "" : "s")}); need {toCreate} free slots to create the 8-way RL Matrix. Delete a few behaviors first.",
+                        statusCode: StatusCodes.Status409Conflict);
+                }
+
+                var now = clock.GetUtcNow();
+                var created = 0;
+                var skipped = 0;
+                var records = new List<UniteBehaviourRecord>(8);
+                foreach (var (combo, id) in planned)
+                {
+                    if (existingById.TryGetValue(id, out var already))
+                    {
+                        skipped++;
+                        records.Add(already);
+                        continue;
+                    }
+
+                    var title = UniteRlMatrix.MakeTitle(baseTitle, combo);
+                    var record = UniteBehaviourCatalog.Create(new UniteBehaviourEditRequest
+                    {
+                        Id = id,
+                        Creature = creature,
+                        Skill = skill,
+                        Title = title,
+                        Description = $"8-way RL comparison matrix ({combo.Tag}): SuperMimic={(combo.UseSuperMimic ? "ON" : "OFF")}, LoRA={(combo.UseLoRaPeft ? "ON" : "OFF")}, AMP={(combo.UseAmpStyle ? "ON" : "OFF")}.",
+                        Requirements = requirements,
+                        Importance = 6,
+                        MinTrainingHours = request.MinTrainingHours,
+                        ParentSkill = parentSkill,
+                        HardenExtraTime = false,
+                        UseSuperMimic = combo.UseSuperMimic,
+                        UseLoRaPeft = combo.UseLoRaPeft,
+                        UseAmpStyle = combo.UseAmpStyle,
+                        Queued = request.Queued,
+                    }, now);
+
+                    var added = await store.AddAsync(record, ct);
+                    if (added == UniteBehaviourWrite.Unavailable)
+                        return Unavailable();
+                    if (added == UniteBehaviourWrite.Conflict)
+                    {
+                        skipped++;
+                        var (_, existingRec, _) = await store.GetAsync(id, ct);
+                        if (existingRec is not null)
+                            records.Add(existingRec);
+                        continue;
+                    }
+
+                    created++;
+                    records.Add(record);
+                }
+
+                if (created > 0)
+                {
+                    inventory.Invalidate();
+                    if (request.Queued)
+                    {
+                        if (factoryCloud.IsEnabled)
+                        {
+                            foreach (var rec in records)
+                                await factoryCloud.RecordAttemptResetAsync(creature, rec.Skill, now, ct);
+                            await factoryCloud.RequestCheckAsync(now, ct);
+                        }
+                        checks.CheckSoon();
+                    }
+                }
+
+                var projected = UniteBehaviourCatalog.Project(records, data.LoadBrains().Skills, dynamicSkills);
+                var modelLabel = BehaviourInheritance.FormatSkillLabel(creature);
+                var msg = created > 0
+                    ? $"Created {created} of 8 RL Matrix behaviors for {modelLabel} · {baseTitle}" +
+                      (skipped > 0 ? $" ({skipped} already existed)" : "") +
+                      (request.Queued ? " and queued them for training." : ".")
+                    : $"All 8 RL Matrix behaviors for {modelLabel} · {baseTitle} already exist.";
+                return Results.Ok(new CreateRlMatrixResponse
+                {
+                    Ok = true,
+                    Message = msg,
+                    Creature = creature,
+                    Skill = skill,
+                    CreatedCount = created,
+                    SkippedCount = skipped,
+                    Behaviours = projected,
+                });
+            })
+            .WithName("CreateGlobalBehaviourRlMatrix")
+            .RequireSameOrigin();
+
         behaviours.MapPut("/{id}", async (string id, UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
                 GlobalDataStore data, UniteBehaviourStore store, UniteInventoryService inventory, TimeProvider clock, IWebHostEnvironment env, FactoryCheckRunner checks,
                 CancellationToken ct) =>

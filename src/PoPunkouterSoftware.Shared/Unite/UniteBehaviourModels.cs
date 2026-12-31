@@ -527,3 +527,106 @@ public static class BehaviourInheritance
         return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 }
+
+/// <summary>One of the 8 (2×2×2) combinations of the three RL training power-up checkboxes.</summary>
+public sealed record RlMatrixCombo(
+    string Slug,
+    string Tag,
+    string ShortTag,
+    bool UseSuperMimic,
+    bool UseLoRaPeft,
+    bool UseAmpStyle);
+
+/// <summary>
+/// Canonical 8-way (2×2×2) RL power-up comparison matrix: every combination of
+/// SuperMimic, LoRA PEFT, and AMP Style, from pure baseline PPO (0/3) to all 3 enabled (3/3).
+/// </summary>
+public static class UniteRlMatrix
+{
+    public static readonly IReadOnlyList<RlMatrixCombo> Combos =
+    [
+        new("ppo", "PPO 0/3", "0/3 PPO", false, false, false),
+        new("amp", "AMP", "AMP", false, false, true),
+        new("lora", "LoRA", "LoRA", false, true, false),
+        new("lora_amp", "LoRA+AMP", "LoRA+AMP", false, true, true),
+        new("sm", "SuperMimic", "SM", true, false, false),
+        new("sm_amp", "SM+AMP", "SM+AMP", true, false, true),
+        new("sm_lora", "SM+LoRA", "SM+LoRA", true, true, false),
+        new("all3", "All 3: SM+LoRA+AMP", "ALL 3", true, true, true),
+    ];
+
+    public static string MakeBehaviourId(string creature, string baseTitleOrSkill, string comboSlug)
+    {
+        var suffix = $"_mx_{comboSlug}";
+        var prefix = BehaviourSkills.MakeId(creature, baseTitleOrSkill);
+        var maxPrefix = Math.Max(4, BehaviourIds.MaxLength - suffix.Length);
+        if (prefix.Length > maxPrefix)
+            prefix = prefix[..maxPrefix].TrimEnd('_');
+        return $"{prefix}{suffix}";
+    }
+
+    public static string MakeTitle(string baseTitle, RlMatrixCombo combo)
+    {
+        var suffix = $" [{combo.Tag}]";
+        var maxBase = Math.Max(4, UniteBehaviourEditRequestValidator.MaxTitle - suffix.Length);
+        var trimmed = baseTitle.Trim();
+        if (trimmed.Length > maxBase)
+            trimmed = trimmed[..maxBase].TrimEnd();
+        return $"{trimmed}{suffix}";
+    }
+
+    public static string DefaultSkillForBodyType(string? bodyType, IEnumerable<UniteSkillDto>? extra = null)
+    {
+        string[] preferred = bodyType switch
+        {
+            "worm" => ["crawl_patrol", "crawl"],
+            "arachnid" => ["scuttle", "stand", "walk"],
+            "quadruped" => ["trot", "walk", "hold_centre", "stand"],
+            _ => ["walk", "hold_centre", "stand"],
+        };
+        foreach (var candidate in preferred)
+        {
+            if (BehaviourSkills.Fits(candidate, bodyType, extra))
+                return candidate;
+        }
+        return BehaviourSkills.All(extra)
+            .FirstOrDefault(s => s.BodyTypes.Count == 0 || BehaviourSkills.Fits(s.Id, bodyType, extra))?.Id
+            ?? BehaviourSkills.Stand;
+    }
+
+    public static bool IsMatrixBehaviourId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Contains("_mx_", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Extracts the shared matrix group key (everything before <c>_mx_</c>) from a matrix behaviour or brain id.</summary>
+    public static string? GroupPrefix(string? nameOrId)
+    {
+        if (string.IsNullOrWhiteSpace(nameOrId))
+            return null;
+        var idx = nameOrId.IndexOf("_mx_", StringComparison.OrdinalIgnoreCase);
+        return idx > 0 ? nameOrId[..idx] : null;
+    }
+}
+
+/// <summary>Request body for <c>POST /api/global/behaviours/rl-matrix</c>: creates all 8 checkbox combinations in one click.</summary>
+public sealed class CreateRlMatrixRequest
+{
+    public string Creature { get; set; } = "";
+    public string? Skill { get; set; }
+    public string? BaseTitle { get; set; }
+    public string? Requirements { get; set; }
+    public string? ParentSkill { get; set; } = BehaviourInheritance.ScratchParent;
+    public double? MinTrainingHours { get; set; }
+    public bool Queued { get; set; } = true;
+}
+
+/// <summary>Response of <c>POST /api/global/behaviours/rl-matrix</c>.</summary>
+public sealed class CreateRlMatrixResponse
+{
+    public bool Ok { get; set; }
+    public string Message { get; set; } = "";
+    public string Creature { get; set; } = "";
+    public string Skill { get; set; } = "";
+    public int CreatedCount { get; set; }
+    public int SkippedCount { get; set; }
+    public List<UniteBehaviourDto> Behaviours { get; set; } = [];
+}

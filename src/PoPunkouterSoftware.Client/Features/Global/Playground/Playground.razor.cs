@@ -57,6 +57,9 @@ public partial class Playground
     /// <summary>The brain to land on: "Watch it in The Playground" on UNITE Home (PlaygroundLinks.For).</summary>
     [SupplyParameterFromQuery(Name = "brain")] public string? BrainQuery { get; set; }
 
+    /// <summary>Comma-separated brains to spawn side-by-side in a lineup (e.g. an 8-way RL Matrix).</summary>
+    [SupplyParameterFromQuery(Name = "brains")] public string? BrainsQuery { get; set; }
+
     private const string NeedsSelection = "Acts on the selected creature: spawn or click one first";
 
     private string? _missingBrain;
@@ -172,8 +175,12 @@ public partial class Playground
         }
         if (zone.Id == "flat")
         {
-            var angle = slot * (Math.PI * 2.0 / 6.0);
-            var radius = slot == 0 ? 0.0 : 1.7;
+            if (slot == 0)
+                return [0.0, 0.0, zone.Spawn[2]];
+            var ring = (slot - 1) / 6;
+            var posInRing = (slot - 1) % 6;
+            var angle = posInRing * (Math.PI * 2.0 / 6.0) + ring * (Math.PI / 6.0);
+            var radius = 1.7 + ring * 1.5;
             return [Math.Round(Math.Cos(angle) * radius, 2), Math.Round(Math.Sin(angle) * radius, 2), zone.Spawn[2]];
         }
         return [zone.Spawn[0] + ((slot / 3) % 2) * 1.2, zone.Spawn[1] + (slot % 2) * 1.1, zone.Spawn[2]];
@@ -235,9 +242,9 @@ public partial class Playground
                 if (!await SpawnRequestedAsync())
                     await SpawnDefaultAgentsAsync();
             }
-            else if (!_initialSpawnDone && !string.IsNullOrWhiteSpace(BrainQuery))
+            else if (!_initialSpawnDone && (!string.IsNullOrWhiteSpace(BrainQuery) || !string.IsNullOrWhiteSpace(BrainsQuery)))
             {
-                _missingBrain = BrainQuery;
+                _missingBrain = !string.IsNullOrWhiteSpace(BrainQuery) ? BrainQuery : BrainsQuery;
             }
             _ready = true;
             StateHasChanged();
@@ -306,16 +313,108 @@ public partial class Playground
         }
     }
 
-    private string DisplayName(string brainName) =>
-        PlaygroundLinks.Behaviour(brainName) is { } parsed && _behaviourTitles.TryGetValue(parsed.BehaviourId, out var title)
-            ? $"{title} v{parsed.Version}"
+    private string DisplayName(string brainName)
+    {
+        if (_manifest?.Brains.FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal)) is { Label.Length: > 0 } labeled)
+            return labeled.Label;
+        return PlaygroundLinks.Behaviour(brainName) is { } parsed && _behaviourTitles.TryGetValue(parsed.BehaviourId, out var title)
+            ? (parsed.Version > 0 ? $"{title} v{parsed.Version}" : title)
             : brainName;
+    }
 
-    private bool IsRequested(string brainName) => string.Equals(brainName, BrainQuery, StringComparison.OrdinalIgnoreCase);
+    private string OverheadLabel(string brainName)
+    {
+        var full = DisplayName(brainName);
+        var open = full.IndexOf('[');
+        var close = full.IndexOf(']');
+        if (open >= 0 && close > open + 1)
+            return full[(open + 1)..close].Trim();
+        return full.Length <= 26 ? full : full[..25] + "…";
+    }
+
+    private sealed record MatrixGroup(string Key, string Label, string CreatureId, List<PlaygroundBrainDto> Brains);
+
+    private List<MatrixGroup> DetectedMatrixGroups()
+    {
+        if (_manifest is null)
+            return [];
+        return _manifest.Brains
+            .Where(b => UniteRlMatrix.GroupPrefix(b.Name) is not null)
+            .GroupBy(b => UniteRlMatrix.GroupPrefix(b.Name)!, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() >= 2)
+            .Select(g =>
+            {
+                var ordered = g.OrderBy(b => MatrixComboOrder(b.Name)).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                var cid = ordered[0].CreatureId;
+                var modelName = _manifest.Models.FirstOrDefault(m => m.Id == cid)?.Name ?? UniteStepper.ModelName(cid);
+                return new MatrixGroup(g.Key, $"{modelName} · {BehaviourInheritance.FormatSkillLabel(ordered[0].Skill)} ({ordered.Count}/8)", cid, ordered);
+            })
+            .ToList();
+    }
+
+    private static int MatrixComboOrder(string brainName)
+    {
+        for (var i = 0; i < UniteRlMatrix.Combos.Count; i++)
+        {
+            var token = $"_mx_{UniteRlMatrix.Combos[i].Slug}";
+            if (brainName.Contains(token, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return 99;
+    }
+
+    private static double[] LineupSpawnFor(int index, int total)
+    {
+        if (total <= 1)
+            return [0.0, 0.0, 0.02];
+        var cols = total <= 4 ? total : (total + 1) / 2;
+        var rows = (total + cols - 1) / cols;
+        var col = index % cols;
+        var row = index / cols;
+        var x = Math.Round((col - (cols - 1) / 2.0) * 1.75, 2);
+        var y = Math.Round(((rows - 1) / 2.0 - row) * 2.1, 2);
+        return [x, y, 0.02];
+    }
+
+    private bool IsRequested(string brainName) =>
+        string.Equals(brainName, BrainQuery, StringComparison.OrdinalIgnoreCase)
+        || ParseBrainsQuery().Contains(brainName, StringComparer.OrdinalIgnoreCase);
+
+    private List<string> ParseBrainsQuery() =>
+        string.IsNullOrWhiteSpace(BrainsQuery)
+            ? []
+            : BrainsQuery.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(12)
+                .ToList();
 
     private async Task<bool> SpawnRequestedAsync()
     {
-        if (string.IsNullOrWhiteSpace(BrainQuery) || _manifest is null)
+        if (_manifest is null)
+            return false;
+
+        var requestedMany = ParseBrainsQuery();
+        if (requestedMany.Count > 0)
+        {
+            var matched = new List<PlaygroundBrainDto>();
+            var missing = new List<string>();
+            foreach (var name in requestedMany)
+            {
+                var b = _manifest.Brains.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (b is not null)
+                    matched.Add(b);
+                else
+                    missing.Add(name);
+            }
+            if (missing.Count > 0)
+                _missingBrain = string.Join(", ", missing);
+            if (matched.Count == 0)
+                return false;
+            await SpawnLineupAsync(matched);
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(BrainQuery))
             return false;
         var brain = _manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, BrainQuery, StringComparison.OrdinalIgnoreCase));
         if (brain is null)
@@ -337,6 +436,32 @@ public partial class Playground
             return false;
         await FollowAgentAsync(brain.Name);
         return true;
+    }
+
+    private async Task SpawnLineupAsync(IReadOnlyList<PlaygroundBrainDto> brains)
+    {
+        if (_pgId is null || _module is null || brains.Count == 0)
+            return;
+        await ClearParkAsync();
+        await Task.Yield();
+        var picks = brains.Take(10).ToList();
+        for (var i = 0; i < picks.Count; i++)
+        {
+            var brain = picks[i];
+            _expandedModels.Add(brain.CreatureId);
+            if (IsGantryBrain(brain))
+            {
+                var x = (i - (picks.Count - 1) / 2.0) * StandRowSpacing;
+                await SpawnBrainAsync(brain, [x, StandRowY, 0.0], StandRowYaw);
+            }
+            else
+            {
+                await SpawnBrainAsync(brain, LineupSpawnFor(i, picks.Count), -Math.PI / 2);
+            }
+        }
+        _selectedAgentId = picks[0].Name;
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "selectAgent", _pgId.Value, _selectedAgentId, false);
+        await SetCameraAsync(picks.All(IsGantryBrain) ? "overview" : "lineup");
     }
 
     private async Task SpawnDefaultAgentsAsync()
@@ -427,7 +552,7 @@ public partial class Playground
         if (model is null)
             return;
         _activeBrains.Add(brain.Name);
-        await SafeJsInterop.TryInvokeVoidAsync(_module, "spawnAgent", _pgId.Value, brain.Name, model, brain, spawnPos, yaw);
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "spawnAgent", _pgId.Value, brain.Name, model, brain, spawnPos, yaw, OverheadLabel(brain.Name));
     }
 
     private async Task FollowAgentAsync(string agentId)

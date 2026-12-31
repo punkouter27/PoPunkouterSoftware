@@ -97,5 +97,14 @@ public class TrainingClientTests
         };
         TrainingQueueText.WaitingLine(staleStatus, [missingCreatureRow], DateTimeOffset.UtcNow)
             .Should().NotContain("nothing is queued");
+
+        // 8-way RL Matrix combos and multi-brain Playground deep links.
+        UniteRlMatrix.Combos.Should().HaveCount(8);
+        UniteRlMatrix.Combos.Select(c => (c.UseSuperMimic, c.UseLoRaPeft, c.UseAmpStyle)).Distinct().Should().HaveCount(8);
+        UniteRlMatrix.Combos.Select(c => UniteRlMatrix.MakeBehaviourId("robotic_kangaroo_racer", "hold_centre", c.Slug))
+            .Should().OnlyContain(id => BehaviourIds.IsValid(id) && UniteRlMatrix.IsMatrixBehaviourId(id));
+        UniteRlMatrix.GroupPrefix("racing_panther_hold_centre_mx_all3_cand").Should().Be("racing_panther_hold_centre");
+        PlaygroundLinks.ForMany(["a_cand", "b_cand"]).Should().Be("/playground?brains=a_cand%2Cb_cand");
+        PlaygroundLinks.Behaviour("racing_panther_hold_centre_mx_all3_cand").Should().Be(("racing_panther_hold_centre_mx_all3", 0));
     }
 }
