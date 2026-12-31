@@ -46,7 +46,8 @@ public static class BehaviourTrainingPlan
     /// does the Continue of one (<paramref name="fullCurriculum"/>): the staged curriculum would restart it at nominal.
     /// </summary>
     public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null, bool quick = false,
-        bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null, double? stepsPerSecond = null)
+        bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null, double? stepsPerSecond = null,
+        string? algo = null, int peftRank = 0)
     {
         var baseIters = TrainingSchedule.PlannedIterations(gpu, quick, b.Skill);
         var plannedIters = TrainingSchedule.PlannedIterations(gpu, quick, b.Skill, b.MinTrainingHours, stepsPerSecond);
@@ -59,6 +60,8 @@ public static class BehaviourTrainingPlan
         var getupTuning = !quick
             && (string.Equals(b.Skill, "getup", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(b.Skill, "get_up", StringComparison.OrdinalIgnoreCase));
+        var useSuperMimic = string.Equals(algo?.Trim(), "supermimic", StringComparison.OrdinalIgnoreCase);
+        var clampedPeft = peftRank is > 0 and <= 64 ? peftRank : 0;
         return (gpu
             ? $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE " +
               $"--iters {plannedIters} " +
@@ -68,6 +71,8 @@ public static class BehaviourTrainingPlan
         + (getupTuning ? " --desired-kl 0.02 --reward-scale alive=0.1,upright=2.0,action_l2=0.25,action_rate=0.25,torque_l2=0.5,joint_limit=2.0" : "")
         + (harden ? $" --harden --harden-after {hardenAfter}" : "")
         + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
+        + (useSuperMimic ? " --algo supermimic" : "")
+        + (clampedPeft > 0 ? $" --peft-rank {clampedPeft}" : "")
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")
         + (fullCurriculum || (continueFrom is null && improveFrom is not null) ? " --curriculum full" : "");
     }
@@ -199,7 +204,8 @@ public static class BehaviourTrainingPlan
     /// bucket, then train. <c>{run_id}</c> is filled in at launch.
     /// </summary>
     public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours, string? improveCheckpointUri = null,
-        bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null, double? stepsPerSecond = null)
+        bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null, double? stepsPerSecond = null,
+        string? algo = null, int peftRank = 0)
     {
         var source = continueCheckpointUri ?? improveCheckpointUri;
         var fetch = source is null
@@ -228,7 +234,7 @@ public static class BehaviourTrainingPlan
             Device = "cpu",
             Cwd = TrainerDir,
             Setup = $"uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python {Packages} --torch-backend=cpu",
-            Command = $"mkdir -p ../cloud_runs && {skillSetup}{fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg, stepsPerSecond: stepsPerSecond)}",
+            Command = $"mkdir -p ../cloud_runs && {skillSetup}{fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg, stepsPerSecond: stepsPerSecond, algo: algo, peftRank: peftRank)}",
             Hours = quick ? MinHours : ClampHours(Math.Max(hours, b.MinTrainingHours ?? 0)),
             TimeoutGraceMinutes = 10,
             SelfLimiting = true,
@@ -252,7 +258,7 @@ public static class BehaviourTrainingPlan
     /// <summary>The command line for laptop runs (uses local <c>robottrain</c> Python when supplied, else <c>uv</c>).</summary>
     public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null,
         string python = DefaultPython, bool quick = false, bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null,
-        string? localPython = null, bool sandbox = false, double? stepsPerSecond = null)
+        string? localPython = null, bool sandbox = false, double? stepsPerSecond = null, string? algo = null, int peftRank = 0)
     {
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
@@ -262,7 +268,7 @@ public static class BehaviourTrainingPlan
             ? (sandboxGpuIters is { } gpuIters
                 ? SandboxGpuReleaseArgs(b, Quote($"../behaviour_runs/{runId}"), gpuIters, improve, spec)
                 : SandboxTrainerArgs(b, Quote($"../behaviour_runs/{runId}"), improve, spec))
-            : TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec, stepsPerSecond);
+            : TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec, stepsPerSecond, algo, peftRank);
         if (!string.IsNullOrWhiteSpace(localPython))
             return $"& {Quote(localPython)} -u unite_train.py {trainerArgs}";
         var with = string.Join(' ', (gpu && (!sandbox || sandboxGpuIters is not null) ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}"))

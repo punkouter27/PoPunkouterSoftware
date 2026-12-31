@@ -102,6 +102,13 @@
                 }
                 @if (ShowQuickSmoke)
                 {
+                    <RadzenDropDown Name="uwm-rl-mode" TValue="string" Data="@RlModeOptions"
+                                    TextProperty="@nameof(RlModeOption.Label)"
+                                    ValueProperty="@nameof(RlModeOption.Value)"
+                                    @bind-Value="_selectedRlMode"
+                                    Disabled="@(_completing || _trainingBusy)"
+                                    Style="min-width: 155px"
+                                    aria-label="Trainer RL algorithm mode" />
                     <RadzenButton Text="Quick smoke (25 iters)" Icon="bolt" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                   Click="@(() => TrainFromModalAsync(continueRun: false, quick: true))"
                                   Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
@@ -299,6 +306,15 @@
 
 @code {
     private sealed record CheckpointChoice(string PolicySha256, string Label);
+    private sealed record RlModeOption(string Value, string Label);
+
+    private static readonly RlModeOption[] RlModeOptions =
+    [
+        new("ppo", "PPO (standard)"),
+        new("supermimic", "SuperMimic WM"),
+        new("peft8", "LoRA PEFT (r=8)"),
+        new("supermimic_peft8", "SuperMimic + LoRA"),
+    ];
 
     [Parameter] public UniteInventoryItemDto? Item { get; set; }
     [Parameter] public string? SelectedCorner { get; set; }
@@ -311,6 +327,7 @@
     private bool _improvingForm;
     private bool _improvingBusy;
     private string _improveReq = "";
+    private string _selectedRlMode = "supermimic";
     private string? _selectedPolicySha;
     private TrainActionResponse? _actionResult;
     private string _actionSummary = "";
@@ -701,11 +718,15 @@
         _actionResult = null;
         try
         {
+            var algo = _selectedRlMode is "supermimic" or "supermimic_peft8" ? "supermimic" : "ppo";
+            var peftRank = _selectedRlMode is "peft8" or "supermimic_peft8" ? 8 : 0;
             var resp = await Api.TrainBehaviourAsync(BehaviourId, new BehaviourTrainRequest
             {
                 Target = TrainingTargets.Laptop,
                 Continue = continueRun,
                 Quick = quick,
+                Algo = algo,
+                PeftRank = peftRank,
             });
             _actionResult = resp;
             _actionSummary = GlobalFormat.FirstLine(resp.Output);

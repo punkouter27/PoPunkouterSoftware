@@ -236,6 +236,12 @@ public sealed class BehaviourTrainRequest
     /// with GPU thermal cooldown (<c>--cool-temp 80</c>), best-chunk snapshotting, plateau stop and toast alerts.
     /// </summary>
     public bool Pipeline { get; set; }
+
+    /// <summary>Optional trainer algorithm override: <c>ppo</c> (default) or <c>supermimic</c> (differentiable world model).</summary>
+    public string? Algo { get; set; }
+
+    /// <summary>Optional LoRA PEFT adapter rank (0 = disabled; e.g. 8 merges back into plain MLP before ONNX export).</summary>
+    public int PeftRank { get; set; }
 }
 
 /// <summary>One training session as the drawer shows it.</summary>
