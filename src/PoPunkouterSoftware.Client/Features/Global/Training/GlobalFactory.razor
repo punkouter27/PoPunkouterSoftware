@@ -41,6 +41,14 @@
         }
         else
         {
+            var isLocalReadOnly = _host is { IsLocalPc: true };
+            @if (isLocalReadOnly)
+            {
+                <section class="factory-head" role="status" aria-label="Localhost factory disabled">
+                    <SeverityBadge Tone="StatusTone.Info" Text="Azure-managed only" />
+                    <span class="factory-note">Software Factory controls and cloud sync are disabled on localhost so local dev never interferes with the live Azure site. Manage training on <a href="https://app-popunkoutersoftware2.azurewebsites.net/global/factory" target="_blank" rel="noopener">Azure Software Factory</a>.</span>
+                </section>
+            }
             @if (_data is { } status)
             {
                 var f = status.Factory;
@@ -84,7 +92,7 @@
                         <RadzenSwitch Name="factory-autopilot-switch"
                                       Value="@isGo"
                                       Change="@(async (bool on) => { if (on) await GoFactoryAsync(); else await StopAutoCreateAsync(); })"
-                                      Disabled="@_acting"
+                                      Disabled="@(_acting || isLocalReadOnly)"
                                       AriaLabel="Toggle automated model and behavior creation" />
                     </div>
                 </section>
@@ -96,7 +104,8 @@
                                 AriaLabel="Dark software factory compute backends"
                                 ShowChips="true"
                                 AllowToggleUnavailable="@(_host is { IsLocalPc: false })"
-                                Disabled="@_acting"
+                                SyncHost="@_data?.Factory.Host"
+                                Disabled="@(_acting || isLocalReadOnly)"
                                 OnToggleBackend="@(e => ToggleBackendAsync(e.Id, e.Enabled))" />
 
             var (consolidated, liveById) = BuildConsolidatedQueue();
@@ -120,13 +129,6 @@
                         }
                     </div>
                     <span class="factory-panel__tools">
-                        @if (_host is { IsLocalPc: true })
-                        {
-                            <RadzenButton Text="Prepare 10h batch" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                          Click="@(() => PrepareBatchAsync(10))" Disabled="@(_saving || _acting || _preparingBatch)"
-                                          IsBusy="@_preparingBatch" BusyText="Preparing…"
-                                          aria-label="Prepare 10h batch in the priority queue" />
-                        }
                         @if (HasHighlight)
                         {
                             <SeverityBadge Tone="StatusTone.Info" Text="@($"Highlighted: {HighlightLabel(consolidated)}")" />

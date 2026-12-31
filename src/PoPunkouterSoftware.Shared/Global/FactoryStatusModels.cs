@@ -113,6 +113,10 @@ public sealed class FactoryInfoDto
     public string? Mode { get; set; }
     public string? Note { get; set; }
     public string? Schedule { get; set; }
+
+    /// <summary>Hostname of the machine that produced the latest synced status snapshot.</summary>
+    public string? Host { get; set; }
+
     public DateTimeOffset? LastCycleAt { get; set; }
     public DateTimeOffset? NextCycleAt { get; set; }
 

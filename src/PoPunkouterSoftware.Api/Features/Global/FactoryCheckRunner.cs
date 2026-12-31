@@ -26,8 +26,9 @@ public sealed class FactoryCheckRunner
         _local = local;
         _clock = clock;
         _logger = logger;
-        // Only the owner's dev site on the PC: never in tests (Testing), the hermetic sandbox, or Azure.
-        ChecksOnChange = local.IsAvailable && !UniteSandbox.IsEnabled && config.GetValue("Factory:CheckOnBehaviourChange", true);
+        // Disabled by default on localhost so local dev never spawns factory cycles or interferes with Azure.
+        // Opt-in only via Factory:CheckOnBehaviourChange=true.
+        ChecksOnChange = local.IsAvailable && !UniteSandbox.IsEnabled && config.GetValue("Factory:CheckOnBehaviourChange", false);
         _queue = new FactoryCheckQueue(IsBusy, () => Start().Run, clock);
     }
 

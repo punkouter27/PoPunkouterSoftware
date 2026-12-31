@@ -14,7 +14,6 @@ public sealed class BehaviourAutoPublisher(
     BehaviourPublisher publisher,
     PlaygroundStore playground,
     LocalTrainingService local,
-    UniteFactoryCloudStore factoryCloud,
     TimeProvider clock,
     FactoryCheckRunner checks,
     IHubContext<RefreshHub> hub,
@@ -99,11 +98,7 @@ public sealed class BehaviourAutoPublisher(
 
                 await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, CancellationToken.None);
                 if (local.RepoRoot is { } root)
-                {
                     FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
-                    if (factoryCloud.IsEnabled)
-                        _ = factoryCloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
-                }
                 checks.CheckSoon();
                 _ = playground.ExportBrainAsync(version.BrainName, CancellationToken.None);
                 _ = hub.Clients.All.SendAsync("TrainingUpdated", new { behaviourId, version = version.BrainName, autoPublished = true });

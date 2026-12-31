@@ -746,6 +746,7 @@ public static class FactoryStatusReader
                     Mode = Str(factory, "mode"),
                     Note = Str(factory, "note"),
                     Schedule = Str(factory, "schedule"),
+                    Host = Str(factory, "host"),
                     Paused = Bool(factory, "paused") is true,
                     AutoCreate = Bool(factory, "auto_create") is not false,
                     FocusModel = Str(factory, "focus_model"),

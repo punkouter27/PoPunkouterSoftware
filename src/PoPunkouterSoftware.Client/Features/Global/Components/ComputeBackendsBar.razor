@@ -19,7 +19,10 @@
                 }
                 else if (AllowToggleUnavailable && list.Any(x => x.Enabled))
                 {
-                    <SeverityBadge Tone="StatusTone.Info" Text="Cloud view · synced from PC" />
+                    var syncLabel = string.IsNullOrWhiteSpace(SyncHost)
+                        ? "Cloud view · synced from PC"
+                        : $"Cloud view · synced from {SyncHost}";
+                    <SeverityBadge Tone="StatusTone.Info" Text="@syncLabel" />
                 }
                 else
                 {
@@ -121,6 +124,7 @@ else
     [Parameter] public string AriaLabel { get; set; } = "Compute backends";
     [Parameter] public bool ShowChips { get; set; } = true;
     [Parameter] public bool AllowToggleUnavailable { get; set; }
+    [Parameter] public string? SyncHost { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<(string Id, bool Enabled)> OnToggleBackend { get; set; }
 

@@ -101,13 +101,49 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
     }
 
     /// <summary>
-    /// Unpublishes a cloud model's brains (the ones Mark Complete put in the cloud index): the names removed, or why not.
+    /// Deletes a git-committed model from <c>PoPunkouterSoftware</c> via the tools service (sparse clone +
+    /// <c>remove_model.py</c> + commit &amp; push): returns (200, sha, null) on success, else status and why not.
     /// </summary>
-    public async Task<(List<string> Removed, string? Problem)> RemoveBrainsAsync(string creature, CancellationToken ct)
+    public async Task<(int Status, string? Sha, string? Problem)> DeleteRepoModelAsync(
+        string modelId, string owner, string repo, string githubToken, CancellationToken ct)
     {
         try
         {
-            using var response = await Send(HttpMethod.Post, "/brains/remove", new { creature }, ct);
+            using var response = await Send(HttpMethod.Post, "/models/delete-repo",
+                new { modelId, owner, repo, githubToken }, ct);
+            if (!response.IsSuccessStatusCode)
+                return ((int)response.StatusCode, null, await ProblemAsync(response, ct));
+            var result = await response.Content.ReadFromJsonAsync<DeleteRepoResult>(Web, ct);
+            return (200, result?.Sha, null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            logger.LogWarning(ex, "The UNITE tools service could not delete repo model {Id}", modelId);
+            return (503, null, "The UNITE tools service could not be reached to delete the repo model. Try again in a minute.");
+        }
+    }
+
+    private sealed class DeleteRepoResult
+    {
+        public string? Sha { get; set; }
+    }
+
+    /// <summary>
+    /// Unpublishes a model's brains from the shared cloud index: returns the names removed, or why not.
+    /// </summary>
+    public Task<(List<string> Removed, string? Problem)> RemoveBrainsAsync(string creature, CancellationToken ct) =>
+        RemoveBrainsAsync(creature, allowBuiltIn: false, keepBlobs: false, ct);
+
+    /// <summary>
+    /// Unpublishes a model's brains (built-in or cloud) from the shared cloud index using <c>ca-unite-tools</c>'s
+    /// blob-contributor identity.
+    /// </summary>
+    public async Task<(List<string> Removed, string? Problem)> RemoveBrainsAsync(
+        string creature, bool allowBuiltIn, bool keepBlobs, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await Send(HttpMethod.Post, "/brains/remove", new { creature, allowBuiltIn, keepBlobs }, ct);
             if (!response.IsSuccessStatusCode)
                 return ([], await ProblemAsync(response, ct));
             var result = await response.Content.ReadFromJsonAsync<RemoveResult>(Web, ct);
@@ -117,6 +153,26 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
         {
             logger.LogWarning(ex, "The UNITE tools service could not unpublish the brains of {Creature}", creature);
             return ([], "The UNITE tools service could not be reached to unpublish the brains.");
+        }
+    }
+
+    /// <summary>
+    /// Unpublishes one published brain (by 64-hex SHA-256) from the shared cloud index while keeping blobs intact.
+    /// </summary>
+    public async Task<(List<string> Removed, string? Problem)> RemoveBrainByShaAsync(string sha, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await Send(HttpMethod.Post, "/brains/remove", new { sha }, ct);
+            if (!response.IsSuccessStatusCode)
+                return ([], await ProblemAsync(response, ct));
+            var result = await response.Content.ReadFromJsonAsync<RemoveResult>(Web, ct);
+            return ([.. (result?.Removed ?? []).Where(n => !string.IsNullOrWhiteSpace(n))], null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            logger.LogWarning(ex, "The UNITE tools service could not unpublish brain {Sha}", sha);
+            return ([], "The UNITE tools service could not be reached to unpublish the brain.");
         }
     }
 

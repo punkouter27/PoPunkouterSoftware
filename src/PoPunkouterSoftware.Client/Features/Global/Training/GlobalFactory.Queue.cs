@@ -266,7 +266,7 @@ public partial class GlobalFactory
         _acting = true;
         try
         {
-            var (result, problem) = await Api.RemoveBehaviourAsync(id, _cts?.Token ?? default);
+            var (result, problem) = await Api.RemoveBehaviourAsync(id, force: true, ct: _cts?.Token ?? default);
             if (problem is not null)
             {
                 Notifications.Notify(NotificationSeverity.Error, $"Could not delete {TrainingQueueText.Name(row)}", problem, 8000);

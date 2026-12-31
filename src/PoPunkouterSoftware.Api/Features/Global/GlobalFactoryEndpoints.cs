@@ -11,71 +11,61 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 internal static class GlobalFactoryEndpoints
 {
+    private const string AzureOnlyFactoryMessage =
+        "Software Factory is managed only on the live Azure site (https://app-popunkoutersoftware2.azurewebsites.net/global/factory) so localhost never interferes with Azure.";
+
     internal static WebApplication MapGlobalFactoryEndpoints(this WebApplication app)
     {
         // A missing or bad status file is an empty state (HasRun = false), never an error.
-        // On the owner's PC, reads local status.json and mirrors changes to Azure Blob Storage; on Azure, reads that mirror.
+        // Localhost never pushes local state to Azure Blob or spawns background factory checks; both hosts read Azure's cloud state when enabled.
         app.MapGet("/api/global/factory", async (LocalTrainingService local, UniteFactoryCloudStore cloud, ComputeBackendService compute,
-                FactoryCheckRunner checks, UniteBehaviourStore store, UniteRunArchive runArchive, TimeProvider clock,
+                UniteBehaviourStore store, UniteRunArchive runArchive, TimeProvider clock,
                 IWebHostEnvironment env, CancellationToken ct) =>
             {
+                if (cloud.IsEnabled)
+                {
+                    var cloudStatus = await BuildCloudStatusAsync(cloud, compute, ct, contentRoot: env.ContentRootPath);
+                    await PruneStaleBehavioursAsync(cloudStatus, store, null, cloud, clock.GetUtcNow(), ct);
+                    await OverlayCloudColabProgressAsync(cloudStatus, runArchive, clock.GetUtcNow(), ct);
+                    return Results.Ok(cloudStatus);
+                }
+
                 if (local.RepoRoot is { } root)
                 {
                     var status = FactoryStatusReader.ReadFile(root);
-                    await PruneStaleBehavioursAsync(status, store, root, cloud, clock.GetUtcNow(), ct);
                     await OverlayCloudColabProgressAsync(status, runArchive, clock.GetUtcNow(), ct);
                     status.ComputeBackends = compute.GetComputeBackends();
                     status.ColabUsage = compute.GetColabUsage();
                     status.CloudCredits = CloudCreditsReader.Read(env.ContentRootPath, root);
-                    if (cloud.IsEnabled)
-                    {
-                        if (status.HasRun)
-                            _ = cloud.PublishIfChangedAsync(root, CancellationToken.None);
-                        _ = cloud.SyncFromCloudIfDueAsync(root, CancellationToken.None, () => checks.CheckSoon());
-                    }
                     return Results.Ok(status);
                 }
 
-                var cloudStatus = await BuildCloudStatusAsync(cloud, compute, ct, contentRoot: env.ContentRootPath);
-                await PruneStaleBehavioursAsync(cloudStatus, store, null, cloud, clock.GetUtcNow(), ct);
-                await OverlayCloudColabProgressAsync(cloudStatus, runArchive, clock.GetUtcNow(), ct);
-                return Results.Ok(cloudStatus);
+                return Results.Ok(FactoryStatusReader.ReadFile(null));
             })
             .WithTags("Global")
             .WithName("GetGlobalFactory")
             .RequireAuthorization();
 
-        // The owner's order for the work list. Writes priorities.json (locally or via Azure Blob Storage).
+        // The owner's order for the work list. Azure-only: localhost never writes or syncs factory priorities.
         app.MapPost("/api/global/factory/priorities", async (FactoryPrioritiesRequest body, LocalTrainingService local,
-                UniteFactoryCloudStore cloud, ComputeBackendService compute, FactoryCheckRunner checks,
-                TimeProvider clock, CancellationToken ct) =>
+                UniteFactoryCloudStore cloud, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
-                var now = clock.GetUtcNow();
-                if (local.RepoRoot is not { } root)
-                {
-                    if (!cloud.IsEnabled)
-                        return Problem("The order can only be saved when the site runs on your PC.", StatusCodes.Status409Conflict);
-                    var current = await BuildCloudStatusAsync(cloud, compute, ct);
-                    var (_, labels) = await cloud.ReadPrioritiesAsync(ct);
-                    var knownCloud = current.Queue.Select(q => q.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
-                    var problemsCloud = FactoryPriorities.Validate(body?.Order, knownCloud);
-                    if (problemsCloud.Count > 0)
-                        return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = [.. problemsCloud.Take(10)] });
-                    var (ok, savedCloud, err) = await cloud.SavePrioritiesAsync(body!.Order, now, labels, ct);
-                    if (!ok)
-                        return Problem(err ?? "Could not save the order.", StatusCodes.Status503ServiceUnavailable);
-                    return Results.Ok(savedCloud ?? new FactoryPrioritiesDto());
-                }
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
+                if (!cloud.IsEnabled)
+                    return Problem("Azure Blob Storage is not enabled on this host.", StatusCodes.Status409Conflict);
 
-                var known = FactoryStatusReader.ReadFile(root).Queue.Select(q => q.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
-                var problems = FactoryPriorities.Validate(body?.Order, known);
-                if (problems.Count > 0)
-                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = [.. problems.Take(10)] });
-                var saved = FactoryPriorities.Save(root, body!.Order, now) ?? new FactoryPrioritiesDto();
-                if (cloud.IsEnabled)
-                    _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
-                checks.CheckSoon(); // the start times follow the new order
-                return Results.Ok(saved);
+                var now = clock.GetUtcNow();
+                var current = await BuildCloudStatusAsync(cloud, compute, ct);
+                var (_, labels) = await cloud.ReadPrioritiesAsync(ct);
+                var knownCloud = current.Queue.Select(q => q.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+                var problemsCloud = FactoryPriorities.Validate(body?.Order, knownCloud);
+                if (problemsCloud.Count > 0)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = [.. problemsCloud.Take(10)] });
+                var (ok, savedCloud, err) = await cloud.SavePrioritiesAsync(body!.Order, now, labels, ct);
+                if (!ok)
+                    return Problem(err ?? "Could not save the order.", StatusCodes.Status503ServiceUnavailable);
+                return Results.Ok(savedCloud ?? new FactoryPrioritiesDto());
             })
             .WithTags("Global")
             .WithName("SaveGlobalFactoryPriorities")
@@ -83,47 +73,26 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Owner 2026-12-15: everything from the website, no command line. Pause/resume, auto-create, answers, compute pool, and "check now".
+        // Pause/resume and auto-create switches. Azure-only so localhost never overrides the live factory.
         app.MapPost("/api/global/factory/pause", async (FactoryPauseRequest body, LocalTrainingService local,
-                UniteFactoryCloudStore cloud, FactoryCheckRunner checks, ComputeBackendService compute,
-                TimeProvider clock, CancellationToken ct) =>
+                UniteFactoryCloudStore cloud, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
-                var now = clock.GetUtcNow();
-                if (local.RepoRoot is not { } root)
-                {
-                    if (!cloud.IsEnabled)
-                        return Problem("Factory switches require Azure Blob Storage or running the site on your PC.", StatusCodes.Status409Conflict);
-                    var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(node =>
-                    {
-                        if (body?.Paused is { } p)
-                            FactoryControls.ApplyPaused(node, p, now);
-                        if (body?.AutoCreate is { } ac)
-                            FactoryControls.ApplyAutoCreate(node, ac, now);
-                    }, ct);
-                    if (!ok)
-                        return Problem(err ?? "Could not save factory switches.", StatusCodes.Status503ServiceUnavailable);
-                    return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, updatedNode));
-                }
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
+                if (!cloud.IsEnabled)
+                    return Problem("Factory switches require Azure Blob Storage.", StatusCodes.Status409Conflict);
 
-                if (body is { Paused: false, AutoCreate: true })
+                var now = clock.GetUtcNow();
+                var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(node =>
                 {
-                    FactoryControls.StartGo(root, now);
-                }
-                else
-                {
-                    if (body?.Paused is { } paused)
-                        FactoryControls.SetPaused(root, paused, now);
-                    if (body?.AutoCreate is { } autoCreate)
-                        FactoryControls.SetAutoCreate(root, autoCreate, now);
-                }
-                if (body?.Paused == false)
-                    _ = checks.Start();
-                if (cloud.IsEnabled)
-                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
-                var status = FactoryStatusReader.ReadFile(root);
-                status.ComputeBackends = compute.GetComputeBackends();
-                status.ColabUsage = compute.GetColabUsage();
-                return Results.Ok(status);
+                    if (body?.Paused is { } p)
+                        FactoryControls.ApplyPaused(node, p, now);
+                    if (body?.AutoCreate is { } ac)
+                        FactoryControls.ApplyAutoCreate(node, ac, now);
+                }, ct);
+                if (!ok)
+                    return Problem(err ?? "Could not save factory switches.", StatusCodes.Status503ServiceUnavailable);
+                return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, updatedNode));
             })
             .WithTags("Global")
             .WithName("PauseGlobalFactory")
@@ -131,68 +100,33 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin();
 
         app.MapPost("/api/global/factory/stop-all", async (LocalTrainingService local, UniteFactoryCloudStore cloud,
-                BehaviourLaptopTrainer laptop, GcpTrainingService gcp, ComputeBackendService compute,
-                FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+                GcpTrainingService gcp, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
+                if (!cloud.IsEnabled)
+                    return Problem("Stopping everything requires Azure Blob Storage.", StatusCodes.Status409Conflict);
+
                 var now = clock.GetUtcNow();
-                if (local.RepoRoot is not { } root)
+                var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(node =>
                 {
-                    if (!cloud.IsEnabled)
-                        return Problem("Stopping everything requires Azure Blob Storage or running the site on your PC.", StatusCodes.Status409Conflict);
-                    var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(node =>
-                    {
-                        FactoryControls.ApplyPaused(node, true, now);
-                        FactoryControls.ApplyAutoCreate(node, false, now);
-                    }, ct);
-                    if (!ok)
-                        return Problem(err ?? "Could not save factory switches.", StatusCodes.Status503ServiceUnavailable);
-                    var cloudStatus = await BuildCloudStatusAsync(cloud, compute, ct, updatedNode);
-                    foreach (var run in cloudStatus.Training)
-                    {
-                        if (string.IsNullOrWhiteSpace(run.RunId)
-                            || string.Equals(run.Device, "colab_gpu", StringComparison.OrdinalIgnoreCase)
-                            || run.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
-                        {
-                            continue;
-                        }
-                        try { await gcp.RequestStopAsync(run.RunId, ct); } catch (Exception) { /* best effort */ }
-                    }
-                    return Results.Ok(cloudStatus);
-                }
-
-                FactoryControls.StopAll(root, now);
-                if (cloud.IsEnabled)
-                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
-                checks.CancelRunning();
-
-                if (laptop.ActiveRunId() is { } activeLaptopRun)
-                    laptop.RequestStop(activeLaptopRun);
-
-                var current = FactoryStatusReader.ReadFile(root);
-                foreach (var run in current.Training)
+                    FactoryControls.ApplyPaused(node, true, now);
+                    FactoryControls.ApplyAutoCreate(node, false, now);
+                }, ct);
+                if (!ok)
+                    return Problem(err ?? "Could not save factory switches.", StatusCodes.Status503ServiceUnavailable);
+                var cloudStatus = await BuildCloudStatusAsync(cloud, compute, ct, updatedNode);
+                foreach (var run in cloudStatus.Training)
                 {
-                    if (string.IsNullOrWhiteSpace(run.RunId))
+                    if (string.IsNullOrWhiteSpace(run.RunId)
+                        || string.Equals(run.Device, "colab_gpu", StringComparison.OrdinalIgnoreCase)
+                        || run.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
+                    {
                         continue;
-                    if (run.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(run.Device, "colab_gpu", StringComparison.OrdinalIgnoreCase))
-                    {
-                        compute.TryStopColabRun(run.RunId);
                     }
-                    else if (run.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
-                    {
-                        laptop.RequestStop(run.RunId);
-                    }
-                    else
-                    {
-                        try { await gcp.RequestStopAsync(run.RunId, ct); } catch (Exception) { /* best effort */ }
-                    }
+                    try { await gcp.RequestStopAsync(run.RunId, ct); } catch (Exception) { /* best effort */ }
                 }
-
-                var status = FactoryStatusReader.ReadFile(root);
-                status.Factory.CycleRunning = false;
-                status.ComputeBackends = compute.GetComputeBackends();
-                status.ColabUsage = compute.GetColabUsage();
-                return Results.Ok(status);
+                return Results.Ok(cloudStatus);
             })
             .WithTags("Global")
             .WithName("StopAllGlobalFactory")
@@ -202,30 +136,23 @@ internal static class GlobalFactoryEndpoints
         app.MapPost("/api/global/factory/devices", async (FactoryDevicesRequest body, LocalTrainingService local,
                 UniteFactoryCloudStore cloud, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
+                if (!cloud.IsEnabled)
+                    return Problem("Compute options require Azure Blob Storage.", StatusCodes.Status409Conflict);
+
+                // Azure never enables physical laptop CPU/GPU backends.
                 var cleaned = (body?.Devices ?? [])
-                    .Where(d => ComputeBackendIds.Ordered.Contains(d, StringComparer.OrdinalIgnoreCase))
+                    .Where(d => ComputeBackendIds.CloudOnly.Contains(d, StringComparer.OrdinalIgnoreCase))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(d => Array.IndexOf(ComputeBackendIds.Ordered, d.ToLowerInvariant()))
+                    .OrderBy(d => Array.IndexOf(ComputeBackendIds.CloudOnly, d.ToLowerInvariant()))
                     .ToList();
                 var now = clock.GetUtcNow();
-                if (local.RepoRoot is not { } root)
-                {
-                    if (!cloud.IsEnabled)
-                        return Problem("Compute options can only be changed when the site runs on your PC.", StatusCodes.Status409Conflict);
-                    var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(
-                        node => FactoryControls.ApplyDevices(node, cleaned, now), ct);
-                    if (!ok)
-                        return Problem(err ?? "Could not save compute options.", StatusCodes.Status503ServiceUnavailable);
-                    return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, updatedNode));
-                }
-
-                FactoryControls.SetDevices(root, cleaned, now);
-                if (cloud.IsEnabled)
-                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
-                var status = FactoryStatusReader.ReadFile(root);
-                status.ComputeBackends = compute.GetComputeBackends();
-                status.ColabUsage = compute.GetColabUsage();
-                return Results.Ok(status);
+                var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(
+                    node => FactoryControls.ApplyDevices(node, cleaned, now), ct);
+                if (!ok)
+                    return Problem(err ?? "Could not save compute options.", StatusCodes.Status503ServiceUnavailable);
+                return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, updatedNode));
             })
             .WithTags("Global")
             .WithName("SetGlobalFactoryDevices")
@@ -235,38 +162,28 @@ internal static class GlobalFactoryEndpoints
         app.MapPost("/api/global/factory/requests/{id}/answer", async (string id, FactoryAnswerRequest body, LocalTrainingService local,
                 UniteFactoryCloudStore cloud, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
                 if (!FactoryCharacters.IsValidRequestId(id))
                     return Problem("That request id is not valid.", StatusCodes.Status400BadRequest);
                 var answer = body?.Answer?.Trim() ?? "";
                 if (answer.Length is 0 or > FactoryControls.MaxAnswer)
                     return Results.ValidationProblem(new Dictionary<string, string[]> { ["answer"] = [$"Write an answer of 1 to {FactoryControls.MaxAnswer} characters."] });
-                var now = clock.GetUtcNow();
-                if (local.RepoRoot is not { } root)
-                {
-                    if (!cloud.IsEnabled)
-                        return Problem("Answers can only be sent when the site runs on your PC.", StatusCodes.Status409Conflict);
-                    var cloudStatus = await cloud.ReadAsync(ct);
-                    var askCloud = cloudStatus?.Requests.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal));
-                    if (askCloud is null)
-                        return Problem("No request with that id.", StatusCodes.Status404NotFound);
-                    if (string.Equals(askCloud.Kind, "asset", StringComparison.Ordinal))
-                        return Problem("That request needs a mesh: add it on UNITE Home (Add model).", StatusCodes.Status400BadRequest);
-                    var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(
-                        node => FactoryControls.ApplyAnswer(node, id, answer, now), ct);
-                    if (!ok)
-                        return Problem(err ?? "Could not save the answer.", StatusCodes.Status503ServiceUnavailable);
-                    return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, updatedNode));
-                }
+                if (!cloud.IsEnabled)
+                    return Problem("Answers require Azure Blob Storage.", StatusCodes.Status409Conflict);
 
-                var ask = FactoryStatusReader.ReadFile(root).Requests.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal));
-                if (ask is null)
+                var now = clock.GetUtcNow();
+                var cloudStatus = await cloud.ReadAsync(ct);
+                var askCloud = cloudStatus?.Requests.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal));
+                if (askCloud is null)
                     return Problem("No request with that id.", StatusCodes.Status404NotFound);
-                if (string.Equals(ask.Kind, "asset", StringComparison.Ordinal))
+                if (string.Equals(askCloud.Kind, "asset", StringComparison.Ordinal))
                     return Problem("That request needs a mesh: add it on UNITE Home (Add model).", StatusCodes.Status400BadRequest);
-                FactoryControls.SetAnswer(root, id, answer, now);
-                if (cloud.IsEnabled)
-                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
-                return Results.Ok(FactoryStatusReader.ReadFile(root));
+                var (ok, updatedNode, err) = await cloud.UpdateControlsAsync(
+                    node => FactoryControls.ApplyAnswer(node, id, answer, now), ct);
+                if (!ok)
+                    return Problem(err ?? "Could not save the answer.", StatusCodes.Status503ServiceUnavailable);
+                return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, updatedNode));
             })
             .WithTags("Global")
             .WithName("AnswerGlobalFactoryRequest")
@@ -274,30 +191,25 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Centralized requests live in scripts/global/unite_factory.json (and _factory/requests.json in Azure Blob Storage).
+        // Centralized requests live in Azure Blob Storage (_factory/requests.json).
         app.MapPost("/api/global/factory/requests", async (FactoryAddRequestDto body, LocalTrainingService local,
                 UniteFactoryCloudStore cloud, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
-                var now = clock.GetUtcNow();
-                if (local.RepoRoot is not { } root)
-                {
-                    if (!cloud.IsEnabled)
-                        return Problem("Requests can only be added when the site runs on your PC.", StatusCodes.Status409Conflict);
-                    var existingStatus = await cloud.ReadAsync(ct);
-                    var existingIds = existingStatus?.Requests.Select(r => r.Id).OfType<string>().ToHashSet(StringComparer.Ordinal)
-                        ?? new HashSet<string>(StringComparer.Ordinal);
-                    var (ok, _, validationErrors, updatedRequests, err) = await cloud.AddRequestAsync(body, existingIds, now, ct);
-                    if (validationErrors.Count > 0)
-                        return Results.ValidationProblem(validationErrors);
-                    if (!ok)
-                        return Problem(err ?? "Could not save the request.", StatusCodes.Status503ServiceUnavailable);
-                    return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, requestsOverride: updatedRequests));
-                }
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
+                if (!cloud.IsEnabled)
+                    return Problem("Requests require Azure Blob Storage.", StatusCodes.Status409Conflict);
 
-                var (_, errors) = FactoryCharter.AddRequest(root, body, now);
-                if (errors.Count > 0)
-                    return Results.ValidationProblem(errors);
-                return Results.Ok(FactoryStatusReader.ReadFile(root));
+                var now = clock.GetUtcNow();
+                var existingStatus = await cloud.ReadAsync(ct);
+                var existingIds = existingStatus?.Requests.Select(r => r.Id).OfType<string>().ToHashSet(StringComparer.Ordinal)
+                    ?? new HashSet<string>(StringComparer.Ordinal);
+                var (ok, _, validationErrors, updatedRequests, err) = await cloud.AddRequestAsync(body, existingIds, now, ct);
+                if (validationErrors.Count > 0)
+                    return Results.ValidationProblem(validationErrors);
+                if (!ok)
+                    return Problem(err ?? "Could not save the request.", StatusCodes.Status503ServiceUnavailable);
+                return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, requestsOverride: updatedRequests));
             })
             .WithTags("Global")
             .WithName("AddGlobalFactoryRequest")
@@ -305,69 +217,55 @@ internal static class GlobalFactoryEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Remove a request by id from unite_factory.json and/or Azure Blob Storage (_factory/requests.json).
+        // Remove a request by id from Azure Blob Storage (_factory/requests.json).
         app.MapDelete("/api/global/factory/requests/{id}", async (string id, LocalTrainingService local,
                 UniteFactoryCloudStore cloud, ComputeBackendService compute, CancellationToken ct) =>
             {
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
                 if (!FactoryCharacters.IsValidRequestId(id))
                     return Problem("That request id is not valid.", StatusCodes.Status400BadRequest);
-                if (local.RepoRoot is not { } root)
-                {
-                    if (!cloud.IsEnabled)
-                        return Problem("Requests can only be deleted when the site runs on your PC or Azure Blob Storage is enabled.", StatusCodes.Status409Conflict);
-                    var (ok, removed, remaining, err) = await cloud.RemoveRequestAsync(id, ct);
-                    if (!ok)
-                        return Problem(err ?? "Could not delete the request.", StatusCodes.Status503ServiceUnavailable);
-                    if (!removed)
-                        return Problem("No request with that id.", StatusCodes.Status404NotFound);
-                    return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, requestsOverride: remaining));
-                }
-
-                var localRemoved = FactoryCharter.RemoveRequest(root, id);
-                if (cloud.IsEnabled)
-                    _ = cloud.RemoveRequestAsync(id, CancellationToken.None);
-                if (!localRemoved)
+                if (!cloud.IsEnabled)
+                    return Problem("Requests require Azure Blob Storage.", StatusCodes.Status409Conflict);
+                var (ok, removed, remaining, err) = await cloud.RemoveRequestAsync(id, ct);
+                if (!ok)
+                    return Problem(err ?? "Could not delete the request.", StatusCodes.Status503ServiceUnavailable);
+                if (!removed)
                     return Problem("No request with that id.", StatusCodes.Status404NotFound);
-                return Results.Ok(FactoryStatusReader.ReadFile(root));
+                return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, requestsOverride: remaining));
             })
             .WithTags("Global")
             .WithName("DeleteGlobalFactoryRequest")
             .RequireAuthorization()
             .RequireSameOrigin();
 
-        // One factory cycle now, like the scheduled task (or queues a check signal in Azure Blob Storage for the PC).
+        // Queue a check signal in Azure Blob Storage. Azure-only so localhost never spawns local cycles.
         app.MapPost("/api/global/factory/check", async (LocalTrainingService local, UniteFactoryCloudStore cloud,
-                ComputeBackendService compute, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+                ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
-                if (local.RepoRoot is not { } root)
-                {
-                    if (!cloud.IsEnabled)
-                        return Problem("A check can only run when the site runs on your PC.", StatusCodes.Status409Conflict);
-                    var now = clock.GetUtcNow();
-                    var (ok, err) = await cloud.RequestCheckAsync(now, ct);
-                    if (!ok)
-                        return Problem(err ?? "Could not request a factory check.", StatusCodes.Status503ServiceUnavailable);
-                    return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, checkRequestedAtOverride: now));
-                }
-
-                var (_, problem, code) = checks.Start();
-                if (problem is not null)
-                    return Problem(problem, code);
-                var status = FactoryStatusReader.ReadFile(root);
-                status.Factory.CycleRunning = true;
-                return Results.Ok(status);
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
+                if (!cloud.IsEnabled)
+                    return Problem("Azure Blob Storage is not enabled on this host.", StatusCodes.Status409Conflict);
+                var now = clock.GetUtcNow();
+                var (ok, err) = await cloud.RequestCheckAsync(now, ct);
+                if (!ok)
+                    return Problem(err ?? "Could not request a factory check.", StatusCodes.Status503ServiceUnavailable);
+                return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, checkRequestedAtOverride: now));
             })
             .WithTags("Global")
             .WithName("CheckGlobalFactoryNow")
             .RequireAuthorization()
             .RequireSameOrigin();
 
-        // Start or restart a stopped/failed behavior through the Software Factory (resets retries, puts at #1, triggers check).
+        // Start or restart a stopped/failed behavior through the Software Factory (Azure-only).
         app.MapPost("/api/global/factory/restart", async (FactoryRestartRequest body, UniteBehaviourStore store,
-                LocalTrainingService local, UniteFactoryCloudStore cloud, ComputeBackendService compute, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+                LocalTrainingService local, UniteFactoryCloudStore cloud, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
             {
-                if (local.RepoRoot is not { } root)
-                    return Problem("Training can only be started or restarted when the site runs on your PC.", StatusCodes.Status409Conflict);
+                if (local.RepoRoot is not null)
+                    return Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict);
+                if (!cloud.IsEnabled)
+                    return Problem("Azure Blob Storage is not enabled on this host.", StatusCodes.Status409Conflict);
                 var now = clock.GetUtcNow();
                 var id = body?.BehaviourId?.Trim() ?? "";
                 if (!BehaviourIds.IsValid(id))
@@ -386,72 +284,32 @@ internal static class GlobalFactoryEndpoints
                         return Problem("Could not update the behavior queue state. Try again.", StatusCodes.Status503ServiceUnavailable);
                 }
 
-                var creature = UniteCreatures.OrDefault(record.Creature);
-                FactoryStatusReader.ResetBehaviourAttempts(root, creature, record.Skill);
-                var existing = FactoryStatusReader.ReadFile(root).Queue.FirstOrDefault(q =>
-                    string.Equals(q.Behaviour, record.Id, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(q.Id, $"behaviour:{record.Id}", StringComparison.OrdinalIgnoreCase)
-                    || (string.Equals(q.Creature, creature, StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(q.Skill, record.Skill, StringComparison.OrdinalIgnoreCase)));
-                var canonicalId = existing?.Id is { Length: > 0 } qid && FactoryPriorities.IsValidId(qid)
-                    ? qid
-                    : $"behaviour:{record.Id}";
-                var aliases = new List<string>
+                var canonicalId = $"behaviour:{record.Id}";
+                var (existingPriorities, existingLabels) = await cloud.ReadPrioritiesAsync(ct);
+                var nextOrder = new List<string> { canonicalId };
+                if (existingPriorities?.Order is { Count: > 0 } prev)
                 {
-                    $"behaviour:{record.Id}",
-                    $"character:{creature}-{record.Skill}",
-                    $"behaviour:{creature}_{record.Skill}",
+                    nextOrder.AddRange(prev.Where(x => !string.Equals(x, canonicalId, StringComparison.OrdinalIgnoreCase)));
+                }
+                var nextLabels = new Dictionary<string, string>(existingLabels, StringComparer.Ordinal)
+                {
+                    [canonicalId] = $"{UniteCreatures.OrDefault(record.Creature)}: {record.Title}",
                 };
-                if (existing is not null)
-                    aliases.AddRange(FactoryStatusReader.QueueAliases(existing));
-                FactoryPriorities.EnqueueFront(root, canonicalId, now, record.Title, aliases);
+                await cloud.SavePrioritiesAsync(nextOrder, now, nextLabels, ct);
                 if (body?.LaunchNow == true)
                 {
-                    if (FactoryControls.Read(root).Paused)
-                    {
-                        FactoryControls.SetPaused(root, false, now);
-                        if (cloud.IsEnabled)
-                            _ = cloud.PublishControlsAsync(root, CancellationToken.None);
-                    }
-                    var (_, startProblem, _) = checks.Start();
-                    if (startProblem is not null)
-                        checks.CheckSoon();
+                    await cloud.UpdateControlsAsync(node => FactoryControls.ApplyPaused(node, false, now), ct);
                 }
-                else
-                {
-                    checks.CheckSoon();
-                }
-
-                var status = FactoryStatusReader.ReadFile(root);
-                status.ComputeBackends = compute.GetComputeBackends();
-                status.ColabUsage = compute.GetColabUsage();
-                return Results.Ok(status);
+                await cloud.RequestCheckAsync(now, ct);
+                return Results.Ok(await BuildCloudStatusAsync(cloud, compute, ct, checkRequestedAtOverride: now));
             })
             .WithTags("Global")
             .WithName("RestartGlobalFactoryBehaviour")
             .RequireAuthorization()
             .RequireSameOrigin();
 
-        app.MapPost("/api/global/factory/register-scheduler", async (LocalTrainingService local, CancellationToken ct) =>
-            {
-                if (local.RepoRoot is not { } root)
-                    return Problem("Registering the factory scheduler requires running on your PC.", StatusCodes.Status409Conflict);
-                if (!OperatingSystem.IsWindows())
-                    return Problem("Windows Scheduled Tasks are only supported on Windows.", StatusCodes.Status409Conflict);
-                var py = UniteToolRunner.FindLocalRobottrainPython(root) ?? "python";
-                var script = Path.Combine(root, "scripts", "global", "unite_factory.py");
-                var res = await ProcessRunner.RunAsync(py, [script, "register"], workingDirectory: root, timeout: TimeSpan.FromSeconds(15), ct: ct);
-                GlobalBehaviourEndpoints.InvalidateLocalHostPreflightCache();
-                var text = string.IsNullOrWhiteSpace(res.Stdout) ? res.Stderr : res.Stdout;
-                return Results.Ok(new TrainActionResponse
-                {
-                    Ok = res.Succeeded,
-                    Mode = "preflight",
-                    Output = string.IsNullOrWhiteSpace(text)
-                        ? (res.Succeeded ? "Registered 'PoPunkouterSoftware UNITE factory' scheduled task." : "Could not register scheduled task.")
-                        : text.Trim(),
-                });
-            })
+        app.MapPost("/api/global/factory/register-scheduler", () =>
+                Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict))
             .WithTags("Global")
             .WithName("RegisterGlobalFactoryScheduler")
             .RequireAuthorization()
@@ -480,171 +338,8 @@ internal static class GlobalFactoryEndpoints
             .RequireAuthorization()
             .RequireSameOrigin();
 
-        app.MapPost("/api/global/factory/prepare-batch", async (FactoryBatchRequest? body, GlobalDataStore data,
-                UniteBehaviourStore store, BehaviourLaptopTrainer laptop, LocalTrainingService local,
-                UniteFactoryCloudStore cloud, ComputeBackendService compute, FactoryCheckRunner checks,
-                TimeProvider clock, CancellationToken ct) =>
-            {
-                if (local.RepoRoot is not { } root)
-                    return Problem("Preparing a training batch requires running on your PC.", StatusCodes.Status409Conflict);
-
-                var targetHours = Math.Clamp(body?.Hours ?? 10, 1, 24);
-                var now = clock.GetUtcNow();
-                var existingRecords = await store.ListAsync(ct);
-                if (existingRecords is null)
-                    return Problem("Could not reach the behaviour store.", StatusCodes.Status503ServiceUnavailable);
-
-                var dynamicSkills = (await store.ListSkillsAsync(ct) ?? []).Select(s => s.ToSkillDto()).ToList();
-                var creatureKinds = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                foreach (var c in data.LoadUnite().Creatures)
-                {
-                    if (BehaviourIds.IsValid(c.Id))
-                        creatureKinds.TryAdd(c.Id, string.IsNullOrWhiteSpace(c.Kind) ? null : c.Kind);
-                }
-                var creaturesRoot = UnitePaths.CreaturesRoot(Path.Combine(root, "src", "PoPunkouterSoftware.Api"));
-                if (creaturesRoot is not null && Directory.Exists(creaturesRoot))
-                {
-                    foreach (var dir in Directory.EnumerateDirectories(creaturesRoot))
-                    {
-                        var id = Path.GetFileName(dir);
-                        var contract = Path.Combine(dir, "contract.json");
-                        if (!BehaviourIds.IsValid(id) || !File.Exists(contract))
-                            continue;
-                        string? kind = null;
-                        try
-                        {
-                            using var doc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(contract, ct));
-                            if (doc.RootElement.TryGetProperty("kind", out var kEl) && kEl.ValueKind == System.Text.Json.JsonValueKind.String)
-                                kind = kEl.GetString();
-                        }
-                        catch (System.Text.Json.JsonException)
-                        {
-                            // Keep null kind.
-                        }
-                        creatureKinds[id] = kind;
-                    }
-                }
-
-                var nonRetired = existingRecords.Where(r => !r.Retired).ToList();
-                var existingPairs = nonRetired
-                    .Select(r => (Creature: UniteCreatures.OrDefault(r.Creature), Skill: r.Skill))
-                    .ToHashSet();
-                var takenIds = nonRetired.Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var runnable = nonRetired
-                    .Where(r => r.Status != BehaviourStatuses.Complete && !BehaviourSkills.NeedsCode(r.Skill, dynamicSkills))
-                    .ToList();
-
-                const int maxBatchBehaviours = 5;
-                static int SkillOrder(string skill) => skill switch
-                {
-                    "stand" => 0,
-                    "walk" or "walk_slow" or "footwork" or "crawl" or "crawl_patrol" or "trot" or "run" or "scuttle" => 1,
-                    "hold_centre" => 3,
-                    _ => 2,
-                };
-
-                string[] candidateSkills = ["stand", "walk", "walk_slow", "footwork", "hold_centre"];
-                var targetCreature = runnable
-                    .OrderByDescending(r => laptop.UsesGpu(r.Skill, dynamicSkills))
-                    .ThenBy(r => SkillOrder(r.Skill))
-                    .ThenByDescending(r => r.Importance)
-                    .ThenBy(r => UniteCreatures.OrDefault(r.Creature), StringComparer.Ordinal)
-                    .Select(r => UniteCreatures.OrDefault(r.Creature))
-                    .FirstOrDefault()
-                    ?? creatureKinds
-                        .OrderBy(kv => kv.Key, StringComparer.Ordinal)
-                        .Where(kv => candidateSkills.Any(s => BehaviourSkills.Find(s, dynamicSkills) is not null && BehaviourSkills.Fits(s, kv.Value, dynamicSkills)))
-                        .Select(kv => kv.Key)
-                        .FirstOrDefault();
-
-                if (targetCreature is not null)
-                    runnable = runnable.Where(r => string.Equals(UniteCreatures.OrDefault(r.Creature), targetCreature, StringComparison.OrdinalIgnoreCase)).ToList();
-
-                double ItemHours(UniteBehaviourRecord r) =>
-                    TrainingSchedule.EstimateRunHours(laptop.UsesGpu(r.Skill, dynamicSkills), quick: false, r.Skill, minTrainingHours: r.MinTrainingHours) + 0.15;
-
-                var estimatedHours = runnable.Sum(ItemHours);
-                if (targetCreature is not null)
-                {
-                    var kind = creatureKinds.GetValueOrDefault(targetCreature);
-                    foreach (var skill in candidateSkills)
-                    {
-                        if (runnable.Count >= maxBatchBehaviours || estimatedHours >= targetHours)
-                            break;
-                        var skillMeta = BehaviourSkills.Find(skill, dynamicSkills);
-                        if (skillMeta is null)
-                            continue;
-                        if (existingPairs.Contains((targetCreature, skill)) || !BehaviourSkills.Fits(skill, kind, dynamicSkills))
-                            continue;
-                        var bid = BehaviourSkills.MakeId(targetCreature, skill);
-                        if (takenIds.Contains(bid))
-                            continue;
-                        var title = skill.Replace('_', ' ');
-                        if (title.Length > 0)
-                            title = char.ToUpperInvariant(title[0]) + title[1..];
-                        var record = new UniteBehaviourRecord
-                        {
-                            Id = bid,
-                            Title = title,
-                            Creature = targetCreature,
-                            Skill = skill,
-                            Description = "Added by Prepare batch.",
-                            Importance = 5,
-                            Status = BehaviourStatuses.NotTrained,
-                            Requirements = skillMeta.Label,
-                            Queued = true,
-                            UpdatedAt = now,
-                        };
-                        var write = await store.AddAsync(record, ct);
-                        if (write != UniteBehaviourWrite.Ok)
-                            continue;
-                        takenIds.Add(bid);
-                        existingPairs.Add((targetCreature, skill));
-                        runnable.Add(record);
-                        estimatedHours += ItemHours(record);
-                    }
-                }
-
-                var ordered = runnable
-                    .OrderByDescending(r => laptop.UsesGpu(r.Skill, dynamicSkills))
-                    .ThenBy(r => SkillOrder(r.Skill))
-                    .ThenByDescending(r => r.Importance)
-                    .ThenBy(r => r.Creature, StringComparer.Ordinal)
-                    .ThenBy(r => r.Skill, StringComparer.Ordinal)
-                    .Take(maxBatchBehaviours)
-                    .ToList();
-
-                foreach (var r in ordered)
-                {
-                    if (!r.Queued)
-                    {
-                        var (foundExisting, current, etag) = await store.GetAsync(r.Id, ct);
-                        if (foundExisting == UniteBehaviourWrite.Ok && current is not null && !current.Queued)
-                            await store.ReplaceAsync(current with { Queued = true, UpdatedAt = now }, etag, ct);
-                    }
-                    FactoryStatusReader.ResetBehaviourAttempts(root, UniteCreatures.OrDefault(r.Creature), r.Skill);
-                }
-
-                var orderedIds = ordered.Select(r => $"behaviour:{r.Id}").ToList();
-                var labels = ordered.ToDictionary(
-                    r => $"behaviour:{r.Id}",
-                    r => $"{UniteCreatures.OrDefault(r.Creature)}: {r.Title}",
-                    StringComparer.Ordinal);
-                FactoryPriorities.Save(root, orderedIds, now, labels);
-                FactoryControls.SetPaused(root, true, now);
-                FactoryControls.SetAutoCreate(root, false, now);
-                if (cloud.IsEnabled)
-                {
-                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
-                    _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
-                }
-                checks.CheckSoon();
-
-                var status = FactoryStatusReader.ReadFile(root);
-                status.ComputeBackends = compute.GetComputeBackends();
-                status.ColabUsage = compute.GetColabUsage();
-                return Results.Ok(status);
-            })
+        app.MapPost("/api/global/factory/prepare-batch", () =>
+                Problem(AzureOnlyFactoryMessage, StatusCodes.Status409Conflict))
             .WithTags("Global")
             .WithName("PrepareGlobalFactoryBatch")
             .RequireAuthorization()
@@ -674,8 +369,16 @@ internal static class GlobalFactoryEndpoints
         var cloudRequests = await requestsTask;
         var checkRequestedAt = await checkTask;
         FactoryStatusReader.ApplyCloudOverlay(remote, controlsNode, priorities, labels, cloudRequests, checkRequestedAt);
-        remote.ComputeBackends = compute.GetComputeBackends(
-            enabledDevicesOverride: controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices);
+
+        // Azure-managed factory is cloud-only: strip laptop CPU/GPU from controls, compute chips, and idle lanes.
+        var savedDevices = controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices;
+        IReadOnlyList<string> cloudDevices = savedDevices is null
+            ? ComputeBackendIds.CloudOnly
+            : [.. savedDevices.Where(d => !ComputeBackendIds.IsLocal(d))];
+        remote.ComputeBackends = compute.GetComputeBackends(enabledDevicesOverride: cloudDevices)
+            .Where(b => !ComputeBackendIds.IsLocal(b.Id))
+            .ToList();
+        remote.Factory.Lanes.RemoveAll(l => ComputeBackendIds.IsLocal(l.Id) && l.BusyUntil is null);
         remote.ColabUsage = compute.GetColabUsage();
         remote.CloudCredits = CloudCreditsReader.Read(contentRoot);
         return remote;

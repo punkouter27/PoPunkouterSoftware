@@ -22,7 +22,7 @@
                         : "Azure · Cloud mode";
                 var hostTitle = host.IsLocalPc
                     ? $"Local PC: full access (import, {(host.HasLaptopGpu ? "GPU" : "CPU")} / cloud training, complete, copy to apps)."
-                    : SyncNote ?? "Azure cloud mode: browse, edit, cloud training, 3D viewer and Playground. Laptop training & repo copies run on localhost:8000.";
+                    : SyncNote ?? "Azure cloud mode: add/refine/delete models, create/train/complete behaviors, 3D viewer, Playground, and GitHub repo exports.";
                 <a href="/global/factory" class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" title="@hostTitle" aria-label="@syncText">
                     <SeverityBadge Tone="@(host.IsLocalPc ? StatusTone.Good : SyncedAt is not null ? StatusTone.Info : StatusTone.Warn)"
                                    Text="@syncText" />

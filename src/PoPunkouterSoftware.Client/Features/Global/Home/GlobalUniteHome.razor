@@ -649,8 +649,9 @@
                                                         @{
                                                             var item = node.Item;
                                                             var queuePos = UniteHomeTree.QueuePosition(item, _factory);
-                                                            var confirmingDelete = !string.IsNullOrWhiteSpace(item.BehaviourId)
-                                                                && string.Equals(_confirmDeleteBehaviourId, item.BehaviourId, StringComparison.Ordinal);
+                                                            var deleteKey = DeleteRowKey(item);
+                                                            var confirmingDelete = deleteKey is not null
+                                                                && string.Equals(_confirmDeleteBehaviourId, deleteKey, StringComparison.Ordinal);
                                                             var readyToComplete = UniteHomeTree.IsReadyToComplete(item) && !UniteHomeTree.IsCompleteBehaviour(item) && CanComplete;
                                                         }
                                                         <div class="unite-action-buttons" @onclick:stopPropagation="true">
@@ -659,7 +660,7 @@
                                                                 <span class="app-note">Delete?</span>
                                                                 <RadzenButton Text="Yes" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
                                                                               Disabled="@(_deletingBehaviourId is not null || _deletingAllBehaviours)"
-                                                                              IsBusy="@string.Equals(_deletingBehaviourId, item.BehaviourId, StringComparison.Ordinal)"
+                                                                              IsBusy="@string.Equals(_deletingBehaviourId, deleteKey, StringComparison.Ordinal)"
                                                                               Click="@(() => DeleteBehaviourRowAsync(item))"
                                                                               aria-label="@($"Yes, delete {item.Name}")" />
                                                                 <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
@@ -719,7 +720,7 @@
                                                                     <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text"
                                                                                   Size="ButtonSize.ExtraSmall"
                                                                                   Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
-                                                                                  Click="@(() => _confirmDeleteBehaviourId = item.BehaviourId)"
+                                                                                  Click="@(() => _confirmDeleteBehaviourId = deleteKey)"
                                                                                   aria-label="@($"Delete {item.Name}")" title="@($"Delete {item.Name}")" />
                                                                 }
                                                             }

@@ -18,8 +18,17 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
     LocalTrainingService local, UniteCloudCreatures cloudModels, UniteCloudBrains cloudBrains, UniteToolsClient tools,
-    ComputeBackendService compute, GlobalDataStore dataStore, TimeProvider clock, UniteHistoryService history, ILogger<TrainingWiper> logger)
+    ComputeBackendService compute, GlobalDataStore dataStore, IConfiguration config, TimeProvider clock, UniteHistoryService history, ILogger<TrainingWiper> logger)
 {
+    private string GitHubOwner => config["AppScan:Owner"] is { Length: > 0 } owner ? owner : "punkouter27";
+    private string? GitHubToken => config["GitHub:PersonalAccessToken"] is { Length: > 0 } pat ? pat : null;
+
+    private bool CanDeleteLocalModels =>
+        laptop.IsAvailable && local.RepoRoot is { } root && File.Exists(RemoverScript(root));
+
+    private bool CanDeleteRepoModelRemotely =>
+        tools.IsConfigured && !string.IsNullOrWhiteSpace(GitHubToken);
+
     /// <summary>An outcome the endpoint turns into a response: a result (200), or a status code and the reason.</summary>
     public sealed record Outcome(TrainingDeleteResultDto? Result, int Status, string? Problem)
     {
@@ -30,9 +39,9 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     private static Outcome TableUnavailable() => Outcome.Refused(StatusCodes.Status503ServiceUnavailable,
         "The behaviour table cannot be reached right now, so nothing was deleted. Try again in a minute.");
 
-    /// <summary>Null when models and published brains can be deleted here, else why not (plain words for the page).</summary>
+    /// <summary>Null when models and published brains can be deleted here (PC or Azure via tools service + GitHub), else why not.</summary>
     public string? ModelDeleteUnavailable =>
-        laptop.IsAvailable && local.RepoRoot is { } root && File.Exists(RemoverScript(root))
+        CanDeleteLocalModels || CanDeleteRepoModelRemotely
             ? null
             : "Models and brains are managed on your PC: open http://localhost:8000 there to delete them.";
 
@@ -59,7 +68,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     /// <summary>Model ids currently deployed in sibling UNITE apps (for the Step 1 UI).</summary>
     public List<string> DeployedModelIds()
     {
-        if (ModelDeleteUnavailable is not null || local.RepoRoot is not { } root)
+        if (!CanDeleteLocalModels || local.RepoRoot is not { } root)
             return [UniteCreatures.R1];
 
         var deployed = ScanDeployed();
@@ -87,7 +96,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     /// </summary>
     public async Task<int> PruneOrphanBehavioursAsync(CancellationToken ct)
     {
-        if (ModelDeleteUnavailable is not null || local.RepoRoot is not { } root)
+        if (!CanDeleteLocalModels || local.RepoRoot is not { } root)
             return 0;
 
         var creaturesDir = Path.Combine(UnitePaths.UniteDir(root), "creatures");
@@ -149,7 +158,7 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
     }
 
     /// <summary>Delete behaviour: the behaviour, its runs, their files, and any non-deployed published brains it produced.</summary>
-    public async Task<Outcome> DeleteBehaviourAsync(string id, CancellationToken ct)
+    public async Task<Outcome> DeleteBehaviourAsync(string id, bool force = false, CancellationToken ct = default)
     {
         var (found, record, _) = await store.GetAsync(id, ct);
         if (found == UniteBehaviourWrite.Missing)
@@ -162,18 +171,30 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             return TableUnavailable();
 
         var result = new TrainingDeleteResultDto();
-        if (await DeleteBehavioursAsync([record], result, deleteRows: true, ct) is { } refused)
+        if (await DeleteBehavioursAsync([record], result, deleteRows: true, ct, stopRunning: force) is { } refused)
             return refused;
 
-        if (ModelDeleteUnavailable is null && versions.Count > 0)
+        if (versions.Count > 0)
         {
             var shas = versions.Select(v => v.PolicySha256).Where(s => !string.IsNullOrWhiteSpace(s))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (shas.Count > 0)
             {
-                var matching = ReadPublishedBrains().Where(b => shas.Contains(b.PolicySha256)).ToList();
-                if (matching.Count > 0)
-                    await RemovePublishedBrainsAsync(matching, ScanDeployed(), result, ct);
+                if (CanDeleteLocalModels)
+                {
+                    var matching = ReadPublishedBrains().Where(b => shas.Contains(b.PolicySha256)).ToList();
+                    if (matching.Count > 0)
+                        await RemovePublishedBrainsAsync(matching, ScanDeployed(), result, ct);
+                }
+                else if (tools.IsConfigured || cloudBrains.IsEnabled)
+                {
+                    foreach (var sha in shas)
+                    {
+                        var (removed, _) = await RemoveCloudBrainByShaAsync(sha, ct);
+                        if (removed)
+                            result.Brains.Add(sha[..Math.Min(12, sha.Length)]);
+                    }
+                }
             }
         }
 
@@ -348,19 +369,37 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         HashSet<string> versionShas, HashSet<string> deletedNamePrefixes, CancellationToken ct)
     {
         var brainsResult = new TrainingDeleteResultDto();
-        if (ModelDeleteUnavailable is not null)
-            return brainsResult;
-        var matching = ReadPublishedBrains()
-            .Where(b => versionShas.Contains(b.PolicySha256)
-                || deletedNamePrefixes.Any(prefix =>
-                    string.Equals(b.Name, prefix, StringComparison.OrdinalIgnoreCase)
-                    || b.Name.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)))
-            .ToList();
-        if (matching.Count > 0)
+        if (CanDeleteLocalModels)
         {
-            await RemovePublishedBrainsAsync(matching, ScanDeployed(), brainsResult, ct);
-            if (cloudBrains.IsEnabled)
+            var matching = ReadPublishedBrains()
+                .Where(b => versionShas.Contains(b.PolicySha256)
+                    || deletedNamePrefixes.Any(prefix =>
+                        string.Equals(b.Name, prefix, StringComparison.OrdinalIgnoreCase)
+                        || b.Name.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (matching.Count > 0)
+            {
+                await RemovePublishedBrainsAsync(matching, ScanDeployed(), brainsResult, ct);
+                if (cloudBrains.IsEnabled)
+                    await cloudBrains.RefreshAsync(ct);
+            }
+        }
+        else if (tools.IsConfigured || cloudBrains.IsEnabled)
+        {
+            if (cloudBrains.IsEnabled && cloudBrains.Current.ReadAt == DateTimeOffset.MinValue)
                 await cloudBrains.RefreshAsync(ct);
+            var matching = cloudBrains.Current.Brains
+                .Where(b => versionShas.Contains(b.PolicySha256)
+                    || deletedNamePrefixes.Any(prefix =>
+                        string.Equals(b.Name, prefix, StringComparison.OrdinalIgnoreCase)
+                        || b.Name.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            foreach (var brain in matching)
+            {
+                var (removed, _) = await RemoveCloudBrainByShaAsync(brain.PolicySha256, ct);
+                if (removed)
+                    brainsResult.Brains.Add(brain.Name);
+            }
         }
         return brainsResult;
     }
@@ -381,16 +420,18 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             await cloudModels.RefreshAsync(ct);
 
         var hasCloud = cloudModels.Current.Has(id);
-        var canDeleteLocal = ModelDeleteUnavailable is null && local.RepoRoot is not null;
+        var canDeleteLocal = CanDeleteLocalModels && local.RepoRoot is not null;
+        var canDeleteRemoteRepo = !canDeleteLocal && CanDeleteRepoModelRemotely;
         var hasLocalDir = canDeleteLocal && Directory.Exists(UnitePaths.CreatureDir(local.RepoRoot!, id));
         var inRepoCatalog = dataStore.LoadUnite().Creatures.Any(c => !c.Cloud && string.Equals(c.Id, id, StringComparison.Ordinal));
         var inLocalCatalog = canDeleteLocal && inRepoCatalog;
+        var inRemoteRepoCatalog = canDeleteRemoteRepo && inRepoCatalog;
 
-        if (!canDeleteLocal && (inRepoCatalog || !hasCloud))
+        if (!canDeleteLocal && !canDeleteRemoteRepo && (inRepoCatalog || !hasCloud))
             return Outcome.Refused(StatusCodes.Status409Conflict, ModelDeleteUnavailable!);
-        if (hasCloud && !hasLocalDir && !inLocalCatalog && CloudModelDeleteUnavailable is { } cloudWhy)
+        if (hasCloud && !hasLocalDir && !inLocalCatalog && !inRemoteRepoCatalog && CloudModelDeleteUnavailable is { } cloudWhy)
             return Outcome.Refused(StatusCodes.Status409Conflict, cloudWhy);
-        if (!hasCloud && !hasLocalDir && !inLocalCatalog)
+        if (!hasCloud && !hasLocalDir && !inLocalCatalog && !inRemoteRepoCatalog)
             return Outcome.Refused(StatusCodes.Status404NotFound, $"There is no model '{id}'.");
 
         var deployed = canDeleteLocal ? ScanDeployed() : new DeployedUniteAssets();
@@ -481,41 +522,70 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         }
 
         // 5. Delete cloud model and cloud brains when configured / present.
-        // Local models skip ca-unite-tools (which scales to zero and only removes cloud-only model brains).
-        var hasCloudBrains = cloudBrains.Current.Brains.Any(b => string.Equals(UniteCreatures.OrDefault(b.Creature), id, StringComparison.Ordinal));
-        if (hasCloud || (!canDeleteLocal && tools.IsConfigured && hasCloudBrains))
+        // Remote repo-model deletes (Azure) prune brains and push remove_model.py via ca-unite-tools (which owns blob write RBAC).
+        if (inRemoteRepoCatalog)
         {
-            if (CloudModelDeleteUnavailable is { } unavailableCloud)
+            var (removedBrains, brainProblem) = await tools.RemoveBrainsAsync(id, allowBuiltIn: true, keepBlobs: true, ct);
+            foreach (var name in removedBrains)
             {
-                result.Notes.Add($"Cloud traces were kept: {unavailableCloud}");
+                if (!result.Brains.Contains(name, StringComparer.Ordinal))
+                    result.Brains.Add(name);
             }
-            else
-            {
-                var (removedCloudBrains, unpublishProblem) = await tools.RemoveBrainsAsync(id, ct);
-                foreach (var name in removedCloudBrains)
-                {
-                    if (!result.Brains.Contains(name, StringComparer.Ordinal))
-                        result.Brains.Add(name);
-                }
-                if (unpublishProblem is not null)
-                    result.Notes.Add($"Its cloud brains were kept: {unpublishProblem}");
-                else if (removedCloudBrains.Count > 0)
-                    await cloudBrains.RefreshAsync(ct);
+            if (brainProblem is not null)
+                result.Notes.Add($"Its cloud brains were kept: {brainProblem}");
+            else if (removedBrains.Count > 0 && cloudBrains.IsEnabled)
+                await cloudBrains.RefreshAsync(ct);
 
-                if (hasCloud)
+            var (repoStatus, sha, repoProblem) = await tools.DeleteRepoModelAsync(
+                id, GitHubOwner, "PoPunkouterSoftware", GitHubToken!, ct);
+            if (repoProblem is not null)
+                return Outcome.Refused(repoStatus, repoProblem);
+
+            if (!result.Models.Contains(id, StringComparer.Ordinal))
+                result.Models.Add(id);
+            dataStore.MarkModelDeleted(id);
+            if (hasCloud)
+                await cloudModels.RefreshAsync(ct);
+            if (!string.IsNullOrWhiteSpace(sha))
+                result.Notes.Add($"Removed '{id}' from PoPunkouterSoftware on GitHub (commit {sha}); Azure will redeploy shortly.");
+        }
+        else
+        {
+            var hasCloudBrains = cloudBrains.Current.Brains.Any(b => string.Equals(UniteCreatures.OrDefault(b.Creature), id, StringComparison.Ordinal));
+            if (hasCloud || (!canDeleteLocal && tools.IsConfigured && hasCloudBrains))
+            {
+                if (CloudModelDeleteUnavailable is { } unavailableCloud)
                 {
-                    var (status, problem) = await tools.DeleteAsync(id, ct);
-                    if (problem is not null && status != StatusCodes.Status404NotFound)
+                    result.Notes.Add($"Cloud traces were kept: {unavailableCloud}");
+                }
+                else
+                {
+                    var (removedCloudBrains, unpublishProblem) = await tools.RemoveBrainsAsync(id, ct);
+                    foreach (var name in removedCloudBrains)
                     {
-                        if (!canDeleteLocal)
-                            return Outcome.Refused(status, problem);
-                        result.Notes.Add($"Cloud model blobs could not be deleted: {problem}");
+                        if (!result.Brains.Contains(name, StringComparer.Ordinal))
+                            result.Brains.Add(name);
                     }
-                    else
+                    if (unpublishProblem is not null)
+                        result.Notes.Add($"Its cloud brains were kept: {unpublishProblem}");
+                    else if (removedCloudBrains.Count > 0)
+                        await cloudBrains.RefreshAsync(ct);
+
+                    if (hasCloud)
                     {
-                        await cloudModels.RefreshAsync(ct);
-                        if (!result.Models.Contains(id, StringComparer.Ordinal))
-                            result.Models.Add(id);
+                        var (status, problem) = await tools.DeleteAsync(id, ct);
+                        if (problem is not null && status != StatusCodes.Status404NotFound)
+                        {
+                            if (!canDeleteLocal)
+                                return Outcome.Refused(status, problem);
+                            result.Notes.Add($"Cloud model blobs could not be deleted: {problem}");
+                        }
+                        else
+                        {
+                            await cloudModels.RefreshAsync(ct);
+                            if (!result.Models.Contains(id, StringComparer.Ordinal))
+                                result.Models.Add(id);
+                        }
                     }
                 }
             }
@@ -578,9 +648,9 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
             return TableUnavailable();
         result.Behaviours = [.. records.Select(r => r.Title).Order(StringComparer.Ordinal)];
 
-        if (ModelDeleteUnavailable is { } why)
+        if (!CanDeleteLocalModels)
         {
-            result.Notes.Add($"Models and brains were kept: {why} Press Delete ALL there to delete them.");
+            result.Notes.Add("Models and brains were kept: Delete ALL of repo files runs on your PC (http://localhost:8000).");
         }
         else
         {
