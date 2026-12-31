@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training report</title>
+<style>
+:root { --bg:#f7f8fa; --panel:#fff; --text:#1b2330; --muted:#5d6b7e; --line:#dde3ea; --accent:#2f6fde;
+  --ok:#1f8a4c; --okbg:#e3f4ea; --no:#b3401f; --nobg:#fbe9e3; --mid:#946200; --midbg:#fbf1d9; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f141b; --panel:#171e27; --text:#e5ebf2; --muted:#9aa8ba;
+  --line:#2a3542; --accent:#6ea2ff; --ok:#5fd38d; --okbg:#173326; --no:#ff8b6b; --nobg:#3a1f17; --mid:#f0c14b;
+  --midbg:#3a2f12; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 "Segoe UI",system-ui,sans-serif; }
+.wrap { max-width:980px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:18px; margin:32px 0 10px; }
+.muted { color:var(--muted); font-size:13.5px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.verdict { border-left:6px solid var(--line); margin-top:18px; }
+.verdict.ok { border-left-color:var(--ok); background:var(--okbg); }
+.verdict.no { border-left-color:var(--no); background:var(--nobg); }
+.verdict.mid { border-left-color:var(--mid); background:var(--midbg); }
+.verdict strong { font-size:17px; }
+.unite { font-size:14px; }
+svg { width:100%; height:auto; } .line { fill:none; stroke:var(--accent); stroke-width:2.5; }
+.grid { stroke:var(--line); } .tick { fill:var(--muted); font-size:11px; }
+.mark { stroke:var(--mid); stroke-dasharray:4 4; }
+.tablewrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; min-width:640px; }
+th, td { text-align:left; vertical-align:top; padding:9px 8px; border-bottom:1px solid var(--line); }
+th { font-size:12.5px; color:var(--muted); font-weight:600; }
+td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pill { display:inline-block; padding:1px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+.pill.ok { color:var(--ok); background:var(--okbg); } .pill.no { color:var(--no); background:var(--nobg); }
+ul.checks { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+ul.checks li { display:flex; gap:10px; align-items:flex-start; }
+ul.checks .tick { font-size:18px; width:22px; flex:none; }
+ul.checks li.ok .tick { color:var(--ok); } ul.checks li.no .tick { color:var(--no); }
+pre { white-space:pre-wrap; word-break:break-word; font-size:12px; }
+code { font-size:13px; }
+</style></head><body><div class="wrap">
+<p class="muted">Training report &middot; 2026-12-30</p>
+<h1>UNITE: crouch_hide on armored_racing_crab</h1>
+<p class="muted">Brain <code>armored_racing_crab_aero_crouch_20261230_053457</code></p>
+
+<div class="card verdict ok"><strong>Meets the UNITE framework: ready for every app, no retraining.</strong><br>It passed every test condition and is in the shared brain store.</div>
+
+<h2>What UNITE means</h2>
+<div class="card unite">Every Po app shares the same robot models and the same brain format. <strong>The UNITE framework
+means training a model and its brain once, so both can be used in every app without retraining.</strong> A brain counts
+only when it passes all 10 test conditions below and is in the shared brain store; then any app can load it as it is.
+All training follows it.</div>
+
+<h2>What happened in training</h2>
+<div class="card"><p>The goal was to teach the armored_racing_crab robot to do 'crouch_hide'. A brain is a small neural network: it reads the robot's senses 50 times a second and decides how to move every joint.</p><p>In 8 minutes on the training computer, 4,096 copies of the robot practised at the same time, in a physics simulator. Together they lived through 49.2 million moments, about 273 hours of practice for a single robot.</p><p>Each copy got points for staying upright and steady, and lost points for falling, jerking or straining its motors. After every round the brain was nudged towards whatever earned more points.</p><p>From the start every copy faced the full mix of conditions: slippery and grippy floors, ramps, bumps, shoves, extra weight, tired motors, slow reactions and fuzzy senses.</p><p>Then the finished brain was tested, without any practice randomness, on each of the 5 conditions below. The goal for every condition: at most one fall a minute.</p>
+<p class="muted">How long a practising robot stayed up before falling or its round ended (longer is better):</p>
+<svg viewBox='0 0 720 260' role='img' aria-label='How long the robot stayed up in practice, over the run'><line x1='48' x2='708' y1='226.0' y2='226.0' class='grid'/><line x1='48' x2='708' y1='173.0' y2='173.0' class='grid'/><line x1='48' x2='708' y1='120.0' y2='120.0' class='grid'/><line x1='48' x2='708' y1='67.0' y2='67.0' class='grid'/><line x1='48' x2='708' y1='14.0' y2='14.0' class='grid'/><text x='42' y='230.0' class='tick' text-anchor='end'>0s</text><text x='42' y='177.0' class='tick' text-anchor='end'>4s</text><text x='42' y='124.0' class='tick' text-anchor='end'>8s</text><text x='42' y='71.0' class='tick' text-anchor='end'>12s</text><text x='42' y='18.0' class='tick' text-anchor='end'>16s</text><text x='48.0' y='248' class='tick' text-anchor='middle'>0 min</text><text x='213.0' y='248' class='tick' text-anchor='middle'>2 min</text><text x='378.0' y='248' class='tick' text-anchor='middle'>4 min</text><text x='543.0' y='248' class='tick' text-anchor='middle'>5 min</text><text x='708.0' y='248' class='tick' text-anchor='middle'>7 min</text><path d='M53.1,219.8 L54.1,219.8 L55.1,219.8 L56.1,219.8 L57.1,219.8 L58.1,219.8 L59.2,219.8 L60.2,219.8 L61.2,219.8 L62.2,219.8 L63.2,219.8 L64.2,219.8 L65.2,219.8 L66.2,219.8 L67.2,219.8 L68.1,219.8 L69.0,219.8 L70.0,219.8 L70.9,219.8 L71.9,219.8 L72.8,219.8 L73.8,219.8 L74.7,219.8 L75.7,208.9 L76.7,197.9 L77.7,186.9 L78.7,175.9 L79.7,165.0 L80.7,154.0 L81.8,143.0 L82.9,132.0 L83.9,121.1 L85.0,110.1 L86.0,99.1 L87.1,88.1 L88.2,77.2 L89.3,66.2 L90.4,55.2 L91.5,44.2 L92.6,33.3 L93.7,33.3 L94.8,33.3 L96.0,33.3 L97.1,33.3 L98.2,33.3 L99.3,33.3 L100.4,33.3 L101.5,33.3 L102.6,33.3 L103.8,33.3 L104.9,33.3 L106.1,33.3 L107.2,33.3 L108.3,33.3 L109.4,33.3 L110.5,33.3 L111.6,33.3 L112.7,33.3 L113.9,33.3 L115.0,33.3 L116.1,33.3 L117.2,33.3 L118.3,33.3 L119.4,33.3 L120.6,33.3 L121.7,33.3 L122.8,33.3 L123.9,33.3 L125.0,33.3 L126.1,33.3 L127.2,33.3 L128.3,33.3 L129.5,33.3 L130.5,33.3 L131.7,33.3 L132.8,33.3 L134.0,33.3 L135.1,33.3 L136.1,33.3 L137.2,33.3 L138.2,33.3 L139.4,33.3 L140.5,33.3 L141.7,33.3 L142.8,33.3 L144.0,33.3 L145.1,33.3 L146.2,33.3 L147.4,33.3 L148.5,33.3 L149.6,33.3 L150.8,33.3 L151.9,33.3 L153.1,33.3 L154.2,33.3 L155.3,33.3 L156.4,33.3 L157.5,33.3 L158.6,33.3 L159.8,33.3 L160.9,33.3 L162.0,33.3 L163.2,33.3 L164.3,33.3 L165.5,33.3 L166.6,33.3 L167.8,33.3 L168.9,33.3 L170.0,33.3 L171.2,33.3 L172.4,33.3 L173.6,33.3 L174.7,33.3 L176.0,33.3 L177.2,33.3 L178.2,33.3 L179.3,33.3 L180.4,33.3 L181.6,33.3 L182.8,33.3 L184.1,33.3 L185.3,33.3 L186.5,33.3 L187.7,33.3 L188.9,33.3 L190.1,33.3 L191.2,33.3 L192.5,33.3 L193.7,33.3 L194.8,33.3 L196.0,33.3 L197.1,33.3 L198.3,33.3 L199.5,33.3 L200.6,33.3 L201.8,33.3 L203.1,33.3 L204.3,33.3 L205.5,33.3 L206.8,33.3 L208.0,33.3 L209.1,33.3 L210.3,33.3 L211.5,33.3 L212.7,33.3 L214.0,33.3 L215.2,33.3 L216.4,33.3 L217.7,33.3 L218.9,33.3 L220.1,33.3 L221.4,33.3 L222.6,33.3 L223.8,33.3 L225.0,33.3 L226.3,33.3 L227.5,33.3 L228.6,33.3 L229.8,33.3 L231.0,33.3 L232.3,33.3 L233.5,33.3 L234.7,33.3 L236.0,33.3 L237.2,33.3 L238.5,33.3 L239.7,33.3 L241.0,33.3 L242.2,33.3 L243.5,33.3 L244.8,33.3 L246.0,33.3 L247.3,33.3 L248.6,33.3 L249.9,33.3 L251.2,33.3 L252.4,33.3 L253.7,33.3 L255.0,33.3 L256.3,33.3 L257.7,33.3 L259.0,33.3 L260.3,33.3 L261.6,33.3 L262.9,33.3 L264.2,33.3 L265.5,33.3 L266.7,33.3 L268.0,33.3 L269.3,33.3 L270.6,33.3 L271.9,33.3 L273.2,33.3 L274.4,33.3 L275.7,33.3 L277.0,33.3 L278.4,33.3 L279.8,33.3 L281.3,33.3 L282.9,33.3 L284.4,33.3 L285.8,33.3 L287.2,33.3 L288.6,33.3 L289.9,33.3 L291.2,33.3 L292.6,33.3 L293.9,33.3 L295.3,33.3 L296.6,33.3 L297.9,33.3 L299.3,33.3 L300.6,33.3 L301.9,33.3 L303.3,33.3 L304.6,33.3 L306.0,33.3 L307.3,33.3 L308.6,33.3 L309.9,33.3 L311.2,33.3 L312.5,33.3 L313.8,33.3 L315.1,33.3 L316.5,33.3 L317.8,33.3 L319.1,33.3 L320.4,33.3 L321.6,33.3 L322.9,33.3 L324.3,33.3 L325.6,33.3 L326.9,33.3 L328.2,33.3 L329.6,33.3 L331.0,33.3 L332.4,33.3 L333.8,33.3 L335.2,33.3 L336.6,33.3 L337.9,33.3 L339.2,33.3 L340.6,33.3 L341.9,33.3 L343.4,33.3 L344.7,33.3 L346.1,33.3 L347.5,33.3 L348.8,33.3 L350.2,33.3 L351.4,33.3 L352.8,33.3 L354.1,33.3 L355.5,33.3 L356.9,33.3 L358.2,33.3 L359.5,33.3 L360.8,33.3 L362.1,33.3 L363.5,33.3 L364.9,33.3 L366.2,33.3 L367.6,33.3 L369.0,33.3 L370.3,33.3 L371.7,33.3 L373.1,33.3 L374.5,33.3 L375.8,33.3 L377.2,33.3 L378.5,33.3 L379.9,33.3 L381.3,33.3 L382.7,33.3 L384.1,33.3 L385.5,33.3 L386.9,33.3 L388.3,33.3 L389.6,33.3 L391.0,33.3 L392.5,33.3 L393.8,33.3 L395.2,33.3 L396.5,33.3 L397.9,33.3 L399.3,33.3 L400.7,33.3 L402.0,33.3 L403.3,33.3 L404.7,33.3 L406.1,33.3 L407.4,33.3 L408.8,33.3 L410.3,33.3 L411.8,33.3 L413.2,33.3 L414.6,33.3 L416.0,33.3 L417.4,33.3 L418.8,33.3 L420.2,33.3 L421.6,33.3 L423.0,33.3 L424.4,33.3 L425.9,33.3 L427.3,33.3 L428.7,33.3 L430.0,33.3 L431.5,33.3 L432.9,33.3 L434.3,33.3 L435.7,33.3 L437.0,33.3 L438.3,33.3 L439.7,33.3 L441.0,33.3 L442.4,33.3 L443.9,33.3 L445.2,33.3 L446.6,33.3 L448.0,33.3 L449.5,33.3 L450.9,33.3 L452.3,33.3 L453.8,33.3 L455.3,33.3 L456.7,33.3 L458.1,33.3 L459.6,33.3 L461.1,33.3 L462.5,33.3 L463.9,33.3 L465.3,33.3 L466.7,33.3 L468.2,33.3 L469.5,33.3 L470.9,33.3 L472.4,33.3 L473.8,33.3 L475.3,33.3 L476.7,33.3 L478.1,33.3 L479.5,33.3 L480.9,33.3 L482.3,33.3 L483.6,33.3 L485.0,33.3 L486.5,33.3 L487.9,33.3 L489.3,33.3 L490.8,33.3 L492.2,33.3 L493.5,33.3 L494.9,33.3 L496.4,33.3 L497.7,33.3 L499.2,33.3 L500.6,33.3 L502.1,33.3 L503.5,33.3 L505.0,33.3 L506.4,33.3 L507.9,33.3 L509.3,33.3 L510.7,33.3 L512.2,33.3 L513.6,33.3 L515.0,33.3 L516.5,33.3 L517.9,33.3 L519.4,33.3 L520.9,33.3 L522.4,33.3 L523.8,33.3 L525.2,33.3 L526.5,33.3 L527.9,33.3 L529.4,33.3 L530.7,33.3 L532.0,33.3 L533.4,33.3 L534.9,33.3 L536.3,33.3 L537.8,33.3 L539.2,33.3 L540.7,33.3 L542.1,33.3 L543.6,33.3 L545.1,33.3 L546.6,33.3 L548.0,33.3 L549.4,33.3 L550.8,33.3 L552.2,33.3 L553.7,33.3 L555.2,33.3 L556.6,33.3 L558.1,33.3 L559.6,33.3 L561.1,33.3 L562.5,33.3 L563.9,33.3 L565.5,33.3 L567.0,33.3 L568.5,33.3 L569.8,33.3 L571.2,33.3 L572.8,33.3 L574.2,33.3 L575.7,33.3 L577.2,33.3 L578.6,33.3 L580.1,33.3 L581.5,33.3 L583.0,33.3 L584.4,33.3 L585.9,33.3 L587.3,33.3 L588.9,33.3 L590.4,33.3 L591.8,33.3 L593.2,33.3 L594.6,33.3 L596.2,33.3 L597.7,33.3 L599.1,33.3 L600.6,33.3 L602.0,33.3 L603.5,33.3 L604.9,33.3 L606.3,33.3 L607.8,33.3 L609.3,33.3 L610.8,33.3 L612.3,33.3 L613.7,33.3 L615.3,33.3 L616.6,33.3 L618.0,33.3 L619.4,33.3 L620.9,33.3 L622.4,33.3 L623.8,33.3 L625.2,33.3 L626.7,33.3 L628.1,33.3 L629.5,33.3 L631.0,33.3 L632.5,33.3 L634.0,33.3 L635.5,33.3 L636.9,33.3 L638.5,33.3 L640.0,33.3 L641.5,33.3 L642.9,33.3 L644.4,33.3 L645.9,33.3 L647.3,33.3 L648.9,33.3 L650.3,33.3 L651.8,33.3 L653.2,33.3 L654.7,33.3 L656.2,33.3 L657.7,33.3 L659.2,33.3 L660.7,33.3 L662.2,33.3 L663.6,33.3 L665.0,33.3 L666.5,33.3 L667.9,33.3 L669.2,33.3 L670.7,33.3 L672.1,33.3 L673.5,33.3 L675.0,33.3 L676.5,33.3 L677.9,33.3 L679.5,33.3 L681.0,33.3 L682.5,33.3 L683.9,33.3 L685.4,33.3 L686.8,33.3 L688.3,33.3 L689.8,33.3 L691.4,33.3 L692.9,33.3 L694.4,33.3 L695.9,33.3 L697.4,33.3 L699.0,33.3 L700.5,33.3 L702.0,33.3 L703.5,33.3 L705.0,33.3 L706.5,33.3 L708.0,33.3' class='line'/></svg></div>
+
+<h2>Before and after, on the 10 test conditions</h2>
+<p class="muted">There is no earlier brain to compare with, so only the new results are shown. Numbers are falls per minute; the goal is at most 1.</p>
+<div class="card tablewrap"><table>
+<thead><tr><th>Condition</th><th class="num">Before</th><th class="num">After</th><th>Result</th>
+<th>In plain words</th></tr></thead>
+<tbody><tr><td><strong>Flat floor, healthy robot</strong><br><span class='muted'>the easy case everything else is compared with</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Slippery floor</strong><br><span class='muted'>like polished tile or a wet floor (friction 0.3)</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Grippy floor</strong><br><span class='muted'>like a rubber mat (friction 1.5)</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Carrying extra weight</strong><br><span class='muted'>3 kg strapped to its back</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Tired motors</strong><br><span class='muted'>every motor at 80% of its strength</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Slow reactions</strong><br><span class='muted'>every command arrives 25 ms late</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Being shoved</strong><br><span class='muted'>random pushes of up to 0.8 m/s</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Standing on a ramp</strong><br><span class='muted'>an 8 degree slope</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Bumpy ground</strong><br><span class='muted'>bumps up to 3 cm high</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Fuzzy senses</strong><br><span class='muted'>noisy joint and balance sensors, plus a drifting gyro</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr></tbody></table></div>
+
+<h2>The six UNITE checks</h2>
+<div class="card"><ul class="checks"><li class='ok'><span class='tick'>&#10003;</span><div><strong>The robot model comes from UNITE</strong><br><span class='muted'>armored_racing_crab, the shared model every app loads</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>The brain speaks the shared language</strong><br><span class='muted'>131 numbers in, 28 out, in the same order in every app</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>It carries its proof</strong><br><span class='muted'>a sidecar and a training card describe exactly what it is</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>It passed all 5 required test conditions</strong><br><span class='muted'>5 of 5 required (+5/5 optional) passed; tier release</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>It is in the shared brain store</strong><br><span class='muted'>where other apps fetch it by hash</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>Other apps can load it as it is</strong><br><span class='muted'>they check scope &#x27;portable&#x27; and refuse anything else</span></div></li></ul></div>
+
+<h2>Technical details</h2>
+<details class="card"><summary>Show the numbers</summary><pre>{
+  &quot;brain&quot;: &quot;armored_racing_crab_aero_crouch_20261230_053457&quot;,
+  &quot;policy_sha256&quot;: &quot;a36b76966d444576aba3e532719b0bbe788dd2035665edcf69a1e0070415048a&quot;,
+  &quot;app&quot;: &quot;UNITE&quot;,
+  &quot;creature&quot;: &quot;armored_racing_crab&quot;,
+  &quot;skill&quot;: &quot;crouch_hide&quot;,
+  &quot;tier&quot;: &quot;release&quot;,
+  &quot;portable&quot;: true,
+  &quot;env_steps&quot;: 49152000,
+  &quot;wall_s&quot;: 455.69,
+  &quot;num_envs&quot;: 4096,
+  &quot;hyperparameters&quot;: {
+    &quot;lr&quot;: 0.001,
+    &quot;critic_lr&quot;: 0.001,
+    &quot;steps_per_env&quot;: 24,
+    &quot;iters&quot;: 500,
+    &quot;epochs&quot;: 5,
+    &quot;minibatches&quot;: 4,
+    &quot;desired_kl&quot;: 0.01,
+    &quot;init_std&quot;: 0.8,
+    &quot;entropy_coef&quot;: 0.005,
+    &quot;gamma&quot;: 0.99,
+    &quot;lam&quot;: 0.95,
+    &quot;clip&quot;: 0.2,
+    &quot;curriculum&quot;: &quot;full&quot;,
+    &quot;harden&quot;: false,
+    &quot;harden_after&quot;: 0,
+    &quot;harden_max_level&quot;: 0.0,
+    &quot;push_on_prob&quot;: 0.6,
+    &quot;push_back_frac&quot;: null,
+    &quot;slope_on_prob&quot;: 0.6,
+    &quot;reference_warmup_iters&quot;: 0,
+    &quot;start_in_cycle&quot;: 0.0,
+    &quot;reward_scale&quot;: null,
+    &quot;deploy_guard&quot;: null
+  },
+  &quot;hardware&quot;: &quot;the training computer&quot;,
+  &quot;envelope_version&quot;: 6,
+  &quot;before&quot;: null
+}</pre></details>
+</div></body></html>

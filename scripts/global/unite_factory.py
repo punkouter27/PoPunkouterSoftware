@@ -2905,12 +2905,20 @@ def ensure_base_seed(
         entries = json.loads(brains_path.read_text(encoding="utf-8")).get("brains") or []
     except (OSError, ValueError):
         return None
+    cur_iface16 = ""
+    cpath = brains_path.parent / "creatures" / creature / "contract.json"
+    if cpath.is_file():
+        try:
+            cur_iface16 = str((json.loads(cpath.read_text(encoding="utf-8")).get("hashes") or {}).get("interface_sha256") or "")[:16]
+        except (OSError, ValueError):
+            cur_iface16 = ""
     candidates = [
         b
         for b in entries
         if isinstance(b, dict)
         and b.get("creature") == creature
         and b.get("skill") == base_skill
+        and (not cur_iface16 or not b.get("interface_sha256_16") or str(b.get("interface_sha256_16")) == cur_iface16)
         and (b.get("ready") is True or b.get("status") == "release")
         and b.get("checkpoint")
         and b.get("checkpoint") in (b.get("files") or [])
