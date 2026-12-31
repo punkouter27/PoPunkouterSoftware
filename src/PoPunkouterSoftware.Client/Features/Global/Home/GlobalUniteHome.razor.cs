@@ -52,15 +52,76 @@ public partial class GlobalUniteHome
     private RadzenDataGrid<HomeModelRow>? _modelsGrid;
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandedModelIds = new(StringComparer.Ordinal);
-    private bool _showMoreActions;
+    private bool _showViewMenu;
+    private bool _selectMode;
+    private bool _prefsLoaded;
     private bool _treeView = true;
     private bool _showTechnicalDetails;
     private string? _openModelMenuId;
     private string _searchText = "";
     private string _homeFilter = "all";
+    private bool _batchExportBusy;
+    private string? _batchExportProgress;
 
     private void ToggleModelMenu(string modelId) =>
         _openModelMenuId = string.Equals(_openModelMenuId, modelId, StringComparison.Ordinal) ? null : modelId;
+
+    private void ToggleSelectMode()
+    {
+        _selectMode = !_selectMode;
+        if (!_selectMode)
+            _selectedModelIds.Clear();
+    }
+
+    private async Task ToggleTreeViewAsync()
+    {
+        _treeView = !_treeView;
+        _showViewMenu = false;
+        await SaveViewPrefAsync("unite.home.treeView", _treeView ? "1" : "0");
+    }
+
+    private async Task ToggleTechnicalDetailsAsync()
+    {
+        _showTechnicalDetails = !_showTechnicalDetails;
+        _showViewMenu = false;
+        await SaveViewPrefAsync("unite.home.techDetails", _showTechnicalDetails ? "1" : "0");
+    }
+
+    private async Task SaveViewPrefAsync(string key, string value)
+    {
+        if (!OperatingSystem.IsBrowser())
+            return;
+        try { await JS.InvokeVoidAsync("localStorage.setItem", key, value); }
+        catch (JSException) { }
+    }
+
+    private List<(HomeModelRow Model, string Repo)> OutdatedRepoExports
+    {
+        get
+        {
+            var list = new List<(HomeModelRow, string)>();
+            foreach (var model in _models)
+            {
+                if (!CanOpenExport(model))
+                    continue;
+                var allowed = ExportTargetReposFor(model.Id).ToHashSet(StringComparer.Ordinal);
+                foreach (var repo in DeployedReposForModel(model))
+                {
+                    if (allowed.Contains(repo) && IsModelBehindInRepo(model, repo))
+                        list.Add((model, repo));
+                }
+            }
+            return list;
+        }
+    }
+
+    private static string BatchUpdateButtonLabel(List<(HomeModelRow Model, string Repo)> behind)
+    {
+        var repos = behind.Select(x => x.Repo).Distinct(StringComparer.Ordinal).ToList();
+        return repos.Count == 1
+            ? $"Update {repos[0]} ({behind.Count})"
+            : $"Update repos ({behind.Count})";
+    }
 
     private List<BehaviourTreeNode> DisplayBehaviourNodes(HomeModelRow model) =>
         _treeView
@@ -269,6 +330,30 @@ public partial class GlobalUniteHome
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && OperatingSystem.IsBrowser() && !_prefsLoaded)
+        {
+            _prefsLoaded = true;
+            try
+            {
+                var tv = await JS.InvokeAsync<string?>("localStorage.getItem", "unite.home.treeView");
+                var td = await JS.InvokeAsync<string?>("localStorage.getItem", "unite.home.techDetails");
+                var changed = false;
+                if (tv is "0" or "1")
+                {
+                    _treeView = tv == "1";
+                    changed = true;
+                }
+                if (td is "0" or "1")
+                {
+                    _showTechnicalDetails = td == "1";
+                    changed = true;
+                }
+                if (changed)
+                    StateHasChanged();
+            }
+            catch (JSException) { }
+        }
+
         if (_addOpened || string.IsNullOrWhiteSpace(AddQuery) || _data is null || _drawer is null)
             return;
         if (AddQuery == UniteStepper.AddBehaviour)

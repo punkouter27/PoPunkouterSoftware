@@ -64,6 +64,14 @@
                     <RadzenIcon Icon="article" /> Full report (@rep.Passed/@rep.Conditions)
                 </a>
             }
+            else if (!string.IsNullOrWhiteSpace(Result?.ReportPath))
+            {
+                <a class="po-link-btn small tm-report-link"
+                   href="@Result!.ReportPath"
+                   target="_blank" rel="noopener noreferrer">
+                    <RadzenIcon Icon="article" /> Full report
+                </a>
+            }
         </div>
     </div>
 

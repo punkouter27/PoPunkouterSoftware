@@ -802,3 +802,54 @@
     gap: 2px var(--po-space-2);
     min-width: 0;
 }
+
+.unite-model-kind-icon {
+    font-size: 0.95rem !important;
+    color: var(--po-text-muted);
+    flex-shrink: 0;
+}
+
+.unite-cap-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 7.5rem;
+}
+
+.unite-cap-row {
+    display: flex;
+    align-items: center;
+    gap: var(--po-space-2);
+}
+
+.unite-cap-track {
+    flex: 1 1 auto;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--po-surface-2);
+    border: 1px solid var(--po-border);
+    overflow: hidden;
+}
+
+.unite-cap-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--po-accent);
+    transition: width 0.2s ease;
+}
+
+.unite-cap-fill.is-complete {
+    background: var(--po-success);
+}
+
+.unite-cap-text {
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+    color: var(--po-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.unite-cap-text.is-complete {
+    color: var(--po-success);
+}

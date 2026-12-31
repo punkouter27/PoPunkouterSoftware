@@ -222,6 +222,16 @@
                                           aria-label="@($"Retry {name}")" title="Reset failed attempts and retry this behavior" />
                         }
                         else if (q.Kind == "behaviour"
+                                 && q.Status == "blocked"
+                                 && !string.IsNullOrWhiteSpace(q.Behaviour)
+                                 && (q.Reason?.Contains("code", StringComparison.OrdinalIgnoreCase) ?? false)
+                                 && OnGenerateSkill.HasDelegate)
+                        {
+                            <RadzenButton Text="Generate" Icon="auto_awesome" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@Busy" Click="@(() => OnGenerateSkill.InvokeAsync(q))"
+                                          aria-label="@($"Generate skill code for {name}")" title="Generate AI reward code to unblock this behavior" />
+                        }
+                        else if (q.Kind == "behaviour"
                                  && !string.IsNullOrWhiteSpace(q.Behaviour)
                                  && q.Status != "training"
                                  && q.Status != "blocked"
@@ -287,6 +297,7 @@
     [Parameter] public EventCallback<FactoryQueueDto> OnRetry { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnTrain { get; set; }
     [Parameter] public EventCallback<TrainingNowRow> OnStop { get; set; }
+    [Parameter] public EventCallback<FactoryQueueDto> OnGenerateSkill { get; set; }
     [Parameter] public EventCallback<FactoryQueueDto> OnInspectMetrics { get; set; }
 
     private RadzenDataGrid<FactoryQueueDto>? _grid;

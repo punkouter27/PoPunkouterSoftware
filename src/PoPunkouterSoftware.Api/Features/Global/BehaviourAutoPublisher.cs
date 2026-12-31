@@ -37,7 +37,7 @@ public sealed class BehaviourAutoPublisher(
         if (versions.Any(v => string.Equals(v.PolicySha256, candidate.PolicySha256, StringComparison.OrdinalIgnoreCase)))
             return true;
 
-        if (record.BasedOnVersion is not null)
+        if (record.BasedOnVersion is not null || (record.Status == BehaviourStatuses.InProgress && record.LatestVersion is > 0))
         {
             if (candidate.ProducedAt < record.UpdatedAt)
                 return true;

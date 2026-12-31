@@ -47,5 +47,22 @@ public sealed class BehaviourAutoPublisherTests
         // First-ever version (BasedOnVersion is null, no prior versions) -> fresh!
         var firstVersionRecord = improving with { LatestVersion = null, BasedOnVersion = null };
         BehaviourAutoPublisher.IsStaleForAutoPublish(firstVersionRecord, oldCandidate, []).Should().BeFalse();
+
+        // In-progress with LatestVersion > 0 (even if BasedOnVersion was cleared) still rejects pre-reopen candidate.
+        var reopenedWithoutBasedOn = improving with { BasedOnVersion = null };
+        BehaviourAutoPublisher.IsStaleForAutoPublish(reopenedWithoutBasedOn, oldCandidate, [v1]).Should().BeTrue();
+
+        // CancelImprove restores an open Improve cycle back to Complete on its existing LatestVersion.
+        var (cancelled, cancelProblem) = BehaviourVersioning.CancelImprove(improving, t2);
+        cancelProblem.Should().BeNull();
+        cancelled.Should().NotBeNull();
+        cancelled!.Status.Should().Be(BehaviourStatuses.Complete);
+        cancelled.LatestVersion.Should().Be(1);
+        cancelled.BasedOnVersion.Should().BeNull();
+        cancelled.Queued.Should().BeFalse();
+
+        // Cannot cancel when already Complete or when no published version exists.
+        BehaviourVersioning.CancelImprove(cancelled, t2).Record.Should().BeNull();
+        BehaviourVersioning.CancelImprove(firstVersionRecord, t2).Record.Should().BeNull();
     }
 }
