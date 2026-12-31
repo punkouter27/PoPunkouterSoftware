@@ -74,6 +74,9 @@ public sealed partial class UniteBehaviourStore
             ["Retired"] = r.Retired,
             ["Queued"] = r.Queued,
             ["HardenExtraTime"] = r.HardenExtraTime,
+            ["UseSuperMimic"] = r.UseSuperMimic,
+            ["UseLoRaPeft"] = r.UseLoRaPeft,
+            ["UseAmpStyle"] = r.UseAmpStyle,
             ["UpdatedAt"] = r.UpdatedAt,
         };
         if (r.MinTrainingHours is > 0 and var minHours)
@@ -105,6 +108,9 @@ public sealed partial class UniteBehaviourStore
             MinTrainingHours = e.GetDouble("MinTrainingHours") is > 0 and var mh ? mh : null,
             ParentSkill = BehaviourInheritance.NormaliseParent(e.GetString("ParentSkill")),
             HardenExtraTime = e.GetBoolean("HardenExtraTime") ?? false,
+            UseSuperMimic = e.GetBoolean("UseSuperMimic") ?? false,
+            UseLoRaPeft = e.GetBoolean("UseLoRaPeft") ?? false,
+            UseAmpStyle = e.GetBoolean("UseAmpStyle") ?? false,
             LatestVersion = e.GetInt32("LatestVersion"),
             BasedOnVersion = e.GetInt32("BasedOnVersion"),
             Retired = e.GetBoolean("Retired") ?? false,

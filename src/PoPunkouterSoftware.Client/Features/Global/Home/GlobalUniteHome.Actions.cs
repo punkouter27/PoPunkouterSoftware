@@ -122,6 +122,9 @@ public partial class GlobalUniteHome
             MinTrainingHours = beh.MinTrainingHours,
             ParentSkill = beh.ParentSkill,
             HardenExtraTime = beh.HardenExtraTime,
+            UseSuperMimic = beh.UseSuperMimic,
+            UseLoRaPeft = beh.UseLoRaPeft,
+            UseAmpStyle = beh.UseAmpStyle,
         };
         _editBodyType = _unite?.Creatures.FirstOrDefault(c => c.Id == _editForm.Creature)?.Kind;
         _editIsNew = false;

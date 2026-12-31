@@ -1091,7 +1091,7 @@ class StartPlan(unittest.TestCase):
                     {"id": "mesh-cloud-new", "kind": "asset", "title": "Cloud Robot"},
                 ]
             }
-            with mock.patch.object(F, "_azure_download_json", return_value=(True, cloud_payload)):
+            with mock.patch.object(F, "_azure_download_factory_doc", return_value=(True, cloud_payload)):
                 self.assertEqual(F.sync_requests_from_azure(charter_p), 1)
                 self.assertEqual(F.sync_requests_from_azure(charter_p), 0)
             saved_ids = [r["id"] for r in json.loads(charter_p.read_text(encoding="utf-8"))["requests"]]

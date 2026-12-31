@@ -102,13 +102,21 @@
                 }
                 @if (ShowQuickSmoke)
                 {
-                    <RadzenDropDown Name="uwm-rl-mode" TValue="string" Data="@RlModeOptions"
-                                    TextProperty="@nameof(RlModeOption.Label)"
-                                    ValueProperty="@nameof(RlModeOption.Value)"
-                                    @bind-Value="_selectedRlMode"
-                                    Disabled="@(_completing || _trainingBusy)"
-                                    Style="min-width: 155px"
-                                    aria-label="Trainer RL algorithm mode" />
+                    <span class="tp-quick" title="Pure RL world-model imagination (--algo supermimic)">
+                        <RadzenCheckBox TValue="bool" Name="uwm-supermimic" @bind-Value="_useSuperMimic"
+                                        Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable SuperMimic" />
+                        <RadzenLabel Component="uwm-supermimic" Text="SuperMimic" />
+                    </span>
+                    <span class="tp-quick" title="Rank-8 LoRA adapters folded back into plain MLP (--peft-rank 8)">
+                        <RadzenCheckBox TValue="bool" Name="uwm-lora-peft" @bind-Value="_useLoRaPeft"
+                                        Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable LoRA PEFT" />
+                        <RadzenLabel Component="uwm-lora-peft" Text="LoRA PEFT" />
+                    </span>
+                    <span class="tp-quick" title="AMP style discriminator (--amp-motions auto)">
+                        <RadzenCheckBox TValue="bool" Name="uwm-amp-style" @bind-Value="_useAmpStyle"
+                                        Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable AMP" />
+                        <RadzenLabel Component="uwm-amp-style" Text="AMP" />
+                    </span>
                     <RadzenButton Text="Quick smoke (25 iters)" Icon="bolt" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                   Click="@(() => TrainFromModalAsync(continueRun: false, quick: true))"
                                   Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
@@ -119,7 +127,7 @@
                                   Click="@(() => TrainFromModalAsync(continueRun: false, quick: false))"
                                   Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
                                   BusyText="Starting…"
-                                  title="Run a full release-tier (≥10M steps) laptop GPU run with the selected RL mode so it earns portable=true."
+                                  title="Run a full release-tier (≥10M steps) laptop GPU run with the checked power-ups so it earns portable=true."
                                   aria-label="@($"Release train {Item.Name}")" />
                 }
                 @if (ShowMarkComplete)
@@ -312,15 +320,6 @@
 
 @code {
     private sealed record CheckpointChoice(string PolicySha256, string Label);
-    private sealed record RlModeOption(string Value, string Label);
-
-    private static readonly RlModeOption[] RlModeOptions =
-    [
-        new("ppo", "PPO (standard)"),
-        new("supermimic", "SuperMimic WM"),
-        new("peft8", "LoRA PEFT (r=8)"),
-        new("supermimic_peft8", "SuperMimic + LoRA"),
-    ];
 
     [Parameter] public UniteInventoryItemDto? Item { get; set; }
     [Parameter] public string? SelectedCorner { get; set; }
@@ -333,7 +332,9 @@
     private bool _improvingForm;
     private bool _improvingBusy;
     private string _improveReq = "";
-    private string _selectedRlMode = "supermimic";
+    private bool _useSuperMimic = true;
+    private bool _useLoRaPeft = true;
+    private bool _useAmpStyle = true;
     private string? _selectedPolicySha;
     private TrainActionResponse? _actionResult;
     private string _actionSummary = "";
@@ -575,6 +576,12 @@
             var resultsTask = LoadResultsQuietlyAsync();
 
             _detail = await detailTask;
+            if (_detail?.Behaviour is { } beh && (beh.UseSuperMimic || beh.UseLoRaPeft || beh.UseAmpStyle))
+            {
+                _useSuperMimic = beh.UseSuperMimic;
+                _useLoRaPeft = beh.UseLoRaPeft;
+                _useAmpStyle = beh.UseAmpStyle;
+            }
             var allReports = await reportsTask;
             var progress = await progressTask;
             var results = await resultsTask;
@@ -738,15 +745,14 @@
         _actionResult = null;
         try
         {
-            var algo = _selectedRlMode is "supermimic" or "supermimic_peft8" ? "supermimic" : "ppo";
-            var peftRank = _selectedRlMode is "peft8" or "supermimic_peft8" ? 8 : 0;
             var resp = await Api.TrainBehaviourAsync(BehaviourId, new BehaviourTrainRequest
             {
                 Target = TrainingTargets.Laptop,
                 Continue = continueRun,
                 Quick = quick,
-                Algo = algo,
-                PeftRank = peftRank,
+                Algo = _useSuperMimic ? "supermimic" : "ppo",
+                PeftRank = _useLoRaPeft ? 8 : 0,
+                UseAmpStyle = _useAmpStyle,
             });
             _actionResult = resp;
             _actionSummary = GlobalFormat.FirstLine(resp.Output);

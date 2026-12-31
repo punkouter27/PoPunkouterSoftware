@@ -241,7 +241,10 @@ public sealed class BehaviourTrainRequest
     public string? Algo { get; set; }
 
     /// <summary>Optional LoRA PEFT adapter rank (0 = disabled; e.g. 8 merges back into plain MLP before ONNX export).</summary>
-    public int PeftRank { get; set; }
+    public int? PeftRank { get; set; }
+
+    /// <summary>Optional AMP style discriminator override (<c>--amp-motions auto</c>).</summary>
+    public bool? UseAmpStyle { get; set; }
 }
 
 /// <summary>One training session as the drawer shows it.</summary>

@@ -2504,17 +2504,42 @@ def train(args) -> int:
 
     amp_disc = None
     amp_expert = None
-    amp_path = getattr(args, "amp_motions", None)
-    if amp_path is not None:
+    amp_auto_synth = False
+    amp_raw = getattr(args, "amp_motions", None)
+    amp_spec = str(amp_raw).strip() if amp_raw is not None else ""
+    if amp_spec:
         import amp_style as AMP  # noqa: PLC0415
 
-        amp_expert = AMP.load_amp_transitions(Path(amp_path), n_obs, device)
+        resolved_amp: Path | None = None
+        if amp_spec.lower() == "auto":
+            motions_dir = Path(__file__).resolve().parents[1] / "motions"
+            for cand in (
+                motions_dir / f"{args.creature}_{args.skill}.npz",
+                motions_dir / f"{args.creature}_{args.skill}.pt",
+                motions_dir / f"{args.skill}.npz",
+                motions_dir / f"{args.skill}.pt",
+            ):
+                if cand.is_file():
+                    resolved_amp = cand
+                    break
+            amp_auto_synth = resolved_amp is None
+        else:
+            resolved_amp = Path(amp_spec)
+
         amp_disc = AMP.AmpDiscriminator(n_obs, grad_penalty=float(getattr(args, "amp_gp", 5.0) or 5.0)).to(device)
-        print(
-            f"[UNITE #9 AMP] loaded {amp_expert.shape[0]} reference transitions from {amp_path} "
-            f"(weight={float(getattr(args, 'amp_weight', 0.2) or 0.2):.2f})",
-            flush=True,
-        )
+        if resolved_amp is not None:
+            amp_expert = AMP.load_amp_transitions(resolved_amp, n_obs, device)
+            print(
+                f"[UNITE #9 AMP] loaded {amp_expert.shape[0]} reference transitions from {resolved_amp} "
+                f"(weight={float(getattr(args, 'amp_weight', 0.2) or 0.2):.2f})",
+                flush=True,
+            )
+        else:
+            print(
+                f"[UNITE #9 AMP] auto mode: no clip in unite/motions/ for {args.creature}_{args.skill}; "
+                "using nominal stance transition bank",
+                flush=True,
+            )
 
     wm_model = None
     wm_replay = None
@@ -2624,8 +2649,25 @@ def train(args) -> int:
     if use_gpu_rollout:
         obs_t_cur = pool.reset_tensor(0.0)
         g_buf = _alloc_gpu_rollout_buffers(steps_per_env, args.num_envs, n_obs, n_act, device, torch)
+        if amp_disc is not None and amp_expert is None and amp_auto_synth:
+            base_o = obs_t_cur[:, :n_obs].detach()
+            if base_o.shape[0] < 256:
+                reps = (256 + base_o.shape[0] - 1) // max(1, base_o.shape[0])
+                base_o = base_o.repeat(reps, 1)[:256]
+            else:
+                base_o = base_o[:256]
+            amp_expert = torch.cat([base_o, base_o + 0.01 * torch.randn_like(base_o)], dim=-1).contiguous()
     else:
         obs_buf = pool.reset(0.0)
+        if amp_disc is not None and amp_expert is None and amp_auto_synth:
+            base_np = np.asarray(obs_buf[:, :n_obs], dtype=np.float32)
+            base_o = torch.from_numpy(base_np).to(device=device, dtype=torch.float32)
+            if base_o.shape[0] < 256:
+                reps = (256 + base_o.shape[0] - 1) // max(1, base_o.shape[0])
+                base_o = base_o.repeat(reps, 1)[:256]
+            else:
+                base_o = base_o[:256]
+            amp_expert = torch.cat([base_o, base_o + 0.01 * torch.randn_like(base_o)], dim=-1).contiguous()
 
     # Keep policy noise bounded so PPO can never inflate action_std into a high-torque suicide trap.
     min_log_std = math.log(0.05)
@@ -2731,7 +2773,7 @@ def train(args) -> int:
                     seq_r.reshape(-1),
                 )
                 wm_stats = wm_model.fit_steps(wm_replay, steps=int(getattr(args, "wm_updates", 4) or 4))
-                if not critic_only and it >= 2:
+                if not critic_only and it >= 2 and float(wm_stats.get("wm_obs_mse", 1.0)) < 0.25:
                     start_s = seq_o[0, : min(64, args.num_envs)]
                     imag = wm_model.imagine_actor_step(
                         model.actor,
@@ -3602,9 +3644,9 @@ def main() -> int:
     )
     ap.add_argument(
         "--amp-motions",
-        type=Path,
+        type=str,
         default=None,
-        help="Item #9: optional .npz/.pt retargeted reference clips for AMP athletic-style discriminator reward",
+        help="Item #9: optional .npz/.pt retargeted reference clips (or 'auto') for AMP athletic-style discriminator",
     )
     ap.add_argument("--amp-weight", type=float, default=0.2, help="AMP style reward blend weight (default 0.2)")
     ap.add_argument("--amp-gp", type=float, default=5.0, help="AMP discriminator gradient penalty weight (default 5.0)")

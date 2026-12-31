@@ -267,6 +267,9 @@ def _azure_list_behaviours() -> dict | None:
                 "latestVersion": row.get("LatestVersion"),
                 "minTrainingHours": row.get("MinTrainingHours"),
                 "hardenExtraTime": bool(row.get("HardenExtraTime", False)),
+                "useSuperMimic": bool(row.get("UseSuperMimic", False)),
+                "useLoRaPeft": bool(row.get("UseLoRaPeft", False)),
+                "useAmpStyle": bool(row.get("UseAmpStyle", False)),
                 "updatedAt": row.get("UpdatedAt"),
             }
             out.setdefault(behaviour_key(creature, skill), item)
@@ -2644,6 +2647,9 @@ def work_items(
         waiting_for=None,
         min_training_hours=None,
         harden_extra_time=False,
+        use_supermimic=False,
+        use_lora_peft=False,
+        use_amp_style=False,
         reset_after=None,
     ):
         key = behaviour_key(creature, skill)
@@ -2655,6 +2661,8 @@ def work_items(
                       "importance": int(round(float(score))), "attempts": attempts, "max_attempts": max_attempts,
                       "status": status, "reason": blocked or reason, "waiting_for": waiting_for,
                       "min_training_hours": min_training_hours, "harden_extra_time": harden_extra_time,
+                      "use_supermimic": use_supermimic, "use_lora_peft": use_lora_peft,
+                      "use_amp_style": use_amp_style,
                       "base_behaviours": _base_behaviours_for(creature, skill)})  # fmt: skip
 
     for b in behaviours.values():
@@ -2687,6 +2695,9 @@ def work_items(
             b.get("importance", 5), b["id"], reason, blocked,
             min_training_hours=b.get("minTrainingHours"),
             harden_extra_time=bool(b.get("hardenExtraTime")),
+            use_supermimic=bool(b.get("useSuperMimic")),
+            use_lora_peft=bool(b.get("useLoRaPeft")),
+            use_amp_style=bool(b.get("useAmpStyle")),
             reset_after=b.get("updatedAt") if improving else None)  # fmt: skip
     r1 = charter["creature"]
     auto_create = owner_controls()["auto_create"]
@@ -3311,6 +3322,15 @@ def recipe(item: dict, state: State, charter: dict) -> dict:
             harden_after = int(round(total_iters * 0.70))
             flags += ["--harden", "--harden-after", str(harden_after)]
             notes.append(f"stand base disturbance + upper-body hardening after {harden_after} iters")
+    if item.get("use_supermimic") and "--algo" not in flags:
+        flags += ["--algo", "supermimic"]
+        notes.append("SuperMimic WM")
+    if item.get("use_lora_peft") and "--peft-rank" not in flags:
+        flags += ["--peft-rank", "8"]
+        notes.append("LoRA PEFT (r=8)")
+    if item.get("use_amp_style") and "--amp-motions" not in flags:
+        flags += ["--amp-motions", "auto"]
+        notes.append("AMP style (auto)")
     return {"flags": flags, "hours": hours, "notes": notes, "creature": creature, "skill": skill, "seed": chosen_seed}
 
 

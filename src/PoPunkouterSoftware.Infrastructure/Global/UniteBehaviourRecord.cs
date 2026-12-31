@@ -19,6 +19,9 @@ public sealed record UniteBehaviourRecord
     public double? MinTrainingHours { get; init; }
     public string? ParentSkill { get; init; }
     public bool HardenExtraTime { get; init; }
+    public bool UseSuperMimic { get; init; }
+    public bool UseLoRaPeft { get; init; }
+    public bool UseAmpStyle { get; init; }
     public bool Queued { get; init; } = true;
     public int? LatestVersion { get; init; }
 

@@ -206,7 +206,7 @@ internal static partial class GlobalBehaviourEndpoints
                         }
                     }
 
-                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, algo: request.Algo, peftRank: request.PeftRank);
+                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, algo: request.Algo, peftRank: request.PeftRank, useAmpStyle: request.UseAmpStyle);
                     planned = TrainingSchedule.PlannedIterations(false, quick, record.Skill, record.MinTrainingHours);
                     launched = await cloud.LaunchBehaviourAsync(job, request.Dry, modelFiles, ct);
                     if (!request.Dry && !launched.Ok && launched.Mode == "quota-busy" && local.RepoRoot is { } factoryRoot)
@@ -230,7 +230,7 @@ internal static partial class GlobalBehaviourEndpoints
                     var usesGpu = laptop.UsesGpu(record.Skill, dynamicSkills);
                     var (localRate, _) = TrainingSchedule.ResolveLocalRate(data.LoadSpeed(), UniteCreatures.OrDefault(record.Creature), usesGpu);
                     planned = TrainingSchedule.PlannedIterations(usesGpu, quick, record.Skill, record.MinTrainingHours, localRate);
-                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, request.Pipeline, stepsPerSecond: localRate, algo: request.Algo, peftRank: request.PeftRank);
+                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, request.Pipeline, stepsPerSecond: localRate, algo: request.Algo, peftRank: request.PeftRank, useAmpStyle: request.UseAmpStyle);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";
                 }

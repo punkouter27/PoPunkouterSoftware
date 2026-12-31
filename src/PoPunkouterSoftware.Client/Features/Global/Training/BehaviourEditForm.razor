@@ -142,12 +142,31 @@
         </div>
     </details>
 
+    <div class="behaviour-field" role="group" aria-label="RL training power-ups">
+        <RadzenLabel Text="3. RL training power-ups" />
+        <div class="tp-quick">
+            <RadzenCheckBox TValue="bool" Name="bf-supermimic" @bind-Value="Request.UseSuperMimic"
+                            Disabled="@_saving" AriaLabel="Enable SuperMimic world-model imagination" />
+            <RadzenLabel Component="bf-supermimic" Text="SuperMimic (imagination world model — pure RL)" />
+        </div>
+        <div class="tp-quick">
+            <RadzenCheckBox TValue="bool" Name="bf-lora-peft" @bind-Value="Request.UseLoRaPeft"
+                            Disabled="@_saving" AriaLabel="Enable LoRA PEFT adapters" />
+            <RadzenLabel Component="bf-lora-peft" Text="LoRA PEFT (sticky-note rank-8 fine-tune — merges to plain MLP)" />
+        </div>
+        <div class="tp-quick">
+            <RadzenCheckBox TValue="bool" Name="bf-amp-style" @bind-Value="Request.UseAmpStyle"
+                            Disabled="@_saving" AriaLabel="Enable AMP style judge" />
+            <RadzenLabel Component="bf-amp-style" Text="AMP Style (smooth-motion judge — uses reference clips or auto)" />
+        </div>
+    </div>
+
     @if (IsNew)
     {
         <div class="tp-quick">
             <RadzenCheckBox TValue="bool" Name="bf-queue-now" @bind-Value="Request.Queued"
                             Disabled="@_saving" AriaLabel="Queue for training immediately" />
-            <RadzenLabel Component="bf-queue-now" Text="3. Queue for training immediately" />
+            <RadzenLabel Component="bf-queue-now" Text="4. Queue for training immediately" />
         </div>
     }
 
@@ -453,7 +472,12 @@
         if (string.IsNullOrEmpty(Request.Creature))
             Request.Creature = GlobalBrainStore.DefaultCreature;
         if (IsNew)
+        {
             Request.Queued = true;
+            Request.UseSuperMimic = true;
+            Request.UseLoRaPeft = true;
+            Request.UseAmpStyle = true;
+        }
     }
 
     protected override async Task OnInitializedAsync()

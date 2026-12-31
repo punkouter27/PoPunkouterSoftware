@@ -77,6 +77,15 @@ public sealed class UniteBehaviourDto
     /// </summary>
     public bool HardenExtraTime { get; set; }
 
+    /// <summary>When true, enables SuperMimic differentiable world-model RL (<c>--algo supermimic</c>).</summary>
+    public bool UseSuperMimic { get; set; }
+
+    /// <summary>When true, injects rank-8 LoRA PEFT adapters during training (<c>--peft-rank 8</c>; merged before ONNX export).</summary>
+    public bool UseLoRaPeft { get; set; }
+
+    /// <summary>When true, enables AMP style reward discrimination (<c>--amp-motions auto</c>).</summary>
+    public bool UseAmpStyle { get; set; }
+
     /// <summary>
     /// True once the owner clicks Start (or the factory/batch creates it). Manually added behaviours stay false
     /// until Start is clicked so they never jump onto the priority queue automatically.
@@ -340,6 +349,15 @@ public sealed class UniteBehaviourEditRequest
     /// the extra time runs adaptive push &amp; shove hardening after the base curriculum finishes.
     /// </summary>
     public bool HardenExtraTime { get; set; } = true;
+
+    /// <summary>Default on for new behaviors: enables SuperMimic differentiable world-model RL (<c>--algo supermimic</c>).</summary>
+    public bool UseSuperMimic { get; set; } = true;
+
+    /// <summary>Default on for new behaviors: injects rank-8 LoRA PEFT adapters (<c>--peft-rank 8</c>; merged before ONNX export).</summary>
+    public bool UseLoRaPeft { get; set; } = true;
+
+    /// <summary>Default on for new behaviors: enables AMP style discriminator reward (<c>--amp-motions auto</c>).</summary>
+    public bool UseAmpStyle { get; set; } = true;
 
     /// <summary>
     /// When creating a behaviour: false (default) keeps it off the Software Factory queue until the owner clicks Start.
