@@ -39,6 +39,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -3969,6 +3970,34 @@ def acquire_cycle_lock(lock: Path, *, max_age_minutes: float = STALE_LOCK_MINUTE
     return False
 
 
+def _claim_cloud_leader(host: str, ttl_minutes: int = 30) -> tuple[bool, str | None]:
+    """Prevents multiple PCs from running factory cycles concurrently and overwriting each other's Azure status.
+
+    Returns (True, None) when this host owns or acquired the lease (or when Azure Blob is unconfigured),
+    else (False, '<other_host> until <iso>').
+    """
+    if not azure_blob_account():
+        return True, None
+    ok, remote = _azure_download_json("_factory/leader.json")
+    if not ok:
+        return True, None  # transient Azure read failure: do not block local safety
+    now = now_utc()
+    if isinstance(remote, dict):
+        other = str(remote.get("host") or "").strip()
+        expires = parse_iso(remote.get("expires_at"))
+        if other and other.lower() != host.lower() and expires is not None and expires > now:
+            return False, f"{other} until {remote.get('expires_at')}"
+    lease = {
+        "host": host,
+        "updated_at": iso(now),
+        "expires_at": iso(now + dt.timedelta(minutes=ttl_minutes)),
+    }
+    lease_path = STATE_DIR / "leader.json"
+    _write_json_atomic(lease_path, lease)
+    _azure_upload_file("_factory/leader.json", lease_path)
+    return True, None
+
+
 def cycle(args) -> int:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock = STATE_DIR / "cycle.lock"
@@ -3976,6 +4005,10 @@ def cycle(args) -> int:
         print("another cycle is running", flush=True)
         return 0
     try:
+        ok_leader, held_by = _claim_cloud_leader(socket.gethostname())
+        if not ok_leader:
+            print(f"[factory] skipped: cloud leader is {held_by} (avoiding multi-PC interference)", flush=True)
+            return 0
         sync_requests_from_azure()
         charter = load_charter()
         return _cycle(charter)
@@ -4183,6 +4216,7 @@ def _cycle(charter: dict) -> int:
             "mode": mode,
             "note": note,
             "schedule": f"every {cycle_minutes(charter)} min",
+            "host": socket.gethostname(),
             "paused": paused,
             "auto_create": auto_create,
             "focus_model": focus_model,

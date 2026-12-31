@@ -25,7 +25,7 @@ internal static partial class GlobalBehaviourEndpoints
 
         behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
                 UniteInventoryService inventory, GlobalDataStore dataStore, BehaviourPublisher publisher, PlaygroundStore playground, LocalTrainingService local,
-                UniteFactoryCloudStore cloud, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
+                TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -69,11 +69,7 @@ internal static partial class GlobalBehaviourEndpoints
                 dataStore.InvalidateCache();
                 inventory.Invalidate();
                 if (local.RepoRoot is { } root)
-                {
                     FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
-                    if (cloud.IsEnabled)
-                        _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
-                }
                 checks.CheckSoon(); // Complete leaves the queue
 
                 // Copy to The Playground in the background so Mark Complete responds immediately after publishing.
@@ -130,7 +126,7 @@ internal static partial class GlobalBehaviourEndpoints
 
         behaviours.MapPost("/{id}/cancel-improve", async (string id, UniteBehaviourStore store,
                 UniteInventoryService inventory, GlobalDataStore dataStore, LocalTrainingService local,
-                UniteFactoryCloudStore cloud, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
+                TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -149,11 +145,7 @@ internal static partial class GlobalBehaviourEndpoints
                     dataStore.InvalidateCache();
                     inventory.Invalidate();
                     if (local.RepoRoot is { } root)
-                    {
                         FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
-                        if (cloud.IsEnabled)
-                            _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
-                    }
                     checks.CheckSoon();
                 }
 
@@ -173,7 +165,7 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         behaviours.MapPost("/adopt-improve", async (BehaviourAdoptImproveRequest request, UniteBehaviourStore store,
-                UniteInventoryService inventory, LocalTrainingService local, UniteFactoryCloudStore cloud,
+                UniteInventoryService inventory, LocalTrainingService local,
                 FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
             {
                 var creature = UniteCreatures.OrDefault(request.Creature);
@@ -276,11 +268,7 @@ internal static partial class GlobalBehaviourEndpoints
                 await store.AddVersionAsync(id, frozenV1, ct);
 
                 if (local.RepoRoot is { } root)
-                {
                     FactoryPriorities.EnqueueFront(root, $"behaviour:{id}", now, $"{creature}: {title}");
-                    if (cloud.IsEnabled)
-                        _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
-                }
                 inventory.Invalidate();
                 checks.CheckSoon();
 

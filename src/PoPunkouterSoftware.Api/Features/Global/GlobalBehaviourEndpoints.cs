@@ -197,20 +197,13 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("RemoveGlobalBehaviour")
             .RequireSameOrigin();
 
-        behaviours.MapDelete("/", async (TrainingWiper wiper, UniteInventoryService inventory, FactoryCheckRunner checks, LocalTrainingService local,
-                UniteFactoryCloudStore cloud, TimeProvider clock, CancellationToken ct) =>
+        behaviours.MapDelete("/", async (TrainingWiper wiper, UniteInventoryService inventory, FactoryCheckRunner checks,
+                CancellationToken ct) =>
             {
                 checks.CancelRunning();
                 var outcome = await wiper.DeleteAllBehavioursAsync(ct);
                 if (outcome.Result is not null)
                     inventory.Invalidate();
-                if (outcome.Result is not null && local.RepoRoot is { } root && cloud.IsEnabled)
-                {
-                    var now = clock.GetUtcNow();
-                    _ = cloud.PublishControlsAsync(root, CancellationToken.None);
-                    _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
-                    _ = cloud.PublishIfChangedAsync(root, CancellationToken.None);
-                }
                 return ToResult(outcome);
             })
             .WithName("RemoveAllGlobalBehaviours")
@@ -660,32 +653,6 @@ internal static partial class GlobalBehaviourEndpoints
 
         if (OperatingSystem.IsWindows())
         {
-            var schedulerOk = false;
-            try
-            {
-                var sched = await ProcessRunner.RunAsync(
-                    "schtasks",
-                    ["/query", "/tn", "PoPunkouterSoftware UNITE factory", "/fo", "LIST"],
-                    timeout: TimeSpan.FromSeconds(3),
-                    ct: ct);
-                schedulerOk = sched.Succeeded;
-            }
-            catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or OperationCanceledException)
-            {
-                schedulerOk = false;
-            }
-            items.Add(new GlobalPreflightItemDto
-            {
-                Name = "Factory Scheduler",
-                Ok = schedulerOk,
-                Detail = schedulerOk
-                    ? "Scheduled task 'PoPunkouterSoftware UNITE factory' is registered."
-                    : "Scheduled task 'PoPunkouterSoftware UNITE factory' is not registered (unattended cycles won't run automatically).",
-                FixCommand = schedulerOk ? null : "python scripts/global/unite_factory.py register",
-                ActionEndpoint = schedulerOk ? null : "/api/global/factory/register-scheduler",
-                ActionLabel = schedulerOk ? null : "Register task",
-            });
-
             var acSleepDisabled = false;
             try
             {

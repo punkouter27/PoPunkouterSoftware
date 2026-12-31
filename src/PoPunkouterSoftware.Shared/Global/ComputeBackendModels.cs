@@ -12,6 +12,14 @@ public static class ComputeBackendIds
     /// <summary>Fastest-first priority order used by the Dark Software Factory.</summary>
     public static readonly string[] Ordered = [ColabGpu, LaptopGpu, GcpGpu, GcpCpu, LaptopCpu];
 
+    /// <summary>Cloud-only backends allowed when the Azure site is managing the Software Factory.</summary>
+    public static readonly string[] CloudOnly = [ColabGpu, GcpGpu, GcpCpu];
+
+    /// <summary>True for physical laptop backends (CPU/GPU) that must never be used when Azure manages the factory.</summary>
+    public static bool IsLocal(string? id) =>
+        string.Equals(id, LaptopGpu, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(id, LaptopCpu, StringComparison.OrdinalIgnoreCase);
+
     public static string Label(string id) => id switch
     {
         LaptopGpu => "This laptop (NVIDIA GPU)",
