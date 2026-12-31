@@ -262,7 +262,9 @@ internal static partial class GlobalBehaviourEndpoints
                 }
 
                 var projected = UniteBehaviourCatalog.Project(records, data.LoadBrains().Skills, dynamicSkills);
-                var modelLabel = BehaviourInheritance.FormatSkillLabel(creature);
+                var modelLabel = string.Equals(creature, UniteCreatures.R1, StringComparison.OrdinalIgnoreCase)
+                    ? "Unitree R1"
+                    : BehaviourInheritance.FormatSkillLabel(creature);
                 var msg = created > 0
                     ? $"Created {created} of 8 RL Matrix behaviors for {modelLabel} · {baseTitle}" +
                       (skipped > 0 ? $" ({skipped} already existed)" : "") +

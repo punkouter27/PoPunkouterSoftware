@@ -39,7 +39,8 @@ internal static partial class PlaygroundEndpoints
 
         group.MapPost("/stage-behaviours", async (PlaygroundStageBehavioursRequest request, PlaygroundStore playground,
                 UniteBehaviourStore behaviours, GlobalDataStore data, BehaviourLaptopTrainer laptop, GcpTrainingService cloud,
-                UniteRunArchive runArchive, UniteBrainStore brainStore, CancellationToken ct) =>
+                UniteRunArchive runArchive, UniteBrainStore brainStore, UniteCloudCreatures cloudModels, TimeProvider clock,
+                IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var allRecords = await behaviours.ListAsync(ct);
                 if (allRecords is null)
@@ -105,8 +106,12 @@ internal static partial class PlaygroundEndpoints
                         continue;
                     }
 
-                    // 2. Fall back to the newest trained candidate (e.g. Quick smoke or 8-Way RL Matrix run).
-                    var candidates = await behaviours.ListCandidatesAsync(rec.Id, ct) ?? [];
+                    // 2. Refresh & ingest any freshly finished runs before looking up candidates.
+                    var sessions = await GlobalBehaviourEndpoints.RefreshAsync(
+                        await behaviours.ListSessionsAsync(rec.Id, ct) ?? [], behaviours, cloud, laptop, clock, ct);
+                    var candidates = await GlobalBehaviourEndpoints.IngestAsync(
+                        rec, sessions, await behaviours.ListCandidatesAsync(rec.Id, ct) ?? [],
+                        behaviours, cloud, laptop, clock, env, ct, cloudModels);
                     var best = candidates
                         .OrderByDescending(c => c.MeetsContract)
                         .ThenByDescending(c => c.Corners.Count(kv => kv.Value))
