@@ -12,7 +12,10 @@ signs in with the Container App's managed identity, like the service itself. Onl
     az storage blob download-batch -s C -d DIR --pattern "P/*"
     az storage blob delete-batch  -s C --pattern "P/*"          (brains.py remove)
 
-with --account-name A (--auth-mode, --only-show-errors are accepted and ignored). Exit 2 on anything else. A failed
+    az storage blob delete        -c C -n NAME                   (unite_factory.py)
+    az account get-access-token   --resource URL [--query accessToken -o tsv]  (unite_factory.py Table Storage)
+
+with --account-name A (--auth-mode, --only-show-errors, --no-progress are accepted and ignored). Exit 2 on anything else. A failed
 ETag check prints the service's error code (ConditionNotMet, BlobAlreadyExists) like az does, so brains.py retries it.
 """
 
@@ -26,12 +29,21 @@ from pathlib import Path
 
 def parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     words, opts = [], {}
+    bare_flags = {"--only-show-errors", "--no-progress"}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a.startswith("-"):
-            if a in ("--only-show-errors",):
+            if a in bare_flags:
                 i += 1
+                continue
+            if a == "--overwrite":
+                if i + 1 < len(argv) and argv[i + 1].lower() in ("true", "false"):
+                    opts[a] = argv[i + 1]
+                    i += 2
+                else:
+                    opts[a] = "true"
+                    i += 1
                 continue
             if i + 1 >= len(argv):
                 raise SystemExit(f"az shim: {a} needs a value")
@@ -78,6 +90,16 @@ def conditions(opts: dict[str, str]) -> dict:
 
 def main(argv: list[str]) -> int:
     words, opts = parse(argv)
+    if words == ["account", "get-access-token"]:
+        from azure.identity import DefaultAzureCredential
+
+        resource = (opts.get("--resource") or "https://storage.azure.com/").rstrip("/")
+        token = DefaultAzureCredential(exclude_interactive_browser_credential=True).get_token(f"{resource}/.default").token
+        if opts.get("--query") == "accessToken" or opts.get("-o") == "tsv":
+            print(token)
+        else:
+            print(json.dumps({"accessToken": token}))
+        return 0
     if words[:2] != ["storage", "blob"] or len(words) != 3:
         print(f"az shim: unsupported command: az {' '.join(words)}", file=sys.stderr)
         return 2
@@ -133,6 +155,10 @@ def main(argv: list[str]) -> int:
                 target = dest.joinpath(*b.name.split("/"))
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(c.download_blob(b.name).readall())
+        return 0
+    if verb == "delete":
+        c = container(opts, "-c")
+        c.delete_blob(opt(opts, "-n", "--name"), delete_snapshots="include")
         return 0
     if verb == "delete-batch":
         c = container(opts, "-s")

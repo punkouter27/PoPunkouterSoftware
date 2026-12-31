@@ -206,6 +206,42 @@ class InputChecks(unittest.TestCase):
         ):
             self.assertEqual(server.delete_repo_model({**ok, **bad})[0], 400, bad)
 
+    def test_az_shim_and_factory_job_helpers(self) -> None:
+        import az_shim  # noqa: PLC0415
+        import run_factory_job  # noqa: PLC0415
+
+        words, opts = az_shim.parse(
+            [
+                "storage",
+                "blob",
+                "upload",
+                "--account-name",
+                "sttest",
+                "--container-name",
+                "unite-runs",
+                "--name",
+                "_factory/status.json",
+                "--file",
+                "status.json",
+                "--overwrite",
+                "--auth-mode",
+                "login",
+                "--only-show-errors",
+                "--no-progress",
+            ]
+        )
+        self.assertEqual(words, ["storage", "blob", "upload"])
+        self.assertEqual(opts["--overwrite"], "true")
+        self.assertEqual(opts["--container-name"], "unite-runs")
+
+        w2, o2 = az_shim.parse(
+            ["account", "get-access-token", "--resource", "https://storage.azure.com/", "--query", "accessToken", "-o", "tsv"]
+        )
+        self.assertEqual(w2, ["account", "get-access-token"])
+        self.assertEqual(o2["--resource"], "https://storage.azure.com/")
+
+        self.assertEqual(run_factory_job._scrub("err super_secret_key ok", "super_secret_key"), "err *** ok")
+
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})
         self.assertIsNone(server.last_json("no summary here"))

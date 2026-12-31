@@ -216,17 +216,76 @@ def behaviour_key(creature: str | None, skill: str | None) -> str:
 _LAST_SITE_SKILL_BODY_TYPES: dict[str, list[str]] = {}
 
 
+def _azure_list_behaviours() -> dict | None:
+    """Read non-retired behaviours directly from Azure Table Storage (`UniteBehaviours`, RowKey='meta')
+    when no local site is running (e.g. inside the Azure Container Apps Scheduled Job)."""
+    account = azure_blob_account()
+    token = _azure_table_token()
+    if not account or not token:
+        return None
+    base_url = f"https://{account}.table.core.windows.net/UniteBehaviours()?$filter=RowKey%20eq%20%27meta%27"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "x-ms-version": "2020-12-06",
+        "x-ms-date": email.utils.formatdate(usegmt=True),
+        "Accept": "application/json;odata=nometadata",
+    }
+    out: dict = {}
+    next_pk, next_rk = None, None
+    for _ in range(25):
+        url = base_url
+        if next_pk:
+            url += f"&NextPartitionKey={urllib.parse.quote(next_pk, safe='')}"
+        if next_rk:
+            url += f"&NextRowKey={urllib.parse.quote(next_rk, safe='')}"
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                next_pk = resp.headers.get("x-ms-continuation-NextPartitionKey")
+                next_rk = resp.headers.get("x-ms-continuation-NextRowKey")
+        except (OSError, ValueError):
+            return out if out else None
+        for row in data.get("value") or []:
+            if not isinstance(row, dict) or row.get("Retired"):
+                continue
+            bid = str(row.get("PartitionKey") or row.get("Id") or "").strip()
+            creature = str(row.get("Creature") or "unitree_r1_a5").strip()
+            skill = str(row.get("Skill") or "").strip()
+            if not bid or not skill:
+                continue
+            item = {
+                "id": bid,
+                "creature": creature,
+                "skill": skill,
+                "title": str(row.get("Title") or skill),
+                "description": str(row.get("Description") or ""),
+                "requirements": str(row.get("Requirements") or ""),
+                "importance": row.get("Importance") if row.get("Importance") is not None else 5,
+                "status": str(row.get("Status") or "not_trained"),
+                "queued": bool(row.get("Queued", True)),
+                "latestVersion": row.get("LatestVersion"),
+                "minTrainingHours": row.get("MinTrainingHours"),
+                "hardenExtraTime": bool(row.get("HardenExtraTime", False)),
+            }
+            out.setdefault(behaviour_key(creature, skill), item)
+        if not next_pk:
+            break
+    return out
+
+
 def site_behaviours() -> dict | None:
-    """The site's behaviours keyed "creature/skill" (the first one per pair), None when the site is down."""
+    """The site's behaviours keyed "creature/skill" (the first one per pair); falls back to Azure Table Storage
+    when running headless in Azure without localhost:8000."""
     try:
-        url = site_runs.site_url()
+        url = None if os.environ.get("UNITE_CLOUD_ONLY") == "1" else site_runs.site_url()
         if not url:
-            return None
+            return _azure_list_behaviours()
         with urllib.request.urlopen(f"{url}/api/global/behaviours", timeout=15) as r:
             payload = json.loads(r.read().decode("utf-8"))
         items = payload.get("behaviours", [])
     except (OSError, ValueError):
-        return None
+        return _azure_list_behaviours()
     body_types: dict[str, list[str]] = {}
     for sk in payload.get("skills") or []:
         if not isinstance(sk, dict):
@@ -3970,6 +4029,14 @@ def acquire_cycle_lock(lock: Path, *, max_age_minutes: float = STALE_LOCK_MINUTE
     return False
 
 
+def _factory_host() -> str:
+    return (os.environ.get("UNITE_FACTORY_HOST") or "").strip() or socket.gethostname()
+
+
+def _is_cloud_only_env() -> bool:
+    return os.environ.get("UNITE_CLOUD_ONLY", "").strip().lower() in ("1", "true", "yes")
+
+
 def _claim_cloud_leader(host: str, ttl_minutes: int = 30) -> tuple[bool, str | None]:
     """Prevents multiple PCs from running factory cycles concurrently and overwriting each other's Azure status.
 
@@ -4005,7 +4072,7 @@ def cycle(args) -> int:
         print("another cycle is running", flush=True)
         return 0
     try:
-        ok_leader, held_by = _claim_cloud_leader(socket.gethostname())
+        ok_leader, held_by = _claim_cloud_leader(_factory_host())
         if not ok_leader:
             print(f"[factory] skipped: cloud leader is {held_by} (avoiding multi-PC interference)", flush=True)
             return 0
@@ -4191,10 +4258,12 @@ def _cycle(charter: dict) -> int:
     switches = owner_controls().get("devices")
     if switches is not None:
         devices_on = [d for d in devices_on if d in switches]
+    if _is_cloud_only_env():
+        devices_on = [d for d in devices_on if d not in ("laptop_gpu", "laptop_cpu")]
     plan = plan_starts(
         work, training, state, charter, now=now_utc(),
         next_cycle=started_at + dt.timedelta(minutes=cycle_minutes(charter)),
-        lanes_on={"laptop_gpu": site is not None and has_local_nvidia_gpu() and "laptop_gpu" in devices_on,
+        lanes_on={"laptop_gpu": (not _is_cloud_only_env()) and site is not None and has_local_nvidia_gpu() and "laptop_gpu" in devices_on,
                   "colab_gpu": "colab_gpu" in devices_on and COLAB.detect_auth_mode() is not None,
                   "cloud": cloud is not None and not error and any(d in devices_on for d in ("gpu", "cpu"))},
         launching=bool(charter.get("launching")) and not paused and not over,
@@ -4216,7 +4285,7 @@ def _cycle(charter: dict) -> int:
             "mode": mode,
             "note": note,
             "schedule": f"every {cycle_minutes(charter)} min",
-            "host": socket.gethostname(),
+            "host": _factory_host(),
             "paused": paused,
             "auto_create": auto_create,
             "focus_model": focus_model,
@@ -4248,7 +4317,10 @@ def _cycle(charter: dict) -> int:
 
 
 def azure_blob_account(appsettings: Path = REPO / "src" / "PoPunkouterSoftware.Api" / "appsettings.json") -> str | None:
-    """Extract the Azure Storage account name from AzureBlobStorage:Endpoint (None when unset or emulator)."""
+    """Extract the Azure Storage account name from UNITE_AZURE_STORAGE_ACCOUNT or AzureBlobStorage:Endpoint."""
+    env_acct = (os.environ.get("UNITE_AZURE_STORAGE_ACCOUNT") or "").strip()
+    if env_acct and re.fullmatch(r"[a-z0-9]{3,24}", env_acct, re.IGNORECASE):
+        return env_acct
     try:
         blob_cfg = json.loads(appsettings.read_text(encoding="utf-8")).get("AzureBlobStorage") or {}
         endpoint = blob_cfg.get("Endpoint", "")

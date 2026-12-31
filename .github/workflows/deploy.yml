@@ -65,7 +65,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD~1 HEAD | grep -Eq '^(scripts/unite-tools-service/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/|scripts/global/(build_global_data|build_brains|station_common|unite_gallery)\.py$|unite/tools/)'; then
+          elif git diff --name-only HEAD~1 HEAD | grep -Eq '^(scripts/unite-tools-service/|scripts/gcp/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/|scripts/global/(build_global_data|build_brains|station_common|unite_gallery|unite_factory|unite_factory_helpers|site_runs)\.py$|scripts/global/unite_factory\.json$|unite/tools/)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -81,7 +81,7 @@ jobs:
             --cache-to "type=registry,ref=$TOOLS_IMAGE:buildcache,mode=max" \
             -t "$TOOLS_IMAGE:$GITHUB_SHA" -t "$TOOLS_IMAGE:latest" \
             --load .
-          docker run --rm -e UNITE_TOOLS_KEY=ci "$TOOLS_IMAGE:$GITHUB_SHA" python -c "import mujoco, torch, onnxruntime, azure.storage.blob; print('image ok', mujoco.__version__)"
+          docker run --rm -e UNITE_TOOLS_KEY=ci "$TOOLS_IMAGE:$GITHUB_SHA" python -c "import mujoco, torch, onnxruntime, azure.storage.blob, subprocess; subprocess.run(['gcloud', '--version'], check=True); print('image ok', mujoco.__version__)"
           docker push "$TOOLS_IMAGE:$GITHUB_SHA"
           docker push "$TOOLS_IMAGE:latest"
 
@@ -97,13 +97,18 @@ jobs:
           resource-group-name: ${{ vars.AZURE_RESOURCE_GROUP }}
           package: publish
 
-      - name: Roll UNITE tools container app
+      - name: Roll UNITE tools container app & factory job
         if: steps.tools.outputs.changed == 'true'
         run: |
           if az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --query name -o tsv >/dev/null 2>&1; then
             az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none
           else
             echo "::warning::ca-unite-tools does not exist yet: deploy infra/main.bicep"
+          fi
+          if az containerapp job show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n caj-unite-factory --query name -o tsv >/dev/null 2>&1; then
+            az containerapp job update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n caj-unite-factory --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none
+          else
+            echo "::warning::caj-unite-factory does not exist yet: deploy infra/modules/unite-tools.bicep"
           fi
 
       - name: Confirm live commit (/health/live X-Commit)

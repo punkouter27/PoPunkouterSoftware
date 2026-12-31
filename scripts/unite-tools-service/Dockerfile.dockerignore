@@ -2,9 +2,11 @@
 *
 !unite
 !scripts/global
+!scripts/gcp
 !src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery
 !scripts/unite-tools-service/server.py
 !scripts/unite-tools-service/az_shim.py
+!scripts/unite-tools-service/run_factory_job.py
 **/__pycache__
 **/.venv
 **/.local
@@ -12,19 +14,17 @@
 **/.ruff_cache
 **/*.md
 **/*.ps1
-# Unused scripts/global files (server.py + build_global_data._creature + unite_gallery only)
+# Unused scripts/global files (keep server.py, gallery/data helpers, and unite_factory for caj-unite-factory)
 scripts/global/collect_fleet.py
 scripts/global/collect_rl_facts.py
 scripts/global/record_rl_history.py
 scripts/global/remove_model.py
-scripts/global/site_runs.py
 scripts/global/test_*.py
 scripts/global/unite_benchmark.py
-scripts/global/unite_factory.py
-scripts/global/unite_factory_helpers.py
-scripts/global/unite_factory.json
 scripts/global/unite_pipeline.py
 scripts/global/unite_pipelines.json
+scripts/gcp/runs
+scripts/gcp/test_*.py
 # Unused UNITE dirs & tests (keep unite/creatures/unitree_r1_a5/meshes and unite/apps: required by MuJoCo smoke/eval)
 unite/behaviour_runs
 unite/accept_runs
