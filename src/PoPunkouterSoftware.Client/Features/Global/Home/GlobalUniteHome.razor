@@ -697,6 +697,14 @@
                                                                                   Click="@(() => RestartBehaviourRowAsync(item))"
                                                                                   aria-label="@($"{label} {item.Name}")" />
                                                                 }
+                                                                @if (_host?.CanTrainLaptop == true && !CanWatchIn3D(item) && item.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(item.BehaviourId) && !UniteHomeTree.IsTraining(item))
+                                                                {
+                                                                    <RadzenButton Icon="bolt" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Text"
+                                                                                  Size="ButtonSize.ExtraSmall"
+                                                                                  Click="@(() => OpenWatchModalAsync(item))"
+                                                                                  aria-label="@($"Train {item.Name} on laptop GPU")"
+                                                                                  title="Open training modal (Quick smoke / Release train with RL power-ups)" />
+                                                                }
                                                                 @if (CanRetrainBehaviourRow(item))
                                                                 {
                                                                     <RadzenButton Icon="replay" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Text"
