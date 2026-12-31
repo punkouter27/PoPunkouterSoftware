@@ -112,6 +112,32 @@ public sealed class UniteRunArchive(IConfiguration config, TokenCredential crede
         }
     }
 
+    /// <summary>Writes a small UTF-8 text/JSON file (e.g. <c>colab_status.json</c>) into the run archive and updates the read cache.</summary>
+    public async Task<bool> WriteTextAsync(string runId, string file, string content, CancellationToken ct)
+    {
+        if (!IsRunFolderName(runId) || !ReadableFiles.Contains(file) || Container() is not { } container)
+            return false;
+
+        var key = $"{runId}/{file}";
+        try
+        {
+            if (!_created)
+            {
+                await container.CreateIfNotExistsAsync(cancellationToken: ct);
+                _created = true;
+            }
+            var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            await container.GetBlobClient(key).UploadAsync(BinaryData.FromBytes(bytes), overwrite: true, ct);
+            _reads[key] = (DateTimeOffset.UtcNow, bytes);
+            return true;
+        }
+        catch (Exception ex) when (IsStoreProblem(ex))
+        {
+            logger.LogWarning(ex, "Could not write {File} of run {RunId} to the run archive", file, runId);
+            return false;
+        }
+    }
+
     /// <summary>A file of an archived run, or null when it is not there (or the store cannot be read now).</summary>
     public async Task<byte[]?> ReadAsync(string runId, string file, CancellationToken ct, TimeSpan? maxAge = null)
     {

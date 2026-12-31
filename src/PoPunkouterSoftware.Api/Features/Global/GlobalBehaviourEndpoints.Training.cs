@@ -164,8 +164,16 @@ internal static partial class GlobalBehaviourEndpoints
                     basis = (await store.ListVersionsAsync(id, ct) ?? []).FirstOrDefault(v => v.Version == basedOn);
                     if (basis is not null && basis.Target != request.Target)
                     {
-                        return Results.Problem($"v{basedOn} was trained on {TrainingTargets.Label(basis.Target)}; improve it there, where its checkpoint is.",
-                            statusCode: StatusCodes.Status409Conflict);
+                        if (request.Quick)
+                        {
+                            // Allow fast local GPU quick-smoke runs even when the prior version was trained on Cloud/Colab.
+                            basis = null;
+                        }
+                        else
+                        {
+                            return Results.Problem($"v{basedOn} was trained on {TrainingTargets.Label(basis.Target)}; improve it there, where its checkpoint is.",
+                                statusCode: StatusCodes.Status409Conflict);
+                        }
                     }
                 }
 
@@ -267,7 +275,8 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         behaviours.MapPost("/{id}/stop", async (string id, UniteBehaviourStore store, GcpTrainingService cloud,
-                BehaviourLaptopTrainer laptop, ComputeBackendService compute, TimeProvider clock, CancellationToken ct) =>
+                BehaviourLaptopTrainer laptop, ComputeBackendService compute, UniteRunArchive runArchive,
+                UniteInventoryService inventory, TimeProvider clock, CancellationToken ct) =>
             {
                 if (compute.TryStopColabRun(id) is { } colabStopped)
                     return Results.Ok(colabStopped);
@@ -279,6 +288,34 @@ internal static partial class GlobalBehaviourEndpoints
                 var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
                 if (sessions.FirstOrDefault(s => s.State == SessionStates.Running) is not { } running)
                     return Results.Problem("Nothing is training for this behaviour.", statusCode: StatusCodes.Status409Conflict);
+
+                if (running.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
+                {
+                    var now = clock.GetUtcNow();
+                    _ = compute.TryStopColabRun(running.RunId);
+                    await store.SaveSessionAsync(running with
+                    {
+                        State = SessionStates.Stopped,
+                        EndedAt = now,
+                        Note = "Stopped from the website.",
+                    }, ct);
+                    var stoppedJson = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        run_id = running.RunId,
+                        status = "stopped",
+                        ended_at = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
+                        last_line = "Stopped from the website",
+                    });
+                    await runArchive.WriteTextAsync(running.RunId, "colab_status.json", stoppedJson, ct);
+                    inventory.Invalidate();
+                    return Results.Ok(new TrainActionResponse
+                    {
+                        Ok = true,
+                        Mode = "stop",
+                        RunId = running.RunId,
+                        Output = $"Stopped Google Colab session {running.RunId}.",
+                    });
+                }
 
                 return Results.Ok(running.Target == TrainingTargets.Cloud
                     ? await cloud.RequestStopAsync(running.RunId, ct)

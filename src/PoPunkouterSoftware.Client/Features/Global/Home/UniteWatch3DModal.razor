@@ -340,7 +340,9 @@
     private List<BehaviourRunProgressDto> _allRuns = [];
 
     private string ModelId => Item?.ModelId ?? "";
-    private string BehaviourId => Item?.BehaviourId ?? "";
+    private string BehaviourId => !string.IsNullOrWhiteSpace(Item?.BehaviourId)
+        ? Item!.BehaviourId!
+        : (_detail?.Behaviour.Id ?? "");
     private string DefaultPolicySha256 => Item is null ? "" : UniteHomeTree.PlayablePolicySha256(Item);
     private string ActivePolicySha256 => !string.IsNullOrWhiteSpace(_selectedPolicySha) ? _selectedPolicySha : DefaultPolicySha256;
 
@@ -547,7 +549,12 @@
         try
         {
             var reportsTask = LoadReportQuietlyAsync();
-            if (string.IsNullOrWhiteSpace(BehaviourId))
+            var lookupId = !string.IsNullOrWhiteSpace(Item?.BehaviourId)
+                ? Item!.BehaviourId!
+                : (!string.IsNullOrWhiteSpace(ModelId) && !string.IsNullOrWhiteSpace(Item?.Skill)
+                    ? BehaviourSkills.MakeId(ModelId, Item!.Skill!)
+                    : "");
+            if (string.IsNullOrWhiteSpace(lookupId))
             {
                 var reports = await reportsTask;
                 _matchedReport = reports?.Reports.FirstOrDefault(r =>
@@ -557,7 +564,7 @@
                 return;
             }
 
-            var detailTask = Api.GetBehaviourAsync(BehaviourId);
+            var detailTask = LoadBehaviourDetailQuietlyAsync(lookupId);
             var progressTask = LoadProgressQuietlyAsync();
             var resultsTask = LoadResultsQuietlyAsync();
 
@@ -568,8 +575,9 @@
 
             _allRuns = progress?.Runs ?? [];
             _allResults = results?.Results ?? [];
-            _liveRun = _allRuns.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
-            _matchedResult = _allResults.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
+            var resolvedId = BehaviourId;
+            _liveRun = string.IsNullOrWhiteSpace(resolvedId) ? null : _allRuns.FirstOrDefault(r => string.Equals(r.BehaviourId, resolvedId, StringComparison.OrdinalIgnoreCase));
+            _matchedResult = string.IsNullOrWhiteSpace(resolvedId) ? null : _allResults.FirstOrDefault(r => string.Equals(r.BehaviourId, resolvedId, StringComparison.OrdinalIgnoreCase));
             _matchedReport = allReports?.Reports.FirstOrDefault(r =>
                 string.Equals(r.Creature, ModelId, StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(Item?.Skill)
@@ -579,6 +587,12 @@
         {
             // Non-fatal: the 3D player and Mark Complete button still work without candidate diagnostics.
         }
+    }
+
+    private async Task<UniteBehaviourDetailDto?> LoadBehaviourDetailQuietlyAsync(string behaviourId)
+    {
+        try { return await Api.GetBehaviourAsync(behaviourId); }
+        catch (Exception) { return null; }
     }
 
     private async Task<UniteRunReportListDto?> LoadReportQuietlyAsync()
