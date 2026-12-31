@@ -97,7 +97,7 @@ public sealed partial class TrainingWiper
     /// Deletes one published brain (by SHA-256 or name) from <c>unite/brains.json</c> and <c>stpobrains</c>.
     /// Refuses (409) when the brain is deployed to any sibling UNITE app.
     /// </summary>
-    public async Task<Outcome> DeletePublishedBrainAsync(string key, CancellationToken ct = default)
+    public async Task<Outcome> DeletePublishedBrainAsync(string key, bool force = false, CancellationToken ct = default)
     {
         var trimmed = (key ?? "").Trim();
         if (trimmed.Length == 0 || trimmed.Contains('/') || trimmed.Contains('\\') || trimmed.Contains("..", StringComparison.Ordinal))
@@ -123,42 +123,55 @@ public sealed partial class TrainingWiper
 
         var deployed = ScanDeployed();
         var apps = deployed.AppsUsingBrain(sha, brainName);
-        if (apps.Count > 0)
+        if (!force && apps.Count > 0)
             return Outcome.Refused(StatusCodes.Status409Conflict, $"Brain '{brainName}' is deployed in {string.Join(", ", apps)} and cannot be deleted.");
 
         var result = new TrainingDeleteResultDto();
-        if (localMatch is not null)
+        if (localMatch is not null && CanDeleteLocalModels)
         {
-            if (ModelDeleteUnavailable is { } why)
-                return Outcome.Refused(StatusCodes.Status409Conflict, why);
-
             var removed = await RunBrainsRemoveAsync([localMatch], result, ct);
             if (!removed)
                 return Outcome.Refused(StatusCodes.Status502BadGateway, result.Notes.LastOrDefault() ?? $"Could not delete brain '{brainName}'.");
             if (cloudBrains.IsEnabled)
                 await cloudBrains.RefreshAsync(ct);
         }
-        else if (cloudMatch is not null)
+        else if ((tools.IsConfigured || cloudBrains.IsEnabled) && !string.IsNullOrWhiteSpace(sha))
         {
-            if (CloudModelDeleteUnavailable is { } why)
-                return Outcome.Refused(StatusCodes.Status409Conflict, why);
-
-            var siblings = cloudBrains.Current.Brains.Where(b => string.Equals(UniteCreatures.OrDefault(b.Creature), creature, StringComparison.Ordinal)).ToList();
-            var deployedSibling = siblings.FirstOrDefault(b => deployed.IsBrainDeployed(b.PolicySha256, b.Name));
-            if (deployedSibling is not null)
-                return Outcome.Refused(StatusCodes.Status409Conflict, $"Cannot unpublish '{brainName}' from the cloud index while sibling brain '{deployedSibling.Name}' is deployed.");
-
-            var (removedNames, problem) = await tools.RemoveBrainsAsync(creature, ct);
+            var (_, problem) = await RemoveCloudBrainByShaAsync(sha, ct);
             if (problem is not null)
                 return Outcome.Refused(StatusCodes.Status502BadGateway, problem);
-            result.Brains.AddRange(removedNames.Count > 0 ? removedNames : [brainName]);
-            await cloudBrains.RefreshAsync(ct);
+            result.Brains.Add(brainName);
+        }
+        else
+        {
+            return Outcome.Refused(StatusCodes.Status409Conflict, ModelDeleteUnavailable ?? "Cloud brain store is not enabled on this host.");
         }
 
         await history.RecordAsync(HistoryKinds.Delete, $"brain:{brainName}", $"Deleted brain {brainName}", ct,
-            creature: creature, target: localMatch is not null ? TrainingTargets.Laptop : TrainingTargets.Cloud,
+            creature: creature, target: CanDeleteLocalModels ? TrainingTargets.Laptop : TrainingTargets.Cloud,
             details: DeleteDetails(result));
         return Outcome.Done(result);
+    }
+
+    /// <summary>
+    /// Prunes a single published brain from the shared cloud index: prefers <c>ca-unite-tools</c> (which owns
+    /// <c>Storage Blob Data Contributor</c> on <c>stpobrains/brains</c>), falling back to direct blob write when
+    /// running with contributor credentials locally.
+    /// </summary>
+    private async Task<(bool Removed, string? Problem)> RemoveCloudBrainByShaAsync(string sha, CancellationToken ct)
+    {
+        if (tools.IsConfigured)
+        {
+            var (removed, problem) = await tools.RemoveBrainByShaAsync(sha, ct);
+            if (problem is not null)
+                return (false, problem);
+            if (cloudBrains.IsEnabled)
+                await cloudBrains.RefreshAsync(ct);
+            return (removed.Count > 0, null);
+        }
+        if (cloudBrains.IsEnabled)
+            return await cloudBrains.RemoveBrainAsync(sha, ct);
+        return (false, "Cloud brain removal needs the UNITE tools service or direct brain-store write access.");
     }
 
     /// <summary>
@@ -250,8 +263,8 @@ public sealed partial class TrainingWiper
         var result = new TrainingDeleteResultDto();
         if (toRemoveLocal.Count > 0)
         {
-            if (ModelDeleteUnavailable is { } localWhy)
-                result.Notes.Add(localWhy);
+            if (!CanDeleteLocalModels)
+                result.Notes.Add("Local published brains are deleted on your PC (http://localhost:8000).");
             else
                 await RunBrainsRemoveAsync(toRemoveLocal, result, ct);
         }

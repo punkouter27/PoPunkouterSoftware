@@ -335,22 +335,29 @@ public partial class GlobalUniteHome
         }
     }
 
-    private bool CanDeleteBehaviourRow(UniteInventoryItemDto item) =>
-        item.Category == UniteInventoryCategories.Behaviour
-        && !string.IsNullOrWhiteSpace(item.BehaviourId)
-        && !UniteHomeTree.IsTraining(item)
-        && UniteHomeTree.LiveTrainingFor(item, _factory) is null;
+    private static string? DeleteRowKey(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(item.BehaviourId)
+            ? item.BehaviourId
+            : item.Category == UniteInventoryCategories.Brain && !string.IsNullOrWhiteSpace(item.Name)
+                ? $"brain:{item.Name}"
+                : null;
+
+    private static bool CanDeleteBehaviourRow(UniteInventoryItemDto item) =>
+        DeleteRowKey(item) is not null;
 
     private async Task DeleteBehaviourRowAsync(UniteInventoryItemDto item)
     {
-        if (_deletingBehaviourId is not null || _deletingAllBehaviours || string.IsNullOrWhiteSpace(item.BehaviourId))
+        var key = DeleteRowKey(item);
+        if (_deletingBehaviourId is not null || _deletingAllBehaviours || key is null)
             return;
-        var id = item.BehaviourId;
-        _deletingBehaviourId = id;
+        _deletingBehaviourId = key;
         _problem = null;
         try
         {
-            var (result, problem) = await Api.RemoveBehaviourAsync(id);
+            var isBrain = item.Category == UniteInventoryCategories.Brain;
+            var (result, problem) = isBrain
+                ? await Api.RemovePublishedBrainAsync(item.Name, force: true)
+                : await Api.RemoveBehaviourAsync(item.BehaviourId!, force: true);
             _confirmDeleteBehaviourId = null;
             if (_disposed)
                 return;
@@ -359,7 +366,9 @@ public partial class GlobalUniteHome
                 _problem = problem;
                 return;
             }
-            if (_watchItem is not null && string.Equals(_watchItem.BehaviourId, id, StringComparison.Ordinal))
+            if (_watchItem is not null
+                && ((!isBrain && string.Equals(_watchItem.BehaviourId, item.BehaviourId, StringComparison.Ordinal))
+                    || (isBrain && string.Equals(_watchItem.Name, item.Name, StringComparison.Ordinal))))
             {
                 _watchItem = null;
                 _watchCorner = null;
@@ -376,9 +385,9 @@ public partial class GlobalUniteHome
         }
         finally
         {
-            if (string.Equals(_deletingBehaviourId, id, StringComparison.Ordinal))
+            if (string.Equals(_deletingBehaviourId, key, StringComparison.Ordinal))
                 _deletingBehaviourId = null;
-            if (string.Equals(_confirmDeleteBehaviourId, id, StringComparison.Ordinal))
+            if (string.Equals(_confirmDeleteBehaviourId, key, StringComparison.Ordinal))
                 _confirmDeleteBehaviourId = null;
         }
     }

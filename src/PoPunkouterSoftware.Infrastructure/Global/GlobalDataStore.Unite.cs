@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Infrastructure;
@@ -15,7 +16,7 @@ public sealed partial class GlobalDataStore
         foreach (var creature in unite.Creatures)
             creature.Files ??= [];
 
-        unite.Creatures = OverlayCloudUnite(unite.Creatures, CloudCreatures?.Current.Unite);
+        unite.Creatures = OverlayCloudUnite(unite.Creatures, CloudCreatures?.Current.Unite, _deletedModels);
 
         // The brain list comes from the store index (brains.json, rewritten on every publish) rather than unite.json's
         // copy, which only the 07:00 crawl refreshes: otherwise /global/unite said "0 brains in the store" all day
@@ -66,14 +67,15 @@ public sealed partial class GlobalDataStore
             creature.Termination ??= new GlobalUniteTerminationDto();
         }
 
-        gallery.Creatures = OverlayCloudGallery(gallery.Creatures, CloudCreatures?.Current.Gallery);
+        gallery.Creatures = OverlayCloudGallery(gallery.Creatures, CloudCreatures?.Current.Gallery, _deletedModels);
 
         return gallery;
     }
 
-    private static List<GlobalCreatureDto> OverlayCloudUnite(List<GlobalCreatureDto> current, IReadOnlyList<GlobalCreatureDto>? cloud)
+    private static List<GlobalCreatureDto> OverlayCloudUnite(List<GlobalCreatureDto> current, IReadOnlyList<GlobalCreatureDto>? cloud,
+        ConcurrentDictionary<string, byte> deletedModels)
     {
-        var repo = current.Where(c => !c.Cloud).ToList();
+        var repo = current.Where(c => !c.Cloud && !deletedModels.ContainsKey(c.Id)).ToList();
         if (cloud is not { Count: > 0 })
             return repo;
 
@@ -107,9 +109,9 @@ public sealed partial class GlobalDataStore
     }
 
     private static List<GlobalUniteGalleryCreatureDto> OverlayCloudGallery(List<GlobalUniteGalleryCreatureDto> current,
-        IReadOnlyList<GlobalUniteGalleryCreatureDto>? cloud)
+        IReadOnlyList<GlobalUniteGalleryCreatureDto>? cloud, ConcurrentDictionary<string, byte> deletedModels)
     {
-        var repo = current.Where(c => !c.Cloud).ToList();
+        var repo = current.Where(c => !c.Cloud && !deletedModels.ContainsKey(c.Id)).ToList();
         if (cloud is not { Count: > 0 })
             return repo;
 

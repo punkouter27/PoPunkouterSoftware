@@ -205,8 +205,16 @@ public sealed partial class PortfolioApiClient
     /// Deletes a behaviour with its runs, results and versions (published brains stay): what went, or the server's reason
     /// it was refused (training now, table unreachable).
     /// </summary>
-    public Task<(TrainingDeleteResultDto? Result, string? Problem)> RemoveBehaviourAsync(string id, CancellationToken ct = default) =>
-        SendDeleteAsync(HttpMethod.Delete, $"/api/global/behaviours/{Uri.EscapeDataString(id)}", body: null, "Deleting the behaviour", ct);
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> RemoveBehaviourAsync(string id, bool force = false, CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete,
+            $"/api/global/behaviours/{Uri.EscapeDataString(id)}{(force ? "?force=true" : "")}",
+            body: null, "Deleting the behaviour", ct);
+
+    /// <summary>Deletes a standalone published store brain from the brain store index.</summary>
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> RemovePublishedBrainAsync(string key, bool force = false, CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete,
+            $"/api/global/brains/{Uri.EscapeDataString(key)}{(force ? "?force=true" : "")}",
+            body: null, "Deleting the published brain", ct);
 
     /// <summary>
     /// Deletes all behaviours, runs, AI-generated skills, and non-deployed published brains, stops active training,

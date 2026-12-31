@@ -844,12 +844,50 @@ def publish_brain(job: Job, body: dict) -> None:
 
 
 def remove_brains(body: dict) -> tuple[int, dict]:
-    """Delete model on the site: unpublish a cloud model's brains, as the PC's Delete model does (brains.py remove).
+    """Unpublish brains from the shared cloud index (stpobrains/brains/_index/brains.json) via brains.py remove.
 
-    Only brains in the cloud index (published from the site) are removed; brains.py also prunes that index."""
+    Accepts either:
+    - {"sha": "<64-hex>"}: removes a single brain from the cloud index (--keep-blobs so deployed sibling apps stay safe).
+    - {"creature": "<id>", "allowBuiltIn": bool, "keepBlobs": bool}: removes all brains of a creature (never unitree_r1_a5).
+    """
+    raw_sha = body.get("sha")
+    if raw_sha is not None:
+        sha = str(raw_sha).strip().lower()
+        if not SHA_RE.match(sha):
+            return 400, {"error": "sha must be a 64-hex policy sha256"}
+        if not _build_lock.acquire(timeout=90):
+            return 409, {"error": "A model or brain is being processed. Try again in a minute."}
+        try:
+            current = read_blob(brains_container(), CLOUD_INDEX)
+            brains = json.loads(current).get("brains", []) if current else []
+            match = next((b for b in brains if str(b.get("policy_sha256") or "").lower() == sha), None)
+            if match is None:
+                return 200, {"sha": sha, "removed": []}
+            name = match.get("name") or sha[:12]
+            with tempfile.TemporaryDirectory(prefix="unite-remove-") as tmp:
+                index = Path(tmp) / "brains.json"
+                index.write_bytes(current or b"{}")
+                env = {**tool_env(), "UNITE_BRAINS_INDEX": str(index), "UNITE_BRAINS_CACHE": str(Path(tmp) / "cache")}
+                r = subprocess.run(
+                    [sys.executable, "brains.py", "remove", "--keep-blobs", sha],
+                    cwd=TOOLS,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+            if r.returncode != 0:
+                return 502, {"error": f"brains.py remove exited {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"}
+            return 200, {"sha": sha, "removed": [name]}
+        finally:
+            _build_lock.release()
+
     creature = str(body.get("creature") or "")
-    if not ID_RE.match(creature) or built_in(creature):
-        return 400, {"error": "creature must be a cloud model id"}
+    allow_built_in = bool(body.get("allowBuiltIn"))
+    keep_blobs = bool(body.get("keepBlobs")) or allow_built_in
+    valid_id = EXPORT_MODEL_RE.match(creature) if allow_built_in else ID_RE.match(creature)
+    if not valid_id or creature == "unitree_r1_a5" or (not allow_built_in and built_in(creature)):
+        return 400, {"error": "creature must be a removable model id"}
     if not _build_lock.acquire(timeout=90):
         return 409, {"error": "A model or brain is being processed. Try again in a minute."}
     try:
@@ -867,8 +905,12 @@ def remove_brains(body: dict) -> tuple[int, dict]:
             index = Path(tmp) / "brains.json"
             index.write_bytes(current or b"{}")
             env = {**tool_env(), "UNITE_BRAINS_INDEX": str(index), "UNITE_BRAINS_CACHE": str(Path(tmp) / "cache")}
+            cmd = [sys.executable, "brains.py", "remove"]
+            if keep_blobs:
+                cmd.append("--keep-blobs")
+            cmd.extend(shas)
             r = subprocess.run(
-                [sys.executable, "brains.py", "remove", *shas],
+                cmd,
                 cwd=TOOLS,
                 env=env,
                 capture_output=True,
@@ -1267,6 +1309,175 @@ def export_pack(job: Job, body: dict) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+DELETE_REPO_NAME = "PoPunkouterSoftware"
+
+
+def delete_repo_model_problem(body: dict) -> tuple[int, str] | None:
+    """Validates POST /models/delete-repo body; returns (status_code, error) or None."""
+    owner = str(body.get("owner") or "")
+    repo = str(body.get("repo") or DELETE_REPO_NAME)
+    model_id = str(body.get("modelId") or "")
+    if not OWNER_RE.match(owner):
+        return 400, "owner is not a valid GitHub owner"
+    if repo != DELETE_REPO_NAME:
+        return 400, f"repo must be {DELETE_REPO_NAME}"
+    if not EXPORT_MODEL_RE.match(model_id):
+        return 400, "modelId is not a valid model id"
+    if model_id == "unitree_r1_a5":
+        return 409, "The Unitree R1 is your physical robot twin: it cannot be deleted."
+    token = body.get("githubToken")
+    if not isinstance(token, str) or not token.strip():
+        return 400, "githubToken is required"
+    return None
+
+
+def delete_repo_model(body: dict) -> tuple[int, dict]:
+    """Deletes a git-committed model from PoPunkouterSoftware via sparse clone + remove_model.py + git push."""
+    if problem := delete_repo_model_problem(body):
+        return problem[0], {"error": problem[1]}
+
+    owner = str(body["owner"])
+    repo = str(body.get("repo") or DELETE_REPO_NAME)
+    model_id = str(body["modelId"])
+    token = str(body["githubToken"]).strip()
+    remote_url = f"https://github.com/{owner}/{repo}.git"
+
+    if not _build_lock.acquire(timeout=90):
+        return 409, {"error": "Another model or brain is being processed. Try again in a minute."}
+
+    tmp = Path(tempfile.mkdtemp(prefix="unite-delrepo-"))
+    try:
+        askpass = tmp / "askpass.sh"
+        askpass.write_text(
+            "#!/bin/sh\n"
+            'case "$1" in\n'
+            '*Username*) printf \'%s\\n\' "x-access-token" ;;\n'
+            '*) printf \'%s\\n\' "$UNITE_GH_TOKEN" ;;\n'
+            "esac\n",
+            encoding="utf-8",
+        )
+        os.chmod(askpass, 0o700)
+        git_env = {
+            **tool_env(),
+            "GIT_ASKPASS": str(askpass),
+            "UNITE_GH_TOKEN": token,
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_LFS_SKIP_SMUDGE": "1",
+        }
+
+        def run_git(args: list[str], cwd: Path, timeout_s: int = 120) -> tuple[int, str]:
+            r = subprocess.run(
+                ["git", *args],
+                cwd=cwd,
+                env=git_env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout_s,
+            )
+            return r.returncode, scrub_secret((r.stdout + "\n" + r.stderr).strip(), token)
+
+        repo_dir = tmp / repo
+        code, out = run_git(
+            ["clone", "--depth", "1", "--filter=blob:none", "--sparse", remote_url, str(repo_dir)],
+            tmp,
+        )
+        if code != 0:
+            return 502, {"error": f"Could not clone {owner}/{repo}: {out[-300:]}"}
+
+        code, out = run_git(
+            [
+                "sparse-checkout",
+                "set",
+                "--no-cone",
+                "/scripts/global/remove_model.py",
+                "/scripts/global/unite_factory.json",
+                "/unite/creatures/**",
+                "/unite/benchmarks/history.json",
+                "/unite/speed/runs.jsonl",
+                "/src/PoPunkouterSoftware.Api/App_Data/global/unite.json",
+                "/src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery/**",
+            ],
+            repo_dir,
+        )
+        if code != 0:
+            return 502, {"error": f"sparse-checkout failed for {owner}/{repo}: {out[-300:]}"}
+
+        remover = repo_dir / "scripts" / "global" / "remove_model.py"
+        if not remover.is_file():
+            return 502, {"error": f"remove_model.py not found in {owner}/{repo}."}
+
+        r = subprocess.run(
+            [sys.executable, "-X", "utf8", str(remover), model_id, "--repo", str(repo_dir)],
+            cwd=repo_dir,
+            env=tool_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+        summary = last_json(r.stdout) or {}
+        problems = summary.get("problems") or []
+        removed_paths = summary.get("removed") or []
+        if r.returncode != 0 or problems:
+            detail = " ".join(str(p) for p in problems) if problems else (r.stderr or r.stdout).strip()[-300:]
+            return 502, {"error": scrub_secret(f"remove_model.py failed for {model_id}: {detail}", token)}
+
+        _, status_out = run_git(["status", "--porcelain"], repo_dir, timeout_s=60)
+        sha = ""
+        commit_url = ""
+        if status_out.strip():
+            run_git(["config", "user.name", "PoPunkouterSoftware"], repo_dir, timeout_s=30)
+            run_git(["config", "user.email", "unite@popunkouter.dev"], repo_dir, timeout_s=30)
+            code, out = run_git(["add", "-A"], repo_dir, timeout_s=60)
+            if code != 0:
+                return 502, {"error": f"git add failed: {out[-300:]}"}
+            code, out = run_git(["commit", "-m", f"UNITE: remove model {model_id}"], repo_dir, timeout_s=60)
+            if code != 0:
+                return 502, {"error": f"git commit failed: {out[-300:]}"}
+            for attempt in range(3):
+                code, out = run_git(["push", "origin", "HEAD"], repo_dir, timeout_s=120)
+                if code == 0:
+                    break
+                if attempt < 2 and ("non-fast-forward" in out or "fetch first" in out or "rejected" in out):
+                    fcode, fout = run_git(["fetch", "origin", "HEAD"], repo_dir, timeout_s=120)
+                    if fcode != 0:
+                        return 502, {"error": f"git fetch before rebase failed: {fout[-300:]}"}
+                    rcode, rout = run_git(["rebase", "FETCH_HEAD"], repo_dir, timeout_s=120)
+                    if rcode != 0:
+                        run_git(["rebase", "--abort"], repo_dir, timeout_s=30)
+                        return 502, {"error": f"git rebase failed: {rout[-300:]}"}
+                    continue
+                return 502, {"error": f"git push failed: {out[-300:]}"}
+            _, sha_out = run_git(["rev-parse", "--short", "HEAD"], repo_dir, timeout_s=30)
+            sha = sha_out.strip().splitlines()[-1] if sha_out.strip() else ""
+            commit_url = f"https://github.com/{owner}/{repo}/commit/{sha}" if sha else ""
+
+        blobs_removed = 0
+        try:
+            blobs_removed = delete_prefix(model_id)
+        except Exception:  # noqa: BLE001 - best-effort cleanup of optional cloud overlay/mirror blobs
+            blobs_removed = 0
+        shutil.rmtree(CREATURES / model_id, ignore_errors=True)
+        for rel in gallery_rel_paths(model_id):
+            (GALLERY_OUT / rel).unlink(missing_ok=True)
+
+        return 200, {
+            "id": model_id,
+            "removed": removed_paths,
+            "sha": sha,
+            "commitUrl": commit_url,
+            "blobs": blobs_removed,
+        }
+    except Exception as ex:  # noqa: BLE001
+        return 502, {"error": scrub_secret(str(ex), token)}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        _build_lock.release()
+
+
 # ─── HTTP ────────────────────────────────────────────────────────────────────
 
 
@@ -1355,6 +1566,8 @@ class Handler(BaseHTTPRequestHandler):
                 if problem := export_pack_problem(body):
                     return self.reply(400, {"error": problem})
                 return self.start(Job(f"{body['modelId']}-{body['repo']}", EXPORT_STEPS), export_pack, body)
+            if path == "/models/delete-repo":
+                return self.reply(*delete_repo_model(body))
             if path == "/models":
                 cid = str(body.get("id") or "")
                 if not ID_RE.match(cid):

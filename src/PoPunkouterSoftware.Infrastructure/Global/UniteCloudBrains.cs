@@ -123,6 +123,84 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
         return listed.Where(x => shas.Contains(sha(x)) || (localOnly?.Invoke(x) ?? false));
     }
 
+    /// <summary>
+    /// Removes a single brain by <paramref name="policySha256"/> from the cloud <c>_index/brains.json</c> blob
+    /// (ETag-checked, keeping blobs intact) and updates <see cref="Current"/> immediately.
+    /// </summary>
+    public async Task<(bool Removed, string? Problem)> RemoveBrainAsync(string policySha256, CancellationToken ct)
+    {
+        if (!IsEnabled || string.IsNullOrWhiteSpace(policySha256))
+            return (false, "Cloud brain store is not enabled on this host.");
+
+        await _refresh.WaitAsync(ct);
+        try
+        {
+            var blob = Container().GetBlobClient(IndexBlob);
+            for (var attempt = 0; attempt < 4; attempt++)
+            {
+                Azure.Response<Azure.Storage.Blobs.Models.BlobDownloadResult> dl;
+                try
+                {
+                    dl = await blob.DownloadContentAsync(ct);
+                }
+                catch (Azure.RequestFailedException ex) when (ex.Status == 404)
+                {
+                    return (false, "Cloud brain index does not exist.");
+                }
+
+                var raw = dl.Value.Content.ToArray();
+                if (JsonNode.Parse(raw) is not JsonObject root || root["brains"] is not JsonArray list)
+                    return (false, "Cloud brain index could not be parsed.");
+
+                var removed = false;
+                for (var i = list.Count - 1; i >= 0; i--)
+                {
+                    if (list[i] is JsonObject entry
+                        && string.Equals(Text(entry, "policy_sha256"), policySha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        list.RemoveAt(i);
+                        removed = true;
+                    }
+                }
+
+                if (!removed)
+                {
+                    _current = new Snapshot(ParseIndex(raw), DateTimeOffset.UtcNow, IsCanonical(raw));
+                    return (false, null);
+                }
+
+                var updatedBytes = System.Text.Encoding.UTF8.GetBytes(root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+                var opts = new Azure.Storage.Blobs.Models.BlobUploadOptions
+                {
+                    Conditions = new Azure.Storage.Blobs.Models.BlobRequestConditions { IfMatch = dl.Value.Details.ETag },
+                    HttpHeaders = new Azure.Storage.Blobs.Models.BlobHttpHeaders { ContentType = "application/json" },
+                };
+                try
+                {
+                    await blob.UploadAsync(BinaryData.FromBytes(updatedBytes), opts, ct);
+                    _current = new Snapshot(ParseIndex(updatedBytes), DateTimeOffset.UtcNow, IsCanonical(updatedBytes));
+                    return (true, null);
+                }
+                catch (Azure.RequestFailedException ex) when (ex.Status == 412)
+                {
+                    continue; // ETag conflict; retry with fresh download.
+                }
+            }
+
+            return (false, "Cloud brain index changed concurrently; please try again.");
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException or JsonException)
+        {
+            logger.LogWarning(ex, "Could not prune brain {Sha} from cloud brain index", policySha256);
+            return (false, $"Could not update cloud brain index: {ex.Message}");
+        }
+        finally
+        {
+            _refresh.Release();
+        }
+    }
+
     private static string? Text(JsonObject o, string key) =>
         o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 

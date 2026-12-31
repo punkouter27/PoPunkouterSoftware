@@ -130,7 +130,7 @@ public sealed class TrainingWiperTests
             var compute = new ComputeBackendService(local, laptop, TimeProvider.System);
             var history = new UniteHistoryService(store, eventLog, dataStore, config, TimeProvider.System, NullLogger<UniteHistoryService>.Instance);
             var wiper = new TrainingWiper(store, cloud, laptop, local, cloudModels, cloudBrains, tools, compute, dataStore,
-                TimeProvider.System, history, NullLogger<TrainingWiper>.Instance);
+                config, TimeProvider.System, history, NullLogger<TrainingWiper>.Instance);
 
             // Seed behaviours: 1 training, 1 complete, 1 not trained for demo_bot; 1 for other_bot.
             await store.AddAsync(new UniteBehaviourRecord

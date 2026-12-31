@@ -843,8 +843,17 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("DownloadModelPackZip")
             .RequireAuthorization();
 
-        app.MapDelete("/api/global/brains/{key}", async (string key, TrainingWiper wiper, CancellationToken ct) =>
-                ToResult(await wiper.DeletePublishedBrainAsync(key, ct)))
+        app.MapDelete("/api/global/brains/{key}", async (string key, bool? force, TrainingWiper wiper,
+                UniteInventoryService inventory, GlobalDataStore dataStore, CancellationToken ct) =>
+            {
+                var outcome = await wiper.DeletePublishedBrainAsync(key, force: force == true, ct);
+                if (outcome.Result is not null)
+                {
+                    dataStore.InvalidateCache();
+                    inventory.Invalidate();
+                }
+                return ToResult(outcome);
+            })
             .WithTags("Global")
             .WithName("DeleteGlobalBrain")
             .RequireAuthorization()

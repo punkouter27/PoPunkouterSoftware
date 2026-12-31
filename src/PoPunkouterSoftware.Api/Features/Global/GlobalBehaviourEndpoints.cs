@@ -182,11 +182,13 @@ internal static partial class GlobalBehaviourEndpoints
 
         // Delete behaviour (Step 2 Edit drawer; owner, 2026-12-08): the behaviour, its runs, candidates and versions and
         // each run's files, never while it trains. Published brains stay in the brain store. See TrainingWiper.
-        behaviours.MapDelete("/{id}", async (string id, TrainingWiper wiper, UniteInventoryService inventory, FactoryCheckRunner checks, CancellationToken ct) =>
+        behaviours.MapDelete("/{id}", async (string id, bool? force, TrainingWiper wiper, UniteInventoryService inventory,
+                GlobalDataStore dataStore, FactoryCheckRunner checks, CancellationToken ct) =>
             {
-                var outcome = await wiper.DeleteBehaviourAsync(id, ct);
+                var outcome = await wiper.DeleteBehaviourAsync(id, force: force == true, ct: ct);
                 if (outcome.Result is not null)
                 {
+                    dataStore.InvalidateCache();
                     inventory.Invalidate();
                     checks.CheckSoon();
                 }

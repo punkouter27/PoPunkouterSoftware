@@ -78,8 +78,16 @@ class InputChecks(unittest.TestCase):
         self.assertIsNotNone(
             server.publish_problem({**az_pub, "files": {**az_pub["files"], "policy.onnx": "https://evil.example/x"}})
         )
-        # Delete model unpublishes only a cloud model's brains: never a built-in model's, never a bad id.
-        for bad in ({"creature": "unitree_r1_a5"}, {"creature": "../x"}, {"creature": ""}, {}):
+        # Delete model unpublishes only removable models' brains: never unitree_r1_a5, never bad ids/shas.
+        for bad in (
+            {"creature": "unitree_r1_a5"},
+            {"creature": "unitree_r1_a5", "allowBuiltIn": True},
+            {"creature": "../x"},
+            {"creature": ""},
+            {"sha": "not-a-sha"},
+            {"sha": ""},
+            {},
+        ):
             self.assertEqual(server.remove_brains(bad)[0], 400, bad)
         # An upload is fetched only from the site's staging container, with known importer options.
         up = {
@@ -179,6 +187,24 @@ class InputChecks(unittest.TestCase):
             root = Path(td)
             (root / "unite.app.json").write_text('{"repo": "PoBasketballUnreal"}', encoding="utf-8")
             self.assertTrue(server._is_unite_app_repo(root, "PoBasketballUnreal"))
+
+    def test_delete_repo_model_validation(self) -> None:
+        ok = {
+            "owner": "punkouter27",
+            "repo": "PoPunkouterSoftware",
+            "modelId": "racing_cheetah",
+            "githubToken": "ghp_supersecret123",
+        }
+        self.assertIsNone(server.delete_repo_model_problem(ok))
+        self.assertEqual(server.delete_repo_model({**ok, "modelId": "unitree_r1_a5"})[0], 409)
+        for bad in (
+            {"owner": "bad owner"},
+            {"repo": "PoRaceUnreal"},
+            {"modelId": "../evil"},
+            {"modelId": ""},
+            {"githubToken": ""},
+        ):
+            self.assertEqual(server.delete_repo_model({**ok, **bad})[0], 400, bad)
 
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})

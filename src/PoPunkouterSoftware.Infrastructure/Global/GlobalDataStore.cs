@@ -21,6 +21,7 @@ public sealed partial class GlobalDataStore
 {
     private readonly string _dir;
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _deletedModels = new(StringComparer.Ordinal);
 
     /// <param name="dataDirectory">Usually <c>App_Data/global</c> under the content root.</param>
     public GlobalDataStore(string dataDirectory) => _dir = dataDirectory;
@@ -32,6 +33,14 @@ public sealed partial class GlobalDataStore
     public UniteCloudBrains? CloudBrains { get; init; }
 
     private sealed record CacheEntry(DateTime LastWriteUtc, long Length, object Value);
+
+    /// <summary>Hides a repo-backed model immediately after a remote GitHub delete until the next deploy lands.</summary>
+    public void MarkModelDeleted(string id)
+    {
+        if (!string.IsNullOrWhiteSpace(id))
+            _deletedModels[id] = 0;
+        InvalidateCache();
+    }
 
     /// <summary>Clears all cached snapshot files so mutations on disk take effect immediately.</summary>
     public void InvalidateCache()

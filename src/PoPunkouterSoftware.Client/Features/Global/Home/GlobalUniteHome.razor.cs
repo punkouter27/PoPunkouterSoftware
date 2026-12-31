@@ -276,7 +276,7 @@ public partial class GlobalUniteHome
     private bool CanImport => _host is { CanImportModels: true };
     private bool CanExport => _host is { CanExportToRepos: true };
     private bool CanComplete => _host is { CanPublish: true } || _resultsData is { CanComplete: true };
-    private bool CanQueueTraining => _data?.IsLocalPc == true;
+    private bool CanQueueTraining => _data?.IsLocalPc == true || _host?.CanTrainCloud == true || _factory is not null;
     private List<string> ExportTargetReposFor(string modelId) =>
     [
         .. _exportTargets
