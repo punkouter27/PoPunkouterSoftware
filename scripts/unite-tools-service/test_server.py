@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -162,6 +163,22 @@ class InputChecks(unittest.TestCase):
         )
         self.assertEqual(outcome2, "updated")
         self.assertIn("b" * 64, updated_json)
+
+    def test_is_unite_app_repo_accepts_nested_uproject_and_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self.assertFalse(server._is_unite_app_repo(root, "PoBasketballUnreal"))
+            self.assertTrue(server._is_unite_app_repo(root, "PoRobotTrain"))
+
+            nested = root / "unreal" / "PoBasketballUnreal"
+            nested.mkdir(parents=True)
+            (nested / "PoBasketballUnreal.uproject").write_text("{}", encoding="utf-8")
+            self.assertTrue(server._is_unite_app_repo(root, "PoBasketballUnreal"))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "unite.app.json").write_text('{"repo": "PoBasketballUnreal"}', encoding="utf-8")
+            self.assertTrue(server._is_unite_app_repo(root, "PoBasketballUnreal"))
 
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})

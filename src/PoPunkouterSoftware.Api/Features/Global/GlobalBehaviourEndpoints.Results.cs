@@ -581,7 +581,8 @@ internal static partial class GlobalBehaviourEndpoints
 
         // Copy model pack directly to a registered UNITE app's GitHub repo (clone, adopt, fetch brains, deploy model, commit & push).
         app.MapPost("/api/global/models/{modelId}/copy-pack", async (string modelId, ModelPackExportRequest request,
-                BrainRepoExporter exporter, UniteHistoryService history, GitHubDeployedAssetsCache ghDeployed, CancellationToken ct) =>
+                BrainRepoExporter exporter, UniteHistoryService history, GitHubDeployedAssetsCache ghDeployed,
+                UniteInventoryService inventory, GlobalDataStore dataStore, CancellationToken ct) =>
             {
                 var targets = exporter.Targets;
                 if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
@@ -608,7 +609,11 @@ internal static partial class GlobalBehaviourEndpoints
 
                 var exported = await exporter.CopyPackToGitHubAsync(modelId, brains, target, request.RunAccept, request.IncludeUe5Presets, request.DryRun, ct);
                 if (exported.Ok && !request.DryRun)
+                {
                     ghDeployed.Invalidate();
+                    inventory.Invalidate();
+                    dataStore.InvalidateCache();
+                }
                 var shas = string.Join(", ", brains.Select(b => b.PolicySha256).Where(s => !string.IsNullOrWhiteSpace(s)));
                 await history.RecordAsync(HistoryKinds.Export, $"pack:{target.Repo}:{modelId}",
                     request.DryRun
@@ -628,7 +633,8 @@ internal static partial class GlobalBehaviourEndpoints
         // Async version of copy-pack: returns 202 immediately and clients poll /copy-pack/jobs/{jobId} so Azure App Service
         // never hits gateway timeouts (502) while ca-unite-tools cold-starts, clones, fetches brains, and pushes.
         app.MapPost("/api/global/models/{modelId}/copy-pack/start", (string modelId, ModelPackExportRequest request,
-                BrainRepoExporter exporter, UniteHistoryService history, GitHubDeployedAssetsCache ghDeployed) =>
+                BrainRepoExporter exporter, UniteHistoryService history, GitHubDeployedAssetsCache ghDeployed,
+                UniteInventoryService inventory, GlobalDataStore dataStore) =>
             {
                 var targets = exporter.Targets;
                 if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
@@ -658,7 +664,11 @@ internal static partial class GlobalBehaviourEndpoints
                     async exported =>
                     {
                         if (exported.Ok && !request.DryRun)
+                        {
                             ghDeployed.Invalidate();
+                            inventory.Invalidate();
+                            dataStore.InvalidateCache();
+                        }
                         await history.RecordAsync(HistoryKinds.Export, $"pack:{target.Repo}:{modelId}",
                             request.DryRun
                                 ? $"Dry-run verified {modelId} pack ({brains.Count} brain(s)) for {target.Repo}"
@@ -676,13 +686,18 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         app.MapGet("/api/global/models/copy-pack/jobs/{jobId}", async (string jobId, string? remoteId,
-                BrainRepoExporter exporter, GitHubDeployedAssetsCache ghDeployed, CancellationToken ct) =>
+                BrainRepoExporter exporter, GitHubDeployedAssetsCache ghDeployed,
+                UniteInventoryService inventory, GlobalDataStore dataStore, CancellationToken ct) =>
             {
                 var job = await exporter.GetCopyPackJobAsync(jobId, remoteId, ct);
                 if (job is null)
                     return Results.NotFound();
                 if (job.State == ModelImportStates.Done && job.Result is { Ok: true })
+                {
                     ghDeployed.Invalidate();
+                    inventory.Invalidate();
+                    dataStore.InvalidateCache();
+                }
                 return Results.Ok(job);
             })
             .WithTags("Global")

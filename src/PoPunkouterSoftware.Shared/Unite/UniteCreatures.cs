@@ -14,8 +14,8 @@ public static class UniteCreatures
 public static class UniteLimits
 {
     /// <summary>Maximum number of models allowed on UNITE Home.</summary>
-    public const int MaxModels = 20;
+    public const int MaxModels = 10;
 
     /// <summary>Maximum number of behaviors allowed per model on UNITE Home.</summary>
-    public const int MaxBehaviorsPerModel = 30;
+    public const int MaxBehaviorsPerModel = 10;
 }

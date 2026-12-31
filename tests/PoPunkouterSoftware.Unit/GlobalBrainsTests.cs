@@ -277,13 +277,16 @@ public sealed class GlobalBrainsTests : IDisposable
         deployed.AppsUsingBrain("def456", null).Should().Equal("PoRobotTrain");
         deployed.IsBrainDeployed("999999", "unexported_brain").Should().BeFalse();
 
-        // PoRobotTrain only accepts Unitree R1 (unitree_r1_a5) models and behaviors.
+        // PoRobotTrain and PoBasketballUnreal only accept Unitree R1 (unitree_r1_a5) humanoid models and behaviors.
         var r1Target = BrainExportTargets.Find("PoRobotTrain")!;
         var bballTarget = BrainExportTargets.Find("PoBasketballUnreal")!;
+        var raceTarget = BrainExportTargets.Find("PoRaceUnreal")!;
         BrainExportTargets.AllowsCreature(r1Target, UniteCreatures.R1).Should().BeTrue();
         BrainExportTargets.AllowsCreature(r1Target, "go2").Should().BeFalse();
         BrainExportTargets.CreatureNotAllowedReason(r1Target, "go2").Should().Contain("PoRobotTrain").And.Contain("unitree_r1_a5");
-        BrainExportTargets.AllowsCreature(bballTarget, "go2").Should().BeTrue();
+        BrainExportTargets.AllowsCreature(bballTarget, UniteCreatures.R1).Should().BeTrue();
+        BrainExportTargets.AllowsCreature(bballTarget, "go2").Should().BeFalse();
+        BrainExportTargets.AllowsCreature(raceTarget, "go2").Should().BeTrue();
     }
 
     // One record of training: a run started outside the site belongs to the behaviour with its creature and skill, read

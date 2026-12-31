@@ -198,52 +198,6 @@
    "contractMajor": 4
   },
   {
-   "id": "audience_cabinet2",
-   "kind": "free",
-   "morphology16": "b1641a3e1790fa2c",
-   "interface16": "22620af996bbce35",
-   "mujocoVersion": "4.1.0",
-   "gif": "audience_cabinet2.webp",
-   "meshGif": null,
-   "runtime": "runtime/audience_cabinet2.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": null,
-   "brains": [],
-   "contractMajor": 4
-  },
-  {
-   "id": "audience_lamp",
-   "kind": "free",
-   "morphology16": "35b8e41c140eeb6d",
-   "interface16": "95fa26a9832face6",
-   "mujocoVersion": "4.1.0",
-   "gif": "audience_lamp.webp",
-   "meshGif": null,
-   "runtime": "runtime/audience_lamp.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": null,
-   "brains": [],
-   "contractMajor": 4
-  },
-  {
    "id": "audience_spider8",
    "kind": "arachnid",
    "morphology16": "2e03bb01de958dc0",
