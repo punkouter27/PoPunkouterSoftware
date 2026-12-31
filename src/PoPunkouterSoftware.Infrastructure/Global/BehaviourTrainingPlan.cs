@@ -17,11 +17,11 @@ public static class BehaviourTrainingPlan
     public const int StepsPerEnv = TrainingSchedule.StepsPerEnv;
     public const int Workers = 8;
 
-    /// <summary>Pins shared with <c>unite_r1_stand_release</c> in cloud_jobs.json; mujoco 4.1.0 is the UNITE v3 and v4 contracts's version.</summary>
-    public const string Packages = "mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1";
+    /// <summary>Pins shared with <c>unite/python-pins.json</c> and <c>cloud_jobs.json</c>.</summary>
+    public const string Packages = "mujoco==4.2.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1";
 
     /// <summary>The GPU stack (unite_train.py docstring): MuJoCo Warp plus CUDA torch from the PyTorch cu130 index.</summary>
-    public const string GpuPackages = "mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.19.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1+cu130";
+    public const string GpuPackages = "mujoco==4.2.0 mujoco-warp==4.2.0 warp-lang==1.19.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1+cu130";
 
     public const string GpuIndex = "--extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match";
 

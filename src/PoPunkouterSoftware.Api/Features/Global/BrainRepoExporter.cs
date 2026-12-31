@@ -398,7 +398,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     }
 
     private static readonly List<string> AcceptPython =
-        UniteToolRunner.UvArgs("mujoco==4.1.0", "onnx==1.23.2", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow==13.0.0");
+        UniteToolRunner.UvArgs("mujoco==4.2.0", "onnx==1.23.2", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow==13.0.0");
 
     private async Task<bool> AcceptAsync(BrainStoreIndex.Entry brain, BrainExportTargets.Target target, string workspace, string repoDir,
         string brainDir, string tools, string root, IReadOnlyList<BrainExportTargets.Target> targets, StringBuilder log, CancellationToken ct)

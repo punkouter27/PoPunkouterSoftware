@@ -41,7 +41,7 @@ public sealed partial class ModelImporter(
     private const int CloudMaxMegabytes = 200;
     private const int LogLines = 60;
     private const string Uv = "uv";
-    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4", "pillow==13.0.0"];
+    private static readonly string[] ToolPackages = ["mujoco==4.2.0", "numpy==2.5.5", "pyyaml==6.0.4", "pillow==13.0.0"];
 
     /// <summary>unite_gallery.py also needs onnxruntime: without it the script prints "Skipped" and exits 0, so a new model
     /// never reaches gallery.json and its 3D player says "no 3D build yet".</summary>

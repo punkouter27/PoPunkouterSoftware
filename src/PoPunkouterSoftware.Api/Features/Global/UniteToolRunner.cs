@@ -10,7 +10,7 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 internal static class UniteToolRunner
 {
-    internal const string Mujoco = "mujoco==4.1.0";
+    internal const string Mujoco = "mujoco==4.2.0";
     internal const string Numpy = "numpy==2.5.5";
     internal const string Onnx = "onnx==1.23.2";
 
