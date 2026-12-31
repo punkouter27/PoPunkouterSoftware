@@ -2081,17 +2081,38 @@ def _resolve_harden_after(args, iters: int, gpu: bool) -> int:
     return after if 0 < after < iters else 0
 
 
-def _resolve_curriculum_stage(args, it: int, iters: int, harden_after: int = 0) -> tuple[str, float]:
-    """Return (stage_name, dr_scale) for iteration `it` of `iters`."""
+def _resolve_curriculum_stage(
+    args,
+    it: int,
+    iters: int,
+    harden_after: int = 0,
+    *,
+    last_ep_s: float | None = None,
+    mastery_unlocked: bool = False,
+) -> tuple[str, float]:
+    """Return (stage_name, dr_scale) for iteration `it` of `iters`.
+
+    Mastery-gated progression: avoids dumping `full_earth` pushes/slopes onto a scratch policy that
+    cannot yet stay upright (`last_ep_s < 4.0s`), while still unlocking past 70% of long runs so
+    release runs always reach the full envelope.
+    """
     if harden_after > 0 and it > harden_after:
         return "harden", 1.0
     denom = harden_after if harden_after > 0 else iters
     start_stage = getattr(args, "start_stage", "nominal") or "nominal"
     if getattr(args, "curriculum", "staged") == "full" or start_stage == "full_earth":
         return "full_earth", 1.0  # a fine-tune / resumed chunk: the whole envelope from iter 1
+    frac = it / max(1, denom)
     if start_stage == "mild_dr":
-        return _stage_for_progress(0.45 + 0.55 * (it / max(1, denom)))
-    return _stage_for_progress(it / max(1, denom))
+        stage, scale = _stage_for_progress(0.45 + 0.55 * frac)
+    else:
+        stage, scale = _stage_for_progress(frac)
+    if stage == "full_earth" and not mastery_unlocked:
+        has_mastery = last_ep_s is None or last_ep_s >= 4.0
+        long_run_override = iters >= 80 and frac >= 0.70
+        if not has_mastery and not long_run_override:
+            return "mild_dr", min(scale, 0.35)
+    return stage, scale
 
 
 def _alloc_gpu_rollout_buffers(steps_per_env: int, num_envs: int, n_obs: int, n_act: int, device, torch) -> dict:
@@ -2505,11 +2526,15 @@ def train(args) -> int:
     amp_disc = None
     amp_expert = None
     amp_auto_synth = False
+    amp_is_loco = False
+    amp_mod = None
     amp_raw = getattr(args, "amp_motions", None)
     amp_spec = str(amp_raw).strip() if amp_raw is not None else ""
     if amp_spec:
         import amp_style as AMP  # noqa: PLC0415
 
+        amp_mod = AMP
+        amp_is_loco = AMP.is_locomotion_skill(args.skill)
         resolved_amp: Path | None = None
         if amp_spec.lower() == "auto":
             motions_dir = Path(__file__).resolve().parents[1] / "motions"
@@ -2535,9 +2560,10 @@ def train(args) -> int:
                 flush=True,
             )
         else:
+            bank_kind = "cyclic locomotion gait" if amp_is_loco else "nominal stance"
             print(
                 f"[UNITE #9 AMP] auto mode: no clip in unite/motions/ for {args.creature}_{args.skill}; "
-                "using nominal stance transition bank",
+                f"synthesizing {bank_kind} transition bank",
                 flush=True,
             )
 
@@ -2649,25 +2675,14 @@ def train(args) -> int:
     if use_gpu_rollout:
         obs_t_cur = pool.reset_tensor(0.0)
         g_buf = _alloc_gpu_rollout_buffers(steps_per_env, args.num_envs, n_obs, n_act, device, torch)
-        if amp_disc is not None and amp_expert is None and amp_auto_synth:
-            base_o = obs_t_cur[:, :n_obs].detach()
-            if base_o.shape[0] < 256:
-                reps = (256 + base_o.shape[0] - 1) // max(1, base_o.shape[0])
-                base_o = base_o.repeat(reps, 1)[:256]
-            else:
-                base_o = base_o[:256]
-            amp_expert = torch.cat([base_o, base_o + 0.01 * torch.randn_like(base_o)], dim=-1).contiguous()
+        if amp_disc is not None and amp_expert is None and amp_auto_synth and amp_mod is not None:
+            amp_expert = amp_mod.synthesize_auto_amp_bank(obs_t_cur, args.skill, n_obs)
     else:
         obs_buf = pool.reset(0.0)
-        if amp_disc is not None and amp_expert is None and amp_auto_synth:
+        if amp_disc is not None and amp_expert is None and amp_auto_synth and amp_mod is not None:
             base_np = np.asarray(obs_buf[:, :n_obs], dtype=np.float32)
             base_o = torch.from_numpy(base_np).to(device=device, dtype=torch.float32)
-            if base_o.shape[0] < 256:
-                reps = (256 + base_o.shape[0] - 1) // max(1, base_o.shape[0])
-                base_o = base_o.repeat(reps, 1)[:256]
-            else:
-                base_o = base_o[:256]
-            amp_expert = torch.cat([base_o, base_o + 0.01 * torch.randn_like(base_o)], dim=-1).contiguous()
+            amp_expert = amp_mod.synthesize_auto_amp_bank(base_o, args.skill, n_obs)
 
     # Keep policy noise bounded so PPO can never inflate action_std into a high-torque suicide trap.
     min_log_std = math.log(0.05)
@@ -2681,8 +2696,19 @@ def train(args) -> int:
         # the log never dips to a rollout-sized filler (a 15 s episode once read "stays up 1.3 s" on Step 4).
         last_ep = None
         last_print_wall = -1e9
+        mastery_unlocked = False
         for it in range(start_iter + 1, iters + 1):
-            stage, dr_scale = _resolve_curriculum_stage(args, it, iters, harden_after)
+            prev_ep_s = last_ep[1] if last_ep is not None else None
+            if prev_ep_s is not None and prev_ep_s >= 4.0:
+                mastery_unlocked = True
+            stage, dr_scale = _resolve_curriculum_stage(
+                args,
+                it,
+                iters,
+                harden_after,
+                last_ep_s=prev_ep_s,
+                mastery_unlocked=mastery_unlocked,
+            )
             last_stage = stage
             pool.set_harden(harden_level if stage == "harden" else 0.0)
 
@@ -2727,6 +2753,9 @@ def train(args) -> int:
                 r_amp_mid = amp_disc.style_reward(s_t, s_next).reshape(steps_per_env - 1, args.num_envs)
                 r_amp_full = torch.cat([r_amp_mid, r_amp_mid[-1:]], dim=0).reshape(-1)
                 w_amp = float(getattr(args, "amp_weight", 0.2) or 0.2)
+                if amp_is_loco:
+                    ep_ref = prev_ep_s if prev_ep_s is not None else 0.0
+                    w_amp *= min(1.0, max(0.20, ep_ref / 4.0))
                 f_ret = f_ret + w_amp * r_amp_full
                 f_adv = f_adv + w_amp * (r_amp_full - r_amp_full.mean())
                 f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
@@ -2773,14 +2802,16 @@ def train(args) -> int:
                     seq_r.reshape(-1),
                 )
                 wm_stats = wm_model.fit_steps(wm_replay, steps=int(getattr(args, "wm_updates", 4) or 4))
-                if not critic_only and it >= 2 and float(wm_stats.get("wm_obs_mse", 1.0)) < 0.25:
+                if not critic_only and it >= 4 and float(wm_stats.get("wm_obs_mse", 1.0)) < 0.08:
+                    wm_ramp = min(1.0, (it - 3) / 8.0)
                     start_s = seq_o[0, : min(64, args.num_envs)]
                     imag = wm_model.imagine_actor_step(
                         model.actor,
                         opt,
                         start_s,
                         horizon=int(getattr(args, "wm_horizon", 4) or 4),
-                        grad_weight=float(getattr(args, "wm_weight", 0.05) or 0.05),
+                        grad_weight=float(getattr(args, "wm_weight", 0.05) or 0.05) * wm_ramp,
+                        max_grad_norm=0.25,
                     )
                     wm_stats.update(imag)
 

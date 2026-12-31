@@ -141,6 +141,7 @@ class DifferentiableWorldModel(nn.Module):
         gamma: float = 0.99,
         action_clip: float = 5.0,
         grad_weight: float = 0.1,
+        max_grad_norm: float = 0.25,
     ) -> dict[str, float]:
         """Differentiable short-horizon rollout through the frozen world model to update the actor."""
         self.eval()
@@ -159,7 +160,7 @@ class DifferentiableWorldModel(nn.Module):
             actor_opt.zero_grad(set_to_none=True)
             loss.backward()
             params = [p for p in actor.parameters() if p.requires_grad]
-            grad_norm = float(nn.utils.clip_grad_norm_(params, 0.5).item()) if params else 0.0
+            grad_norm = float(nn.utils.clip_grad_norm_(params, float(max_grad_norm)).item()) if params else 0.0
             actor_opt.step()
             return {
                 "wm_imag_ret": round(float(total_ret.mean().item()), 4),

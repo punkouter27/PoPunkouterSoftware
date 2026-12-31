@@ -25,6 +25,62 @@ import torch
 import torch.nn as nn
 
 
+LOCOMOTION_SKILLS = frozenset({
+    "walk", "walk_slow", "base_walk", "trot", "trotting_pace", "run", "sprint",
+    "race_sprint", "track_sprint", "sprint_start", "banked_turn", "hurdle_jump",
+    "slope_climb", "move_forward", "crawl", "crawl_patrol", "footwork", "scuttle",
+})
+
+
+def is_locomotion_skill(skill: str | None) -> bool:
+    s = (skill or "").strip().lower()
+    if s in LOCOMOTION_SKILLS:
+        return True
+    return any(tok in s for tok in ("walk", "trot", "run", "sprint", "crawl", "scuttle", "stride"))
+
+
+def synthesize_auto_amp_bank(
+    base_obs: torch.Tensor,
+    skill: str | None,
+    n_obs: int,
+    *,
+    num_transitions: int = 256,
+) -> torch.Tensor:
+    """Build an automatic AMP reference bank when no `.npz` clip exists in `unite/motions/`.
+
+    - Balance/posture skills keep the nominal upright stance bank (small ±0.01 jitter).
+    - Locomotion skills synthesize a smooth cyclic alternating-joint stride instead of a frozen pose
+      so auto-AMP never penalizes taking steps.
+    """
+    o = base_obs[:, :n_obs].detach().to(dtype=torch.float32)
+    if o.shape[0] < num_transitions:
+        reps = (num_transitions + o.shape[0] - 1) // max(1, o.shape[0])
+        o = o.repeat(reps, 1)[:num_transitions]
+    else:
+        o = o[:num_transitions]
+
+    if not is_locomotion_skill(skill):
+        return torch.cat([o, o + 0.01 * torch.randn_like(o)], dim=-1).contiguous()
+
+    # Cyclic alternating-phase trajectory over the leading joint-position channels (smooth stride).
+    mean_o = o.mean(dim=0, keepdim=True)
+    seq = mean_o.repeat(num_transitions + 1, 1)
+    n_j = min(12, n_obs // 3)
+    if n_j >= 2:
+        t = torch.linspace(0.0, 4.0 * 2.0 * np.pi, num_transitions + 1, device=o.device, dtype=torch.float32)
+        half = n_j // 2
+        for j in range(n_j):
+            phase_off = 0.0 if j < half else np.pi
+            amp = 0.16 if (j % 3 == 0) else 0.10
+            q_wave = amp * torch.sin(t + phase_off)
+            qd_wave = amp * 0.25 * torch.cos(t + phase_off)
+            seq[:, j] = seq[:, j] + q_wave
+            if n_j + j < n_obs:
+                seq[:, n_j + j] = seq[:, n_j + j] + qd_wave
+    seq = seq + 0.005 * torch.randn_like(seq)
+    return torch.cat([seq[:-1], seq[1:]], dim=-1).contiguous()
+
+
 def load_amp_transitions(path: Path, obs_dim: int, device: torch.device) -> torch.Tensor:
     """Load reference motion transitions from `.npz` or `.pt` as float32 `(M, 2 * obs_dim)`.
 
@@ -213,6 +269,12 @@ def selftest() -> int:
     assert torch.isfinite(r_exp).all() and torch.isfinite(r_pol).all()
     assert float(r_exp.mean()) > float(r_pol.mean()) + 0.2
     assert stats["amp_exp_acc"] >= 0.8 and stats["amp_pol_acc"] >= 0.8
+    # Verify task-aware auto-synthesis differs meaningfully between balance and locomotion skills.
+    base_o = torch.zeros(32, obs_dim, device=dev)
+    bank_stand = synthesize_auto_amp_bank(base_o, "stand", obs_dim, num_transitions=64)
+    bank_walk = synthesize_auto_amp_bank(base_o, "walk", obs_dim, num_transitions=64)
+    assert bank_stand.shape == (64, 2 * obs_dim) and bank_walk.shape == (64, 2 * obs_dim)
+    assert float(bank_walk[:, :4].std()) > float(bank_stand[:, :4].std()) * 3.0
     print(
         f"AMP STYLE SELFTEST OK (exp_rew={float(r_exp.mean()):.3f} > pol_rew={float(r_pol.mean()):.3f}, "
         f"acc={stats['amp_exp_acc']:.2f}/{stats['amp_pol_acc']:.2f})"
