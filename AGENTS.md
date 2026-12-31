@@ -14,6 +14,7 @@ Independent .NET 10 Blazor Web App; shares only `PoShared` Azure resources. Host
 - Never test against live (F1 quota; live checks ≤6 loads, `/diag`, `X-Commit`).
 
 ## Rules
+- **UI-only UNITE CRUD (owner 2026-12-31):** Always create, modify, and delete UNITE models and behaviors strictly through the web UI (localhost `/global/*` and Azure site) to verify full UI parity—never mutate models/behaviors via ad-hoc CLI/file edits unless fixing the UI itself.
 - **Act vs Ask:** Execute scoped bug fixes and UI tweaks directly; ask before deleting tracked data, changing contracts, or large refactors.
 - `master` only; rebase with `--autostash` before commit; push only when asked (`pwsh ./scripts/sync.ps1`); never `git stash`. One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets`.
 - Shell: `.po-header`, `.po-version` `vYYMMDD`, every `@page` in `tests/routes.json`, Radzen-only (`AriaLabel=`/`aria-label=`), FluentValidation by type, no `alert()`/`confirm()`, no raw hex outside `po-tokens.css`. Entra owner-only auth on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt).

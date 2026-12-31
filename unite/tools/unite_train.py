@@ -2516,6 +2516,20 @@ def train(args) -> int:
             flush=True,
         )
 
+    wm_model = None
+    wm_replay = None
+    if str(getattr(args, "algo", "ppo") or "ppo") == "supermimic":
+        import supermimic_wm as WM  # noqa: PLC0415
+
+        wm_cap = min(131072, max(4096, int(args.num_envs) * int(args.steps) * 4))
+        wm_replay = WM.TransitionReplay(wm_cap, n_obs, n_act, device)
+        wm_model = WM.DifferentiableWorldModel(n_obs, n_act).to(device)
+        print(
+            f"[UNITE #7 SuperMimic] differentiable world model enabled "
+            f"(replay={wm_cap}, horizon={int(getattr(args, 'wm_horizon', 4) or 4)})",
+            flush=True,
+        )
+
     start_iter, carried_steps, schedule_iters = 0, 0, None
     if cont_ckpt is not None:
         lr, start_iter, carried_steps, schedule_iters, parent_sha = _load_continue_checkpoint(
@@ -2698,6 +2712,30 @@ def train(args) -> int:
             # Update running obs stats after PPO epochs so rollout act() and PPO evaluate() see identical stats.
             model.update_obs_norm(batch[0][:, :n_obs])
 
+            wm_stats = None
+            if wm_model is not None and wm_replay is not None and steps_per_env >= 2:
+                f_obs_w, f_act_w, _, _, _, f_ret_w = batch
+                seq_o = f_obs_w[:, :n_obs].reshape(steps_per_env, args.num_envs, n_obs)
+                seq_a = f_act_w.reshape(steps_per_env, args.num_envs, n_act)
+                seq_r = (f_ret_w.reshape(steps_per_env, args.num_envs)[:-1] - GAMMA * f_ret_w.reshape(steps_per_env, args.num_envs)[1:])
+                wm_replay.add(
+                    seq_o[:-1].reshape(-1, n_obs),
+                    seq_a[:-1].reshape(-1, n_act),
+                    seq_o[1:].reshape(-1, n_obs),
+                    seq_r.reshape(-1),
+                )
+                wm_stats = wm_model.fit_steps(wm_replay, steps=int(getattr(args, "wm_updates", 4) or 4))
+                if not critic_only and it >= 2:
+                    start_s = seq_o[0, : min(64, args.num_envs)]
+                    imag = wm_model.imagine_actor_step(
+                        model.actor,
+                        opt,
+                        start_s,
+                        horizon=int(getattr(args, "wm_horizon", 4) or 4),
+                        grad_weight=float(getattr(args, "wm_weight", 0.05) or 0.05),
+                    )
+                    wm_stats.update(imag)
+
             wall_s = time.time() - t0
             denom = max(1, steps_per_env * args.num_envs)
             if ep_rets_done:
@@ -2744,10 +2782,11 @@ def train(args) -> int:
                     if amp_stats is not None
                     else ""
                 )
+                wm_note = f" wm_mse={wm_stats['wm_obs_mse']:.4f}" if wm_stats is not None else ""
                 print(
                     f"  iter {it:4d}/{iters} [{stage_label}] steps={total_env_steps} "
                     f"ret={row['mean_return']:.2f} ep={row['mean_ep_len_s']:.2f}s falls/min={row['fall_rate']:.1f} "
-                    f"lr={lr:.1e} std={row['action_std']:.2f} wall={wall_s:.1f}s{amp_note}",
+                    f"lr={lr:.1e} std={row['action_std']:.2f} wall={wall_s:.1f}s{amp_note}{wm_note}",
                     flush=True,
                 )
 
@@ -3569,6 +3608,15 @@ def main() -> int:
         help="Item #8: LoRA PEFT adapter rank on frozen actor layers (0 = disabled; merged before ONNX export)",
     )
     ap.add_argument("--peft-alpha", type=float, default=16.0, help="LoRA PEFT scaling alpha (default 16.0)")
+    ap.add_argument(
+        "--algo",
+        choices=["ppo", "supermimic"],
+        default="ppo",
+        help="Item #7: trainer algorithm (ppo default, or supermimic differentiable world-model branch)",
+    )
+    ap.add_argument("--wm-horizon", type=int, default=4, help="SuperMimic differentiable rollout horizon (default 4)")
+    ap.add_argument("--wm-updates", type=int, default=4, help="SuperMimic world-model fit steps per iter (default 4)")
+    ap.add_argument("--wm-weight", type=float, default=0.05, help="SuperMimic actor imagination loss weight")
     a = ap.parse_args()
     if a.reward_scale:  # in the environment, so spawned env workers and the GPU pool use the same weights
         os.environ[T.REWARD_SCALE_ENV] = a.reward_scale

@@ -6,6 +6,8 @@
 > UNITE for its RL training; every other repo except PoRobotTrain keeps its own training and ignores this guidance. UNITE training runs
 > from the tools in `PoPunkouterSoftware/unite/tools`, never inside the app's own repo (including
 > `PoRobotTrain`). Apps only load the finished brain. This overrides any older text that says every Po app must use UNITE.
+>
+> **UI-only model & behavior CRUD (owner rule, 2026-12-31):** Always create, modify, and delete UNITE models and behaviors strictly through the PoPunkouterSoftware web UI (both `http://localhost:8000/global/*` and the Azure site), never by hand-editing JSON/XML or bypassing the UI with ad-hoc CLI commands. This ensures every end-to-end model and behavior workflow is continuously verified in the UI itself.
 
 Read this when creating, training, exporting, loading, evaluating, or documenting UNITE models and brains.
 For authoritative requirements, see [RULES.md](../RULES.md); for the full overview, see the

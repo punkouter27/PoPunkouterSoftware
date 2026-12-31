@@ -56,6 +56,58 @@ GRIT_SHARE = 0.03
 RGBA = (0.46, 0.43, 0.39, 1.0)
 GROUP = 3  # hidden by default (641k cells are heavy to draw); show geom group 3 to see it
 
+# Item #10: staged perceptive parkour / rough-terrain curricula (opt-in; blind v4/v6 contracts stay untouched)
+TERRAIN_TIERS = {
+    "flat": {"max_rise_m": 0.0, "slope_deg": 0.0, "hurdle_height_m": 0.0, "hurdle_spacing_m": 0.0},
+    "rocky_low": {"max_rise_m": 0.03, "slope_deg": 4.0, "hurdle_height_m": 0.0, "hurdle_spacing_m": 0.0},
+    "hillking_slope": {"max_rise_m": 0.06, "slope_deg": 12.0, "hurdle_height_m": 0.08, "hurdle_spacing_m": 2.4},
+    "olympic_hurdles": {"max_rise_m": 0.02, "slope_deg": 2.0, "hurdle_height_m": 0.16, "hurdle_spacing_m": 2.0},
+}
+DEFAULT_SCAN_X = (-0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8)  # 7 forward points in heading frame (m)
+DEFAULT_SCAN_Y = (-0.3, -0.15, 0.0, 0.15, 0.3)  # 5 lateral points in heading frame (m) -> 35 height-scan obs
+
+
+def parkour_heightmap(tier: str = "hillking_slope", seed: int = SEED) -> np.ndarray:
+    """Procedural rough-terrain + ledge/hurdle heightmap normalized to [0, 1] for perceptive parkour (#10)."""
+    if tier not in TERRAIN_TIERS:
+        raise ValueError(f"unknown terrain tier {tier!r}; expected one of {sorted(TERRAIN_TIERS)}")
+    spec = TERRAIN_TIERS[tier]
+    base = heightmap(seed).copy()
+    if spec["hurdle_height_m"] <= 0.0 or spec["hurdle_spacing_m"] <= 0.0:
+        return base
+    n = base.shape[0]
+    xs = np.linspace(-HALF_SIZE_M, HALF_SIZE_M, n, dtype=np.float32)
+    spacing = float(spec["hurdle_spacing_m"])
+    bar_half_w = 0.08
+    # Periodic transverse hurdle bars / rocky ledges starting 1.2 m from origin
+    dist_bar = np.abs(((xs - 1.2 + 0.5 * spacing) % spacing) - 0.5 * spacing)
+    bar_mask = (np.abs(xs) >= 1.0) & (dist_bar <= bar_half_w)
+    denom = max(float(spec["max_rise_m"]), float(spec["hurdle_height_m"]), 1e-6)
+    h_norm = min(1.0, float(spec["hurdle_height_m"]) / denom)
+    base[:, bar_mask] = np.maximum(base[:, bar_mask], h_norm)
+    return np.clip(base, 0.0, 1.0).astype(np.float32)
+
+
+def sample_height_scan(
+    hm: np.ndarray,
+    root_xy: np.ndarray,
+    yaw_rad: float,
+    *,
+    top_m: float,
+    shift_xy: tuple[float, float] = (0.0, 0.0),
+    scan_x: tuple[float, ...] = DEFAULT_SCAN_X,
+    scan_y: tuple[float, ...] = DEFAULT_SCAN_Y,
+) -> np.ndarray:
+    """Heading-aligned local height-scan vector (len(scan_x)*len(scan_y),) in metres for perceptive brains (#10)."""
+    n = hm.shape[0]
+    gx, gy = np.meshgrid(np.asarray(scan_x, dtype=np.float64), np.asarray(scan_y, dtype=np.float64), indexing="ij")
+    c, s = math.cos(float(yaw_rad)), math.sin(float(yaw_rad))
+    wx = float(root_xy[0]) + c * gx - s * gy - float(shift_xy[0])
+    wy = float(root_xy[1]) + s * gx + c * gy - float(shift_xy[1])
+    ix = np.clip(np.round((wx + HALF_SIZE_M) / CELL_M).astype(np.int64), 0, n - 1)
+    iy = np.clip(np.round((wy + HALF_SIZE_M) / CELL_M).astype(np.int64), 0, n - 1)
+    return (hm[iy, ix].astype(np.float32) * float(top_m)).reshape(-1)
+
 
 def n_cells(cell_m: float = CELL_M) -> int:
     return int(round(2.0 * HALF_SIZE_M / float(cell_m))) + 1
@@ -285,10 +337,15 @@ def selftest() -> int:
     x, y, z = placement(0.03, 0.03, (0.0, 1.0))
     assert (x, y, z) == (-SHIFT_MAX_M, SHIFT_MAX_M, 0.0)
     assert abs(placement(0.015, 0.03, (0.5, 0.5))[2] + 0.015) < 1e-12
+    # Item #10: perceptive parkour heightmap + heading-aligned height scan
+    phm = parkour_heightmap("olympic_hurdles")
+    scan = sample_height_scan(phm, np.array([0.0, 0.0]), 0.0, top_m=0.16)
+    assert scan.shape == (len(DEFAULT_SCAN_X) * len(DEFAULT_SCAN_Y),) and np.isfinite(scan).all()
+    assert float(scan.max()) <= 0.16 + 1e-5 and float(scan.min()) >= 0.0
     if failures:
         print("UNITE_TERRAIN SELFTEST FAIL")
         return 1
-    print(f"UNITE_TERRAIN SELFTEST OK (field {n_cells()}x{n_cells()}, rock cover {rocky:.1%})")
+    print(f"UNITE_TERRAIN SELFTEST OK (field {n_cells()}x{n_cells()}, rock cover {rocky:.1%}, scan_dim={scan.size})")
     return 0
 
 
