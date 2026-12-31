@@ -590,6 +590,12 @@
                                                                 {
                                                                     <span class="unite-pass-pill" title="All required evaluation checks passed">@passPill</span>
                                                                 }
+                                                                @if (item.TrainingDurationSeconds is > 0 and var trainSecs)
+                                                                {
+                                                                    <span title="@($"Last finished training duration: {UnitePlainText.FormatTrainingTime(trainSecs)}")">
+                                                                        <SeverityBadge Tone="StatusTone.Muted" Text="@($"Trained {UnitePlainText.FormatTrainingTime(trainSecs)}")" />
+                                                                    </span>
+                                                                }
                                                             </div>
                                                             @if ((!_treeView && item.BaseBehaviours.Count > 0) || (item.IsBaseSkill && item.ChildBehaviours.Count > 0 && !_treeView) || (item.FromScratch && !_treeView) || !string.IsNullOrWhiteSpace(subLine))
                                                             {

@@ -380,6 +380,7 @@ public sealed class PlaygroundStore(
         byte[] sidecar,
         int cornersPassed,
         int cornersTotal,
+        double? trainingDurationSeconds = null,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(brainName) || SanitizeName(brainName) != brainName)
@@ -419,6 +420,7 @@ public sealed class PlaygroundStore(
                 CopiedAtUtc = now,
                 CornersPassed = cornersPassed,
                 CornersTotal = cornersTotal,
+                TrainingDurationSeconds = trainingDurationSeconds,
             });
             manifest.Brains = [.. manifest.Brains
                 .OrderBy(b => b.CreatureId, StringComparer.OrdinalIgnoreCase)

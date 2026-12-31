@@ -41,6 +41,8 @@ public sealed class PlaygroundBrainDto
     public string CopiedAtUtc { get; set; } = "";
     public int CornersPassed { get; set; }
     public int CornersTotal { get; set; }
+    /// <summary>Wall-clock training duration in seconds for comparing training speed side-by-side in The Playground.</summary>
+    public double? TrainingDurationSeconds { get; set; }
 }
 
 /// <summary>Result of syncing finished UNITE brains &amp; models into THE PLAYGROUND's standalone copy.</summary>

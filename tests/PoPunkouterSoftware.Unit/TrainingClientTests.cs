@@ -106,5 +106,8 @@ public class TrainingClientTests
         UniteRlMatrix.GroupPrefix("racing_panther_hold_centre_mx_all3_cand").Should().Be("racing_panther_hold_centre");
         PlaygroundLinks.ForMany(["a_cand", "b_cand"]).Should().Be("/playground?brains=a_cand%2Cb_cand");
         PlaygroundLinks.Behaviour("racing_panther_hold_centre_mx_all3_cand").Should().Be(("racing_panther_hold_centre_mx_all3", 0));
+        UnitePlainText.FormatTrainingTime(49.8).Should().Be("49.8s");
+        UnitePlainText.FormatTrainingTime(134).Should().Be("2m 14s");
+        UnitePlainText.FormatTrainingTime(4080).Should().Be("1h 8m");
     }
 }

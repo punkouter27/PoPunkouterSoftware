@@ -131,9 +131,11 @@ internal static partial class PlaygroundEndpoints
                     }
 
                     var candBrainName = $"{rec.Id}_cand";
+                    var runSession = sessions.FirstOrDefault(s => string.Equals(s.RunId, best.RunId, StringComparison.OrdinalIgnoreCase));
+                    var durationSec = await UniteInventoryService.ResolveTrainingDurationSecondsAsync(runSession, laptop, cloud, ct);
                     var staged = await playground.StageCandidateBrainAsync(
                         candBrainName, creature, rec.Skill, rec.Title, best.PolicySha256,
-                        onnx, sidecar, best.Corners.Count(kv => kv.Value), best.Corners.Count, ct);
+                        onnx, sidecar, best.Corners.Count(kv => kv.Value), best.Corners.Count, durationSec, ct);
                     if (staged.Ok)
                         stagedNames.Add(candBrainName);
                     else

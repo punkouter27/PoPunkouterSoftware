@@ -332,6 +332,11 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var behOutdatedIn = behVersion > 0
                 ? behDeployedVersions.Where(kv => kv.Value < behVersion).Select(kv => kv.Key).OrderBy(x => x, StringComparer.Ordinal).ToList()
                 : [];
+            var finishedSession = sessions
+                .Where(s => s.State != SessionStates.Running)
+                .OrderByDescending(s => s.EndedAt ?? s.StartedAt)
+                .FirstOrDefault();
+            var trainingDurationSec = await ResolveTrainingDurationSecondsAsync(finishedSession, laptop, cloud, ct);
             items.Add(new UniteInventoryItemDto
             {
                 Category = UniteInventoryCategories.Behaviour,
@@ -359,6 +364,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 HardenExtraTime = b.HardenExtraTime,
                 BaseBehaviours = baseBehaviours,
                 TrainingTarget = displaySession?.Target ?? "",
+                TrainingDurationSeconds = trainingDurationSec,
                 Where = displaySession is null ? "" : TrainingTargets.Describe(displaySession.Target, displaySession.RunId, displaySession.Note),
                 Details = $"{b.Skill} · {versionPart}",
                 UpdatedAt = b.UpdatedAt,
@@ -1000,6 +1006,32 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
 
     private static string FormatApps(IReadOnlyList<string> apps) =>
         apps.Count <= 2 ? string.Join(", ", apps) : $"{apps.Count} apps";
+
+    internal static async Task<double?> ResolveTrainingDurationSecondsAsync(
+        UniteBehaviourSession? session, BehaviourLaptopTrainer laptop, GcpTrainingService cloud, CancellationToken ct)
+    {
+        if (session is null || string.IsNullOrWhiteSpace(session.RunId))
+            return null;
+        try
+        {
+            var speedJson = session.Target == TrainingTargets.Cloud
+                ? await cloud.ReadRunFileAsync(session.RunId, "speed.json", ct)
+                : await laptop.ReadRunFileAsync(session.RunId, "speed.json", ct);
+            if (!string.IsNullOrWhiteSpace(speedJson))
+            {
+                using var doc = JsonDocument.Parse(speedJson);
+                if (doc.RootElement.TryGetProperty("wall_s", out var wallEl) && wallEl.TryGetDouble(out var wall) && wall > 0)
+                    return wall;
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or HttpRequestException)
+        {
+            // Fall through to session timestamps.
+        }
+        if (session.EndedAt is { } ended && ended > session.StartedAt)
+            return Math.Round((ended - session.StartedAt).TotalSeconds, 1);
+        return null;
+    }
 
     private static string Str(JsonElement el, string name) =>
         el.ValueKind == JsonValueKind.Object && el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String

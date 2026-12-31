@@ -22,6 +22,24 @@ public static class UnitePlainText
         return mins > 0 ? $"{hours}h {mins}m" : $"{hours}h";
     }
 
+    /// <summary>Precise wall-clock training duration for comparing finished runs (e.g. "49.8s", "2m 14s", "1h 08m").</summary>
+    public static string FormatTrainingTime(double seconds)
+    {
+        var clamped = Math.Max(0, seconds);
+        if (clamped < 60)
+            return string.Create(CultureInfo.InvariantCulture, $"{clamped:0.0}s");
+        var totalSecs = (int)Math.Round(clamped);
+        if (totalSecs < 3600)
+        {
+            var m = totalSecs / 60;
+            var s = totalSecs % 60;
+            return s > 0 ? $"{m}m {s}s" : $"{m}m";
+        }
+        var h = totalSecs / 3600;
+        var remM = (totalSecs % 3600) / 60;
+        return remM > 0 ? $"{h}h {remM}m" : $"{h}h";
+    }
+
     public static string LocationLabel(string? raw, bool showTechnical)
     {
         if (string.IsNullOrWhiteSpace(raw))

@@ -106,6 +106,9 @@ public sealed class UniteInventoryItemDto
     public double? FallsPerMinute { get; set; }
     public double? EtaMinutes { get; set; }
 
+    /// <summary>Wall-clock training duration in seconds for the latest finished run (from speed.json or session timestamps).</summary>
+    public double? TrainingDurationSeconds { get; set; }
+
     public List<string> DeployedTo { get; set; } = [];
     public Dictionary<string, string> DeployedShas { get; set; } = [];
     /// <summary>Explicit integer version number (v1, v2, ...) for models (1 + skin refinements/updates) and behaviors/brains.</summary>
