@@ -940,7 +940,7 @@
      "blob": "stpobrains/brains/go2/a5ccfa7ac38115a8ef8af578f0c8c4ecdb109cc130267e047395e78f3a7a8d19/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "go2_walk_v2",
@@ -2883,7 +2883,7 @@
      "blob": "stpobrains/brains/robot_ostrich_racer/c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     }
    ],
    "contractMajor": 4
@@ -3019,7 +3019,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/da085bd6d19a403a64c42153f94a99dbeaf461fbdb0503f291123d1acc9ccdfe/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_air_march_q1206c",
@@ -3076,7 +3076,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/f5f37f2ad52e44ceefd6af377de19704006e6a1ee8afdffe766924682a209951/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_air_squat_q1206c",
@@ -3133,7 +3133,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/6737e0a03cbba0c63c61d135ff61e8ebfe0106c72dea243049ede7cc8ee955a1/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_air_step_q1206",
@@ -3190,7 +3190,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/52faf4a4685ce116312fc8f91de64674a7ee121992961d312d0d829affb83e8e/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_ankle_flex_q1206b",
@@ -3247,7 +3247,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/63cac3cc4f47759a8767833878c0b048bb100a9403f0e4886d2318c4d8373944/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_arm_wave_v1",
@@ -3304,7 +3304,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_elbow_curl_q1206b",
@@ -3361,7 +3361,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/cc2a40313218bc851345026c6e302efc23fc74d29c4f28fe10b36cf0025aa60c/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_gantry_hold_q1206",
@@ -3418,7 +3418,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/4adff9426f9c35680c3f72b81f0521b0bacb6a0921ce544da3c4ef9d6ff0a360/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_head_look_q1206b",
@@ -3475,7 +3475,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/88b2940c7996d035282a97889739e8e4d715f96f5abe889ed6ac9ff05ffc1394/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_head_skills_v1",
@@ -3589,7 +3589,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_run_v2",
@@ -3993,7 +3993,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/55e16e13c49593d9ddc9b6262e73f4b211bce0f1a6db5f3bb23f8c4c7c49aeb1/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_walk_v12_portable",
@@ -4142,7 +4142,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "unitree_r1_a5_footwork_v1",

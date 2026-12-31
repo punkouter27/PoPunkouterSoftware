@@ -2,6 +2,21 @@
   "_comment": "Written by unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-robot-ostrich-racer-track-sprint-20261231-025634",
+      "title": "UNITE: walk on robot_ostrich_racer",
+      "brain": "robot_ostrich_racer_track_sprint_20261231_025634",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "walk",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 9,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
       "slug": "unite-robot-ostrich-racer-track-sprint-20261229-152809",
       "title": "UNITE: walk on robot_ostrich_racer",
       "brain": "robot_ostrich_racer_track_sprint_20261229_152809",
@@ -135,6 +150,21 @@
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
+    },
+    {
+      "slug": "unite-racing-cheetah-race-sprint-20261231-033417",
+      "title": "UNITE: run on racing_cheetah",
+      "brain": "racing_cheetah_race_sprint_20261231_033417",
+      "app": "UNITE",
+      "creature": "racing_cheetah",
+      "skill": "run",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
     },
     {
       "slug": "unite-racing-cheetah-race-sprint-20261229-084913",
