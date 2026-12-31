@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-31T02:48:34+00:00",
+ "generated": "2026-12-31T04:41:26+00:00",
  "brains": [
   {
    "name": "armored_racing_crab_aero_crouch_v1",
@@ -1869,6 +1869,46 @@
    "current_contract_major": 4
   },
   {
+   "name": "racing_cheetah_race_sprint_v3",
+   "app": "UNITE",
+   "creature": "racing_cheetah",
+   "skill": "run",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "a2e1417839934e9066570069d47f2c766f124672083d6cae0a078ecbf88a543b",
+   "contract_version": 4,
+   "interface_sha256_16": "674ed44bf5c3c220",
+   "morphology_sha256_16": "cee467814ff4dfaf",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-30",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "8c473f6ca1db887d8cc4287875dc552e5e9db33e4cc559a81d68ed6878b0a8ca",
+   "parent_sha256": "f241bcb47d7be5e4a6990ee5d1ba0b210638c38531b21d0689163ba2dc08760e",
+   "note": "Race Sprint v3 (behaviour racing_cheetah_race_sprint, run racing_cheetah_race_sprint_20261231_033417)",
+   "model": {
+    "sha256": "b20d6860d82dbec5dfbaf6bf022a4cedfa41b53f73d55a7b0ca1770d31224952",
+    "blob": "stpobrains/brains/_models/racing_cheetah/b20d6860d82dbec5dfbaf6bf022a4cedfa41b53f73d55a7b0ca1770d31224952/",
+    "files": 8
+   },
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_race_sprint_20261231_033417/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
    "name": "racing_cheetah_victory_bow_v1",
    "app": "UNITE",
    "creature": "racing_cheetah",
@@ -2828,6 +2868,48 @@
    "current_contract_major": 4
   },
   {
+   "name": "robot_ostrich_racer_track_sprint_v3",
+   "app": "UNITE",
+   "creature": "robot_ostrich_racer",
+   "skill": "walk",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "1f8e01f167a01322e0ab330d8761410ba505dce77f8949ddf3a6a6dd28da64b6",
+   "contract_version": 4,
+   "interface_sha256_16": "ef9f612f2feea872",
+   "morphology_sha256_16": "450994a82bf5be2d",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-30",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "66e49571ba647fc470756e958b000ba858f8e42805404ab5c005af3aeab85d8c",
+   "parent_sha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
+   "note": "Track Sprint v3 (behaviour robot_ostrich_racer_track_sprint, run robot_ostrich_racer_track_sprint_20261231_025634)",
+   "model": {
+    "sha256": "a6a9d38a7e0fd19e53f912b12fec08474dff65e5a7f02afa51ee0485c93106bf",
+    "blob": "stpobrains/brains/_models/robot_ostrich_racer/a6a9d38a7e0fd19e53f912b12fec08474dff65e5a7f02afa51ee0485c93106bf/",
+    "files": 8
+   },
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "motor_weak"
+   ],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/robot_ostrich_racer_track_sprint_20261231_025634/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
    "name": "robot_ostrich_racer_victory_sway_v1",
    "app": "UNITE",
    "creature": "robot_ostrich_racer",
@@ -3221,6 +3303,44 @@
   }
  ],
  "runs": [
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_race_sprint_20261231_033417/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "racing_cheetah_race_sprint_20261231_033417",
+   "creature": "racing_cheetah",
+   "skill": "run",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "a2e1417839934e9066570069d47f2c766f124672083d6cae0a078ecbf88a543b",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": true,
+   "modified": "2026-12-31"
+  },
+  {
+   "path": "PoPunkouterSoftware/unite/behaviour_runs/robot_ostrich_racer_track_sprint_20261231_025634/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "robot_ostrich_racer_track_sprint_20261231_025634",
+   "creature": "robot_ostrich_racer",
+   "skill": "walk",
+   "tier": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "1f8e01f167a01322e0ab330d8761410ba505dce77f8949ddf3a6a6dd28da64b6",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "motor_weak"
+   ],
+   "in_store": true,
+   "modified": "2026-12-31"
+  },
   {
    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_panther_walk_20261231_022652/policy.json",
    "repo": "PoPunkouterSoftware",
@@ -4024,7 +4144,7 @@
    "corners_passed": 10,
    "corners_total": 10,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-30"
   },
   {
@@ -4110,7 +4230,7 @@
     "payload_hi",
     "sensor_noise"
    ],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-30"
   },
   {
@@ -4146,7 +4266,7 @@
    "corners_passed": 10,
    "corners_total": 10,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-30"
   },
   {
@@ -4192,7 +4312,7 @@
     "payload_hi",
     "sensor_noise"
    ],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-30"
   },
   {
@@ -4366,7 +4486,7 @@
    "corners_passed": 10,
    "corners_total": 10,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-30"
   },
   {
@@ -4722,7 +4842,7 @@
     "payload_hi",
     "sensor_noise"
    ],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-30"
   },
   {
@@ -4743,7 +4863,7 @@
     "latency_max",
     "sensor_noise"
    ],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-30"
   },
   {
@@ -5270,7 +5390,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5324,7 +5444,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5360,7 +5480,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5378,7 +5498,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5396,7 +5516,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5414,7 +5534,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5432,7 +5552,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5450,7 +5570,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5468,7 +5588,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5486,7 +5606,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5504,7 +5624,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   },
   {
@@ -5522,7 +5642,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "in_store": true,
+   "in_store": false,
    "modified": "2026-12-21"
   }
  ],
@@ -5579,22 +5699,22 @@
    "best": {
     "name": "r1_arm_wave_v1",
     "policy_sha256": "59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_arm_wave_v1/policy.json",
-    "date": "2026-12-04"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "r1_leg_swing",
@@ -5609,22 +5729,22 @@
    "best": {
     "name": "r1_leg_swing_v1",
     "policy_sha256": "c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_leg_swing_v1/policy.json",
-    "date": "2026-12-04"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "r1_walk",
@@ -5702,15 +5822,15 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "armored_racing_crab_victory_bob_v1",
+    "name": "armored_racing_crab_victory_bob_20261229_234907",
     "policy_sha256": "a609838272dcca94a4b664416fd2da45d403da0dd9149b7319c92af849453d21",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": true,
+    "robot_ready": false,
     "scope": "portable",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 8,
     "corners_total": 10,
     "failing_corners": [
@@ -5718,11 +5838,11 @@
      "sensor_noise"
     ],
     "path": "PoPunkouterSoftware/unite/behaviour_runs/armored_racing_crab_victory_bob_20261229_234907/policy.json",
-    "date": "2026-12-29"
+    "date": "2026-12-30"
    },
-   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "armored_racing_crab_bounce_cheer",
@@ -6087,8 +6207,8 @@
     "date": "2026-12-30"
    },
    "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
-   "store_brains": 2,
-   "local_runs": 2
+   "store_brains": 1,
+   "local_runs": 3
   },
   {
    "id": "audience_spider8_bounce_cheer",
@@ -6471,8 +6591,8 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "go2_getup_v2",
-    "policy_sha256": "a0325b7d81bf7884e655ddc6a3cfa47718ca86d1e3ea3b47d99ad7f7d9eac12f",
+    "name": "go2_getup_v3",
+    "policy_sha256": "6607992be70df7b7a7ae24816d89280700c7aa9839b2f0170d10927971412a2f",
     "source": "store",
     "tier": "release",
     "portable": true,
@@ -6487,7 +6607,7 @@
     "date": "2026-12-28"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 2,
+   "store_brains": 1,
    "local_runs": 0
   },
   {
@@ -6697,7 +6817,7 @@
     "date": "2026-12-28"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 2,
+   "store_brains": 1,
    "local_runs": 0
   },
   {
@@ -7092,25 +7212,27 @@
    "importance": 0,
    "backlog": false,
    "jobs": [],
-   "status": "portable",
+   "status": "release",
    "best": {
-    "name": "racing_cheetah_crash_recovery_v1",
-    "policy_sha256": "f98969ee873fea278de6f3d629acb3feda3bb67edc9a36b953ea62103d903ade",
-    "source": "store",
+    "name": "racing_cheetah_crash_recovery_20261229_110403",
+    "policy_sha256": "e421d00f6cfd925be19eaaf0f6f7e7131e320482da910907eb9bbca45c3e819d",
+    "source": "run",
     "tier": "release",
-    "portable": true,
-    "scope": "portable",
-    "ready": true,
+    "portable": false,
     "robot_ready": false,
-    "in_store": true,
-    "corners_passed": null,
-    "corners_total": null,
-    "failing_corners": [],
-    "path": null,
+    "scope": "portable",
+    "ready": false,
+    "in_store": false,
+    "corners_passed": 4,
+    "corners_total": 5,
+    "failing_corners": [
+     "friction_lo"
+    ],
+    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_crash_recovery_20261229_110403/policy.json",
     "date": "2026-12-29"
    },
-   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 1,
+   "next_action": "Close the envelope: 4/5 corners pass (failing: friction_lo). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
    "local_runs": 4
   },
   {
@@ -7188,8 +7310,8 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_cheetah_race_sprint_v2",
-    "policy_sha256": "f241bcb47d7be5e4a6990ee5d1ba0b210638c38531b21d0689163ba2dc08760e",
+    "name": "racing_cheetah_race_sprint_v3",
+    "policy_sha256": "a2e1417839934e9066570069d47f2c766f124672083d6cae0a078ecbf88a543b",
     "source": "store",
     "tier": "release",
     "portable": true,
@@ -7200,11 +7322,11 @@
     "corners_passed": 10,
     "corners_total": 10,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_race_sprint_20261229_084913/policy.json",
-    "date": "2026-12-29"
+    "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_race_sprint_20261231_033417/policy.json",
+    "date": "2026-12-30"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 1,
+   "store_brains": 2,
    "local_runs": 0
   },
   {
@@ -7364,8 +7486,8 @@
     "date": "2026-12-30"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 2,
-   "local_runs": 0
+   "store_brains": 1,
+   "local_runs": 1
   },
   {
    "id": "racing_greyhound_bow_play",
@@ -7665,24 +7787,24 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_greyhound_walk_v2",
+    "name": "racing_greyhound_base_walk_20261229_031454",
     "policy_sha256": "d851797506fe5757ef1661f7380de26c1d4e6a9c48ce1a6b91625fca78dc3a29",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": true,
+    "robot_ready": false,
     "scope": "portable",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 10,
     "corners_total": 10,
     "failing_corners": [],
     "path": "PoPunkouterSoftware/unite/behaviour_runs/racing_greyhound_base_walk_20261229_031454/policy.json",
-    "date": "2026-12-28"
+    "date": "2026-12-30"
    },
-   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 2,
-   "local_runs": 0
+   "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
+   "store_brains": 1,
+   "local_runs": 1
   },
   {
    "id": "racing_panther_getup",
@@ -7831,8 +7953,8 @@
     "date": "2026-12-30"
    },
    "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
-   "store_brains": 2,
-   "local_runs": 2
+   "store_brains": 1,
+   "local_runs": 3
   },
   {
    "id": "robot_ostrich_racer_hold_centre",
@@ -7921,8 +8043,8 @@
     "date": "2026-12-30"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
-   "store_brains": 2,
-   "local_runs": 1
+   "store_brains": 1,
+   "local_runs": 2
   },
   {
    "id": "robot_ostrich_racer_nod_greet",
@@ -8094,24 +8216,24 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "robot_ostrich_racer_track_sprint_v2",
+    "name": "robot_ostrich_racer_track_sprint_20261229_152809",
     "policy_sha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": true,
+    "robot_ready": false,
     "scope": "portable",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 10,
     "corners_total": 10,
     "failing_corners": [],
     "path": "PoPunkouterSoftware/unite/behaviour_runs/robot_ostrich_racer_track_sprint_20261229_152809/policy.json",
-    "date": "2026-12-29"
+    "date": "2026-12-30"
    },
-   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
+   "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
    "store_brains": 1,
-   "local_runs": 0
+   "local_runs": 1
   },
   {
    "id": "robotic_kangaroo_racer_stand",
@@ -8201,22 +8323,22 @@
    "best": {
     "name": "r1_air_kick_q1206c",
     "policy_sha256": "da085bd6d19a403a64c42153f94a99dbeaf461fbdb0503f291123d1acc9ccdfe",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_air_kick_q1206c/policy.json",
-    "date": "2026-12-07"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_air_march",
@@ -8231,22 +8353,22 @@
    "best": {
     "name": "r1_air_march_q1206c",
     "policy_sha256": "f5f37f2ad52e44ceefd6af377de19704006e6a1ee8afdffe766924682a209951",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_air_march_q1206c/policy.json",
-    "date": "2026-12-07"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_air_squat",
@@ -8261,22 +8383,22 @@
    "best": {
     "name": "r1_air_squat_q1206c",
     "policy_sha256": "6737e0a03cbba0c63c61d135ff61e8ebfe0106c72dea243049ede7cc8ee955a1",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_air_squat_q1206c/policy.json",
-    "date": "2026-12-07"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_air_step",
@@ -8291,22 +8413,22 @@
    "best": {
     "name": "r1_air_step_q1206",
     "policy_sha256": "52faf4a4685ce116312fc8f91de64674a7ee121992961d312d0d829affb83e8e",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_air_step_q1206/policy.json",
-    "date": "2026-12-06"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_ankle_flex",
@@ -8321,22 +8443,22 @@
    "best": {
     "name": "r1_ankle_flex_q1206b",
     "policy_sha256": "63cac3cc4f47759a8767833878c0b048bb100a9403f0e4886d2318c4d8373944",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_ankle_flex_q1206b/policy.json",
-    "date": "2026-12-06"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_elbow_curl",
@@ -8351,22 +8473,22 @@
    "best": {
     "name": "r1_elbow_curl_q1206b",
     "policy_sha256": "cc2a40313218bc851345026c6e302efc23fc74d29c4f28fe10b36cf0025aa60c",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_elbow_curl_q1206b/policy.json",
-    "date": "2026-12-06"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_footwork",
@@ -8411,22 +8533,22 @@
    "best": {
     "name": "r1_gantry_hold_q1206",
     "policy_sha256": "4adff9426f9c35680c3f72b81f0521b0bacb6a0921ce544da3c4ef9d6ff0a360",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_gantry_hold_q1206/policy.json",
-    "date": "2026-12-06"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_getup",
@@ -8482,22 +8604,22 @@
    "best": {
     "name": "r1_head_look_q1206b",
     "policy_sha256": "88b2940c7996d035282a97889739e8e4d715f96f5abe889ed6ac9ff05ffc1394",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_head_look_q1206b/policy.json",
-    "date": "2026-12-06"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_head_skills",
@@ -8632,22 +8754,22 @@
    "best": {
     "name": "r1_waist_twist_q1206b",
     "policy_sha256": "55e16e13c49593d9ddc9b6262e73f4b211bce0f1a6db5f3bb23f8c4c7c49aeb1",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_waist_twist_q1206b/policy.json",
-    "date": "2026-12-06"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   },
   {
    "id": "unitree_r1_a5_walk_slow",
@@ -8692,22 +8814,22 @@
    "best": {
     "name": "r1_wrist_turn_q1206c",
     "policy_sha256": "4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719",
-    "source": "store",
+    "source": "run",
     "tier": "release",
     "portable": false,
+    "robot_ready": false,
     "scope": "posture",
     "ready": true,
-    "robot_ready": false,
-    "in_store": true,
+    "in_store": false,
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
     "path": "PoRobotTrain/unite/brains/r1_wrist_turn_q1206c/policy.json",
-    "date": "2026-12-07"
+    "date": "2026-12-21"
    },
-   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 1,
-   "local_runs": 0
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "store_brains": 0,
+   "local_runs": 1
   }
  ]
 }

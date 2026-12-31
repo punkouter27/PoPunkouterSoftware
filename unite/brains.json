@@ -1603,6 +1603,41 @@
       }
     },
     {
+      "name": "racing_cheetah_race_sprint_v3",
+      "app": "UNITE",
+      "creature": "racing_cheetah",
+      "skill": "run",
+      "status": "release",
+      "scope": "portable",
+      "ready": true,
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "a2e1417839934e9066570069d47f2c766f124672083d6cae0a078ecbf88a543b",
+      "contract_version": 4,
+      "interface_sha256_16": "674ed44bf5c3c220",
+      "morphology_sha256_16": "cee467814ff4dfaf",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 6,
+      "blob": "stpobrains/brains/racing_cheetah/a2e1417839934e9066570069d47f2c766f124672083d6cae0a078ecbf88a543b/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-30",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "8c473f6ca1db887d8cc4287875dc552e5e9db33e4cc559a81d68ed6878b0a8ca",
+      "parent_sha256": "f241bcb47d7be5e4a6990ee5d1ba0b210638c38531b21d0689163ba2dc08760e",
+      "note": "Race Sprint v3 (behaviour racing_cheetah_race_sprint, run racing_cheetah_race_sprint_20261231_033417)",
+      "model": {
+        "sha256": "b20d6860d82dbec5dfbaf6bf022a4cedfa41b53f73d55a7b0ca1770d31224952",
+        "blob": "stpobrains/brains/_models/racing_cheetah/b20d6860d82dbec5dfbaf6bf022a4cedfa41b53f73d55a7b0ca1770d31224952/",
+        "files": 8
+      }
+    },
+    {
       "name": "racing_cheetah_victory_bow_v1",
       "app": "UNITE",
       "creature": "racing_cheetah",

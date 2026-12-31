@@ -604,6 +604,13 @@ def _evaluate_corners(
 
     sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
     inp_name = sess.get_inputs()[0].name
+    meta_map = getattr(sess.get_modelmeta(), "custom_metadata_map", None) or {}
+    baked_joint_targets = False
+    if "unite.graph_contract" in meta_map:
+        try:
+            baked_joint_targets = json.loads(meta_map["unite.graph_contract"]).get("action_space") == "joint_targets"
+        except ValueError:
+            baked_joint_targets = False
     rng = np.random.default_rng(seed)
 
     results = {}
@@ -692,11 +699,19 @@ def _evaluate_corners(
                 raw_act = sess.run(None, {inp_name: obs.reshape(1, -1).astype(np.float32)})[0].reshape(-1)
                 act_queue.append(raw_act.copy())
                 applied = act_queue[0]
-                prev_act = raw_act.astype(np.float32)
-
-                # Apply targets (R7), then the robot's safety guard (unite_deploy_guard) where the creature has one
-                a = np.clip(applied[g_ri], jm["clip_lo"], jm["clip_hi"]).astype(np.float64)
-                q_star = np.clip(jm["default"][g_ri] + a * jm["scale"][g_ri], jm["soft_lo"][g_ri], jm["soft_hi"][g_ri])
+                if baked_joint_targets:
+                    safe_scale = np.where(np.abs(jm["scale"]) > 1e-8, jm["scale"], 1.0)
+                    prev_act = np.where(
+                        jm["mask"] != 0, (raw_act - jm["default"]) / safe_scale, 0.0
+                    ).astype(np.float32)
+                    q_star = np.clip(applied[g_ri].astype(np.float64), jm["soft_lo"][g_ri], jm["soft_hi"][g_ri])
+                else:
+                    prev_act = raw_act.astype(np.float32)
+                    # Apply targets (R7), then the robot's safety guard (unite_deploy_guard) where the creature has one
+                    a = np.clip(applied[g_ri], jm["clip_lo"], jm["clip_hi"]).astype(np.float64)
+                    q_star = np.clip(
+                        jm["default"][g_ri] + a * jm["scale"][g_ri], jm["soft_lo"][g_ri], jm["soft_hi"][g_ri]
+                    )
                 if guard is not None:
                     q_star = guard.apply(q_star, guard_last, d.qpos[g_qadr])
                     guard_last = q_star
