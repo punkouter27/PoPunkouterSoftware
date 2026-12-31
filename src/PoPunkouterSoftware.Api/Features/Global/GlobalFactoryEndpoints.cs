@@ -396,7 +396,10 @@ internal static class GlobalFactoryEndpoints
         if (records is null)
             return;
 
-        var liveIds = records.Where(r => !r.Retired).Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var liveById = records
+            .Where(r => !r.Retired)
+            .ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
+        var liveIds = liveById.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var activeBehaviours = status.Training
             .Select(t => t.Behaviour)
             .Where(b => !string.IsNullOrWhiteSpace(b))
@@ -411,6 +414,20 @@ internal static class GlobalFactoryEndpoints
         }
 
         status.Queue.RemoveAll(q => IsStale(q.Id) || (!string.IsNullOrWhiteSpace(q.Behaviour) && !liveIds.Contains(q.Behaviour) && !activeBehaviours.Contains(q.Behaviour)));
+
+        // Enrich cloud-synthesized priority queue rows with creature/skill from the live behaviour store.
+        foreach (var q in status.Queue)
+        {
+            if (!string.IsNullOrWhiteSpace(q.Behaviour) && liveById.TryGetValue(q.Behaviour, out var rec))
+            {
+                if (string.IsNullOrWhiteSpace(q.Creature))
+                    q.Creature = UniteCreatures.OrDefault(rec.Creature);
+                if (string.IsNullOrWhiteSpace(q.Skill))
+                    q.Skill = rec.Skill;
+                if (string.IsNullOrWhiteSpace(q.Title))
+                    q.Title = rec.Title;
+            }
+        }
 
         if (status.Priorities is { Order.Count: > 0 } priorities && priorities.Order.Any(IsStale))
         {

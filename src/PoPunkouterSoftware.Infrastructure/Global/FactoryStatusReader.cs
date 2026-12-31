@@ -599,9 +599,12 @@ public static class FactoryStatusReader
         // unless an alias for that same behaviour (e.g. character:grandma-stand for behaviour:grandma_stand) is already present.
         if (status.Priorities is { Order.Count: > 0 } saved)
         {
+            // A prior 'promote' result only suppresses re-synthesis if it finished AT OR AFTER priorities were last updated;
+            // clicking Retrain on a previously promoted behaviour bumps saved.UpdatedAt past the old run so it shows at once.
             var promoted = status.Results
                 .Where(r => !string.IsNullOrWhiteSpace(r.Behaviour)
-                    && (r.Accepted == true || string.Equals(r.Verdict, "promote", StringComparison.OrdinalIgnoreCase)))
+                    && (r.Accepted == true || string.Equals(r.Verdict, "promote", StringComparison.OrdinalIgnoreCase))
+                    && (saved.UpdatedAt is null || r.FinishedAt is null || r.FinishedAt >= saved.UpdatedAt))
                 .Select(r => r.Behaviour!)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
