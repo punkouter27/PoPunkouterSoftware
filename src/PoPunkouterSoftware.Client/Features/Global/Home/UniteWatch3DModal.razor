@@ -115,6 +115,12 @@
                                   BusyText="Starting…"
                                   title="Run a fast 25-iteration GPU smoke check on this laptop."
                                   aria-label="@($"Quick smoke train {Item.Name}")" />
+                    <RadzenButton Text="Release train (≥10M)" Icon="rocket_launch" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                  Click="@(() => TrainFromModalAsync(continueRun: false, quick: false))"
+                                  Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
+                                  BusyText="Starting…"
+                                  title="Run a full release-tier (≥10M steps) laptop GPU run with the selected RL mode so it earns portable=true."
+                                  aria-label="@($"Release train {Item.Name}")" />
                 }
                 @if (ShowMarkComplete)
                 {
