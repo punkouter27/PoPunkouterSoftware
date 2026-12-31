@@ -177,8 +177,8 @@ class FactoryHelpers(unittest.TestCase):
         c = F.load_charter()
         self.assertEqual(
             c["devices"],
-            ["colab_gpu", "laptop_gpu", "gpu", "cpu", "laptop_cpu"],
-            "fastest-first backend order by measured benchmark speed (2026-12-25)",
+            ["colab_gpu", "gpu", "cpu"],
+            "cloud-only fastest-first backend order when managed by Azure (2026-12-30)",
         )
         ids = [r["id"] for r in c["requests"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -809,7 +809,7 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertIsNone(F._base_skill_of("get_up"))
         self.assertEqual(
             F._base_behaviours_for("go2", "trotting_pace", "--resume-from ../factory_seeds/go2__walk/latest.pt"),
-            ["Walk"],
+            ["Stand", "Walk"],
         )
         with tempfile.TemporaryDirectory() as td:
             fake_repo = Path(td)
