@@ -651,7 +651,8 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(again["flags"][again["flags"].index("--push-on-prob") + 1], "0.99")
         job = F.job_for(item, again, self.charter)
         self.assertEqual(F.trainer_args(job["command"].replace("{run_id}", "r"))["skill"], "walk_slow")
-        spider = F.recipe({"creature": "audience_spider8", "skill": "stand"}, self.state, self.charter)
+        with mock.patch.object(F, "_creature_kind", side_effect=lambda c: "arachnid" if "spider" in c else "free"):
+            spider = F.recipe({"creature": "audience_spider8", "skill": "stand"}, self.state, self.charter)
         srs = spider["flags"][spider["flags"].index("--reward-scale") + 1]
         self.assertIn("alive=3", srs)
         self.assertIn("action_l2=0.25", srs)
@@ -1483,9 +1484,10 @@ class ColabCliBridgeTests(unittest.TestCase):
             )
 
             # Arachnid stand recipe applies positive stay-alive balance and light per-motor penalties.
-            spider_plan = F.recipe(
-                {"creature": "audience_spider8", "skill": "stand", "title": "Spider stand"}, st, charter
-            )
+            with mock.patch.object(F, "_creature_kind", side_effect=lambda c: "arachnid" if "spider" in c else "free"):
+                spider_plan = F.recipe(
+                    {"creature": "audience_spider8", "skill": "stand", "title": "Spider stand"}, st, charter
+                )
             spider_cmd = " ".join(spider_plan["flags"])
             self.assertIn("alive=3", spider_cmd)
             self.assertIn("action_l2=0.25", spider_cmd)
