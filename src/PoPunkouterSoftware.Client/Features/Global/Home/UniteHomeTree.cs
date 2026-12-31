@@ -81,7 +81,7 @@ public static class UniteHomeTree
             && !IsTraining(item)
             && !string.IsNullOrWhiteSpace(PlayablePolicySha256(item)));
 
-    /// <summary>True when the behavior passed all mandatory evaluated corners (10/10 for R1, 5/5 mandatory for non-R1) and has a candidate ready to mark Complete.</summary>
+    /// <summary>True when the behavior passed all mandatory evaluated corners (10/10 for R1, 5/5 mandatory for non-R1) and has a fresh (unpublished) candidate ready to mark Complete.</summary>
     public static bool IsReadyToComplete(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Behaviour
         && !IsCompleteBehaviour(item)
@@ -89,6 +89,8 @@ public static class UniteHomeTree
         && item.Corners.Count > 0
         && UniteCorners.AllMandatoryPassed(item.ModelId, item.Corners, item.Skill)
         && !string.IsNullOrWhiteSpace(item.PolicySha256)
+        && (string.IsNullOrWhiteSpace(item.PublishedSha256)
+            || !string.Equals(item.PolicySha256, item.PublishedSha256, StringComparison.OrdinalIgnoreCase))
         && !string.IsNullOrWhiteSpace(item.BehaviourId);
 
     /// <summary>

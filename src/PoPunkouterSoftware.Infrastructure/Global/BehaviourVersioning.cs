@@ -88,4 +88,23 @@ public static class BehaviourVersioning
             UpdatedAt = now,
         }, null);
     }
+
+    /// <summary>
+    /// Cancels an open Improve cycle, restoring the behaviour to <c>Complete</c> on its existing <see cref="UniteBehaviourRecord.LatestVersion"/>.
+    /// </summary>
+    public static (UniteBehaviourRecord? Record, string? Problem) CancelImprove(UniteBehaviourRecord b, DateTimeOffset now)
+    {
+        if (b.Retired)
+            return (null, $"{b.Title} is retired.");
+        if (b.Status != BehaviourStatuses.InProgress || b.LatestVersion is not > 0)
+            return (null, $"{b.Title} does not have an open Improve cycle to cancel.");
+
+        return (b with
+        {
+            Status = BehaviourStatuses.Complete,
+            BasedOnVersion = null,
+            Queued = false,
+            UpdatedAt = now,
+        }, null);
+    }
 }

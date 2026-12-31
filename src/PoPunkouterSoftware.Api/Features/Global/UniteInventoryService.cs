@@ -249,10 +249,12 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             {
                 var storedTask = store.ListSessionsAsync(b.Id, ct);
                 var storedCandidatesTask = store.ListCandidatesAsync(b.Id, ct);
-                await Task.WhenAll(storedTask, storedCandidatesTask);
+                var versionsTask = store.ListVersionsAsync(b.Id, ct);
+                await Task.WhenAll(storedTask, storedCandidatesTask, versionsTask);
 
                 var sessions = await GlobalBehaviourEndpoints.RefreshAsync(storedTask.Result ?? [], store, cloud, laptop, clock, ct);
                 var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidatesTask.Result ?? [], store, cloud, laptop, clock, env, ct, cloudModels, autoPublisher);
+                var versions = versionsTask.Result ?? [];
 
                 var runningCloudLogs = new Dictionary<string, string?>(StringComparer.Ordinal);
                 var activeCloudSessions = sessions.Where(x => x.Target == TrainingTargets.Cloud && x.State == SessionStates.Running).ToList();
@@ -263,7 +265,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                         runningCloudLogs[activeCloudSessions[i].RunId] = fetched[i];
                 }
 
-                return (Behaviour: b, Sessions: sessions, Candidates: candidates, RunningCloudLogs: runningCloudLogs);
+                return (Behaviour: b, Sessions: sessions, Candidates: candidates, Versions: versions, RunningCloudLogs: runningCloudLogs);
             }
             finally
             {
@@ -290,6 +292,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var b = entry.Behaviour;
             var sessions = entry.Sessions;
             var candidates = entry.Candidates;
+            var versions = entry.Versions;
             var runningCloudLogs = entry.RunningCloudLogs;
             var creature = UniteCreatures.OrDefault(b.Creature);
             skillsById.TryGetValue(b.Skill, out var genSkill);
@@ -300,7 +303,12 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 .Where(c => !string.IsNullOrWhiteSpace(c.RunId))
                 .GroupBy(c => c.RunId, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.ProducedAt).First(), StringComparer.Ordinal);
-            var newestCandidate = candidates.OrderByDescending(c => c.ProducedAt).FirstOrDefault();
+            var isImproving = b.Status == BehaviourStatuses.InProgress && (b.BasedOnVersion is not null || b.LatestVersion is > 0);
+            var newestCandidate = (isImproving
+                    ? candidates.Where(c => !BehaviourAutoPublisher.IsStaleForAutoPublish(b, c, versions))
+                    : candidates)
+                .OrderByDescending(c => c.ProducedAt)
+                .FirstOrDefault();
 
             var runningSession = sessions.OrderByDescending(s => s.StartedAt).FirstOrDefault(s => s.State == SessionStates.Running);
             var hasRunning = runningSession is not null;

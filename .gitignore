@@ -74,7 +74,7 @@ src/PoPunkouterSoftware.Api/App_Data/global/playground/
 /*.gif
 /*.webp
 SCREENSHOTS/
-runs/
+/runs/
 
 # VS Code — ignore user-specific settings only; track shared launch/task configs
 .vscode/settings.json

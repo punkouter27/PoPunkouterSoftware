@@ -515,5 +515,22 @@ public sealed class UniteHomeTreeTests
         UnitePlainText.LocationLabel("stpobrains (not deployed)", showTechnical: false).Should().Be("Cloud store (not deployed)");
         UnitePlainText.LocationLabel("stpobrains (not deployed)", showTechnical: true).Should().Be("stpobrains (not deployed)");
         UnitePlainText.FormatElapsed(5400).Should().Be("1h 30m");
+
+        // An Improve-reopened behavior whose only passing candidate matches its already-published SHA must NOT appear Ready to complete.
+        var staleImproving = new UniteInventoryItemDto
+        {
+            Category = UniteInventoryCategories.Behaviour,
+            Id = "racing_panther_run",
+            BehaviourId = "racing_panther_run",
+            ModelId = "racing_panther",
+            Skill = "run",
+            Status = "In progress",
+            PolicySha256 = "abc123",
+            PublishedSha256 = "abc123",
+            PublishedBrain = "racing_panther_run_v2",
+            Corners = new Dictionary<string, bool> { ["nominal"] = true, ["friction_lo"] = true, ["friction_hi"] = true, ["push"] = true, ["slope"] = true },
+        };
+        UniteHomeTree.IsReadyToComplete(staleImproving).Should().BeFalse("same SHA as PublishedSha256 is stale");
+        UniteHomeTree.CanStartOrRestart(staleImproving).Should().BeTrue();
     }
 }

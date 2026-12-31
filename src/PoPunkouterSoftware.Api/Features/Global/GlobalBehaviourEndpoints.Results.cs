@@ -45,6 +45,13 @@ internal static partial class GlobalBehaviourEndpoints
                         statusCode: StatusCodes.Status409Conflict);
 
                 var versions = await store.ListVersionsAsync(id, ct) ?? [];
+                if (BehaviourAutoPublisher.IsStaleForAutoPublish(record, candidate!, versions))
+                {
+                    return Results.Problem(
+                        $"{record.Title} has no new passing run since Improve opened (that brain was already published or trained earlier).",
+                        statusCode: StatusCodes.Status409Conflict);
+                }
+
                 var next = BehaviourVersioning.NextVersion(record);
                 var published = await publisher.PublishAsync(record, candidate!, next, versions.FirstOrDefault(), ct);
                 if (!published.Ok)
@@ -119,6 +126,50 @@ internal static partial class GlobalBehaviourEndpoints
                 };
             })
             .WithName("ImproveGlobalBehaviour")
+            .RequireSameOrigin();
+
+        behaviours.MapPost("/{id}/cancel-improve", async (string id, UniteBehaviourStore store,
+                UniteInventoryService inventory, GlobalDataStore dataStore, LocalTrainingService local,
+                UniteFactoryCloudStore cloud, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
+            {
+                var (found, record, etag) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+
+                var now = clock.GetUtcNow();
+                var (restored, problem) = BehaviourVersioning.CancelImprove(record, now);
+                if (restored is null)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+
+                var write = await store.ReplaceAsync(restored, etag, ct);
+                if (write == UniteBehaviourWrite.Ok)
+                {
+                    dataStore.InvalidateCache();
+                    inventory.Invalidate();
+                    if (local.RepoRoot is { } root)
+                    {
+                        FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
+                        if (cloud.IsEnabled)
+                            _ = cloud.PublishPrioritiesAsync(root, now, CancellationToken.None);
+                    }
+                    checks.CheckSoon();
+                }
+
+                return write switch
+                {
+                    UniteBehaviourWrite.Ok => Results.Ok(new TrainActionResponse
+                    {
+                        Ok = true,
+                        Mode = "cancel-improve",
+                        Output = $"{record.Title} Improve cycle cancelled; restored to Complete on v{restored.LatestVersion}.",
+                    }),
+                    UniteBehaviourWrite.Conflict => Results.Problem($"{record.Title} changed meanwhile. Reload and try again.", statusCode: StatusCodes.Status409Conflict),
+                    _ => Unavailable(),
+                };
+            })
+            .WithName("CancelImproveGlobalBehaviour")
             .RequireSameOrigin();
 
         behaviours.MapPost("/adopt-improve", async (BehaviourAdoptImproveRequest request, UniteBehaviourStore store,
