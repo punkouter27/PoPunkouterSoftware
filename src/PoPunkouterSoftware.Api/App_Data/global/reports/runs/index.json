@@ -302,6 +302,21 @@
       "before": null
     },
     {
+      "slug": "unite-audience-spider8-bob-dance",
+      "title": "UNITE: bob_dance on audience_spider8",
+      "brain": "audience_spider8_bob_dance",
+      "app": "UNITE",
+      "creature": "audience_spider8",
+      "skill": "bob_dance",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-armored-racing-crab-tip-lean-20261230-060420",
       "title": "UNITE: tip_lean on armored_racing_crab",
       "brain": "armored_racing_crab_tip_lean_20261230_060420",
