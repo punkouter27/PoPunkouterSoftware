@@ -97,6 +97,22 @@ def inspect(onnx_path):
         if o.domain in ("", "ai.onnx"):
             opset = int(o.version)
 
+    meta = {p.key: p.value for p in model.metadata_props}
+    graph_contract = None
+    graph_contract_error = None
+    if "unite.graph_contract" in meta:
+        try:
+            graph_contract = json.loads(meta["unite.graph_contract"])
+        except ValueError as exc:
+            graph_contract_error = f"invalid JSON in ONNX metadata unite.graph_contract ({exc})"
+    parity_probe = None
+    parity_probe_error = None
+    if "unite.parity_probe" in meta:
+        try:
+            parity_probe = json.loads(meta["unite.parity_probe"])
+        except ValueError as exc:
+            parity_probe_error = f"invalid JSON in ONNX metadata unite.parity_probe ({exc})"
+
     return {
         "input_name": ins[0].name,
         "input_dims": in_dims,
@@ -106,6 +122,12 @@ def inspect(onnx_path):
         "nodes": [(n.op_type, list(n.input), list(n.output)) for n in g.node],
         "initializer_names": init,
         "n_nodes": len(g.node),
+        "metadata_props": meta,
+        "graph_contract": graph_contract,
+        "graph_contract_sha256": meta.get("unite.graph_contract_sha256"),
+        "graph_contract_error": graph_contract_error,
+        "parity_probe": parity_probe,
+        "parity_probe_error": parity_probe_error,
     }
 
 
@@ -201,13 +223,54 @@ def check(policy, creature, allow_baked_norm=False, require_card=False):
             f"(n_action={want_act})"
         )
 
+    gc = info.get("graph_contract")
+    gc_sha = info.get("graph_contract_sha256")
+    gc_problems = []
+    if info.get("graph_contract_error"):
+        gc_problems.append(info["graph_contract_error"])
+    if info.get("parity_probe_error"):
+        gc_problems.append(info["parity_probe_error"])
+    if gc is not None or gc_sha is not None:
+        if not isinstance(gc, dict) or not gc_sha:
+            gc_problems.append("ONNX metadata must provide both unite.graph_contract and unite.graph_contract_sha256")
+        else:
+            want_sha = L.fingerprint(gc)
+            if gc_sha != want_sha:
+                gc_problems.append(
+                    f"ONNX unite.graph_contract_sha256 mismatch: metadata {str(gc_sha)[:16]}... != "
+                    f"computed {want_sha[:16]}..."
+                )
+            if gc.get("creature") != creature:
+                gc_problems.append(f"ONNX graph_contract creature {gc.get('creature')!r} != {creature!r}")
+            if int(gc.get("contract_version", -1)) != int(c["contract_version"]):
+                gc_problems.append(
+                    f"ONNX graph_contract contract_version {gc.get('contract_version')} != {c['contract_version']}"
+                )
+            if gc.get("interface_sha256") != c["hashes"]["interface_sha256"]:
+                gc_problems.append("ONNX graph_contract interface_sha256 disagrees with contract.json")
+            if int(gc.get("n_obs", -1)) != want_obs or int(gc.get("n_action", -1)) != want_act:
+                gc_problems.append(
+                    f"ONNX graph_contract shape {gc.get('n_obs')}->{gc.get('n_action')} != {want_obs}->{want_act}"
+                )
+            if gc.get("obs_norm") not in ("none", "rms"):
+                gc_problems.append(f"ONNX graph_contract obs_norm {gc.get('obs_norm')!r} must be 'none' or 'rms'")
+            if gc.get("action_space") not in ("raw_action", "joint_targets"):
+                gc_problems.append(
+                    f"ONNX graph_contract action_space {gc.get('action_space')!r} must be 'raw_action' or 'joint_targets'"
+                )
+    problems.extend(gc_problems)
+
+    declared_baked_norm = isinstance(gc, dict) and gc.get("obs_norm") == "rms" and not gc_problems
     baked = detect_baked_normalisation(info)
-    if baked and not allow_baked_norm:
+    if baked and not (allow_baked_norm or declared_baked_norm):
         ops = ", ".join(f"{op}->{outs[0]}" for op, _ins, outs in baked[:3])
         problems.append(
             f"R9: normalisation looks baked into the graph ({ops}). Move it to the runtime and declare "
-            f"it in contract.observation.normalizer, or pass --allow-baked-norm if this is deliberate."
+            f"it in contract.observation.normalizer, declare it via UNITE self-contained graph_contract, "
+            f"or pass --allow-baked-norm if this is deliberate."
         )
+    if declared_baked_norm and not baked:
+        problems.append("ONNX graph_contract declares obs_norm='rms' but no Sub/Mul normalisation chain was found on input")
 
     tp, block = training_status(policy, c, require_card)
     problems += tp
@@ -311,6 +374,29 @@ def sidecar_for(policy, creature, info, contract, extra=None):
         "contract_path": f"PoPunkouterSoftware/unite/creatures/{creature}/contract.json",
         "status": "conforming",
     }
+    gc = info.get("graph_contract")
+    if isinstance(gc, dict):
+        gc_out = gc
+        gc_sha = L.fingerprint(gc_out)
+    else:
+        gc_out = {
+            "schema_version": 1,
+            "creature": creature,
+            "contract_version": int(contract["contract_version"]),
+            "interface_sha256": contract["hashes"]["interface_sha256"],
+            "n_obs": int(contract["observation"]["n_obs"]) + app_extra(info.get("app_scene")),
+            "n_action": int(contract["action"]["n_action"]),
+            "obs_norm": "none",
+            "obs_clip": None,
+            "action_clip": None,
+            "action_space": "raw_action",
+            "opset": int(info["opset"] or 17),
+        }
+        gc_sha = L.fingerprint(gc_out)
+    sc["graph_contract"] = gc_out
+    sc["graph_contract_sha256"] = gc_sha
+    if isinstance(info.get("parity_probe"), dict):
+        sc["parity_probe"] = info["parity_probe"]
     sc.update(
         info.get("training")
         or {
@@ -388,6 +474,34 @@ def verify_sidecar(
     card = T.card_path_for(policy)
     if sc.get("training_card_sha256") and (not card.exists() or sha256_file(card) != sc["training_card_sha256"]):
         problems.append(f"{card.name} changed or is missing since the sidecar was written")
+
+    # Self-contained ONNX graph contract hash & cross-check against ONNX metadata_props (additive, v4-compatible)
+    sc_gc = sc.get("graph_contract")
+    sc_gc_sha = sc.get("graph_contract_sha256")
+    if sc_gc is not None or sc_gc_sha is not None:
+        if not isinstance(sc_gc, dict) or not sc_gc_sha:
+            problems.append("sidecar graph_contract and graph_contract_sha256 must both be present")
+        else:
+            computed_gc_sha = L.fingerprint(sc_gc)
+            if sc_gc_sha != computed_gc_sha:
+                problems.append(
+                    f"sidecar graph_contract_sha256 mismatch: {str(sc_gc_sha)[:16]}... != "
+                    f"computed {computed_gc_sha[:16]}..."
+                )
+            if sc_gc.get("creature") != creature:
+                problems.append(f"sidecar graph_contract creature {sc_gc.get('creature')!r} != {creature!r}")
+            if sc_gc.get("interface_sha256") != contract["hashes"]["interface_sha256"]:
+                problems.append("sidecar graph_contract interface_sha256 disagrees with contract.json")
+            if int(sc_gc.get("n_obs", -1)) != want_obs or int(sc_gc.get("n_action", -1)) != int(
+                contract["action"]["n_action"]
+            ):
+                problems.append("sidecar graph_contract IO shape disagrees with contract.json")
+            onnx_gc_sha = (info or {}).get("graph_contract_sha256")
+            if onnx_gc_sha and onnx_gc_sha != sc_gc_sha:
+                problems.append(
+                    f"graph_contract_sha256 mismatch between sidecar ({str(sc_gc_sha)[:16]}...) "
+                    f"and ONNX metadata ({str(onnx_gc_sha)[:16]}...)"
+                )
 
     # the scope first, and the flags must agree with it (a hand-edited sidecar cannot widen where a brain runs)
     scope, ready = sc.get("scope"), sc.get("ready") is True
@@ -467,6 +581,98 @@ def verify_sidecar(
             why = "; ".join(sc.get("not_robot_ready_reasons") or ["no robot-tier evidence"])
             problems.append(f"not robot-ready (R43): {why}")
     return problems
+
+
+def verify_parity(policy, creature, contract, info, tol=1e-5, checkpoint=None):
+    """Assert max abs error < tol between PyTorch (when checkpoint given / probe reference) and onnxruntime CPU."""
+    import numpy as np
+    import onnxruntime as ort
+
+    problems = []
+    probe = None
+    sidecar_path = policy.with_suffix(SIDECAR_SUFFIX)
+    if sidecar_path.is_file():
+        try:
+            probe = json.loads(sidecar_path.read_text(encoding="utf-8")).get("parity_probe")
+        except ValueError:
+            probe = None
+    if probe is None:
+        probe = (info or {}).get("parity_probe")
+
+    sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
+    in_meta = sess.get_inputs()[0]
+    in_name = in_meta.name
+    out_name = sess.get_outputs()[0].name
+    static_b1 = len(in_meta.shape) >= 2 and isinstance(in_meta.shape[0], int) and in_meta.shape[0] == 1
+
+    def _run_ort(arr):
+        if static_b1 and arr.shape[0] != 1:
+            return np.concatenate([sess.run([out_name], {in_name: arr[i : i + 1]})[0] for i in range(arr.shape[0])], axis=0)
+        return sess.run([out_name], {in_name: arr})[0]
+
+    max_err = 0.0
+    checked_any = False
+
+    if isinstance(probe, dict) and probe.get("obs") and probe.get("actions"):
+        obs = np.asarray(probe["obs"], dtype=np.float32)
+        want = np.asarray(probe["actions"], dtype=np.float32)
+        got = _run_ort(obs)
+        err = float(np.max(np.abs(got - want)))
+        max_err = max(max_err, err)
+        checked_any = True
+        if not np.isfinite(err) or err >= tol:
+            problems.append(f"ORT vs parity_probe max_abs_err={err:.3e} >= {tol:.1e}")
+
+    if checkpoint is not None:
+        import torch
+        import unite_train as U  # noqa: PLC0415
+
+        ckpt_path = Path(checkpoint)
+        if not ckpt_path.is_file():
+            return [f"checkpoint not found: {ckpt_path}"], max_err
+        ckpt = torch.load(str(ckpt_path), map_location="cpu", weights_only=False)
+        gc = (info or {}).get("graph_contract") or {}
+        gcfg = ckpt.get("graph_export_cfg") or {}
+        obs_norm = str(gc.get("obs_norm") or gcfg.get("obs_norm") or "none")
+        obs_clip = gc.get("obs_clip") if "obs_clip" in gc else gcfg.get("obs_clip")
+        action_clip_in_graph = bool(gc.get("action_clip")) if gc else bool(gcfg.get("action_clip_in_graph", False))
+        bake_action_scale = (
+            gc.get("action_space") == "joint_targets" if gc else bool(gcfg.get("bake_action_scale", False))
+        )
+        res = ckpt.get("residual_base")
+        n_obs = int(flat(info["input_dims"] or [0])[0])
+        n_act = int(flat(info["output_dims"] or [0])[0])
+        model = U._make_mlp(
+            n_obs,
+            n_act,
+            residual_base_dim=(int(res["base_obs_dim"]) if res else None),
+            residual_scale=(float(res["residual_scale"]) if res else 1.0),
+            obs_norm=obs_norm,
+            obs_clip=obs_clip,
+        )
+        model.load_state_dict(ckpt["model"])
+        export_mod = U._build_export_module(
+            model,
+            contract,
+            obs_norm_kind=obs_norm,
+            obs_clip=obs_clip,
+            action_clip_in_graph=action_clip_in_graph,
+            bake_action_scale=bake_action_scale,
+        )
+        rng = np.random.default_rng(2026)
+        x = (rng.standard_normal((64, n_obs)) * 0.5).astype(np.float32)
+        with torch.no_grad():
+            want_pt = export_mod(torch.from_numpy(x)).numpy()
+        got_ort = _run_ort(x)
+        pt_err = float(np.max(np.abs(got_ort - want_pt)))
+        max_err = max(max_err, pt_err)
+        checked_any = True
+        if not np.isfinite(pt_err) or pt_err >= tol:
+            problems.append(f"ORT vs PyTorch checkpoint max_abs_err={pt_err:.3e} >= {tol:.1e}")
+
+    if not checked_any:
+        problems.append("no parity_probe found in sidecar/ONNX metadata and no --checkpoint provided")
+    return problems, max_err
 
 
 # ---------------------------------------------------------------- selftest
@@ -669,6 +875,58 @@ def selftest():
     print(f"card breaks standard:       {'correctly flagged' if problems else 'MISSED'}")
     ok &= bool(problems)
 
+    # self-contained baked norm with declared graph_contract + hash + parity probe passes R9 and parity check
+    sc_model_path = build(want_obs, want_act, "self_contained", True)
+    sc_onnx = onnx.load(str(sc_model_path))
+    gc_decl = {
+        "schema_version": 1,
+        "creature": "unitree_r1_a5",
+        "contract_version": int(c["contract_version"]),
+        "interface_sha256": c["hashes"]["interface_sha256"],
+        "n_obs": want_obs,
+        "n_action": want_act,
+        "obs_norm": "rms",
+        "obs_clip": None,
+        "action_clip": None,
+        "action_space": "raw_action",
+        "opset": 17,
+    }
+    gc_sha = L.fingerprint(gc_decl)
+    probe_obs = np.zeros((2, want_obs), dtype=np.float32)
+    probe_act = np.zeros((2, want_act), dtype=np.float32)
+    for k, v in (
+        ("unite.graph_contract", L.canonical(gc_decl)),
+        ("unite.graph_contract_sha256", gc_sha),
+        (
+            "unite.parity_probe",
+            json.dumps({"seed": 0, "tol": 1e-5, "n_samples": 2, "obs": probe_obs.tolist(), "actions": probe_act.tolist()}),
+        ),
+    ):
+        e = sc_onnx.metadata_props.add()
+        e.key, e.value = k, v
+    onnx.save(sc_onnx, str(sc_model_path))
+    problems, sc_info, _c = check(sc_model_path, "unitree_r1_a5")
+    sc_side = sidecar_for(sc_model_path, "unitree_r1_a5", sc_info, c)
+    sc_model_path.with_suffix(".json").write_text(json.dumps(sc_side, indent=2) + "\n", encoding="utf-8")
+    vp_ok = not verify_sidecar(sc_model_path, "unitree_r1_a5", c, sc_info)
+    passed = not problems and vp_ok and sc_side["graph_contract_sha256"] == gc_sha
+    print(f"declared baked norm + hash: {'PASS' if passed else 'FAIL ' + str(problems[:1])}")
+    ok &= passed
+
+    sc_bad = dict(sc_side, graph_contract_sha256="f" * 64)
+    sc_model_path.with_suffix(".json").write_text(json.dumps(sc_bad, indent=2) + "\n", encoding="utf-8")
+    tampered = bool(verify_sidecar(sc_model_path, "unitree_r1_a5", c, sc_info))
+    print(f"tampered graph_contract:    {'correctly refused' if tampered else 'MISSED'}")
+    ok &= tampered
+    sc_model_path.with_suffix(".json").write_text(json.dumps(sc_side, indent=2) + "\n", encoding="utf-8")
+    try:
+        p_probs, p_err = verify_parity(sc_model_path, "unitree_r1_a5", c, sc_info, tol=1e-5)
+        p_ok = not p_probs and p_err < 1e-5
+        print(f"ORT parity probe (<1e-5):   {'PASS' if p_ok else 'FAIL ' + str(p_probs[:1])} (err={p_err:.2e})")
+        ok &= p_ok
+    except ImportError:
+        print("ORT parity probe:           SKIP (onnxruntime not installed in this env)")
+
     print("SELFTEST", "OK" if ok else "FAILED", f"({tmp})")
     return 0 if ok else 1
 
@@ -706,6 +964,23 @@ def main():
         metavar="APP",
         help="R53 (with --verify-sidecar): the runtime is this app (e.g. PoBasketballUnreal); accept its "
         "ready app brains, and portable brains as --require-portable does",
+    )
+    ap.add_argument(
+        "--verify-parity",
+        action="store_true",
+        help="run onnxruntime CPU against parity_probe (and optional --checkpoint) and assert max abs error < --parity-tol",
+    )
+    ap.add_argument(
+        "--parity-tol",
+        type=float,
+        default=1e-5,
+        help="maximum allowed absolute error for --verify-parity (default 1e-5)",
+    )
+    ap.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=None,
+        help="optional PyTorch .pt checkpoint for direct PyTorch vs onnxruntime comparison under --verify-parity",
     )
     ap.add_argument("--selftest", action="store_true", help="test the tool itself and exit")
     a = ap.parse_args()
@@ -777,7 +1052,16 @@ def main():
         for why in sc.get("not_ready_reasons") or []:
             print(f"  not ready: {why}")
 
-    if not problems and not a.verify_sidecar and not a.write:
+    if a.verify_parity:
+        pp, max_err = verify_parity(policy, a.creature, contract, info, tol=float(a.parity_tol), checkpoint=a.checkpoint)
+        if pp:
+            print("\nPARITY FAILED")
+            for p in pp:
+                print(f"  - {p}")
+            return 1
+        print(f"\nparity OK (max_abs_err={max_err:.3e} < {float(a.parity_tol):.1e})")
+
+    if not problems and not a.verify_sidecar and not a.write and not a.verify_parity:
         print("\nCONFORMS")
     return 0 if not problems else 1
 

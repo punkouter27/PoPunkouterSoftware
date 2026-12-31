@@ -1157,6 +1157,8 @@ def _make_mlp(
     n_priv: int = N_PRIV,
     residual_base_dim: int | None = None,
     residual_scale: float = 1.0,
+    obs_norm: str = "none",
+    obs_clip: float | None = None,
 ):
     """Actor: plain MLP over the contract's n_obs floats (or CURRY frozen-base + zero-init residual MLP when
     residual_base_dim is set; this is all that is exported). Critic: MLP over the same floats plus n_priv privileged
@@ -1179,6 +1181,49 @@ def _make_mlp(
                 seq[-1].weight.mul_(0.01)
             seq[-1].bias.zero_()
         return seq
+
+    class RunningObsNorm(nn.Module):
+        """Online Welford running mean/variance normalizer (baked into exported ONNX as float32 Sub/Mul/Clip)."""
+
+        def __init__(self, dim: int, eps: float = 1e-5, clip: float | None = None):
+            super().__init__()
+            self.dim = int(dim)
+            self.eps = float(eps)
+            self.clip = None if clip is None else float(clip)
+            self.register_buffer("mean", torch.zeros(self.dim, dtype=torch.float32))
+            self.register_buffer("var", torch.ones(self.dim, dtype=torch.float32))
+            self.register_buffer("count", torch.tensor(1e-4, dtype=torch.float64))
+
+        @torch.no_grad()
+        def update(self, x: torch.Tensor) -> None:
+            if x.numel() == 0:
+                return
+            x64 = x.detach().reshape(-1, self.dim).to(dtype=torch.float64)
+            batch_count = float(x64.shape[0])
+            batch_mean = x64.mean(dim=0)
+            batch_var = x64.var(dim=0, unbiased=False)
+            cur_mean = self.mean.to(dtype=torch.float64)
+            cur_var = self.var.to(dtype=torch.float64)
+            cur_count = float(self.count.item())
+            tot_count = cur_count + batch_count
+            delta = batch_mean - cur_mean
+            new_mean = cur_mean + delta * (batch_count / tot_count)
+            m_a = cur_var * cur_count
+            m_b = batch_var * batch_count
+            m2 = m_a + m_b + (delta**2) * (cur_count * batch_count / tot_count)
+            new_var = torch.clamp(m2 / tot_count, min=1e-8)
+            self.mean.copy_(new_mean.to(dtype=torch.float32))
+            self.var.copy_(new_var.to(dtype=torch.float32))
+            self.count.fill_(tot_count)
+
+        def inv_std(self) -> torch.Tensor:
+            return torch.rsqrt(torch.clamp(self.var, min=1e-8) + self.eps).to(dtype=torch.float32)
+
+        def forward(self, obs: torch.Tensor) -> torch.Tensor:
+            out = (obs - self.mean) * self.inv_std()
+            if self.clip is not None:
+                out = torch.clamp(out, -self.clip, self.clip)
+            return out
 
     class ResidualActor(nn.Module):
         """CURRY frozen-base + trainable residual actor: a(o) = pi_base(o[:base_obs_dim]) + scale * delta_pi(o)."""
@@ -1203,6 +1248,11 @@ def _make_mlp(
     class ActorCritic(nn.Module):
         def __init__(self):
             super().__init__()
+            self.obs_norm_kind = str(obs_norm or "none")
+            self.obs_clip = None if obs_clip is None else float(obs_clip)
+            self.obs_norm: nn.Module | None = (
+                RunningObsNorm(n_obs, clip=self.obs_clip) if self.obs_norm_kind == "rms" else None
+            )
             if residual_base_dim is not None:
                 self.actor: nn.Module = ResidualActor(residual_base_dim, residual_scale)
             else:
@@ -1219,18 +1269,35 @@ def _make_mlp(
             clayers.append(nn.Linear(d, 1))
             self.critic = nn.Sequential(*clayers)
 
+        def _prep_obs(self, obs: torch.Tensor) -> torch.Tensor:
+            if self.obs_norm is not None:
+                return self.obs_norm(obs)
+            if self.obs_clip is not None:
+                return torch.clamp(obs, -self.obs_clip, self.obs_clip)
+            return obs
+
+        def _prep_full(self, full: torch.Tensor) -> torch.Tensor:
+            if self.obs_norm is None and self.obs_clip is None:
+                return full
+            return torch.cat([self._prep_obs(full[:, :n_obs]), full[:, n_obs:]], dim=-1)
+
+        @torch.no_grad()
+        def update_obs_norm(self, obs: torch.Tensor) -> None:
+            if self.obs_norm is not None:
+                self.obs_norm.update(obs[:, :n_obs])
+
         def value(self, full):
-            return self.critic(full).squeeze(-1)
+            return self.critic(self._prep_full(full)).squeeze(-1)
 
         def act(self, full):
-            mean = self.actor(full[:, :n_obs])
+            mean = self.actor(self._prep_obs(full[:, :n_obs]))
             std = self.log_std.exp().expand_as(mean)
             dist = torch.distributions.Normal(mean, std)
             a = dist.sample()
             return a, dist.log_prob(a).sum(-1), self.value(full), mean
 
         def evaluate(self, full, act):
-            mean = self.actor(full[:, :n_obs])
+            mean = self.actor(self._prep_obs(full[:, :n_obs]))
             std = self.log_std.exp().expand_as(mean)
             dist = torch.distributions.Normal(mean, std)
             return dist.log_prob(act).sum(-1), dist.entropy().sum(-1), self.value(full), mean, std
@@ -1238,14 +1305,187 @@ def _make_mlp(
     return ActorCritic()
 
 
-def _export_onnx(model, n_obs: int, path: Path) -> float:
+PARITY_TOL = 1e-5
+GRAPH_CONTRACT_SCHEMA_VERSION = 1
+
+
+def _contract_action_vectors(c: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, tuple[float, float]]:
+    """Return role-ordered (default, scale, soft_lo, soft_hi, (clip_lo, clip_hi)) arrays from contract.json."""
+    roles = list(c["roles"]["canonical_order"])
+    n = len(roles)
+    mask = np.asarray(c["roles"]["mask"], dtype=np.float32)
+    soft_f = float(c["action"].get("soft_limit_factor", 0.9))
+    clip = c["action"].get("clip") or [-5.0, 5.0]
+    clip_lo, clip_hi = float(clip[0]), float(clip[1])
+
+    q_def = np.zeros(n, dtype=np.float32)
+    scale = np.zeros(n, dtype=np.float32)
+    soft_lo = np.full(n, -3.1415927, dtype=np.float32)
+    soft_hi = np.full(n, 3.1415927, dtype=np.float32)
+    for j in c["morphology"]["joints"]:
+        role = j.get("role")
+        if role not in roles:
+            continue
+        ri = roles.index(role)
+        q_def[ri] = float(j.get("default") or 0.0)
+        scale[ri] = float(j.get("action_scale") or 0.0) if mask[ri] != 0 else 0.0
+        lim = j.get("limits") or j.get("range")
+        if lim and len(lim) == 2:
+            lo, hi = float(lim[0]), float(lim[1])
+            mid = 0.5 * (lo + hi)
+            half = 0.5 * (hi - lo) * soft_f
+            soft_lo[ri] = mid - half
+            soft_hi[ri] = mid + half
+    return q_def, scale, soft_lo, soft_hi, (clip_lo, clip_hi)
+
+
+def _lift_constants_to_initializers(onnx_model) -> None:
+    """Convert Constant nodes carrying float TensorProto values into graph initializers (zero Constant ops)."""
+    from onnx import TensorProto
+
+    g = onnx_model.graph
+    kept = []
+    for node in g.node:
+        if node.op_type == "Constant" and len(node.output) == 1:
+            val_attr = next((a for a in node.attribute if a.name == "value" and a.HasField("t")), None)
+            if val_attr is not None and val_attr.t.data_type == TensorProto.FLOAT:
+                t = TensorProto()
+                t.CopyFrom(val_attr.t)
+                t.name = node.output[0]
+                g.initializer.append(t)
+                continue
+        kept.append(node)
+    del g.node[:]
+    g.node.extend(kept)
+
+
+def _build_export_module(
+    model,
+    c: dict,
+    *,
+    obs_norm_kind: str = "none",
+    obs_clip: float | None = None,
+    action_clip_in_graph: bool = False,
+    bake_action_scale: bool = False,
+):
+    """Build the exact PyTorch module to export to ONNX (plain actor or self-contained obs/norm/policy/postproc)."""
+    import torch
+    import torch.nn as nn
+
+    actor = model.actor.cpu().eval()
+    has_obs_norm = obs_norm_kind == "rms" and getattr(model, "obs_norm", None) is not None
+    if not (has_obs_norm or obs_clip is not None or action_clip_in_graph or bake_action_scale):
+        return actor
+
+    q_def, a_scale, soft_lo, soft_hi, (clip_lo, clip_hi) = _contract_action_vectors(c)
+
+    class SelfContainedActorExport(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.actor = actor
+            self.has_obs_norm = bool(has_obs_norm)
+            self.has_obs_clip = obs_clip is not None
+            self.has_action_clip = bool(action_clip_in_graph or bake_action_scale)
+            self.bake_action_scale = bool(bake_action_scale)
+            if self.has_obs_norm:
+                norm_mod = model.obs_norm.cpu().eval()
+                self.register_buffer("obs_mean", norm_mod.mean.detach().clone().to(dtype=torch.float32))
+                self.register_buffer("obs_inv_std", norm_mod.inv_std().detach().clone().to(dtype=torch.float32))
+            if self.has_obs_clip:
+                c_val = abs(float(obs_clip))
+                self.register_buffer("obs_clip_lo", torch.tensor(-c_val, dtype=torch.float32))
+                self.register_buffer("obs_clip_hi", torch.tensor(c_val, dtype=torch.float32))
+            if self.has_action_clip:
+                self.register_buffer("act_clip_lo", torch.tensor(float(clip_lo), dtype=torch.float32))
+                self.register_buffer("act_clip_hi", torch.tensor(float(clip_hi), dtype=torch.float32))
+            if self.bake_action_scale:
+                self.register_buffer("act_scale", torch.from_numpy(a_scale))
+                self.register_buffer("act_default", torch.from_numpy(q_def))
+                self.register_buffer("act_soft_lo", torch.from_numpy(soft_lo))
+                self.register_buffer("act_soft_hi", torch.from_numpy(soft_hi))
+
+        def forward(self, obs: torch.Tensor) -> torch.Tensor:
+            x = obs
+            if self.has_obs_norm:
+                x = (x - self.obs_mean) * self.obs_inv_std
+            if self.has_obs_clip:
+                x = torch.clamp(x, min=self.obs_clip_lo, max=self.obs_clip_hi)
+            y = self.actor(x)
+            if self.has_action_clip:
+                y = torch.clamp(y, min=self.act_clip_lo, max=self.act_clip_hi)
+            if self.bake_action_scale:
+                y = y * self.act_scale + self.act_default
+                y = torch.clamp(y, min=self.act_soft_lo, max=self.act_soft_hi)
+            return y
+
+    return SelfContainedActorExport().cpu().eval()
+
+
+def _canon_num(v: float) -> int | float:
+    f = float(v)
+    return int(f) if f.is_integer() else f
+
+
+def build_graph_contract(
+    c: dict,
+    n_obs: int,
+    *,
+    obs_norm_kind: str = "none",
+    obs_clip: float | None = None,
+    action_clip_in_graph: bool = False,
+    bake_action_scale: bool = False,
+    opset: int = 17,
+) -> tuple[dict, str]:
+    """Canonical self-contained ONNX graph contract and its SHA-256 fingerprint (Python/JS/C++ identical)."""
+    clip = c["action"].get("clip") or [-5.0, 5.0]
+    gc = {
+        "schema_version": GRAPH_CONTRACT_SCHEMA_VERSION,
+        "creature": str(c["creature"]),
+        "contract_version": int(c["contract_version"]),
+        "interface_sha256": str(c["hashes"]["interface_sha256"]),
+        "n_obs": int(n_obs),
+        "n_action": int(c["action"]["n_action"]),
+        "obs_norm": str(obs_norm_kind or "none"),
+        "obs_clip": None if obs_clip is None else _canon_num(abs(float(obs_clip))),
+        "action_clip": [_canon_num(clip[0]), _canon_num(clip[1])] if (action_clip_in_graph or bake_action_scale) else None,
+        "action_space": "joint_targets" if bake_action_scale else "raw_action",
+        "opset": int(opset),
+    }
+    return gc, L.fingerprint(gc)
+
+
+def _export_onnx(
+    model,
+    n_obs: int,
+    path: Path,
+    c: dict | None = None,
+    *,
+    obs_norm_kind: str = "none",
+    obs_clip: float | None = None,
+    action_clip_in_graph: bool = False,
+    bake_action_scale: bool = False,
+    seed: int = 0,
+    parity_tol: float = PARITY_TOL,
+) -> tuple[float, dict | None, str | None]:
+    import onnx
     import onnxruntime as ort
     import torch
 
-    actor = model.actor.cpu().eval()
+    export_mod = (
+        _build_export_module(
+            model,
+            c,
+            obs_norm_kind=obs_norm_kind,
+            obs_clip=obs_clip,
+            action_clip_in_graph=action_clip_in_graph,
+            bake_action_scale=bake_action_scale,
+        )
+        if c is not None
+        else model.actor.cpu().eval()
+    )
     dummy = torch.zeros(1, n_obs, dtype=torch.float32)
     torch.onnx.export(
-        actor,
+        export_mod,
         dummy,
         str(path),
         input_names=["obs"],
@@ -1254,11 +1494,70 @@ def _export_onnx(model, n_obs: int, path: Path) -> float:
         dynamic_axes={"obs": {0: "batch"}, "actions": {0: "batch"}},
         dynamo=False,
     )
-    x = torch.randn(64, n_obs, dtype=torch.float32) * 0.5
+
+    onnx_model = onnx.load(str(path))
+    _lift_constants_to_initializers(onnx_model)
+
+    rng = np.random.default_rng(int(seed) + 1337)
+    probe_obs = (rng.standard_normal((4, n_obs)) * 0.5).astype(np.float32)
+    batch_obs = (rng.standard_normal((64, n_obs)) * 0.5).astype(np.float32)
     with torch.no_grad():
-        want = actor(x).numpy()
-    got = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"]).run(None, {"obs": x.numpy()})[0]
-    return float(np.abs(got - want).max())
+        probe_want = export_mod(torch.from_numpy(probe_obs)).numpy().astype(np.float32)
+        batch_want = export_mod(torch.from_numpy(batch_obs)).numpy().astype(np.float32)
+
+    # Save cleaned graph first so ORT verifies the exact serialized bytes
+    onnx.save(onnx_model, str(path))
+    sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    probe_got = sess.run(None, {"obs": probe_obs})[0]
+    batch_got = sess.run(None, {"obs": batch_obs})[0]
+    probe_diff = float(np.abs(probe_got - probe_want).max())
+    batch_diff = float(np.abs(batch_got - batch_want).max())
+    max_diff = max(probe_diff, batch_diff)
+    if not math.isfinite(max_diff) or max_diff >= parity_tol:
+        raise RuntimeError(
+            f"ONNX vs PyTorch parity failed: max_abs_diff={max_diff:.3e} >= {parity_tol:.1e} "
+            f"(probe={probe_diff:.3e}, batch={batch_diff:.3e})"
+        )
+
+    gc, gc_sha = None, None
+    if c is not None:
+        gc, gc_sha = build_graph_contract(
+            c,
+            n_obs,
+            obs_norm_kind=obs_norm_kind,
+            obs_clip=obs_clip,
+            action_clip_in_graph=action_clip_in_graph,
+            bake_action_scale=bake_action_scale,
+            opset=17,
+        )
+        probe_payload = {
+            "seed": int(seed) + 1337,
+            "tol": float(parity_tol),
+            "n_samples": int(probe_obs.shape[0]),
+            "ort_max_abs_diff": probe_diff,
+            "obs": probe_obs.tolist(),
+            "actions": probe_want.tolist(),
+        }
+        meta_pairs = {
+            "unite.graph_contract": L.canonical(gc),
+            "unite.graph_contract_sha256": gc_sha,
+            "unite.creature": str(c["creature"]),
+            "unite.interface_sha256": str(c["hashes"]["interface_sha256"]),
+            "unite.contract_version": str(int(c["contract_version"])),
+            "unite.parity_probe": json.dumps(probe_payload, separators=(",", ":")),
+        }
+        existing = {p.key: p for p in onnx_model.metadata_props}
+        for k, v in meta_pairs.items():
+            if k in existing:
+                existing[k].value = v
+            else:
+                entry = onnx_model.metadata_props.add()
+                entry.key = k
+                entry.value = v
+        onnx.checker.check_model(onnx_model)
+        onnx.save(onnx_model, str(path))
+
+    return max_diff, gc, gc_sha
 
 
 START_IN_CYCLE = 0.8  # gantry skills on warp: the share of episodes that start part-way through the motion
@@ -1691,6 +1990,24 @@ def _maybe_run_reference_warmup(
     return w_steps, critic_only_until, lr
 
 
+def _graph_export_cfg_from_args(args) -> dict:
+    return {
+        "obs_norm": str(getattr(args, "obs_norm", "none") or "none"),
+        "obs_clip": None if getattr(args, "obs_clip", None) is None else abs(float(args.obs_clip)),
+        "action_clip_in_graph": bool(getattr(args, "action_clip_in_graph", False)),
+        "bake_action_scale": bool(getattr(args, "bake_action_scale", False)),
+    }
+
+
+def _apply_graph_export_cfg(args, cfg: dict | None) -> None:
+    if not isinstance(cfg, dict):
+        return
+    args.obs_norm = str(cfg.get("obs_norm") or "none")
+    args.obs_clip = None if cfg.get("obs_clip") is None else abs(float(cfg["obs_clip"]))
+    args.action_clip_in_graph = bool(cfg.get("action_clip_in_graph", False))
+    args.bake_action_scale = bool(cfg.get("bake_action_scale", False))
+
+
 def _save_training_checkpoint(
     out: Path,
     model,
@@ -1736,6 +2053,7 @@ def _save_training_checkpoint(
         "max_harden_level": float(max_harden_level),
         "num_envs": args.num_envs,
         "steps_per_env": steps_per_env,
+        "graph_export_cfg": _graph_export_cfg_from_args(args),
         "backend": {
             **args.backend_info,
             "steps_per_s": round((total_env_steps - carried_steps) / max(1e-6, time.time() - t0), 1),
@@ -2136,13 +2454,21 @@ def train(args) -> int:
     export_only, cont_ckpt, resume_ckpt, base_ckpt, residual_meta = _inspect_checkpoint_flags(
         args, n_obs, n_act, device, torch
     )
+    if cont_ckpt is not None and isinstance(cont_ckpt.get("graph_export_cfg"), dict):
+        _apply_graph_export_cfg(args, cont_ckpt["graph_export_cfg"])
+    elif resume_ckpt is not None and isinstance(resume_ckpt.get("graph_export_cfg"), dict):
+        if str(getattr(args, "obs_norm", "none") or "none") == "none" and getattr(args, "obs_clip", None) is None:
+            _apply_graph_export_cfg(args, resume_ckpt["graph_export_cfg"])
 
+    gcfg = _graph_export_cfg_from_args(args)
     model = _make_mlp(
         n_obs,
         n_act,
         init_std=args.init_std,
         residual_base_dim=(int(residual_meta["base_obs_dim"]) if residual_meta else None),
         residual_scale=(float(residual_meta["residual_scale"]) if residual_meta else 1.0),
+        obs_norm=gcfg["obs_norm"],
+        obs_clip=gcfg["obs_clip"],
     ).to(device)
     # Policy (trainable actor weights + log_std) and critic get separate optimisers: the policy lr adapts to the KL
     # target, the critic keeps a fixed one. For CURRY residual mode, model.actor.base stays strictly frozen.
@@ -2320,6 +2646,8 @@ def train(args) -> int:
                 device=device,
                 torch=torch,
             )
+            # Update running obs stats after PPO epochs so rollout act() and PPO evaluate() see identical stats.
+            model.update_obs_norm(batch[0][:, :n_obs])
 
             wall_s = time.time() - t0
             denom = max(1, steps_per_env * args.num_envs)
@@ -2540,6 +2868,11 @@ def _build_training_card(
                 "start_in_cycle": float(getattr(args, "start_in_cycle", 0.0)),
                 "reward_scale": T.reward_scale() or None,
                 "deploy_guard": DG.DeployGuard.describe(args.creature, args.skill, P),
+                "obs_norm": str(getattr(args, "obs_norm", "none") or "none"),
+                "obs_clip": getattr(args, "obs_clip", None),
+                "action_clip_in_graph": bool(getattr(args, "action_clip_in_graph", False)),
+                "bake_action_scale": bool(getattr(args, "bake_action_scale", False)),
+                **({"graph_contract_sha256": getattr(args, "graph_contract_sha256", None)} if getattr(args, "graph_contract_sha256", None) else {}),
                 **({"curry_residual": args.residual_meta} if getattr(args, "residual_meta", None) else {}),
             },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
@@ -2600,9 +2933,21 @@ def _finish(
     if app_id:
         task_terms.update(A.term_weights(app_id))
 
-    # Export ONNX (R9, R12)
+    # Export ONNX (self-contained graph contract + <1e-5 Torch vs ORT parity check, R12)
+    gcfg = _graph_export_cfg_from_args(args)
     onnx_path = out / "policy.onnx"
-    max_diff = _export_onnx(model, n_obs, onnx_path)
+    max_diff, graph_contract, graph_contract_sha = _export_onnx(
+        model,
+        n_obs,
+        onnx_path,
+        c=c,
+        obs_norm_kind=gcfg["obs_norm"],
+        obs_clip=gcfg["obs_clip"],
+        action_clip_in_graph=gcfg["action_clip_in_graph"],
+        bake_action_scale=gcfg["bake_action_scale"],
+        seed=int(getattr(args, "seed", 0) or 0),
+    )
+    args.graph_contract_sha256 = graph_contract_sha
     policy_sha = hashlib.sha256(onnx_path.read_bytes()).hexdigest()
 
     # Save .pt checkpoint with lineage metadata
@@ -2619,6 +2964,9 @@ def _finish(
         "env_steps": total_env_steps,
         "iter": iters,
         "iters": iters,
+        "graph_export_cfg": gcfg,
+        "graph_contract": graph_contract,
+        "graph_contract_sha256": graph_contract_sha,
     }
     if getattr(args, "residual_meta", None):
         latest_payload["residual_base"] = args.residual_meta
@@ -2818,6 +3166,28 @@ def selftest() -> int:
         assert set(hc["eval"].get("bonus_corners", {}).keys()) == set(E.BONUS_CORNER_KEYS), hc["eval"]
         _, h_errs, _hn, _hr = T.check_card_file(h_out / "policy.training.json")
         assert not h_errs, h_errs
+
+        # Self-contained ONNX graph (baked RMS obs norm + obs clip + raw action clip + metadata/parity probe)
+        sc_out = out / "self_contained"
+        rc_sc = train(
+            argparse.Namespace(
+                **{
+                    **vars(ns),
+                    "out": str(sc_out),
+                    "obs_norm": "rms",
+                    "obs_clip": 10.0,
+                    "action_clip_in_graph": True,
+                }
+            )
+        )
+        if rc_sc != 0:
+            return rc_sc
+        sc_side = json.loads((sc_out / "policy.json").read_text(encoding="utf-8"))
+        assert sc_side["graph_contract"]["obs_norm"] == "rms", sc_side
+        assert sc_side["graph_contract"]["obs_clip"] == 10.0, sc_side
+        assert sc_side["graph_contract"]["action_space"] == "raw_action", sc_side
+        assert sc_side["graph_contract_sha256"] == L.fingerprint(sc_side["graph_contract"]), sc_side
+        assert sc_side["parity_probe"]["ort_max_abs_diff"] < PARITY_TOL, sc_side["parity_probe"]
 
         # UNITE postures (R49-R51): a gantry and a supine skill through the same pipeline; the card records the
         # posture, declares push/slope/roughness nominal, carries the posture task terms and the posture's corners
@@ -3106,6 +3476,29 @@ def main() -> int:
         "--early-stop",
         action="store_true",
         help="stop cleanly with checkpoint on non-finite collapse or stable post-R41 (10M-step) plateau",
+    )
+    ap.add_argument(
+        "--obs-norm",
+        choices=["none", "rms"],
+        default="none",
+        help="observation normalization: none (contract scales only, default) or rms (running mean/std baked into ONNX)",
+    )
+    ap.add_argument(
+        "--obs-clip",
+        type=float,
+        default=None,
+        help="optional symmetric obs clip (e.g. 10.0) applied during training and baked into ONNX",
+    )
+    ap.add_argument(
+        "--action-clip-in-graph",
+        action="store_true",
+        help="bake contract.action.clip (e.g. [-5, 5]) directly into the exported ONNX output (keeps raw action space)",
+    )
+    ap.add_argument(
+        "--bake-action-scale",
+        action="store_true",
+        help="opt-in: bake default + clip(a)*action_scale + soft-limit clamp into ONNX (action_space='joint_targets'; "
+        "refused by legacy hosts expecting raw actions)",
     )
     a = ap.parse_args()
     if a.reward_scale:  # in the environment, so spawned env workers and the GPU pool use the same weights
