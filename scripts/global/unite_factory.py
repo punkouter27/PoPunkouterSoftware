@@ -267,6 +267,7 @@ def _azure_list_behaviours() -> dict | None:
                 "latestVersion": row.get("LatestVersion"),
                 "minTrainingHours": row.get("MinTrainingHours"),
                 "hardenExtraTime": bool(row.get("HardenExtraTime", False)),
+                "updatedAt": row.get("UpdatedAt"),
             }
             out.setdefault(behaviour_key(creature, skill), item)
         if not next_pk:
@@ -1654,7 +1655,48 @@ def fetch_skill_files(behaviour_id: str | None) -> str | None:
     return f"../skills/generated/{sid}.json"
 
 
-def attempts_of(state: State, creature: str, skill: str) -> int:
+def _attempt_reset_cutoff(
+    state: State,
+    creature: str | None,
+    skill: str | None,
+    reset_after: str | dt.datetime | None = None,
+) -> dt.datetime | None:
+    """Latest UTC reset timestamp for (creature, skill) from Azure Table Storage attempt_resets or Improve updatedAt."""
+    cutoffs: list[dt.datetime] = []
+    if creature and skill:
+        at_map = state.data.get("attempt_resets_at") or {}
+        for k in (f"{creature}__{skill}", behaviour_key(creature, skill)):
+            ts = parse_iso(at_map.get(k)) if isinstance(at_map.get(k), str) else None
+            if ts is not None:
+                cutoffs.append(_as_utc(ts))
+    if isinstance(reset_after, dt.datetime):
+        cutoffs.append(_as_utc(reset_after))
+    elif isinstance(reset_after, str):
+        ts = parse_iso(reset_after)
+        if ts is not None:
+            cutoffs.append(_as_utc(ts))
+    return max(cutoffs) if cutoffs else None
+
+
+def _run_timestamp(run_id: str, rec: dict) -> dt.datetime | None:
+    res = rec.get("result") or {}
+    for cand in (res.get("finished_at"), rec.get("started_at")):
+        if isinstance(cand, str):
+            ts = parse_iso(cand)
+            if ts is not None:
+                return _as_utc(ts)
+    ts = run_started(run_id)
+    return _as_utc(ts) if ts is not None else None
+
+
+def attempts_of(
+    state: State,
+    creature: str,
+    skill: str,
+    *,
+    reset_after: str | dt.datetime | None = None,
+) -> int:
+    cutoff = _attempt_reset_cutoff(state, creature, skill, reset_after)
     n = 0
     for run_id in state.data["launched"]:
         rec = state.data["runs"].get(run_id, {})
@@ -1662,7 +1704,13 @@ def attempts_of(state: State, creature: str, skill: str) -> int:
             continue
         t = trainer_args((rec.get("env") or {}).get("COMMAND", "")) or rec.get("plan", {})
         if t.get("creature") == creature and t.get("skill") == skill:
+            if cutoff is not None:
+                rts = _run_timestamp(run_id, rec)
+                if rts is not None and rts <= cutoff:
+                    continue
             n += 1
+    if cutoff is not None:
+        return n
     resets = state.data.get("attempt_resets") or {}
     offset = max(int(resets.get(behaviour_key(creature, skill), 0)), int(resets.get(f"{creature}__{skill}", 0)))
     return max(0, n - offset)
@@ -2596,9 +2644,10 @@ def work_items(
         waiting_for=None,
         min_training_hours=None,
         harden_extra_time=False,
+        reset_after=None,
     ):
         key = behaviour_key(creature, skill)
-        attempts = attempts_of(state, creature, skill) if skill else 0
+        attempts = attempts_of(state, creature, skill, reset_after=reset_after) if skill else 0
         status = ("training" if key in busy else "blocked" if blocked else
                   "gave_up" if attempts >= max_attempts else "queued")  # fmt: skip
         items.append({"id": item_id, "title": title, "kind": kind, "behaviour": behaviour, "skill": skill,
@@ -2637,7 +2686,8 @@ def work_items(
         add(f"behaviour:{b['id']}", "behaviour", b.get("title") or b["id"], b.get("creature"), b["skill"],
             b.get("importance", 5), b["id"], reason, blocked,
             min_training_hours=b.get("minTrainingHours"),
-            harden_extra_time=bool(b.get("hardenExtraTime")))  # fmt: skip
+            harden_extra_time=bool(b.get("hardenExtraTime")),
+            reset_after=b.get("updatedAt") if improving else None)  # fmt: skip
     r1 = charter["creature"]
     auto_create = owner_controls()["auto_create"]
     focus_model = state.data.get("focus_model") if (auto_create and _focus_cfg(charter)[0]) else None
@@ -4088,6 +4138,7 @@ def _cycle(charter: dict) -> int:
     started_at = now_utc()
     sync_controls_with_azure()
     sync_priorities_with_azure()
+    sync_attempt_resets_from_azure(state)
     run_pending_cloud_benchmark(state)
     stop_colab_runs_if_paused()
     baseline = parse_iso(state.data.setdefault("baseline", iso(started_at - dt.timedelta(hours=24))))
@@ -4620,9 +4671,91 @@ def _azure_upload_file(blob_name: str, local_path: Path) -> bool:
     return False
 
 
+def _azure_table_get_factory_doc(row_key: str) -> tuple[bool, dict | None]:
+    """Read a shared factory JSON doc from Azure Table Storage (`UniteBehaviours`, PartitionKey='_factory')."""
+    account = azure_blob_account()
+    token = _azure_table_token()
+    if not account or not token:
+        return False, None
+    status, row = _azure_table_request("GET", account, "UniteBehaviours", "_factory", row_key, token)
+    if status == 404:
+        return True, None
+    if status == 200 and isinstance(row, dict):
+        raw = row.get("Json")
+        if isinstance(raw, str) and raw.strip():
+            try:
+                parsed = json.loads(raw)
+                return True, parsed if isinstance(parsed, dict) else None
+            except ValueError:
+                return True, None
+        return True, None
+    return False, None
+
+
+def _azure_table_put_factory_doc(row_key: str, data: dict) -> bool:
+    """Upsert a shared factory JSON doc into Azure Table Storage (`UniteBehaviours`, PartitionKey='_factory')."""
+    account = azure_blob_account()
+    token = _azure_table_token()
+    if not account or not token:
+        return False
+    body = {
+        "PartitionKey": "_factory",
+        "RowKey": row_key,
+        "Json": json.dumps(data, indent=2),
+        "UpdatedAt": iso(now_utc()),
+    }
+    status, _ = _azure_table_request("PUT", account, "UniteBehaviours", "_factory", row_key, token, body=body)
+    return 200 <= status < 300
+
+
+def _azure_download_factory_doc(row_key: str, blob_name: str) -> tuple[bool, dict | None]:
+    """Read shared factory doc from Azure Table Storage first, falling back to Blob mirror."""
+    t_ok, t_doc = _azure_table_get_factory_doc(row_key)
+    if t_ok and t_doc is not None:
+        return True, t_doc
+    b_ok, b_doc = _azure_download_json(blob_name)
+    if b_ok and b_doc is not None:
+        if t_ok:
+            _azure_table_put_factory_doc(row_key, b_doc)
+        return True, b_doc
+    return (t_ok or b_ok), None
+
+
+def _azure_upload_factory_doc(row_key: str, blob_name: str, local_path: Path) -> bool:
+    """Write shared factory doc to Azure Table Storage (authoritative) and mirror to Blob."""
+    table_ok = False
+    try:
+        data = json.loads(local_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            table_ok = _azure_table_put_factory_doc(row_key, data)
+    except (OSError, ValueError):
+        pass
+    blob_ok = _azure_upload_file(blob_name, local_path)
+    return table_ok or blob_ok
+
+
+def sync_attempt_resets_from_azure(state: State) -> int:
+    """Pull shared (creature, skill) attempt reset timestamps from Azure Table Storage (`_factory/attempt_resets`)."""
+    ok, remote = _azure_download_factory_doc("attempt_resets", "_factory/attempt_resets.json")
+    if not ok or not isinstance(remote, dict):
+        return 0
+    src = remote.get("resets") if isinstance(remote.get("resets"), dict) else remote
+    local_map = state.data.setdefault("attempt_resets_at", {})
+    updated = 0
+    for key, val in src.items():
+        if key == "updated_at" or not isinstance(val, str):
+            continue
+        r_ts = _parse_utc_ts(val)
+        l_ts = _parse_utc_ts(local_map.get(key))
+        if r_ts > l_ts:
+            local_map[key] = val
+            updated += 1
+    return updated
+
+
 def sync_controls_with_azure(controls_path: Path = CONTROLS) -> bool:
-    """Bidirectionally merge local controls.json with Azure Blob Storage (unite-runs/_factory/controls.json)."""
-    ok, remote = _azure_download_json("_factory/controls.json")
+    """Bidirectionally merge local controls.json with Azure Table Storage (`_factory/controls`, mirrored to Blob)."""
+    ok, remote = _azure_download_factory_doc("controls", "_factory/controls.json")
     if not ok:
         return False
     local_exists = controls_path.is_file()
@@ -4632,18 +4765,18 @@ def sync_controls_with_azure(controls_path: Path = CONTROLS) -> bool:
     except (OSError, ValueError):
         local_data = {}
     if remote is None:
-        return _azure_upload_file("_factory/controls.json", controls_path) if local_exists else True
+        return _azure_upload_factory_doc("controls", "_factory/controls.json", controls_path) if local_exists else True
     merged = merge_controls(local_data, remote)
     if merged != local_data:
         _write_json_atomic(controls_path, merged)
     if merged != remote:
-        return _azure_upload_file("_factory/controls.json", controls_path)
+        return _azure_upload_factory_doc("controls", "_factory/controls.json", controls_path)
     return True
 
 
 def sync_priorities_with_azure(priorities_path: Path = PRIORITIES) -> bool:
-    """Sync local priorities.json with Azure Blob Storage (unite-runs/_factory/priorities.json) by updated_at."""
-    ok, remote = _azure_download_json("_factory/priorities.json")
+    """Sync local priorities.json with Azure Table Storage (`_factory/priorities`, mirrored to Blob) by updated_at."""
+    ok, remote = _azure_download_factory_doc("priorities", "_factory/priorities.json")
     if not ok:
         return False
     local_exists = priorities_path.is_file()
@@ -4662,13 +4795,13 @@ def sync_priorities_with_azure(priorities_path: Path = PRIORITIES) -> bool:
             _write_json_atomic(priorities_path, remote)
         return True
     if local_exists and local_data is not None and (remote is None or local_ts > remote_ts):
-        return _azure_upload_file("_factory/priorities.json", priorities_path)
+        return _azure_upload_factory_doc("priorities", "_factory/priorities.json", priorities_path)
     return True
 
 
 def sync_requests_from_azure(charter_path: Path = CHARTER) -> int:
-    """Import any new cloud-submitted requests from unite-runs/_factory/requests.json into unite_factory.json."""
-    ok, remote = _azure_download_json("_factory/requests.json")
+    """Import cloud-submitted requests from Azure Table Storage (`_factory/requests`) into unite_factory.json."""
+    ok, remote = _azure_download_factory_doc("requests", "_factory/requests.json")
     if not ok or not isinstance(remote, dict):
         return 0
     cloud_reqs = remote.get("requests")

@@ -84,7 +84,7 @@ public sealed class FactoryStatusReaderTests
 
     /// <summary>The Training page's queue words (owner, 2026-12-16): each row names its model, and one line says what starts next and why not yet.</summary>
     [Fact]
-    public void QueueText_NamesTheModel_AndSaysWhyNothingStartsYet()
+    public async Task QueueText_NamesTheModel_AndSaysWhyNothingStartsYet()
     {
         var now = new DateTimeOffset(2026, 12, 17, 4, 0, 0, TimeSpan.Zero);
         var stand = new FactoryQueueDto { Id = "character:kim-stand", Title = "Kim: stand", Creature = "kim", Skill = "stand", Status = "training" };
@@ -208,6 +208,33 @@ public sealed class FactoryStatusReaderTests
             live.Queue.Select(q => (q.Id, q.Status)).Should().Equal(
                 ("character:grandma-stand", "queued"),
                 ("behaviour:audience_spider8_stand", "queued"));
+
+            // ApplyCloudOverlay revives gave_up rows immediately when Azure Table Storage attempt_resets is >= GeneratedAt.
+            var gaveUpSnapshot = FactoryStatusReader.Parse("""
+                {
+                  "generated_at": "2026-12-31T20:00:00Z",
+                  "factory": { "mode": "idle" },
+                  "queue": [
+                    { "id": "behaviour:audience_spider8_stand", "kind": "behaviour", "creature": "audience_spider8", "skill": "stand", "behaviour": "audience_spider8_stand", "title": "Stand upright", "status": "gave_up", "attempts": 3 }
+                  ]
+                }
+                """);
+            var resets = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["audience_spider8__stand"] = new DateTimeOffset(2026, 12, 31, 20, 15, 0, TimeSpan.Zero),
+            };
+            FactoryStatusReader.ApplyCloudOverlay(gaveUpSnapshot, null, null, null, attemptResets: resets);
+            var revived = gaveUpSnapshot.Queue.Should().ContainSingle().Subject;
+            (revived.Status, revived.Attempts).Should().Be(("queued", 0));
+
+            // Shared _factory documents round-trip through UniteBehaviourStore's Azure Table Storage partition.
+            var memStore = UniteBehaviourStore.CreateInMemoryForTests(
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<UniteBehaviourStore>.Instance,
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+            var wrote = await memStore.SaveFactoryDocAsync("attempt_resets", """{"resets":{"audience_spider8__stand":"2026-12-31T20:15:00Z"}}""", now);
+            wrote.Should().Be(UniteBehaviourWrite.Ok);
+            var (reachable, docJson) = await memStore.GetFactoryDocAsync("attempt_resets");
+            (reachable, docJson).Should().Be((true, """{"resets":{"audience_spider8__stand":"2026-12-31T20:15:00Z"}}"""));
         }
         finally
         {

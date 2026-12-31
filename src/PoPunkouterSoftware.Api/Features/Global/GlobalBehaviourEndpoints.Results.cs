@@ -25,7 +25,7 @@ internal static partial class GlobalBehaviourEndpoints
 
         behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
                 UniteInventoryService inventory, GlobalDataStore dataStore, BehaviourPublisher publisher, PlaygroundStore playground, LocalTrainingService local,
-                TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
+                UniteFactoryCloudStore factoryCloud, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -68,6 +68,8 @@ internal static partial class GlobalBehaviourEndpoints
                 var saved = await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, ct);
                 dataStore.InvalidateCache();
                 inventory.Invalidate();
+                if (factoryCloud.IsEnabled)
+                    await factoryCloud.RemovePriorityBehaviourAsync(record.Id, record.Creature, record.Skill, now, ct);
                 if (local.RepoRoot is { } root)
                     FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
                 checks.CheckSoon(); // Complete leaves the queue
@@ -94,7 +96,7 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         behaviours.MapPost("/{id}/improve", async (string id, BehaviourImproveRequest request, UniteBehaviourStore store,
-                UniteInventoryService inventory, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
+                UniteInventoryService inventory, UniteFactoryCloudStore factoryCloud, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -102,13 +104,21 @@ internal static partial class GlobalBehaviourEndpoints
                 if (record is null)
                     return Unavailable();
 
-                var (improved, problem) = BehaviourVersioning.Improve(record, request.Requirements, clock.GetUtcNow());
+                var now = clock.GetUtcNow();
+                var (improved, problem) = BehaviourVersioning.Improve(record, request.Requirements, now);
                 if (improved is null)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
 
                 var write = await store.ReplaceAsync(improved, etag, ct);
                 if (write == UniteBehaviourWrite.Ok)
                 {
+                    var creature = UniteCreatures.OrDefault(improved.Creature);
+                    if (factoryCloud.IsEnabled)
+                    {
+                        await factoryCloud.RecordAttemptResetAsync(creature, improved.Skill, now, ct);
+                        await factoryCloud.EnqueuePriorityFrontAsync($"behaviour:{improved.Id}", $"{creature}: {improved.Title}", now, ct);
+                        await factoryCloud.RequestCheckAsync(now, ct);
+                    }
                     inventory.Invalidate();
                     checks.CheckSoon();
                 }
@@ -129,7 +139,7 @@ internal static partial class GlobalBehaviourEndpoints
 
         behaviours.MapPost("/{id}/cancel-improve", async (string id, UniteBehaviourStore store,
                 UniteInventoryService inventory, GlobalDataStore dataStore, LocalTrainingService local,
-                TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
+                UniteFactoryCloudStore factoryCloud, TimeProvider clock, FactoryCheckRunner checks, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -147,6 +157,8 @@ internal static partial class GlobalBehaviourEndpoints
                 {
                     dataStore.InvalidateCache();
                     inventory.Invalidate();
+                    if (factoryCloud.IsEnabled)
+                        await factoryCloud.RemovePriorityBehaviourAsync(record.Id, record.Creature, record.Skill, now, ct);
                     if (local.RepoRoot is { } root)
                         FactoryPriorities.RemoveBehaviour(root, record.Id, record.Creature, record.Skill, now);
                     checks.CheckSoon();
@@ -168,7 +180,7 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         behaviours.MapPost("/adopt-improve", async (BehaviourAdoptImproveRequest request, UniteBehaviourStore store,
-                UniteInventoryService inventory, LocalTrainingService local,
+                UniteInventoryService inventory, LocalTrainingService local, UniteFactoryCloudStore factoryCloud,
                 FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
             {
                 var creature = UniteCreatures.OrDefault(request.Creature);
@@ -207,6 +219,11 @@ internal static partial class GlobalBehaviourEndpoints
                     var replaced = await store.ReplaceAsync(updated, etag, ct);
                     if (replaced != UniteBehaviourWrite.Ok)
                         return Unavailable();
+                    if (factoryCloud.IsEnabled)
+                    {
+                        await factoryCloud.RecordAttemptResetAsync(creature, updated.Skill, now, ct);
+                        await factoryCloud.EnqueuePriorityFrontAsync($"behaviour:{updated.Id}", $"{creature}: {updated.Title}", now, ct);
+                    }
                     inventory.Invalidate();
                     checks.CheckSoon();
                     return Results.Ok(new TrainActionResponse
@@ -270,6 +287,11 @@ internal static partial class GlobalBehaviourEndpoints
                 };
                 await store.AddVersionAsync(id, frozenV1, ct);
 
+                if (factoryCloud.IsEnabled)
+                {
+                    await factoryCloud.RecordAttemptResetAsync(creature, skill, now, ct);
+                    await factoryCloud.EnqueuePriorityFrontAsync($"behaviour:{id}", $"{creature}: {title}", now, ct);
+                }
                 if (local.RepoRoot is { } root)
                     FactoryPriorities.EnqueueFront(root, $"behaviour:{id}", now, $"{creature}: {title}");
                 inventory.Invalidate();

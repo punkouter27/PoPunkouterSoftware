@@ -495,14 +495,15 @@ public static class FactoryStatusReader
         ApplyPrioritiesOrder(status, priorityLabels);
     }
 
-    /// <summary>Overlays cloud-stored <c>controls.json</c>, <c>priorities.json</c>, requests, and check signals onto a status snapshot read on Azure.</summary>
+    /// <summary>Overlays cloud-stored <c>controls.json</c>, <c>priorities.json</c>, requests, attempt resets, and check signals onto a status snapshot.</summary>
     public static FactoryStatusDto ApplyCloudOverlay(
         FactoryStatusDto status,
         JsonObject? controlsNode,
         FactoryPrioritiesDto? priorities,
         IReadOnlyDictionary<string, string>? priorityLabels,
         JsonArray? cloudRequests = null,
-        DateTimeOffset? checkRequestedAt = null)
+        DateTimeOffset? checkRequestedAt = null,
+        IReadOnlyDictionary<string, DateTimeOffset>? attemptResets = null)
     {
         FactoryCharter.OverlayCloudRequests(status, cloudRequests);
 
@@ -531,6 +532,27 @@ public static class FactoryStatusReader
             status.Factory.CycleRunning = true;
             if (status.Factory.Mode is "idle" or "paused" or null)
                 status.Factory.Note = "Check requested from Azure: waiting for your PC's factory cycle";
+        }
+
+        if (attemptResets is { Count: > 0 })
+        {
+            var generatedAt = status.GeneratedAt ?? status.Factory.LastCycleAt ?? DateTimeOffset.MinValue;
+            foreach (var q in status.Queue)
+            {
+                if (!string.Equals(q.Status, "gave_up", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (string.IsNullOrWhiteSpace(q.Creature) || string.IsNullOrWhiteSpace(q.Skill))
+                    continue;
+                var key1 = $"{q.Creature}__{q.Skill}";
+                var key2 = $"{q.Creature}/{q.Skill}";
+                DateTimeOffset resetAt = default;
+                var hasReset = attemptResets.TryGetValue(key1, out resetAt) || attemptResets.TryGetValue(key2, out resetAt);
+                if (hasReset && resetAt >= generatedAt)
+                {
+                    q.Status = "queued";
+                    q.Attempts = 0;
+                }
+            }
         }
 
         AddOpenAssetRequestsToQueue(status);

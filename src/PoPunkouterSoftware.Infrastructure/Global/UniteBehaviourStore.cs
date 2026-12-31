@@ -31,6 +31,7 @@ public sealed partial class UniteBehaviourStore : IDisposable
     public const string ModelJobPrefix = "job-";
     public const string MeshOverlaysPartition = "_mesh_overlays";
     public const string MeshOverlayPrefix = "mesh-";
+    public const string FactoryPartition = "_factory";
 
     private readonly ILogger<UniteBehaviourStore> _logger;
     private readonly TableClientProvider _tables;

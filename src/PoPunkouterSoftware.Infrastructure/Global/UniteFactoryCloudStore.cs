@@ -10,18 +10,30 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Mirrors <c>scripts/global/.local/unite_factory/status.json</c>, <c>controls.json</c>, and <c>priorities.json</c>
-/// with Azure Blob Storage (<c>unite-runs/_factory/*</c>) so <c>/global/factory</c> shows live progress and accepts
-/// owner switches, answers, compute options, and queue order from the hosted Azure site.
+/// Stores Software Factory operational state (<c>controls</c>, <c>priorities</c>, <c>requests</c>,
+/// <c>check_request</c>, <c>attempt_resets</c>) in Azure Table Storage (<c>UniteBehaviours</c>,
+/// <c>PartitionKey="_factory"</c>) as the shared source of truth for both localhost and the live Azure site,
+/// mirrored to Azure Blob Storage (<c>unite-runs/_factory/*</c>) alongside the larger <c>status.json</c> snapshot.
 /// Off when <c>AzureBlobStorage:Endpoint</c> is blank or a local emulator (tests).
 /// </summary>
-public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredential credential, ILogger<UniteFactoryCloudStore> logger) : IDisposable
+public sealed class UniteFactoryCloudStore(
+    IConfiguration config,
+    TokenCredential credential,
+    UniteBehaviourStore behaviourStore,
+    ILogger<UniteFactoryCloudStore> logger) : IDisposable
 {
     public const string BlobName = "_factory/status.json";
     public const string ControlsBlobName = "_factory/controls.json";
     public const string PrioritiesBlobName = "_factory/priorities.json";
     public const string RequestsBlobName = "_factory/requests.json";
     public const string CheckRequestBlobName = "_factory/check_request.json";
+    public const string AttemptResetsBlobName = "_factory/attempt_resets.json";
+
+    public const string ControlsRowKey = "controls";
+    public const string PrioritiesRowKey = "priorities";
+    public const string RequestsRowKey = "requests";
+    public const string CheckRequestRowKey = "check_request";
+    public const string AttemptResetsRowKey = "attempt_resets";
 
     private static readonly TimeSpan ReadCacheFor = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ControlCacheFor = TimeSpan.FromSeconds(15);
@@ -36,6 +48,7 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
     private (DateTimeOffset At, string? RawJson) _prioritiesCached;
     private (DateTimeOffset At, string? RawJson) _requestsCached;
     private (DateTimeOffset At, DateTimeOffset? RequestedAt) _checkCached;
+    private (DateTimeOffset At, string? RawJson) _attemptResetsCached;
     private DateTimeOffset _lastLocalSyncUtc;
     private DateTimeOffset _lastHandledCheckUtc;
 
@@ -69,58 +82,42 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         }
     }
 
-    /// <summary>Reads <c>_factory/controls.json</c> from Azure Blob Storage (15s cache), returning a fresh cloned object or null.</summary>
+    /// <summary>Reads factory controls from Azure Table Storage (<c>_factory/controls</c>, Blob fallback; 15s cache).</summary>
     public async Task<JsonObject?> ReadControlsAsync(CancellationToken ct)
     {
-        if (Container() is not { } container)
+        if (!IsEnabled)
             return null;
         if (_controlsCached.At != default && DateTimeOffset.UtcNow - _controlsCached.At < ControlCacheFor)
             return _controlsCached.RawJson is null ? null : FactoryControls.ParseNode(_controlsCached.RawJson);
 
-        try
-        {
-            var content = (await container.GetBlobClient(ControlsBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
-            _controlsCached = (DateTimeOffset.UtcNow, content);
-            return FactoryControls.ParseNode(content);
-        }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            _controlsCached = (DateTimeOffset.UtcNow, null);
-            return null;
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not read factory controls from Azure Blob Storage");
+        var (ok, content) = await ReadDocAsync(ControlsRowKey, ControlsBlobName, ct);
+        if (!ok)
             return _controlsCached.RawJson is null ? null : FactoryControls.ParseNode(_controlsCached.RawJson);
-        }
+        _controlsCached = (DateTimeOffset.UtcNow, content);
+        return content is null ? null : FactoryControls.ParseNode(content);
     }
 
-    /// <summary>Downloads <c>_factory/controls.json</c>, applies <paramref name="mutate"/>, and uploads it back. Aborts on transient read failures.</summary>
+    /// <summary>Loads factory controls, applies <paramref name="mutate"/>, and saves to Azure Table Storage (mirrored to Blob).</summary>
     public async Task<(bool Ok, JsonObject? Node, string? Error)> UpdateControlsAsync(Action<JsonObject> mutate, CancellationToken ct)
     {
-        if (Container() is not { } container)
-            return (false, null, "Azure Blob Storage is not configured.");
+        if (!IsEnabled)
+            return (false, null, "Azure storage is not configured.");
 
         await _syncLock.WaitAsync(ct);
         try
         {
-            var (readOk, raw) = await DownloadTextAsync(container, ControlsBlobName, ct);
+            var (readOk, raw) = await ReadDocAsync(ControlsRowKey, ControlsBlobName, ct);
             if (!readOk)
-                return (false, null, "Could not reach Azure Blob Storage to load current factory switches.");
+                return (false, null, "Could not reach Azure storage to load current factory switches.");
 
             var node = raw is null ? new JsonObject() : FactoryControls.ParseNode(raw);
             mutate(node);
             var serialized = FactoryControls.Serialize(node);
 
-            await EnsureContainerAsync(container, ct);
-            await container.GetBlobClient(ControlsBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            if (!await WriteDocAsync(ControlsRowKey, ControlsBlobName, serialized, DateTimeOffset.UtcNow, ct))
+                return (false, null, "Could not save factory switches to Azure storage.");
             _controlsCached = (DateTimeOffset.UtcNow, serialized);
             return (true, node, null);
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not update factory controls in Azure Blob Storage");
-            return (false, null, "Could not save factory switches to Azure Blob Storage.");
         }
         finally
         {
@@ -128,53 +125,148 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         }
     }
 
-    /// <summary>Reads <c>_factory/priorities.json</c> from Azure Blob Storage (15s cache).</summary>
+    /// <summary>Reads factory priorities from Azure Table Storage (<c>_factory/priorities</c>, Blob fallback; 15s cache).</summary>
     public async Task<(FactoryPrioritiesDto? Priorities, Dictionary<string, string> Labels)> ReadPrioritiesAsync(CancellationToken ct)
     {
-        if (Container() is not { } container)
+        if (!IsEnabled)
             return (null, new Dictionary<string, string>(StringComparer.Ordinal));
         if (_prioritiesCached.At != default && DateTimeOffset.UtcNow - _prioritiesCached.At < ControlCacheFor)
             return FactoryPriorities.ParseWithLabels(_prioritiesCached.RawJson);
 
-        try
-        {
-            var content = (await container.GetBlobClient(PrioritiesBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
-            _prioritiesCached = (DateTimeOffset.UtcNow, content);
-            return FactoryPriorities.ParseWithLabels(content);
-        }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            _prioritiesCached = (DateTimeOffset.UtcNow, null);
-            return (null, new Dictionary<string, string>(StringComparer.Ordinal));
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not read factory priorities from Azure Blob Storage");
+        var (ok, content) = await ReadDocAsync(PrioritiesRowKey, PrioritiesBlobName, ct);
+        if (!ok)
             return FactoryPriorities.ParseWithLabels(_prioritiesCached.RawJson);
-        }
+        _prioritiesCached = (DateTimeOffset.UtcNow, content);
+        return FactoryPriorities.ParseWithLabels(content);
     }
 
-    /// <summary>Uploads <c>_factory/priorities.json</c> to Azure Blob Storage (empty order is stored as a timestamped reset tombstone).</summary>
+    /// <summary>Saves factory priorities to Azure Table Storage (mirrored to Blob; empty order stored as a timestamped tombstone).</summary>
     public async Task<(bool Ok, FactoryPrioritiesDto? Saved, string? Error)> SavePrioritiesAsync(
         IReadOnlyList<string> order, DateTimeOffset now, IReadOnlyDictionary<string, string>? labels, CancellationToken ct)
     {
-        if (Container() is not { } container)
-            return (false, null, "Azure Blob Storage is not configured.");
+        if (!IsEnabled)
+            return (false, null, "Azure storage is not configured.");
 
         await _syncLock.WaitAsync(ct);
         try
         {
             var serialized = FactoryPriorities.Serialize(order, now, labels);
-            await EnsureContainerAsync(container, ct);
-            await container.GetBlobClient(PrioritiesBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            if (!await WriteDocAsync(PrioritiesRowKey, PrioritiesBlobName, serialized, now, ct))
+                return (false, null, "Could not save the order to Azure storage.");
             _prioritiesCached = (DateTimeOffset.UtcNow, serialized);
             var saved = order.Count == 0 ? null : new FactoryPrioritiesDto { Order = [.. order], UpdatedAt = now };
             return (true, saved, null);
         }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+        finally
         {
-            logger.LogWarning(ex, "Could not save factory priorities to Azure Blob Storage");
-            return (false, null, "Could not save the order to Azure Blob Storage.");
+            _syncLock.Release();
+        }
+    }
+
+    /// <summary>Places <paramref name="canonicalId"/> at the front of the shared Azure Table priorities list.</summary>
+    public async Task<bool> EnqueuePriorityFrontAsync(string canonicalId, string label, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!IsEnabled || !FactoryPriorities.IsValidId(canonicalId))
+            return false;
+
+        await _syncLock.WaitAsync(ct);
+        try
+        {
+            var (_, raw) = await ReadDocAsync(PrioritiesRowKey, PrioritiesBlobName, ct);
+            var (existingPriorities, existingLabels) = FactoryPriorities.ParseWithLabels(raw);
+            var nextOrder = new List<string> { canonicalId };
+            if (existingPriorities?.Order is { Count: > 0 } prev)
+                nextOrder.AddRange(prev.Where(x => !string.Equals(x, canonicalId, StringComparison.OrdinalIgnoreCase)));
+            var nextLabels = new Dictionary<string, string>(existingLabels, StringComparer.Ordinal)
+            {
+                [canonicalId] = label,
+            };
+            var serialized = FactoryPriorities.Serialize(nextOrder, now, nextLabels);
+            var ok = await WriteDocAsync(PrioritiesRowKey, PrioritiesBlobName, serialized, now, ct);
+            if (ok)
+                _prioritiesCached = (DateTimeOffset.UtcNow, serialized);
+            return ok;
+        }
+        finally
+        {
+            _syncLock.Release();
+        }
+    }
+
+    /// <summary>Removes a completed/cancelled behaviour and its queue aliases from the shared Azure Table priorities list.</summary>
+    public async Task<bool> RemovePriorityBehaviourAsync(string behaviourId, string? creature, string? skill, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!IsEnabled || string.IsNullOrWhiteSpace(behaviourId))
+            return false;
+
+        await _syncLock.WaitAsync(ct);
+        try
+        {
+            var (readOk, raw) = await ReadDocAsync(PrioritiesRowKey, PrioritiesBlobName, ct);
+            if (!readOk || raw is null)
+                return false;
+            var (existingPriorities, existingLabels) = FactoryPriorities.ParseWithLabels(raw);
+            if (existingPriorities is not { Order.Count: > 0 })
+                return false;
+
+            var drop = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { $"behaviour:{behaviourId}" };
+            if (!string.IsNullOrWhiteSpace(creature) && !string.IsNullOrWhiteSpace(skill))
+            {
+                drop.Add($"character:{creature}-{skill}");
+                drop.Add($"behaviour:{creature}_{skill}");
+            }
+            var kept = existingPriorities.Order.Where(id => !drop.Contains(id)).ToList();
+            if (kept.Count == existingPriorities.Order.Count)
+                return false;
+
+            var serialized = FactoryPriorities.Serialize(kept, now, existingLabels);
+            var ok = await WriteDocAsync(PrioritiesRowKey, PrioritiesBlobName, serialized, now, ct);
+            if (ok)
+                _prioritiesCached = (DateTimeOffset.UtcNow, serialized);
+            return ok;
+        }
+        finally
+        {
+            _syncLock.Release();
+        }
+    }
+
+    /// <summary>Reads per-(creature, skill) attempt reset timestamps from Azure Table Storage (<c>_factory/attempt_resets</c>, 15s cache).</summary>
+    public async Task<Dictionary<string, DateTimeOffset>> ReadAttemptResetsAsync(CancellationToken ct)
+    {
+        if (!IsEnabled)
+            return new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        if (_attemptResetsCached.At != default && DateTimeOffset.UtcNow - _attemptResetsCached.At < ControlCacheFor)
+            return ParseAttemptResets(_attemptResetsCached.RawJson);
+
+        var (ok, content) = await ReadDocAsync(AttemptResetsRowKey, AttemptResetsBlobName, ct);
+        if (!ok)
+            return ParseAttemptResets(_attemptResetsCached.RawJson);
+        _attemptResetsCached = (DateTimeOffset.UtcNow, content);
+        return ParseAttemptResets(content);
+    }
+
+    /// <summary>Records an attempt-counter reset timestamp in Azure Table Storage so <c>gave_up</c> behaviors immediately re-enter the queue on both localhost and Azure.</summary>
+    public async Task<bool> RecordAttemptResetAsync(string? creature, string? skill, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!IsEnabled || string.IsNullOrWhiteSpace(creature) || string.IsNullOrWhiteSpace(skill))
+            return false;
+
+        await _syncLock.WaitAsync(ct);
+        try
+        {
+            var (_, raw) = await ReadDocAsync(AttemptResetsRowKey, AttemptResetsBlobName, ct);
+            var node = raw is null ? new JsonObject() : FactoryControls.ParseNode(raw);
+            var resets = node["resets"] as JsonObject ?? [];
+            var stamp = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+            resets[$"{creature}__{skill}"] = stamp;
+            node["resets"] = resets;
+            node["updated_at"] = stamp;
+            var serialized = FactoryControls.Serialize(node);
+            var ok = await WriteDocAsync(AttemptResetsRowKey, AttemptResetsBlobName, serialized, now, ct);
+            if (ok)
+                _attemptResetsCached = (DateTimeOffset.UtcNow, serialized);
+            return ok;
         }
         finally
         {
@@ -249,45 +341,34 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         }
     }
 
-    /// <summary>Reads <c>_factory/requests.json</c> from Azure Blob Storage (15s cache).</summary>
+    /// <summary>Reads factory requests from Azure Table Storage (<c>_factory/requests</c>, Blob fallback; 15s cache).</summary>
     public async Task<JsonArray?> ReadRequestsAsync(CancellationToken ct)
     {
-        if (Container() is not { } container)
+        if (!IsEnabled)
             return null;
         if (_requestsCached.At != default && DateTimeOffset.UtcNow - _requestsCached.At < ControlCacheFor)
             return ParseRequestsArray(_requestsCached.RawJson);
 
-        try
-        {
-            var content = (await container.GetBlobClient(RequestsBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
-            _requestsCached = (DateTimeOffset.UtcNow, content);
-            return ParseRequestsArray(content);
-        }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            _requestsCached = (DateTimeOffset.UtcNow, null);
-            return null;
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not read factory requests from Azure Blob Storage");
+        var (ok, content) = await ReadDocAsync(RequestsRowKey, RequestsBlobName, ct);
+        if (!ok)
             return ParseRequestsArray(_requestsCached.RawJson);
-        }
+        _requestsCached = (DateTimeOffset.UtcNow, content);
+        return ParseRequestsArray(content);
     }
 
-    /// <summary>Appends a validated request to <c>_factory/requests.json</c> in Azure Blob Storage.</summary>
+    /// <summary>Appends a validated request to Azure Table Storage (<c>_factory/requests</c>, mirrored to Blob).</summary>
     public async Task<(bool Ok, string? Id, Dictionary<string, string[]> ValidationErrors, JsonArray? Requests, string? Error)> AddRequestAsync(
         FactoryAddRequestDto? input, IReadOnlyCollection<string> existingStatusIds, DateTimeOffset now, CancellationToken ct)
     {
-        if (Container() is not { } container)
-            return (false, null, [], null, "Azure Blob Storage is not configured.");
+        if (!IsEnabled)
+            return (false, null, [], null, "Azure storage is not configured.");
 
         await _syncLock.WaitAsync(ct);
         try
         {
-            var (readOk, raw) = await DownloadTextAsync(container, RequestsBlobName, ct);
+            var (readOk, raw) = await ReadDocAsync(RequestsRowKey, RequestsBlobName, ct);
             if (!readOk)
-                return (false, null, [], null, "Could not reach Azure Blob Storage to load existing requests.");
+                return (false, null, [], null, "Could not reach Azure storage to load existing requests.");
 
             var root = raw is null ? new JsonObject() : FactoryControls.ParseNode(raw);
             var list = root["requests"] as JsonArray ?? [];
@@ -306,15 +387,10 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
             root["requests"] = list;
             var serialized = FactoryControls.Serialize(root);
 
-            await EnsureContainerAsync(container, ct);
-            await container.GetBlobClient(RequestsBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            if (!await WriteDocAsync(RequestsRowKey, RequestsBlobName, serialized, now, ct))
+                return (false, null, [], null, "Could not save the request to Azure storage.");
             _requestsCached = (DateTimeOffset.UtcNow, serialized);
             return (true, id, [], list.DeepClone().AsArray(), null);
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not save factory request to Azure Blob Storage");
-            return (false, null, [], null, "Could not save the request to Azure Blob Storage.");
         }
         finally
         {
@@ -322,18 +398,18 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         }
     }
 
-    /// <summary>Removes a request by <paramref name="id"/> from <c>_factory/requests.json</c> in Azure Blob Storage.</summary>
+    /// <summary>Removes a request by <paramref name="id"/> from Azure Table Storage (<c>_factory/requests</c>, mirrored to Blob).</summary>
     public async Task<(bool Ok, bool Removed, JsonArray? Requests, string? Error)> RemoveRequestAsync(string id, CancellationToken ct)
     {
-        if (Container() is not { } container)
-            return (false, false, null, "Azure Blob Storage is not configured.");
+        if (!IsEnabled)
+            return (false, false, null, "Azure storage is not configured.");
 
         await _syncLock.WaitAsync(ct);
         try
         {
-            var (readOk, raw) = await DownloadTextAsync(container, RequestsBlobName, ct);
+            var (readOk, raw) = await ReadDocAsync(RequestsRowKey, RequestsBlobName, ct);
             if (!readOk)
-                return (false, false, null, "Could not reach Azure Blob Storage to load existing requests.");
+                return (false, false, null, "Could not reach Azure storage to load existing requests.");
             if (raw is null)
                 return (true, false, null, null);
 
@@ -356,15 +432,10 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
                 return (true, false, list.DeepClone().AsArray(), null);
 
             var serialized = FactoryControls.Serialize(root);
-            await EnsureContainerAsync(container, ct);
-            await container.GetBlobClient(RequestsBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            if (!await WriteDocAsync(RequestsRowKey, RequestsBlobName, serialized, DateTimeOffset.UtcNow, ct))
+                return (false, false, null, "Could not remove the request from Azure storage.");
             _requestsCached = (DateTimeOffset.UtcNow, serialized);
             return (true, true, list.DeepClone().AsArray(), null);
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not remove factory request from Azure Blob Storage");
-            return (false, false, null, "Could not remove the request from Azure Blob Storage.");
         }
         finally
         {
@@ -372,38 +443,27 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         }
     }
 
-    /// <summary>Reads <c>_factory/check_request.json</c> from Azure Blob Storage (15s cache).</summary>
+    /// <summary>Reads the factory check signal from Azure Table Storage (<c>_factory/check_request</c>, Blob fallback; 15s cache).</summary>
     public async Task<DateTimeOffset?> ReadCheckRequestAsync(CancellationToken ct)
     {
-        if (Container() is not { } container)
+        if (!IsEnabled)
             return null;
         if (_checkCached.At != default && DateTimeOffset.UtcNow - _checkCached.At < ControlCacheFor)
             return _checkCached.RequestedAt;
 
-        try
-        {
-            var content = (await container.GetBlobClient(CheckRequestBlobName).DownloadContentAsync(ct)).Value.Content.ToString();
-            var parsed = ParseCheckRequestedAt(content);
-            _checkCached = (DateTimeOffset.UtcNow, parsed);
-            return parsed;
-        }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            _checkCached = (DateTimeOffset.UtcNow, null);
-            return null;
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not read factory check signal from Azure Blob Storage");
+        var (ok, content) = await ReadDocAsync(CheckRequestRowKey, CheckRequestBlobName, ct);
+        if (!ok)
             return _checkCached.RequestedAt;
-        }
+        var parsed = ParseCheckRequestedAt(content);
+        _checkCached = (DateTimeOffset.UtcNow, parsed);
+        return parsed;
     }
 
-    /// <summary>Writes a timestamped check signal to <c>_factory/check_request.json</c> for the PC's factory to pick up.</summary>
+    /// <summary>Writes a timestamped check signal to Azure Table Storage (<c>_factory/check_request</c>, mirrored to Blob).</summary>
     public async Task<(bool Ok, string? Error)> RequestCheckAsync(DateTimeOffset now, CancellationToken ct)
     {
-        if (Container() is not { } container)
-            return (false, "Azure Blob Storage is not configured.");
+        if (!IsEnabled)
+            return (false, "Azure storage is not configured.");
 
         await _syncLock.WaitAsync(ct);
         try
@@ -414,15 +474,10 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
                 ["by"] = "owner",
             };
             var serialized = FactoryControls.Serialize(payload);
-            await EnsureContainerAsync(container, ct);
-            await container.GetBlobClient(CheckRequestBlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            if (!await WriteDocAsync(CheckRequestRowKey, CheckRequestBlobName, serialized, now, ct))
+                return (false, "Could not request a factory check in Azure storage.");
             _checkCached = (DateTimeOffset.UtcNow, now);
             return (true, null);
-        }
-        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
-        {
-            logger.LogWarning(ex, "Could not write factory check signal to Azure Blob Storage");
-            return (false, "Could not request a factory check in Azure Blob Storage.");
         }
         finally
         {
@@ -607,6 +662,69 @@ public sealed class UniteFactoryCloudStore(IConfiguration config, TokenCredentia
         {
             _syncLock.Release();
         }
+    }
+
+    private static Dictionary<string, DateTimeOffset> ParseAttemptResets(string? raw)
+    {
+        var map = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(raw))
+            return map;
+        var root = FactoryControls.ParseNode(raw);
+        var resets = root["resets"] as JsonObject ?? root;
+        foreach (var (key, val) in resets)
+        {
+            if (string.Equals(key, "updated_at", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (val is JsonValue v && v.TryGetValue<string>(out var s)
+                && DateTimeOffset.TryParse(s, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                    out var parsed))
+            {
+                map[key] = parsed;
+            }
+        }
+        return map;
+    }
+
+    private async Task<(bool Ok, string? Content)> ReadDocAsync(string rowKey, string blobName, CancellationToken ct)
+    {
+        var (tableOk, tableJson) = await behaviourStore.GetFactoryDocAsync(rowKey, ct);
+        if (tableOk && tableJson is not null)
+            return (true, tableJson);
+
+        if (Container() is { } container)
+        {
+            var (blobOk, blobJson) = await DownloadTextAsync(container, blobName, ct);
+            if (blobOk)
+            {
+                if (tableOk && blobJson is not null)
+                    _ = behaviourStore.SaveFactoryDocAsync(rowKey, blobJson, DateTimeOffset.UtcNow, CancellationToken.None);
+                return (true, blobJson);
+            }
+        }
+
+        return (tableOk, null);
+    }
+
+    private async Task<bool> WriteDocAsync(string rowKey, string blobName, string serialized, DateTimeOffset now, CancellationToken ct)
+    {
+        var tableWrite = await behaviourStore.SaveFactoryDocAsync(rowKey, serialized, now, ct);
+        var tableOk = tableWrite == UniteBehaviourWrite.Ok;
+        var blobOk = false;
+        if (Container() is { } container)
+        {
+            try
+            {
+                await EnsureContainerAsync(container, ct);
+                await container.GetBlobClient(blobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+                blobOk = true;
+            }
+            catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+            {
+                logger.LogWarning(ex, "Could not mirror {Blob} to Azure Blob Storage", blobName);
+            }
+        }
+        return tableOk || blobOk;
     }
 
     private async Task EnsureContainerAsync(BlobContainerClient container, CancellationToken ct)

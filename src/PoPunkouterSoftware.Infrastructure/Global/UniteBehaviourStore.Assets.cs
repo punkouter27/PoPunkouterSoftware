@@ -359,4 +359,56 @@ public sealed partial class UniteBehaviourStore
         }
     }
 
+    /// <summary>Reads a shared Software Factory JSON document from <c>UniteBehaviours</c> (<c>PartitionKey="_factory"</c>).</summary>
+    public async Task<(bool Reachable, string? Json)> GetFactoryDocAsync(string rowKey, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(rowKey))
+            return (true, null);
+        if (_sandbox)
+        {
+            return _sandboxRows.TryGetValue(SandboxKey(FactoryPartition, rowKey), out var row)
+                ? (true, row.GetString("Json"))
+                : (true, null);
+        }
+
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return (false, null);
+
+        try
+        {
+            var row = await table.GetEntityIfExistsAsync<TableEntity>(FactoryPartition, rowKey, cancellationToken: ct);
+            return row.HasValue ? (true, row.Value!.GetString("Json")) : (true, null);
+        }
+        catch (RequestFailedException ex) when (TableClientProvider.IsTableMissing(ex))
+        {
+            await _tables.RecoverMissingTableAsync(ct);
+            return (false, null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read factory table doc {RowKey}", rowKey);
+            return (false, null);
+        }
+    }
+
+    /// <summary>Upserts a shared Software Factory JSON document into <c>UniteBehaviours</c> (<c>PartitionKey="_factory"</c>).</summary>
+    public Task<UniteBehaviourWrite> SaveFactoryDocAsync(string rowKey, string json, DateTimeOffset updatedAt, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(rowKey))
+            return Task.FromResult(UniteBehaviourWrite.Unavailable);
+        var entity = new TableEntity(FactoryPartition, rowKey)
+        {
+            ["Json"] = json,
+            ["UpdatedAt"] = updatedAt,
+        };
+        if (_sandbox)
+        {
+            _sandboxRows[SandboxKey(FactoryPartition, rowKey)] = CloneEntity(entity, NextSandboxETag());
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.UpsertEntityAsync(entity, TableUpdateMode.Replace, ct), $"_factory/{rowKey}", ct);
+    }
+
 }

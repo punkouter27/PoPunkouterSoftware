@@ -295,6 +295,7 @@ internal static class GlobalFactoryEndpoints
                 {
                     [canonicalId] = $"{UniteCreatures.OrDefault(record.Creature)}: {record.Title}",
                 };
+                await cloud.RecordAttemptResetAsync(UniteCreatures.OrDefault(record.Creature), record.Skill, now, ct);
                 await cloud.SavePrioritiesAsync(nextOrder, now, nextLabels, ct);
                 if (body?.LaunchNow == true)
                 {
@@ -361,14 +362,16 @@ internal static class GlobalFactoryEndpoints
         var prioritiesTask = cloud.ReadPrioritiesAsync(ct);
         var requestsTask = requestsOverride is not null ? Task.FromResult<JsonArray?>(requestsOverride) : cloud.ReadRequestsAsync(ct);
         var checkTask = checkRequestedAtOverride is not null ? Task.FromResult<DateTimeOffset?>(checkRequestedAtOverride) : cloud.ReadCheckRequestAsync(ct);
-        await Task.WhenAll(statusTask, controlsTask, prioritiesTask, requestsTask, checkTask);
+        var resetsTask = cloud.ReadAttemptResetsAsync(ct);
+        await Task.WhenAll(statusTask, controlsTask, prioritiesTask, requestsTask, checkTask, resetsTask);
 
         var remote = (await statusTask) ?? FactoryStatusReader.ReadFile(null);
         var controlsNode = await controlsTask;
         var (priorities, labels) = await prioritiesTask;
         var cloudRequests = await requestsTask;
         var checkRequestedAt = await checkTask;
-        FactoryStatusReader.ApplyCloudOverlay(remote, controlsNode, priorities, labels, cloudRequests, checkRequestedAt);
+        var attemptResets = await resetsTask;
+        FactoryStatusReader.ApplyCloudOverlay(remote, controlsNode, priorities, labels, cloudRequests, checkRequestedAt, attemptResets);
 
         // Azure-managed factory is cloud-only: strip laptop CPU/GPU from controls, compute chips, and idle lanes.
         var savedDevices = controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices;
@@ -415,7 +418,8 @@ internal static class GlobalFactoryEndpoints
 
         status.Queue.RemoveAll(q => IsStale(q.Id) || (!string.IsNullOrWhiteSpace(q.Behaviour) && !liveIds.Contains(q.Behaviour) && !activeBehaviours.Contains(q.Behaviour)));
 
-        // Enrich cloud-synthesized priority queue rows with creature/skill from the live behaviour store.
+        // Enrich cloud-synthesized priority queue rows with creature/skill from the live behaviour store,
+        // and revive gave_up rows that were explicitly reopened via Improve/Retrain in UniteBehaviours Table Storage.
         foreach (var q in status.Queue)
         {
             if (!string.IsNullOrWhiteSpace(q.Behaviour) && liveById.TryGetValue(q.Behaviour, out var rec))
@@ -426,6 +430,17 @@ internal static class GlobalFactoryEndpoints
                     q.Skill = rec.Skill;
                 if (string.IsNullOrWhiteSpace(q.Title))
                     q.Title = rec.Title;
+                if (string.Equals(q.Status, "gave_up", StringComparison.OrdinalIgnoreCase)
+                    && rec.Status == BehaviourStatuses.InProgress
+                    && rec.LatestVersion is > 0
+                    && rec.Queued
+                    && !status.Results.Any(r =>
+                        string.Equals(r.Behaviour, rec.Id, StringComparison.OrdinalIgnoreCase)
+                        && r.FinishedAt is { } fin && fin >= rec.UpdatedAt))
+                {
+                    q.Status = "queued";
+                    q.Attempts = 0;
+                }
             }
         }
 
