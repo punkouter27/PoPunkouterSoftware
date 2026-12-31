@@ -34,6 +34,7 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 class FSQQuantizer(nn.Module):
@@ -114,7 +115,10 @@ class LoRALinear(nn.Module):
         nn.init.kaiming_uniform_(self.lora_a, a=math.sqrt(5))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.base(x) + (x @ self.lora_a.t() @ self.lora_b.t()) * self.scaling
+        if not torch.is_grad_enabled():
+            eff_w = self.base.weight + (self.lora_b @ self.lora_a) * self.scaling
+            return F.linear(x, eff_w, self.base.bias)
+        return self.base(x) + F.linear(F.linear(x, self.lora_a), self.lora_b) * self.scaling
 
     def merge_to_linear(self) -> nn.Linear:
         """Fold adapter delta into a standard plain nn.Linear (zero extra ONNX ops)."""

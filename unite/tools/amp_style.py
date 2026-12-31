@@ -104,38 +104,78 @@ class AmpDiscriminator(nn.Module):
 
     def update(
         self,
-        policy_pairs: torch.Tensor,
+        policy_pairs: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
         expert_bank: torch.Tensor,
         *,
         batch_size: int = 256,
-        steps: int = 2,
+        gp_batch_size: int = 64,
+        steps: int = 1,
     ) -> dict[str, float]:
-        """Train discriminator on policy vs expert transitions with gradient penalty on expert samples."""
+        """Train discriminator on policy vs expert transitions with gradient penalty on expert samples.
+
+        Accepts either pre-paired `(N, 2*obs_dim)` policy transitions or a `(s_t, s_next)` tuple so
+        large GPU rollouts avoid allocating a full `(N, 2*obs_dim)` copy just to sample `batch_size` rows.
+        Accumulates metrics on-device to avoid per-step CUDA-CPU syncs.
+        """
         self.train()
-        n_pol = policy_pairs.shape[0]
+        if isinstance(policy_pairs, tuple):
+            s_t, s_next = policy_pairs
+            n_pol = s_t.shape[0]
+            pol_dev = s_t.device
+        else:
+            s_t = s_next = None
+            n_pol = policy_pairs.shape[0]
+            pol_dev = policy_pairs.device
         n_exp = expert_bank.shape[0]
         bs = max(1, min(int(batch_size), n_pol, n_exp))
-        loss_tot = gp_tot = exp_acc_tot = pol_acc_tot = 0.0
+        gp_bs = max(1, min(int(gp_batch_size), bs))
+        n_steps = max(1, int(steps))
 
-        for _ in range(max(1, int(steps))):
-            p_idx = torch.randint(0, n_pol, (bs,), device=policy_pairs.device)
+        loss_acc = torch.zeros((), device=pol_dev)
+        gp_acc = torch.zeros((), device=pol_dev)
+        exp_acc = torch.zeros((), device=pol_dev)
+        pol_acc = torch.zeros((), device=pol_dev)
+
+        for _ in range(n_steps):
+            p_idx = torch.randint(0, n_pol, (bs,), device=pol_dev)
             e_idx = torch.randint(0, n_exp, (bs,), device=expert_bank.device)
-            pol_x = policy_pairs[p_idx].detach()
-            exp_x = expert_bank[e_idx].detach().requires_grad_(True)
+            if s_t is not None and s_next is not None:
+                pol_x = torch.cat([s_t[p_idx], s_next[p_idx]], dim=-1).detach()
+            else:
+                pol_x = policy_pairs[p_idx].detach()
+            exp_x = expert_bank[e_idx].detach()
 
-            exp_d = self.forward(exp_x)
+            if self.grad_penalty > 0.0 and gp_bs < bs:
+                exp_gp = exp_x[:gp_bs].requires_grad_(True)
+                exp_rest = exp_x[gp_bs:]
+                exp_d_gp = self.forward(exp_gp)
+                exp_d = torch.cat([exp_d_gp, self.forward(exp_rest)], dim=0)
+                grad = torch.autograd.grad(
+                    outputs=exp_d_gp.sum(),
+                    inputs=exp_gp,
+                    create_graph=True,
+                    retain_graph=True,
+                    only_inputs=True,
+                )[0]
+                gp = (grad.pow(2).sum(dim=-1)).mean()
+            elif self.grad_penalty > 0.0:
+                exp_x = exp_x.requires_grad_(True)
+                exp_d = self.forward(exp_x)
+                grad = torch.autograd.grad(
+                    outputs=exp_d.sum(),
+                    inputs=exp_x,
+                    create_graph=True,
+                    retain_graph=True,
+                    only_inputs=True,
+                )[0]
+                gp = (grad.pow(2).sum(dim=-1)).mean()
+            else:
+                exp_d = self.forward(exp_x)
+                gp = torch.zeros((), device=pol_dev)
+
             pol_d = self.forward(pol_x)
             loss_exp = 0.5 * ((exp_d - 1.0) ** 2).mean()
             loss_pol = 0.5 * ((pol_d + 1.0) ** 2).mean()
-
-            grad = torch.autograd.grad(
-                outputs=exp_d.sum(),
-                inputs=exp_x,
-                create_graph=True,
-                retain_graph=True,
-                only_inputs=True,
-            )[0]
-            gp = (grad.pow(2).sum(dim=-1)).mean()
             loss = loss_exp + loss_pol + self.grad_penalty * gp
 
             self.opt.zero_grad(set_to_none=True)
@@ -143,17 +183,18 @@ class AmpDiscriminator(nn.Module):
             nn.utils.clip_grad_norm_(self.parameters(), 1.0)
             self.opt.step()
 
-            loss_tot += float(loss.item())
-            gp_tot += float(gp.item())
-            exp_acc_tot += float((exp_d.detach() > 0.0).float().mean().item())
-            pol_acc_tot += float((pol_d.detach() < 0.0).float().mean().item())
+            with torch.no_grad():
+                loss_acc += loss.detach()
+                gp_acc += gp.detach()
+                exp_acc += (exp_d.detach() > 0.0).float().mean()
+                pol_acc += (pol_d.detach() < 0.0).float().mean()
 
-        n = float(max(1, int(steps)))
+        vals = torch.stack([loss_acc, gp_acc, exp_acc, pol_acc]).div_(float(n_steps)).tolist()
         return {
-            "amp_loss": round(loss_tot / n, 5),
-            "amp_gp": round(gp_tot / n, 5),
-            "amp_exp_acc": round(exp_acc_tot / n, 4),
-            "amp_pol_acc": round(pol_acc_tot / n, 4),
+            "amp_loss": round(float(vals[0]), 5),
+            "amp_gp": round(float(vals[1]), 5),
+            "amp_exp_acc": round(float(vals[2]), 4),
+            "amp_pol_acc": round(float(vals[3]), 4),
         }
 
 

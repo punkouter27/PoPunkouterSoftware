@@ -115,7 +115,7 @@ public sealed class FactoryStatusReaderTests
         TrainingQueueText.LaneLabel("laptop_gpu").Should().Be("This laptop (GPU)");
         TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, lanes, byId, now, paused: true).Should().Be("stopped");
         var onLanes = new[] { new FactoryLaneDto { Id = "colab_gpu", On = true } };
-        TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, onLanes, byId, now, nextCycleAt: now.AddMinutes(5)).Should().Be("waiting for next check");
+        TrainingQueueText.Starts(new FactoryQueueDto { Id = kick.Id, Status = "queued" }, onLanes, byId, now, nextCycleAt: now.AddMinutes(5)).Should().StartWith("next check at ");
         TrainingQueueText.Starts(stand, lanes, byId, now).Should().StartWith("ends about ");
         TrainingQueueText.Starts(stand, [], byId, now, estimatedEnd: now.AddMinutes(28)).Should().StartWith("ends about ");
         TrainingQueueText.Starts(stand, lanes, byId, now.AddMinutes(25)).Should().Be("finishing soon");
@@ -148,7 +148,7 @@ public sealed class FactoryStatusReaderTests
         var liveIds = new HashSet<string>(StringComparer.Ordinal) { kick.Id! };
         var laptopNext = new FactoryQueueDto { Id = "behaviour:kim_walk", Title = "Walk", Creature = "kim", Status = "queued" };
         TrainingQueueText.WaitingLine(laptopOnlyStatus, [kick, laptopNext], now, activeCount: 1, liveIds: liveIds)
-            .Should().Be("Training on this laptop — next queued item starts when it finishes.");
+            .Should().Be("Up next: Walk (Kim) — starts once a lane finishes.");
         TrainingQueueText.WaitingLine(laptopOnlyStatus, [kick], now, activeCount: 1, liveIds: liveIds)
             .Should().Be("Nothing is waiting to start.");
 

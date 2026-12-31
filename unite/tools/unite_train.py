@@ -2689,9 +2689,14 @@ def train(args) -> int:
                 f_adv = f_adv + w_amp * (r_amp_full - r_amp_full.mean())
                 f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
                 batch = (f_obs, f_act, f_mu, f_logp, f_adv, f_ret)
-                pol_pairs = torch.cat([s_t, s_next], dim=-1)
-                amp_stats = amp_disc.update(pol_pairs, amp_expert)
-                amp_stats["amp_rew"] = round(float(r_amp_mid.mean().item()), 4)
+                amp_every = max(1, int(getattr(args, "amp_every", 1) or 1))
+                if it == start_iter + 1 or (it % amp_every == 0):
+                    amp_stats = amp_disc.update(
+                        (s_t, s_next),
+                        amp_expert,
+                        steps=max(1, int(getattr(args, "amp_steps", 1) or 1)),
+                    )
+                    amp_stats["amp_rew"] = round(float(r_amp_mid.mean().item()), 4)
 
             critic_only = it <= critic_only_until  # after a reference warm-up: the critic catches up first
             lr, kl, loss_v_sum, n_upd = _ppo_update(
@@ -2717,7 +2722,8 @@ def train(args) -> int:
                 f_obs_w, f_act_w, _, _, _, f_ret_w = batch
                 seq_o = f_obs_w[:, :n_obs].reshape(steps_per_env, args.num_envs, n_obs)
                 seq_a = f_act_w.reshape(steps_per_env, args.num_envs, n_act)
-                seq_r = (f_ret_w.reshape(steps_per_env, args.num_envs)[:-1] - GAMMA * f_ret_w.reshape(steps_per_env, args.num_envs)[1:])
+                ret_2d = f_ret_w.reshape(steps_per_env, args.num_envs)
+                seq_r = ret_2d[:-1] - GAMMA * ret_2d[1:]
                 wm_replay.add(
                     seq_o[:-1].reshape(-1, n_obs),
                     seq_a[:-1].reshape(-1, n_act),
@@ -2778,7 +2784,8 @@ def train(args) -> int:
                 last_print_wall = wall_s
                 stage_label = f"harden {harden_level:.2f}" if stage == "harden" else f"{stage:10s}"
                 amp_note = (
-                    f" amp_rew={amp_stats['amp_rew']:.2f} amp_acc={amp_stats['amp_exp_acc']:.2f}/{amp_stats['amp_pol_acc']:.2f}"
+                    f" amp_rew={amp_stats['amp_rew']:.2f} "
+                    f"amp_acc={amp_stats['amp_exp_acc']:.2f}/{amp_stats['amp_pol_acc']:.2f}"
                     if amp_stats is not None
                     else ""
                 )
@@ -3601,6 +3608,8 @@ def main() -> int:
     )
     ap.add_argument("--amp-weight", type=float, default=0.2, help="AMP style reward blend weight (default 0.2)")
     ap.add_argument("--amp-gp", type=float, default=5.0, help="AMP discriminator gradient penalty weight (default 5.0)")
+    ap.add_argument("--amp-steps", type=int, default=1, help="AMP discriminator gradient steps per update (default 1)")
+    ap.add_argument("--amp-every", type=int, default=1, help="Update AMP discriminator every N PPO iters (default 1)")
     ap.add_argument(
         "--peft-rank",
         type=int,
