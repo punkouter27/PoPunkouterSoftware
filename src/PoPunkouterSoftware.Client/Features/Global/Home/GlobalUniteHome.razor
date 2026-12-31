@@ -697,6 +697,16 @@
                                                                                   Click="@(() => RestartBehaviourRowAsync(item))"
                                                                                   aria-label="@($"{label} {item.Name}")" />
                                                                 }
+                                                                @if (CanRetrainBehaviourRow(item))
+                                                                {
+                                                                    <RadzenButton Icon="replay" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Text"
+                                                                                  Size="ButtonSize.ExtraSmall"
+                                                                                  Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
+                                                                                  IsBusy="@IsBehaviourActionBusy(item)"
+                                                                                  Click="@(() => RetrainBehaviourRowAsync(item))"
+                                                                                  aria-label="@($"Retrain {item.Name} (open v{item.Version + 1})")"
+                                                                                  title="@($"Retrain {item.Name} as v{item.Version + 1} (keeps Complete v{item.Version} exportable)")" />
+                                                                }
                                                                 @if (CanCancelImproveRow(item))
                                                                 {
                                                                     <RadzenButton Icon="undo" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Text"

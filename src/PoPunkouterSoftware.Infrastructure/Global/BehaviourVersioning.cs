@@ -85,6 +85,7 @@ public static class BehaviourVersioning
             Status = BehaviourStatuses.InProgress,
             Requirements = requirements.Trim(),
             BasedOnVersion = b.LatestVersion,
+            Queued = true,
             UpdatedAt = now,
         }, null);
     }

@@ -244,6 +244,52 @@ public partial class GlobalUniteHome
     private string? _confirmDeleteBehaviourId;
     private string? _deletingBehaviourId;
 
+    private bool CanRetrainBehaviourRow(UniteInventoryItemDto item) =>
+        CanQueueTraining
+        && item.Category == UniteInventoryCategories.Behaviour
+        && !string.IsNullOrWhiteSpace(item.BehaviourId)
+        && UniteHomeTree.IsCompleteBehaviour(item)
+        && !UniteHomeTree.IsTraining(item)
+        && UniteHomeTree.LiveTrainingFor(item, _factory) is null;
+
+    private async Task RetrainBehaviourRowAsync(UniteInventoryItemDto item)
+    {
+        if (_busyBehaviourId is not null || string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        var id = item.BehaviourId;
+        var existing = _behavioursList?.Behaviours.FirstOrDefault(b => string.Equals(b.Id, id, StringComparison.Ordinal));
+        var req = string.IsNullOrWhiteSpace(existing?.Requirements)
+            ? $"Retrain {item.Name} on the current {item.ModelId} model."
+            : existing.Requirements;
+        _busyBehaviourId = id;
+        _problem = null;
+        try
+        {
+            var resp = await Api.ImproveBehaviourAsync(id, req);
+            if (_disposed)
+                return;
+            if (!resp.Ok)
+            {
+                _problem = GlobalFormat.FirstLine(resp.Output);
+                return;
+            }
+            _ = await Api.RestartFactoryBehaviourAsync(id);
+            StatusMessage = GlobalFormat.FirstLine(resp.Output);
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            if (string.Equals(_busyBehaviourId, id, StringComparison.Ordinal))
+                _busyBehaviourId = null;
+        }
+    }
+
     private bool CanCancelImproveRow(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Behaviour
         && !string.IsNullOrWhiteSpace(item.BehaviourId)

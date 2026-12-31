@@ -94,7 +94,7 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         behaviours.MapPost("/{id}/improve", async (string id, BehaviourImproveRequest request, UniteBehaviourStore store,
-                UniteInventoryService inventory, TimeProvider clock, CancellationToken ct) =>
+                UniteInventoryService inventory, FactoryCheckRunner checks, TimeProvider clock, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -108,7 +108,10 @@ internal static partial class GlobalBehaviourEndpoints
 
                 var write = await store.ReplaceAsync(improved, etag, ct);
                 if (write == UniteBehaviourWrite.Ok)
+                {
                     inventory.Invalidate();
+                    checks.CheckSoon();
+                }
                 return write switch
                 {
                     UniteBehaviourWrite.Ok => Results.Ok(new TrainActionResponse
