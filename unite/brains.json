@@ -2414,7 +2414,7 @@
       }
     },
     {
-      "name": "robot_ostrich_racer_track_sprint_v2",
+      "name": "robot_ostrich_racer_track_sprint_v3",
       "app": "UNITE",
       "creature": "robot_ostrich_racer",
       "skill": "walk",
@@ -2423,13 +2423,13 @@
       "ready": true,
       "portable": true,
       "robot_ready": false,
-      "policy_sha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
+      "policy_sha256": "1f8e01f167a01322e0ab330d8761410ba505dce77f8949ddf3a6a6dd28da64b6",
       "contract_version": 4,
-      "interface_sha256_16": "ee5b0991dc411de3",
-      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "interface_sha256_16": "ef9f612f2feea872",
+      "morphology_sha256_16": "450994a82bf5be2d",
       "physics_sha256_16": "1a51633ee6bd284b",
       "envelope_version": 6,
-      "blob": "stpobrains/brains/robot_ostrich_racer/c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5/",
+      "blob": "stpobrains/brains/robot_ostrich_racer/1f8e01f167a01322e0ab330d8761410ba505dce77f8949ddf3a6a6dd28da64b6/",
       "files": [
         "policy.onnx",
         "policy.json",
@@ -2437,15 +2437,15 @@
         "train_log.csv",
         "latest.pt"
       ],
-      "published": "2026-12-29",
+      "published": "2026-12-30",
       "checkpoint": "latest.pt",
-      "checkpoint_sha256": "ac635ce838ced3f7cd1b122ade1b5f7810062635dfc0095fa2aadad3eeb96c16",
+      "checkpoint_sha256": "66e49571ba647fc470756e958b000ba858f8e42805404ab5c005af3aeab85d8c",
       "parent_sha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
-      "note": "Track Sprint v2 (behaviour robot_ostrich_racer_track_sprint, run robot_ostrich_racer_track_sprint_20261229_152809)",
+      "note": "Track Sprint v3 (behaviour robot_ostrich_racer_track_sprint, run robot_ostrich_racer_track_sprint_20261231_025634)",
       "model": {
-        "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
-        "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
-        "files": 7
+        "sha256": "a6a9d38a7e0fd19e53f912b12fec08474dff65e5a7f02afa51ee0485c93106bf",
+        "blob": "stpobrains/brains/_models/robot_ostrich_racer/a6a9d38a7e0fd19e53f912b12fec08474dff65e5a7f02afa51ee0485c93106bf/",
+        "files": 8
       }
     },
     {

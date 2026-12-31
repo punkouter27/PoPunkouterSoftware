@@ -1105,7 +1105,7 @@ def cmd_remove(a) -> int:
         ix["brains"] = [x for x in ix["brains"] if x["policy_sha256"] != b["policy_sha256"]]
         blobs = "" if skip_remote else " + blobs " + prefix
         print(f"removed {b['app']}/{b['name']} ({b['policy_sha256'][:16]}){blobs}")
-    if not (a.keep_blobs or getattr(a, "local_only", False) or _is_local_only_env()):
+    if not (getattr(a, "local_only", False) or _is_local_only_env()):
         cloud = prune_cloud_index({b["policy_sha256"] for b in targets})
         if cloud is not None and cloud.get("canonical"):
             ix = mirror(cloud, ix)
