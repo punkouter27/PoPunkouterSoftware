@@ -10,8 +10,6 @@ public partial class GlobalFactory
     private bool _saving;
     private bool _acting;
     private bool _preparingBatch;
-    private bool _startingGo;
-    private bool _stoppingAutoCreate;
 
     private List<TrainingNowRow> InProgressRows
     {
@@ -377,20 +375,12 @@ public partial class GlobalFactory
         if (_acting)
             return;
         var isCloudMode = _host is { IsLocalPc: false };
-        _startingGo = true;
-        try
-        {
-            await ActAsync(
-                ct => Api.StartFactoryGoAsync(ct),
-                "Factory GO",
-                isCloudMode
-                    ? "Saved to cloud; your PC's factory will run automated model/behavior creation and queue training on its next cycle."
-                    : "Automated model creation, behavior creation, and queue training are running.");
-        }
-        finally
-        {
-            _startingGo = false;
-        }
+        await ActAsync(
+            ct => Api.StartFactoryGoAsync(ct),
+            "Factory GO",
+            isCloudMode
+                ? "Saved to cloud; your PC's factory will run automated model/behavior creation and queue training on its next cycle."
+                : "Automated model creation, behavior creation, and queue training are running.");
     }
 
     private async Task StopAutoCreateAsync()
@@ -398,20 +388,12 @@ public partial class GlobalFactory
         if (_acting)
             return;
         var isCloudMode = _host is { IsLocalPc: false };
-        _stoppingAutoCreate = true;
-        try
-        {
-            await ActAsync(
-                ct => Api.StopFactoryAutoCreateAsync(ct),
-                "Auto-create stopped",
-                isCloudMode
-                    ? "Saved to cloud; no new models or behaviors will be created. Active and queued training continues."
-                    : "No new models or behaviors will be created. Active and queued training continues.");
-        }
-        finally
-        {
-            _stoppingAutoCreate = false;
-        }
+        await ActAsync(
+            ct => Api.StopFactoryAutoCreateAsync(ct),
+            "Auto-create stopped",
+            isCloudMode
+                ? "Saved to cloud; no new models or behaviors will be created. Active and queued training continues."
+                : "No new models or behaviors will be created. Active and queued training continues.");
     }
 
     private static string? StoppableTarget(TrainingNowRow row) =>
@@ -573,6 +555,38 @@ public partial class GlobalFactory
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             Notifications.Notify(NotificationSeverity.Error, "Could not start training", ex.Message, 8000);
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
+
+    private async Task GenerateSkillForQueueAsync(FactoryQueueDto row)
+    {
+        if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
+            return;
+
+        _acting = true;
+        try
+        {
+            Notifications.Notify(NotificationSeverity.Info, "Generating skill code",
+                $"Generating validated reward code for {TrainingQueueText.Name(row)}…", 4000);
+            var resp = await Api.GenerateBehaviourSkillAsync(row.Behaviour, ct: _cts?.Token ?? default);
+            Notifications.Notify(
+                resp.Ok ? NotificationSeverity.Success : NotificationSeverity.Error,
+                resp.Ok ? "Skill code generated" : "Skill generation failed",
+                string.IsNullOrWhiteSpace(resp.Message) ? TrainingQueueText.Name(row) : resp.Message,
+                resp.Ok ? 6000 : 8000);
+            if (resp.Ok)
+            {
+                Api.InvalidateGlobal();
+                await LoadAsync();
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Notifications.Notify(NotificationSeverity.Error, "Skill generation failed", ex.Message, 8000);
         }
         finally
         {

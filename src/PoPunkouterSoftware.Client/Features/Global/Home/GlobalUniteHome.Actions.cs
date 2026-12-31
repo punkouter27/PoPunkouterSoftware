@@ -240,10 +240,100 @@ public partial class GlobalUniteHome
         await LoadAsync();
     }
 
-    private bool _confirmDeleteAllBehaviours;
     private bool _deletingAllBehaviours;
     private string? _confirmDeleteBehaviourId;
     private string? _deletingBehaviourId;
+
+    private bool CanCancelImproveRow(UniteInventoryItemDto item) =>
+        item.Category == UniteInventoryCategories.Behaviour
+        && !string.IsNullOrWhiteSpace(item.BehaviourId)
+        && item.Version > 0
+        && !UniteHomeTree.IsCompleteBehaviour(item)
+        && !UniteHomeTree.IsTraining(item)
+        && UniteHomeTree.LiveTrainingFor(item, _factory) is null;
+
+    private async Task CancelImproveBehaviourRowAsync(UniteInventoryItemDto item)
+    {
+        if (_busyBehaviourId is not null || string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        var id = item.BehaviourId;
+        _busyBehaviourId = id;
+        _problem = null;
+        try
+        {
+            var resp = await Api.CancelImproveBehaviourAsync(id);
+            if (_disposed)
+                return;
+            if (!resp.Ok)
+            {
+                _problem = GlobalFormat.FirstLine(resp.Output);
+                return;
+            }
+            StatusMessage = GlobalFormat.FirstLine(resp.Output);
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            if (string.Equals(_busyBehaviourId, id, StringComparison.Ordinal))
+                _busyBehaviourId = null;
+        }
+    }
+
+    private async Task BatchExportOutdatedAsync()
+    {
+        var behind = OutdatedRepoExports;
+        if (_batchExportBusy || _packBusy || behind.Count == 0)
+            return;
+        _batchExportBusy = true;
+        _problem = null;
+        var succeeded = 0;
+        var failed = new List<string>();
+        try
+        {
+            for (var i = 0; i < behind.Count; i++)
+            {
+                var (model, repo) = behind[i];
+                var brains = AvailablePackBrains(model.Id);
+                if (brains.Count == 0)
+                    continue;
+                _batchExportProgress = $"Updating {i + 1} of {behind.Count}: {model.Name} → {repo}…";
+                StateHasChanged();
+                var resp = await Api.CopyModelPackToGitHubAsync(
+                    model.Id, brains, repo, runAccept: false, includeUe5Presets: true, dryRun: false,
+                    onProgress: phase =>
+                    {
+                        _batchExportProgress = $"Updating {i + 1} of {behind.Count}: {model.Name} → {repo} ({phase})…";
+                        StateHasChanged();
+                    });
+                if (resp.Ok)
+                    succeeded++;
+                else
+                    failed.Add($"{model.Name}→{repo}");
+            }
+            Api.InvalidateGlobal();
+            await LoadAsync();
+            if (failed.Count == 0)
+                StatusMessage = $"Updated {Plural(succeeded, "repo export")}.";
+            else
+                _problem = $"Updated {succeeded}, failed {failed.Count}: {string.Join(", ", failed)}.";
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _batchExportBusy = false;
+            _batchExportProgress = null;
+        }
+    }
 
     private bool CanDeleteBehaviourRow(UniteInventoryItemDto item) =>
         item.Category == UniteInventoryCategories.Behaviour
@@ -302,7 +392,6 @@ public partial class GlobalUniteHome
         try
         {
             var (result, problem) = await Api.RemoveAllBehavioursAsync();
-            _confirmDeleteAllBehaviours = false;
             if (_disposed)
                 return;
             if (problem is not null)
@@ -327,7 +416,6 @@ public partial class GlobalUniteHome
         }
         finally
         {
-            _confirmDeleteAllBehaviours = false;
             _confirmDeleteBehaviourId = null;
             _deletingAllBehaviours = false;
         }

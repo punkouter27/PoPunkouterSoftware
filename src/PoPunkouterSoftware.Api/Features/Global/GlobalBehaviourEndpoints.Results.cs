@@ -499,6 +499,41 @@ internal static partial class GlobalBehaviourEndpoints
                     BehaviourResults.AddAccuracy(newest[i].Row, evals[i]);
                 }
 
+                // Populate ReportPath from committed run reports index.json when a version didn't record one directly.
+                var reportIndexPath = Path.Combine(env.ContentRootPath, "App_Data", "global", "reports", "runs", "index.json");
+                if (File.Exists(reportIndexPath))
+                {
+                    try
+                    {
+                        await using var rStream = File.OpenRead(reportIndexPath);
+                        var reportList = await System.Text.Json.JsonSerializer.DeserializeAsync(
+                            rStream, GlobalJsonContext.Default.UniteRunReportListDto, ct);
+                        var reports = reportList?.Reports ?? [];
+                        if (reports.Count > 0)
+                        {
+                            foreach (var entry in newest)
+                            {
+                                var row = entry.Row;
+                                if (!string.IsNullOrWhiteSpace(row.ReportPath))
+                                    continue;
+                                var runId = row.Result.RunId;
+                                var match = reports.FirstOrDefault(r =>
+                                        !string.IsNullOrWhiteSpace(runId)
+                                        && string.Equals(r.Brain, runId, StringComparison.OrdinalIgnoreCase))
+                                    ?? reports.FirstOrDefault(r =>
+                                        string.Equals(r.Creature, row.Creature, StringComparison.OrdinalIgnoreCase)
+                                        && string.Equals(r.Skill, row.Skill, StringComparison.OrdinalIgnoreCase));
+                                if (match is not null && !string.IsNullOrWhiteSpace(match.Slug))
+                                    row.ReportPath = $"/api/global/reports/runs/{Uri.EscapeDataString(match.Slug)}";
+                            }
+                        }
+                    }
+                    catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)
+                    {
+                        // Non-fatal: results still render without report links.
+                    }
+                }
+
                 dto.Results = [.. newest.Select(r => r.Row)];
                 if (logs.Any(l => l is null) && dto.Results.Count > 0)
                     dto.Note = "Some runs show no curve: their log is on the laptop (seen from Azure) or in a bucket this host cannot read.";

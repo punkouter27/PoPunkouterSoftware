@@ -342,6 +342,35 @@
             }
         </section>
     }
+
+    @if (CanDeleteAllBehaviours && OnDeleteAllBehaviours.HasDelegate)
+    {
+        <section class="uih-card" aria-label="Danger zone">
+            <div class="uih-card__head">
+                <h2>Bulk cleanup</h2>
+                @if (_confirmDeleteAll)
+                {
+                    <div class="uih-range-chips" role="status">
+                        <span class="app-note">Delete all behaviors &amp; runs?</span>
+                        <RadzenButton Text="Yes, delete all" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
+                                      Disabled="@DeletingAllBehaviours" IsBusy="@DeletingAllBehaviours"
+                                      Click="ConfirmDeleteAllAsync" aria-label="Yes, delete all behaviors and training runs" />
+                        <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                      Disabled="@DeletingAllBehaviours" Click="@(() => _confirmDeleteAll = false)"
+                                      aria-label="Keep all behaviors" />
+                    </div>
+                }
+                else
+                {
+                    <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger"
+                                  Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                  Disabled="@DeletingAllBehaviours" Click="@(() => _confirmDeleteAll = true)"
+                                  aria-label="Delete all behaviors and training runs" />
+                }
+            </div>
+            <p class="app-note">Removes all behavior records and local/cloud training sessions while keeping models and published store brains intact.</p>
+        </section>
+    }
 </div>
 
 @code {
@@ -360,8 +389,12 @@
     [Parameter] public IReadOnlyList<UniteInventoryItemDto> InventoryItems { get; set; } = [];
     [Parameter] public IReadOnlyList<BrainExportTargetDto> ExportTargets { get; set; } = [];
     [Parameter] public string InitialTab { get; set; } = "overview";
+    [Parameter] public bool CanDeleteAllBehaviours { get; set; }
+    [Parameter] public bool DeletingAllBehaviours { get; set; }
+    [Parameter] public EventCallback OnDeleteAllBehaviours { get; set; }
 
     private string _tab = "overview";
+    private bool _confirmDeleteAll;
     private int _days = 30;
     private string _kindFilter = "";
     private string _historySearch = "";
@@ -510,6 +543,12 @@
             }
             return [.. q];
         }
+    }
+
+    private async Task ConfirmDeleteAllAsync()
+    {
+        _confirmDeleteAll = false;
+        await OnDeleteAllBehaviours.InvokeAsync();
     }
 
     private async Task SelectHistoryTabAsync()

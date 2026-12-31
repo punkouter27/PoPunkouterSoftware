@@ -64,6 +64,24 @@
                         }
                     </div>
                 }
+                @if (ReportLinkHref is { Length: > 0 } reportHref)
+                {
+                    <a class="po-link-btn small" href="@reportHref" target="_blank" rel="noopener noreferrer"
+                       aria-label="@($"Open HTML run report for {Item.Name}")">
+                        <RadzenIcon Icon="article" aria-hidden="true" />
+                        <span>@ReportLinkLabel</span>
+                    </a>
+                }
+                @if (ShowCancelImprove)
+                {
+                    <RadzenButton Text="Cancel Improve" Icon="undo"
+                                  ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" Size="ButtonSize.Small"
+                                  Click="CancelImproveAsync"
+                                  Disabled="@(_completing || _trainingBusy || _improvingBusy)"
+                                  IsBusy="@_improvingBusy" BusyText="Restoring…"
+                                  title="@($"Cancel this Improve cycle and restore Complete on v{_detail?.Behaviour.LatestVersion}")"
+                                  aria-label="@($"Cancel Improve for {Item.Name} and restore v{_detail?.Behaviour.LatestVersion}")" />
+                }
                 @if (ShowImprove)
                 {
                     <RadzenButton Text="@($"Improve → v{NextVersionNumber}")" Icon="trending_up"
@@ -425,6 +443,23 @@
         return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 
+    private bool ShowCancelImprove => Item is not null
+        && !string.IsNullOrWhiteSpace(BehaviourId)
+        && _detail?.Behaviour is { Status: BehaviourStatuses.InProgress, LatestVersion: > 0 }
+        && !UniteHomeTree.IsTraining(Item);
+
+    private string? ReportLinkHref =>
+        _matchedReport is { Slug.Length: > 0 } rep
+            ? $"/api/global/reports/runs/{Uri.EscapeDataString(rep.Slug)}"
+            : !string.IsNullOrWhiteSpace(ActiveResult?.ReportPath)
+                ? ActiveResult!.ReportPath
+                : null;
+
+    private string ReportLinkLabel =>
+        _matchedReport is { Conditions: > 0 } rep
+            ? $"Report ({rep.Passed}/{rep.Conditions})"
+            : "Report";
+
     private bool ShowMarkComplete => Item is not null
         && !string.IsNullOrWhiteSpace(BehaviourId)
         && !string.IsNullOrWhiteSpace(ActivePolicySha256)
@@ -477,9 +512,12 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (string.IsNullOrWhiteSpace(BehaviourId) || string.Equals(_loadedBehaviourId, BehaviourId, StringComparison.Ordinal))
+        var loadKey = !string.IsNullOrWhiteSpace(BehaviourId)
+            ? BehaviourId
+            : $"{ModelId}:{Item?.Skill}:{Item?.Id}";
+        if (string.IsNullOrWhiteSpace(loadKey) || string.Equals(_loadedBehaviourId, loadKey, StringComparison.Ordinal))
             return;
-        _loadedBehaviourId = BehaviourId;
+        _loadedBehaviourId = loadKey;
         _selectedPolicySha = null;
         _improvingForm = false;
         _detail = null;
@@ -491,13 +529,23 @@
 
         try
         {
-            var detailTask = Api.GetBehaviourAsync(BehaviourId);
             var reportsTask = LoadReportQuietlyAsync();
+            if (string.IsNullOrWhiteSpace(BehaviourId))
+            {
+                var reports = await reportsTask;
+                _matchedReport = reports?.Reports.FirstOrDefault(r =>
+                    string.Equals(r.Creature, ModelId, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(Item?.Skill)
+                    && string.Equals(r.Skill, Item.Skill, StringComparison.OrdinalIgnoreCase));
+                return;
+            }
+
+            var detailTask = Api.GetBehaviourAsync(BehaviourId);
             var progressTask = LoadProgressQuietlyAsync();
             var resultsTask = LoadResultsQuietlyAsync();
 
             _detail = await detailTask;
-            var reports = await reportsTask;
+            var allReports = await reportsTask;
             var progress = await progressTask;
             var results = await resultsTask;
 
@@ -505,7 +553,7 @@
             _allResults = results?.Results ?? [];
             _liveRun = _allRuns.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
             _matchedResult = _allResults.FirstOrDefault(r => string.Equals(r.BehaviourId, BehaviourId, StringComparison.OrdinalIgnoreCase));
-            _matchedReport = reports?.Reports.FirstOrDefault(r =>
+            _matchedReport = allReports?.Reports.FirstOrDefault(r =>
                 string.Equals(r.Creature, ModelId, StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(Item?.Skill)
                 && string.Equals(r.Skill, Item.Skill, StringComparison.OrdinalIgnoreCase));
@@ -580,6 +628,37 @@
         {
             var msg = FriendlyError.Describe(ex);
             _actionResult = new TrainActionResponse { Ok = false, Mode = "improve", Output = msg };
+            _actionSummary = msg;
+        }
+        finally
+        {
+            _improvingBusy = false;
+        }
+    }
+
+    private async Task CancelImproveAsync()
+    {
+        if (_improvingBusy || string.IsNullOrWhiteSpace(BehaviourId))
+            return;
+        _improvingBusy = true;
+        _actionResult = null;
+        try
+        {
+            var resp = await Api.CancelImproveBehaviourAsync(BehaviourId);
+            _actionResult = resp;
+            _actionSummary = GlobalFormat.FirstLine(resp.Output);
+            if (resp.Ok)
+            {
+                _improvingForm = false;
+                _detail = await Api.GetBehaviourAsync(BehaviourId);
+                if (OnCompleted.HasDelegate)
+                    await OnCompleted.InvokeAsync(resp);
+            }
+        }
+        catch (Exception ex)
+        {
+            var msg = FriendlyError.Describe(ex);
+            _actionResult = new TrainActionResponse { Ok = false, Mode = "cancel-improve", Output = msg };
             _actionSummary = msg;
         }
         finally

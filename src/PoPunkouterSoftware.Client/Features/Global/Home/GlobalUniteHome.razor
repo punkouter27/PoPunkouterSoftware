@@ -42,39 +42,6 @@
                               aria-label="@(IsModelCapReached ? $"Add model disabled: maximum of {UniteLimits.MaxModels} models reached" : "Add model")"
                               Click="OpenAddModelDrawerAsync" />
             }
-            @if (_models.Any(m => m.AllBehaviours.Count > 0))
-            {
-                @if (_confirmDeleteAllBehaviours)
-                {
-                    <span class="unite-bulk-bar" role="status">
-                        <span class="app-note">Delete all behaviors &amp; runs?</span>
-                        <RadzenButton Text="Yes, delete all" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
-                                      Click="DeleteAllBehavioursAsync" Disabled="@_deletingAllBehaviours" IsBusy="@_deletingAllBehaviours"
-                                      aria-label="Yes, delete all behaviors and training runs" />
-                        <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                                      Click="@(() => { _confirmDeleteAllBehaviours = false; _showMoreActions = false; })" Disabled="@_deletingAllBehaviours"
-                                      aria-label="Keep all behaviors" />
-                    </span>
-                }
-                else if (_showMoreActions)
-                {
-                    <span class="unite-bulk-bar" role="menu" aria-label="More model actions">
-                        <RadzenButton Text="Delete all behaviors" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
-                                      Size="ButtonSize.Small" Click="@(() => _confirmDeleteAllBehaviours = true)"
-                                      Disabled="@(_loading || _deletingAllBehaviours)"
-                                      aria-label="Delete all behaviors and training runs" />
-                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
-                                      Click="@(() => _showMoreActions = false)" aria-label="Close more actions" title="Close" />
-                    </span>
-                }
-                else
-                {
-                    <RadzenButton Icon="more_vert" Text="More" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
-                                  Size="ButtonSize.Small" class="unite-btn-subtle" Click="@(() => _showMoreActions = true)"
-                                  Disabled="@(_loading || _deletingAllBehaviours)"
-                                  aria-label="More actions" title="More actions" />
-                }
-            }
             @if (_hub?.State != HubConnectionState.Connected)
             {
                 <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
@@ -199,7 +166,14 @@
             }
             else
             {
-                @if (SelectedDeletableModels is { Count: > 0 } selected)
+                @if (_batchExportProgress is { Length: > 0 } batchProg)
+                {
+                    <div class="unite-bulk-bar" role="status">
+                        <RadzenIcon Icon="cloud_upload" aria-hidden="true" />
+                        <span>@batchProg</span>
+                    </div>
+                }
+                @if (_selectMode && SelectedDeletableModels is { Count: > 0 } selected)
                 {
                     <div class="unite-bulk-bar" role="region" aria-label="Selected model actions">
                         <strong class="unite-bulk-bar__count">@Plural(selected.Count, "model") selected</strong>
@@ -226,31 +200,57 @@
                         }
                     </div>
                     <div class="unite-home-toolbar__right">
-                        @if (AllModelsShareContract && _showTechnicalDetails)
+                        @if (CanExport && OutdatedRepoExports is { Count: > 0 } behindExports)
                         {
-                            <SeverityBadge Tone="StatusTone.Muted" Text="UNITE v4" />
+                            <RadzenButton Text="@BatchUpdateButtonLabel(behindExports)"
+                                          Icon="cloud_upload"
+                                          ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@(_batchExportBusy || _packBusy)" IsBusy="@_batchExportBusy" BusyText="Updating…"
+                                          Click="BatchExportOutdatedAsync"
+                                          title="Export all outdated model/behavior versions to their deployed GitHub repos in one pass"
+                                          aria-label="@($"Batch update {behindExports.Count} outdated repository exports")" />
                         }
-                        <RadzenButton Text="@(_treeView ? "Tree view" : "Flat list")"
-                                      Icon="@(_treeView ? "account_tree" : "view_list")"
-                                      ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="unite-btn-subtle"
-                                      Click="@(() => _treeView = !_treeView)"
-                                      title="Switch between inheritance tree hierarchy and flat behavior list"
-                                      aria-label="@(_treeView ? "Switch to flat behavior list" : "Switch to inheritance tree view")" />
-                        <RadzenButton Text="@(_showTechnicalDetails ? "Technical: On" : "Technical: Off")"
-                                      Icon="code"
-                                      ButtonStyle="@(_showTechnicalDetails ? ButtonStyle.Secondary : ButtonStyle.Light)"
-                                      Size="ButtonSize.ExtraSmall"
-                                      class="@(_showTechnicalDetails ? null : "unite-btn-subtle")"
-                                      Click="@(() => _showTechnicalDetails = !_showTechnicalDetails)"
-                                      title="Toggle plain-English view vs raw technical identifiers, iterations, and corner dots"
-                                      aria-pressed="@(_showTechnicalDetails ? "true" : "false")"
-                                      aria-label="Toggle technical details" />
-                        <RadzenButton Text="@(AllVisibleExpanded ? "Collapse all" : "Expand all")"
-                                      Icon="@(AllVisibleExpanded ? "expand_less" : "expand_more")"
-                                      ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                      class="unite-btn-subtle" Click="ToggleExpandAllModelsAsync"
-                                      aria-label="@(AllVisibleExpanded ? "Collapse all models" : "Expand all models")" />
+                        @if (DeletableModels.Count > 0)
+                        {
+                            <RadzenButton Text="@(_selectMode ? "Done" : "Select")"
+                                          Icon="@(_selectMode ? "check" : "check_box_outline_blank")"
+                                          ButtonStyle="@(_selectMode ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                          Size="ButtonSize.ExtraSmall"
+                                          class="@(_selectMode ? null : "unite-btn-subtle")"
+                                          Click="ToggleSelectMode"
+                                          aria-pressed="@(_selectMode ? "true" : "false")"
+                                          aria-label="@(_selectMode ? "Exit bulk select mode" : "Select models for bulk delete")" />
+                        }
+                        <div class="unite-overflow-wrap">
+                            <RadzenButton Text="View" Icon="tune" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                                          Size="ButtonSize.ExtraSmall" class="unite-btn-subtle"
+                                          Click="@(() => _showViewMenu = !_showViewMenu)"
+                                          aria-expanded="@(_showViewMenu ? "true" : "false")"
+                                          aria-label="View options (tree view, technical details, expand all)" />
+                            @if (_showViewMenu)
+                            {
+                                <div class="unite-overflow-menu" role="menu" aria-label="View options">
+                                    <RadzenButton Text="@(_treeView ? "Tree view ✓" : "Flat list")"
+                                                  Icon="@(_treeView ? "account_tree" : "view_list")"
+                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                                  class="unite-overflow-item"
+                                                  Click="ToggleTreeViewAsync"
+                                                  aria-label="Toggle inheritance tree view vs flat list" />
+                                    <RadzenButton Text="@(_showTechnicalDetails ? "Technical details ✓" : "Plain English")"
+                                                  Icon="code"
+                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                                  class="unite-overflow-item"
+                                                  Click="ToggleTechnicalDetailsAsync"
+                                                  aria-label="Toggle technical details vs plain English" />
+                                    <RadzenButton Text="@(AllVisibleExpanded ? "Collapse all rows" : "Expand all rows")"
+                                                  Icon="@(AllVisibleExpanded ? "expand_less" : "expand_more")"
+                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                                  class="unite-overflow-item"
+                                                  Click="@(async () => { _showViewMenu = false; await ToggleExpandAllModelsAsync(); })"
+                                                  aria-label="@(AllVisibleExpanded ? "Collapse all model rows" : "Expand all model rows")" />
+                                </div>
+                            }
+                        </div>
                     </div>
                 </div>
                 <div class="unite-models-grid-wrap">
@@ -265,24 +265,27 @@
                                     class="global-datagrid unite-models-grid"
                                     AriaLabel="UNITE models and their behaviors">
                         <Columns>
-                            <RadzenDataGridColumn Sortable="false" Width="2.6rem" TextAlign="TextAlign.Center">
-                                <HeaderTemplate>
-                                    <span @onclick:stopPropagation="true">
-                                        <RadzenCheckBox TValue="bool" Value="@AllDeletableSelected"
-                                                        Change="@ToggleSelectAllDeletable"
-                                                        Disabled="@(DeletableModels.Count == 0)"
-                                                        AriaLabel="Select all deletable models" />
-                                    </span>
-                                </HeaderTemplate>
-                                <Template Context="model">
-                                    <span @onclick:stopPropagation="true" title="@(CanDeleteModel(model) ? $"Select {model.Name}" : DeleteModelTooltip(model))">
-                                        <RadzenCheckBox TValue="bool" Value="@IsModelSelected(model.Id)"
-                                                        Change="@(v => ToggleModelSelected(model.Id, v))"
-                                                        Disabled="@(!CanDeleteModel(model))"
-                                                        AriaLabel="@($"Select {model.Name} for deletion")" />
-                                    </span>
-                                </Template>
-                            </RadzenDataGridColumn>
+                            @if (_selectMode)
+                            {
+                                <RadzenDataGridColumn Sortable="false" Width="2.6rem" TextAlign="TextAlign.Center">
+                                    <HeaderTemplate>
+                                        <span @onclick:stopPropagation="true">
+                                            <RadzenCheckBox TValue="bool" Value="@AllDeletableSelected"
+                                                            Change="@ToggleSelectAllDeletable"
+                                                            Disabled="@(DeletableModels.Count == 0)"
+                                                            AriaLabel="Select all deletable models" />
+                                        </span>
+                                    </HeaderTemplate>
+                                    <Template Context="model">
+                                        <span @onclick:stopPropagation="true" title="@(CanDeleteModel(model) ? $"Select {model.Name}" : DeleteModelTooltip(model))">
+                                            <RadzenCheckBox TValue="bool" Value="@IsModelSelected(model.Id)"
+                                                            Change="@(v => ToggleModelSelected(model.Id, v))"
+                                                            Disabled="@(!CanDeleteModel(model))"
+                                                            AriaLabel="@($"Select {model.Name} for deletion")" />
+                                        </span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            }
                             <RadzenDataGridColumn Property="Name" Title="Model">
                                 <Template Context="model">
                                     <div class="unite-model-cell">
@@ -308,12 +311,14 @@
                                         }
                                         <div class="unite-model-meta">
                                             <div class="unite-model-title-line">
-                                                <strong class="unite-model-name" title="@model.Id">@model.Name</strong>
-                                                @if (model.Model.Version > 0)
+                                                <RadzenIcon Icon="@(model.Model.Category == UniteInventoryCategories.GeneratedObject ? "auto_awesome" : "precision_manufacturing")"
+                                                            class="unite-model-kind-icon"
+                                                            title="@model.Model.CategoryLabel" aria-hidden="true" />
+                                                <strong class="unite-model-name" title="@($"{model.Name} ({model.Id}) · {model.Model.CategoryLabel}")">@model.Name</strong>
+                                                @if (model.Model.Version > 1)
                                                 {
                                                     <SeverityBadge Tone="StatusTone.Muted" Text="@($"v{model.Model.Version}")" />
                                                 }
-                                                <span class="unite-home-cat" data-cat="@model.Model.Category">@model.Model.CategoryLabel</span>
                                             </div>
                                             @if (CompactModelDetails(model.Model.Details) is { Length: > 0 } subDetails)
                                             {
@@ -323,20 +328,21 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="11rem">
+                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="11.5rem">
                                 <Template Context="model">
                                     @{
                                         var inProgBadge = InProgressRowBadge(model);
+                                        var capTarget = 20;
+                                        var capPct = Math.Clamp((int)Math.Round(100.0 * model.CompleteCount / capTarget), 0, 100);
+                                        var atCap = model.CompleteCount >= capTarget;
                                     }
-                                    <div class="unite-model-badges">
-                                        @if (model.HasComplete)
-                                        {
-                                            <SeverityBadge Tone="StatusTone.Good" Text="@($"{model.CompleteCount} complete")" />
-                                        }
-                                        else
-                                        {
-                                            <SeverityBadge Tone="StatusTone.Muted" Text="No complete yet" />
-                                        }
+                                    <div class="unite-cap-cell" title="@($"{model.CompleteCount} of {capTarget} factory-cap behaviors complete")">
+                                        <div class="unite-cap-row">
+                                            <div class="unite-cap-track" aria-hidden="true">
+                                                <div class="@($"unite-cap-fill{(atCap ? " is-complete" : "")}")" style="@($"width:{capPct}%")"></div>
+                                            </div>
+                                            <span class="@($"unite-cap-text{(atCap ? " is-complete" : "")}")">@model.CompleteCount/@capTarget</span>
+                                        </div>
                                         @if (inProgBadge is { } ipb)
                                         {
                                             <SeverityBadge Tone="@ipb.Tone" Text="@ipb.Text" />
@@ -518,8 +524,8 @@
                                                                 {
                                                                     <span class="unite-home-posture" data-posture="@posture">@UnitePostures.Label(posture)</span>
                                                                 }
-                                                                <span class="unite-home-name" title="@item.Name">@item.Name</span>
-                                                                @if (item.Version > 0)
+                                                                <span class="unite-home-name" title="@(item.BaseBehaviours.Count > 0 ? $"{item.Name} ({string.Join(" → ", item.BaseBehaviours)} → {item.Name})" : item.Name)">@item.Name</span>
+                                                                @if (item.Version > 1)
                                                                 {
                                                                     <SeverityBadge Tone="StatusTone.Muted" Text="@($"v{item.Version}")" />
                                                                 }
@@ -540,62 +546,65 @@
                                                                     <span class="unite-pass-pill" title="All required evaluation checks passed">@passPill</span>
                                                                 }
                                                             </div>
-                                                            <div class="unite-item__line2">
-                                                                @if (item.BaseBehaviours.Count > 0)
-                                                                {
-                                                                    var chainAria = $"Inheritance chain: {string.Join(" → ", item.BaseBehaviours)} → {item.Name}";
-                                                                    <div class="unite-item__bases unite-item__chain" @onclick:stopPropagation="true" aria-label="@chainAria">
-                                                                        <span class="unite-chain-label">Chain:</span>
-                                                                        @for (var idx = 0; idx < item.BaseBehaviours.Count; idx++)
-                                                                        {
-                                                                            var baseLabel = item.BaseBehaviours[idx];
-                                                                            var baseItem = FindBaseBehaviourItem(item, baseLabel);
-                                                                            @if (idx > 0)
+                                                            @if ((!_treeView && item.BaseBehaviours.Count > 0) || (item.IsBaseSkill && item.ChildBehaviours.Count > 0 && !_treeView) || (item.FromScratch && !_treeView) || !string.IsNullOrWhiteSpace(subLine))
+                                                            {
+                                                                <div class="unite-item__line2">
+                                                                    @if (!_treeView && item.BaseBehaviours.Count > 0)
+                                                                    {
+                                                                        var chainAria = $"Inheritance chain: {string.Join(" → ", item.BaseBehaviours)} → {item.Name}";
+                                                                        <div class="unite-item__bases unite-item__chain" @onclick:stopPropagation="true" aria-label="@chainAria">
+                                                                            <span class="unite-chain-label">Chain:</span>
+                                                                            @for (var idx = 0; idx < item.BaseBehaviours.Count; idx++)
                                                                             {
-                                                                                <span class="unite-chain-arrow" aria-hidden="true">→</span>
+                                                                                var baseLabel = item.BaseBehaviours[idx];
+                                                                                var baseItem = FindBaseBehaviourItem(item, baseLabel);
+                                                                                @if (idx > 0)
+                                                                                {
+                                                                                    <span class="unite-chain-arrow" aria-hidden="true">→</span>
+                                                                                }
+                                                                                @if (baseItem is not null && CanWatchIn3D(baseItem))
+                                                                                {
+                                                                                    <RadzenButton Text="@baseLabel" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
+                                                                                                  Size="ButtonSize.ExtraSmall" class="unite-base-chip"
+                                                                                                  Click="@(() => OpenWatchModalAsync(baseItem))"
+                                                                                                  title="@($"Preview parent behavior {baseLabel} in 3D")"
+                                                                                                  aria-label="@($"Preview parent behavior {baseLabel} in 3D")" />
+                                                                                }
+                                                                                else
+                                                                                {
+                                                                                    <RadzenLink Path="@BaseBehaviourHref(item, baseLabel, baseItem)" Text="@baseLabel"
+                                                                                                class="unite-base-chip"
+                                                                                                title="@($"Open parent behavior {baseLabel} in Factory")"
+                                                                                                aria-label="@($"Open parent behavior {baseLabel} in Factory")" />
+                                                                                }
                                                                             }
-                                                                            @if (baseItem is not null && CanWatchIn3D(baseItem))
-                                                                            {
-                                                                                <RadzenButton Text="@baseLabel" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined"
-                                                                                              Size="ButtonSize.ExtraSmall" class="unite-base-chip"
-                                                                                              Click="@(() => OpenWatchModalAsync(baseItem))"
-                                                                                              title="@($"Preview parent behavior {baseLabel} in 3D")"
-                                                                                              aria-label="@($"Preview parent behavior {baseLabel} in 3D")" />
-                                                                            }
-                                                                            else
-                                                                            {
-                                                                                <RadzenLink Path="@BaseBehaviourHref(item, baseLabel, baseItem)" Text="@baseLabel"
-                                                                                            class="unite-base-chip"
-                                                                                            title="@($"Open parent behavior {baseLabel} in Factory")"
-                                                                                            aria-label="@($"Open parent behavior {baseLabel} in Factory")" />
-                                                                            }
-                                                                        }
-                                                                        <span class="unite-chain-arrow" aria-hidden="true">→</span>
-                                                                        <span class="unite-chain-current">@item.Name</span>
-                                                                    </div>
-                                                                }
-                                                                else if (item.IsBaseSkill && item.ChildBehaviours.Count > 0)
-                                                                {
-                                                                    var preview = item.ChildBehaviours.Take(4).ToList();
-                                                                    var extra = item.ChildBehaviours.Count - preview.Count;
-                                                                    var summary = string.Join(", ", preview) + (extra > 0 ? $" +{extra} more" : "");
-                                                                    <div class="unite-item__bases unite-item__chain" title="@($"Inherited by: {string.Join(", ", item.ChildBehaviours)}")"
-                                                                         aria-label="@($"Base skill inherited by {string.Join(", ", item.ChildBehaviours)}")">
-                                                                        <span class="unite-chain-label">Base →</span>
-                                                                        <span class="unite-chain-children">Inherited by @summary</span>
-                                                                    </div>
-                                                                }
-                                                                else if (item.FromScratch)
-                                                                {
-                                                                    <div class="unite-item__bases unite-item__chain" aria-label="Trained from scratch">
-                                                                        <span class="unite-chain-scratch">From scratch</span>
-                                                                    </div>
-                                                                }
-                                                                @if (!string.IsNullOrWhiteSpace(subLine))
-                                                                {
-                                                                    <span class="unite-home-details" title="@item.Details">@subLine</span>
-                                                                }
-                                                            </div>
+                                                                            <span class="unite-chain-arrow" aria-hidden="true">→</span>
+                                                                            <span class="unite-chain-current">@item.Name</span>
+                                                                        </div>
+                                                                    }
+                                                                    else if (!_treeView && item.IsBaseSkill && item.ChildBehaviours.Count > 0)
+                                                                    {
+                                                                        var preview = item.ChildBehaviours.Take(4).ToList();
+                                                                        var extra = item.ChildBehaviours.Count - preview.Count;
+                                                                        var summary = string.Join(", ", preview) + (extra > 0 ? $" +{extra} more" : "");
+                                                                        <div class="unite-item__bases unite-item__chain" title="@($"Inherited by: {string.Join(", ", item.ChildBehaviours)}")"
+                                                                             aria-label="@($"Base skill inherited by {string.Join(", ", item.ChildBehaviours)}")">
+                                                                            <span class="unite-chain-label">Base →</span>
+                                                                            <span class="unite-chain-children">Inherited by @summary</span>
+                                                                        </div>
+                                                                    }
+                                                                    else if (!_treeView && item.FromScratch)
+                                                                    {
+                                                                        <div class="unite-item__bases unite-item__chain" aria-label="Trained from scratch">
+                                                                            <span class="unite-chain-scratch">From scratch</span>
+                                                                        </div>
+                                                                    }
+                                                                    @if (!string.IsNullOrWhiteSpace(subLine))
+                                                                    {
+                                                                        <span class="unite-home-details" title="@item.Details">@subLine</span>
+                                                                    }
+                                                                </div>
+                                                            }
                                                             @if (showDots)
                                                             {
                                                                 <UniteCornerDots Item="@item" CanWatch="@CanWatchIn3D(item)"
@@ -686,6 +695,16 @@
                                                                                   Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
                                                                                   Click="@(() => RestartBehaviourRowAsync(item))"
                                                                                   aria-label="@($"{label} {item.Name}")" />
+                                                                }
+                                                                @if (CanCancelImproveRow(item))
+                                                                {
+                                                                    <RadzenButton Icon="undo" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Text"
+                                                                                  Size="ButtonSize.ExtraSmall"
+                                                                                  Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
+                                                                                  IsBusy="@IsBehaviourActionBusy(item)"
+                                                                                  Click="@(() => CancelImproveBehaviourRowAsync(item))"
+                                                                                  aria-label="@($"Cancel Improve for {item.Name} and restore v{item.Version}")"
+                                                                                  title="@($"Cancel Improve and restore Complete v{item.Version}")" />
                                                                 }
                                                                 @if (CanEditBehaviourRow(item))
                                                                 {
@@ -944,7 +963,10 @@
                     <UniteInsightsHistoryPanel @key="_drawerKey"
                                                Models="@_models"
                                                InventoryItems="@(_data?.Items ?? [])"
-                                               ExportTargets="@_exportTargets" />
+                                               ExportTargets="@_exportTargets"
+                                               CanDeleteAllBehaviours="@_models.Any(m => m.AllBehaviours.Count > 0)"
+                                               DeletingAllBehaviours="@_deletingAllBehaviours"
+                                               OnDeleteAllBehaviours="DeleteAllBehavioursAsync" />
                 </div>
             }
         </AppDrawer>

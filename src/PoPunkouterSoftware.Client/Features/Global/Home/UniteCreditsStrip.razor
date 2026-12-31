@@ -9,58 +9,85 @@
     var cuLeft = cu is { Authenticated: true, BalanceCu: { } liveCu } ? liveCu : cc?.ColabSnapshotBalanceCu;
     var cuIsLive = cu is { Authenticated: true, BalanceCu: not null };
     var expiringCredit = cc?.Credits.FirstOrDefault(c => string.Equals(c.Status, "expiring_soon", StringComparison.OrdinalIgnoreCase));
-    <section class="unite-credits-strip" aria-label="Google Cloud and Colab credits">
-        @if (cc is not null && cc.TotalOriginalUsd > 0)
-        {
-            <div class="unite-credits-strip__item" title="@CreditsTooltip(cc)">
-                <span class="unite-credits-strip__label">GCP credits</span>
-                <strong>@($"${cc.TotalUsedUsd:0.00} used")</strong>
-                <span class="unite-credits-strip__muted">@($"of ${cc.TotalOriginalUsd:0.00} (${cc.TotalRemainingUsd:0.00} left)")</span>
-                @if (expiringCredit is not null)
-                {
-                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"{expiringCredit.Name}: ${expiringCredit.RemainingUsd:0.00} exp {expiringCredit.ExpiresOn}")" />
-                }
-            </div>
-            @if (cc.MonthGrossUsd is { } gross)
+    <section class="@($"unite-credits-strip{(_expanded ? " is-expanded" : "")}")" aria-label="Google Cloud and Colab credits">
+        <div class="unite-credits-strip__summary">
+            @if (cc is not null && cc.TotalOriginalUsd > 0)
             {
-                <div class="unite-credits-strip__item">
-                    <span class="unite-credits-strip__label">@(cc.MonthLabel ?? "Month")</span>
-                    <span>@($"${gross:0.00} gross · ${(cc.MonthNetUsd ?? 0):0.00} net")</span>
-                </div>
+                <span class="unite-credits-strip__item" title="@CreditsTooltip(cc)">
+                    <span class="unite-credits-strip__label">GCP</span>
+                    <strong>@($"${cc.TotalRemainingUsd:0.00} left")</strong>
+                </span>
             }
-        }
-        @if (cuLeft is { } bal)
-        {
-            <div class="unite-credits-strip__item" title="@ColabCreditsTooltip(cc, cu)">
-                <span class="unite-credits-strip__label">Colab</span>
-                <SeverityBadge Tone="@(bal >= 100 ? StatusTone.Good : bal >= 10 ? StatusTone.Warn : StatusTone.Bad)"
-                               Text="@ColabCreditsBadge(bal, cu, cuIsLive)" />
-            </div>
-        }
-        @if (budget?.MonthUsd is { } mUsd)
-        {
-            <div class="unite-credits-strip__item" title="Factory-tracked GCP compute estimate (intra-day between Cloud Billing updates)">
-                <span class="unite-credits-strip__label">Factory est.</span>
-                <span>@($"${(budget.DayUsd ?? 0):0.00} day · ${mUsd:0.00} mo")</span>
-            </div>
-        }
-        <div class="unite-credits-strip__meta">
-            @if (cc?.FetchedAt is { } asOf)
+            @if (cuLeft is { } bal)
             {
-                <span>As of @GlobalFormat.Stamp(asOf)</span>
+                <span class="unite-credits-strip__item" title="@ColabCreditsTooltip(cc, cu)">
+                    <span class="unite-credits-strip__label">Colab</span>
+                    <SeverityBadge Tone="@(bal >= 100 ? StatusTone.Good : bal >= 10 ? StatusTone.Warn : StatusTone.Bad)"
+                                   Text="@ColabCreditsBadge(bal, cu, cuIsLive)" />
+                </span>
             }
-            @if (cc?.BillingAccountId is { Length: > 0 } acct)
+            @if (expiringCredit is not null && !_expanded)
             {
-                <a class="unite-credits-strip__link"
-                   href="@($"https://console.cloud.google.com/billing/{acct}/credits/all")"
-                   target="_blank" rel="noopener noreferrer">Billing ↗</a>
+                <SeverityBadge Tone="StatusTone.Warn" Text="@($"Exp {expiringCredit.ExpiresOn}")" />
             }
+            <div class="unite-credits-strip__meta">
+                <RadzenButton Text="@(_expanded ? "Hide billing" : "Billing details")"
+                              Icon="@(_expanded ? "expand_less" : "expand_more")"
+                              ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                              class="unite-credits-strip__toggle"
+                              Click="@(() => _expanded = !_expanded)"
+                              aria-expanded="@(_expanded ? "true" : "false")"
+                              aria-label="@(_expanded ? "Hide Google Cloud and Colab billing details" : "Show Google Cloud and Colab billing details")" />
+            </div>
         </div>
+        @if (_expanded)
+        {
+            <div class="unite-credits-strip__details">
+                @if (cc is not null && cc.TotalOriginalUsd > 0)
+                {
+                    <div class="unite-credits-strip__item" title="@CreditsTooltip(cc)">
+                        <span class="unite-credits-strip__label">Used</span>
+                        <span>@($"${cc.TotalUsedUsd:0.00} of ${cc.TotalOriginalUsd:0.00}")</span>
+                    </div>
+                    @if (expiringCredit is not null)
+                    {
+                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"{expiringCredit.Name}: ${expiringCredit.RemainingUsd:0.00} exp {expiringCredit.ExpiresOn}")" />
+                    }
+                    @if (cc.MonthGrossUsd is { } gross)
+                    {
+                        <div class="unite-credits-strip__item">
+                            <span class="unite-credits-strip__label">@(cc.MonthLabel ?? "Month")</span>
+                            <span>@($"${gross:0.00} gross · ${(cc.MonthNetUsd ?? 0):0.00} net")</span>
+                        </div>
+                    }
+                }
+                @if (budget?.MonthUsd is { } mUsd)
+                {
+                    <div class="unite-credits-strip__item" title="Factory-tracked GCP compute estimate (intra-day between Cloud Billing updates)">
+                        <span class="unite-credits-strip__label">Factory est.</span>
+                        <span>@($"${(budget.DayUsd ?? 0):0.00} day · ${mUsd:0.00} mo")</span>
+                    </div>
+                }
+                <div class="unite-credits-strip__meta">
+                    @if (cc?.FetchedAt is { } asOf)
+                    {
+                        <span>As of @GlobalFormat.Stamp(asOf)</span>
+                    }
+                    @if (cc?.BillingAccountId is { Length: > 0 } acct)
+                    {
+                        <a class="unite-credits-strip__link"
+                           href="@($"https://console.cloud.google.com/billing/{acct}/credits/all")"
+                           target="_blank" rel="noopener noreferrer">Billing ↗</a>
+                    }
+                </div>
+            </div>
+        }
     </section>
 }
 
 @code {
     [Parameter] public FactoryStatusDto? Factory { get; set; }
+    private bool _expanded;
 
     private static string CreditsTooltip(CloudCreditsDto cc)
     {

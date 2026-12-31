@@ -45,6 +45,14 @@ public sealed partial class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Improve", ct);
     }
 
+    /// <summary>Cancels an open Improve cycle and restores the behaviour to Complete on its existing latest published version.</summary>
+    public async Task<TrainActionResponse> CancelImproveBehaviourAsync(string id, CancellationToken ct = default)
+    {
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/cancel-improve", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Cancel Improve", ct);
+    }
+
     /// <summary>Live training run metrics parsed from train_log.csv across laptop and cloud.</summary>
     public Task<BehaviourProgressDto?> GetTrainingProgressAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto, ct);

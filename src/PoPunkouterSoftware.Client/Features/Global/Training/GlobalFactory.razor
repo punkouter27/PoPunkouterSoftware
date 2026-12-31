@@ -49,12 +49,12 @@
                 var isQueueOnly = !f.Paused && !f.AutoCreate;
                 var hasActive = InProgressRows.Count > 0 || f.CycleRunning;
                 var (stateLabel, stateTone, dotClass) = isGo
-                    ? (hasActive ? "Running · Full Autopilot" : "Active · Full Autopilot", StatusTone.Good, "is-go")
+                    ? (hasActive ? "Autopilot · Running" : "Autopilot", StatusTone.Good, "is-go")
                     : isQueueOnly
-                        ? (hasActive ? "Training · Auto-create off" : "Auto-create off", hasActive ? StatusTone.Info : StatusTone.Muted, hasActive ? "is-queue" : "is-stopped")
-                        : (hasActive ? "Paused · Training active" : "Paused", StatusTone.Warn, "is-warn");
+                        ? (hasActive ? "Queue only · Training" : "Queue only", hasActive ? StatusTone.Info : StatusTone.Muted, hasActive ? "is-queue" : "is-stopped")
+                        : (hasActive ? "Paused · Active" : "Paused", StatusTone.Warn, "is-warn");
                 <section class="factory-head" aria-label="Factory state">
-                    <span class="factory-state-pill">
+                    <span class="factory-state-pill" title="@(isGo ? "Full autopilot: creating models/behaviors and training queued work" : isQueueOnly ? "Queue only: active & queued training continues; auto-creation is off" : "Paused: training and auto-creation are off")">
                         <span class="@($"factory-live-dot {dotClass}{(hasActive ? " is-pulsing" : "")}")" aria-hidden="true"></span>
                         <SeverityBadge Tone="@stateTone" Text="@(status.HasRun || hasActive ? stateLabel : "Not run yet")" />
                     </span>
@@ -74,41 +74,20 @@
                     {
                         <span class="factory-note">@note</span>
                     }
-                    <span class="app-note factory-meta" title="@($"Factory cycle (every 15 min): syncs Azure switches/queue, judges finished runs, and launches queued work. Live training % updates every 10s. · Budget: {BudgetText(b)}")">next factory check @NextText(f.NextCycleAt)</span>
+                    <span class="app-note factory-meta" title="@($"Factory cycle (every 15 min): syncs Azure switches/queue, judges finished runs, and launches queued work. Live training % updates every 10s. · Budget: {BudgetText(b)}")">next check @NextText(f.NextCycleAt)</span>
                     @if (NearCap(b))
                     {
                         <SeverityBadge Tone="StatusTone.Warn" Text="@($"Near limit · {BudgetText(b)}")" />
                     }
-                    <div class="factory-actions" role="group" aria-label="Software Factory controls">
-                        <RadzenButton Text="@(isGo ? "Auto-create on" : "Resume auto-create")"
-                                      Icon="play_arrow"
-                                      ButtonStyle="ButtonStyle.Success"
-                                      Variant="@(isGo ? Variant.Outlined : Variant.Filled)"
-                                      Size="ButtonSize.Small"
-                                      Click="GoFactoryAsync"
-                                      Disabled="@(_acting || isGo)"
-                                      IsBusy="@_startingGo" BusyText="Starting…"
-                                      title="@(isGo ? "Automated model and behavior creation is running" : "Resume automated model and behavior creation")"
-                                      aria-label="@(isGo ? "Auto-create is already active" : "Resume auto-create — start automated model and behavior creation")" />
-                        <RadzenButton Text="@(!isGo ? "Auto-create off" : "Pause auto-create")" Icon="stop"
-                                      ButtonStyle="@(!isGo ? ButtonStyle.Base : ButtonStyle.Danger)"
-                                      Variant="@(!isGo ? Variant.Outlined : Variant.Filled)"
-                                      Size="ButtonSize.Small" class="factory-state-btn"
-                                      Click="StopAutoCreateAsync"
-                                      Disabled="@(_acting || !isGo)"
-                                      IsBusy="@_stoppingAutoCreate" BusyText="Stopping…"
-                                      title="@(!isGo ? "Automatic model and behavior creation is already paused" : "Pause creating new models and behaviors (active and queued training continues)")"
-                                      aria-label="@(!isGo ? "Auto-create is already paused" : "Pause auto-create while keeping training running")" />
+                    <div class="factory-actions" role="group" aria-label="Software Factory autopilot switch">
+                        <RadzenLabel Component="factory-autopilot-switch" Text="Auto-create" />
+                        <RadzenSwitch Name="factory-autopilot-switch"
+                                      Value="@isGo"
+                                      Change="@(async (bool on) => { if (on) await GoFactoryAsync(); else await StopAutoCreateAsync(); })"
+                                      Disabled="@_acting"
+                                      AriaLabel="Toggle automated model and behavior creation" />
                     </div>
                 </section>
-                @if (!isGo)
-                {
-                    <p class="app-note factory-banner" role="status">
-                        @(isQueueOnly
-                            ? "Auto-create stopped: no new models or behaviors will be created. Active and queued training continues normally (use a row's Stop button to stop an individual run). Click Resume auto-create above to resume auto-creation."
-                            : "Paused: queue training and automatic model/behavior creation are off. Click Resume auto-create above to resume.")
-                    </p>
-                }
             }
 
             <ComputeBackendsBar Backends="@_data?.ComputeBackends"
@@ -173,6 +152,7 @@
                                        Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync"
                                        OnRetry="RetryAsync" OnTrain="TrainNowAsync" OnStop="StopRunAsync"
+                                       OnGenerateSkill="GenerateSkillForQueueAsync"
                                        OnInspectMetrics="OpenMetricsDrawerAsync" />
                 }
             </section>
