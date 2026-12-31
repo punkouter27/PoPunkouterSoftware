@@ -672,6 +672,29 @@ class WorkListAndRecipes(unittest.TestCase):
         self.assertEqual(g_retry["hours"], 4.0)
         dribble = F.recipe({"creature": "unitree_r1_a5", "skill": "dribble"}, self.state, self.charter)
         self.assertNotIn("--push-on-prob", dribble["flags"])
+        # All 8 RL Matrix (_mx_*) behaviours sharing (creature, skill) stay distinct in work_items and cap_work_queue.
+        matrix_behs = {}
+        combos = [
+            ("ppo", False, False, False), ("amp", False, False, True),
+            ("lora", False, True, False), ("lora_amp", False, True, True),
+            ("sm", True, False, False), ("sm_amp", True, False, True),
+            ("sm_lora", True, True, False), ("all3", True, True, True),
+        ]
+        for slug, sm, lora, amp in combos:
+            bid = f"unitree_r1_a5_walk_mx_{slug}"
+            matrix_behs[F._behaviour_dict_key("unitree_r1_a5", "walk", bid)] = {
+                "id": bid, "creature": "unitree_r1_a5", "skill": "walk",
+                "title": f"Walk [{slug}]", "importance": 6, "status": "not-trained",
+                "queued": True, "useSuperMimic": sm, "useLoRaPeft": lora, "useAmpStyle": amp,
+            }
+        with mock.patch.object(F, "owner_controls", return_value={"paused": False, "auto_create": False}):
+            mx_items = F.cap_work_queue(F.work_items(self.state, self.charter, matrix_behs, []), self.charter)
+        self.assertEqual(len(mx_items), 8)
+        mx_by_id = {it["behaviour"]: F.recipe(it, self.state, self.charter)["flags"] for it in mx_items}
+        self.assertNotIn("--algo", mx_by_id["unitree_r1_a5_walk_mx_ppo"])
+        self.assertIn("--algo", mx_by_id["unitree_r1_a5_walk_mx_all3"])
+        self.assertIn("--peft-rank", mx_by_id["unitree_r1_a5_walk_mx_all3"])
+        self.assertIn("--amp-motions", mx_by_id["unitree_r1_a5_walk_mx_all3"])
         # Per-job tarball excludes prune unrelated creatures and seed folders
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

@@ -216,6 +216,15 @@ def behaviour_key(creature: str | None, skill: str | None) -> str:
 _LAST_SITE_SKILL_BODY_TYPES: dict[str, list[str]] = {}
 
 
+def _is_matrix_behaviour_id(bid: str | None) -> bool:
+    return bool(bid) and "_mx_" in str(bid).lower()
+
+
+def _behaviour_dict_key(creature: str | None, skill: str | None, bid: str | None) -> str:
+    base = behaviour_key(creature, skill)
+    return f"{base}#{bid}" if _is_matrix_behaviour_id(bid) else base
+
+
 def _azure_list_behaviours() -> dict | None:
     """Read non-retired behaviours directly from Azure Table Storage (`UniteBehaviours`, RowKey='meta')
     when no local site is running (e.g. inside the Azure Container Apps Scheduled Job)."""
@@ -272,7 +281,7 @@ def _azure_list_behaviours() -> dict | None:
                 "useAmpStyle": bool(row.get("UseAmpStyle", False)),
                 "updatedAt": row.get("UpdatedAt"),
             }
-            out.setdefault(behaviour_key(creature, skill), item)
+            out.setdefault(_behaviour_dict_key(creature, skill, bid), item)
         if not next_pk:
             break
     return out
@@ -303,7 +312,7 @@ def site_behaviours() -> dict | None:
         _LAST_SITE_SKILL_BODY_TYPES.update(body_types)
     out = {}
     for b in items:
-        out.setdefault(behaviour_key(b.get("creature"), b.get("skill")), b)
+        out.setdefault(_behaviour_dict_key(b.get("creature"), b.get("skill"), b.get("id")), b)
     return out
 
 
@@ -2251,7 +2260,11 @@ def cap_work_queue(items: list[dict], charter: dict) -> list[dict]:
     keep_indices: set[int] = set()
     models_kept: set[str] = set()
     for idx, it in enumerate(items):
-        if it.get("status") == "training" or it.get("owner_rank") is not None:
+        if (
+            it.get("status") == "training"
+            or it.get("owner_rank") is not None
+            or _is_matrix_behaviour_id(it.get("behaviour"))
+        ):
             keep_indices.add(idx)
             creature = str(it.get("creature") or "").strip()
             if creature:
@@ -2632,6 +2645,7 @@ def work_items(
     known_skills = trainer_skills() | generated_skills(behaviours)
     body_types_map = skill_body_types(state)
     busy = {behaviour_key(t.get("creature"), t.get("skill")) for t in training}
+    busy_behaviours = {str(t.get("behaviour") or "") for t in training if t.get("behaviour")}
     items = []
 
     def add(
@@ -2653,8 +2667,9 @@ def work_items(
         reset_after=None,
     ):
         key = behaviour_key(creature, skill)
+        is_busy = (behaviour in busy_behaviours) if _is_matrix_behaviour_id(behaviour) else (key in busy)
         attempts = attempts_of(state, creature, skill, reset_after=reset_after) if skill else 0
-        status = ("training" if key in busy else "blocked" if blocked else
+        status = ("training" if is_busy else "blocked" if blocked else
                   "gave_up" if attempts >= max_attempts else "queued")  # fmt: skip
         items.append({"id": item_id, "title": title, "kind": kind, "behaviour": behaviour, "skill": skill,
                       "creature": creature, "score": round(float(score), 2), "owner_rank": None,
