@@ -30,7 +30,7 @@ public static class BrainExportTargets
         // own only when listed with app PoBoxUnreal, so a brain trained elsewhere stays foreign (needs portable, R41).
         new("PoBoxUnreal", UniteBrains, Index: "agents/registry.json", RuntimeLang: "cpp", OutDir: "Source/PoBoxUnreal/Unite", AcceptScript: "Scripts/accept_brain.ps1", AcceptCreatures: [R1]),
         new("PoHillKingUnreal", UniteBrains, NoIndex: "PoHillKingUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "cpp", OutDir: "Source/PoHillKingUnreal/Unite"),
-        new("PoBasketballUnreal", UniteBrains, NoIndex: "PoBasketballUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "py", OutDir: "sim/unite"),
+        new("PoBasketballUnreal", UniteBrains, NoIndex: "PoBasketballUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "py", OutDir: "sim/unite", AcceptCreatures: [R1], AllowedCreatures: [R1]),
         new("PoOlympicUnreal", UniteBrains, Index: "agents/registry.json", RuntimeLang: "cpp", OutDir: "unite"),
         new("PoRaceUnreal", UniteBrains, NoIndex: "PoRaceUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "cpp", OutDir: "Source/PoRaceUnreal/Unite"),
         new("PoSlapUnreal", UniteBrains, NoIndex: "PoSlapUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "cpp", OutDir: "Source/PoSlapUnreal/Unite"),

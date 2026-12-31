@@ -2006,9 +2006,9 @@ def _factory_cap_cfg(charter: dict) -> tuple[int, int, bool]:
     cfg = charter.get("model_focus") or {}
     _, target = _focus_cfg(charter)
     try:
-        max_models = max(1, int(cfg.get("max_completed_models", 20)))
+        max_models = max(1, int(cfg.get("max_completed_models", 10)))
     except (TypeError, ValueError):
-        max_models = 20
+        max_models = 10
     auto_stop = cfg.get("auto_stop_when_full", True) is not False
     return max_models, target, auto_stop
 

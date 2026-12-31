@@ -127,7 +127,13 @@
       "skill": "hold_centre",
       "title": "Stay balanced when pushed",
       "score": 8.5,
-      "why": "PoBoxUnreal, PoHillKingUnreal, PoOlympicUnreal (Push Shock) and PoSlapUnreal; it is also the real robot\u0027s failing push test."
+      "why": "PoBasketballUnreal, PoBoxUnreal, PoHillKingUnreal, PoOlympicUnreal (Push Shock) and PoSlapUnreal; it is also the real robot\u0027s failing push test."
+    },
+    {
+      "skill": "dribble",
+      "title": "Dribble a basketball",
+      "score": 8.5,
+      "why": "PoBasketballUnreal humanoid focus (balance, walk, dribble); the skill already exists in the catalog."
     },
     {
       "skill": "footwork",
@@ -138,14 +144,8 @@
     {
       "skill": "walk",
       "title": "Walk and run faster, on slopes and stairs",
-      "score": 6.5,
-      "why": "PoRaceUnreal, PoOlympicUnreal and PoHillKingUnreal (a rising mountain)."
-    },
-    {
-      "skill": "dribble",
-      "title": "Dribble a basketball",
-      "score": 5.0,
-      "why": "PoBasketballUnreal only; the skill already exists in the catalog."
+      "score": 7.5,
+      "why": "PoBasketballUnreal (humanoid court movement), PoRaceUnreal, PoOlympicUnreal and PoHillKingUnreal."
     }
   ],
   "audience": {
@@ -182,37 +182,15 @@
         "title": "Audience: spider that bobs on its legs",
         "score": 5.0,
         "why": "24 motors, 2.45 kg; stand works for spiders (arachnid body type)."
-      },
-      {
-        "id": "audience_cabinet2",
-        "preset": "cabinet",
-        "args": [
-          "--doors",
-          "2"
-        ],
-        "skill": "clap",
-        "title": "Audience: cabinet that claps its doors",
-        "score": 4.5,
-        "why": "3 motors (two doors and a drawer); needs a small new \u0027clap\u0027 skill (a reward plug-in)."
-      },
-      {
-        "id": "audience_lamp",
-        "preset": "custom",
-        "args": [],
-        "skill": "clap",
-        "title": "Audience: desk lamp that nods",
-        "score": 4.0,
-        "why": "A custom shape (base, two arm joints, a head joint) written as MJCF; needs the same \u0027clap\u0027-style rhythm skill.",
-        "prompt": "A cheerful hinged desk lamp with a heavy weighted base, two motorized arm joints, and a nodding head shade"
       }
     ]
   },
   "model_focus": {
     "enabled": true,
-    "target_behaviors_per_model": 20,
-    "max_completed_models": 20,
-    "max_queued_models": 20,
-    "max_queued_behaviors": 400,
+    "target_behaviors_per_model": 10,
+    "max_completed_models": 10,
+    "max_queued_models": 10,
+    "max_queued_behaviors": 100,
     "auto_stop_when_full": true,
     "behavior_templates": {
       "humanoid": [
@@ -229,7 +207,12 @@
         {
           "skill": "walk",
           "title": "Walk forward",
-          "reason": "Walk steadily to commanded speeds"
+          "reason": "PoBasketballUnreal: walk steadily to commanded speeds"
+        },
+        {
+          "skill": "dribble",
+          "title": "Dribble a basketball",
+          "reason": "PoBasketballUnreal: dribble a basketball with the right hand while staying balanced"
         },
         {
           "skill": "walk_slow",
