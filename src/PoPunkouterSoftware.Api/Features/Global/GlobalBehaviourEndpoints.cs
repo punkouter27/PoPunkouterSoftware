@@ -466,7 +466,11 @@ internal static partial class GlobalBehaviourEndpoints
         var ordered = result.OrderByDescending(c => c.ProducedAt).ToList();
         if (autoPublisher is not null && record.Status != BehaviourStatuses.Complete && !record.Retired)
         {
-            var passing = ordered.FirstOrDefault(c => c.MeetsContract && !string.IsNullOrWhiteSpace(c.PolicySha256));
+            var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
+            var passing = ordered.FirstOrDefault(c =>
+                c.MeetsContract
+                && !string.IsNullOrWhiteSpace(c.PolicySha256)
+                && !BehaviourAutoPublisher.IsStaleForAutoPublish(record, c, versions));
             if (passing is not null)
                 autoPublisher.TryAutoPublishInBackground(record.Id, passing.PolicySha256);
         }

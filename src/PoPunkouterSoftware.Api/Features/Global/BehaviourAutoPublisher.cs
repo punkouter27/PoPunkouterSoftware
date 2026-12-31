@@ -25,6 +25,29 @@ public sealed class BehaviourAutoPublisher(
     /// <summary>True when auto-completion of passing candidates is allowed (always enabled when publisher is available).</summary>
     public Task<bool> IsFactoryGoAsync(CancellationToken ct) => Task.FromResult(publisher.IsAvailable);
 
+    /// <summary>
+    /// True when <paramref name="candidate"/> was already published as a previous version or produced before the
+    /// current Improve cycle opened — preventing Improve from immediately re-publishing the prior version's brain.
+    /// </summary>
+    public static bool IsStaleForAutoPublish(
+        UniteBehaviourRecord record,
+        BehaviourCandidateDto candidate,
+        IReadOnlyList<BehaviourVersionDto> versions)
+    {
+        if (versions.Any(v => string.Equals(v.PolicySha256, candidate.PolicySha256, StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        if (record.BasedOnVersion is not null)
+        {
+            if (candidate.ProducedAt < record.UpdatedAt)
+                return true;
+            if (versions.Count > 0 && candidate.ProducedAt <= versions.Max(v => v.ApprovedAt))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Schedules a non-blocking auto-publish check for <paramref name="behaviourId"/> / <paramref name="policySha256"/>.</summary>
     public void TryAutoPublishInBackground(string behaviourId, string policySha256)
     {
@@ -56,6 +79,11 @@ public sealed class BehaviourAutoPublisher(
                 }
 
                 var versions = await store.ListVersionsAsync(behaviourId, CancellationToken.None) ?? [];
+                // Never auto-complete an Improve cycle from an already-published or pre-Improve candidate:
+                // only a newly trained policy produced after Improve was opened can become the next version.
+                if (IsStaleForAutoPublish(record, candidate, versions))
+                    return;
+
                 var next = BehaviourVersioning.NextVersion(record);
                 var published = await publisher.PublishAsync(record, candidate, next, versions.FirstOrDefault(), CancellationToken.None);
                 if (!published.Ok)

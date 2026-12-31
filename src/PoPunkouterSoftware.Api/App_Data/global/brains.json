@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30T22:32:29+00:00",
+ "generated": "2026-12-30T23:00:16+00:00",
  "brains": [
   {
    "name": "armored_racing_crab_aero_crouch_v1",
@@ -1663,7 +1663,7 @@
    "current_contract_major": 4
   },
   {
-   "name": "racing_cheetah_base_walk_v1",
+   "name": "racing_cheetah_base_walk_v2",
    "app": "UNITE",
    "creature": "racing_cheetah",
    "skill": "walk",
@@ -1688,7 +1688,8 @@
    "published": "2026-12-28",
    "checkpoint": "latest.pt",
    "checkpoint_sha256": "ad536112389c387493df3a30c96eb2311bcbe82b8ae235c6f277ad8e216890f7",
-   "note": "Base Walk v1 (behaviour racing_cheetah_base_walk, run racing_cheetah_base_walk_20261229_041737)",
+   "parent_sha256": "eb81527a0504ac1fc7566dc47e203c098aded8e708eec4c66a9b40db07ef9589",
+   "note": "Base Walk v2 (behaviour racing_cheetah_base_walk, run racing_cheetah_base_walk_20261229_041737)",
    "model": {
     "sha256": "6947554924762f3b2e6f05ea49dc4b250c6e26b5ced2017af119ec8f52e2dc6b",
     "blob": "stpobrains/brains/_models/racing_cheetah/6947554924762f3b2e6f05ea49dc4b250c6e26b5ced2017af119ec8f52e2dc6b/",
@@ -2029,7 +2030,7 @@
    "current_contract_major": 4
   },
   {
-   "name": "racing_cheetah_race_sprint_v1",
+   "name": "racing_cheetah_race_sprint_v2",
    "app": "UNITE",
    "creature": "racing_cheetah",
    "skill": "run",
@@ -2054,7 +2055,8 @@
    "published": "2026-12-29",
    "checkpoint": "latest.pt",
    "checkpoint_sha256": "dc94fd43ca66edc896cd9854dd93a6e8abab82f834e933ffeb67c33ac74184c1",
-   "note": "Race Sprint v1 (behaviour racing_cheetah_race_sprint, run racing_cheetah_race_sprint_20261229_084913)",
+   "parent_sha256": "f241bcb47d7be5e4a6990ee5d1ba0b210638c38531b21d0689163ba2dc08760e",
+   "note": "Race Sprint v2 (behaviour racing_cheetah_race_sprint, run racing_cheetah_race_sprint_20261229_084913)",
    "model": {
     "sha256": "6947554924762f3b2e6f05ea49dc4b250c6e26b5ced2017af119ec8f52e2dc6b",
     "blob": "stpobrains/brains/_models/racing_cheetah/6947554924762f3b2e6f05ea49dc4b250c6e26b5ced2017af119ec8f52e2dc6b/",
@@ -2107,45 +2109,6 @@
     "sensor_noise"
    ],
    "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_cheetah_victory_bow_20261229_083414/policy.json",
-   "contract_major": 4,
-   "current_contract_major": 4
-  },
-  {
-   "name": "racing_greyhound_base_walk_v1",
-   "app": "UNITE",
-   "creature": "racing_greyhound",
-   "skill": "walk",
-   "status": "release",
-   "scope": "portable",
-   "ready": true,
-   "portable": true,
-   "robot_ready": false,
-   "policy_sha256": "d851797506fe5757ef1661f7380de26c1d4e6a9c48ce1a6b91625fca78dc3a29",
-   "contract_version": 4,
-   "interface_sha256_16": "0d5d212b0c376006",
-   "morphology_sha256_16": "ab7bccc5c92fc656",
-   "physics_sha256_16": "1a51633ee6bd284b",
-   "envelope_version": 6,
-   "files": [
-    "policy.onnx",
-    "policy.json",
-    "policy.training.json",
-    "train_log.csv",
-    "latest.pt"
-   ],
-   "published": "2026-12-28",
-   "checkpoint": "latest.pt",
-   "checkpoint_sha256": "08b379c729ecf48b9fe8ef9cabcde6ec9a0e13f7e19c87e2509e76887ea2a44d",
-   "note": "Base Walk v1 (behaviour racing_greyhound_base_walk, run racing_greyhound_base_walk_20261229_031454)",
-   "model": {
-    "sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
-    "blob": "stpobrains/brains/_models/racing_greyhound/b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94/",
-    "files": 7
-   },
-   "corners_passed": 10,
-   "corners_total": 10,
-   "failing_corners": [],
-   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_greyhound_base_walk_20261229_031454/policy.json",
    "contract_major": 4,
    "current_contract_major": 4
   },
@@ -2436,7 +2399,7 @@
    "current_contract_major": 4
   },
   {
-   "name": "racing_greyhound_race_sprint_v1",
+   "name": "racing_greyhound_race_sprint_v2",
    "app": "UNITE",
    "creature": "racing_greyhound",
    "skill": "run",
@@ -2461,7 +2424,8 @@
    "published": "2026-12-29",
    "checkpoint": "latest.pt",
    "checkpoint_sha256": "6bf90ae702d458a30215afa0bf6037f641b07e3683305519636877755168251d",
-   "note": "Race Sprint v1 (behaviour racing_greyhound_race_sprint, run racing_greyhound_race_sprint_20261229_044415)",
+   "parent_sha256": "e614eef2c0592da4390eac81c1b4402bb3a70e47b449706eafd31b25c88bff7c",
+   "note": "Race Sprint v2 (behaviour racing_greyhound_race_sprint, run racing_greyhound_race_sprint_20261229_044415)",
    "model": {
     "sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
     "blob": "stpobrains/brains/_models/racing_greyhound/b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94/",
@@ -2518,7 +2482,46 @@
    "current_contract_major": 4
   },
   {
-   "name": "racing_panther_run_v1",
+   "name": "racing_greyhound_walk_v2",
+   "app": "UNITE",
+   "creature": "racing_greyhound",
+   "skill": "walk",
+   "status": "release",
+   "scope": "portable",
+   "ready": true,
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "d851797506fe5757ef1661f7380de26c1d4e6a9c48ce1a6b91625fca78dc3a29",
+   "contract_version": 4,
+   "interface_sha256_16": "0d5d212b0c376006",
+   "morphology_sha256_16": "ab7bccc5c92fc656",
+   "physics_sha256_16": "1a51633ee6bd284b",
+   "envelope_version": 6,
+   "files": [
+    "policy.onnx",
+    "policy.json",
+    "policy.training.json",
+    "train_log.csv",
+    "latest.pt"
+   ],
+   "published": "2026-12-28",
+   "checkpoint": "latest.pt",
+   "checkpoint_sha256": "08b379c729ecf48b9fe8ef9cabcde6ec9a0e13f7e19c87e2509e76887ea2a44d",
+   "note": "Walk v2 (behaviour racing_greyhound_walk, run racing_greyhound_base_walk_20261229_031454)",
+   "model": {
+    "sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
+    "blob": "stpobrains/brains/_models/racing_greyhound/b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94/",
+    "files": 7
+   },
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "run_path": "PoPunkouterSoftware/unite/behaviour_runs/racing_greyhound_base_walk_20261229_031454/policy.json",
+   "contract_major": 4,
+   "current_contract_major": 4
+  },
+  {
+   "name": "racing_panther_run_v2",
    "app": "UNITE",
    "creature": "racing_panther",
    "skill": "run",
@@ -2543,7 +2546,8 @@
    "published": "2026-12-30",
    "checkpoint": "latest.pt",
    "checkpoint_sha256": "3c6fd3e2a3feb4e1979c20429a36aa5b2de63aba2c1fd897eada87d3172a116f",
-   "note": "Run v1 (behaviour racing_panther_run, run racing_panther_run_20261230_221034)",
+   "parent_sha256": "3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c",
+   "note": "Run v2 (behaviour racing_panther_run, run racing_panther_run_20261230_221034)",
    "model": {
     "sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
     "blob": "stpobrains/brains/_models/racing_panther/5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1/",
@@ -2596,7 +2600,7 @@
    "current_contract_major": 4
   },
   {
-   "name": "racing_panther_walk_v1",
+   "name": "racing_panther_walk_v2",
    "app": "UNITE",
    "creature": "racing_panther",
    "skill": "walk",
@@ -2621,7 +2625,8 @@
    "published": "2026-12-30",
    "checkpoint": "latest.pt",
    "checkpoint_sha256": "90b32859da670c416b066d83c9a148549fb0a8c6e22f6c18e91e85e8dadd436a",
-   "note": "Walk v1 (behaviour racing_panther_walk, run racing_panther_walk_20261230_214915)",
+   "parent_sha256": "aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db",
+   "note": "Walk v2 (behaviour racing_panther_walk, run racing_panther_walk_20261230_214915)",
    "model": {
     "sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
     "blob": "stpobrains/brains/_models/racing_panther/5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1/",
@@ -3031,7 +3036,7 @@
    "current_contract_major": 4
   },
   {
-   "name": "robot_ostrich_racer_track_sprint_v1",
+   "name": "robot_ostrich_racer_track_sprint_v2",
    "app": "UNITE",
    "creature": "robot_ostrich_racer",
    "skill": "walk",
@@ -3056,7 +3061,8 @@
    "published": "2026-12-29",
    "checkpoint": "latest.pt",
    "checkpoint_sha256": "ac635ce838ced3f7cd1b122ade1b5f7810062635dfc0095fa2aadad3eeb96c16",
-   "note": "Track Sprint v1 (behaviour robot_ostrich_racer_track_sprint, run robot_ostrich_racer_track_sprint_20261229_152809)",
+   "parent_sha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
+   "note": "Track Sprint v2 (behaviour robot_ostrich_racer_track_sprint, run robot_ostrich_racer_track_sprint_20261229_152809)",
    "model": {
     "sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
     "blob": "stpobrains/brains/_models/robot_ostrich_racer/ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409/",
@@ -7730,7 +7736,7 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_cheetah_race_sprint_v1",
+    "name": "racing_cheetah_race_sprint_v2",
     "policy_sha256": "f241bcb47d7be5e4a6990ee5d1ba0b210638c38531b21d0689163ba2dc08760e",
     "source": "store",
     "tier": "release",
@@ -7890,7 +7896,7 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_cheetah_base_walk_v1",
+    "name": "racing_cheetah_base_walk_v2",
     "policy_sha256": "eb81527a0504ac1fc7566dc47e203c098aded8e708eec4c66a9b40db07ef9589",
     "source": "store",
     "tier": "release",
@@ -8048,7 +8054,7 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_greyhound_race_sprint_v1",
+    "name": "racing_greyhound_race_sprint_v2",
     "policy_sha256": "e614eef2c0592da4390eac81c1b4402bb3a70e47b449706eafd31b25c88bff7c",
     "source": "store",
     "tier": "release",
@@ -8207,7 +8213,7 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_greyhound_base_walk_v1",
+    "name": "racing_greyhound_walk_v2",
     "policy_sha256": "d851797506fe5757ef1661f7380de26c1d4e6a9c48ce1a6b91625fca78dc3a29",
     "source": "store",
     "tier": "release",
@@ -8237,7 +8243,7 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_panther_run_v1",
+    "name": "racing_panther_run_v2",
     "policy_sha256": "3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c",
     "source": "store",
     "tier": "release",
@@ -8297,7 +8303,7 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "racing_panther_walk_v1",
+    "name": "racing_panther_walk_v2",
     "policy_sha256": "aea38bf9548d102fef9a6f71b2725ef2e10c760ae15eb22359c956e88e6ef3db",
     "source": "store",
     "tier": "release",
@@ -8606,7 +8612,7 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "robot_ostrich_racer_track_sprint_v1",
+    "name": "robot_ostrich_racer_track_sprint_v2",
     "policy_sha256": "c153d3a8220e789a9dba6365c8ca6d2a2cc82bd8fefbc8d7575283c1a5d027f5",
     "source": "store",
     "tier": "release",

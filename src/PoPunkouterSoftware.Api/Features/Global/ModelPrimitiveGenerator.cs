@@ -408,7 +408,49 @@ public sealed partial class ModelPrimitiveGenerator(
                    "Pair EVERY internal joint with a matching <position> actuator in <actuator> so all joints can move.";
         }
 
+        if (RequiresSteeringJoints(preview) && IsPitchOnlyMjcf(preview.Mjcf))
+        {
+            return "Legged creature has pitch-only (axis=\"0 1 0\") leg joints and cannot steer or turn sharply around curves. " +
+                   "Add hip abduction/roll (axis=\"1 0 0\", range \"-0.6 0.6\", e.g. fl_hip/fr_hip/rl_hip/rr_hip on quadrupeds) " +
+                   "and/or hip yaw (axis=\"0 0 1\", range \"-0.45 0.45\" on bipeds/striders) steering joints with matching <position> actuators.";
+        }
+
         return null;
+    }
+
+    /// <summary>True for legged creatures (non-worm, non-wheeled) that need roll/yaw steering axes in addition to forward pitch.</summary>
+    public static bool RequiresSteeringJoints(ModelGeneratePreviewDto preview)
+    {
+        var kind = preview.Kind?.Trim().ToLowerInvariant() ?? "";
+        var category = preview.Category?.Trim().ToLowerInvariant() ?? "";
+        if (kind is "worm" or "wheeled")
+            return false;
+        return kind is "quadruped" or "arachnid" || category == "creature";
+    }
+
+    /// <summary>True when an MJCF defines 4+ named internal joints and every explicit axis is pure pitch (0, ±1, 0).</summary>
+    public static bool IsPitchOnlyMjcf(string? mjcf)
+    {
+        if (string.IsNullOrWhiteSpace(mjcf))
+            return false;
+        var namedWithAxis = 0;
+        var hasSteeringAxis = false;
+        foreach (Match m in NamedJointAxis().Matches(mjcf))
+        {
+            var parts = m.Groups[1].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 3)
+                continue;
+            if (!double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var ax)
+                || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var ay)
+                || !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var az))
+                continue;
+            namedWithAxis++;
+            if (Math.Abs(ax) > 0.25 || Math.Abs(az) > 0.25)
+                hasSteeringAxis = true;
+            else if (Math.Abs(ay) < 0.25)
+                hasSteeringAxis = true;
+        }
+        return namedWithAxis >= 4 && !hasSteeringAxis;
     }
 
     /// <summary>Non-blocking morphology sanity warnings shown beside the 3D preview before saving.</summary>
@@ -428,6 +470,9 @@ public sealed partial class ModelPrimitiveGenerator(
             {
                 warnings.Add($"{kind} has only {preview.Actuators} actuator(s); fewer than 8 motors often struggles to balance or walk.");
             }
+
+            if (RequiresSteeringJoints(preview) && IsPitchOnlyMjcf(preview.Mjcf))
+                warnings.Add("All leg joints are pitch-only (axis=\"0 1 0\"); add hip roll (axis=\"1 0 0\") or hip yaw (axis=\"0 0 1\") joints so it can steer and turn cleanly in all directions.");
         }
 
         if (preview.MassKg is > 0 and < 0.05)
@@ -460,6 +505,9 @@ public sealed partial class ModelPrimitiveGenerator(
 
     [GeneratedRegex(@"\b(?:rigid\s+(?:object|prop|furniture|only|body)|static\s+(?:object|prop|furniture)|0\s+joints?|no\s+joints?|zero\s+joints?|without\s+joints?|no\s+motors?|no\s+actuators?|unmoving|immobile|non-?articulated|unarticulated)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ExplicitlyRigidPrompt();
+
+    [GeneratedRegex(@"<joint\b(?=[^>]*\bname\s*=\s*""[^""]+"")[^>]*\baxis\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedJointAxis();
 
     private const string SystemPrompt = """
         You are an expert MuJoCo 4.1.0 physics model designer for the UNITE framework.
@@ -509,10 +557,16 @@ public sealed partial class ModelPrimitiveGenerator(
              * Items with doors, drawers, lids, or arms (cabinets, chests, lamps, appliances): add motorized hinge/slide joints
                (damping >= 0.5) on those moving parts, and add articulated legs/feet when helpful so the item can also locomote.
              * Only generate 0 internal joints and no <actuator> block when the user explicitly requests a rigid/static 0-joint prop.
-        8. Walking / locomotion joint axes:
-           - Because forward is +X and up is +Z, leg hip-pitch and knee-pitch hinges that swing legs forward and backward
-             along +X MUST use axis="0 1 0" (pitch around +Y). Never put walking pitch joints on axis="1 0 0" (that is
-             sideways roll along Y and prevents forward locomotion).
+        8. Omnidirectional walking & steering joint axes (CRITICAL):
+           - Forward is +X, left is +Y, up is +Z.
+           - Pitch hinges that swing legs forward/backward along +X MUST use axis="0 1 0" (pitch around +Y).
+           - EVERY legged creature MUST ALSO include lateral/turning steering joints so it can turn left, turn right,
+             and move in all directions (NEVER build a pitch-only legged creature where all joints are axis="0 1 0"):
+             * Quadrupeds (fl, fr, rl, rr): <leg>_hip MUST be hip abduction/roll on axis="1 0 0" (range "-0.6 0.6"),
+               followed by <leg>_thigh hip-pitch on axis="0 1 0" and <leg>_calf knee-pitch on axis="0 1 0" (12 DoF, like Go2).
+             * Bipeds / humanoids / striders (ostrich, kangaroo, etc.): include hip yaw (axis="0 0 1", range "-0.45 0.45")
+               and/or hip roll (axis="1 0 0", range "-0.45 0.45") on each leg alongside hip-pitch and knee-pitch (axis="0 1 0").
+             * Arachnids / multi-legged: <leg>_coxa MUST use yaw (axis="0 0 1") with <leg>_femur and <leg>_tibia pitching.
            - Place hip/knee joints so legs have clean ground clearance and distinct upper/lower segments with rubber feet.
         9. Archetype joint naming (use when applicable):
            - kind="worm": seg1_pitch, seg1_yaw, ..., up to seg6_yaw (2-7 segments).

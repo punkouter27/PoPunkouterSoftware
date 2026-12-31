@@ -2,6 +2,21 @@
   "_comment": "Written by unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-robot-ostrich-racer-track-sprint-20261229-152809",
+      "title": "UNITE: walk on robot_ostrich_racer",
+      "brain": "robot_ostrich_racer_track_sprint_20261229_152809",
+      "app": "UNITE",
+      "creature": "robot_ostrich_racer",
+      "skill": "walk",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
       "slug": "unite-robot-ostrich-racer-aero-lean-20261230-094907",
       "title": "UNITE: lean_bow on robot_ostrich_racer",
       "brain": "robot_ostrich_racer_aero_lean_20261230_094907",
@@ -29,7 +44,7 @@
       "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
+      "before": "policy"
     },
     {
       "slug": "unite-racing-panther-stand-20261230-205621",
@@ -59,7 +74,67 @@
       "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
+      "slug": "unite-racing-greyhound-race-sprint-20261229-044415",
+      "title": "UNITE: run on racing_greyhound",
+      "brain": "racing_greyhound_race_sprint_20261229_044415",
+      "app": "UNITE",
+      "creature": "racing_greyhound",
+      "skill": "run",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
+      "slug": "unite-racing-greyhound-base-walk-20261229-031454",
+      "title": "UNITE: walk on racing_greyhound",
+      "brain": "racing_greyhound_base_walk_20261229_031454",
+      "app": "UNITE",
+      "creature": "racing_greyhound",
+      "skill": "walk",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
+    },
+    {
+      "slug": "unite-racing-cheetah-race-sprint-20261229-084913",
+      "title": "UNITE: run on racing_cheetah",
+      "brain": "racing_cheetah_race_sprint_20261229_084913",
+      "app": "UNITE",
+      "creature": "racing_cheetah",
+      "skill": "run",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
+    },
+    {
+      "slug": "unite-racing-cheetah-base-walk-20261229-041737",
+      "title": "UNITE: walk on racing_cheetah",
+      "brain": "racing_cheetah_base_walk_20261229_041737",
+      "app": "UNITE",
+      "creature": "racing_cheetah",
+      "skill": "walk",
+      "date": "2026-12-30",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": "policy"
     },
     {
       "slug": "unite-racing-beetle-bot-finish-cheer-20261230-044928",
@@ -287,21 +362,6 @@
       "before": null
     },
     {
-      "slug": "unite-robot-ostrich-racer-track-sprint-20261229-152809",
-      "title": "UNITE: walk on robot_ostrich_racer",
-      "brain": "robot_ostrich_racer_track_sprint_20261229_152809",
-      "app": "UNITE",
-      "creature": "robot_ostrich_racer",
-      "skill": "walk",
-      "date": "2026-12-29",
-      "unite": true,
-      "portable": true,
-      "passed": 10,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
       "slug": "unite-robot-ostrich-racer-quick-pivot-20261230-011909",
       "title": "UNITE: spin_pivot on robot_ostrich_racer",
       "brain": "robot_ostrich_racer_quick_pivot_20261230_011909",
@@ -387,21 +447,6 @@
       "unite": true,
       "portable": true,
       "passed": 7,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-racing-greyhound-race-sprint-20261229-044415",
-      "title": "UNITE: run on racing_greyhound",
-      "brain": "racing_greyhound_race_sprint_20261229_044415",
-      "app": "UNITE",
-      "creature": "racing_greyhound",
-      "skill": "run",
-      "date": "2026-12-29",
-      "unite": true,
-      "portable": true,
-      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -512,21 +557,6 @@
       "before": null
     },
     {
-      "slug": "unite-racing-greyhound-base-walk-20261229-031454",
-      "title": "UNITE: walk on racing_greyhound",
-      "brain": "racing_greyhound_base_walk_20261229_031454",
-      "app": "UNITE",
-      "creature": "racing_greyhound",
-      "skill": "walk",
-      "date": "2026-12-29",
-      "unite": true,
-      "portable": true,
-      "passed": 10,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
       "slug": "unite-racing-cheetah-victory-bow-20261229-083414",
       "title": "UNITE: bow_play on racing_cheetah",
       "brain": "racing_cheetah_victory_bow_20261229_083414",
@@ -537,21 +567,6 @@
       "unite": true,
       "portable": true,
       "passed": 7,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-racing-cheetah-race-sprint-20261229-084913",
-      "title": "UNITE: run on racing_cheetah",
-      "brain": "racing_cheetah_race_sprint_20261229_084913",
-      "app": "UNITE",
-      "creature": "racing_cheetah",
-      "skill": "run",
-      "date": "2026-12-29",
-      "unite": true,
-      "portable": true,
-      "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
       "before": null
@@ -653,21 +668,6 @@
       "app": "UNITE",
       "creature": "racing_cheetah",
       "skill": "hold_centre",
-      "date": "2026-12-29",
-      "unite": true,
-      "portable": true,
-      "passed": 10,
-      "conditions": 10,
-      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-racing-cheetah-base-walk-20261229-041737",
-      "title": "UNITE: walk on racing_cheetah",
-      "brain": "racing_cheetah_base_walk_20261229_041737",
-      "app": "UNITE",
-      "creature": "racing_cheetah",
-      "skill": "walk",
       "date": "2026-12-29",
       "unite": true,
       "portable": true,
