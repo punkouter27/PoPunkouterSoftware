@@ -79,6 +79,15 @@ public sealed partial class PortfolioApiClient
         return resp.IsSuccessStatusCode ? null : await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).";
     }
 
+    /// <summary>Removes an open model/decision request from the shared Software Factory queue.</summary>
+    public async Task<(FactoryStatusDto? Status, string? Problem)> DeleteFactoryRequestAsync(string id, CancellationToken ct = default)
+    {
+        using var resp = await _http.DeleteAsync($"/api/global/factory/requests/{Uri.EscapeDataString(id)}", ct);
+        if (!resp.IsSuccessStatusCode)
+            return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Delete failed ({(int)resp.StatusCode}).");
+        return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.FactoryStatusDto, ct), null);
+    }
+
     /// <summary>Starts the factory in GO mode: enables automated model/behavior creation and queue processing.</summary>
     public Task<(FactoryStatusDto? Status, string? Problem)> StartFactoryGoAsync(CancellationToken ct = default) =>
         PostFactoryAsync("/api/global/factory/pause",

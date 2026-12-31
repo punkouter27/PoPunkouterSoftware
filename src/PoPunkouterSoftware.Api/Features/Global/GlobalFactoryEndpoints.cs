@@ -369,9 +369,10 @@ internal static class GlobalFactoryEndpoints
         var controlsNode = await controlsTask;
         var (priorities, labels) = await prioritiesTask;
         var cloudRequests = await requestsTask;
+        var deletedRequestIds = await cloud.ReadDeletedRequestIdsAsync(ct);
         var checkRequestedAt = await checkTask;
         var attemptResets = await resetsTask;
-        FactoryStatusReader.ApplyCloudOverlay(remote, controlsNode, priorities, labels, cloudRequests, checkRequestedAt, attemptResets);
+        FactoryStatusReader.ApplyCloudOverlay(remote, controlsNode, priorities, labels, cloudRequests, checkRequestedAt, attemptResets, deletedRequestIds);
 
         // Azure-managed factory is cloud-only: strip laptop CPU/GPU from controls, compute chips, and idle lanes.
         var savedDevices = controlsNode is null ? null : FactoryControls.Parse(controlsNode).Devices;

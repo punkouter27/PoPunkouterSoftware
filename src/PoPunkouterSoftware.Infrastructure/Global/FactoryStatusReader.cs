@@ -503,9 +503,10 @@ public static class FactoryStatusReader
         IReadOnlyDictionary<string, string>? priorityLabels,
         JsonArray? cloudRequests = null,
         DateTimeOffset? checkRequestedAt = null,
-        IReadOnlyDictionary<string, DateTimeOffset>? attemptResets = null)
+        IReadOnlyDictionary<string, DateTimeOffset>? attemptResets = null,
+        IReadOnlyCollection<string>? deletedRequestIds = null)
     {
-        FactoryCharter.OverlayCloudRequests(status, cloudRequests);
+        FactoryCharter.OverlayCloudRequests(status, cloudRequests, deletedRequestIds);
 
         if (controlsNode is not null)
         {

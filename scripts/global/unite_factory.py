@@ -4802,10 +4802,13 @@ def sync_priorities_with_azure(priorities_path: Path = PRIORITIES) -> bool:
 def sync_requests_from_azure(charter_path: Path = CHARTER) -> int:
     """Import cloud-submitted requests from Azure Table Storage (`_factory/requests`) into unite_factory.json."""
     ok, remote = _azure_download_factory_doc("requests", "_factory/requests.json")
-    if not ok or not isinstance(remote, dict):
+    if not ok or not isinstance(remote, dict) or not charter_path.is_file():
         return 0
-    cloud_reqs = remote.get("requests")
-    if not isinstance(cloud_reqs, list) or not cloud_reqs or not charter_path.is_file():
+    cloud_reqs = remote.get("requests") if isinstance(remote.get("requests"), list) else []
+    deleted_ids = {
+        str(x).lower() for x in (remote.get("deleted") or []) if isinstance(x, str) and x.strip()
+    }
+    if not cloud_reqs and not deleted_ids:
         return 0
     try:
         charter = json.loads(charter_path.read_text(encoding="utf-8"))
@@ -4816,18 +4819,28 @@ def sync_requests_from_azure(charter_path: Path = CHARTER) -> int:
     reqs = charter.get("requests")
     if not isinstance(reqs, list):
         reqs = []
+    changed = False
+    if deleted_ids:
+        kept = [
+            r for r in reqs
+            if not (isinstance(r, dict) and str(r.get("id") or "").lower() in deleted_ids)
+        ]
+        if len(kept) != len(reqs):
+            reqs = kept
+            changed = True
     seen = {r.get("id") for r in reqs if isinstance(r, dict) and isinstance(r.get("id"), str)}
     added = 0
     for entry in cloud_reqs:
         if not isinstance(entry, dict):
             continue
         rid = entry.get("id")
-        if not isinstance(rid, str) or not rid or rid in seen:
+        if not isinstance(rid, str) or not rid or rid in seen or rid.lower() in deleted_ids:
             continue
         reqs.append(dict(entry))
         seen.add(rid)
         added += 1
-    if added > 0:
+        changed = True
+    if changed:
         charter["requests"] = reqs
         _write_json_atomic(charter_path, charter)
     return added

@@ -398,7 +398,17 @@ public sealed class UniteFactoryCloudStore(
         }
     }
 
-    /// <summary>Removes a request by <paramref name="id"/> from Azure Table Storage (<c>_factory/requests</c>, mirrored to Blob).</summary>
+    /// <summary>Reads deleted request IDs from Azure Table Storage (<c>_factory/requests</c>).</summary>
+    public async Task<HashSet<string>> ReadDeletedRequestIdsAsync(CancellationToken ct)
+    {
+        if (!IsEnabled)
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (_requestsCached.At == default || DateTimeOffset.UtcNow - _requestsCached.At >= ControlCacheFor)
+            _ = await ReadRequestsAsync(ct);
+        return ParseDeletedRequestIds(_requestsCached.RawJson);
+    }
+
+    /// <summary>Removes a request by <paramref name="id"/> from Azure Table Storage (<c>_factory/requests</c>, mirrored to Blob) and records a delete tombstone so stale status snapshots do not resurrect it.</summary>
     public async Task<(bool Ok, bool Removed, JsonArray? Requests, string? Error)> RemoveRequestAsync(string id, CancellationToken ct)
     {
         if (!IsEnabled)
@@ -410,13 +420,9 @@ public sealed class UniteFactoryCloudStore(
             var (readOk, raw) = await ReadDocAsync(RequestsRowKey, RequestsBlobName, ct);
             if (!readOk)
                 return (false, false, null, "Could not reach Azure storage to load existing requests.");
-            if (raw is null)
-                return (true, false, null, null);
 
-            var root = FactoryControls.ParseNode(raw);
-            if (root["requests"] is not JsonArray list)
-                return (true, false, null, null);
-
+            var root = raw is null ? new JsonObject() : FactoryControls.ParseNode(raw);
+            var list = root["requests"] as JsonArray ?? [];
             var removed = false;
             for (var i = list.Count - 1; i >= 0; i--)
             {
@@ -427,6 +433,17 @@ public sealed class UniteFactoryCloudStore(
                     removed = true;
                 }
             }
+            root["requests"] = list;
+
+            var deleted = root["deleted"] as JsonArray ?? [];
+            var alreadyDeleted = deleted.Any(n => n is JsonValue dv && dv.TryGetValue<string>(out var d)
+                && string.Equals(d, id, StringComparison.OrdinalIgnoreCase));
+            if (!alreadyDeleted)
+            {
+                deleted.Add(id);
+                removed = true;
+            }
+            root["deleted"] = deleted;
 
             if (!removed)
                 return (true, false, list.DeepClone().AsArray(), null);
@@ -610,6 +627,23 @@ public sealed class UniteFactoryCloudStore(
             return null;
         var root = FactoryControls.ParseNode(raw);
         return root["requests"] is JsonArray arr ? arr.DeepClone().AsArray() : null;
+    }
+
+    private static HashSet<string> ParseDeletedRequestIds(string? raw)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(raw))
+            return set;
+        var root = FactoryControls.ParseNode(raw);
+        if (root["deleted"] is JsonArray arr)
+        {
+            foreach (var item in arr)
+            {
+                if (item is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s))
+                    set.Add(s);
+            }
+        }
+        return set;
     }
 
     private static DateTimeOffset? ParseCheckRequestedAt(string? raw)

@@ -91,9 +91,18 @@ public static partial class FactoryCharter
         return (id, errors);
     }
 
-    /// <summary>Merges requests submitted on the Azure site into <paramref name="status"/> without duplicates.</summary>
-    public static void OverlayCloudRequests(FactoryStatusDto status, JsonArray? cloudRequests)
+    /// <summary>Merges requests submitted on the Azure site into <paramref name="status"/> without duplicates, and removes deleted request IDs.</summary>
+    public static void OverlayCloudRequests(FactoryStatusDto status, JsonArray? cloudRequests, IReadOnlyCollection<string>? deletedIds = null)
     {
+        if (deletedIds is { Count: > 0 })
+        {
+            var dead = deletedIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            status.Requests.RemoveAll(r => !string.IsNullOrWhiteSpace(r.Id) && dead.Contains(r.Id));
+            status.Queue.RemoveAll(q =>
+                q.Id is { Length: > 8 } qid
+                && qid.StartsWith("request:", StringComparison.OrdinalIgnoreCase)
+                && dead.Contains(qid["request:".Length..]));
+        }
         if (cloudRequests is null || cloudRequests.Count == 0)
             return;
         var seen = status.Requests.Select(r => r.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);

@@ -261,6 +261,33 @@ public partial class GlobalFactory
 
     private async Task RemoveAsync(FactoryQueueDto row)
     {
+        if (TrainingQueueText.RequestId(row) is { Length: > 0 } reqId)
+        {
+            _acting = true;
+            try
+            {
+                var (status, problem) = await Api.DeleteFactoryRequestAsync(reqId, _cts?.Token ?? default);
+                if (problem is not null)
+                {
+                    Notifications.Notify(NotificationSeverity.Error, $"Could not delete {TrainingQueueText.Behaviour(row)}", problem, 8000);
+                    return;
+                }
+                if (status is not null)
+                    _data = status;
+                Notifications.Notify(NotificationSeverity.Success, "Deleted", $"Removed model request {TrainingQueueText.Behaviour(row)}.", 6000);
+                Api.InvalidateGlobal();
+                await LoadAsync();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+            {
+                Notifications.Notify(NotificationSeverity.Error, $"Could not delete {TrainingQueueText.Behaviour(row)}", ex.Message, 8000);
+            }
+            finally
+            {
+                _acting = false;
+            }
+            return;
+        }
         if (row.Behaviour is not { Length: > 0 } id)
             return;
         _acting = true;

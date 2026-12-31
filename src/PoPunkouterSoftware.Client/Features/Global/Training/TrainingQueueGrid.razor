@@ -448,8 +448,10 @@
     /// <summary>The row that starts next: the first one waiting with nothing in its way.</summary>
     private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q => q.Status is null or "" or "queued" && q.WaitingFor is null);
 
-    /// <summary>Only a behaviour added on Home/Factory: the factory would add its own work items back.</summary>
-    private bool CanRemove(FactoryQueueDto q) => q.Kind == "behaviour" && !string.IsNullOrEmpty(q.Behaviour) && q.Status != "training" && LiveOf(q) is null;
+    /// <summary>Behaviours added on Home/Factory, plus open model requests (<c>request:*</c>), can be deleted from the queue UI.</summary>
+    private bool CanRemove(FactoryQueueDto q) =>
+        (q.Kind == "behaviour" && !string.IsNullOrEmpty(q.Behaviour) && q.Status != "training" && LiveOf(q) is null)
+        || (TrainingQueueText.RequestId(q) is { Length: > 0 } && q.Status != "building" && LiveOf(q) is null);
 
     private void OnRowRender(RowRenderEventArgs<FactoryQueueDto> args)
     {
