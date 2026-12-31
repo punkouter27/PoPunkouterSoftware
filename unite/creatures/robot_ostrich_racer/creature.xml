@@ -103,6 +103,10 @@
       </body>
     </body>
   </worldbody>
+  <contact>
+    <exclude body1="torso" body2="left_hip" />
+    <exclude body1="torso" body2="right_hip" />
+  </contact>
   <actuator>
     <position name="neck_pitch_act" joint="neck_pitch" ctrlrange="-0.5 0.7" kp="40" kv="6" forcerange="-60 60" />
     <position name="head_pitch_act" joint="head_pitch" ctrlrange="-0.4 0.4" kp="25" kv="4" forcerange="-30 30" />

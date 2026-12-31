@@ -1369,10 +1369,13 @@ def _build_export_module(
     bake_action_scale: bool = False,
 ):
     """Build the exact PyTorch module to export to ONNX (plain actor or self-contained obs/norm/policy/postproc)."""
+    import peft_adapters as PEFT  # noqa: PLC0415
     import torch
     import torch.nn as nn
 
     actor = model.actor.cpu().eval()
+    if PEFT.has_peft_adapters(actor):
+        actor = PEFT.merge_peft_adapters(actor).cpu().eval()
     has_obs_norm = obs_norm_kind == "rms" and getattr(model, "obs_norm", None) is not None
     if not (has_obs_norm or obs_clip is not None or action_clip_in_graph or bake_action_scale):
         return actor
@@ -2484,6 +2487,35 @@ def train(args) -> int:
     if args.resume_from:
         lr, parent_sha = _load_resume_checkpoint(model, opt, opt_v, resume_ckpt, app_id, n_obs, args, device, torch)
 
+    peft_rank = int(getattr(args, "peft_rank", 0) or 0)
+    if peft_rank > 0:
+        import peft_adapters as PEFT  # noqa: PLC0415
+
+        peft_alpha = float(getattr(args, "peft_alpha", 16.0) or 16.0)
+        p_stats = PEFT.inject_peft_adapters(model.actor, rank=peft_rank, alpha=peft_alpha)
+        model.to(device)
+        trainable_actor_only = [p for p in model.actor.parameters() if p.requires_grad]
+        opt = torch.optim.Adam(trainable_actor_only + [model.log_std], lr=lr)
+        print(
+            f"[UNITE #8 PEFT] LoRA adapters injected: rank={peft_rank} alpha={peft_alpha} "
+            f"layers={p_stats['wrapped_layers']} trainable={p_stats['trainable_params']}/{p_stats['total_params']}",
+            flush=True,
+        )
+
+    amp_disc = None
+    amp_expert = None
+    amp_path = getattr(args, "amp_motions", None)
+    if amp_path is not None:
+        import amp_style as AMP  # noqa: PLC0415
+
+        amp_expert = AMP.load_amp_transitions(Path(amp_path), n_obs, device)
+        amp_disc = AMP.AmpDiscriminator(n_obs, grad_penalty=float(getattr(args, "amp_gp", 5.0) or 5.0)).to(device)
+        print(
+            f"[UNITE #9 AMP] loaded {amp_expert.shape[0]} reference transitions from {amp_path} "
+            f"(weight={float(getattr(args, 'amp_weight', 0.2) or 0.2):.2f})",
+            flush=True,
+        )
+
     start_iter, carried_steps, schedule_iters = 0, 0, None
     if cont_ckpt is not None:
         lr, start_iter, carried_steps, schedule_iters, parent_sha = _load_continue_checkpoint(
@@ -2630,6 +2662,23 @@ def train(args) -> int:
             term_sums, ep_rets_done, ep_lens_done, falls, mean_step_rew, steps_added = stats
             total_env_steps += steps_added
 
+            amp_stats = None
+            if amp_disc is not None and amp_expert is not None and steps_per_env >= 2:
+                f_obs, f_act, f_mu, f_logp, f_adv, f_ret = batch
+                seq_obs = f_obs[:, :n_obs].reshape(steps_per_env, args.num_envs, n_obs)
+                s_t = seq_obs[:-1].reshape(-1, n_obs)
+                s_next = seq_obs[1:].reshape(-1, n_obs)
+                r_amp_mid = amp_disc.style_reward(s_t, s_next).reshape(steps_per_env - 1, args.num_envs)
+                r_amp_full = torch.cat([r_amp_mid, r_amp_mid[-1:]], dim=0).reshape(-1)
+                w_amp = float(getattr(args, "amp_weight", 0.2) or 0.2)
+                f_ret = f_ret + w_amp * r_amp_full
+                f_adv = f_adv + w_amp * (r_amp_full - r_amp_full.mean())
+                f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
+                batch = (f_obs, f_act, f_mu, f_logp, f_adv, f_ret)
+                pol_pairs = torch.cat([s_t, s_next], dim=-1)
+                amp_stats = amp_disc.update(pol_pairs, amp_expert)
+                amp_stats["amp_rew"] = round(float(r_amp_mid.mean().item()), 4)
+
             critic_only = it <= critic_only_until  # after a reference warm-up: the critic catches up first
             lr, kl, loss_v_sum, n_upd = _ppo_update(
                 model,
@@ -2690,10 +2739,15 @@ def train(args) -> int:
             if it == 1 or it == iters or it % max(1, iters // 100) == 0 or (wall_s - last_print_wall) >= 15.0:
                 last_print_wall = wall_s
                 stage_label = f"harden {harden_level:.2f}" if stage == "harden" else f"{stage:10s}"
+                amp_note = (
+                    f" amp_rew={amp_stats['amp_rew']:.2f} amp_acc={amp_stats['amp_exp_acc']:.2f}/{amp_stats['amp_pol_acc']:.2f}"
+                    if amp_stats is not None
+                    else ""
+                )
                 print(
                     f"  iter {it:4d}/{iters} [{stage_label}] steps={total_env_steps} "
                     f"ret={row['mean_return']:.2f} ep={row['mean_ep_len_s']:.2f}s falls/min={row['fall_rate']:.1f} "
-                    f"lr={lr:.1e} std={row['action_std']:.2f} wall={wall_s:.1f}s",
+                    f"lr={lr:.1e} std={row['action_std']:.2f} wall={wall_s:.1f}s{amp_note}",
                     flush=True,
                 )
 
@@ -3500,6 +3554,21 @@ def main() -> int:
         help="opt-in: bake default + clip(a)*action_scale + soft-limit clamp into ONNX (action_space='joint_targets'; "
         "refused by legacy hosts expecting raw actions)",
     )
+    ap.add_argument(
+        "--amp-motions",
+        type=Path,
+        default=None,
+        help="Item #9: optional .npz/.pt retargeted reference clips for AMP athletic-style discriminator reward",
+    )
+    ap.add_argument("--amp-weight", type=float, default=0.2, help="AMP style reward blend weight (default 0.2)")
+    ap.add_argument("--amp-gp", type=float, default=5.0, help="AMP discriminator gradient penalty weight (default 5.0)")
+    ap.add_argument(
+        "--peft-rank",
+        type=int,
+        default=0,
+        help="Item #8: LoRA PEFT adapter rank on frozen actor layers (0 = disabled; merged before ONNX export)",
+    )
+    ap.add_argument("--peft-alpha", type=float, default=16.0, help="LoRA PEFT scaling alpha (default 16.0)")
     a = ap.parse_args()
     if a.reward_scale:  # in the environment, so spawned env workers and the GPU pool use the same weights
         os.environ[T.REWARD_SCALE_ENV] = a.reward_scale

@@ -156,6 +156,7 @@ class WarpEnvPool:
     push_back_frac = None  # == RealEarthEnv.push_back_frac; the trainer sets it from --push-back-frac
     slope_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.slope_on_prob; the trainer sets it from --slope-on-prob
     harden_level = 0.0  # == RealEarthEnv.harden_level; the trainer sets it during --harden
+    latency_jitter_prob = 0.0  # Item #11: per-step DDS packet jitter prob within [0, max_delay] (0.0 = constant)
 
     def set_harden(self, level: float) -> None:
         self.harden_level = float(min(1.0, max(0.0, level)))
@@ -383,6 +384,7 @@ class WarpEnvPool:
         )
         self.hist = z(self.max_delay + 1, N, self.n_roles, dt=torch.float32)  # hist[k] = raw action k steps ago
         self.delay = z(N, dt=torch.long)
+        self._env_arange = torch.arange(N, device=dev)  # preallocated index buffer (zero per-step alloc)
         self.dr = z(N)  # each episode's dr_scale (obs noise uses it, as RealEarthEnv does)
         self.step_count = z(N, dt=torch.long)
         self.gait_phase = z(N)
@@ -982,7 +984,12 @@ class WarpEnvPool:
         prev = self.prev_act
         self.hist = torch.roll(self.hist, 1, 0)
         self.hist[0] = act
-        applied = self.hist[self.delay, torch.arange(self.N, device=self.dev)]
+        eff_delay = self.delay
+        if self.latency_jitter_prob > 0.0 and self.max_delay > 0:
+            j_on = (self.dr > 0.0) & (torch_rand(self, self.N) < float(self.latency_jitter_prob))
+            j_step = torch.where(torch_rand(self, self.N) < 0.5, -1, 1)
+            eff_delay = torch.where(j_on, (self.delay + j_step).clamp(0, self.max_delay), self.delay)
+        applied = self.hist[eff_delay, self._env_arange]
         self.prev_act = act
         ri = self.act_ri
         a = applied[:, ri].double().clamp(self.clip_lo, self.clip_hi)
@@ -1007,30 +1014,29 @@ class WarpEnvPool:
         return (delta / self.scale.clamp_min(1e-6)).clamp(self.clip_lo, self.clip_hi).float()
 
     def _push(self) -> None:
+        """Branchless GPU push disturbance (zero .nonzero() / CUDA stream sync inside step_tensor)."""
         torch = self.torch
         self.push_timer -= 1
         hit = (self.push_mps > 0.0) & (self.push_timer <= 0)
-        ids = hit.nonzero().squeeze(-1)
-        k = int(ids.numel())
-        if k == 0:
-            return
-        ang = self._u(-math.pi, math.pi, k)
+        hit_f = hit.to(self.qvel.dtype)
+        ang = self._u(-math.pi, math.pi, self.N)
         if self.push_back_frac is not None and self.qpos.shape[1] >= 7:  # RealEarthEnv: into the rear half
-            q = self.qpos[ids, 3:7].double()
+            q = self.qpos[:, 3:7].double()
             yaw = torch.atan2(2.0 * (q[:, 0] * q[:, 3] + q[:, 1] * q[:, 2]), 1.0 - 2.0 * (q[:, 2] ** 2 + q[:, 3] ** 2))
-            back = torch_rand(self, k) < self.push_back_frac
+            back = torch_rand(self, self.N) < self.push_back_frac
             ang = torch.where(back, yaw + math.pi + 0.5 * ang, ang)
-        p = self.push_mps[ids]
-        self.qvel[ids, 0] += (p * torch.cos(ang)).to(self.qvel.dtype)
-        self.qvel[ids, 1] += (p * torch.sin(ang)).to(self.qvel.dtype)
+        p = self.push_mps
+        self.qvel[:, 0] += (p * torch.cos(ang)).to(self.qvel.dtype) * hit_f
+        self.qvel[:, 1] += (p * torch.sin(ang)).to(self.qvel.dtype) * hit_f
         if self.harden_level > 0.0 and not self.posture_on and self.qvel.shape[1] >= 6:
             ref_max = max(1e-6, float(self.env_def["randomisation_min"]["push_max_mps"][1]))
             ang_mag = (HARDEN_ANG_PUSH_MAX * float(self.harden_level)) * (p / ref_max).clamp(max=1.0)
-            tang = self._u(-math.pi, math.pi, k)
-            self.qvel[ids, 3] += (ang_mag * torch.cos(tang)).to(self.qvel.dtype)
-            self.qvel[ids, 4] += (ang_mag * torch.sin(tang)).to(self.qvel.dtype)
+            tang = self._u(-math.pi, math.pi, self.N)
+            self.qvel[:, 3] += (ang_mag * torch.cos(tang)).to(self.qvel.dtype) * hit_f
+            self.qvel[:, 4] += (ang_mag * torch.sin(tang)).to(self.qvel.dtype) * hit_f
         plo, phi = self._push_interval_bounds()
-        self.push_timer[ids] = torch.round(self._u(plo, phi, k) / self.control_dt).long()
+        next_timer = torch.round(self._u(plo, phi, self.N) / self.control_dt).long()
+        self.push_timer = torch.where(hit, next_timer, self.push_timer)
 
     def outcome(self, act, prev):
         """R36 terminated/truncated and the R38 terms (dict of (N,) float64), from the state after the physics."""

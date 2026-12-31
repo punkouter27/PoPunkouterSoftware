@@ -316,6 +316,34 @@ def verify_sidecar(onnx: Path, creature: str) -> tuple[bool, str]:
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
+def run_sim2sim_gate(onnx: Path, creature: str, *, strict_missing_deps: bool = False) -> tuple[bool, str]:
+    """Run standalone CPU MuJoCo + ORT Sim2Sim verification (Item #13) before blob publish."""
+    tool = UNITE / "tools" / "sim2sim_gate.py"
+    if not tool.is_file():
+        return (False, "sim2sim_gate.py missing") if strict_missing_deps else (True, "sim2sim_gate.py absent (skipped)")
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(tool),
+            str(onnx),
+            "--creature",
+            creature,
+            "--episodes",
+            "1",
+            "--episode-s",
+            "1.0",
+            "--verify-sidecar",
+            "--no-fall-check",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0 and not strict_missing_deps and "ModuleNotFoundError" in out:
+        return True, f"sim2sim_gate skipped (optional runtime deps missing in {sys.executable})"
+    return r.returncode == 0, out
+
+
 def _hits(ix: dict, key: str) -> list[dict]:
     return [b for b in ix["brains"] if b["name"] == key or b["policy_sha256"].startswith(key.lower())]
 
@@ -686,6 +714,15 @@ def cmd_publish(a) -> int:
     if not ok and not a.legacy:
         print(f"REFUSED: the sidecar check failed (publish with --legacy only for a refused-by-design brain)\n{text}")
         return 1
+    force_gate = bool(getattr(a, "sim2sim_gate", False))
+    skip_gate = bool(getattr(a, "skip_sim2sim_gate", False)) or os.environ.get("UNITE_SKIP_SIM2SIM_GATE") == "1"
+    if not a.legacy and not skip_gate and (force_gate or creature == "unitree_r1_a5"):
+        g_ok, g_text = run_sim2sim_gate(onnx, creature, strict_missing_deps=force_gate)
+        if not g_ok:
+            print(f"REFUSED: standalone Sim2Sim CPU MuJoCo gate failed (pass --skip-sim2sim-gate to bypass)\n{g_text}")
+            return 1
+        if g_text:
+            print(f"  {g_text}")
     files = [onnx, side]
     card = onnx.parent / sc["training_card"] if sc.get("training_card") else onnx.with_suffix(".training.json")
     if card.is_file():
@@ -1399,6 +1436,16 @@ def main() -> int:
     p.add_argument("--no-model", action="store_true", help="do not store the model snapshot with the brain")
     p.add_argument(
         "--local-only", action="store_true", help="store only in the local cache and index (no Azure upload)"
+    )
+    p.add_argument(
+        "--sim2sim-gate",
+        action="store_true",
+        help="require standalone CPU MuJoCo + ORT Sim2Sim gate before publish (default on for unitree_r1_a5)",
+    )
+    p.add_argument(
+        "--skip-sim2sim-gate",
+        action="store_true",
+        help="bypass standalone CPU MuJoCo Sim2Sim gate on publish",
     )
     p = sub.add_parser("fetch")
     p.add_argument("key", help="brain name or policy_sha256 prefix")

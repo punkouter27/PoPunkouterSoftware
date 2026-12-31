@@ -9,21 +9,113 @@ on:
   push:
     branches: [master]
     paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**', 'runs/**']
+  pull_request:
+    branches: [master]
+    paths:
+      - 'unite/tools/**'
+      - 'unite/creatures/**'
+      - 'unite/training-envelope.json'
+      - 'unite/brains.json'
+      - 'scripts/gcp/**'
+      - '.github/workflows/deploy.yml'
+  workflow_call:
+    inputs:
+      policy_path:
+        description: 'Optional ONNX policy path (relative to repo) for standalone Sim2Sim gate'
+        required: false
+        type: string
+        default: ''
+      creature:
+        description: 'UNITE creature id (e.g. unitree_r1_a5)'
+        required: false
+        type: string
+        default: 'unitree_r1_a5'
   workflow_dispatch:
+    inputs:
+      build_nabla_image:
+        description: 'Build & push NablaMimic CUDA 12.8+ runner image to GHCR'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: deploy-master
-  cancel-in-progress: false
+  group: deploy-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
   TOOLS_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
+  NABLA_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-nabla-runner
 
 jobs:
+  unite-rl-gate:
+    name: UNITE RL Gate (#13 Sim2Sim, #17 MJCF Lint, #14 Warp Sync)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7
+        with:
+          python-version: '3.12'
+
+      - name: Install standalone CPU MuJoCo + ONNX Runtime gate deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install mujoco==4.2.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 pyyaml==6.0.4
+
+      - name: Run #13 standalone CPU Sim2Sim gate selftest (zero training imports)
+        run: python unite/tools/sim2sim_gate.py --selftest
+
+      - name: Run #13 caller policy Sim2Sim gate (workflow_call)
+        if: ${{ inputs.policy_path != '' }}
+        run: python unite/tools/sim2sim_gate.py "${{ inputs.policy_path }}" --creature "${{ inputs.creature }}" --verify-sidecar --record-failures unite/failure_replays
+
+      - name: Run #17 MJCF portability & MuJoCo-Menagerie strict lint gate
+        run: python unite/tools/check_creatures.py --lint-strict --bench
+
+      - name: Run #14/#11 MuJoCo-Warp CUDA-sync & privileged-channel lint
+        run: python unite/tools/check_warp_sync.py
+
+      - name: Run #15 NablaMimic GCP benchmark harness dry-run
+        run: python scripts/gcp/nabla/benchmark_nabla.py --dry-run
+
+      - name: Upload #16 MCAP failure replay artifacts on gate failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        with:
+          name: unite-rl-failure-replays
+          path: unite/failure_replays/**
+          if-no-files-found: ignore
+
+  build-nabla-image:
+    name: Build & Push NablaMimic CUDA 12.8+ Runner (GHCR)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_nabla_image == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+      - name: Build & push NablaMimic runner image (GHCR)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx create --name nabla-builder --driver docker-container --use
+          docker buildx build -f scripts/gcp/nabla/Dockerfile \
+            --cache-from "type=registry,ref=$NABLA_IMAGE:buildcache" \
+            --cache-to "type=registry,ref=$NABLA_IMAGE:buildcache,mode=max" \
+            -t "$NABLA_IMAGE:$GITHUB_SHA" -t "$NABLA_IMAGE:latest" \
+            --push .
+
   build-and-deploy:
     name: Build & Deploy
+    if: github.event_name != 'pull_request' && github.event_name != 'workflow_call'
+    needs: [unite-rl-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
