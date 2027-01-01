@@ -112,6 +112,29 @@ class FactoryHelpers(unittest.TestCase):
                 laptop_cpu_ready=False,
             )[0]
         )
+        dev, why = F.pick_fastest_device(
+            {"devices": ["colab_gpu", "gpu", "cpu"], "budget": budget},
+            bud,
+            2.0,
+            colab_ready=False,
+            gcp_gpu_ready=False,
+            gcp_cpu_ready=False,
+            gcp_cli_ready=False,
+        )
+        self.assertIsNone(dev)
+        self.assertIn("GCP CLI (gcloud) not authenticated", why)
+        self.assertNotIn("GCP CPU VM busy", why)
+
+        dev2, why2 = F.pick_fastest_device(
+            {"devices": ["cpu"], "budget": budget},
+            bud,
+            2.0,
+            gcp_cpu_ready=False,
+            gcp_cli_ready=True,
+            gcp_cpu_reason="GCP CPU check failed (gcloud auth/network)",
+        )
+        self.assertIsNone(dev2)
+        self.assertEqual(why2, "GCP CPU check failed (gcloud auth/network)")
 
     def test_models_added_on_home_are_taken_over_and_close_their_request(self):
         with tempfile.TemporaryDirectory() as d:

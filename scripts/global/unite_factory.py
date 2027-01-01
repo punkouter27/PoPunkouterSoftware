@@ -3930,8 +3930,14 @@ def maybe_launch(
     if colab_ok and not COLAB.warp_supported_skill(item.get("skill")):
         colab_ok = False
         colab_why = f"skill '{item.get('skill')}' requires CPU backend"
+    gcp_cli_ready = cloud is not None
     gcp_busy = gcp_busy or needs_colab(item, charter)
-    cpu_busy = True if gcp_busy else (cloud.cpu_vm_busy() if cloud is not None else True)
+    cpu_busy = True if gcp_busy else (cloud.cpu_vm_busy() if cloud is not None else None)
+    gcp_cpu_reason = (
+        "GCP CPU lane busy"
+        if gcp_busy
+        else ("GCP CPU check failed (gcloud auth/network)" if cpu_busy is None else "GCP CPU VM busy")
+    )
     can_laptop = site_up and bool(item.get("behaviour"))
     laptop_gpu_ok = can_laptop and has_local_nvidia_gpu()
     # Local laptop CPU only triggers as a fallback when no cloud job is currently running.
@@ -3944,11 +3950,13 @@ def maybe_launch(
         colab_ready=colab_ok,  # Headless Google Colab Pro+/Ultra GPU via google-colab-cli
         gcp_gpu_ready=(
             not gcp_busy
-            and cloud is not None
+            and gcp_cli_ready
             and gcp_gpu_enabled
             and COLAB.warp_supported_skill(item.get("skill"))
         ),
-        gcp_cpu_ready=(not gcp_busy and cloud is not None and cpu_busy is False),
+        gcp_cpu_ready=(not gcp_busy and gcp_cli_ready and cpu_busy is False),
+        gcp_cli_ready=gcp_cli_ready,
+        gcp_cpu_reason=gcp_cpu_reason,
         laptop_cpu_ready=laptop_cpu_ok,
         allowed_override=device_switches,
     )

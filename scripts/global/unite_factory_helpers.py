@@ -124,6 +124,8 @@ def pick_fastest_device(
     colab_ready: bool = False,
     gcp_gpu_ready: bool = False,
     gcp_cpu_ready: bool = True,
+    gcp_cli_ready: bool = True,
+    gcp_cpu_reason: str | None = None,
     laptop_cpu_ready: bool = False,
     allowed_override: list[str] | None = None,
 ) -> tuple[str | None, str]:
@@ -145,7 +147,9 @@ def pick_fastest_device(
             reasons.append("Colab GPU not connected")
         elif dev == "gpu":
             est_cost = run_cost(est_hours * 3600.0, "gpu", charter["budget"])
-            if not gcp_gpu_ready:
+            if not gcp_cli_ready:
+                reasons.append("GCP CLI (gcloud) not authenticated")
+            elif not gcp_gpu_ready:
                 reasons.append("GCP GPU unavailable/quota 0")
             elif (
                 budget["day_usd"] + est_cost > budget["day_cap_usd"]
@@ -156,8 +160,10 @@ def pick_fastest_device(
                 return "gpu", "Google Cloud Spot GPU"
         elif dev == "cpu":
             est_cost = run_cost(est_hours * 3600.0, "cpu", charter["budget"])
-            if not gcp_cpu_ready:
-                reasons.append("GCP CPU VM busy")
+            if not gcp_cli_ready:
+                reasons.append("GCP CLI (gcloud) not authenticated")
+            elif not gcp_cpu_ready:
+                reasons.append(gcp_cpu_reason or "GCP CPU VM busy")
             elif (
                 budget["day_usd"] + est_cost > budget["day_cap_usd"]
                 or budget["month_usd"] + est_cost > budget["month_cap_usd"]
