@@ -64,13 +64,14 @@ public partial class ModelImportPanel
 
     private static readonly ModeChoice[] Modes =
     [
-        new(ModeDescribe, "Describe it (AI)", "Describe a creature or object in words; AI builds it from simple shapes"),
-        new(ModePrimitive, "Pick a preset", "A ready-made worm, spider, chair or cabinet"),
+        new(ModeDescribe, "Describe it (AI)", "Describe a creature or object in words; AI builds it and starts training in one click"),
+        new(ModePrimitive, "Pick a preset", "Instant ready-made humanoid, worm, spider, chair or cabinet"),
         new(ModeUpload, "Upload a rigged mesh", "Your own .glb or .fbx with a skeleton, or a .zip of it with its textures"),
     ];
 
     private static readonly Choice[] PrimitiveKinds =
     [
+        new(ModelPrimitives.Humanoid, "Humanoid (bipedal, 18 motors)"),
         new(ModelPrimitives.Worm, "Worm (capsule segments)"),
         new(ModelPrimitives.Spider, "Spider (articulated legs)"),
         new(ModelPrimitives.Chair, "Chair (jointed legs, 8 motors)"),
@@ -101,6 +102,7 @@ public partial class ModelImportPanel
     private static readonly Choice[] Archetypes =
     [
         new("auto", "Auto-detect"),
+        new("humanoid", "Humanoid (bipedal, 2 legs)"),
         new("free", "Free (any joints / object)"),
         new("arachnid", "Arachnid (8 legs, 24 joints)"),
         new("worm", "Worm (segmented crawler)"),
@@ -110,6 +112,7 @@ public partial class ModelImportPanel
 
     private static readonly ExamplePrompt[] ExamplePrompts =
     [
+        new("Walking humanoid", "Bipedal humanoid robot with articulated torso, head, arms, hips, knees, and ankles built for stable upright walking.", "motorized_creature", "humanoid"),
         new("8-legged spider", "A black widow spider with an ellipsoid thorax and abdomen, red stripe, 4 red eyes, and 8 articulated three-segment legs.", "motorized_creature", "arachnid"),
         new("4-segment worm", "A bright teal 4-segment segmented worm with two eyes and pitch/yaw motors between segments.", "motorized_creature", "worm"),
         new("Dining chair", "A sturdy wooden dining chair with 4 articulated legs (hip and knee hinges), padded slate-blue seat cushion, and slatted backrest so it can walk and move around.", "articulated_object", "free"),
@@ -117,7 +120,7 @@ public partial class ModelImportPanel
     ];
 
     private string _mode = ModeDescribe;
-    private string _primitiveKind = ModelPrimitives.Worm;
+    private string _primitiveKind = ModelPrimitives.Humanoid;
     private int _segments = ModelPrimitives.DefaultSegments;
     private int _legs = ModelPrimitives.DefaultLegs;
     private bool _armrests;
@@ -159,9 +162,15 @@ public partial class ModelImportPanel
 
     private string EffectiveStarterKind => _mode switch
     {
-        ModeDescribe => !string.IsNullOrWhiteSpace(_preview?.Kind) ? _preview!.Kind! : (_genKind != "auto" ? _genKind : "free"),
+        ModeDescribe => !string.IsNullOrWhiteSpace(_preview?.Kind) ? _preview!.Kind!
+            : _genKind != "auto" ? _genKind
+            : _prompt.Contains("humanoid", StringComparison.OrdinalIgnoreCase) || _prompt.Contains("biped", StringComparison.OrdinalIgnoreCase) ? "humanoid"
+            : _prompt.Contains("spider", StringComparison.OrdinalIgnoreCase) ? "arachnid"
+            : _prompt.Contains("worm", StringComparison.OrdinalIgnoreCase) ? "worm"
+            : "free",
         ModePrimitive => _primitiveKind switch
         {
+            ModelPrimitives.Humanoid => "humanoid",
             ModelPrimitives.Worm => "worm",
             ModelPrimitives.Spider => "arachnid",
             _ => "free",
@@ -193,26 +202,32 @@ public partial class ModelImportPanel
                     opts.Add(new("skill:stand", "Stand (built-in)", "stand", null, DefaultOn: false));
                     break;
                 case "worm":
-                case "arachnid":
                     opts.Add(new("skill:crawl_patrol", "Crawl patrol (built-in)", "crawl_patrol", null, DefaultOn: true));
+                    break;
+                case "arachnid":
+                    opts.Add(new("skill:walk", "Walk / scuttle (built-in)", "walk", null, DefaultOn: true));
+                    opts.Add(new("skill:stand", "Stand (built-in)", "stand", null, DefaultOn: false));
                     break;
                 case "wheeled":
                     opts.Add(new("skill:walk", "Drive forward (built-in)", "walk", null, DefaultOn: true));
                     break;
                 default:
-                    foreach (var s in BehaviourSkills.Catalog.Where(s => s.BodyTypes.Contains(kind, StringComparer.Ordinal)).Take(3))
-                        opts.Add(new($"skill:{s.Id}", $"{s.Label} (built-in)", s.Id, null, DefaultOn: false));
+                    opts.Add(new("skill:walk", "Walk (built-in)", "walk", null, DefaultOn: true));
+                    opts.Add(new("skill:stand", "Stand (built-in)", "stand", null, DefaultOn: false));
                     break;
             }
 
             if (_mode == ModeDescribe && !string.IsNullOrWhiteSpace(_prompt))
             {
-                var defaultCustom = kind == "free" || opts.All(o => !o.DefaultOn);
+                var defaultCustom = opts.All(o => !o.DefaultOn);
                 opts.Add(new("from:prompt", "From description (AI)", null, _prompt.Trim(), DefaultOn: defaultCustom));
             }
             return opts;
         }
     }
+
+    private bool HasSelectedStarter =>
+        !IsEffectiveRigid && (StarterChipOptions.Any(IsStarterSelected) || !string.IsNullOrWhiteSpace(_customStarterText));
 
     private bool IsStarterSelected(StarterChipOption opt) =>
         _starterOverrides.TryGetValue(opt.Key, out var on) ? on : opt.DefaultOn;
@@ -296,6 +311,7 @@ public partial class ModelImportPanel
 
     private string SuggestedPresetId() => _primitiveKind switch
     {
+        ModelPrimitives.Humanoid => "humanoid",
         ModelPrimitives.Worm => $"worm{_segments}",
         ModelPrimitives.Spider => $"spider{_legs}",
         ModelPrimitives.Chair => _armrests ? "armchair" : "wood_chair",
@@ -500,6 +516,7 @@ public partial class ModelImportPanel
             if (!string.IsNullOrWhiteSpace(customPrompt))
                 tasks.Add((null, $"{modelName}: {GlobalFormat.Shorten(customPrompt, 42)}", customPrompt));
 
+            var startedLocal = false;
             foreach (var (builtIn, title, reqText) in tasks)
             {
                 var isCustom = string.IsNullOrWhiteSpace(builtIn);
@@ -534,13 +551,32 @@ public partial class ModelImportPanel
                     else if (!string.IsNullOrWhiteSpace(queueProblem))
                         notes.Add($"{saved.Title} queue warning: {queueProblem}");
                 }
+                else if (!startedLocal && !saved.NeedsCode)
+                {
+                    var trainResp = await Api.TrainBehaviourAsync(saved.Id, new BehaviourTrainRequest
+                    {
+                        Target = TrainingTargets.Laptop,
+                        Quick = true,
+                    }, _stop.Token);
+                    if (trainResp.Ok)
+                    {
+                        startedLocal = true;
+                        queued++;
+                    }
+                    else if (!string.IsNullOrWhiteSpace(trainResp.Output))
+                    {
+                        notes.Add(GlobalFormat.FirstLine(trainResp.Output));
+                    }
+                }
                 created.Add(saved.Title);
             }
 
             if (created.Count > 0)
             {
-                var prefix = queued > 0 ? "Auto-queued" : "Created";
-                _starterStatus = $"{prefix} {string.Join(", ", created)} in" + (notes.Count > 0 ? $" ({string.Join(" · ", notes)})" : "");
+                var prefix = startedLocal ? "Started local training for" : queued > 0 ? "Auto-queued" : "Created";
+                _starterStatus = $"{prefix} {string.Join(", ", created)}"
+                    + (CanQueueInCloudFactory ? " in" : ".")
+                    + (notes.Count > 0 ? $" ({string.Join(" · ", notes)})" : "");
             }
             else if (notes.Count > 0)
             {
@@ -598,7 +634,14 @@ public partial class ModelImportPanel
             }
             else
             {
-                _starterStatus = $"Created {saved.Title}. Track it in";
+                var trainResp = await Api.TrainBehaviourAsync(saved.Id, new BehaviourTrainRequest
+                {
+                    Target = TrainingTargets.Laptop,
+                    Quick = true,
+                }, _stop.Token);
+                _starterStatus = trainResp.Ok
+                    ? $"Started local training for {saved.Title}. Follow progress on UNITE Home or"
+                    : $"Created {saved.Title} ({GlobalFormat.FirstLine(trainResp.Output)}). Track it in";
             }
             await OnImported.InvokeAsync(modelId);
         }

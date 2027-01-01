@@ -804,15 +804,100 @@ public partial class GlobalUniteHome
         !string.IsNullOrWhiteSpace(_busyBehaviourId)
         && string.Equals(_busyBehaviourId, item.BehaviourId, StringComparison.Ordinal);
 
+    private UniteInventoryItemDto? _missingRewardBehaviour;
+
+    private string SuggestedBuiltInReward(UniteInventoryItemDto item)
+    {
+        var bodyType = _unite?.Creatures.FirstOrDefault(c => string.Equals(c.Id, item.ModelId, StringComparison.OrdinalIgnoreCase))?.Kind;
+        return BehaviourSkills.MatchBuiltIn(item.Name, bodyType)?.Id
+            ?? BehaviourSkills.DefaultBuiltInForBodyType(bodyType);
+    }
+
+    private async Task UseBuiltInRewardAndStartAsync(UniteInventoryItemDto item)
+    {
+        if (_busyBehaviourId is not null || string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        var beh = _behavioursList?.Behaviours.FirstOrDefault(b => string.Equals(b.Id, item.BehaviourId, StringComparison.Ordinal));
+        if (beh is null)
+            return;
+
+        _busyBehaviourId = item.BehaviourId;
+        _problem = null;
+        _missingRewardBehaviour = null;
+        StateHasChanged();
+        try
+        {
+            var fallbackSkill = SuggestedBuiltInReward(item);
+            var update = new UniteBehaviourEditRequest
+            {
+                Id = beh.Id,
+                Creature = UniteCreatures.OrDefault(beh.Creature),
+                Skill = fallbackSkill,
+                Title = beh.Title,
+                Requirements = beh.Requirements,
+                Importance = beh.Importance,
+                Queued = true,
+                MinTrainingHours = beh.MinTrainingHours,
+                ParentSkill = beh.ParentSkill,
+                HardenExtraTime = beh.HardenExtraTime,
+                UseSuperMimic = beh.UseSuperMimic,
+                UseLoRaPeft = beh.UseLoRaPeft,
+                UseAmpStyle = beh.UseAmpStyle,
+            };
+            var (saved, saveProblem) = await Api.SaveBehaviourAsync(update, isNew: false);
+            if (saved is null)
+            {
+                _problem = saveProblem ?? $"Could not switch {item.Name} to built-in '{fallbackSkill}'.";
+                return;
+            }
+            _busyBehaviourId = null;
+            await RestartBehaviourRowAsync(item);
+        }
+        catch (Exception ex)
+        {
+            _problem = $"Could not switch {item.Name} to built-in reward: {ex.Message}";
+        }
+        finally
+        {
+            _busyBehaviourId = null;
+            StateHasChanged();
+        }
+    }
+
     private async Task RestartBehaviourRowAsync(UniteInventoryItemDto item)
     {
         if (_busyBehaviourId is not null || string.IsNullOrWhiteSpace(item.BehaviourId))
             return;
         _busyBehaviourId = item.BehaviourId;
         _problem = null;
+        _missingRewardBehaviour = null;
         StateHasChanged();
         try
         {
+            // Host-aware Start: on localhost, launch local training directly instead of calling the Azure-only Software Factory endpoint.
+            if (_host?.IsLocalPc == true && _host.CanTrainLaptop)
+            {
+                var resp = await Api.TrainBehaviourAsync(item.BehaviourId, new BehaviourTrainRequest
+                {
+                    Target = TrainingTargets.Laptop,
+                    Quick = true,
+                });
+                if (!resp.Ok)
+                {
+                    var msg = string.IsNullOrWhiteSpace(resp.Output) ? $"Could not start local training for {item.Name}." : GlobalFormat.FirstLine(resp.Output);
+                    _problem = msg;
+                    if (msg.Contains("needs code", StringComparison.OrdinalIgnoreCase) || msg.Contains("no trainer reward", StringComparison.OrdinalIgnoreCase))
+                        _missingRewardBehaviour = item;
+                    return;
+                }
+                if (!string.IsNullOrWhiteSpace(item.ModelId))
+                    _expandedModelIds.Add(item.ModelId);
+                StatusMessage = $"Started local training for {item.Name}.";
+                Api.InvalidateGlobal();
+                await LoadAsync();
+                return;
+            }
+
             var (status, problem) = await Api.RestartFactoryBehaviourAsync(item.BehaviourId);
             if (problem is not null)
             {
@@ -828,7 +913,7 @@ public partial class GlobalUniteHome
         }
         catch (Exception ex)
         {
-            _problem = $"Could not queue {item.Name}: {ex.Message}";
+            _problem = $"Could not start {item.Name}: {ex.Message}";
         }
         finally
         {

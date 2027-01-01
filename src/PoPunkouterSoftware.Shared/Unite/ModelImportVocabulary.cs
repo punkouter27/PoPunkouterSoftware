@@ -5,6 +5,7 @@ namespace PoPunkouterSoftware.Shared;
 /// <summary>Built-in non-skinned primitive presets and their limits (mirrors <c>unite_primitive.py</c>).</summary>
 public static class ModelPrimitives
 {
+    public const string Humanoid = "humanoid";
     public const string Worm = "worm";
     public const string Spider = "spider";
     public const string Chair = "chair";
@@ -22,7 +23,7 @@ public static class ModelPrimitives
 
     public const int MaxMjcfBytes = 65536;
 
-    public static readonly string[] Kinds = [Worm, Spider, Chair, Cabinet];
+    public static readonly string[] Kinds = [Humanoid, Worm, Spider, Chair, Cabinet];
     public static readonly string[] ContractKinds = ["auto", "free", "worm", "arachnid", "quadruped", "wheeled", "humanoid"];
     public static readonly string[] SaveContractKinds = ["free", "worm", "arachnid", "quadruped", "wheeled", "humanoid"];
     public static readonly string[] Categories = ["auto", "creature", "object"];
@@ -32,6 +33,9 @@ public static class ModelPrimitives
 
     /// <summary>Each spider leg has coxa, femur and tibia motors.</summary>
     public static int SpiderMotors(int legs) => 3 * legs;
+
+    /// <summary>A bipedal humanoid preset has 18 articulated torso, head, arm, and leg motors.</summary>
+    public const int HumanoidMotors = 18;
 
     /// <summary>A jointed chair has hip and knee pitch motors on each of its 4 legs.</summary>
     public const int ChairMotors = 8;

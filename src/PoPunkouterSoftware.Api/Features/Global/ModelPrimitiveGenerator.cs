@@ -190,6 +190,7 @@ public sealed partial class ModelPrimitiveGenerator(
     {
         preview.SuggestedId = request.Kind switch
         {
+            ModelPrimitives.Humanoid => "humanoid",
             ModelPrimitives.Worm => $"worm{request.Segments}",
             ModelPrimitives.Spider => $"spider{request.Legs}",
             ModelPrimitives.Chair => request.Armrests ? "armchair" : "wood_chair",

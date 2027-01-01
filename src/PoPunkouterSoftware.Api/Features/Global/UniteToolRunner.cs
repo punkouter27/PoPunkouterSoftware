@@ -13,9 +13,11 @@ internal static class UniteToolRunner
     internal const string Mujoco = "mujoco==4.2.0";
     internal const string Numpy = "numpy==2.5.5";
     internal const string Onnx = "onnx==1.23.2";
+    internal const string Torch = "torch==2.14.1";
 
     internal static readonly string[] VerifyPackages = [Onnx, Numpy];
     internal static readonly string[] MujocoPackages = [Mujoco, Numpy];
+    internal static readonly string[] SkillSmokePackages = [Mujoco, Numpy, Torch];
 
     /// <summary>
     /// The <c>uv</c> arguments before the tool: Python 3.12 (the x64 build on Windows ARM, as the trainer uses, because
@@ -70,13 +72,14 @@ internal static class UniteToolRunner
             Path.Combine(toolsDir, ".venv", "Scripts", "python.exe"),
             Path.Combine(toolsDir, ".venv", "bin", "python"),
         };
+        var uvArgs = UvArgs(fallbackPackages);
         foreach (var c in candidates)
         {
-            if (File.Exists(c) && HasMujoco(c))
+            if (File.Exists(c) && HasMujoco(c) && HasRequiredPackages(c, uvArgs))
                 return (c, []);
         }
 
-        return ("uv", UvArgs(fallbackPackages));
+        return ("uv", uvArgs);
     }
 
     /// <summary>Runs a short Python tool that prints a final JSON line on stdout (45 s timeout).</summary>

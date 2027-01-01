@@ -291,7 +291,7 @@ public sealed class BehaviourSkillGenerator(
                 repoRoot,
                 toolsDir,
                 [validator, "--smoke", "--creature", creature, "--skill", skill.SkillId, "--spec", specPath, "--json"],
-                UniteToolRunner.MujocoPackages,
+                UniteToolRunner.SkillSmokePackages,
                 ct);
             if (!run.Started)
                 return (false, false, [], null);

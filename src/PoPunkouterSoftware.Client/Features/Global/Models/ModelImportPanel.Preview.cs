@@ -67,16 +67,26 @@ public partial class ModelImportPanel
         _problem = null;
     }
 
+    /// <summary>Primary submit in Describe it (AI): generates the 3D model and immediately saves &amp; trains in one shot.</summary>
     private async Task GeneratePreviewAsync()
+    {
+        if (await GeneratePreviewCoreAsync())
+            await SaveCustomModelAsync();
+    }
+
+    /// <summary>Optional "Preview first" flow when the user wants to inspect or refine the 3D rig before saving.</summary>
+    private Task GeneratePreviewOnlyAsync() => GeneratePreviewCoreAsync();
+
+    private async Task<bool> GeneratePreviewCoreAsync()
     {
         _problem = null;
         if (string.IsNullOrWhiteSpace(_prompt) || _prompt.Trim().Length < 3)
         {
             _problem = "Describe the creature or object you want to build (at least 3 characters).";
-            return;
+            return false;
         }
         var (cat, actuated) = ResolveMotionHint();
-        await RunPreviewCallAsync(() => Api.GenerateModelPrimitiveAsync(new ModelGenerateRequest
+        return await RunPreviewCallAsync(() => Api.GenerateModelPrimitiveAsync(new ModelGenerateRequest
         {
             Prompt = _prompt.Trim(),
             Category = cat,

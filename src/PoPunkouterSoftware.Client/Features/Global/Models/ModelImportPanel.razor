@@ -101,20 +101,53 @@
                     <span class="global-note">Attached: @_referenceImageName</span>
                 }
             </div>
+            <div class="model-import__starters" role="group" aria-label="Starter behaviors to auto-train">
+                <span class="rz-label">Starter behaviors (auto-created &amp; started on save)</span>
+                @if (IsEffectiveRigid)
+                {
+                    <p class="global-note">Static rigid prop (0 joints) — no starter behaviors pre-selected.</p>
+                }
+                else
+                {
+                    <div class="model-import__examples">
+                        @foreach (var opt in StarterChipOptions)
+                        {
+                            <FilterChip On="@IsStarterSelected(opt)" Click="@(() => ToggleStarter(opt))"
+                                        Disabled="@(_busy || _previewBusy)" Title="@opt.Label">
+                                @opt.Label
+                            </FilterChip>
+                        }
+                    </div>
+                    <div class="behaviour-field">
+                        <RadzenTextBox Name="mg-custom-starter" @bind-Value="_customStarterText" MaxLength="240"
+                                       Placeholder="Optional custom starter behavior (e.g. wave right hand, spin in place)…"
+                                       Disabled="@(_busy || _previewBusy)" class="global-search"
+                                       aria-label="Optional custom starter behavior description" />
+                    </div>
+                }
+            </div>
             <div class="behaviour-actions">
                 @if (_preview is null)
                 {
-                    <RadzenButton ButtonType="ButtonType.Submit" Text="Generate 3D preview" Icon="auto_awesome"
+                    <RadzenButton ButtonType="ButtonType.Submit"
+                                  Text="@(HasSelectedStarter ? "Create & train" : "Generate & save")"
+                                  Icon="rocket_launch"
+                                  Disabled="@(_busy || _previewBusy || !_status.AiAvailable)"
+                                  IsBusy="@(_busy || _previewBusy)"
+                                  BusyText="@(_busy ? "Saving…" : "Generating…")"
+                                  title="Generate the 3D model with AI, save it to UNITE, and start selected starter behaviors in one click" />
+                    <RadzenButton ButtonType="ButtonType.Button" Text="Preview first" Icon="visibility"
+                                  ButtonStyle="ButtonStyle.Secondary" Click="GeneratePreviewOnlyAsync"
                                   Disabled="@(_busy || _previewBusy || !_status.AiAvailable)" IsBusy="@_previewBusy" />
                     <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
                                   Disabled="@(_busy || _previewBusy)" />
                 }
                 else
                 {
-                    <RadzenButton Text="Save to UNITE" Icon="save" Click="SaveCustomModelAsync"
+                    <RadzenButton Text="@(HasSelectedStarter ? "Save & start training" : "Save to UNITE")" Icon="save" Click="SaveCustomModelAsync"
                                   Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
-                    <RadzenButton ButtonType="ButtonType.Submit" Text="Start over" Icon="refresh"
-                                  ButtonStyle="ButtonStyle.Light" class="unite-btn-subtle"
+                    <RadzenButton ButtonType="ButtonType.Button" Text="Start over" Icon="refresh"
+                                  ButtonStyle="ButtonStyle.Light" class="unite-btn-subtle" Click="GeneratePreviewOnlyAsync"
                                   Disabled="@(_busy || _previewBusy || !_status.AiAvailable)" IsBusy="@_previewBusy" />
                     <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
                                   Disabled="@(_busy || _previewBusy)" />
@@ -156,34 +189,6 @@
                         }
                     </ul>
                 }
-
-                <div class="model-import__starters" role="group" aria-label="Starter behaviors to auto-queue">
-                    @{ var starterOptions = StarterChipOptions; }
-                    <span class="rz-label">Starter behaviors (auto-queue on save)</span>
-                    @if (IsEffectiveRigid)
-                    {
-                        <p class="global-note">Static rigid prop (0 joints) — no starter behaviors pre-selected.</p>
-                    }
-                    else
-                    {
-                        <div class="model-import__examples">
-                            @foreach (var opt in starterOptions)
-                            {
-                                var key = opt.Key;
-                                <FilterChip On="@IsStarterSelected(opt)" Click="@(() => ToggleStarter(opt))"
-                                            Disabled="@(_busy || _previewBusy)" Title="@opt.Label">
-                                    @opt.Label
-                                </FilterChip>
-                            }
-                        </div>
-                        <div class="behaviour-field">
-                            <RadzenTextBox Name="mg-custom-starter" @bind-Value="_customStarterText" MaxLength="240"
-                                           Placeholder="Optional custom starter behavior (e.g. wave right hand, spin in place)…"
-                                           Disabled="@(_busy || _previewBusy)" class="global-search"
-                                           aria-label="Optional custom starter behavior description" />
-                        </div>
-                    }
-                </div>
 
                 <form class="behaviour-form model-preview__save" @onsubmit="SaveCustomModelAsync" @onsubmit:preventDefault novalidate>
                     <details class="model-import__advanced" open="@_advancedOpen">
@@ -235,7 +240,14 @@
                                     Value="@_primitiveKind" Change="@OnPresetKindChanged"
                                     class="global-select" aria-label="Kind of non-skinned preset" />
                 </div>
-                @if (_primitiveKind == ModelPrimitives.Worm)
+                @if (_primitiveKind == ModelPrimitives.Humanoid)
+                {
+                    <div class="behaviour-field">
+                        <RadzenLabel Text="Bipedal rig" />
+                        <span class="global-note">19 bodies, @ModelPrimitives.HumanoidMotors motors (hips, knees, ankles, torso, arms, head) — ready for built-in Walk immediately.</span>
+                    </div>
+                }
+                else if (_primitiveKind == ModelPrimitives.Worm)
                 {
                     <div class="behaviour-field">
                         <RadzenLabel Component="mp-segments" Text="Segments" />
@@ -352,9 +364,12 @@
                 <p class="behaviour-problem" role="alert">@_problem</p>
             }
             <div class="behaviour-actions">
+                <RadzenButton ButtonType="ButtonType.Submit"
+                              Text="@(HasSelectedStarter ? "Create & train" : "Build the model")"
+                              Icon="@(HasSelectedStarter ? "rocket_launch" : "add")"
+                              Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
                 <RadzenButton Text="Preview in 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary"
                               Click="PreviewPresetAsync" Disabled="@(_busy || _previewBusy)" IsBusy="@_previewBusy" />
-                <RadzenButton ButtonType="ButtonType.Submit" Text="Build the model" Icon="add" Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
                 <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" Disabled="@(_busy || _previewBusy)" />
             </div>
         </form>

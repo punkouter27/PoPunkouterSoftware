@@ -11,7 +11,7 @@ public sealed class ModelPrimitiveRequestValidator : AbstractValidator<ModelPrim
             .WithMessage("Use a short lowercase id like worm3 or wood_chair: letters, digits or _, starting with a letter.");
         RuleFor(x => x.Kind)
             .Must(k => ModelPrimitives.Kinds.Contains(k))
-            .WithMessage("Choose a valid preset: worm, spider, chair, or cabinet.");
+            .WithMessage("Choose a valid preset: humanoid, worm, spider, chair, or cabinet.");
         When(x => x.Kind == ModelPrimitives.Worm, () =>
             RuleFor(x => x.Segments)
                 .InclusiveBetween(ModelPrimitives.MinSegments, ModelPrimitives.MaxSegments)
@@ -77,7 +77,7 @@ public sealed class ModelPreviewPresetRequestValidator : AbstractValidator<Model
     {
         RuleFor(x => x.Kind)
             .Must(k => ModelPrimitives.Kinds.Contains(k))
-            .WithMessage("Choose a valid preset: worm, spider, chair, or cabinet.");
+            .WithMessage("Choose a valid preset: humanoid, worm, spider, chair, or cabinet.");
         When(x => x.Kind == ModelPrimitives.Worm, () =>
             RuleFor(x => x.Segments)
                 .InclusiveBetween(ModelPrimitives.MinSegments, ModelPrimitives.MaxSegments)

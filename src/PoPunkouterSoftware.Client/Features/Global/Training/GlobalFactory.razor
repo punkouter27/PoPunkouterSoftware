@@ -70,7 +70,7 @@
                 <section class="factory-head" aria-label="Factory state">
                     <span class="factory-state-pill" title="@(isGo ? "Full autopilot: creating models/behaviors and training queued work" : isQueueOnly ? "Queue only: active & queued training continues; auto-creation is off" : "Paused: training and auto-creation are off")">
                         <span class="@($"factory-live-dot {dotClass}{(hasActive ? " is-pulsing" : "")}")" aria-hidden="true"></span>
-                        <SeverityBadge Tone="@stateTone" Text="@(status.HasRun || hasActive ? stateLabel : "Not run yet")" />
+                        <SeverityBadge Tone="@stateTone" Text="@(status.HasRun || hasActive || f.Paused ? stateLabel : "Not run yet")" />
                     </span>
                     @if (f.FocusModel is { Length: > 0 } fm && f.FocusTarget > 0)
                     {
@@ -80,7 +80,11 @@
                             : $"Focus: {UniteStepper.ModelName(fm)} · {liveFocusComplete}/{f.FocusTarget} complete";
                         <SeverityBadge Tone="@(liveFocusComplete >= f.FocusTarget ? StatusTone.Good : StatusTone.Info)" Text="@focusText" />
                     }
-                    @if (!status.HasRun && status.Message is { Length: > 0 } message)
+                    @if (f.Paused && f.Note is { Length: > 0 } pausedNote)
+                    {
+                        <span class="factory-note">@pausedNote</span>
+                    }
+                    else if (!status.HasRun && status.Message is { Length: > 0 } message)
                     {
                         <span class="factory-note">@message</span>
                     }

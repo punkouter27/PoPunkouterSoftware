@@ -60,7 +60,18 @@
         }
         @if (_problem is not null)
         {
-            <p class="behaviour-problem" role="alert">@_problem</p>
+            <div class="behaviour-problem" role="alert">
+                <span>@_problem</span>
+                @if (_missingRewardBehaviour is { } missingBeh)
+                {
+                    var fallbackSkill = SuggestedBuiltInReward(missingBeh);
+                    <RadzenButton Text="@($"Use built-in {fallbackSkill.Replace('_', ' ')} reward & start")"
+                                  Icon="auto_fix_high" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                  Click="@(() => UseBuiltInRewardAndStartAsync(missingBeh))"
+                                  Disabled="@(_busyBehaviourId is not null)"
+                                  aria-label="@($"Switch {missingBeh.Name} to built-in {fallbackSkill} reward and start training")" />
+                }
+            </div>
         }
 
         <UniteCreditsStrip Factory="@_factory" />
@@ -710,14 +721,16 @@
                                                                 }
                                                                 else if (UniteHomeTree.CanStartOrRestart(item, queuePos) && CanQueueTraining)
                                                                 {
-                                                                    var label = UniteHomeTree.StartButtonLabel(item);
+                                                                    var isLocalStart = _host?.IsLocalPc == true && _host.CanTrainLaptop;
+                                                                    var label = isLocalStart ? "Start local" : UniteHomeTree.StartButtonLabel(item);
                                                                     var busy = IsBehaviourActionBusy(item);
-                                                                    <RadzenButton Text="@(busy ? "Queueing…" : label)"
-                                                                                  Icon="@(label == "Start" ? "play_arrow" : "restart_alt")"
+                                                                    <RadzenButton Text="@(busy ? (isLocalStart ? "Starting…" : "Queueing…") : label)"
+                                                                                  Icon="@(label is "Start" or "Start local" ? "play_arrow" : "restart_alt")"
                                                                                   ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
                                                                                   Size="ButtonSize.ExtraSmall"
                                                                                   Disabled="@(_busyBehaviourId is not null || _deletingBehaviourId is not null || _deletingAllBehaviours)"
                                                                                   Click="@(() => RestartBehaviourRowAsync(item))"
+                                                                                  title="@(isLocalStart ? $"Start training {item.Name} on this PC now" : $"Queue {item.Name} at #1 in Software Factory")"
                                                                                   aria-label="@($"{label} {item.Name}")" />
                                                                 }
                                                                 @if (_host?.CanTrainLaptop == true && !CanWatchIn3D(item) && item.Category == UniteInventoryCategories.Behaviour && !string.IsNullOrWhiteSpace(item.BehaviourId) && !UniteHomeTree.IsTraining(item))

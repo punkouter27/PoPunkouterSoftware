@@ -25,7 +25,32 @@
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="1. Behavior name" />
         <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
-                       Placeholder="@Example.Name" class="global-search" />
+                       Placeholder="@Example.Name" class="global-search"
+                       @oninput="@(e => OnTitleInput(e.Value?.ToString() ?? ""))" />
+        @if (IsNew)
+        {
+            <div class="model-import__examples" role="group" aria-label="Quick built-in skill selection">
+                @foreach (var opt in QuickSkillChips)
+                {
+                    var skillId = opt.Id;
+                    <FilterChip On="@(string.Equals(EffectiveSelectedSkill, skillId, StringComparison.Ordinal))"
+                                Click="@(() => SelectSkillChip(skillId))"
+                                Disabled="@_saving" Title="@opt.Label">
+                        @FormatSkillTitle(skillId)
+                    </FilterChip>
+                }
+                <FilterChip On="@string.IsNullOrEmpty(EffectiveSelectedSkill)" Click="@(() => SelectSkillChip(""))"
+                            Disabled="@_saving" Title="Let Azure AI generate a brand-new custom reward plug-in from your description">
+                    Custom (AI)
+                </FilterChip>
+            </div>
+            @if (!string.IsNullOrEmpty(EffectiveSelectedSkill))
+            {
+                <span class="global-note" role="status">
+                    Using built-in <strong>@FormatSkillTitle(EffectiveSelectedSkill)</strong> reward — ready to train immediately (no AI codegen needed).
+                </span>
+            }
+        }
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Title)" />
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Id)" />
     </div>
@@ -63,9 +88,9 @@
     <details class="training-more">
         <summary>
             Advanced options · ~@SpeedFormat.Duration(est.Hours)
-            @if (!string.IsNullOrEmpty(_selectedSkill))
+            @if (!string.IsNullOrEmpty(EffectiveSelectedSkill))
             {
-                <text> · preset: @_selectedSkill</text>
+                <text> · built-in: @EffectiveSelectedSkill</text>
             }
             @if (Request.MinTrainingHours is { } mh)
             {
@@ -73,34 +98,16 @@
             }
         </summary>
 
-        @if (IsNew)
+        @if (IsNew && HasExtraSkills)
         {
-            <div class="behaviour-field" role="group" aria-label="Quick skill selection">
-                <RadzenLabel Text="Skill preset" />
-                <div class="model-import__examples">
-                    <FilterChip On="@(string.IsNullOrEmpty(_selectedSkill))" Click="@(() => SelectSkillChip(""))"
-                                Disabled="@_saving" Title="Let Azure AI generate a custom reward plug-in from your description">
-                        Custom (AI)
-                    </FilterChip>
-                    @foreach (var opt in QuickSkillChips)
-                    {
-                        var skillId = opt.Id;
-                        <FilterChip On="@(string.Equals(_selectedSkill, skillId, StringComparison.Ordinal))"
-                                    Click="@(() => SelectSkillChip(skillId))"
-                                    Disabled="@_saving" Title="@opt.Label">
-                            @FormatSkillTitle(skillId)
-                        </FilterChip>
-                    }
-                </div>
-                @if (HasExtraSkills)
-                {
-                    <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
-                                    TextProperty="@nameof(SkillOption.Label)"
-                                    ValueProperty="@nameof(SkillOption.Id)"
-                                    Value="@_selectedSkill" Change="@OnSkillChanged"
-                                    Disabled="@_saving" class="global-select"
-                                    aria-label="Behavior skill" />
-                }
+            <div class="behaviour-field" role="group" aria-label="All built-in skills">
+                <RadzenLabel Component="bf-skill" Text="All built-in skills" />
+                <RadzenDropDown TValue="string" Name="bf-skill" Data="@SkillOptions"
+                                TextProperty="@nameof(SkillOption.Label)"
+                                ValueProperty="@nameof(SkillOption.Id)"
+                                Value="@EffectiveSelectedSkill" Change="@OnSkillChanged"
+                                Disabled="@_saving" class="global-select"
+                                aria-label="Behavior skill" />
             </div>
         }
 
@@ -253,6 +260,7 @@
 
     private bool _confirmRemove;
     private string _selectedSkill = "";
+    private bool _forceCustomSkill;
     private string? _autoFilledTitle;
     private string? _autoFilledReq;
     private GlobalHostCapabilitiesDto? _host;
@@ -260,8 +268,23 @@
 
     private sealed record EstimateInfo(double Hours, int Iters, long Steps, string BackendLabel, string Basis, bool Scaled, int BaseIters, double BaseHours, double ExtraHours, bool CanHarden);
 
+    private string EffectiveSelectedSkill =>
+        !IsNew ? Request.Skill
+        : !string.IsNullOrEmpty(_selectedSkill) ? _selectedSkill
+        : _forceCustomSkill ? ""
+        : BehaviourSkills.MatchBuiltIn(Request.Title, EffectiveBodyType)?.Id ?? "";
+
     private string? EffectiveSkill =>
-        IsNew ? (string.IsNullOrEmpty(_selectedSkill) ? null : _selectedSkill) : Request.Skill;
+        string.IsNullOrEmpty(EffectiveSelectedSkill) ? null : EffectiveSelectedSkill;
+
+    private void OnTitleInput(string value)
+    {
+        Request.Title = value;
+        if (!IsNew || _forceCustomSkill)
+            return;
+        if (!string.IsNullOrEmpty(_selectedSkill) && !string.Equals(value, _autoFilledTitle, StringComparison.Ordinal))
+            _selectedSkill = "";
+    }
 
     private EstimateInfo TrainingEstimate
     {
@@ -373,8 +396,10 @@
         if (string.IsNullOrEmpty(skillId))
         {
             _selectedSkill = "";
+            _forceCustomSkill = true;
             return;
         }
+        _forceCustomSkill = false;
         OnSkillChanged(skillId);
     }
 
@@ -400,6 +425,7 @@
     private void OnSkillChanged(object? value)
     {
         _selectedSkill = value as string ?? "";
+        _forceCustomSkill = string.IsNullOrEmpty(_selectedSkill);
         if (string.IsNullOrEmpty(_selectedSkill))
             return;
         var skill = BehaviourSkills.Find(_selectedSkill, Skills);
@@ -508,10 +534,10 @@
 
     private string SubmitText => !IsNew
         ? "Save changes"
-        : !string.IsNullOrEmpty(_selectedSkill)
-            ? (Request.Queued ? "Add & queue" : "Add behaviour")
+        : !string.IsNullOrEmpty(EffectiveSelectedSkill)
+            ? (Request.Queued ? "Add & start training" : "Add behaviour")
             : CanGenerateSkills
-                ? (Request.Queued ? "Generate & queue" : "Add & generate with AI")
+                ? (Request.Queued ? "Generate & train" : "Add & generate with AI")
                 : (Request.Queued ? "Request & queue" : "Request behaviour");
 
     private async Task SaveAsync()
@@ -521,10 +547,11 @@
 
         if (IsNew)
         {
-            if (!string.IsNullOrEmpty(_selectedSkill))
+            var chosen = EffectiveSelectedSkill;
+            if (!string.IsNullOrEmpty(chosen))
             {
-                Request.Skill = _selectedSkill;
-                Request.Id = BehaviourSkills.MakeId(Model, string.IsNullOrWhiteSpace(Request.Title) ? _selectedSkill : Request.Title);
+                Request.Skill = chosen;
+                Request.Id = BehaviourSkills.MakeId(Model, string.IsNullOrWhiteSpace(Request.Title) ? chosen : Request.Title);
             }
             else
             {
@@ -592,8 +619,8 @@
         _progressNote = "Creating all 8 RL power-up combinations (PPO 0/3 through All 3)…";
         try
         {
-            var chosenSkill = !string.IsNullOrEmpty(_selectedSkill)
-                ? _selectedSkill
+            var chosenSkill = !string.IsNullOrEmpty(EffectiveSelectedSkill)
+                ? EffectiveSelectedSkill
                 : UniteRlMatrix.DefaultSkillForBodyType(EffectiveBodyType, Skills);
             var req = new CreateRlMatrixRequest
             {

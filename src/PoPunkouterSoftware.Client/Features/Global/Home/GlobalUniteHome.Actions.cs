@@ -231,14 +231,33 @@ public partial class GlobalUniteHome
     private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)
     {
         CloseDrawer();
-        var defaultMsg = saved.Behaviour.Queued
-            ? $"Saved & queued {saved.Behaviour.Title} for training."
-            : $"Saved {saved.Behaviour.Title}. Click Start when you're ready to add it to the training queue.";
+        var startedLocally = false;
+        if (saved.Behaviour.Queued)
+        {
+            if (_host?.IsLocalPc == true && _host.CanTrainLaptop && !saved.Behaviour.NeedsCode)
+            {
+                var trainResp = await Api.TrainBehaviourAsync(saved.Behaviour.Id, new BehaviourTrainRequest
+                {
+                    Target = TrainingTargets.Laptop,
+                    Quick = true,
+                });
+                startedLocally = trainResp.Ok;
+                if (!trainResp.Ok && !string.IsNullOrWhiteSpace(trainResp.Output))
+                    _problem = GlobalFormat.FirstLine(trainResp.Output);
+            }
+            else if (CanQueueTraining && _host?.IsLocalPc != true)
+            {
+                _ = await Api.RestartFactoryBehaviourAsync(saved.Behaviour.Id);
+            }
+        }
+        var defaultMsg = startedLocally
+            ? $"Saved {saved.Behaviour.Title} and started local training."
+            : saved.Behaviour.Queued
+                ? $"Saved & queued {saved.Behaviour.Title} for training."
+                : $"Saved {saved.Behaviour.Title}. Click Start when you're ready to train.";
         StatusMessage = string.IsNullOrWhiteSpace(saved.Note)
             ? defaultMsg
             : $"Saved {saved.Behaviour.Title}. {saved.Note}";
-        if (saved.Behaviour.Queued && CanQueueTraining)
-            _ = await Api.RestartFactoryBehaviourAsync(saved.Behaviour.Id);
         Api.InvalidateGlobal();
         await LoadAsync();
     }

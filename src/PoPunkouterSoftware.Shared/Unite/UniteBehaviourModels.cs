@@ -282,6 +282,51 @@ public static class BehaviourSkills
     public static string Label(string skill, IEnumerable<UniteSkillDto>? extra = null) => Find(skill, extra)?.Label ?? skill;
 
     /// <summary>
+    /// Matches a behaviour title (e.g. "Walk", "Walk slowly", "Stand up") against built-in catalog skills that fit
+    /// <paramref name="bodyType"/>, using exact id/label matches first and then longest catalog <c>words</c> phrase match.
+    /// </summary>
+    public static UniteSkillDto? MatchBuiltIn(string? title, string? bodyType = null)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            return null;
+        var clean = title.Trim().ToLowerInvariant();
+        var slug = MakeId(null, clean);
+        var fitting = Catalog
+            .Where(s => string.IsNullOrEmpty(bodyType) || s.BodyTypes.Contains(bodyType, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+        // 1. Exact id or label match
+        var exact = fitting.FirstOrDefault(s =>
+            string.Equals(s.Id, slug, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(s.Label, clean, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null)
+            return exact;
+
+        // 2. Longest keyword/phrase match from catalog.json `words` (so "walk slowly" beats "walk")
+        UniteSkillDto? best = null;
+        var bestLen = 0;
+        foreach (var s in fitting)
+        {
+            foreach (var word in s.Words)
+            {
+                if (string.IsNullOrWhiteSpace(word))
+                    continue;
+                var w = word.Trim().ToLowerInvariant();
+                if (w.Length > bestLen && clean.Contains(w, StringComparison.Ordinal))
+                {
+                    best = s;
+                    bestLen = w.Length;
+                }
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Default built-in starter locomotion/posture skill id for a creature body type.</summary>
+    public static string DefaultBuiltInForBodyType(string? bodyType) =>
+        string.Equals(bodyType, "worm", StringComparison.OrdinalIgnoreCase) ? "crawl_patrol" : "walk";
+
+    /// <summary>
     /// The skill id of a new behaviour: its name as a slug (the plug-in will use it). A name an existing skill already
     /// has ("Stand") gets the model in front, then a number, so a new behaviour never trains with someone else's rules.
     /// </summary>
