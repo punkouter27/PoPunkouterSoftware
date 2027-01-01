@@ -595,11 +595,11 @@ def humanoid_xml(cid: str) -> str:
             '      <geom name="waist_cover" type="box" pos="0 0 0.07" size="0.08 0.06 0.03" rgba="0.25 0.35 0.55 1" contype="0" conaffinity="0"/>',
             '      <body name="torso_yaw_link" pos="0 0 0.07">',
             '        <joint name="waist_yaw" type="hinge" axis="0 0 1" range="-0.85 0.85" damping="0.8" armature="0.02"/>',
-            '        <inertial pos="0 0 0.14" mass="5.5" diaginertia="0.12 0.10 0.08"/>',
+            '        <inertial pos="0 0 0.16" mass="5.5" diaginertia="0.12 0.10 0.08"/>',
             '        <body name="torso_pitch_link" pos="0 0 0">',
             '          <joint name="waist_pitch" type="hinge" axis="0 1 0" range="-0.65 0.65" damping="0.8" armature="0.02"/>',
-            '          <geom name="torso_main" type="box" pos="0 0 0.14" size="0.11 0.08 0.16" rgba="0.25 0.35 0.55 1"/>',
-            '          <geom name="chest_plate" type="box" pos="0.05 0 0.14" size="0.015 0.07 0.11" rgba="0.75 0.78 0.82 1" contype="0" conaffinity="0"/>',
+            '          <geom name="torso_main" type="box" pos="0 0 0.16" size="0.10 0.085 0.145" rgba="0.25 0.35 0.55 1"/>',
+            '          <geom name="chest_plate" type="box" pos="0.05 0 0.16" size="0.015 0.07 0.11" rgba="0.75 0.78 0.82 1" contype="0" conaffinity="0"/>',
             '          <body name="head_yaw_link" pos="0 0 0.32">',
             '            <joint name="head_yaw" type="hinge" axis="0 0 1" range="-0.8 0.8" damping="0.3" armature="0.005"/>',
             '            <inertial pos="0 0 0.08" mass="1.2" diaginertia="0.01 0.01 0.008"/>',
@@ -611,7 +611,7 @@ def humanoid_xml(cid: str) -> str:
             '              <geom name="eye_r" type="sphere" pos="0.055 -0.022 0.115" size="0.008" rgba="0.06 0.07 0.10 1" contype="0" conaffinity="0"/>',
             "            </body>",
             "          </body>",
-            '          <body name="left_arm" pos="0 0.11 0.24">',
+            '          <body name="left_arm" pos="0 0.175 0.25">',
             '            <joint name="left_shoulder" type="hinge" axis="0 1 0" range="-1.5 1.5" damping="0.5" armature="0.01"/>',
             '            <inertial pos="0 0 -0.12" mass="1.6" diaginertia="0.025 0.025 0.006"/>',
             '            <geom name="left_upper_arm" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.03" rgba="0.72 0.52 0.30 1"/>',
@@ -622,7 +622,7 @@ def humanoid_xml(cid: str) -> str:
             '              <geom name="left_hand" type="sphere" pos="0 0 -0.18" size="0.028" rgba="0.20 0.24 0.30 1"/>',
             "            </body>",
             "          </body>",
-            '          <body name="right_arm" pos="0 -0.11 0.24">',
+            '          <body name="right_arm" pos="0 -0.175 0.25">',
             '            <joint name="right_shoulder" type="hinge" axis="0 1 0" range="-1.5 1.5" damping="0.5" armature="0.01"/>',
             '            <inertial pos="0 0 -0.12" mass="1.6" diaginertia="0.025 0.025 0.006"/>',
             '            <geom name="right_upper_arm" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.03" rgba="0.72 0.52 0.30 1"/>',
@@ -635,7 +635,7 @@ def humanoid_xml(cid: str) -> str:
             "          </body>",
             "        </body>",
             "      </body>",
-            '      <body name="left_hip_roll_link" pos="0 0.08 -0.04">',
+            '      <body name="left_hip_roll_link" pos="0 0.085 -0.055">',
             '        <joint name="left_hip_roll" type="hinge" axis="1 0 0" range="-0.65 0.65" damping="1.0" armature="0.02"/>',
             '        <inertial pos="0 0 -0.02" mass="0.8" diaginertia="0.004 0.004 0.003"/>',
             '        <body name="left_hip_yaw_link" pos="0 0 0">',
@@ -644,11 +644,11 @@ def humanoid_xml(cid: str) -> str:
             '          <body name="left_thigh_link" pos="0 0 0">',
             '            <joint name="left_hip_pitch" type="hinge" axis="0 1 0" range="-1.5 1.2" damping="1.2" armature="0.03"/>',
             '            <inertial pos="0 0 -0.18" mass="3.2" diaginertia="0.045 0.045 0.010"/>',
-            '            <geom name="left_thigh" type="capsule" fromto="0 0 0 0 0 -0.36" size="0.05" rgba="0.18 0.22 0.28 1"/>',
+            '            <geom name="left_thigh" type="capsule" fromto="0 0 -0.06 0 0 -0.34" size="0.048" rgba="0.18 0.22 0.28 1"/>',
             '            <body name="left_shin_link" pos="0 0 -0.36">',
             '              <joint name="left_knee" type="hinge" axis="0 1 0" range="-0.25 2.0" damping="1.0" armature="0.02"/>',
             '              <inertial pos="0 0 -0.17" mass="2.4" diaginertia="0.030 0.030 0.008"/>',
-            '              <geom name="left_shin" type="capsule" fromto="0 0 0 0 0 -0.34" size="0.04" rgba="0.30 0.34 0.40 1"/>',
+            '              <geom name="left_shin" type="capsule" fromto="0 0 -0.04 0 0 -0.32" size="0.04" rgba="0.30 0.34 0.40 1"/>',
             '              <body name="left_ankle_link" pos="0 0 -0.34">',
             '                <joint name="left_ankle" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
             '                <inertial pos="0.03 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
@@ -659,7 +659,7 @@ def humanoid_xml(cid: str) -> str:
             "          </body>",
             "        </body>",
             "      </body>",
-            '      <body name="right_hip_roll_link" pos="0 -0.08 -0.04">',
+            '      <body name="right_hip_roll_link" pos="0 -0.085 -0.055">',
             '        <joint name="right_hip_roll" type="hinge" axis="1 0 0" range="-0.65 0.65" damping="1.0" armature="0.02"/>',
             '        <inertial pos="0 0 -0.02" mass="0.8" diaginertia="0.004 0.004 0.003"/>',
             '        <body name="right_hip_yaw_link" pos="0 0 0">',
@@ -668,11 +668,11 @@ def humanoid_xml(cid: str) -> str:
             '          <body name="right_thigh_link" pos="0 0 0">',
             '            <joint name="right_hip_pitch" type="hinge" axis="0 1 0" range="-1.5 1.2" damping="1.2" armature="0.03"/>',
             '            <inertial pos="0 0 -0.18" mass="3.2" diaginertia="0.045 0.045 0.010"/>',
-            '            <geom name="right_thigh" type="capsule" fromto="0 0 0 0 0 -0.36" size="0.05" rgba="0.18 0.22 0.28 1"/>',
+            '            <geom name="right_thigh" type="capsule" fromto="0 0 -0.06 0 0 -0.34" size="0.048" rgba="0.18 0.22 0.28 1"/>',
             '            <body name="right_shin_link" pos="0 0 -0.36">',
             '              <joint name="right_knee" type="hinge" axis="0 1 0" range="-0.25 2.0" damping="1.0" armature="0.02"/>',
             '              <inertial pos="0 0 -0.17" mass="2.4" diaginertia="0.030 0.030 0.008"/>',
-            '              <geom name="right_shin" type="capsule" fromto="0 0 0 0 0 -0.34" size="0.04" rgba="0.30 0.34 0.40 1"/>',
+            '              <geom name="right_shin" type="capsule" fromto="0 0 -0.04 0 0 -0.32" size="0.04" rgba="0.30 0.34 0.40 1"/>',
             '              <body name="right_ankle_link" pos="0 0 -0.34">',
             '                <joint name="right_ankle" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
             '                <inertial pos="0.03 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
@@ -685,6 +685,12 @@ def humanoid_xml(cid: str) -> str:
             "      </body>",
             "    </body>",
             "  </worldbody>",
+            "",
+            "  <contact>",
+            '    <exclude body1="humanoid" body2="torso_pitch_link"/>',
+            '    <exclude body1="humanoid" body2="left_thigh_link"/>',
+            '    <exclude body1="humanoid" body2="right_thigh_link"/>',
+            "  </contact>",
             "",
             "  <actuator>",
             '    <position name="waist_yaw_act" joint="waist_yaw" ctrlrange="-0.85 0.85" kp="80" kv="8" forcerange="-140 140"/>',
@@ -1062,6 +1068,41 @@ def preview_mjcf(
 
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
+    # Guardrail: auto-exclude any non-floor self-penetrating body pairs at home pose (dist < -0.002)
+    # so AI-generated rigs never explode apart on step 1 from overlapping limbs/torso.
+    self_pairs: set[tuple[str, str]] = set()
+    for ci in range(int(d.ncon)):
+        c = d.contact[ci]
+        if float(c.dist) >= -0.002:
+            continue
+        b1 = int(m.geom_bodyid[c.geom1])
+        b2 = int(m.geom_bodyid[c.geom2])
+        if b1 > 0 and b2 > 0 and b1 != b2:
+            n1 = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b1)
+            n2 = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b2)
+            if n1 and n2:
+                pair = (n1, n2) if n1 < n2 else (n2, n1)
+                self_pairs.add(pair)
+    if self_pairs:
+        contact_el = root.find("contact")
+        if contact_el is None:
+            contact_el = ET.SubElement(root, "contact")
+        existing_pairs = {
+            tuple(sorted((ex.get("body1") or "", ex.get("body2") or "")))
+            for ex in contact_el.findall("exclude")
+        }
+        added_pairs = 0
+        for b1, b2 in sorted(self_pairs):
+            if (b1, b2) not in existing_pairs:
+                ET.SubElement(contact_el, "exclude", {"body1": b1, "body2": b2})
+                added_pairs += 1
+        if added_pairs:
+            warnings.append(f"Auto-excluded {added_pairs} self-overlapping body pair(s) at rest pose so MuJoCo stays stable.")
+            ET.indent(root, space="  ")
+            candidate = ET.tostring(root, encoding="unicode")
+            m = mujoco.MjModel.from_xml_string(candidate)
+            d = mujoco.MjData(m)
+            mujoco.mj_forward(m, d)
     lo, hi = _scene_bounds(m, d)
 
     min_z = float(lo[2])

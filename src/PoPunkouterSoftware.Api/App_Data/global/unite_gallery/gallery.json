@@ -1,12 +1,12 @@
 {
  "galleryVersion": 1,
- "generated": "2027-01-01T16:44:48-05:00",
+ "generated": "2027-01-01T17:00:24-05:00",
  "creatures": [
   {
    "id": "humanoid",
    "kind": "humanoid",
-   "morphology16": "e3b5893fb9a0f4e6",
-   "interface16": "053e7bf73c89a4ab",
+   "morphology16": "d46847739d0d6e5d",
+   "interface16": "18f9d21b3530fdb3",
    "mujocoVersion": "4.2.0",
    "gif": "humanoid.webp",
    "meshGif": null,

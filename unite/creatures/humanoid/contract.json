@@ -3,13 +3,13 @@
   "name": "humanoid",
   "creature": "humanoid",
   "kind": "humanoid",
-  "notes": "Made by tools/unite_primitive.py (creature, humanoid): 19 bodies, 18 joints, 18 actuators, 51.84 kg, 0.26x0.28x1.38 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+  "notes": "Made by tools/unite_primitive.py (creature, humanoid): 19 bodies, 18 joints, 18 actuators, 50.44 kg, 0.24x0.41x1.40 m. No skin.glb: its MuJoCo shapes are its only visuals.",
   "generated": {
     "tool": "pocontract",
     "tool_version": "4.0.0",
     "source": "PoPunkouterSoftware/unite/creatures/humanoid/import/source.xml",
-    "written_at": "2027-01-01T21:44:31Z",
-    "source_sha256": "477023a22594cfd815445cf823cee8fa4a452ed59308e434aead3fac646f40d5"
+    "written_at": "2027-01-01T22:00:09Z",
+    "source_sha256": "3bcb0bacd0dcde63d69ea26c0978df7ce9809113b8106339f84dff99e98290d6"
   },
   "physics": {
     "mujoco": "4.2.0",
@@ -471,7 +471,7 @@
         "pos": [
           0.0,
           0.0,
-          0.802
+          0.817
         ],
         "quat": [
           1.0,
@@ -502,11 +502,11 @@
         "parent": "humanoid"
       },
       "torso_pitch_link": {
-        "mass": 12.188,
+        "mass": 10.784,
         "inertia": [
-          0.1474819069795427,
-          0.12538533333333335,
-          0.07317470697954272
+          0.10787700677546984,
+          0.09808433333333336,
+          0.06030340677546986
         ],
         "pos": [
           0.0,
@@ -570,8 +570,8 @@
         ],
         "pos": [
           0.0,
-          0.11,
-          0.24
+          0.175,
+          0.25
         ],
         "quat": [
           1.0,
@@ -610,8 +610,8 @@
         ],
         "pos": [
           0.0,
-          -0.11,
-          0.24
+          -0.175,
+          0.25
         ],
         "quat": [
           1.0,
@@ -650,8 +650,8 @@
         ],
         "pos": [
           0.0,
-          0.08,
-          -0.04
+          0.085,
+          -0.055
         ],
         "quat": [
           1.0,
@@ -750,8 +750,8 @@
         ],
         "pos": [
           0.0,
-          -0.08,
-          -0.04
+          -0.085,
+          -0.055
         ],
         "quat": [
           1.0,
@@ -1686,11 +1686,11 @@
       1
     ],
     "morphology_desc": [
-      1.03684,
-      0.802,
-      0.74,
-      0.11,
-      0.26667,
+      1.00876,
+      0.817,
+      0.755,
+      0.175,
+      0.28333,
       0.46429,
       1.3,
       1.0
@@ -1796,13 +1796,13 @@
   },
   "locomotion": {
     "default_skill": "stand",
-    "body_mass_kg": 51.84188,
-    "body_scale_m": 0.802
+    "body_mass_kg": 50.43788,
+    "body_scale_m": 0.817
   },
   "hashes": {
-    "morphology_sha256": "e3b5893fb9a0f4e6735dd00b99881d7e3e5d5bc9db813dc41efbd6086dbb7e5f",
-    "interface_sha256": "053e7bf73c89a4ab1f4be7b502b26c9358da72f85444506800afe55b6caa8218",
+    "morphology_sha256": "d46847739d0d6e5da379366a04fa098bb87b99b60164c40e73fbed002e327e1e",
+    "interface_sha256": "18f9d21b3530fdb3de2c4c8ae2dc6acf7f3d53713ff5e4ea9178b05ff3906563",
     "physics_sha256": "eb788a4e1b55f60f495118470460a6345f3e245da1594a5e82a55ba5af5274bd",
-    "interface_sha256_16": "053e7bf73c89a4ab"
+    "interface_sha256_16": "18f9d21b3530fdb3"
   }
 }

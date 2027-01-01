@@ -8,13 +8,13 @@ export const CONTROL_DT = 0.02;
 export const N_OBS = 131;
 export const N_ACTION = 28;
 export const N_ROLES = 28;
-export const MORPHOLOGY_DESC = new Float32Array([1.03684, 0.802, 0.74, 0.11, 0.26667, 0.46429, 1.3, 1]);
+export const MORPHOLOGY_DESC = new Float32Array([1.00876, 0.817, 0.755, 0.175, 0.28333, 0.46429, 1.3, 1]);
 export const ACTION_CLIP = [-5.0, 5.0];
 
-export const INTERFACE_SHA256 = "053e7bf73c89a4ab1f4be7b502b26c9358da72f85444506800afe55b6caa8218";
-export const MORPHOLOGY_SHA256 = "e3b5893fb9a0f4e6735dd00b99881d7e3e5d5bc9db813dc41efbd6086dbb7e5f";
+export const INTERFACE_SHA256 = "18f9d21b3530fdb3de2c4c8ae2dc6acf7f3d53713ff5e4ea9178b05ff3906563";
+export const MORPHOLOGY_SHA256 = "d46847739d0d6e5da379366a04fa098bb87b99b60164c40e73fbed002e327e1e";
 export const PHYSICS_SHA256 = "eb788a4e1b55f60f495118470460a6345f3e245da1594a5e82a55ba5af5274bd";
-export const INTERFACE_SHA256_16 = "053e7bf73c89a4ab";
+export const INTERFACE_SHA256_16 = "18f9d21b3530fdb3";
 
 export const ROLE_MASK = new Uint8Array([1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1]);
 export const ROLE_DEFAULTS = new Float32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);

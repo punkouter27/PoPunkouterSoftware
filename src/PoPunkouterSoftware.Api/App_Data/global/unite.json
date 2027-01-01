@@ -1,5 +1,5 @@
 {
- "generated": "2027-01-01T16:44:48-05:00",
+ "generated": "2027-01-01T17:00:24-05:00",
  "contract": {
   "major": 4,
   "minor": 0,
@@ -108,15 +108,15 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoPunkouterSoftware/unite/creatures/humanoid/import/source.xml",
-   "generatedAt": "2027-01-01T21:44:31Z",
-   "notes": "Made by tools/unite_primitive.py (creature, humanoid): 19 bodies, 18 joints, 18 actuators, 51.84 kg, 0.26x0.28x1.38 m. No skin.glb: its MuJoCo shapes are its only visuals.",
-   "interfaceSha": "053e7bf73c89a4ab",
+   "generatedAt": "2027-01-01T22:00:09Z",
+   "notes": "Made by tools/unite_primitive.py (creature, humanoid): 19 bodies, 18 joints, 18 actuators, 50.44 kg, 0.24x0.41x1.40 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+   "interfaceSha": "18f9d21b3530fdb3",
    "meshes": 0,
    "skinned": [],
    "files": {
-    "contract.json": 32383,
-    "creature.xml": 10543,
-    "golden_role_obs.npz": 94540,
+    "contract.json": 32392,
+    "creature.xml": 10767,
+    "golden_role_obs.npz": 94536,
     "role_map.json": 739,
     "scene.xml": 1039
    }
