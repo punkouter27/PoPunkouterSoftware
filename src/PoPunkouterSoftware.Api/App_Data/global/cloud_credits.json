@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-31T18:49:45Z",
+  "fetchedAt": "2027-01-01T12:15:01Z",
   "source": "BigQuery (po-rl-training-7106.billing_export.gcp_billing_export_v1_0121DC_FCCB0C_F66FB2)",
   "billingAccountId": "0121DC-FCCB0C-F66FB2",
   "bigQueryDataset": "po-rl-training-7106.billing_export",
@@ -10,8 +10,8 @@
   "monthGrossUsd": 19.79,
   "monthCreditsAppliedUsd": 19.79,
   "monthNetUsd": 0.0,
-  "previousMonthLabel": "Nov 2026",
-  "previousMonthInvoiceUsd": 5.99,
+  "previousMonthLabel": "Dec 2026",
+  "previousMonthInvoiceUsd": 0.0,
   "credits": [
     {
       "name": "Welcome credit",
