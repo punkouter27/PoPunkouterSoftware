@@ -28,6 +28,5 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\routes.json" Link="routes.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\docs\global-standards\blazor\shell.json" Link="shell.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
