@@ -500,15 +500,36 @@ public partial class GlobalFactory
         }
     }
 
+    public static ComputeBackendStatusDto? ResolveTrainBackend(
+        IReadOnlyList<ComputeBackendStatusDto>? backends,
+        bool isCloudView)
+    {
+        if (backends is not { Count: > 0 })
+            return null;
+        return backends.FirstOrDefault(b => b.Selected)
+            ?? (isCloudView
+                ? backends.Where(b => b.Enabled).OrderBy(b => b.SpeedRank).FirstOrDefault()
+                : null);
+    }
+
+    public static bool ShouldDispatchViaFactory(
+        ComputeBackendStatusDto backend,
+        bool isCloudView,
+        bool canTrainCloud) =>
+        string.Equals(backend.Id, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+        || (isCloudView && !canTrainCloud);
+
     private async Task TrainNowAsync(FactoryQueueDto row)
     {
         if (IsLocalReadOnly || string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
             return;
 
+        var isCloudView = _host is { IsLocalPc: false };
+        var canTrainCloud = _host?.CanTrainCloud == true;
         string? target;
         if (_data?.ComputeBackends is { Count: > 0 } backends)
         {
-            var selected = backends.FirstOrDefault(b => b.Selected);
+            var selected = ResolveTrainBackend(backends, isCloudView);
             if (selected is null)
             {
                 Notifications.Notify(NotificationSeverity.Error, "Training unavailable",
@@ -516,7 +537,7 @@ public partial class GlobalFactory
                 return;
             }
 
-            if (string.Equals(selected.Id, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase))
+            if (ShouldDispatchViaFactory(selected, isCloudView, canTrainCloud))
             {
                 _acting = true;
                 try
@@ -532,7 +553,7 @@ public partial class GlobalFactory
                     if (!_dirty)
                         _order = [.. status.Queue];
                     Api.InvalidateGlobal();
-                    Notifications.Notify(NotificationSeverity.Success, "Launching on Google Colab (GPU)",
+                    Notifications.Notify(NotificationSeverity.Success, $"Launching on {selected.Label}",
                         $"{TrainingQueueText.Name(row)} queued at #1 — starting on {selected.Label}.", 6000);
                 }
                 catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)

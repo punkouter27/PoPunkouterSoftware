@@ -35,8 +35,11 @@ public partial class ModelImportPanel
 
     private FactoryRequestDto? _request;
 
-    /// <summary>The factory reads this PC's models, so it can only take over a model built here.</summary>
+    /// <summary>The local PC unpacks .zip meshes and hands off local mesh requests.</summary>
     private bool CanHandOver => _status is { Cloud: false };
+
+    /// <summary>Software Factory queue mutations (<c>POST /api/global/factory/restart</c>) are Azure-only.</summary>
+    private bool CanQueueInCloudFactory => _status is { Cloud: true };
     private bool _train = true;
 
     private sealed record Choice(string Value, string Text);
@@ -476,6 +479,7 @@ public partial class ModelImportPanel
             return;
         _startingStarter = true;
         var created = new List<string>();
+        var queued = 0;
         var notes = new List<string>();
         try
         {
@@ -522,14 +526,21 @@ public partial class ModelImportPanel
                     if (!gen.Ok)
                         notes.Add($"{saved.Title} saved as request ({gen.Message ?? "AI reward pending"}).");
                 }
-                if (CanHandOver)
-                    _ = await Api.RestartFactoryBehaviourAsync(saved.Id, ct: _stop.Token);
+                if (CanQueueInCloudFactory)
+                {
+                    var (factoryStatus, queueProblem) = await Api.RestartFactoryBehaviourAsync(saved.Id, ct: _stop.Token);
+                    if (factoryStatus is not null)
+                        queued++;
+                    else if (!string.IsNullOrWhiteSpace(queueProblem))
+                        notes.Add($"{saved.Title} queue warning: {queueProblem}");
+                }
                 created.Add(saved.Title);
             }
 
             if (created.Count > 0)
             {
-                _starterStatus = $"Auto-queued {string.Join(", ", created)} in" + (notes.Count > 0 ? $" ({string.Join(" · ", notes)})" : "");
+                var prefix = queued > 0 ? "Auto-queued" : "Created";
+                _starterStatus = $"{prefix} {string.Join(", ", created)} in" + (notes.Count > 0 ? $" ({string.Join(" · ", notes)})" : "");
             }
             else if (notes.Count > 0)
             {
@@ -578,7 +589,7 @@ public partial class ModelImportPanel
                 _problem = problem ?? $"Could not create {title} behaviour.";
                 return;
             }
-            if (CanHandOver)
+            if (CanQueueInCloudFactory)
             {
                 var (_, queueProblem) = await Api.RestartFactoryBehaviourAsync(saved.Id, ct: _stop.Token);
                 _starterStatus = queueProblem is null
