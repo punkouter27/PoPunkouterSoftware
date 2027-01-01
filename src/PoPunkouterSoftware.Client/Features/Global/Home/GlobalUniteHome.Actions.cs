@@ -169,7 +169,7 @@ public partial class GlobalUniteHome
 
     private void CloseDrawer()
     {
-        Dialogs.CloseSide();
+        _drawer?.Close();
         _drawerMode = DrawerMode.None;
     }
 

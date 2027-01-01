@@ -15,9 +15,9 @@
 
     @if (_tab == "overview")
     {
-        var complete = BehaviourItems.Count(UniteHomeTree.IsCompleteBehaviour);
-        var training = BehaviourItems.Count(b => !UniteHomeTree.IsCompleteBehaviour(b) && UniteHomeTree.IsTraining(b));
-        var failed = BehaviourItems.Count(b => !UniteHomeTree.IsCompleteBehaviour(b) && !UniteHomeTree.IsTraining(b) && b.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase));
+        var complete = BehaviourItems.Count(IsCompleteEntry);
+        var training = BehaviourItems.Count(b => !IsCompleteEntry(b) && UniteHomeTree.IsTraining(b));
+        var failed = BehaviourItems.Count(b => !IsCompleteEntry(b) && !UniteHomeTree.IsTraining(b) && b.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase));
         var pending = Math.Max(0, BehaviourItems.Count - complete - training - failed);
         var total = Math.Max(1, BehaviourItems.Count);
         var completePct = 100.0 * complete / total;
@@ -410,10 +410,13 @@
             await LoadHistoryAsync(_days);
     }
 
+    private static bool IsCompleteEntry(UniteInventoryItemDto item) =>
+        UniteHomeTree.IsCompleteBehaviour(item) || UniteHomeTree.IsPublishedStoreBrain(item);
+
     private List<UniteInventoryItemDto> BehaviourItems =>
         Models.Count > 0
             ? Models.SelectMany(m => m.AllBehaviours).ToList()
-            : InventoryItems.Where(i => i.Category == UniteInventoryCategories.Behaviour).ToList();
+            : InventoryItems.Where(i => i.Category == UniteInventoryCategories.Behaviour || UniteHomeTree.IsPublishedStoreBrain(i)).ToList();
 
     private List<BrainExportTargetDto> EffectiveTargets =>
         ExportTargets.Count > 0

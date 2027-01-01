@@ -254,6 +254,8 @@ public partial class GlobalFactory
     /// <summary>A drag or an arrow: the grid's rows in their new order, saved at once (owner, 2026-12-16: no Save button).</summary>
     private async Task ReorderAsync(List<FactoryQueueDto> rows)
     {
+        if (IsLocalReadOnly)
+            return;
         _order = [.. rows, .. _order.Where(q => !rows.Contains(q))];
         _dirty = true;
         await PostOrderAsync([.. rows.Where(q => q.Id is not null).Select(q => q.Id!)], null, null);
@@ -261,6 +263,8 @@ public partial class GlobalFactory
 
     private async Task RemoveAsync(FactoryQueueDto row)
     {
+        if (IsLocalReadOnly)
+            return;
         if (TrainingQueueText.RequestId(row) is { Length: > 0 } reqId)
         {
             _acting = true;
@@ -473,6 +477,8 @@ public partial class GlobalFactory
 
     private async Task StopRunAsync(TrainingNowRow row)
     {
+        if (IsLocalReadOnly)
+            return;
         var target = StoppableTarget(row);
         if (target is null)
             return;
@@ -496,7 +502,7 @@ public partial class GlobalFactory
 
     private async Task TrainNowAsync(FactoryQueueDto row)
     {
-        if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
+        if (IsLocalReadOnly || string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
             return;
 
         string? target;
@@ -591,7 +597,7 @@ public partial class GlobalFactory
 
     private async Task GenerateSkillForQueueAsync(FactoryQueueDto row)
     {
-        if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
+        if (IsLocalReadOnly || string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
             return;
 
         _acting = true;
@@ -623,7 +629,7 @@ public partial class GlobalFactory
 
     private async Task RetryAsync(FactoryQueueDto row)
     {
-        if (string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
+        if (IsLocalReadOnly || string.IsNullOrWhiteSpace(row.Behaviour) || _acting)
             return;
 
         _acting = true;

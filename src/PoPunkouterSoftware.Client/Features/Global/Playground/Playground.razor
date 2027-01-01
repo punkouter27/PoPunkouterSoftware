@@ -217,9 +217,11 @@
                                 var brainDto = _manifest?.Brains.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.Ordinal));
                                 var tel = _telemetry.FirstOrDefault(t => string.Equals(t.BrainName, name, StringComparison.Ordinal) || string.Equals(t.AgentId, name, StringComparison.Ordinal));
                                 var isSel = string.Equals(_selectedAgentId, name, StringComparison.Ordinal);
-                                <button type="button" class="pg-compare-card @(isSel ? "is-selected" : null) @(tel?.Fell == true ? "is-fell" : null)"
-                                        @onclick="@(() => FollowAgentAsync(name))"
-                                        title="@($"Focus camera on {DisplayName(name)}")">
+                                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
+                                              class="@($"ppk-plain pg-compare-card{(isSel ? " is-selected" : "")}{(tel?.Fell == true ? " is-fell" : "")}")"
+                                              Click="@(() => FollowAgentAsync(name))"
+                                              title="@($"Focus camera on {DisplayName(name)}")"
+                                              aria-label="@($"Focus camera on {DisplayName(name)}")">
                                     <span class="pg-compare-card__title">@OverheadLabel(name)</span>
                                     <span class="pg-compare-card__meta">
                                         @if (tel is null || !tel.Ready)
@@ -239,7 +241,7 @@
                                             <span class="global-note global-mono" title="Training duration">@UnitePlainText.FormatTrainingTime(trainSecs)</span>
                                         }
                                     </span>
-                                </button>
+                                </RadzenButton>
                             }
                         </div>
                     </div>

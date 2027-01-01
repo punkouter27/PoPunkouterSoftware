@@ -1342,6 +1342,85 @@ a.global-chip { text-decoration: none; color: inherit; }
     vertical-align: middle;
 }
 
+/* po-tokens.css bridges --rz-secondary to --po-surface-2 (a subtle card fill), which works
+   for filled secondary buttons (--rz-on-secondary text) but makes outlined/text secondary
+   buttons inherit a near-invisible surface colour as their label and border in both schemes.
+   Match Radzen's 4-class `.rz-shade-*` selector specificity (0,4,0) so our tokens win. */
+.rz-button.rz-variant-outlined.rz-secondary,
+.rz-button.rz-variant-outlined.rz-secondary[class*="rz-shade-"] {
+    color: var(--po-text);
+    border-color: var(--po-border);
+    box-shadow: inset 0 0 0 1px var(--po-border);
+    background-color: var(--po-surface);
+}
+
+.rz-button.rz-variant-outlined.rz-secondary:hover:not(:disabled),
+.rz-button.rz-variant-outlined.rz-secondary[class*="rz-shade-"]:hover:not(:disabled) {
+    background-color: var(--po-surface-2);
+    color: var(--po-text);
+}
+
+.rz-button.rz-variant-text.rz-secondary,
+.rz-button.rz-variant-text.rz-secondary[class*="rz-shade-"] {
+    color: var(--po-text);
+}
+
+.rz-button.rz-variant-text.rz-secondary:hover:not(:disabled),
+.rz-button.rz-variant-text.rz-secondary[class*="rz-shade-"]:hover:not(:disabled) {
+    background-color: var(--po-surface-2);
+    color: var(--po-text);
+}
+
+/* Header Settings disclosure (<details> in static SSR PoHeader). */
+.po-header__settings-wrap {
+    position: relative;
+}
+
+.po-header__settings {
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    color: var(--po-text);
+}
+
+.po-header__settings::-webkit-details-marker {
+    display: none;
+}
+
+.po-header__settings:hover {
+    background: var(--po-surface-2);
+}
+
+.po-header__settings-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 210px;
+    padding: 12px;
+    border-radius: var(--po-radius);
+    border: 1px solid var(--po-border);
+    background: var(--po-surface);
+    color: var(--po-text);
+    box-shadow: var(--po-shadow);
+    z-index: var(--po-z-header);
+    display: grid;
+    gap: 8px;
+    font-size: var(--po-text-sm);
+}
+
+.po-header__settings-title {
+    font-weight: 700;
+}
+
+.po-header__settings-label {
+    color: var(--po-text-muted);
+}
+
 /* Keep RadzenAlert close buttons high-contrast in light & dark themes and prevent icon stretching on mobile. */
 .rz-alert {
     align-items: flex-start;
@@ -1355,14 +1434,18 @@ a.global-chip { text-decoration: none; color: inherit; }
 }
 
 .rz-alert .rz-close-button,
-.rz-alert .rz-alert-close {
+.rz-alert .rz-alert-close,
+.rz-alert .rz-close-button .rzi,
+.rz-alert .rz-alert-close .rzi {
     color: var(--po-text) !important;
-    opacity: 0.82 !important;
+    opacity: 0.85 !important;
     flex-shrink: 0;
 }
 
 .rz-alert .rz-close-button:hover,
-.rz-alert .rz-alert-close:hover {
+.rz-alert .rz-alert-close:hover,
+.rz-alert .rz-close-button:hover .rzi,
+.rz-alert .rz-alert-close:hover .rzi {
     opacity: 1 !important;
 }
 

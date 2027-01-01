@@ -620,7 +620,7 @@ public partial class GlobalUniteHome
         var version = ++_loadVersion;
         _loadCts?.Cancel();
         _loadCts?.Dispose();
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         _loadCts = cts;
         var ct = cts.Token;
 
@@ -650,7 +650,7 @@ public partial class GlobalUniteHome
             var galTask = TrackAsync(Api.GetGlobalUniteGalleryAsync(ct), "previews");
             var behTask = TrackAsync(Api.GetGlobalBehavioursAsync(ct), "behaviors");
             var uniteTask = TrackAsync(Api.GetGlobalUniteAsync(ct), "catalog");
-            var resultsTask = TrackAsync(Api.GetResultsAsync(ct), "export targets");
+            var resultsTask = TrackAsync(LoadResultsQuietlyAsync(ct), "export targets");
             var factoryTask = LoadFactoryQuietlyAsync(ct);
 
             var inv = await invTask;
@@ -688,6 +688,18 @@ public partial class GlobalUniteHome
         {
             if (version == _loadVersion)
                 _loading = false;
+        }
+    }
+
+    private async Task<BehaviourResultsDto?> LoadResultsQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetResultsAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return _resultsData;
         }
     }
 

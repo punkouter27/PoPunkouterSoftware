@@ -27,7 +27,10 @@
                 <span class="global-stamp">Updated @GlobalFormat.Ago(head.GeneratedAt)</span>
             }
             <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                          Click="@(() => OpenAddBehaviourDrawerAsync(DefaultModelId))" aria-label="Add behavior to Software Factory" />
+                          Disabled="@(_acting || IsLocalReadOnly)"
+                          Click="@(() => OpenAddBehaviourDrawerAsync(DefaultModelId))"
+                          title="@(IsLocalReadOnly ? "Disabled on localhost — manage training on Azure Software Factory" : "Add behavior to Software Factory")"
+                          aria-label="Add behavior to Software Factory" />
         </div>
     </Header>
     <ChildContent>
@@ -41,7 +44,7 @@
         }
         else
         {
-            var isLocalReadOnly = _host is { IsLocalPc: true };
+            var isLocalReadOnly = IsLocalReadOnly;
             @if (isLocalReadOnly)
             {
                 <section class="factory-head" role="status" aria-label="Localhost factory disabled">
@@ -151,7 +154,8 @@
                                        CompletionById="@completionById" BestScoreById="@bestScoreById" CornersById="@cornersById"
                                        ProgressByBehaviourId="@_progressByBehaviourId"
                                        HighlightBehaviour="@HighlightBehaviour" HighlightModel="@HighlightModel" HighlightSkill="@HighlightSkill"
-                                       Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)" Busy="@(_saving || _acting)"
+                                       Lanes="@(_data?.Factory.Lanes ?? [])" Paused="@(_data?.Factory.Paused == true)" NextCycleAt="@(_data?.Factory.NextCycleAt)"
+                                       Busy="@(_saving || _acting)" ReadOnly="@isLocalReadOnly"
                                        OnReorder="ReorderAsync" OnRemove="RemoveAsync" OnCreateModel="OpenAddModelForQueueAsync"
                                        OnRetry="RetryAsync" OnTrain="TrainNowAsync" OnStop="StopRunAsync"
                                        OnGenerateSkill="GenerateSkillForQueueAsync"
@@ -160,6 +164,7 @@
             </section>
 
             <SuggestionsPanel Proposals="[.. suggested.Values]"
+                              ReadOnly="@isLocalReadOnly"
                               OnAddModel="OpenAddModelFromSuggestionAsync"
                               OnAddBehaviour="OpenAddBehaviourFromSuggestionAsync" />
         }

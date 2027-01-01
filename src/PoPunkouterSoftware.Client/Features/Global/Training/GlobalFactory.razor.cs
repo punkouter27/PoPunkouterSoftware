@@ -111,6 +111,7 @@ public partial class GlobalFactory
     }
 
     private string DefaultModelId => AvailableModels.FirstOrDefault()?.Id ?? GlobalBrainStore.DefaultCreature;
+    private bool IsLocalReadOnly => _host is { IsLocalPc: true };
 
     private void OnHostLoaded(GlobalHostCapabilitiesDto host) => _host = host;
 
@@ -137,8 +138,9 @@ public partial class GlobalFactory
         _drawerMode = DrawerMode.Metrics;
         _drawerTitle = $"Live metrics · {TrainingQueueText.Name(row)}";
         _drawerKey++;
+        StateHasChanged();
         if (_drawer is not null)
-            await _drawer.OpenAsync();
+            await _drawer.OpenAsync(_drawerTitle);
 
         try
         {
@@ -405,12 +407,15 @@ public partial class GlobalFactory
 
     private async Task OpenAddModelDrawerAsync(bool upload, string? text, string? request)
     {
+        if (IsLocalReadOnly)
+            return;
         (_addUpload, _addText, _addRequest) = (upload, text, request);
         _drawerMode = DrawerMode.AddModel;
         _drawerTitle = "Add a model";
         _drawerKey++;
+        StateHasChanged();
         if (_drawer is not null)
-            await _drawer.OpenAsync();
+            await _drawer.OpenAsync(_drawerTitle);
     }
 
     private Task OpenAddModelForQueueAsync(FactoryQueueDto q)
@@ -432,6 +437,8 @@ public partial class GlobalFactory
 
     private async Task OpenAddBehaviourDrawerAsync(string modelId, string? title, string? learn)
     {
+        if (IsLocalReadOnly)
+            return;
         await EnsureBehaviourDrawerDataAsync();
         _editForm = new UniteBehaviourEditRequest
         {
@@ -445,8 +452,9 @@ public partial class GlobalFactory
         _drawerMode = DrawerMode.AddBehaviour;
         _drawerTitle = $"Add behavior · {UniteStepper.ModelName(modelId)}";
         _drawerKey++;
+        StateHasChanged();
         if (_drawer is not null)
-            await _drawer.OpenAsync();
+            await _drawer.OpenAsync(_drawerTitle);
     }
 
     private void OnEditCreatureSelected(string modelId)
@@ -457,7 +465,7 @@ public partial class GlobalFactory
 
     private void CloseDrawer()
     {
-        Dialogs.CloseSide();
+        _drawer?.Close();
         _drawerMode = DrawerMode.None;
     }
 

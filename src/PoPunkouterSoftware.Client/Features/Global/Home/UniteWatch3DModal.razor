@@ -556,24 +556,10 @@
         try
         {
             var reportsTask = LoadReportQuietlyAsync();
-            var lookupId = !string.IsNullOrWhiteSpace(Item?.BehaviourId)
-                ? Item!.BehaviourId!
-                : (!string.IsNullOrWhiteSpace(ModelId) && !string.IsNullOrWhiteSpace(Item?.Skill)
-                    ? BehaviourSkills.MakeId(ModelId, Item!.Skill!)
-                    : "");
-            if (string.IsNullOrWhiteSpace(lookupId))
-            {
-                var reports = await reportsTask;
-                _matchedReport = reports?.Reports.FirstOrDefault(r =>
-                    string.Equals(r.Creature, ModelId, StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(Item?.Skill)
-                    && string.Equals(r.Skill, Item.Skill, StringComparison.OrdinalIgnoreCase));
-                return;
-            }
-
-            var detailTask = LoadBehaviourDetailQuietlyAsync(lookupId);
             var progressTask = LoadProgressQuietlyAsync();
             var resultsTask = LoadResultsQuietlyAsync();
+
+            var detailTask = LoadMatchingBehaviourDetailQuietlyAsync();
 
             _detail = await detailTask;
             if (_detail?.Behaviour is { } beh)
@@ -600,6 +586,32 @@
         {
             // Non-fatal: the 3D player and Mark Complete button still work without candidate diagnostics.
         }
+    }
+
+    private async Task<UniteBehaviourDetailDto?> LoadMatchingBehaviourDetailQuietlyAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(Item?.BehaviourId))
+            return await LoadBehaviourDetailQuietlyAsync(Item.BehaviourId);
+
+        if (string.IsNullOrWhiteSpace(ModelId) || string.IsNullOrWhiteSpace(Item?.Skill))
+            return null;
+
+        // Standalone CLI-published brains often have no workshop behaviour record yet; check the
+        // cached behaviour list before requesting /api/global/behaviours/{id} so opening View 3D
+        // never triggers a spurious 404 console error.
+        var candidateId = BehaviourSkills.MakeId(ModelId, Item.Skill);
+        try
+        {
+            var list = await Api.GetGlobalBehavioursAsync();
+            if (list?.Behaviours.Any(b => string.Equals(b.Id, candidateId, StringComparison.OrdinalIgnoreCase)) != true)
+                return null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        return await LoadBehaviourDetailQuietlyAsync(candidateId);
     }
 
     private async Task<UniteBehaviourDetailDto?> LoadBehaviourDetailQuietlyAsync(string behaviourId)

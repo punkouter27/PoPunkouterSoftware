@@ -16,4 +16,7 @@ Blazor.addEventListener('enhancednavigationstart', window.appNavStart);
 Blazor.addEventListener('enhancedload', function () {
     window.dismissBootSplash(false);
     window.appNavEnd();
+    document.querySelectorAll('.po-header__settings-wrap[open]').forEach(function (el) {
+        el.removeAttribute('open');
+    });
 });

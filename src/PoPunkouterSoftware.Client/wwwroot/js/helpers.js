@@ -200,6 +200,14 @@ window.appRepairRadzenA11y = (function () {
         window.initNavbarScroll();
         window.appRepairRadzenA11y.start();
         document.addEventListener('click', (e) => {
+            const openSettings = document.querySelectorAll('.po-header__settings-wrap[open]');
+            for (let i = 0; i < openSettings.length; i++) {
+                const wrap = openSettings[i];
+                const insidePanelLink = e.target && e.target.closest && e.target.closest('.po-header__settings-panel a');
+                if (!wrap.contains(e.target) || insidePanelLink) {
+                    wrap.removeAttribute('open');
+                }
+            }
             const skip = e.target && e.target.closest && e.target.closest('.app-skip-link');
             if (!skip) return;
             const main = document.getElementById('main-content');
@@ -208,6 +216,13 @@ window.appRepairRadzenA11y = (function () {
             main.setAttribute('tabindex', '-1');
             main.focus({ preventScroll: false });
             main.scrollIntoView({ block: 'start' });
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const openSettings = document.querySelectorAll('.po-header__settings-wrap[open]');
+            for (let i = 0; i < openSettings.length; i++) {
+                openSettings[i].removeAttribute('open');
+            }
         });
     };
     if (document.readyState === 'loading') {

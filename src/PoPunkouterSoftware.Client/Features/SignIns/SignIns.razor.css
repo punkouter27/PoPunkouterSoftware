@@ -258,6 +258,11 @@
     box-shadow: 1px 0 0 var(--app-border);
 }
 
+.signins-page ::deep .signins-grid thead th.is-sticky-app {
+    z-index: 3;
+    background: var(--rz-grid-header-background-color, var(--app-surface-soft));
+}
+
 @media (max-width: 1080px) {
     .signins-page ::deep .signins-panels {
         grid-template-columns: minmax(0, 1fr);

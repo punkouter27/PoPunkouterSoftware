@@ -29,10 +29,16 @@
 
     private bool _open;
     private bool _disposed;
+    private int _openGeneration;
     private SideDialogOptions? _options;
 
     /// <summary>Raised on every page render; the open dialog's <see cref="AppDrawerContent"/> re-renders.</summary>
     public event Action? Changed;
+
+    protected override void OnInitialized()
+    {
+        Dialogs.OnSideClose += OnRadzenSideClose;
+    }
 
     protected override void OnParametersSet()
     {
@@ -43,10 +49,17 @@
     }
 
     /// <summary>Opens the drawer and returns at once (not when it closes), so the caller can load into it.</summary>
-    public ValueTask OpenAsync()
+    public ValueTask OpenAsync(string? title = null)
     {
+        var effectiveTitle = title ?? Title;
         if (_open)
+        {
+            if (_options is { } existing && existing.Title != effectiveTitle)
+                existing.Title = effectiveTitle;
+            Changed?.Invoke();
             return ValueTask.CompletedTask;
+        }
+        var generation = ++_openGeneration;
         _open = true;
         _options = new SideDialogOptions
         {
@@ -57,13 +70,32 @@
             CloseDialogOnOverlayClick = CloseOnOverlayClick,
             CssClass = "app-drawer",
         };
-        var closed = Dialogs.OpenSideAsync<AppDrawerContent>(Title,
+        var closed = Dialogs.OpenSideAsync<AppDrawerContent>(effectiveTitle,
             new Dictionary<string, object?> { [nameof(AppDrawerContent.Drawer)] = this }, _options);
-        _ = WhenClosedAsync(closed);
+        _ = WhenClosedAsync(closed, generation);
         return ValueTask.CompletedTask;
     }
 
-    private async Task WhenClosedAsync(Task closed)
+    /// <summary>Closes the drawer programmatically so a subsequent <see cref="OpenAsync"/> can reopen immediately.</summary>
+    public void Close()
+    {
+        if (!_open)
+            return;
+        _open = false;
+        _options = null;
+        _openGeneration++;
+        Dialogs.CloseSide();
+    }
+
+    private void OnRadzenSideClose(dynamic? _)
+    {
+        if (!_open)
+            return;
+        var generation = _openGeneration;
+        _ = NotifyClosedAsync(generation);
+    }
+
+    private async Task WhenClosedAsync(Task closed, int generation)
     {
         try
         {
@@ -71,9 +103,23 @@
         }
         finally
         {
-            _open = false;
-            _options = null;
+            if (generation == _openGeneration)
+            {
+                _open = false;
+                _options = null;
+            }
         }
+        if (generation == _openGeneration)
+            await NotifyClosedAsync(generation);
+    }
+
+    private async Task NotifyClosedAsync(int generation)
+    {
+        if (generation != _openGeneration)
+            return;
+        _open = false;
+        _options = null;
+        _openGeneration++;
         if (!_disposed && OnClosed.HasDelegate)
             await InvokeAsync(() => OnClosed.InvokeAsync());
     }
@@ -81,7 +127,11 @@
     public void Dispose()
     {
         _disposed = true;
+        Dialogs.OnSideClose -= OnRadzenSideClose;
         if (_open)
+        {
+            _open = false;
             Dialogs.CloseSide();
+        }
     }
 }

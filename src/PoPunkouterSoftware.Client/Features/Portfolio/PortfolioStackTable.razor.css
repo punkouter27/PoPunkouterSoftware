@@ -158,6 +158,12 @@
     text-underline-offset: 3px;
 }
 
+.portfolio-stack__links ::deep .portfolio-stack__detail-btn > .rz-button-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
 .portfolio-stack__meta {
     display: flex;
     flex-wrap: wrap;

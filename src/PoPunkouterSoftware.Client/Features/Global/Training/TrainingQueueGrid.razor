@@ -15,8 +15,11 @@
             <Template Context="q">
                 @if (IsMovable(q))
                 {
-                    <span class="training-queue__pos" title="Drag the row to move it">
-                        <RadzenIcon Icon="drag_indicator" class="training-queue__grip" aria-hidden="true" />
+                    <span class="training-queue__pos" title="@(ReadOnly ? "Queue order (read-only on localhost)" : "Drag the row to move it")">
+                        @if (!ReadOnly)
+                        {
+                            <RadzenIcon Icon="drag_indicator" class="training-queue__grip" aria-hidden="true" />
+                        }
                         @(MovableIndexOf(q) + 1)
                     </span>
                 }
@@ -184,7 +187,7 @@
                 {
                     <span class="training-queue__confirm" role="status">
                         Delete @TrainingQueueText.Name(q)?
-                        <RadzenButton Text="Yes" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall" Disabled="@Busy"
+                        <RadzenButton Text="Yes" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall" Disabled="@ActionsDisabled"
                                       Click="@(() => RemoveAsync(q))" aria-label="@($"Yes, delete {TrainingQueueText.Name(q)}")" />
                         <RadzenButton Text="Keep" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       Click="@(() => _confirmRemove = null)" aria-label="@($"Keep {TrainingQueueText.Name(q)}")" />
@@ -204,13 +207,13 @@
                         @if (live is { IsRunning: true, BehaviourId.Length: > 0 } && (q.Status == "training" || live.Percent.HasValue) && OnStop.HasDelegate)
                         {
                             <RadzenButton Text="Stop" Icon="close" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@Busy" Click="@(() => OnStop.InvokeAsync(live))" aria-label="@($"Stop training: {live.Title}")" />
+                                          Disabled="@ActionsDisabled" Click="@(() => OnStop.InvokeAsync(live))" aria-label="@($"Stop training: {live.Title}")" />
                         }
                         else if (TrainingQueueText.IsModel(q) && q.Status != "building" && OnCreateModel.HasDelegate)
                         {
                             <RadzenButton Text="Create" Icon="add" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@Busy" Click="@(() => OnCreateModel.InvokeAsync(q))"
-                                          aria-label="@($"Create model: {TrainingQueueText.Behaviour(q)}")" title="Create model" />
+                                          Disabled="@ActionsDisabled" Click="@(() => OnCreateModel.InvokeAsync(q))"
+                                          aria-label="@($"Create model: {TrainingQueueText.Behaviour(q)}")" title="@(ReadOnly ? LocalReadOnlyTip : "Create model")" />
                         }
                         else if (q.Kind == "behaviour"
                                  && q.Status == "gave_up"
@@ -218,8 +221,8 @@
                                  && OnRetry.HasDelegate)
                         {
                             <RadzenButton Text="Retry" Icon="restart_alt" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@Busy" Click="@(() => OnRetry.InvokeAsync(q))"
-                                          aria-label="@($"Retry {name}")" title="Reset failed attempts and retry this behavior" />
+                                          Disabled="@ActionsDisabled" Click="@(() => OnRetry.InvokeAsync(q))"
+                                          aria-label="@($"Retry {name}")" title="@(ReadOnly ? LocalReadOnlyTip : "Reset failed attempts and retry this behavior")" />
                         }
                         else if (q.Kind == "behaviour"
                                  && q.Status == "blocked"
@@ -228,8 +231,8 @@
                                  && OnGenerateSkill.HasDelegate)
                         {
                             <RadzenButton Text="Generate" Icon="auto_awesome" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@Busy" Click="@(() => OnGenerateSkill.InvokeAsync(q))"
-                                          aria-label="@($"Generate skill code for {name}")" title="Generate AI reward code to unblock this behavior" />
+                                          Disabled="@ActionsDisabled" Click="@(() => OnGenerateSkill.InvokeAsync(q))"
+                                          aria-label="@($"Generate skill code for {name}")" title="@(ReadOnly ? LocalReadOnlyTip : "Generate AI reward code to unblock this behavior")" />
                         }
                         else if (q.Kind == "behaviour"
                                  && !string.IsNullOrWhiteSpace(q.Behaviour)
@@ -238,13 +241,13 @@
                                  && OnTrain.HasDelegate)
                         {
                             <RadzenButton Text="Train" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                          Disabled="@Busy" Click="@(() => OnTrain.InvokeAsync(q))"
-                                          aria-label="@($"Train {name}")" title="Start training this behavior now (works even while the factory is stopped)" />
+                                          Disabled="@ActionsDisabled" Click="@(() => OnTrain.InvokeAsync(q))"
+                                          aria-label="@($"Train {name}")" title="@(ReadOnly ? LocalReadOnlyTip : "Start training this behavior now (works even while the factory is stopped)")" />
                         }
                         @if (CanRemove(q))
                         {
-                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Disabled="@Busy"
-                                          Click="@(() => _confirmRemove = q.Id)" aria-label="@($"Delete {name}")" title="Delete" />
+                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Disabled="@ActionsDisabled"
+                                          Click="@(() => _confirmRemove = q.Id)" aria-label="@($"Delete {name}")" title="@(ReadOnly ? LocalReadOnlyTip : "Delete")" />
                         }
                     </span>
                 }
@@ -289,6 +292,10 @@
     [Parameter] public bool Paused { get; set; }
     [Parameter] public DateTimeOffset? NextCycleAt { get; set; }
     [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private const string LocalReadOnlyTip = "Disabled on localhost — manage training on Azure Software Factory";
+    private bool ActionsDisabled => Busy || ReadOnly;
 
     /// <summary>The movable rows in their new priority order (top first).</summary>
     [Parameter] public EventCallback<List<FactoryQueueDto>> OnReorder { get; set; }
@@ -459,7 +466,7 @@
         if (row is null)
             return;
         var classes = new List<string>(3);
-        var movable = IsMovable(row);
+        var movable = IsMovable(row) && !ReadOnly;
         if (movable)
         {
             classes.Add("training-queue__row");
@@ -484,7 +491,7 @@
     {
         var dragged = _dragged;
         (_dragged, _over) = (null, null);
-        if (dragged is null || dragged == target || Busy || !IsMovable(dragged) || !IsMovable(target))
+        if (dragged is null || dragged == target || ActionsDisabled || !IsMovable(dragged) || !IsMovable(target))
             return;
         await MoveTo(dragged, MovableIndexOf(target));
     }
