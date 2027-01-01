@@ -15,6 +15,9 @@ public sealed class TrainingRunRegisterRequest
     /// <summary>One of <see cref="TrainingTargets"/>.</summary>
     public string Target { get; set; } = TrainingTargets.Laptop;
 
+    /// <summary>Optional exact behaviour id (needed when multiple RL Matrix variants share the same creature and skill).</summary>
+    public string? BehaviourId { get; set; }
+
     /// <summary>The trainer's <c>--creature</c> and <c>--skill</c>: they pick the behaviour.</summary>
     public string Creature { get; set; } = "";
     public string Skill { get; set; } = "";

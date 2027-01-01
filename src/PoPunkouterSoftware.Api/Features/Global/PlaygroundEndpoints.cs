@@ -123,8 +123,8 @@ internal static partial class PlaygroundEndpoints
                         rec, sessions, await behaviours.ListCandidatesAsync(rec.Id, ct) ?? [],
                         behaviours, cloud, laptop, clock, env, ct, cloudModels);
                     var best = candidates
-                        .OrderByDescending(c => c.MeetsContract)
-                        .ThenByDescending(c => c.Corners.Count(kv => kv.Value))
+                        .Where(c => c.MeetsContract)
+                        .OrderByDescending(c => c.Corners.Count(kv => kv.Value))
                         .ThenByDescending(c => c.ProducedAt)
                         .FirstOrDefault();
                     if (best is null)
@@ -156,9 +156,9 @@ internal static partial class PlaygroundEndpoints
                     ? $"/playground?brains={Uri.EscapeDataString(string.Join(",", stagedNames))}"
                     : "/playground";
                 var msg = stagedNames.Count > 0
-                    ? $"Ready to compare {stagedNames.Count} brain{(stagedNames.Count == 1 ? "" : "s")} in The Playground" +
-                      (missing.Count > 0 ? $" ({missing.Count} not trained yet)." : ".")
-                    : "None of these behaviors have a trained policy yet. Run Quick smoke or queue them first.";
+                    ? $"Ready to compare {stagedNames.Count} passing brain{(stagedNames.Count == 1 ? "" : "s")} in The Playground" +
+                      (missing.Count > 0 ? $" ({missing.Count} still training or not passing yet)." : ".")
+                    : "None of these behaviors have passed their checks yet. They become viewable in The Playground once they succeed at their behavior.";
                 return Results.Ok(new PlaygroundStageBehavioursResponse
                 {
                     Ok = stagedNames.Count > 0,

@@ -558,8 +558,23 @@ def cabinet_xml(cid: str, doors: int = 2, actuated: bool = True) -> str:
 
 
 def humanoid_xml(cid: str) -> str:
-    """Bipedal 18-DOF humanoid preset grounded cleanly on z = 0 (ready for stand/walk training)."""
-    qpos = " ".join(["0 0 0.802 1 0 0 0"] + ["0"] * 18)
+    """Bipedal 18-DOF humanoid preset in an athletic bent-knee stance grounded cleanly on z = 0.
+
+    Every joint starts well away from its hard limit stops (matching Unitree R1's hip=-0.15 / knee=0.30 / ankle=-0.15
+    stance and generous stop margins) so RL never gets trapped in joint-stop penalties on step 1.
+    """
+    # Joint order (18):
+    #   waist_yaw, waist_pitch, head_yaw, head_pitch,
+    #   left_shoulder, left_elbow, right_shoulder, right_elbow,
+    #   left_hip_roll, left_hip_yaw, left_hip_pitch, left_knee, left_ankle,
+    #   right_hip_roll, right_hip_yaw, right_hip_pitch, right_knee, right_ankle
+    home_joints = [
+        0.0, 0.0, 0.0, 0.0,
+        0.0, 0.25, 0.0, 0.25,
+        0.0, 0.0, -0.15, 0.30, -0.15,
+        0.0, 0.0, -0.15, 0.30, -0.15,
+    ]
+    qpos = " ".join(["0 0 0.794 1 0 0 0"] + [_f(v) for v in home_joints])
     return "\n".join(
         [
             f'<mujoco model="{cid}">',
@@ -569,27 +584,27 @@ def humanoid_xml(cid: str) -> str:
             "  <default>",
             '    <joint limited="true" damping="0.6" armature="0.01"/>',
             '    <geom contype="1" conaffinity="1" friction="0.9 0.1 0.05" rgba="0.7 0.7 0.75 1"/>',
-            '    <position kp="40" kv="6" forcerange="-80 80"/>',
+            '    <position kp="60" kv="6" forcerange="-100 100"/>',
             "  </default>",
             "",
             "  <worldbody>",
-            '    <body name="humanoid" pos="0 0 0.802">',
+            '    <body name="humanoid" pos="0 0 0.794">',
             '      <freejoint name="root"/>',
             '      <inertial pos="0 0 0.08" mass="10.0" diaginertia="0.22 0.20 0.12"/>',
             '      <geom name="pelvis" type="box" pos="0 0 0" size="0.09 0.07 0.05" rgba="0.20 0.24 0.30 1"/>',
             '      <geom name="waist_cover" type="box" pos="0 0 0.07" size="0.08 0.06 0.03" rgba="0.25 0.35 0.55 1" contype="0" conaffinity="0"/>',
             '      <body name="torso_yaw_link" pos="0 0 0.07">',
-            '        <joint name="torso_yaw" type="hinge" axis="0 0 1" range="-0.45 0.45" damping="0.8" armature="0.02"/>',
+            '        <joint name="waist_yaw" type="hinge" axis="0 0 1" range="-0.85 0.85" damping="0.8" armature="0.02"/>',
             '        <inertial pos="0 0 0.14" mass="5.5" diaginertia="0.12 0.10 0.08"/>',
             '        <body name="torso_pitch_link" pos="0 0 0">',
-            '          <joint name="torso_pitch" type="hinge" axis="0 1 0" range="-0.4 0.4" damping="0.8" armature="0.02"/>',
+            '          <joint name="waist_pitch" type="hinge" axis="0 1 0" range="-0.65 0.65" damping="0.8" armature="0.02"/>',
             '          <geom name="torso_main" type="box" pos="0 0 0.14" size="0.11 0.08 0.16" rgba="0.25 0.35 0.55 1"/>',
             '          <geom name="chest_plate" type="box" pos="0.05 0 0.14" size="0.015 0.07 0.11" rgba="0.75 0.78 0.82 1" contype="0" conaffinity="0"/>',
             '          <body name="head_yaw_link" pos="0 0 0.32">',
-            '            <joint name="head_yaw" type="hinge" axis="0 0 1" range="-0.6 0.6" damping="0.3" armature="0.005"/>',
+            '            <joint name="head_yaw" type="hinge" axis="0 0 1" range="-0.8 0.8" damping="0.3" armature="0.005"/>',
             '            <inertial pos="0 0 0.08" mass="1.2" diaginertia="0.01 0.01 0.008"/>',
             '            <body name="head_pitch_link" pos="0 0 0">',
-            '              <joint name="head_pitch" type="hinge" axis="0 1 0" range="-0.5 0.5" damping="0.3" armature="0.005"/>',
+            '              <joint name="head_pitch" type="hinge" axis="0 1 0" range="-0.65 0.65" damping="0.3" armature="0.005"/>',
             '              <geom name="neck" type="cylinder" pos="0 0 0.025" size="0.025 0.025" rgba="0.55 0.58 0.62 1"/>',
             '              <geom name="head" type="ellipsoid" pos="0 0 0.10" size="0.07 0.055 0.09" rgba="0.78 0.80 0.84 1"/>',
             '              <geom name="eye_l" type="sphere" pos="0.055 0.022 0.115" size="0.008" rgba="0.06 0.07 0.10 1" contype="0" conaffinity="0"/>',
@@ -597,22 +612,22 @@ def humanoid_xml(cid: str) -> str:
             "            </body>",
             "          </body>",
             '          <body name="left_arm" pos="0 0.11 0.24">',
-            '            <joint name="left_shoulder" type="hinge" axis="0 1 0" range="-1.2 1.2" damping="0.5" armature="0.01"/>',
+            '            <joint name="left_shoulder" type="hinge" axis="0 1 0" range="-1.5 1.5" damping="0.5" armature="0.01"/>',
             '            <inertial pos="0 0 -0.12" mass="1.6" diaginertia="0.025 0.025 0.006"/>',
             '            <geom name="left_upper_arm" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.03" rgba="0.72 0.52 0.30 1"/>',
             '            <body name="left_forearm" pos="0 0 -0.18">',
-            '              <joint name="left_elbow" type="hinge" axis="0 1 0" range="0 1.5" damping="0.4" armature="0.008"/>',
+            '              <joint name="left_elbow" type="hinge" axis="0 1 0" range="-0.30 1.65" damping="0.4" armature="0.008"/>',
             '              <inertial pos="0 0 -0.10" mass="1.0" diaginertia="0.014 0.014 0.004"/>',
             '              <geom name="left_lower_arm" type="capsule" fromto="0 0 0 0 0 -0.16" size="0.024" rgba="0.68 0.48 0.27 1"/>',
             '              <geom name="left_hand" type="sphere" pos="0 0 -0.18" size="0.028" rgba="0.20 0.24 0.30 1"/>',
             "            </body>",
             "          </body>",
             '          <body name="right_arm" pos="0 -0.11 0.24">',
-            '            <joint name="right_shoulder" type="hinge" axis="0 1 0" range="-1.2 1.2" damping="0.5" armature="0.01"/>',
+            '            <joint name="right_shoulder" type="hinge" axis="0 1 0" range="-1.5 1.5" damping="0.5" armature="0.01"/>',
             '            <inertial pos="0 0 -0.12" mass="1.6" diaginertia="0.025 0.025 0.006"/>',
             '            <geom name="right_upper_arm" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.03" rgba="0.72 0.52 0.30 1"/>',
             '            <body name="right_forearm" pos="0 0 -0.18">',
-            '              <joint name="right_elbow" type="hinge" axis="0 1 0" range="0 1.5" damping="0.4" armature="0.008"/>',
+            '              <joint name="right_elbow" type="hinge" axis="0 1 0" range="-0.30 1.65" damping="0.4" armature="0.008"/>',
             '              <inertial pos="0 0 -0.10" mass="1.0" diaginertia="0.014 0.014 0.004"/>',
             '              <geom name="right_lower_arm" type="capsule" fromto="0 0 0 0 0 -0.16" size="0.024" rgba="0.68 0.48 0.27 1"/>',
             '              <geom name="right_hand" type="sphere" pos="0 0 -0.18" size="0.028" rgba="0.20 0.24 0.30 1"/>',
@@ -620,49 +635,49 @@ def humanoid_xml(cid: str) -> str:
             "          </body>",
             "        </body>",
             "      </body>",
-            '      <body name="left_hip_roll_link" pos="0 0.06 -0.04">',
-            '        <joint name="left_hip_roll" type="hinge" axis="1 0 0" range="-0.35 0.35" damping="1.0" armature="0.02"/>',
+            '      <body name="left_hip_roll_link" pos="0 0.08 -0.04">',
+            '        <joint name="left_hip_roll" type="hinge" axis="1 0 0" range="-0.65 0.65" damping="1.0" armature="0.02"/>',
             '        <inertial pos="0 0 -0.02" mass="0.8" diaginertia="0.004 0.004 0.003"/>',
             '        <body name="left_hip_yaw_link" pos="0 0 0">',
-            '          <joint name="left_hip_yaw" type="hinge" axis="0 0 1" range="-0.45 0.45" damping="1.0" armature="0.02"/>',
+            '          <joint name="left_hip_yaw" type="hinge" axis="0 0 1" range="-0.75 0.75" damping="1.0" armature="0.02"/>',
             '          <inertial pos="0 0 -0.02" mass="0.8" diaginertia="0.004 0.004 0.003"/>',
             '          <body name="left_thigh_link" pos="0 0 0">',
-            '            <joint name="left_hip_pitch" type="hinge" axis="0 1 0" range="-1.0 0.8" damping="1.2" armature="0.03"/>',
+            '            <joint name="left_hip_pitch" type="hinge" axis="0 1 0" range="-1.5 1.2" damping="1.2" armature="0.03"/>',
             '            <inertial pos="0 0 -0.18" mass="3.2" diaginertia="0.045 0.045 0.010"/>',
             '            <geom name="left_thigh" type="capsule" fromto="0 0 0 0 0 -0.36" size="0.05" rgba="0.18 0.22 0.28 1"/>',
             '            <body name="left_shin_link" pos="0 0 -0.36">',
-            '              <joint name="left_knee" type="hinge" axis="0 1 0" range="0 1.35" damping="1.0" armature="0.02"/>',
+            '              <joint name="left_knee" type="hinge" axis="0 1 0" range="-0.25 2.0" damping="1.0" armature="0.02"/>',
             '              <inertial pos="0 0 -0.17" mass="2.4" diaginertia="0.030 0.030 0.008"/>',
             '              <geom name="left_shin" type="capsule" fromto="0 0 0 0 0 -0.34" size="0.04" rgba="0.30 0.34 0.40 1"/>',
             '              <body name="left_ankle_link" pos="0 0 -0.34">',
-            '                <joint name="left_ankle" type="hinge" axis="0 1 0" range="-0.45 0.35" damping="0.8" armature="0.01"/>',
-            '                <inertial pos="0.05 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
-            '                <geom name="left_foot" type="box" pos="0.07 0 -0.035" size="0.10 0.045 0.025" rgba="0.12 0.12 0.14 1"/>',
-            '                <geom name="left_toe_cap" type="sphere" pos="0.15 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
+            '                <joint name="left_ankle" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
+            '                <inertial pos="0.03 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
+            '                <geom name="left_foot" type="box" pos="0.03 0 -0.035" size="0.10 0.052 0.025" rgba="0.12 0.12 0.14 1"/>',
+            '                <geom name="left_toe_cap" type="sphere" pos="0.12 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
             "              </body>",
             "            </body>",
             "          </body>",
             "        </body>",
             "      </body>",
-            '      <body name="right_hip_roll_link" pos="0 -0.06 -0.04">',
-            '        <joint name="right_hip_roll" type="hinge" axis="1 0 0" range="-0.35 0.35" damping="1.0" armature="0.02"/>',
+            '      <body name="right_hip_roll_link" pos="0 -0.08 -0.04">',
+            '        <joint name="right_hip_roll" type="hinge" axis="1 0 0" range="-0.65 0.65" damping="1.0" armature="0.02"/>',
             '        <inertial pos="0 0 -0.02" mass="0.8" diaginertia="0.004 0.004 0.003"/>',
             '        <body name="right_hip_yaw_link" pos="0 0 0">',
-            '          <joint name="right_hip_yaw" type="hinge" axis="0 0 1" range="-0.45 0.45" damping="1.0" armature="0.02"/>',
+            '          <joint name="right_hip_yaw" type="hinge" axis="0 0 1" range="-0.75 0.75" damping="1.0" armature="0.02"/>',
             '          <inertial pos="0 0 -0.02" mass="0.8" diaginertia="0.004 0.004 0.003"/>',
             '          <body name="right_thigh_link" pos="0 0 0">',
-            '            <joint name="right_hip_pitch" type="hinge" axis="0 1 0" range="-1.0 0.8" damping="1.2" armature="0.03"/>',
+            '            <joint name="right_hip_pitch" type="hinge" axis="0 1 0" range="-1.5 1.2" damping="1.2" armature="0.03"/>',
             '            <inertial pos="0 0 -0.18" mass="3.2" diaginertia="0.045 0.045 0.010"/>',
             '            <geom name="right_thigh" type="capsule" fromto="0 0 0 0 0 -0.36" size="0.05" rgba="0.18 0.22 0.28 1"/>',
             '            <body name="right_shin_link" pos="0 0 -0.36">',
-            '              <joint name="right_knee" type="hinge" axis="0 1 0" range="0 1.35" damping="1.0" armature="0.02"/>',
+            '              <joint name="right_knee" type="hinge" axis="0 1 0" range="-0.25 2.0" damping="1.0" armature="0.02"/>',
             '              <inertial pos="0 0 -0.17" mass="2.4" diaginertia="0.030 0.030 0.008"/>',
             '              <geom name="right_shin" type="capsule" fromto="0 0 0 0 0 -0.34" size="0.04" rgba="0.30 0.34 0.40 1"/>',
             '              <body name="right_ankle_link" pos="0 0 -0.34">',
-            '                <joint name="right_ankle" type="hinge" axis="0 1 0" range="-0.45 0.35" damping="0.8" armature="0.01"/>',
-            '                <inertial pos="0.05 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
-            '                <geom name="right_foot" type="box" pos="0.07 0 -0.035" size="0.10 0.045 0.025" rgba="0.12 0.12 0.14 1"/>',
-            '                <geom name="right_toe_cap" type="sphere" pos="0.15 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
+            '                <joint name="right_ankle" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
+            '                <inertial pos="0.03 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
+            '                <geom name="right_foot" type="box" pos="0.03 0 -0.035" size="0.10 0.052 0.025" rgba="0.12 0.12 0.14 1"/>',
+            '                <geom name="right_toe_cap" type="sphere" pos="0.12 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
             "              </body>",
             "            </body>",
             "          </body>",
@@ -672,24 +687,24 @@ def humanoid_xml(cid: str) -> str:
             "  </worldbody>",
             "",
             "  <actuator>",
-            '    <position name="torso_yaw_act" joint="torso_yaw" ctrlrange="-0.45 0.45" kp="60" kv="8" forcerange="-120 120"/>',
-            '    <position name="torso_pitch_act" joint="torso_pitch" ctrlrange="-0.4 0.4" kp="70" kv="8" forcerange="-120 120"/>',
-            '    <position name="head_yaw_act" joint="head_yaw" ctrlrange="-0.6 0.6" kp="20" kv="3" forcerange="-20 20"/>',
-            '    <position name="head_pitch_act" joint="head_pitch" ctrlrange="-0.5 0.5" kp="20" kv="3" forcerange="-20 20"/>',
-            '    <position name="left_shoulder_act" joint="left_shoulder" ctrlrange="-1.2 1.2" kp="25" kv="4" forcerange="-35 35"/>',
-            '    <position name="left_elbow_act" joint="left_elbow" ctrlrange="0 1.5" kp="20" kv="3" forcerange="-25 25"/>',
-            '    <position name="right_shoulder_act" joint="right_shoulder" ctrlrange="-1.2 1.2" kp="25" kv="4" forcerange="-35 35"/>',
-            '    <position name="right_elbow_act" joint="right_elbow" ctrlrange="0 1.5" kp="20" kv="3" forcerange="-25 25"/>',
-            '    <position name="left_hip_roll_act" joint="left_hip_roll" ctrlrange="-0.35 0.35" kp="90" kv="10" forcerange="-160 160"/>',
-            '    <position name="left_hip_yaw_act" joint="left_hip_yaw" ctrlrange="-0.45 0.45" kp="90" kv="10" forcerange="-160 160"/>',
-            '    <position name="left_hip_pitch_act" joint="left_hip_pitch" ctrlrange="-1.0 0.8" kp="120" kv="12" forcerange="-220 220"/>',
-            '    <position name="left_knee_act" joint="left_knee" ctrlrange="0 1.35" kp="120" kv="12" forcerange="-220 220"/>',
-            '    <position name="left_ankle_act" joint="left_ankle" ctrlrange="-0.45 0.35" kp="70" kv="8" forcerange="-120 120"/>',
-            '    <position name="right_hip_roll_act" joint="right_hip_roll" ctrlrange="-0.35 0.35" kp="90" kv="10" forcerange="-160 160"/>',
-            '    <position name="right_hip_yaw_act" joint="right_hip_yaw" ctrlrange="-0.45 0.45" kp="90" kv="10" forcerange="-160 160"/>',
-            '    <position name="right_hip_pitch_act" joint="right_hip_pitch" ctrlrange="-1.0 0.8" kp="120" kv="12" forcerange="-220 220"/>',
-            '    <position name="right_knee_act" joint="right_knee" ctrlrange="0 1.35" kp="120" kv="12" forcerange="-220 220"/>',
-            '    <position name="right_ankle_act" joint="right_ankle" ctrlrange="-0.45 0.35" kp="70" kv="8" forcerange="-120 120"/>',
+            '    <position name="waist_yaw_act" joint="waist_yaw" ctrlrange="-0.85 0.85" kp="80" kv="8" forcerange="-140 140"/>',
+            '    <position name="waist_pitch_act" joint="waist_pitch" ctrlrange="-0.65 0.65" kp="80" kv="8" forcerange="-140 140"/>',
+            '    <position name="head_yaw_act" joint="head_yaw" ctrlrange="-0.8 0.8" kp="20" kv="3" forcerange="-30 30"/>',
+            '    <position name="head_pitch_act" joint="head_pitch" ctrlrange="-0.65 0.65" kp="20" kv="3" forcerange="-30 30"/>',
+            '    <position name="left_shoulder_act" joint="left_shoulder" ctrlrange="-1.5 1.5" kp="30" kv="4" forcerange="-45 45"/>',
+            '    <position name="left_elbow_act" joint="left_elbow" ctrlrange="-0.30 1.65" kp="25" kv="3" forcerange="-35 35"/>',
+            '    <position name="right_shoulder_act" joint="right_shoulder" ctrlrange="-1.5 1.5" kp="30" kv="4" forcerange="-45 45"/>',
+            '    <position name="right_elbow_act" joint="right_elbow" ctrlrange="-0.30 1.65" kp="25" kv="3" forcerange="-35 35"/>',
+            '    <position name="left_hip_roll_act" joint="left_hip_roll" ctrlrange="-0.65 0.65" kp="100" kv="10" forcerange="-180 180"/>',
+            '    <position name="left_hip_yaw_act" joint="left_hip_yaw" ctrlrange="-0.75 0.75" kp="100" kv="10" forcerange="-180 180"/>',
+            '    <position name="left_hip_pitch_act" joint="left_hip_pitch" ctrlrange="-1.5 1.2" kp="120" kv="12" forcerange="-220 220"/>',
+            '    <position name="left_knee_act" joint="left_knee" ctrlrange="-0.25 2.0" kp="120" kv="12" forcerange="-220 220"/>',
+            '    <position name="left_ankle_act" joint="left_ankle" ctrlrange="-0.80 0.65" kp="60" kv="6" forcerange="-120 120"/>',
+            '    <position name="right_hip_roll_act" joint="right_hip_roll" ctrlrange="-0.65 0.65" kp="100" kv="10" forcerange="-180 180"/>',
+            '    <position name="right_hip_yaw_act" joint="right_hip_yaw" ctrlrange="-0.75 0.75" kp="100" kv="10" forcerange="-180 180"/>',
+            '    <position name="right_hip_pitch_act" joint="right_hip_pitch" ctrlrange="-1.5 1.2" kp="120" kv="12" forcerange="-220 220"/>',
+            '    <position name="right_knee_act" joint="right_knee" ctrlrange="-0.25 2.0" kp="120" kv="12" forcerange="-220 220"/>',
+            '    <position name="right_ankle_act" joint="right_ankle" ctrlrange="-0.80 0.65" kp="60" kv="6" forcerange="-120 120"/>',
             "  </actuator>",
             "",
             "  <keyframe>",
@@ -950,6 +965,7 @@ def _normalize_mjcf_tree(xml_text: str, cid: str) -> tuple[ET.Element, str, list
     used_geom_names: set[str] = set()
     used_joint_names: set[str] = set()
 
+    expanded_joint_ranges: dict[str, str] = {}
     for el in root_body_el.iter():
         tag = _local(el.tag)
         if tag == "body":
@@ -982,6 +998,17 @@ def _normalize_mjcf_tree(xml_text: str, cid: str) -> tuple[ET.Element, str, list
             if not el.get("range"):
                 el.set("range", "-1.57 1.57" if jtype == "hinge" else "-0.3 0.3")
                 el.set("limited", "true")
+            elif jtype == "hinge":
+                # Guardrail: never let a hinge joint's default qpos=0 sit pinned on its hard limit stop (e.g. range="0 1.5"),
+                # which causes massive r_task_joint_stop penalties and teaches RL to fall immediately.
+                parts = [float(x) for x in (el.get("range") or "").split()]
+                if len(parts) == 2 and (parts[0] > -0.18 or parts[1] < 0.18):
+                    lo = min(parts[0], -0.22)
+                    hi = max(parts[1], 0.22)
+                    new_rng = f"{_f(lo)} {_f(hi)}"
+                    el.set("range", new_rng)
+                    expanded_joint_ranges[nm] = new_rng
+                    warnings.append(f"Expanded joint '{nm}' range to [{_f(lo)}, {_f(hi)}] so default pose stays off its hard stop.")
             if not el.get("damping"):
                 el.set("damping", "0.2")
 
@@ -1006,6 +1033,8 @@ def _normalize_mjcf_tree(xml_text: str, cid: str) -> tuple[ET.Element, str, list
                 nm = f"{nm}_{idx}"
             child.set("name", nm)
             used_act_names.add(nm)
+            if jn in expanded_joint_ranges and child.get("ctrlrange"):
+                child.set("ctrlrange", expanded_joint_ranges[jn])
             if not child.get("forcerange"):
                 child.set("forcerange", "-25 25")
         if len(act_el) == 0:

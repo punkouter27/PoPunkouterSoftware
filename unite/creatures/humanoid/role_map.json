@@ -2,8 +2,8 @@
   "_comment": "joint -> canonical role. null means held outside the brain (PD-held at default). Edit this file, then rerun tools/build_creatures.py.",
   "kind": "humanoid",
   "roles": {
-    "torso_yaw": "waist_yaw",
-    "torso_pitch": null,
+    "waist_yaw": "waist_yaw",
+    "waist_pitch": null,
     "head_yaw": "head_yaw",
     "head_pitch": "head_pitch",
     "left_shoulder": null,

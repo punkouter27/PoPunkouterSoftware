@@ -1,5 +1,5 @@
 {
- "generated": "2027-01-01T15:47:37-05:00",
+ "generated": "2027-01-01T16:44:48-05:00",
  "contract": {
   "major": 4,
   "minor": 0,
@@ -29,7 +29,7 @@
   {
    "path": "unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 3083
+   "bytes": 2917
   },
   {
    "path": "unite/creatures/unitree_r1_a5/README.md",
@@ -100,7 +100,7 @@
     "left_shoulder",
     "right_ankle",
     "right_shoulder",
-    "torso_pitch"
+    "waist_pitch"
    ],
    "obs": 131,
    "action": 28,
@@ -108,15 +108,15 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoPunkouterSoftware/unite/creatures/humanoid/import/source.xml",
-   "generatedAt": "2027-01-01T20:46:59Z",
-   "notes": "Made by tools/unite_primitive.py (creature, humanoid): 19 bodies, 18 joints, 18 actuators, 51.84 kg, 0.28x0.28x1.38 m. No skin.glb: its MuJoCo shapes are its only visuals.",
-   "interfaceSha": "833d0661f7923aaf",
+   "generatedAt": "2027-01-01T21:44:31Z",
+   "notes": "Made by tools/unite_primitive.py (creature, humanoid): 19 bodies, 18 joints, 18 actuators, 51.84 kg, 0.26x0.28x1.38 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+   "interfaceSha": "053e7bf73c89a4ab",
    "meshes": 0,
    "skinned": [],
    "files": {
-    "contract.json": 32449,
-    "creature.xml": 10497,
-    "golden_role_obs.npz": 94543,
+    "contract.json": 32383,
+    "creature.xml": 10543,
+    "golden_role_obs.npz": 94540,
     "role_map.json": 739,
     "scene.xml": 1039
    }
@@ -151,33 +151,6 @@
     "role_map.json": 1302,
     "scene.xml": 1365,
     "skin.glb": 4459820
-   }
-  },
-  {
-   "id": "walking_humanoid",
-   "contractVersion": 4,
-   "kind": "free",
-   "joints": 18,
-   "rolesTotal": 18,
-   "rolesMapped": 18,
-   "heldOutside": [],
-   "obs": 91,
-   "action": 18,
-   "timestep": 0.005,
-   "controlDt": 0.02,
-   "hardware": false,
-   "source": "PoPunkouterSoftware/unite/creatures/walking_humanoid/import/source.xml",
-   "generatedAt": "2027-01-01T20:30:18Z",
-   "notes": "Walking Humanoid — Bipedal humanoid robot with articulated torso, head, arms, hips, knees, and ankles built for stable upright walking — Made by tools/unite_primitive.py (creature, free): 19 bodies, 18 joints, 18 actuators, 51.84 kg, 0.28x0.28x1.38 m. No skin.glb: its MuJoCo shapes are its only visuals.",
-   "interfaceSha": "63732e71e2b20748",
-   "meshes": 0,
-   "skinned": [],
-   "files": {
-    "contract.json": 32157,
-    "creature.xml": 10521,
-    "golden_role_obs.npz": 97737,
-    "role_map.json": 746,
-    "scene.xml": 1055
    }
   }
  ],

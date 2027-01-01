@@ -4021,6 +4021,7 @@ def maybe_launch(
             "/api/global/training/runs",
             {
                 "runId": run_id,
+                "behaviourId": item.get("behaviour"),
                 "target": "cloud",
                 "creature": plan["creature"],
                 "skill": plan["skill"],

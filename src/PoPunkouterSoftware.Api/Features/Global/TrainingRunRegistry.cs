@@ -20,7 +20,11 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
         var records = await store.ListAsync(ct);
         if (records is null)
             return (null, null);
-        if (BehaviourRunAdoption.Match(records, request.Creature, request.Skill) is not { } record)
+        var record = !string.IsNullOrWhiteSpace(request.BehaviourId)
+            ? records.FirstOrDefault(r => string.Equals(r.Id, request.BehaviourId.Trim(), StringComparison.OrdinalIgnoreCase))
+            : null;
+        record ??= BehaviourRunAdoption.Match(records, request.Creature, request.Skill);
+        if (record is null)
             return (null, NoBehaviour(request.Creature, request.Skill));
         var sessions = await store.ListSessionsAsync(record.Id, ct);
         if (sessions is null)

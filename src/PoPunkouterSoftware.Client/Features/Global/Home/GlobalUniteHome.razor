@@ -494,16 +494,21 @@
                                                   Click="@(() => CreateRlMatrixForModelAsync(model))"
                                                   title="@(canCreateMatrix ? $"Creates all 8 combinations of SuperMimic, LoRA PEFT, and AMP Style for {model.Name} in one click" : $"Need 8 free slots (currently {model.AllBehaviours.Count}/{UniteLimits.MaxBehaviorsPerModel})")"
                                                   aria-label="@($"Create 8-Way RL Matrix for {model.Name}")" />
-                                    @if (matrixIds.Count >= 2)
+                                    @{
+                                        var passingMatrixIds = matrixIds
+                                            .Where(id => model.AllBehaviours.Any(b => string.Equals(b.BehaviourId, id, StringComparison.OrdinalIgnoreCase) && CanWatchIn3D(b)))
+                                            .ToList();
+                                    }
+                                    @if (passingMatrixIds.Count >= 1)
                                     {
-                                        <RadzenButton Text="@($"Compare Matrix in Playground ({matrixIds.Count})")" Icon="sports_esports"
+                                        <RadzenButton Text="@($"Compare Matrix in Playground ({passingMatrixIds.Count}/{matrixIds.Count})")" Icon="sports_esports"
                                                       ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
                                                       Size="ButtonSize.ExtraSmall"
                                                       Disabled="@(_stagingPlaygroundModelId is not null)"
                                                       IsBusy="@isStageBusy" BusyText="Staging…"
-                                                      Click="@(() => CompareBehavioursInPlaygroundAsync(model, matrixIds))"
-                                                      title="Stage all trained 8-Way RL Matrix behaviors (including Quick smoke runs) and spawn them side-by-side in The Playground"
-                                                      aria-label="@($"Compare {matrixIds.Count} RL Matrix behaviors for {model.Name} in The Playground")" />
+                                                      Click="@(() => CompareBehavioursInPlaygroundAsync(model, passingMatrixIds))"
+                                                      title="Stage passing 8-Way RL Matrix behaviors and spawn them side-by-side in The Playground"
+                                                      aria-label="@($"Compare {passingMatrixIds.Count} passing RL Matrix behaviors for {model.Name} in The Playground")" />
                                     }
                                     else if (trainedIds.Count >= 2)
                                     {

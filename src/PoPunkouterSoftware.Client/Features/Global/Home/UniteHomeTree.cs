@@ -73,13 +73,11 @@ public static class UniteHomeTree
                 || string.Equals(item.Status, "Not trained", StringComparison.OrdinalIgnoreCase)
                 || item.Status.StartsWith("Failed", StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>True when the behavior/brain has a finished trained policy that can be viewed in 3D (even if it failed some or all tests).</summary>
+    /// <summary>True only when the behavior/brain is Complete, published, or has a candidate passing all mandatory checks (never failed runs that collapse).</summary>
     public static bool CanWatchIn3D(UniteInventoryItemDto item) =>
         IsCompleteBehaviour(item)
         || IsPublishedStoreBrain(item)
-        || (item.Category == UniteInventoryCategories.Behaviour
-            && !IsTraining(item)
-            && !string.IsNullOrWhiteSpace(PlayablePolicySha256(item)));
+        || IsReadyToComplete(item);
 
     /// <summary>True when the behavior passed all mandatory evaluated corners (10/10 for R1, 5/5 mandatory for non-R1) and has a fresh (unpublished) candidate ready to mark Complete.</summary>
     public static bool IsReadyToComplete(UniteInventoryItemDto item) =>
