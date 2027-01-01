@@ -107,6 +107,6 @@
    full-width card. Capped at 40% of the row so a narrow card keeps a readable bar. */
 @media (min-width: 900px) {
     .metric-bar {
-        grid-template-columns: minmax(0, min(11rem, 40%)) minmax(2.5rem, 1fr) max-content;
+        grid-template-columns: minmax(0, min(14.5rem, 48%)) minmax(2.5rem, 1fr) max-content;
     }
 }

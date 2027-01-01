@@ -21,9 +21,9 @@ internal sealed class ManagementRequestHandler : DelegatingHandler
                 || path.StartsWith("/api/global/factory/", StringComparison.Ordinal)
                 || path.StartsWith("/api/global/models/", StringComparison.Ordinal)
                 || path.StartsWith("/api/global/brains/", StringComparison.Ordinal)
-                // THE PLAYGROUND (2026-12-10): Sync, Export to Playground and Remove are same-origin writes too; without
-                // the header the browser got a 403 on all three.
-                || path.StartsWith("/api/global/playground/", StringComparison.Ordinal)
+                // THE PLAYGROUND (2026-12-10): Sync, Export to Playground, Clear All and Remove are same-origin writes too;
+                // without the header the browser got a 403.
+                || path.StartsWith("/api/global/playground", StringComparison.Ordinal)
                 || path == "/api/global/wipe-all"))
             request.Headers.TryAddWithoutValidation("X-Management-Request", "1");
 

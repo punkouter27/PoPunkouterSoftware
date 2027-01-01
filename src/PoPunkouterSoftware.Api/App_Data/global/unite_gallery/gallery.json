@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-31T18:04:41-05:00",
+ "generated": "2027-01-01T15:30:51-05:00",
  "creatures": [
   {
    "id": "unitree_r1_a5",
@@ -202,7 +202,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/5a6c2794f6a008b1e4562cdc0259ab5b835229e47b9cba69530e76e00da64a85/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "r1_slap_strike_v1",
@@ -386,7 +386,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/effa1edd71771c16d4608bc8ed1f90ccfa121035eccf0bc1e61986f3ff16c5cb/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 3
     },
     {
      "name": "r1_supine_leg_cycle_v1",
@@ -641,7 +641,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/d15381f6a231163e18edd7747a329b7b69d0c47b5e43b097fa8b02018cdd1200/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "unitree_r1_a5_hold_centre_v1",
@@ -733,7 +733,7 @@
      "blob": "stpobrains/brains/unitree_r1_a5/24b6d7acc3fa77a1a0684c220fb3b6311b101ee7dce4136ccf500b8380e30975/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     },
     {
      "name": "unitree_r1_a5_walk_slow_v1",
@@ -825,9 +825,32 @@
      "blob": "stpobrains/brains/unitree_r1_a5/8faa7b73e7b10d404a69fa38aed3861e2891e435b7c8e74ea4d869145eb46a46/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
-     "contractMajor": 4
+     "contractMajor": 1
     }
    ],
+   "contractMajor": 4
+  },
+  {
+   "id": "walking_humanoid",
+   "kind": "free",
+   "morphology16": "16058849487e7847",
+   "interface16": "63732e71e2b20748",
+   "mujocoVersion": "4.2.0",
+   "gif": "walking_humanoid.webp",
+   "meshGif": null,
+   "runtime": "runtime/walking_humanoid.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
    "contractMajor": 4
   }
  ],

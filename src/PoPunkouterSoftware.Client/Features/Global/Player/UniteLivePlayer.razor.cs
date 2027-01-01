@@ -18,7 +18,7 @@ public partial class UniteLivePlayer
     [Parameter, EditorRequired] public string PolicySha256 { get; set; } = "";
     [Parameter] public string? CreatureId { get; set; }
     [Parameter] public string? Corner { get; set; }
-    [Parameter] public string Title { get; set; } = "Finished behaviour";
+    [Parameter] public string Title { get; set; } = "Finished behavior";
     [Parameter] public bool AutoPlay { get; set; }
     [Parameter] public IReadOnlyDictionary<string, bool>? CornerResults { get; set; }
 
@@ -319,6 +319,7 @@ public partial class UniteLivePlayer
     private async Task Restart()
     {
         if (_module is null || _player is not { } id) return;
+        _time = 0;
         _fellAtStep = null;
         await SafeJsInterop.TryInvokeVoidAsync(_module, "reset", id);
     }
@@ -326,6 +327,7 @@ public partial class UniteLivePlayer
     private async Task OnConditionsChanged(UniteConditions next)
     {
         _conditions = next;
+        _time = 0;
         _fellAtStep = null;
         if (_module is not null && _player is { } id)
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setConditions", id, next.ToJs());

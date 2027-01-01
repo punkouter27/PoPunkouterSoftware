@@ -28,6 +28,8 @@ public sealed class GlobalFactoryTrainTests
             ResolveTrainBackend_LocalViewRequiresSelectedBackend);
         Step.Run(nameof(ShouldDispatchViaFactory_HandlesColabAndCloudDispatch),
             ShouldDispatchViaFactory_HandlesColabAndCloudDispatch);
+        Step.Run(nameof(TrainingQueueText_ShowsTrainingNowWhenLiveRunAttachedToQueuedRow),
+            TrainingQueueText_ShowsTrainingNowWhenLiveRunAttachedToQueuedRow);
     }
 
     private static void ResolveTrainBackend_CloudViewPicksFastestEnabledWhenNoneLocallyAvailable()
@@ -89,5 +91,28 @@ public sealed class GlobalFactoryTrainTests
         Assert.True(GlobalFactory.ShouldDispatchViaFactory(gcpCpu, isCloudView: true, canTrainCloud: false));
         Assert.False(GlobalFactory.ShouldDispatchViaFactory(gcpCpu, isCloudView: true, canTrainCloud: true));
         Assert.False(GlobalFactory.ShouldDispatchViaFactory(gcpCpu, isCloudView: false, canTrainCloud: false));
+    }
+
+    private static void TrainingQueueText_ShowsTrainingNowWhenLiveRunAttachedToQueuedRow()
+    {
+        var row = new FactoryQueueDto
+        {
+            Id = "behaviour:dog_walk",
+            Kind = "behaviour",
+            Behaviour = "dog_walk",
+            Creature = "dog",
+            Skill = "walk",
+            Title = "Walk",
+            Status = "queued",
+        };
+        var byId = new Dictionary<string, FactoryQueueDto>(StringComparer.Ordinal) { [row.Id!] = row };
+        var now = new DateTimeOffset(2027, 1, 1, 18, 15, 0, TimeSpan.Zero);
+        var eta = now.AddMinutes(43);
+
+        Assert.Equal("Training now · 26%", TrainingQueueText.StatusLabel(row, byId, isNext: false, trainingPercent: 26, scoreText: "0/10", isLiveTraining: true));
+        Assert.Equal(StatusTone.Info, TrainingQueueText.Tone(row, isNext: false, isLiveTraining: true));
+        Assert.StartsWith("ends about ", TrainingQueueText.Starts(row, [], byId, now, estimatedEnd: eta, isLiveTraining: true));
+        Assert.Equal("running", TrainingQueueText.Starts(row, [], byId, now, estimatedEnd: null, isLiveTraining: true));
+        Assert.Equal("waiting for a free lane", TrainingQueueText.Starts(row, [], byId, now, isLiveTraining: false));
     }
 }

@@ -44,43 +44,44 @@ public sealed class PlaygroundStore(
     /// <summary>The store in use (chosen once, from configuration).</summary>
     public IPlaygroundFiles Files => _files ??= PlaygroundFiles.Create(config, credential, RootDir);
 
-    /// <summary>Reads the current Playground manifest, auto-syncing any newly finished models and behaviors.</summary>
+    /// <summary>Reads the current Playground manifest, auto-syncing only when no manifest exists yet.</summary>
     public async Task<PlaygroundManifestDto> GetManifestAsync(CancellationToken ct = default)
     {
         var existing = await ReadManifestAsync(ct);
-        if (existing.Brains.Count > 0 && !HasMissingFinishedBrains(existing))
+        if (!string.IsNullOrWhiteSpace(existing.SyncedAtUtc))
             return existing;
 
         var synced = await SyncAllAsync(clearUnresolvable: false, ct);
         return synced.Manifest;
     }
 
-    private bool HasMissingFinishedBrains(PlaygroundManifestDto manifest)
+    /// <summary>Removes every model and behavior copy from The Playground store and writes an empty manifest.</summary>
+    public async Task<PlaygroundSyncResponseDto> ClearAllAsync(CancellationToken ct = default)
     {
-        var have = manifest.Brains.Select(b => b.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var creature in data.LoadUniteGallery().Creatures)
+        await _gate.WaitAsync(ct);
+        try
         {
-            if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creature.Id))
-                continue;
-            foreach (var brain in creature.Brains)
+            await Files.DeleteFolderAsync("brains", ct);
+            await Files.DeleteFolderAsync("models", ct);
+            _unresolvableBrains.Clear();
+            var empty = new PlaygroundManifestDto
             {
-                if (IsFinishedBrain(brain.Name, brain.PolicySha256, brain.Status)
-                    && !have.Contains(brain.Name)
-                    && !_unresolvableBrains.Contains(brain.Name))
-                    return true;
-            }
+                SyncedAtUtc = Now(),
+                Models = [],
+                Brains = [],
+            };
+            await WriteManifestAsync(empty, ct);
+            return new PlaygroundSyncResponseDto
+            {
+                Ok = true,
+                Message = "Deleted all models and behaviors from The Playground.",
+                Manifest = empty,
+            };
         }
-
-        foreach (var brain in data.LoadBrains().Brains)
+        finally
         {
-            if (GlobalUniteGalleryEndpoints.CreatureId().IsMatch(brain.Creature)
-                && IsFinishedBrain(brain.Name, brain.PolicySha256, brain.Status)
-                && !have.Contains(brain.Name)
-                && !_unresolvableBrains.Contains(brain.Name))
-                return true;
+            _gate.Release();
         }
-
-        return false;
     }
 
     private static bool IsFinishedBrain(string? name, string? sha, string? status) =>

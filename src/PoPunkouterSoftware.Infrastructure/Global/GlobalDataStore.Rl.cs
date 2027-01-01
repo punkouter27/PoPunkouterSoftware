@@ -103,17 +103,6 @@ public sealed partial class GlobalDataStore
     }
 
 
-    public GlobalBenchmarkRunDto? LoadBenchmarkRun()
-    {
-        var run = Load("benchmark_last.json", GlobalCrawlerJsonContext.Default.GlobalBenchmarkRunDto,
-            static () => new GlobalBenchmarkRunDto());
-        if (run.Stamp.Length == 0)
-            return null;
-
-        run.Results ??= [];
-        return run;
-    }
-
     /// <summary>RL speed numbers that are real but must not be compared at face value (hub_extras.rl_flags).</summary>
     public static List<GlobalRlFlagDto> RlFlags(IEnumerable<GlobalRlRepoViewDto> repos, DateTimeOffset? now = null)
     {

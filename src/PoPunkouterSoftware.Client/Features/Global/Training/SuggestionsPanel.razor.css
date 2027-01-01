@@ -16,8 +16,10 @@
     list-style: none;
 }
 
-.suggestions summary::-webkit-details-marker {
+.suggestions summary::-webkit-details-marker,
+.suggestions summary::marker {
     display: none;
+    content: "";
 }
 
 .suggestions summary::before {

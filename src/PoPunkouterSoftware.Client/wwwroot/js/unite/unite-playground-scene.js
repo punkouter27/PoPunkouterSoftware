@@ -58,24 +58,71 @@ function makeFloorTexture() {
   const c = document.createElement("canvas");
   c.width = size; c.height = size;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#dce3ec";
+  // Studio dark-slate checkerboard (matches 3D Inspector for crisp figure-ground contrast on white/silver robots)
+  ctx.fillStyle = "#242c3c";
   ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = "#cdd6e2";
+  ctx.fillStyle = "#2d374b";
   const step = size / 4;
   for (let y = 0; y < 4; y++) {
     for (let x = 0; x < 4; x++) {
       if ((x + y) % 2 === 0) ctx.fillRect(x * step, y * step, step, step);
     }
   }
-  ctx.strokeStyle = "#b8c3d2";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, size - 2, size - 2);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(22, 22);
+  tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+let sharedCrateTex = null;
+let sharedBallTex = null;
+
+function getCrateTexture() {
+  if (sharedCrateTex) return sharedCrateTex;
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#b4692c";
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = "#6c3912";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, 242, 242);
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(14, 14); ctx.lineTo(242, 242);
+  ctx.moveTo(242, 14); ctx.lineTo(14, 242);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(68, 32, 8, 0.45)";
+  ctx.lineWidth = 4;
+  for (let y = 48; y < 220; y += 40) {
+    ctx.beginPath(); ctx.moveTo(16, y); ctx.lineTo(240, y); ctx.stroke();
+  }
+  sharedCrateTex = new THREE.CanvasTexture(c);
+  sharedCrateTex.colorSpace = THREE.SRGBColorSpace;
+  return sharedCrateTex;
+}
+
+function getBallTexture() {
+  if (sharedBallTex) return sharedBallTex;
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#f97316";
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(0, 52, 256, 24);
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 48, 256, 4);
+  ctx.fillRect(0, 76, 256, 4);
+  sharedBallTex = new THREE.CanvasTexture(c);
+  sharedBallTex.colorSpace = THREE.SRGBColorSpace;
+  return sharedBallTex;
 }
 
 function makeZoneSign(text, hexColor) {
@@ -246,12 +293,22 @@ export function attachAgentSkin(world, gltf, bodies) {
   return { root, bones };
 }
 
+function disposeMaterialSafe(m) {
+  if (!m || m.userData?._sharedVfx) return;
+  if (m.map && m.map !== sharedCrateTex && m.map !== sharedBallTex) m.map.dispose?.();
+  m.dispose?.();
+}
+
 export function disposeObjectTree(root) {
   if (!root) return;
   root.traverse((o) => {
     o.geometry?.dispose?.();
-    if (Array.isArray(o.material)) o.material.forEach((m) => m?.dispose?.());
-    else o.material?.dispose?.();
+    if (Array.isArray(o.material)) o.material.forEach(disposeMaterialSafe);
+    else disposeMaterialSafe(o.material);
+    if (o.userData?._origMat && o.userData._origMat !== o.material) {
+      if (Array.isArray(o.userData._origMat)) o.userData._origMat.forEach(disposeMaterialSafe);
+      else disposeMaterialSafe(o.userData._origMat);
+    }
   });
 }
 
@@ -329,21 +386,24 @@ export function removeAgentVisuals(pg, agent) {
 
 export function makeAgentLabel(text) {
   const c = document.createElement("canvas");
-  c.width = 384; c.height = 64;
+  c.width = 448; c.height = 72;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+  ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
   ctx.beginPath();
-  ctx.roundRect(4, 4, 376, 56, 14);
+  ctx.roundRect(4, 4, 440, 64, 16);
   ctx.fill();
+  ctx.strokeStyle = "rgba(96, 165, 250, 0.65)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "600 24px Inter, system-ui, sans-serif";
+  ctx.font = "700 26px Inter, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 192, 33);
+  ctx.fillText(text, 224, 37);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  sp.scale.set(1.7, 0.28, 1);
+  sp.scale.set(2.05, 0.34, 1);
   return sp;
 }
 
@@ -376,13 +436,15 @@ export function applyAgentFrame(pg, agent, msg) {
     seenProps.add(pr.name);
     let mesh = agent.propMeshes.get(pr.name);
     if (!mesh) {
-      const geo = pr.kind === "sphere"
-        ? new THREE.SphereGeometry(pr.size[0], 20, 14)
+      const isSphere = pr.kind === "sphere";
+      const geo = isSphere
+        ? new THREE.SphereGeometry(pr.size[0], 24, 16)
         : new THREE.BoxGeometry(pr.size[0] * 2, pr.size[1] * 2, pr.size[2] * 2);
       const mat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(pr.rgba[0], pr.rgba[1], pr.rgba[2]),
-        roughness: 0.45,
-        metalness: 0.12,
+        map: isSphere ? getBallTexture() : getCrateTexture(),
+        color: isSphere ? new THREE.Color(pr.rgba[0], pr.rgba[1], pr.rgba[2]).lerp(new THREE.Color(0xffffff), 0.35) : new THREE.Color(0xffffff),
+        roughness: isSphere ? 0.38 : 0.68,
+        metalness: isSphere ? 0.08 : 0.04,
       });
       mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = true;
@@ -407,49 +469,4 @@ export function applyAgentFrame(pg, agent, msg) {
       agent.propMeshes.delete(name);
     }
   }
-}
-
-export function rebuildPcgHeightfield(pg, payload) {
-  if (!pg || !payload?.heights || !payload?.n) return false;
-  const old = pg.world.userData.hfMesh;
-  if (old) {
-    pg.world.remove(old);
-    old.geometry?.dispose?.();
-    old.material?.dispose?.();
-  }
-  const n = payload.n;
-  const half = payload.halfSizeM || 5.5;
-  const topM = Math.max(0.02, payload.topM || 0.08);
-  const geo = new THREE.PlaneGeometry(half * 2, half * 2, n - 1, n - 1);
-  const posAttr = geo.attributes.position;
-  const colors = new Float32Array(n * n * 3);
-  const rgba = payload.rgba || [0.45, 0.42, 0.38, 1];
-  const colLow = new THREE.Color(rgba[0] * 0.65, rgba[1] * 0.65, rgba[2] * 0.65);
-  const colHigh = new THREE.Color(Math.min(1, rgba[0] * 1.25), Math.min(1, rgba[1] * 1.25), Math.min(1, rgba[2] * 1.25));
-  const tmpC = new THREE.Color();
-  for (let row = 0; row < n; row++) {
-    const iy = (n - 1) - row;
-    for (let ix = 0; ix < n; ix++) {
-      const idx = row * n + ix;
-      const h = payload.heights[iy * n + ix] ?? 0;
-      posAttr.setZ(idx, h * topM * 2.2);
-      tmpC.copy(colLow).lerp(colHigh, h);
-      colors[idx * 3] = tmpC.r;
-      colors[idx * 3 + 1] = tmpC.g;
-      colors[idx * 3 + 2] = tmpC.b;
-    }
-  }
-  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 }),
-  );
-  mesh.position.set(BUMPY_HFIELD.centerX, BUMPY_HFIELD.centerY, 0.004);
-  mesh.receiveShadow = true;
-  mesh.castShadow = true;
-  mesh.userData.isPcgHeightfield = true;
-  pg.world.userData.hfMesh = mesh;
-  pg.world.add(mesh);
-  return true;
 }

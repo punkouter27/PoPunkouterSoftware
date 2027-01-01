@@ -120,7 +120,7 @@ else if (_summary is not null)
                             <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain azure-attention-link"
                                           Click="@(() => OpenAppAsync(matchedRow))"
                                           aria-label="@($"Inspect {matchedRow.Name}: {item}")">
-                                @item
+                                <span>@item</span><span class="azure-attention-chevron" aria-hidden="true">›</span>
                             </RadzenButton>
                             @if (_managementActionsEnabled && matchedRow.Current == UptimeState.Broken)
                             {
@@ -155,28 +155,7 @@ else if (_summary is not null)
             else
             {
                 <MetricBars Points="@summary.CostDrivers" Tone="accent" Format="money" />
-                var totalDriverSpend = summary.CostDrivers.Sum(x => x.Value);
-                @if (totalDriverSpend > 0)
-                {
-                    <div class="azure-cost-shares" aria-label="Resource group cost share">
-                        @foreach (var drv in summary.CostDrivers.Take(4))
-                        {
-                            var pct = 100.0 * drv.Value / totalDriverSpend;
-                            <span class="app-note">@drv.Label: @($"{pct:0}%")</span>
-                        }
-                    </div>
-                }
             }
-            <details class="azure-alert-monitors">
-                <summary>Active push alert monitors (ntfy)</summary>
-                <ul class="azure-alert-monitors__list">
-                    <li>App down / recovered (state transitions)</li>
-                    <li>Daily spend spike anomaly detection</li>
-                    <li>SSL certificate expiry ≤ 14 days &amp; custom domain RDAP ≤ 30 days</li>
-                    <li>Month-end forecast crossing configured budget @(summary.Forecast.BudgetUsd is { } b ? $"(${b:F0}/mo)" : "(not set)")</li>
-                    <li>Expected page content check failure</li>
-                </ul>
-            </details>
             <span class="app-sr-only">@string.Join(", ", summary.CostDrivers.Select(x => $"{x.Label}: ${x.Value:F2}"))</span>
         </article>
     </section>

@@ -52,11 +52,8 @@ public partial class GlobalUniteHome
     private RadzenDataGrid<HomeModelRow>? _modelsGrid;
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandedModelIds = new(StringComparer.Ordinal);
-    private bool _showViewMenu;
-    private bool _selectMode;
-    private bool _prefsLoaded;
-    private bool _treeView = true;
-    private bool _showTechnicalDetails;
+    private const bool _treeView = true;
+    private const bool _showTechnicalDetails = false;
     private string? _openModelMenuId;
     private string _searchText = "";
     private string _homeFilter = "all";
@@ -65,35 +62,6 @@ public partial class GlobalUniteHome
 
     private void ToggleModelMenu(string modelId) =>
         _openModelMenuId = string.Equals(_openModelMenuId, modelId, StringComparison.Ordinal) ? null : modelId;
-
-    private void ToggleSelectMode()
-    {
-        _selectMode = !_selectMode;
-        if (!_selectMode)
-            _selectedModelIds.Clear();
-    }
-
-    private async Task ToggleTreeViewAsync()
-    {
-        _treeView = !_treeView;
-        _showViewMenu = false;
-        await SaveViewPrefAsync("unite.home.treeView", _treeView ? "1" : "0");
-    }
-
-    private async Task ToggleTechnicalDetailsAsync()
-    {
-        _showTechnicalDetails = !_showTechnicalDetails;
-        _showViewMenu = false;
-        await SaveViewPrefAsync("unite.home.techDetails", _showTechnicalDetails ? "1" : "0");
-    }
-
-    private async Task SaveViewPrefAsync(string key, string value)
-    {
-        if (!OperatingSystem.IsBrowser())
-            return;
-        try { await JS.InvokeVoidAsync("localStorage.setItem", key, value); }
-        catch (JSException) { }
-    }
 
     private List<(HomeModelRow Model, string Repo)> OutdatedRepoExports
     {
@@ -123,10 +91,8 @@ public partial class GlobalUniteHome
             : $"Update repos ({behind.Count})";
     }
 
-    private List<BehaviourTreeNode> DisplayBehaviourNodes(HomeModelRow model) =>
-        _treeView
-            ? UniteHomeTree.BuildBehaviourTree(model.AllBehaviours)
-            : [.. model.AllBehaviours.Select(b => new BehaviourTreeNode(b, 0, false))];
+    private static List<BehaviourTreeNode> DisplayBehaviourNodes(HomeModelRow model) =>
+        UniteHomeTree.BuildBehaviourTree(model.AllBehaviours);
 
     private List<FactoryTrainingDto> ActiveProgressingRuns =>
         _factory?.Training is { Count: > 0 } runs
@@ -208,7 +174,7 @@ public partial class GlobalUniteHome
     }
 
     private string CompactModelDetails(string? details) =>
-        UnitePlainText.CompactModelSummary(details, AllModelsShareContract, _showTechnicalDetails);
+        UnitePlainText.CompactModelSummary(details, AllModelsShareContract, false);
     private bool _initialQueryApplied;
     private string? _resolvingBehaviourQuery;
 
@@ -246,11 +212,12 @@ public partial class GlobalUniteHome
     private (string ModelId, bool Ok, string Summary, string Details)? _packResult;
     private string ExportModalTitle => _exportModel is null ? "Export model" : $"Export · {_exportModel.Name}";
 
-    // Centered Delete model(s) modal & bulk selection state
-    private readonly HashSet<string> _selectedModelIds = new(StringComparer.Ordinal);
+    // Centered Delete model(s) modal state
     private AppModal? _deleteModelModal;
     private List<HomeModelRow> _deleteTargets = [];
     private bool _deleteBusy;
+    private bool _deletingAll;
+    private int _playgroundItemCount;
     private string? _deleteProgress;
     private string? _deleteError;
     private string DeleteModalTitle => _deleteTargets.Count <= 1 ? "Delete model" : $"Delete {_deleteTargets.Count} models";
@@ -330,30 +297,6 @@ public partial class GlobalUniteHome
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && OperatingSystem.IsBrowser() && !_prefsLoaded)
-        {
-            _prefsLoaded = true;
-            try
-            {
-                var tv = await JS.InvokeAsync<string?>("localStorage.getItem", "unite.home.treeView");
-                var td = await JS.InvokeAsync<string?>("localStorage.getItem", "unite.home.techDetails");
-                var changed = false;
-                if (tv is "0" or "1")
-                {
-                    _treeView = tv == "1";
-                    changed = true;
-                }
-                if (td is "0" or "1")
-                {
-                    _showTechnicalDetails = td == "1";
-                    changed = true;
-                }
-                if (changed)
-                    StateHasChanged();
-            }
-            catch (JSException) { }
-        }
-
         if (_addOpened || string.IsNullOrWhiteSpace(AddQuery) || _data is null || _drawer is null)
             return;
         if (AddQuery == UniteStepper.AddBehaviour)
@@ -652,6 +595,7 @@ public partial class GlobalUniteHome
             var uniteTask = TrackAsync(Api.GetGlobalUniteAsync(ct), "catalog");
             var resultsTask = TrackAsync(LoadResultsQuietlyAsync(ct), "export targets");
             var factoryTask = LoadFactoryQuietlyAsync(ct);
+            var playgroundTask = LoadPlaygroundCountQuietlyAsync(ct);
 
             var inv = await invTask;
             var gal = await galTask;
@@ -659,6 +603,7 @@ public partial class GlobalUniteHome
             var unite = await uniteTask;
             var results = await resultsTask;
             var factory = await factoryTask;
+            var pgCount = await playgroundTask;
 
             if (version != _loadVersion || ct.IsCancellationRequested || _disposed)
                 return;
@@ -669,6 +614,7 @@ public partial class GlobalUniteHome
             _unite = unite;
             _resultsData = results;
             _factory = factory;
+            _playgroundItemCount = pgCount;
             if (_resultsData is { Targets.Count: > 0 } res)
                 _exportTargets = [.. res.Targets];
 
@@ -700,6 +646,19 @@ public partial class GlobalUniteHome
         catch (Exception) when (!ct.IsCancellationRequested)
         {
             return _resultsData;
+        }
+    }
+
+    private async Task<int> LoadPlaygroundCountQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            var pg = await Api.GetPlaygroundAsync(ct);
+            return pg is null ? 0 : pg.Brains.Count + pg.Models.Count;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return _playgroundItemCount;
         }
     }
 
@@ -761,9 +720,6 @@ public partial class GlobalUniteHome
             if (_exportModel is null || !CanOpenExport(_exportModel))
                 _exportModal?.Close();
         }
-
-        var validIds = _models.Where(CanDeleteModel).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
-        _selectedModelIds.IntersectWith(validIds);
 
         if (_deleteTargets.Count > 0 && !_deleteBusy)
         {

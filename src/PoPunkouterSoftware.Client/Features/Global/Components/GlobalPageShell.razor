@@ -15,17 +15,20 @@
             <GlobalTabs />
             @if (_host is { } host)
             {
-                var syncText = host.IsLocalPc
-                    ? (IsLive ? "Local PC · live" : "Local PC")
-                    : SyncedAt is { } synced
-                        ? $"Cloud · PC synced {GlobalFormat.Ago(synced)}"
-                        : "Azure · Cloud mode";
-                var hostTitle = host.IsLocalPc
-                    ? $"Local PC: full access (import, {(host.HasLaptopGpu ? "GPU" : "CPU")} / cloud training, complete, copy to apps)."
-                    : SyncNote ?? "Azure cloud mode: add/refine/delete models, create/train/complete behaviors, 3D viewer, Playground, and GitHub repo exports.";
+                var syncText = HostBadgeOverrideText
+                    ?? (host.IsLocalPc
+                        ? (IsLive ? "Local PC · live" : "Local PC")
+                        : SyncedAt is { } synced
+                            ? $"Cloud · PC synced {GlobalFormat.Ago(synced)}"
+                            : "Azure · Cloud mode");
+                var hostTone = HostBadgeOverrideTone
+                    ?? (host.IsLocalPc ? StatusTone.Good : SyncedAt is not null ? StatusTone.Info : StatusTone.Warn);
+                var hostTitle = HostBadgeOverrideTitle
+                    ?? (host.IsLocalPc
+                        ? $"Local PC: full access (import, {(host.HasLaptopGpu ? "GPU" : "CPU")} / cloud training, complete, copy to apps)."
+                        : SyncNote ?? "Azure cloud mode: add/refine/delete models, create/train/complete behaviors, 3D viewer, Playground, and GitHub repo exports.");
                 <a href="/global/factory" class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" title="@hostTitle" aria-label="@syncText">
-                    <SeverityBadge Tone="@(host.IsLocalPc ? StatusTone.Good : SyncedAt is not null ? StatusTone.Info : StatusTone.Warn)"
-                                   Text="@syncText" />
+                    <SeverityBadge Tone="@hostTone" Text="@syncText" />
                 </a>
             }
         </div>
@@ -35,7 +38,7 @@
                 @Header
             </header>
         }
-        @if (_host is { IsLocalPc: true, Preflight.Count: > 0 } localHost)
+        @if (ShowPreflight && _host is { IsLocalPc: true, Preflight.Count: > 0 } localHost)
         {
             var failing = localHost.Preflight.Where(p => !p.Ok).ToList();
             if (failing.Count > 0)
@@ -101,6 +104,10 @@
     [Parameter] public DateTimeOffset? SyncedAt { get; set; }
     [Parameter] public string? SyncNote { get; set; }
     [Parameter] public bool IsLive { get; set; }
+    [Parameter] public bool ShowPreflight { get; set; } = true;
+    [Parameter] public string? HostBadgeOverrideText { get; set; }
+    [Parameter] public StatusTone? HostBadgeOverrideTone { get; set; }
+    [Parameter] public string? HostBadgeOverrideTitle { get; set; }
 
     private GlobalHostCapabilitiesDto? _host;
     private string? _fixingEndpoint;

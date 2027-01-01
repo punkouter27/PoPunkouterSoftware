@@ -252,7 +252,11 @@ main .rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accen
 
 @media (max-width: 640px) {
     .global-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .global-views { flex-wrap: wrap; }
+    .global-views { flex-wrap: wrap; gap: 4px; }
+    .global-topline { gap: 4px 8px; margin-bottom: var(--po-space-1); padding-bottom: 4px; }
+    .global-head { gap: 6px; margin-bottom: var(--po-space-1); }
+    .global-head .app-note { display: none; }
+    .global-preflight { padding: 4px 8px; margin: 2px 0 var(--po-space-1); }
 }
 
 /* Add a model (ModelImportPanel, in UNITE Home's drawer) */

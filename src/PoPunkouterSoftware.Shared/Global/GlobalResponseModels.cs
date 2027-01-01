@@ -65,18 +65,3 @@ public sealed class GlobalRlFlagDto
     public string Why { get; set; } = "";
 }
 
-/// <summary><c>benchmark_last.json</c>: the newest benchmark attempt from <c>run_benchmarks.ps1</c>.</summary>
-public sealed class GlobalBenchmarkRunDto
-{
-    public string Stamp { get; set; } = "";
-    public List<GlobalBenchmarkResultDto> Results { get; set; } = [];
-}
-
-public sealed class GlobalBenchmarkResultDto
-{
-    public string Repo { get; set; } = "";
-    public string Result { get; set; } = "";
-    public int Seconds { get; set; }
-    public string? Detail { get; set; }
-}
-

@@ -4,7 +4,7 @@
 @inject IJSRuntime JS
 @inject NotificationService Notifications
 
-@* Shared compute-backend status + Colab CU balance/login bar used by /global/factory and BenchmarksPanel. *@
+@* Shared compute-backend status + Colab CU balance/login bar used by /global/factory. *@
 @if (ShowChips)
 {
     if (Backends is { Count: > 0 } list)
@@ -15,7 +15,9 @@
                 <span class="compute-bar__title">@Title</span>
                 @if (activeBackend is not null)
                 {
-                    <SeverityBadge Tone="StatusTone.Good" Text="@($"{ActivePrefix}: {activeBackend.Label}")" />
+                    var isRunningActive = RunningOn(activeBackend.Id) is not null;
+                    var prefix = isRunningActive ? "Running" : (ActivePrefix == "Active" ? "Preferred" : ActivePrefix);
+                    <SeverityBadge Tone="@(isRunningActive ? StatusTone.Good : StatusTone.Info)" Text="@($"{prefix}: {activeBackend.Label}")" />
                 }
                 else if (AllowToggleUnavailable && list.Any(x => x.Enabled))
                 {

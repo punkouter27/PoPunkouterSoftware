@@ -102,21 +102,6 @@
                 }
                 @if (ShowQuickSmoke)
                 {
-                    <span class="tp-quick" title="Pure RL world-model imagination (--algo supermimic)">
-                        <RadzenCheckBox TValue="bool" Name="uwm-supermimic" @bind-Value="_useSuperMimic"
-                                        Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable SuperMimic" />
-                        <RadzenLabel Component="uwm-supermimic" Text="SuperMimic" />
-                    </span>
-                    <span class="tp-quick" title="Rank-8 LoRA adapters folded back into plain MLP (--peft-rank 8)">
-                        <RadzenCheckBox TValue="bool" Name="uwm-lora-peft" @bind-Value="_useLoRaPeft"
-                                        Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable LoRA PEFT" />
-                        <RadzenLabel Component="uwm-lora-peft" Text="LoRA PEFT" />
-                    </span>
-                    <span class="tp-quick" title="AMP style discriminator (--amp-motions auto)">
-                        <RadzenCheckBox TValue="bool" Name="uwm-amp-style" @bind-Value="_useAmpStyle"
-                                        Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable AMP" />
-                        <RadzenLabel Component="uwm-amp-style" Text="AMP" />
-                    </span>
                     <RadzenButton Text="Quick smoke (25 iters)" Icon="bolt" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                   Click="@(() => TrainFromModalAsync(continueRun: false, quick: true))"
                                   Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
@@ -127,8 +112,28 @@
                                   Click="@(() => TrainFromModalAsync(continueRun: false, quick: false))"
                                   Disabled="@(_completing || _trainingBusy)" IsBusy="@_trainingBusy"
                                   BusyText="Starting…"
-                                  title="Run a full release-tier (≥10M steps) laptop GPU run with the checked power-ups so it earns portable=true."
+                                  title="Run a full release-tier (≥10M steps) laptop GPU run so it earns portable=true."
                                   aria-label="@($"Release train {Item.Name}")" />
+                    <details class="uwm-versions">
+                        <summary><span class="global-note">Advanced RL options</span></summary>
+                        <div class="behaviour-actions" style="margin-top:6px;">
+                            <span class="tp-quick" title="Pure RL world-model imagination (--algo supermimic)">
+                                <RadzenCheckBox TValue="bool" Name="uwm-supermimic" @bind-Value="_useSuperMimic"
+                                                Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable SuperMimic" />
+                                <RadzenLabel Component="uwm-supermimic" Text="SuperMimic" />
+                            </span>
+                            <span class="tp-quick" title="Rank-8 LoRA adapters folded back into plain MLP (--peft-rank 8)">
+                                <RadzenCheckBox TValue="bool" Name="uwm-lora-peft" @bind-Value="_useLoRaPeft"
+                                                Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable LoRA PEFT" />
+                                <RadzenLabel Component="uwm-lora-peft" Text="LoRA PEFT" />
+                            </span>
+                            <span class="tp-quick" title="AMP style discriminator (--amp-motions auto)">
+                                <RadzenCheckBox TValue="bool" Name="uwm-amp-style" @bind-Value="_useAmpStyle"
+                                                Disabled="@(_completing || _trainingBusy)" AriaLabel="Enable AMP" />
+                                <RadzenLabel Component="uwm-amp-style" Text="AMP" />
+                            </span>
+                        </div>
+                    </details>
                 }
                 @if (ShowMarkComplete)
                 {
@@ -146,7 +151,7 @@
             <section class="uwm-improve" aria-label="@($"Improve {Item.Name} to version {NextVersionNumber}")">
                 @if (IsStandalonePublishedBrain)
                 {
-                    <strong>Adopt @Item.Name as v1 and start v2 (keeping @Item.Name frozen &amp; exportable)</strong>
+                    <strong>Adopt @Item.Name as v@(StandaloneCurrentVersion) and start v@(NextVersionNumber) (keeping @Item.Name frozen &amp; exportable)</strong>
                 }
                 else
                 {
@@ -416,7 +421,23 @@
         && !string.IsNullOrWhiteSpace(ActivePolicySha256)
         && !Item.Status.StartsWith("Legacy", StringComparison.OrdinalIgnoreCase);
 
-    private int NextVersionNumber => IsStandalonePublishedBrain ? 2 : (_detail?.Behaviour.LatestVersion ?? 0) + 1;
+    private int StandaloneCurrentVersion
+    {
+        get
+        {
+            if (Item?.Name is { Length: > 0 } name)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(name, @"(?:^|[_\-\s])v(\d+)(?:$|[_\-\s])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (m.Success && int.TryParse(m.Groups[1].Value, out var parsed) && parsed >= 1)
+                    return parsed;
+            }
+            return 1;
+        }
+    }
+
+    private int NextVersionNumber => IsStandalonePublishedBrain
+        ? StandaloneCurrentVersion + 1
+        : (_detail?.Behaviour.LatestVersion ?? 0) + 1;
 
     private bool ShowImprove =>
         (_detail is { Behaviour.Status: BehaviourStatuses.Complete } && !string.IsNullOrWhiteSpace(BehaviourId))

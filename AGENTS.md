@@ -3,7 +3,7 @@
 Independent .NET 10 Blazor Web App; shares only `PoShared` Azure resources. Hosts all RL/MuJoCo/UNITE work (`docs/training-rule.md`, `unite/docs/AGENTS-SECTION.md`); only Unreal apps and `PoRobotTrain` consume UNITE brains (`/global/home`, `/global/factory`).
 
 ## Hotspot Map
-- UI pages: `src/PoPunkouterSoftware.Client/Features/{Portfolio,Azure,SignIns,Diag,Global/{Home,Training,Benchmarks,Playground}}/`
+- UI pages: `src/PoPunkouterSoftware.Client/Features/{Portfolio,Azure,SignIns,Diag,Global/{Home,Training,Playground}}/`
 - 3D JS & tokens: `src/PoPunkouterSoftware.Client/wwwroot/{js/unite/,css/po-tokens.css,css/modern-ui.css}`
 - UNITE API & cleanup: `src/PoPunkouterSoftware.Api/Features/Global/{TrainingWiper.cs,ModelImportEndpoints.cs,GlobalBehaviourEndpoints*.cs}`, `scripts/global/remove_model.py`
 - Docs: `README.md`, `docs/{architecture,testing,gcp-training}.md`

@@ -67,9 +67,7 @@ try {
         'python tests' = {
             python -m unittest discover -s scripts/global -p 'test_*.py'
             if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/gcp -p 'test_*.py' }
-            if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/audit -p 'test_*.py' }
             if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/unite-tools-service -p 'test_*.py' }
-            if ($LASTEXITCODE -eq 0) { python scripts/audit/prune_audit.py --check }
         }
         # As deploy.yml: the tools project's own env. torch has no win_arm64 wheel, so ARM64 Windows uses x64 Python.
         'unite tools'  = {

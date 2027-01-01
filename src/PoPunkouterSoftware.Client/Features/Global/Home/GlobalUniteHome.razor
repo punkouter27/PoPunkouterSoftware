@@ -33,7 +33,7 @@
                           aria-label="Open UNITE charts, repo adoption matrix, and activity history" />
             @if (CanImport)
             {
-                <span class="global-stamp" title="@($"Up to {UniteLimits.MaxModels} models and {UniteLimits.MaxBehaviorsPerModel} behaviors per model")">
+                <span class="global-stamp" title="@($"Active models in your workspace (up to {UniteLimits.MaxModels} models, {UniteLimits.MaxBehaviorsPerModel} behaviors each)")">
                     @_models.Count/@UniteLimits.MaxModels models
                 </span>
                 <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
@@ -173,17 +173,6 @@
                         <span>@batchProg</span>
                     </div>
                 }
-                @if (_selectMode && SelectedDeletableModels is { Count: > 0 } selected)
-                {
-                    <div class="unite-bulk-bar" role="region" aria-label="Selected model actions">
-                        <strong class="unite-bulk-bar__count">@Plural(selected.Count, "model") selected</strong>
-                        <RadzenButton Text="@($"Delete selected ({selected.Count})")" Icon="delete" ButtonStyle="ButtonStyle.Danger"
-                                      Size="ButtonSize.Small" Click="OpenBulkDeleteModalAsync"
-                                      aria-label="@($"Delete {Plural(selected.Count, "selected model")} and all their behaviors")" />
-                        <RadzenButton Text="Clear" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.Small"
-                                      Click="ClearSelectedModels" aria-label="Clear model selection" />
-                    </div>
-                }
                 <div class="unite-home-toolbar" role="search" aria-label="Filter and sort UNITE models">
                     <RadzenTextBox @bind-Value="_searchText" Placeholder="Search models or behaviors…"
                                    class="unite-home-search" aria-label="Search models or behaviors"
@@ -210,47 +199,22 @@
                                           title="Export all outdated model/behavior versions to their deployed GitHub repos in one pass"
                                           aria-label="@($"Batch update {behindExports.Count} outdated repository exports")" />
                         }
-                        @if (DeletableModels.Count > 0)
+                        @if (HasAnythingToDeleteAll)
                         {
-                            <RadzenButton Text="@(_selectMode ? "Done" : "Select")"
-                                          Icon="@(_selectMode ? "check" : "check_box_outline_blank")"
-                                          ButtonStyle="@(_selectMode ? ButtonStyle.Primary : ButtonStyle.Light)"
-                                          Size="ButtonSize.ExtraSmall"
-                                          class="@(_selectMode ? null : "unite-btn-subtle")"
-                                          Click="ToggleSelectMode"
-                                          aria-pressed="@(_selectMode ? "true" : "false")"
-                                          aria-label="@(_selectMode ? "Exit bulk select mode" : "Select models for bulk delete")" />
+                            <RadzenButton Text="Delete all" Icon="delete_forever"
+                                          ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                          Disabled="@(_deletingAll || _deletingAllBehaviours || _deleteBusy)"
+                                          IsBusy="@_deletingAll" BusyText="Deleting…"
+                                          Click="DeleteAllModelsAndBehavioursAsync"
+                                          title="One-click: pause factory, stop active runs, and delete all models (except Unitree R1), behaviors, and Playground copies"
+                                          aria-label="Delete all models and behaviors in one click" />
                         }
-                        <div class="unite-overflow-wrap">
-                            <RadzenButton Text="View" Icon="tune" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
-                                          Size="ButtonSize.ExtraSmall" class="unite-btn-subtle"
-                                          Click="@(() => _showViewMenu = !_showViewMenu)"
-                                          aria-expanded="@(_showViewMenu ? "true" : "false")"
-                                          aria-label="View options (tree view, technical details, expand all)" />
-                            @if (_showViewMenu)
-                            {
-                                <div class="unite-overflow-menu" role="menu" aria-label="View options">
-                                    <RadzenButton Text="@(_treeView ? "Tree view ✓" : "Flat list")"
-                                                  Icon="@(_treeView ? "account_tree" : "view_list")"
-                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
-                                                  class="unite-overflow-item"
-                                                  Click="ToggleTreeViewAsync"
-                                                  aria-label="Toggle inheritance tree view vs flat list" />
-                                    <RadzenButton Text="@(_showTechnicalDetails ? "Technical details ✓" : "Plain English")"
-                                                  Icon="code"
-                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
-                                                  class="unite-overflow-item"
-                                                  Click="ToggleTechnicalDetailsAsync"
-                                                  aria-label="Toggle technical details vs plain English" />
-                                    <RadzenButton Text="@(AllVisibleExpanded ? "Collapse all rows" : "Expand all rows")"
-                                                  Icon="@(AllVisibleExpanded ? "expand_less" : "expand_more")"
-                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
-                                                  class="unite-overflow-item"
-                                                  Click="@(async () => { _showViewMenu = false; await ToggleExpandAllModelsAsync(); })"
-                                                  aria-label="@(AllVisibleExpanded ? "Collapse all model rows" : "Expand all model rows")" />
-                                </div>
-                            }
-                        </div>
+                        <RadzenButton Text="@(AllVisibleExpanded ? "Collapse all" : "Expand all")"
+                                      Icon="@(AllVisibleExpanded ? "expand_less" : "expand_more")"
+                                      ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                                      Size="ButtonSize.ExtraSmall" class="unite-btn-subtle"
+                                      Click="ToggleExpandAllModelsAsync"
+                                      aria-label="@(AllVisibleExpanded ? "Collapse all model rows" : "Expand all model rows")" />
                     </div>
                 </div>
                 <div class="unite-models-grid-wrap">
@@ -265,27 +229,6 @@
                                     class="global-datagrid unite-models-grid"
                                     AriaLabel="UNITE models and their behaviors">
                         <Columns>
-                            @if (_selectMode)
-                            {
-                                <RadzenDataGridColumn Sortable="false" Width="2.6rem" TextAlign="TextAlign.Center">
-                                    <HeaderTemplate>
-                                        <span @onclick:stopPropagation="true">
-                                            <RadzenCheckBox TValue="bool" Value="@AllDeletableSelected"
-                                                            Change="@ToggleSelectAllDeletable"
-                                                            Disabled="@(DeletableModels.Count == 0)"
-                                                            AriaLabel="Select all deletable models" />
-                                        </span>
-                                    </HeaderTemplate>
-                                    <Template Context="model">
-                                        <span @onclick:stopPropagation="true" title="@(CanDeleteModel(model) ? $"Select {model.Name}" : DeleteModelTooltip(model))">
-                                            <RadzenCheckBox TValue="bool" Value="@IsModelSelected(model.Id)"
-                                                            Change="@(v => ToggleModelSelected(model.Id, v))"
-                                                            Disabled="@(!CanDeleteModel(model))"
-                                                            AriaLabel="@($"Select {model.Name} for deletion")" />
-                                        </span>
-                                    </Template>
-                                </RadzenDataGridColumn>
-                            }
                             <RadzenDataGridColumn Property="Name" Title="Model">
                                 <Template Context="model">
                                     <div class="unite-model-cell">
@@ -324,11 +267,40 @@
                                             {
                                                 <div class="unite-model-sub" title="@model.Model.Details">@subDetails</div>
                                             }
+                                            @{
+                                                var phoneDeployed = DeployedReposForModel(model);
+                                                var phoneCanExport = CanOpenExport(model);
+                                                var phoneBehind = phoneDeployed.Any(r => IsModelBehindInRepo(model, r));
+                                            }
+                                            <div class="unite-model-phone-row is-phone-only" @onclick:stopPropagation="true">
+                                                <SeverityBadge Tone="@(model.CompleteCount >= UniteLimits.MaxBehaviorsPerModel ? StatusTone.Good : StatusTone.Info)"
+                                                               Text="@($"{model.CompleteCount}/{UniteLimits.MaxBehaviorsPerModel} complete")" />
+                                                @if (phoneDeployed.Count > 0)
+                                                {
+                                                    <SeverityBadge Tone="@(phoneBehind ? StatusTone.Warn : StatusTone.Good)"
+                                                                   Text="@(phoneBehind ? $"{phoneDeployed.Count} repos · update" : $"{phoneDeployed.Count} repos")" />
+                                                }
+                                                @if (phoneCanExport)
+                                                {
+                                                    <RadzenButton Text="@(phoneBehind ? "Update" : "Export")" Icon="upload"
+                                                                  ButtonStyle="@(phoneBehind ? ButtonStyle.Warning : ButtonStyle.Primary)"
+                                                                  Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                                                  Click="@(() => OpenExportModalAsync(model))"
+                                                                  aria-label="@(phoneBehind ? $"Update {model.Name} in deployed repos" : $"Export {model.Name} to a repo")" />
+                                                }
+                                                else
+                                                {
+                                                    <RadzenButton Text="Add behavior" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                                  class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(model.Id))"
+                                                                  Disabled="@IsBehaviorCapReached(model)"
+                                                                  aria-label="@($"Add behavior to {model.Name}")" />
+                                                }
+                                            </div>
                                         </div>
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="11.5rem">
+                            <RadzenDataGridColumn Property="CompleteCount" Title="Behaviors" Width="11.5rem" CssClass="is-secondary" HeaderCssClass="is-secondary">
                                 <Template Context="model">
                                     @{
                                         var inProgBadge = InProgressRowBadge(model);
@@ -350,7 +322,7 @@
                                     </div>
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Deployed" Sortable="false" Width="10rem">
+                            <RadzenDataGridColumn Title="Deployed" Sortable="false" Width="10rem" CssClass="is-secondary" HeaderCssClass="is-secondary">
                                 <Template Context="model">
                                     @{
                                         var deployedRepos = DeployedReposForModel(model);
@@ -370,10 +342,10 @@
                                             }
                                             else
                                             {
-                                                var anyBehind = deployedRepos.Any(r => IsModelBehindInRepo(model, r));
+                                                var behindCount = deployedRepos.Count(r => IsModelBehindInRepo(model, r));
                                                 <span title="@string.Join(", ", deployedRepos)">
-                                                    <SeverityBadge Tone="@(anyBehind ? StatusTone.Warn : StatusTone.Good)"
-                                                                   Text="@(anyBehind ? $"{deployedRepos.Count} repos · update" : $"{deployedRepos.Count} repos")" />
+                                                    <SeverityBadge Tone="@(behindCount > 0 ? StatusTone.Warn : StatusTone.Good)"
+                                                                   Text="@(behindCount > 0 ? $"{deployedRepos.Count} repos · {behindCount} to update" : $"{deployedRepos.Count} repos")" />
                                                 </span>
                                             }
                                         </div>
@@ -384,7 +356,7 @@
                                     }
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Actions" Sortable="false" Width="12.5rem">
+                            <RadzenDataGridColumn Title="Actions" Sortable="false" Width="12.5rem" CssClass="is-secondary" HeaderCssClass="is-secondary">
                                 <Template Context="model">
                                     @{
                                         var atBehaviorCap = IsBehaviorCapReached(model);
@@ -808,21 +780,7 @@
         }
 
         <AppModal @ref="_previewModal" Title="@PreviewModalTitle" Width="min(360px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnPreviewModalClosed">
-            @if (_previewModel is { } preview && StillUrl(preview.Id) is { } previewUrl)
-            {
-                <div class="app-page global-page app-modal__body unite-preview-modal">
-                    <img class="unite-preview-modal__img" src="@previewUrl" alt="@($"Animated preview of {preview.Name}")"
-                         width="280" height="210" />
-                    <div class="unite-preview-modal__meta">
-                        <strong>@preview.Name</strong>
-                        <span class="global-mono global-note">@preview.Id</span>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(preview.Model.Details))
-                    {
-                        <p class="global-note unite-preview-modal__details">@preview.Model.Details</p>
-                    }
-                </div>
-            }
+            <UnitePreviewModalBody Model="_previewModel" PreviewUrl="@(_previewModel is { } p ? StillUrl(p.Id) : null)" />
         </AppModal>
 
         <AppModal @ref="_watchModal" Title="@WatchModalTitle" Width="min(1100px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnWatchModalClosed">
@@ -945,18 +903,21 @@
                                 }
                             </ul>
                         </div>
-                        <div class="unite-pack__options" role="group" aria-label="Export verification options">
-                            <span class="tp-quick">
-                                <RadzenCheckBox TValue="bool" Name="pack-dry-run" @bind-Value="_packDryRun"
-                                                Disabled="@_packBusy" AriaLabel="Dry-run without committing or pushing" />
-                                <RadzenLabel Component="pack-dry-run" Text="Dry-run (verify hashes &amp; files without pushing)" />
-                            </span>
-                            <span class="tp-quick">
-                                <RadzenCheckBox TValue="bool" Name="pack-run-accept" @bind-Value="_packRunAccept"
-                                                Disabled="@_packBusy" AriaLabel="Run engine acceptance test during export" />
-                                <RadzenLabel Component="pack-run-accept" Text="Run acceptance check &amp; capture rollout clip" />
-                            </span>
-                        </div>
+                        <details class="uwm-versions">
+                            <summary><strong>Advanced export options</strong></summary>
+                            <div class="unite-pack__options" role="group" aria-label="Export verification options">
+                                <span class="tp-quick">
+                                    <RadzenCheckBox TValue="bool" Name="pack-dry-run" @bind-Value="_packDryRun"
+                                                    Disabled="@_packBusy" AriaLabel="Dry-run without committing or pushing" />
+                                    <RadzenLabel Component="pack-dry-run" Text="Dry-run (verify hashes &amp; files without pushing)" />
+                                </span>
+                                <span class="tp-quick">
+                                    <RadzenCheckBox TValue="bool" Name="pack-run-accept" @bind-Value="_packRunAccept"
+                                                    Disabled="@_packBusy" AriaLabel="Run engine acceptance test during export" />
+                                    <RadzenLabel Component="pack-run-accept" Text="Run acceptance check &amp; capture rollout clip" />
+                                </span>
+                            </div>
+                        </details>
                         @if (_packAcceptance is { } acc)
                         {
                             <div class="unite-pack__acceptance" role="region" aria-label="Brain acceptance check result">
@@ -1005,7 +966,7 @@
                                   OnConfirm="ConfirmDeleteModelAsync" OnCancel="@(() => _deleteModelModal?.Close())" />
         </AppModal>
 
-        <AppDrawer @ref="_drawer" Title="@_drawerTitle" CloseOnOverlayClick="false" OnClosed="OnDrawerClosed">
+        <AppDrawer @ref="_drawer" Title="@_drawerTitle" CloseOnOverlayClick="@(_drawerMode == DrawerMode.Insights)" OnClosed="OnDrawerClosed">
             @if (_drawerMode == DrawerMode.AddModel)
             {
                 <div class="app-page global-page app-drawer__body">

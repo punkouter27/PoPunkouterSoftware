@@ -15,7 +15,10 @@
    followed by the drag-to-reorder "Priority queue" of models and behaviors, with inline Add model / Add behavior drawers
    and collapsible Blocked and Suggestions sections below. Code-behind lives in GlobalFactory.razor.cs. *@
 <GlobalPageShell Title="Software Factory" CssClass="factory-page" OnHostLoaded="OnHostLoaded"
-                 SyncedAt="@_data?.GeneratedAt" IsLive="@(_hub?.State == HubConnectionState.Connected)">
+                 SyncedAt="@_data?.GeneratedAt" IsLive="@(_hub?.State == HubConnectionState.Connected)"
+                 HostBadgeOverrideText="@(IsLocalReadOnly ? "Local PC · read-only" : null)"
+                 HostBadgeOverrideTone="@(IsLocalReadOnly ? StatusTone.Info : null)"
+                 HostBadgeOverrideTitle="@(IsLocalReadOnly ? "Localhost Software Factory is read-only so local dev never interferes with live Azure training." : null)">
     <Header>
         <div>
             <h1>Software Factory</h1>

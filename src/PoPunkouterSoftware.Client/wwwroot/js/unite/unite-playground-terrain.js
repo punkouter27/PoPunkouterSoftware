@@ -7,7 +7,7 @@ export const PLAYGROUND_ZONES = Object.freeze([
   { id: "stands", label: "Gantry Stands", spawn: [0, -6.7, 0.0], yaw: -Math.PI / 2, color: 0xf59e0b, desc: "Row of mounted test stands" },
   { id: "bumpy", label: "Bumpy Hills", spawn: [11.0, 0, 0.14], yaw: Math.PI, color: 0xd97706, desc: "Rough undulating terrain" },
   { id: "ramps", label: "8°–12° Ramps", spawn: [-11.8, 0, 0.62], yaw: 0, color: 0x10b981, desc: "8° incline & 12° slope" },
-  { id: "stairs", label: "Stairs & Curbs", spawn: [0, 12.2, 0.22], yaw: -Math.PI / 2, color: 0x8b5cf6, desc: "Progressive curb steps" },
+  { id: "stairs", label: "Stairs & Curbs", spawn: [0, 6.4, 0.02], yaw: Math.PI / 2, color: 0x8b5cf6, desc: "Progressive curb steps" },
   { id: "obstacles", label: "Obstacle Yard", spawn: [0, -10.5, 0.02], yaw: Math.PI / 2, color: 0xec4899, desc: "Pillars, hurdles & props" },
 ]);
 

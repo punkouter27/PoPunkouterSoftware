@@ -660,6 +660,59 @@ public sealed class UniteFactoryCloudStore(
             : null;
     }
 
+    /// <summary>
+    /// Pauses the shared cloud factory (<c>paused = true</c>, <c>auto_create = false</c>), clears shared priorities,
+    /// and strips active training/queue entries from the published <c>status.json</c> blob so deleted runs do not linger
+    /// or immediately restart.
+    /// </summary>
+    public async Task StopAndClearBehavioursAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        if (!IsEnabled)
+            return;
+
+        await UpdateControlsAsync(node =>
+        {
+            FactoryControls.ApplyPaused(node, true, now);
+            FactoryControls.ApplyAutoCreate(node, false, now);
+        }, ct);
+
+        await SavePrioritiesAsync([], now, null, ct);
+
+        if (Container() is not { } container)
+            return;
+
+        await _syncLock.WaitAsync(ct);
+        try
+        {
+            var (ok, raw) = await DownloadTextAsync(container, BlobName, ct);
+            if (!ok || string.IsNullOrWhiteSpace(raw))
+                return;
+
+            var root = FactoryControls.ParseNode(raw);
+            root["queue"] = new JsonArray();
+            root["training"] = new JsonArray();
+            root.Remove("now");
+            if (root["factory"] is JsonObject factoryObj)
+            {
+                factoryObj["paused"] = true;
+                factoryObj["auto_create"] = false;
+            }
+            var serialized = FactoryControls.Serialize(root);
+            await EnsureContainerAsync(container, ct);
+            await container.GetBlobClient(BlobName).UploadAsync(BinaryData.FromString(serialized), overwrite: true, ct);
+            _cached = default;
+            _lastPublished = default;
+        }
+        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning(ex, "Could not clear factory status in Azure Blob Storage");
+        }
+        finally
+        {
+            _syncLock.Release();
+        }
+    }
+
     /// <summary>Uploads the local <c>status.json</c> to Azure Blob Storage when it changed since the last upload.</summary>
     public async Task<bool> PublishIfChangedAsync(string repoRoot, CancellationToken ct)
     {

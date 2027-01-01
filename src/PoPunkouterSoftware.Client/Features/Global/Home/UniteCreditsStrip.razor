@@ -99,10 +99,10 @@
 
     private static string ColabCreditsTooltip(CloudCreditsDto? cc, ColabUsageDto? cu)
     {
-        var plan = cc?.ColabPlan ?? "Google Colab";
+        var plan = cc?.ColabPlan ?? "Google Colab Compute Units (CU)";
         var expiry = string.IsNullOrWhiteSpace(cc?.ColabExpiryNote) ? "" : $" · {cc.ColabExpiryNote}";
         var mode = cu is { Authenticated: true, BalanceCu: not null } ? "Live probe" : "Saved snapshot";
-        return $"{plan} ({mode}){expiry}";
+        return $"{plan} — Compute Units (CU) fuel GPU training runs ({mode}){expiry}";
     }
 
     private static string ColabCreditsBadge(double balanceCu, ColabUsageDto? cu, bool isLive)

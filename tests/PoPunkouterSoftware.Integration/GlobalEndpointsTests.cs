@@ -250,17 +250,11 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.Content.ReadAsStringAsync()).Should().Contain("Global");
 
-        // Top-level legacy aliases keep bookmarks working after Brains/History consolidation.
+        // Canonical top-level /global alias redirects to UNITE Home.
         foreach (var (old, target) in new[]
                  {
                      ("/global", "/global/home"),
-                     ("/global/brains", "/global/home"),
-                     ("/global/contract", "/global/home"),
-                     ("/global/unite/gallery", "/global/home"),
-                     ("/global/rl", "/global/home"),
-                     ("/global/rl?view=history", "/global/factory"),
-                     ("/global/history", "/global/factory"),
-                     ("/global/benchmarks", "/global/factory"),
+                     ("/global/fleet", "/"),
                  })
         {
             var moved = await signedIn.GetAsync(old);

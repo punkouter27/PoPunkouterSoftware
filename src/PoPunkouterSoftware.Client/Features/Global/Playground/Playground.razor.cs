@@ -14,7 +14,7 @@ public partial class Playground
         new("stands", "Gantry Stands", [0, -6.7, 0.0], -Math.PI / 2),
         new("bumpy", "Bumpy Hills", [11.0, 0, 0.14], Math.PI),
         new("ramps", "8°–12° Ramps", [-11.8, 0, 0.62], 0),
-        new("stairs", "Stairs & Curbs", [0, 12.2, 0.22], -Math.PI / 2),
+        new("stairs", "Stairs & Curbs", [0, 6.4, 0.02], Math.PI / 2),
         new("obstacles", "Obstacle Yard", [0, -10.5, 0.02], Math.PI / 2),
     ];
 
@@ -72,6 +72,8 @@ public partial class Playground
     private bool _initializing;
     private bool _ready;
     private bool _disposed;
+    private bool _parkBusy;
+    private bool _deletingAllPlayground;
 
     private PlaygroundManifestDto? _manifest;
     private bool _loading = true;
@@ -92,6 +94,8 @@ public partial class Playground
     private string _envPresetId = "nominal";
     private string? _compareBrainA;
     private string? _compareBrainB;
+    private List<BrainChoice> _compareBrainChoices = [];
+    private Dictionary<string, string> _displayNameCache = new(StringComparer.Ordinal);
 
     private sealed record BrainChoice(string Name, string Label);
     private sealed record EnvPreset(string Id, string Label, double GravityScale, double Friction, double WindMps, double NoiseScale, double MotorScale);
@@ -99,19 +103,16 @@ public partial class Playground
     private static readonly EnvPreset[] EnvPresets =
     [
         new("nominal", "Nominal", 1.0, 1.0, 0.0, 0.0, 1.0),
-        new("slippery", "Slippery ice", 1.0, 0.35, 0.0, 0.0, 1.0),
+        new("slippery", "Slippery ice", 1.0, 0.18, 0.0, 0.0, 1.0),
         new("weak_motors", "Weak motors (75%)", 1.0, 1.0, 0.0, 0.0, 0.75),
-        new("wind", "Wind gusts", 1.0, 1.0, 0.85, 0.0, 1.0),
+        new("wind", "Wind gusts", 1.0, 1.0, 1.15, 0.0, 1.0),
         new("noise", "Sensor noise", 1.0, 1.0, 0.0, 1.0, 1.0),
-        new("heavy", "Heavy gravity (1.2×)", 1.2, 1.0, 0.0, 0.0, 1.0),
+        new("heavy", "Heavy gravity (1.45×)", 1.45, 1.0, 0.0, 0.0, 1.0),
     ];
 
     private string ActiveEnvLabel => EnvPresets.FirstOrDefault(p => p.Id == _envPresetId)?.Label ?? "Nominal";
 
-    private List<BrainChoice> CompareBrainChoices =>
-        (_manifest?.Brains ?? [])
-            .Select(b => new BrainChoice(b.Name, $"{UniteStepper.ModelName(b.CreatureId)} · {DisplayName(b.Name)} ({b.Skill})"))
-            .ToList();
+    private IReadOnlyList<BrainChoice> CompareBrainChoices => _compareBrainChoices;
 
     private List<IGrouping<string, PlaygroundBrainDto>> FilteredCreatureGroups()
     {
@@ -271,10 +272,24 @@ public partial class Playground
             _manifest = await Api.GetPlaygroundAsync();
             _behaviourTitles = await titles;
             _factorySyncedAt = await syncTask;
+            RebuildBrainLabelCaches();
             if (_manifest is { Brains.Count: >= 2 })
             {
-                _compareBrainA ??= _manifest.Brains[0].Name;
-                _compareBrainB ??= _manifest.Brains[1].Name;
+                // Prefer two healthy, high-passing standing locomotion/stand rivals instead of alphabetical first two.
+                var rankedCompare = _manifest.Brains
+                    .Where(b => !IsGantryBrain(b) && !b.Skill.Contains("crouch", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(b => IsLocomotionSkill(b.Skill) ? 2 : b.Skill == "stand" ? 1 : 0)
+                    .ThenByDescending(b => b.CornersPassed)
+                    .ThenByDescending(b => b.CreatureId is "unitree_r1_a5" or "audience_spider8" or "go2" ? 1 : 0)
+                    .ToList();
+                var fallbackA = rankedCompare.ElementAtOrDefault(0)?.Name ?? _manifest.Brains[0].Name;
+                var fallbackB = rankedCompare.FirstOrDefault(b =>
+                        !string.Equals(b.Name, fallbackA, StringComparison.Ordinal)
+                        && !string.Equals(b.CreatureId, rankedCompare[0].CreatureId, StringComparison.OrdinalIgnoreCase))?.Name
+                    ?? rankedCompare.ElementAtOrDefault(1)?.Name
+                    ?? _manifest.Brains[1].Name;
+                _compareBrainA ??= fallbackA;
+                _compareBrainB ??= fallbackB;
             }
         }
         catch (Exception ex)
@@ -313,13 +328,67 @@ public partial class Playground
         }
     }
 
+    private void RebuildBrainLabelCaches()
+    {
+        _displayNameCache = new(StringComparer.Ordinal);
+        if (_manifest is null)
+        {
+            _compareBrainChoices = [];
+            return;
+        }
+        var choices = new List<BrainChoice>(_manifest.Brains.Count);
+        foreach (var b in _manifest.Brains)
+        {
+            var display = ComputeDisplayName(b.Name, b);
+            _displayNameCache[b.Name] = display;
+            var modelLabel = _manifest.Models.FirstOrDefault(m => m.Id == b.CreatureId)?.Name ?? UniteStepper.ModelName(b.CreatureId);
+            var choiceLabel = display.StartsWith(modelLabel, StringComparison.OrdinalIgnoreCase)
+                ? display
+                : $"{modelLabel} · {display}";
+            choices.Add(new BrainChoice(b.Name, choiceLabel));
+        }
+        _compareBrainChoices = choices;
+    }
+
     private string DisplayName(string brainName)
     {
-        if (_manifest?.Brains.FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal)) is { Label.Length: > 0 } labeled)
+        if (_displayNameCache.TryGetValue(brainName, out var cached))
+            return cached;
+        var brain = _manifest?.Brains.FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal));
+        var computed = ComputeDisplayName(brainName, brain);
+        _displayNameCache[brainName] = computed;
+        return computed;
+    }
+
+    private string ComputeDisplayName(string brainName, PlaygroundBrainDto? brain)
+    {
+        if (brain is { Label.Length: > 0 } labeled)
             return labeled.Label;
-        return PlaygroundLinks.Behaviour(brainName) is { } parsed && _behaviourTitles.TryGetValue(parsed.BehaviourId, out var title)
-            ? (parsed.Version > 0 ? $"{title} v{parsed.Version}" : title)
-            : brainName;
+        if (PlaygroundLinks.Behaviour(brainName) is { } parsed && _behaviourTitles.TryGetValue(parsed.BehaviourId, out var title))
+            return parsed.Version > 0 ? $"{title} v{parsed.Version}" : title;
+        return HumanizeBrainName(brainName, brain);
+    }
+
+    private string HumanizeBrainName(string brainName, PlaygroundBrainDto? brain)
+    {
+        if (string.IsNullOrWhiteSpace(brainName))
+            return brainName;
+        var modelName = brain is not null
+            ? (_manifest?.Models.FirstOrDefault(m => m.Id == brain.CreatureId)?.Name ?? UniteStepper.ModelName(brain.CreatureId))
+            : null;
+        var skillLabel = brain is { Skill.Length: > 0 }
+            ? BehaviourInheritance.FormatSkillLabel(brain.Skill)
+            : null;
+        var verMatch = System.Text.RegularExpressions.Regex.Match(brainName, @"(?:^|_)v(\d+)(?:$|_)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var verSuffix = verMatch.Success ? $" v{verMatch.Groups[1].Value}" : "";
+        if (!string.IsNullOrWhiteSpace(modelName) && !string.IsNullOrWhiteSpace(skillLabel))
+            return $"{modelName} · {skillLabel}{verSuffix}";
+        var cleaned = System.Text.RegularExpressions.Regex.Replace(brainName, @"_(?:portable|q\d+[a-z]*)$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var words = cleaned.Split('_', StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => w.Length > 0 && char.IsLower(w[0]) && !(w.Length >= 2 && w[0] == 'v' && char.IsDigit(w[1]))
+                ? char.ToUpperInvariant(w[0]) + w[1..]
+                : w);
+        return string.Join(' ', words);
     }
 
     private string OverheadLabel(string brainName)
@@ -440,28 +509,36 @@ public partial class Playground
 
     private async Task SpawnLineupAsync(IReadOnlyList<PlaygroundBrainDto> brains)
     {
-        if (_pgId is null || _module is null || brains.Count == 0)
+        if (_pgId is null || _module is null || brains.Count == 0 || _parkBusy)
             return;
-        await ClearParkAsync();
-        await Task.Yield();
-        var picks = brains.Take(10).ToList();
-        for (var i = 0; i < picks.Count; i++)
+        _parkBusy = true;
+        try
         {
-            var brain = picks[i];
-            _expandedModels.Add(brain.CreatureId);
-            if (IsGantryBrain(brain))
+            await ClearParkInternalAsync();
+            await Task.Yield();
+            var picks = brains.Take(10).ToList();
+            for (var i = 0; i < picks.Count; i++)
             {
-                var x = (i - (picks.Count - 1) / 2.0) * StandRowSpacing;
-                await SpawnBrainAsync(brain, [x, StandRowY, 0.0], StandRowYaw);
+                var brain = picks[i];
+                _expandedModels.Add(brain.CreatureId);
+                if (IsGantryBrain(brain))
+                {
+                    var x = (i - (picks.Count - 1) / 2.0) * StandRowSpacing;
+                    await SpawnBrainAsync(brain, [x, StandRowY, 0.0], StandRowYaw);
+                }
+                else
+                {
+                    await SpawnBrainAsync(brain, LineupSpawnFor(i, picks.Count), -Math.PI / 2);
+                }
             }
-            else
-            {
-                await SpawnBrainAsync(brain, LineupSpawnFor(i, picks.Count), -Math.PI / 2);
-            }
+            _selectedAgentId = picks[0].Name;
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "selectAgent", _pgId.Value, _selectedAgentId, false);
+            await SetCameraAsync(picks.All(IsGantryBrain) ? "overview" : "lineup");
         }
-        _selectedAgentId = picks[0].Name;
-        await SafeJsInterop.TryInvokeVoidAsync(_module, "selectAgent", _pgId.Value, _selectedAgentId, false);
-        await SetCameraAsync(picks.All(IsGantryBrain) ? "overview" : "lineup");
+        finally
+        {
+            _parkBusy = false;
+        }
     }
 
     private async Task SpawnDefaultAgentsAsync()
@@ -574,18 +651,41 @@ public partial class Playground
 
     private async Task SoloSelectedAsync()
     {
-        if (_pgId is null || _module is null || _selectedAgentId is null)
+        if (_pgId is null || _module is null || _selectedAgentId is null || _parkBusy)
             return;
-        var keep = _selectedAgentId;
-        foreach (var id in _activeBrains.Where(id => !string.Equals(id, keep, StringComparison.Ordinal)).ToList())
+        _parkBusy = true;
+        try
         {
-            _activeBrains.Remove(id);
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "despawnAgent", _pgId.Value, id);
+            var keep = _selectedAgentId;
+            foreach (var id in _activeBrains.Where(id => !string.Equals(id, keep, StringComparison.Ordinal)).ToList())
+            {
+                _activeBrains.Remove(id);
+                await SafeJsInterop.TryInvokeVoidAsync(_module, "despawnAgent", _pgId.Value, id);
+            }
+            await FocusSelectedAsync();
         }
-        await FocusSelectedAsync();
+        finally
+        {
+            _parkBusy = false;
+        }
     }
 
     private async Task ClearParkAsync()
+    {
+        if (_pgId is null || _module is null || _parkBusy)
+            return;
+        _parkBusy = true;
+        try
+        {
+            await ClearParkInternalAsync();
+        }
+        finally
+        {
+            _parkBusy = false;
+        }
+    }
+
+    private async Task ClearParkInternalAsync()
     {
         if (_pgId is null || _module is null)
             return;
@@ -594,6 +694,42 @@ public partial class Playground
         _telemetry = [];
         await SafeJsInterop.TryInvokeVoidAsync(_module, "clearPark", _pgId.Value);
         await SetCameraAsync("overview");
+    }
+
+    private async Task DeleteAllPlaygroundAsync()
+    {
+        if (_deletingAllPlayground || _parkBusy)
+            return;
+        _deletingAllPlayground = true;
+        _error = null;
+        StateHasChanged();
+        try
+        {
+            await ClearParkInternalAsync();
+            var (result, problem) = await Api.ClearPlaygroundAsync();
+            if (_disposed)
+                return;
+            if (problem is not null)
+            {
+                _error = problem;
+                return;
+            }
+            _manifest = result?.Manifest ?? new PlaygroundManifestDto();
+            _expandedModels.Clear();
+            _compareBrainA = null;
+            _compareBrainB = null;
+            RebuildBrainLabelCaches();
+            Api.InvalidateGlobal();
+        }
+        catch (Exception ex) when (!_disposed)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _deletingAllPlayground = false;
+            StateHasChanged();
+        }
     }
 
     private async Task ResetAgentAsync(string agentId)
@@ -672,22 +808,30 @@ public partial class Playground
 
     private async Task CompareBrainsAsync()
     {
-        if (_manifest is null || _pgId is null || string.IsNullOrWhiteSpace(_compareBrainA) || string.IsNullOrWhiteSpace(_compareBrainB))
+        if (_manifest is null || _pgId is null || _parkBusy || string.IsNullOrWhiteSpace(_compareBrainA) || string.IsNullOrWhiteSpace(_compareBrainB))
             return;
         var a = _manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, _compareBrainA, StringComparison.Ordinal));
         var b = _manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, _compareBrainB, StringComparison.Ordinal));
         if (a is null || b is null)
             return;
-        await ClearParkAsync();
-        await Task.Yield();
-        var posA = IsGantryBrain(a) ? new[] { -StandRowSpacing * 0.5, StandRowY, 0.0 } : new[] { -0.95, 0.0, 0.02 };
-        var yawA = IsGantryBrain(a) ? StandRowYaw : 0.0;
-        var posB = IsGantryBrain(b) ? new[] { StandRowSpacing * 0.5, StandRowY, 0.0 } : new[] { 0.95, 0.0, 0.02 };
-        var yawB = IsGantryBrain(b) ? StandRowYaw : 0.0;
-        await SpawnBrainAsync(a, posA, yawA);
-        await SpawnBrainAsync(b, posB, yawB);
-        _selectedAgentId = a.Name;
-        await SetCameraAsync("overview");
+        _parkBusy = true;
+        try
+        {
+            await ClearParkInternalAsync();
+            await Task.Yield();
+            var posA = IsGantryBrain(a) ? new[] { -StandRowSpacing * 0.5, StandRowY, 0.0 } : new[] { -1.05, 0.0, 0.02 };
+            var yawA = IsGantryBrain(a) ? StandRowYaw : -Math.PI / 2;
+            var posB = IsGantryBrain(b) ? new[] { StandRowSpacing * 0.5, StandRowY, 0.0 } : new[] { 1.05, 0.0, 0.02 };
+            var yawB = IsGantryBrain(b) ? StandRowYaw : -Math.PI / 2;
+            await SpawnBrainAsync(a, posA, yawA);
+            await SpawnBrainAsync(b, posB, yawB);
+            _selectedAgentId = a.Name;
+            await SetCameraAsync("lineup");
+        }
+        finally
+        {
+            _parkBusy = false;
+        }
     }
 
     [JSInvokable]
@@ -709,18 +853,15 @@ public partial class Playground
     }
 
     private bool _showVfxBar;
+    private bool _labOpen;
     private string _shaderMode = "pbr";
     private bool _audioEnabled;
     private bool _showHeatmap;
     private bool _showForces;
-    private string _pcgPreset = "rocky";
-    private int _pcgSeed = 20261204;
-    private string? _pcgStatus;
     private readonly List<double> _speedHistory = [];
-    private static readonly string[] PcgPresets = ["rocky", "stairs", "curbs", "court", "track", "soft_mat"];
 
     private int VfxActiveCount =>
-        (_shaderMode != "pbr" ? 1 : 0) + (_showHeatmap ? 1 : 0) + (_showForces ? 1 : 0) + (_pcgStatus is not null ? 1 : 0);
+        (_shaderMode != "pbr" ? 1 : 0) + (_showHeatmap ? 1 : 0) + (_showForces ? 1 : 0);
 
     private async Task SetShaderModeAsync(string mode)
     {
@@ -749,84 +890,6 @@ public partial class Playground
         _showForces = !_showForces;
         if (_pgId is not null && _module is not null)
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setShowForces", _pgId.Value, _showForces);
-    }
-
-    private async Task ApplyPcgArenaAsync(string? preset = null, int? seed = null)
-    {
-        if (preset is not null) _pcgPreset = preset;
-        if (seed is not null) _pcgSeed = seed.Value;
-        if (_pgId is null || _module is null)
-            return;
-        try
-        {
-            var payload = await Api.GetPlaygroundPcgAsync(_pcgPreset, _pcgSeed);
-            if (payload is { } el)
-            {
-                await SafeJsInterop.TryInvokeVoidAsync(_module, "applyPcgArena", _pgId.Value, el);
-                _pcgStatus = $"{_pcgPreset} · seed {_pcgSeed}";
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
-        {
-            _pcgStatus = $"PCG unavailable: {FriendlyError.Describe(ex)}";
-        }
-    }
-
-    private Task BumpPcgSeedAsync() => ApplyPcgArenaAsync(_pcgPreset, _pcgSeed + 1);
-
-    private bool _voiceListening;
-    private string? _voiceNote;
-
-    private async Task TriggerVoiceCommandAsync()
-    {
-        if (_voiceListening || _module is null)
-            return;
-        _voiceListening = true;
-        _voiceNote = "Listening…";
-        StateHasChanged();
-        try
-        {
-            var raw = await _module.InvokeAsync<System.Text.Json.JsonElement>("listenVoiceCommand");
-            var ok = raw.TryGetProperty("ok", out var okEl) && okEl.ValueKind == System.Text.Json.JsonValueKind.True;
-            var transcript = raw.TryGetProperty("transcript", out var trEl) ? (trEl.GetString() ?? "").Trim() : "";
-            var err = raw.TryGetProperty("error", out var erEl) ? erEl.GetString() ?? "" : "";
-            if (!ok || string.IsNullOrWhiteSpace(transcript))
-            {
-                _voiceNote = string.IsNullOrWhiteSpace(err) ? "No command heard." : err;
-                return;
-            }
-            var cmd = transcript.ToLowerInvariant();
-            if (cmd.Contains("glass")) await SetShaderModeAsync("glass");
-            else if (cmd.Contains("x-ray") || cmd.Contains("xray")) await SetShaderModeAsync("xray");
-            else if (cmd.Contains("pbr") || cmd.Contains("normal")) await SetShaderModeAsync("pbr");
-            else if (cmd.Contains("sound on") || cmd.Contains("unmute")) { if (!_audioEnabled) await ToggleAudioAsync(); }
-            else if (cmd.Contains("mute") || cmd.Contains("sound off")) { if (_audioEnabled) await ToggleAudioAsync(); }
-            else if (cmd.Contains("heatmap")) await ToggleHeatmapAsync();
-            else if (cmd.Contains("force")) await ToggleForcesAsync();
-            else if (cmd.Contains("shove") || cmd.Contains("push")) await ShoveSelectedAsync();
-            else if (cmd.Contains("crate") || cmd.Contains("box")) await DropPropAsync("box");
-            else if (cmd.Contains("ball")) await DropPropAsync("sphere");
-            else if (cmd.Contains("reset")) await ResetAllAsync();
-            else if (cmd.Contains("pause") || cmd.Contains("stop")) { if (_playing) await TogglePlayAsync(); }
-            else if (cmd.Contains("play") || cmd.Contains("resume")) { if (!_playing) await TogglePlayAsync(); }
-            else if (cmd.Contains("stairs")) await ApplyPcgArenaAsync("stairs");
-            else if (cmd.Contains("curb")) await ApplyPcgArenaAsync("curbs");
-            else if (cmd.Contains("court")) await ApplyPcgArenaAsync("court");
-            else if (cmd.Contains("track")) await ApplyPcgArenaAsync("track");
-            else if (cmd.Contains("soft mat") || cmd.Contains("mat")) await ApplyPcgArenaAsync("soft_mat");
-            else if (cmd.Contains("rocky") || cmd.Contains("hills")) await ApplyPcgArenaAsync("rocky");
-            else if (cmd.Contains("seed")) await BumpPcgSeedAsync();
-            _voiceNote = $"Heard: \"{transcript}\"";
-        }
-        catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException)
-        {
-            _voiceNote = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _voiceListening = false;
-            StateHasChanged();
-        }
     }
 
     private string SparklinePoints()

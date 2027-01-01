@@ -20,15 +20,23 @@
 }
 
 .unite-home-filters {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem;
+    gap: 6px;
+    max-width: 100%;
 }
 
 ::deep .unite-home-filters .rz-button {
-    flex: 0 0 auto;
+    flex: 0 0 auto !important;
+    min-width: 2.75rem;
     white-space: nowrap;
+}
+
+.unite-model-phone-row {
+    margin-top: 6px;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
 .unite-home-toolbar__right {
@@ -555,14 +563,37 @@
 }
 
 @media (max-width: 640px) {
+    .unite-home-toolbar {
+        gap: 6px;
+    }
+
+    ::deep .unite-home-search {
+        flex: 1 1 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .unite-home-toolbar__right {
+        margin-left: 0;
+        width: 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+
     .unite-models-grid-wrap,
     .unite-child-grid-wrap {
-        overflow-x: visible;
+        overflow-x: hidden;
+    }
+
+    ::deep .unite-models-grid .rz-data-grid-data,
+    ::deep .unite-child-grid .rz-data-grid-data {
+        overflow-x: auto;
     }
 
     ::deep .unite-models-grid table,
     ::deep .unite-child-grid table {
-        min-width: 0;
+        width: 100%;
+        min-width: 0 !important;
         table-layout: auto;
     }
 
@@ -571,11 +602,17 @@
     ::deep .unite-child-grid th,
     ::deep .unite-child-grid td {
         width: auto !important;
-        padding: 6px 4px;
+        padding: 8px 6px;
     }
 
     .unite-model-cell {
         gap: var(--po-space-2);
+        align-items: flex-start;
+    }
+
+    .unite-model-sub {
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     .unite-model-title-line {

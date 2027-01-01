@@ -7,7 +7,7 @@
 @inject IJSRuntime JS
 
 @* The Playground: 3D park automatically showing all finished models and behaviors. Code-behind lives in Playground.razor.cs. *@
-<GlobalPageShell Title="The Playground" CssClass="playground-page" SyncedAt="@_factorySyncedAt">
+<GlobalPageShell Title="The Playground" CssClass="playground-page" SyncedAt="@_factorySyncedAt" ShowPreflight="false">
     <Header>
         <div>
             <h1 title="Plaza, hills, ramps, stairs and things to push">The Playground</h1>
@@ -66,30 +66,23 @@
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
-                        <RadzenButton Text="Focus selected" ButtonStyle="ButtonStyle.Light"
-                                      Size="ButtonSize.ExtraSmall" class="pg-btn-subtle"
-                                      Click="FocusSelectedAsync" Disabled="@(_selectedAgentId is null)"
-                                      title="Zoom in and follow the selected creature"
-                                      aria-label="Focus camera on selected creature" />
                         @if (_cameraMode == "follow" && _selectedAgentId is { } followId)
                         {
-                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Follow · {DisplayName(followId)}")" />
+                            <SeverityBadge Tone="StatusTone.Info" Text="@($"Follow · {OverheadLabel(followId)}")" />
                         }
                     </div>
 
                     <div class="pg-tool-group">
-                        <span class="pg-tool-label">Interact</span>
+                        <span class="pg-tool-label">Props</span>
                         <RadzenButton Text="Drop crate" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => DropPropAsync("box"))"
                                       Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
                         <RadzenButton Text="Roll ball" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => DropPropAsync("sphere"))"
                                       Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
-                        <RadzenButton Text="Shove" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
-                                      Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null || IsFixedPosture)" title="@ShoveTitle" />
                     </div>
 
-                    <div class="pg-tool-group" role="group" aria-label="Audio and advanced VFX controls">
+                    <div class="pg-tool-group pg-tool-group--end" role="group" aria-label="Audio and advanced VFX controls">
                         <RadzenButton Text="@(_audioEnabled ? "Sound on" : "Muted")"
                                       Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_audioEnabled ? ButtonStyle.Success : ButtonStyle.Light)"
@@ -102,13 +95,13 @@
                                       class="@(_showVfxBar || VfxActiveCount > 0 ? null : "pg-btn-subtle")"
                                       Click="@(() => _showVfxBar = !_showVfxBar)"
                                       aria-expanded="@(_showVfxBar ? "true" : "false")"
-                                      aria-label="Toggle shaders, physics overlays, PCG terrain, and voice controls" />
+                                      aria-label="Toggle shaders and physics overlays" />
                     </div>
                 </div>
 
                 @if (_showVfxBar)
                 {
-                    <div class="pg-toolbar pg-toolbar--vfx" role="group" aria-label="Shaders, physics overlays, PCG terrain, and voice">
+                    <div class="pg-toolbar pg-toolbar--vfx" role="group" aria-label="Shaders and physics overlays">
                         <span class="pg-tool-label">Shader</span>
                         <RadzenButton Text="PBR" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_shaderMode == "pbr" ? ButtonStyle.Primary : ButtonStyle.Light)"
@@ -125,20 +118,6 @@
                         <RadzenButton Text="Forces" Size="ButtonSize.ExtraSmall"
                                       ButtonStyle="@(_showForces ? ButtonStyle.Info : ButtonStyle.Light)"
                                       Click="ToggleForcesAsync" aria-label="Toggle 3D velocity and load vectors" />
-                        <RadzenDropDown TValue="string" Name="pg-pcg-preset" id="pg-pcg-preset" Data="@PcgPresets" Value="@_pcgPreset"
-                                        InputAttributes="@(new Dictionary<string, object> { ["id"] = "pg-pcg-preset-input", ["name"] = "pg-pcg-preset" })"
-                                        Change="@(v => ApplyPcgArenaAsync(v?.ToString()))"
-                                        style="flex:0 0 112px;width:112px;min-width:104px;" class="global-select" aria-label="PCG terrain preset" />
-                        <RadzenButton Text="Seed" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
-                                      class="pg-btn-subtle" Click="BumpPcgSeedAsync"
-                                      title="@(_pcgStatus is not null ? $"{_pcgStatus} (click for seed {_pcgSeed + 1})" : $"Seed {_pcgSeed} (click for seed {_pcgSeed + 1})")"
-                                      aria-label="Generate next PCG terrain seed" />
-                        <RadzenButton Text="@(_voiceListening ? "Listening…" : "Voice")" Size="ButtonSize.ExtraSmall"
-                                      ButtonStyle="@(_voiceListening ? ButtonStyle.Warning : ButtonStyle.Light)"
-                                      class="@(_voiceListening ? null : "pg-btn-subtle")"
-                                      Click="TriggerVoiceCommandAsync" Disabled="@_voiceListening"
-                                      title="@(_voiceNote ?? "Speak a command: glass, x-ray, heatmap, forces, shove, crate, stairs, sound on")"
-                                      aria-label="Voice command for Playground controls" />
                     </div>
                 }
 
@@ -258,10 +237,12 @@
                     }
                 </div>
 
-                <details class="pg-lab-panel">
+                <details class="pg-lab-panel" open="@_labOpen" @ontoggle="@(() => _labOpen = !_labOpen)">
                     <summary>
                         <strong>Lab controls</strong> · Steer selected · Environment (@ActiveEnvLabel) · Compare 2 brains
                     </summary>
+                    @if (_labOpen)
+                    {
                     <div class="pg-lab-grid">
                         <div class="pg-lab-section" role="group" aria-label="Steer selected creature">
                             <span class="pg-tool-label">Steer selected</span>
@@ -312,6 +293,7 @@
                             </div>
                         }
                     </div>
+                    }
                 </details>
             </section>
 
@@ -319,13 +301,25 @@
                 <section class="pg-card" aria-label="Finished models and behaviors">
                     <div class="pg-card__head">
                         <h2>Finished models &amp; behaviors</h2>
-                        @if (_manifest is { Brains.Count: > 0 })
+                        @if (_manifest is { Brains.Count: > 0 } || _manifest is { Models.Count: > 0 })
                         {
-                            <RadzenButton Text="@(AllModelsExpanded ? "Collapse all" : "Expand all")"
-                                          Icon="@(AllModelsExpanded ? "expand_less" : "expand_more")"
-                                          ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                          class="pg-btn-subtle" Click="ToggleExpandAllModels"
-                                          aria-label="@(AllModelsExpanded ? "Collapse all models" : "Expand all models")" />
+                            <div class="pg-quick-actions">
+                                <RadzenButton Text="Delete all" Icon="delete_forever"
+                                              ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                              Disabled="@(_parkBusy || _deletingAllPlayground)"
+                                              IsBusy="@_deletingAllPlayground" BusyText="Deleting…"
+                                              Click="DeleteAllPlaygroundAsync"
+                                              title="Delete all finished models and behaviors from The Playground"
+                                              aria-label="Delete all Playground models and behaviors in one click" />
+                                @if (_manifest is { Brains.Count: > 0 })
+                                {
+                                    <RadzenButton Text="@(AllModelsExpanded ? "Collapse all" : "Expand all")"
+                                                  Icon="@(AllModelsExpanded ? "expand_less" : "expand_more")"
+                                                  ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                  class="pg-btn-subtle" Click="ToggleExpandAllModels"
+                                                  aria-label="@(AllModelsExpanded ? "Collapse all models" : "Expand all models")" />
+                                }
+                            </div>
                         }
                     </div>
 
@@ -412,16 +406,17 @@
                                         }
                                         <div class="pg-creature-info">
                                             <strong>@modelName</strong>
-                                            <div class="global-note global-mono">@creatureId · @grp.Count() behavior@(grp.Count() == 1 ? "" : "s")</div>
+                                            <div class="global-note pg-creature-sub">@grp.Count() behavior@(grp.Count() == 1 ? "" : "s")</div>
                                         </div>
                                         @if (grp.Count() >= 2)
                                         {
                                             var grpBrains = grp.OrderBy(b => MatrixComboOrder(b.Name)).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
-                                            <span @onclick:stopPropagation="true">
+                                            <span class="pg-spawn-all-wrap" @onclick:stopPropagation="true">
                                                 <RadzenButton Text="@($"Spawn all ({grpBrains.Count})")" Icon="grid_view"
                                                               ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined"
                                                               Size="ButtonSize.ExtraSmall"
-                                                              Disabled="@(!_ready)"
+                                                              class="pg-spawn-all-btn"
+                                                              Disabled="@(!_ready || _parkBusy)"
                                                               Click="@(() => SpawnLineupAsync(grpBrains))"
                                                               title="@($"Clear park and place all {grpBrains.Count} {modelName} behaviors side-by-side on Flat Plaza")"
                                                               aria-label="@($"Spawn all {grpBrains.Count} behaviors for {modelName} together")" />

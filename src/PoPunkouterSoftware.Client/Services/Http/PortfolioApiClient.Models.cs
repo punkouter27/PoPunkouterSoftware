@@ -79,6 +79,15 @@ public sealed partial class PortfolioApiClient
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not sync cloud mesh ({(int)resp.StatusCode}).");
     }
 
+    /// <summary>Deletes all models and behaviors staged in The Playground.</summary>
+    public async Task<(PlaygroundSyncResponseDto? Result, string? Problem)> ClearPlaygroundAsync(CancellationToken ct = default)
+    {
+        using var resp = await _http.DeleteAsync("/api/global/playground", ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundSyncResponseDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not clear The Playground ({(int)resp.StatusCode}).");
+    }
+
     /// <summary>Fetches a deterministic PCG arena heightfield &amp; UE5 descriptor from <c>/api/global/playground/pcg</c>.</summary>
     public async Task<System.Text.Json.JsonElement?> GetPlaygroundPcgAsync(string preset, int seed, CancellationToken ct = default)
     {

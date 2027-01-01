@@ -949,58 +949,135 @@ public partial class GlobalUniteHome
 
     private List<HomeModelRow> DeletableModels => [.. _models.Where(CanDeleteModel)];
 
-    private List<HomeModelRow> SelectedDeletableModels =>
-        [.. _models.Where(m => _selectedModelIds.Contains(m.Id) && CanDeleteModel(m))];
+    private bool HasAnythingToDeleteAll =>
+        DeletableModels.Count > 0
+        || _models.Any(m => m.AllBehaviours.Count > 0)
+        || _playgroundItemCount > 0
+        || (_factory?.Training.Count > 0);
 
-    private bool IsModelSelected(string modelId) => _selectedModelIds.Contains(modelId);
-
-    private bool AllDeletableSelected
+    private async Task DeleteAllModelsAndBehavioursAsync()
     {
-        get
+        if (_deletingAll || _deletingAllBehaviours || _deleteBusy)
+            return;
+        _deletingAll = true;
+        _problem = null;
+        StateHasChanged();
+
+        var deletedModelNames = new List<string>();
+        var deletedModelIds = new HashSet<string>(StringComparer.Ordinal);
+        var deletedBrainCount = 0;
+        var playgroundCleared = false;
+        var failures = new List<string>();
+        var behavioursCleared = false;
+        try
         {
-            var deletable = DeletableModels;
-            return deletable.Count > 0 && deletable.All(m => _selectedModelIds.Contains(m.Id));
+            // Always pause the Software Factory (local + cloud), stop any active local/Colab/GCP runs, and clear workshop behaviors.
+            var (_, behProblem) = await Api.RemoveAllBehavioursAsync();
+            if (_disposed)
+                return;
+            if (behProblem is not null)
+                failures.Add($"Behaviors/factory: {behProblem}");
+            else
+                behavioursCleared = true;
+
+            var publishedBrains = _models
+                .SelectMany(m => m.AllBehaviours)
+                .Where(b => b.Category == UniteInventoryCategories.Brain && !string.IsNullOrWhiteSpace(b.Name))
+                .Select(b => b.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            foreach (var brainName in publishedBrains)
+            {
+                var (_, brainProblem) = await Api.RemovePublishedBrainAsync(brainName, force: true);
+                if (_disposed)
+                    return;
+                if (brainProblem is not null)
+                    failures.Add($"{brainName}: {brainProblem}");
+                else
+                    deletedBrainCount++;
+            }
+
+            foreach (var model in DeletableModels.ToList())
+            {
+                var (_, modProblem) = await Api.DeleteModelAsync(model.Id, force: true);
+                if (_disposed)
+                    return;
+                if (modProblem is not null)
+                {
+                    failures.Add($"{model.Name}: {modProblem}");
+                    continue;
+                }
+                deletedModelIds.Add(model.Id);
+                deletedModelNames.Add(model.Name);
+            }
+
+            var (_, pgProblem) = await Api.ClearPlaygroundAsync();
+            if (_disposed)
+                return;
+            if (pgProblem is not null)
+                failures.Add($"Playground: {pgProblem}");
+            else
+            {
+                playgroundCleared = true;
+                _playgroundItemCount = 0;
+            }
+
+            if (_watchItem is not null)
+            {
+                _watchItem = null;
+                _watchCorner = null;
+                _watchModal?.Close();
+            }
+            if (_previewModel is not null && deletedModelIds.Contains(_previewModel.Id))
+            {
+                _previewModel = null;
+                _previewModal?.Close();
+            }
+
+            if (deletedModelIds.Count > 0)
+            {
+                _models = [.. _models.Where(m => !deletedModelIds.Contains(m.Id))];
+                if (_data is { Items: not null })
+                    _data.Items.RemoveAll(i => deletedModelIds.Contains(i.ModelId) || (i.Category == UniteInventoryCategories.Model && deletedModelIds.Contains(i.Id)));
+            }
+
+            if (failures.Count > 0)
+                _problem = string.Join(" · ", failures);
+
+            var parts = new List<string>();
+            if (behavioursCleared)
+                parts.Add("paused factory, stopped active runs, and cleared all behaviors");
+            if (deletedModelNames.Count > 0)
+                parts.Add($"deleted {Plural(deletedModelNames.Count, "model")} ({string.Join(", ", deletedModelNames)})");
+            if (deletedBrainCount > 0)
+                parts.Add($"deleted {Plural(deletedBrainCount, "published behavior")}");
+            if (playgroundCleared)
+                parts.Add("cleared all Playground models and behaviors");
+            StatusMessage = parts.Count > 0
+                ? char.ToUpperInvariant(parts[0][0]) + string.Join(", ", parts)[1..] + "."
+                : "Nothing left to delete.";
+
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _confirmDeleteBehaviourId = null;
+            _deletingAll = false;
+            StateHasChanged();
         }
     }
-
-    private void ToggleModelSelected(string modelId, bool selected)
-    {
-        if (selected)
-            _selectedModelIds.Add(modelId);
-        else
-            _selectedModelIds.Remove(modelId);
-    }
-
-    private void ToggleSelectAllDeletable(bool selected)
-    {
-        _selectedModelIds.Clear();
-        if (selected)
-        {
-            foreach (var m in DeletableModels)
-                _selectedModelIds.Add(m.Id);
-        }
-    }
-
-    private void ClearSelectedModels() => _selectedModelIds.Clear();
 
     private async Task OpenDeleteModelModalAsync(HomeModelRow model)
     {
         if (!CanDeleteModel(model))
             return;
         _deleteTargets = [model];
-        _deleteError = null;
-        _deleteProgress = null;
-        StateHasChanged();
-        if (_deleteModelModal is not null)
-            await _deleteModelModal.OpenAsync(DeleteModalTitle);
-    }
-
-    private async Task OpenBulkDeleteModalAsync()
-    {
-        var targets = SelectedDeletableModels;
-        if (targets.Count == 0)
-            return;
-        _deleteTargets = targets;
         _deleteError = null;
         _deleteProgress = null;
         StateHasChanged();
@@ -1054,7 +1131,6 @@ public partial class GlobalUniteHome
 
                 deletedIds.Add(model.Id);
                 deletedNames.Add(model.Name);
-                _selectedModelIds.Remove(model.Id);
                 if (result is not null)
                 {
                     merged.Behaviours.AddRange(result.Behaviours);

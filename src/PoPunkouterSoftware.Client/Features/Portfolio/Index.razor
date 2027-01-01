@@ -31,11 +31,6 @@
                 {
                     <span class="@(data.Stale ? "is-stale" : null)">Updated @RelativeTime.Format(updated)@(data.Stale ? " · stale" : "")</span>
                 }
-                <AuthorizeView>
-                    <Authorized>
-                        <FleetGlance />
-                    </Authorized>
-                </AuthorizeView>
             </div>
         }
     </header>

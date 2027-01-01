@@ -36,37 +36,30 @@
         </AuthorizeView>
         @if (!Nav.ToBaseRelativePath(Nav.Uri).StartsWith("signin", StringComparison.OrdinalIgnoreCase))
         {
-            @* Native <details>/<summary> works in static SSR without a Blazor circuit; helpers.js closes it on outside click / Escape / navigation. *@
-            <details class="po-header__settings-wrap">
-                <summary class="po-header__settings" aria-label="Settings" title="Settings">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                </summary>
-                <div class="po-header__settings-panel">
-                    <div class="po-header__settings-title">Settings</div>
-                    <div><span class="po-header__settings-label">Theme:</span> Follows device</div>
-                    <div><span class="po-header__settings-label">Status:</span> <a href="/diag" aria-label="System diagnostics (/diag)">Diagnostics (/diag)</a></div>
-                </div>
-            </details>
+            <a href="/diag" class="po-header__settings" aria-label="System status (/diag)" title="System status (/diag)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </a>
         }
     </div>
 </nav>
 
 @code {
-    // Unite opens on UNITE Home (every model, behaviour, run and brain on one page) and stays lit on every /global page.
-    // The Playground is a Unite tab (GlobalTabs), not a second top link (UI cleanup 2026-12-08), so Unite stays lit there too.
-    // Fleet health is a section of the home page (owner, 2026-12-16), reached by the brand link, so it has no link of its own.
+    // Order matches Mobile BottomNav (Apps · Azure · Unite · Users).
+    // Unite opens on UNITE Home and stays lit on every /global page and /playground.
     private static readonly (string Href, string Section, string Label)[] Links =
-        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), (UniteStepper.HomePath, "/global", "Unite")];
+        [("/", "/", "Apps"), ("/azure", "/azure", "Azure"), (UniteStepper.HomePath, "/global", "Unite"), ("/users", "/users", "Users")];
 
     private const string PlaygroundPath = "/playground";
 
-    // Same rule as BottomNav: a section stays lit on its sub-pages (/global/home lights Unite).
+    // Same rule as BottomNav: a section stays lit on its sub-pages (/global/home lights Unite); "/" matches only itself.
     private bool IsActive(string href)
     {
         var current = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+        if (string.IsNullOrEmpty(current))
+            current = "/";
         if (href == "/global" && current.Equals(PlaygroundPath, StringComparison.OrdinalIgnoreCase))
             return true;
         return string.Equals(current, href, StringComparison.OrdinalIgnoreCase)
-            || current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
+            || (href.Length > 1 && current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase));
     }
 }

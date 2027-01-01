@@ -36,7 +36,7 @@
              data-checked-at="@_report.CheckedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">
             <strong>@Headline(_report)</strong>
             <span class="diag-meta">
-                @_report.Environment · version v@(_report.Version) · server checks took @Ms(_report.CheckedMs) ·
+                @_report.Environment · version v@(_report.Version) · checks ran in parallel (@Ms(_report.CheckedMs) wall time)@(_isCachedRefresh ? " · cached" : "") ·
                 checked @RelativeTime.FormatDetailed(DateTimeOffset.UtcNow - _report.CheckedAt)
             </span>
         </div>
@@ -52,6 +52,7 @@
     private DiagReportDto? _report;
     private bool _loading = true;
     private bool _inFlight;
+    private bool _isCachedRefresh;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -65,11 +66,13 @@
         _loading = true;
         StateHasChanged();
 
+        var prevCheckedAt = _report?.CheckedAt;
         var watch = Stopwatch.StartNew();
         try
         {
             var report = await Api.GetDiagAsync();
             var roundTrip = Math.Round(watch.Elapsed.TotalMilliseconds, 1);
+            _isCachedRefresh = prevCheckedAt is not null && report is not null && report.CheckedAt == prevCheckedAt;
             // The API row's latency is what this page waited for the answer.
             _report = report is null
                 ? Unreachable("It sent an empty answer.", roundTrip)

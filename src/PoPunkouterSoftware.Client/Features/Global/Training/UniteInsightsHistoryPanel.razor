@@ -82,7 +82,7 @@
                         <div class="uih-bar-row">
                             <div class="uih-bar-row__label">
                                 <strong>@m.Name</strong>
-                                <span class="app-note">@m.Complete/@m.Total complete</span>
+                                <span class="app-note">@m.Complete of @m.Total tracked complete (cap @UniteLimits.MaxBehaviorsPerModel)</span>
                             </div>
                             <div class="uih-stacked-bar is-thin" aria-hidden="true">
                                 @if (m.Complete > 0)

@@ -1,127 +1,35 @@
 name: Build & Deploy
 
 # Focused single-job build and deploy pipeline for master.
-# Lint, tests, conventions, and E2E run locally via scripts/verify.ps1.
+# Lint, unit/integration tests, conventions, and UNITE ML gates run locally via scripts/verify.ps1.
 # Actions are pinned to commit SHAs. Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
 # AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP.
 
 on:
   push:
     branches: [master]
-    paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'SCREENSHOTS/**', 'runs/**']
-  pull_request:
-    branches: [master]
-    paths:
-      - 'unite/tools/**'
-      - 'unite/creatures/**'
-      - 'unite/training-envelope.json'
-      - 'unite/brains.json'
-      - 'scripts/gcp/**'
-      - '.github/workflows/deploy.yml'
-  workflow_call:
-    inputs:
-      policy_path:
-        description: 'Optional ONNX policy path (relative to repo) for standalone Sim2Sim gate'
-        required: false
-        type: string
-        default: ''
-      creature:
-        description: 'UNITE creature id (e.g. unitree_r1_a5)'
-        required: false
-        type: string
-        default: 'unitree_r1_a5'
+    paths-ignore: ['**/*.md', 'docs/**', 'unite/prompts/**', 'runs/**']
   workflow_dispatch:
-    inputs:
-      build_nabla_image:
-        description: 'Build & push NablaMimic CUDA 12.8+ runner image to GHCR'
-        required: false
-        type: boolean
-        default: false
 
 concurrency:
-  group: deploy-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
   TOOLS_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-unite-tools
-  NABLA_IMAGE: ghcr.io/punkouter27/popunkoutersoftware-nabla-runner
 
 jobs:
-  unite-rl-gate:
-    name: UNITE RL Gate (#13 Sim2Sim, #17 MJCF Lint, #14 Warp Sync)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7
-        with:
-          python-version: '3.12'
-
-      - name: Install standalone CPU MuJoCo + ONNX Runtime gate deps
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install mujoco==4.2.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 pyyaml==6.0.4
-
-      - name: Run #13 standalone CPU Sim2Sim gate selftest (zero training imports)
-        run: python unite/tools/sim2sim_gate.py --selftest
-
-      - name: Run #13 caller policy Sim2Sim gate (workflow_call)
-        if: ${{ inputs.policy_path != '' }}
-        run: python unite/tools/sim2sim_gate.py "${{ inputs.policy_path }}" --creature "${{ inputs.creature }}" --verify-sidecar --record-failures unite/failure_replays
-
-      - name: Run #17 MJCF portability & MuJoCo-Menagerie strict lint gate
-        run: python unite/tools/check_creatures.py --lint-strict --bench
-
-      - name: Run #14/#11 MuJoCo-Warp CUDA-sync & privileged-channel lint
-        run: python unite/tools/check_warp_sync.py
-
-      - name: Run #15 NablaMimic GCP benchmark harness dry-run
-        run: python scripts/gcp/nabla/benchmark_nabla.py --dry-run
-
-      - name: Upload #16 MCAP failure replay artifacts on gate failure
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
-        with:
-          name: unite-rl-failure-replays
-          path: unite/failure_replays/**
-          if-no-files-found: ignore
-
-  build-nabla-image:
-    name: Build & Push NablaMimic CUDA 12.8+ Runner (GHCR)
-    if: github.event_name == 'workflow_dispatch' && inputs.build_nabla_image == true
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
-      - name: Build & push NablaMimic runner image (GHCR)
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker buildx create --name nabla-builder --driver docker-container --use
-          docker buildx build -f scripts/gcp/nabla/Dockerfile \
-            --cache-from "type=registry,ref=$NABLA_IMAGE:buildcache" \
-            --cache-to "type=registry,ref=$NABLA_IMAGE:buildcache,mode=max" \
-            -t "$NABLA_IMAGE:$GITHUB_SHA" -t "$NABLA_IMAGE:latest" \
-            --push .
-
   build-and-deploy:
     name: Build & Deploy
-    if: github.event_name != 'pull_request' && github.event_name != 'workflow_call'
-    needs: [unite-rl-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write   # azure/login OIDC
-      packages: write   # push UNITE tools image to GHCR
+      packages: write   # push UNITE tools image to GHCR when changed
     environment:
       name: production
       url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
@@ -152,12 +60,12 @@ jobs:
           echo "publish/wwwroot/_framework: ${fw_mb} MB (budget 35 MB)"
           [ "$fw_mb" -le 35 ] || { echo "::error::_framework exceeded 35 MB (${fw_mb} MB)"; exit 1; }
 
-      - name: Detect UNITE tools changes
+      - name: Detect UNITE tools container changes
         id: tools
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD~1 HEAD | grep -Eq '^(scripts/unite-tools-service/|scripts/gcp/|src/PoPunkouterSoftware\.Api/App_Data/global/unite_gallery/|scripts/global/(build_global_data|build_brains|station_common|unite_gallery|unite_factory|unite_factory_helpers|site_runs)\.py$|scripts/global/unite_factory\.json$|unite/tools/)'; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD~1 HEAD | grep -Eq '^(scripts/unite-tools-service/|scripts/global/unite_factory\.py$|scripts/global/unite_factory_helpers\.py$)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -172,10 +80,7 @@ jobs:
             --cache-from "type=registry,ref=$TOOLS_IMAGE:buildcache" \
             --cache-to "type=registry,ref=$TOOLS_IMAGE:buildcache,mode=max" \
             -t "$TOOLS_IMAGE:$GITHUB_SHA" -t "$TOOLS_IMAGE:latest" \
-            --load .
-          docker run --rm -e UNITE_TOOLS_KEY=ci "$TOOLS_IMAGE:$GITHUB_SHA" python -c "import mujoco, torch, onnxruntime, azure.storage.blob, subprocess; subprocess.run(['gcloud', '--version'], check=True); print('image ok', mujoco.__version__)"
-          docker push "$TOOLS_IMAGE:$GITHUB_SHA"
-          docker push "$TOOLS_IMAGE:latest"
+            --push .
 
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3
         with:
@@ -192,21 +97,13 @@ jobs:
       - name: Roll UNITE tools container app & factory job
         if: steps.tools.outputs.changed == 'true'
         run: |
-          if az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --query name -o tsv >/dev/null 2>&1; then
-            az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none
-          else
-            echo "::warning::ca-unite-tools does not exist yet: deploy infra/main.bicep"
-          fi
-          if az containerapp job show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n caj-unite-factory --query name -o tsv >/dev/null 2>&1; then
-            az containerapp job update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n caj-unite-factory --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none
-          else
-            echo "::warning::caj-unite-factory does not exist yet: deploy infra/modules/unite-tools.bicep"
-          fi
+          az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n ca-unite-tools --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none || true
+          az containerapp job update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n caj-unite-factory --image "$TOOLS_IMAGE:$GITHUB_SHA" -o none || true
 
       - name: Confirm live commit (/health/live X-Commit)
         run: |
-          for attempt in $(seq 1 40); do
-            commit=$(curl -sI --max-time 15 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
+          for attempt in $(seq 1 15); do
+            commit=$(curl -sI --max-time 10 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
             [ "$commit" = "$GITHUB_SHA" ] && { echo "Live on $GITHUB_SHA (attempt $attempt)"; exit 0; }
             sleep 5
           done

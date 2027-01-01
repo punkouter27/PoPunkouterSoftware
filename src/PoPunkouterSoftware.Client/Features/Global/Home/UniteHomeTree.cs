@@ -111,12 +111,18 @@ public static class UniteHomeTree
         var behId = item.BehaviourId;
         var expectedId = !string.IsNullOrWhiteSpace(behId) ? $"behaviour:{behId}" : null;
 
-        bool MatchesQueue(FactoryQueueDto q) =>
-            (!string.IsNullOrWhiteSpace(behId) && string.Equals(q.Behaviour, behId, StringComparison.OrdinalIgnoreCase))
-            || (expectedId is not null && string.Equals(q.Id, expectedId, StringComparison.OrdinalIgnoreCase))
-            || (!string.IsNullOrWhiteSpace(item.ModelId) && !string.IsNullOrWhiteSpace(item.Skill)
+        bool MatchesQueue(FactoryQueueDto q)
+        {
+            if (!string.IsNullOrWhiteSpace(behId) && !string.IsNullOrWhiteSpace(q.Behaviour))
+                return string.Equals(q.Behaviour, behId, StringComparison.OrdinalIgnoreCase);
+            if (expectedId is not null && string.Equals(q.Id, expectedId, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!string.IsNullOrWhiteSpace(q.Behaviour))
+                return false;
+            return !string.IsNullOrWhiteSpace(item.ModelId) && !string.IsNullOrWhiteSpace(item.Skill)
                 && string.Equals(q.Creature, item.ModelId, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(q.Skill, item.Skill, StringComparison.OrdinalIgnoreCase));
+                && string.Equals(q.Skill, item.Skill, StringComparison.OrdinalIgnoreCase);
+        }
 
         var rank = 0;
         var seenInQueue = false;

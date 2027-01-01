@@ -43,7 +43,7 @@ public static class FleetHealthSection
 
     public sealed record Row(GlobalRepoDto Repo, List<Alert> Alerts, string? Ci, bool CiFailing, int Weight);
 
-    /// <summary>The four tile counts, shared with <see cref="FleetGlance"/> so both always agree.</summary>
+    /// <summary>The four fleet KPI tile counts on the home page.</summary>
     public sealed record Tally(IReadOnlyList<string> CiFailing, int Dirty, int Unpushed, int Stale);
 
     /// <summary>One row in the unified Home table: a portfolio app, optionally enriched with owner-only Fleet status, or a workspace-only git repo.</summary>
@@ -107,9 +107,9 @@ public static class FleetHealthSection
             git.Count(r => IsStale(r.Git)));
     }
 
-    /// <summary>The home page URL for a fleet filter, anchored on the filter bar.</summary>
+    /// <summary>The home page URL for a fleet filter (no #fleet anchor jump so clicks keep scroll position).</summary>
     public static string FilterHref(string key) =>
-        key == "all" ? $"/#{SectionId}" : $"/?fleet={Uri.EscapeDataString(key)}#{SectionId}";
+        key == "all" ? "/" : $"/?fleet={Uri.EscapeDataString(key)}";
 
     /// <summary>
     /// Merges all portfolio apps (Web apps + RL games) with optional owner-only Fleet git repos into one list.

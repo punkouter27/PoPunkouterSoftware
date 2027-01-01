@@ -18,7 +18,8 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
     LocalTrainingService local, UniteCloudCreatures cloudModels, UniteCloudBrains cloudBrains, UniteToolsClient tools,
-    ComputeBackendService compute, GlobalDataStore dataStore, IConfiguration config, TimeProvider clock, UniteHistoryService history, ILogger<TrainingWiper> logger)
+    ComputeBackendService compute, GlobalDataStore dataStore, IConfiguration config, TimeProvider clock, UniteHistoryService history,
+    ILogger<TrainingWiper> logger, UniteFactoryCloudStore? factoryCloud = null)
 {
     private string GitHubOwner => config["AppScan:Owner"] is { Length: > 0 } owner ? owner : "punkouter27";
     private string? GitHubToken => config["GitHub:PersonalAccessToken"] is { Length: > 0 } pat ? pat : null;
@@ -218,6 +219,25 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
         var alreadyStoppedRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var stopTasks = new List<Task>();
 
+        void QueueStopTrainingRun(FactoryTrainingDto tr)
+        {
+            if (string.IsNullOrWhiteSpace(tr.RunId) || !alreadyStoppedRuns.Add(tr.RunId))
+                return;
+            if (string.Equals(tr.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
+                || tr.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
+            {
+                stopTasks.Add(compute.TryStopColabRunAsync(tr.RunId, ct));
+            }
+            else if (tr.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                laptop.ForceStop(tr.RunId);
+            }
+            else if (cloud.Mode != "unconfigured")
+            {
+                stopTasks.Add(BestEffortStopCloudAsync(tr.RunId, ct));
+            }
+        }
+
         if (local.RepoRoot is { } root)
         {
             FactoryControls.StopAll(root, now);
@@ -228,23 +248,17 @@ public sealed partial class TrainingWiper(UniteBehaviourStore store, GcpTraining
 
             var factoryStatus = FactoryStatusReader.ReadFile(root);
             foreach (var tr in factoryStatus.Training)
+                QueueStopTrainingRun(tr);
+        }
+
+        if (factoryCloud?.IsEnabled == true)
+        {
+            if (await factoryCloud.ReadAsync(ct) is { Training.Count: > 0 } cloudFactoryStatus)
             {
-                if (string.IsNullOrWhiteSpace(tr.RunId) || !alreadyStoppedRuns.Add(tr.RunId))
-                    continue;
-                if (string.Equals(tr.Device, ComputeBackendIds.ColabGpu, StringComparison.OrdinalIgnoreCase)
-                    || tr.RunId.StartsWith("factory_colab_", StringComparison.OrdinalIgnoreCase))
-                {
-                    stopTasks.Add(compute.TryStopColabRunAsync(tr.RunId, ct));
-                }
-                else if (tr.Device?.StartsWith("laptop", StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    laptop.ForceStop(tr.RunId);
-                }
-                else if (cloud.Mode != "unconfigured")
-                {
-                    stopTasks.Add(BestEffortStopCloudAsync(tr.RunId, ct));
-                }
+                foreach (var tr in cloudFactoryStatus.Training)
+                    QueueStopTrainingRun(tr);
             }
+            stopTasks.Add(factoryCloud.StopAndClearBehavioursAsync(now, ct));
         }
 
         if (await snapshotTask is not { } snapshot)

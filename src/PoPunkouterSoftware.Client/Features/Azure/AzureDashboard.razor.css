@@ -28,6 +28,22 @@
 }
 
 .azure-ops-page ::deep .azure-simple-attention { display: grid; gap: .35rem; margin: 0; padding-left: 1.4rem; color: var(--app-text-muted); }
+.azure-ops-page ::deep .azure-attention-link.rz-button {
+    color: var(--app-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.azure-ops-page ::deep .azure-attention-link.rz-button > .rz-button-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+.azure-ops-page ::deep .azure-attention-chevron {
+    font-size: 1.05em;
+    line-height: 1;
+}
 .azure-ops-page ::deep .azure-advanced-toggle { display: flex; }
 
 .azure-ops-page ::deep .azure-command-header {

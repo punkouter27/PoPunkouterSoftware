@@ -51,10 +51,11 @@
                         <div class="azure-item-actions">
                             @if (!string.IsNullOrWhiteSpace(item.Command))
                             {
+                                var displayCmd = FormatCommandLabel(item);
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain azure-copy-command"
                                               Click="@(() => OnCopyCommand.InvokeAsync(item.Command))"
-                                              title="Copy Azure CLI command">
-                                    <code>@item.Command</code><RadzenIcon Icon="content_copy" />
+                                              title="@(IsSnippetCommand(item.Command) ? $"Copy removal snippet for {item.Item}" : "Copy Azure CLI command")">
+                                    <code>@displayCmd</code><RadzenIcon Icon="content_copy" />
                                 </RadzenButton>
                             }
                             @if (CanRestart && item.Source == "Reliability")
@@ -91,6 +92,20 @@
     [Parameter] public bool CanRestart { get; set; }
 
     [Parameter] public EventCallback<PriorityQueueItem> OnRestart { get; set; }
+
+    private static bool IsSnippetCommand(string cmd)
+    {
+        var trimmed = cmd.TrimStart();
+        return trimmed.StartsWith('{') || trimmed.StartsWith('[') || cmd.Contains('\n');
+    }
+
+    private static string FormatCommandLabel(PriorityQueueItem item)
+    {
+        var cmd = item.Command?.Trim() ?? "";
+        if (IsSnippetCommand(cmd))
+            return $"Copy apps.json removal snippet for {item.Item}";
+        return cmd.Length <= 92 ? cmd : cmd[..89] + "…";
+    }
 
     private IReadOnlyList<PriorityQueueItem>? _rendered;
     private bool _renderedCanRestart;

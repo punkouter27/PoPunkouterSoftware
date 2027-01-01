@@ -224,7 +224,7 @@
                                     <code class="is-nowrap">@(fleet.Repo.Git.Branch ?? "—")</code>
                                     <span class="global-count is-nowrap">
                                         @(fleet.Repo.Git.DirtyCount == 0 ? "clean" : $"{fleet.Repo.Git.DirtyCount} uncommitted")
-                                        · <span title="Commits in the last 7 / 30 days">@fleet.Repo.Git.Commits7d / @fleet.Repo.Git.Commits30d</span>
+                                        · <span title="Commits in the last 7 days / 30 days">@fleet.Repo.Git.Commits7d (7d) / @fleet.Repo.Git.Commits30d (30d)</span>
                                     </span>
                                 </div>
                                 @if (fleet.Repo.Git.LastCommitIso is { } when)

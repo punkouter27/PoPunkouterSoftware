@@ -8,7 +8,7 @@ Azure estate behind them.
 - Deploys: every push to `master` runs `.github/workflows/deploy.yml` (format, ruff, build, Unit + Integration
   tests, publish, deploy to App Service, confirm `/health/live` reports the pushed commit in `X-Commit`).
 - Agents and contributors: read [AGENTS.md](AGENTS.md); the architecture map is [docs/architecture.md](docs/architecture.md),
-  the test tiers [docs/testing.md](docs/testing.md). Before/after pages of UI changes are kept in [SCREENSHOTS/](SCREENSHOTS/); `pwsh ./scripts/screenshots.ps1 -Feature <name>` makes one (local Release builds of before and after, never the live site).
+  the test tiers [docs/testing.md](docs/testing.md).
 
 ## Solution Layout
 
@@ -20,7 +20,7 @@ Azure estate behind them.
 - `tests/PoPunkouterSoftware.Integration/`: `WebApplicationFactory` in-process host & contract tests.
 - `tests/PoPunkouterSoftware.E2EAPI/`: pure-HTTP contract tests against a live instance.
 - `tests/PoPunkouterSoftware.E2EUI/`: C# Playwright browser tests (run on demand against a live instance).
-- `scripts/`: setup and helper scripts (`run-dev.ps1`, `verify.ps1`, `check-conventions.ps1`, `audit-ui.ps1`, `screenshots.ps1`, `sync.ps1`, `ensure-azure-access.ps1`, `setup-gcp-training.ps1`, `setup-microsoft-signin.ps1`, `build_icon_font_subset.py`, `make_scan_fixture.py`), plus `scripts/audit/` (`prune_audit.py`), `scripts/gcp/` (`gcp_queue.py`, `colab_cli_bridge.py`), `scripts/unite-live/`, `scripts/unite-tools-service/`, and `scripts/global/` (`build_global_data.py` refreshes the fleet snapshot the `/global` pages read; `unite_factory.py` runs the Dark Software Factory cycle; `unite_factory_helpers.py` holds its pure helpers; `unite_gallery.py`, `unite_benchmark.py`, `unite_pipeline.py`, `remove_model.py`).
+- `scripts/`: setup and helper scripts (`run-dev.ps1`, `verify.ps1`, `check-conventions.ps1`, `audit-ui.ps1`, `cleanup-runs.ps1`, `sync.ps1`, `ensure-azure-access.ps1`, `setup-gcp-training.ps1`, `setup-microsoft-signin.ps1`, `build_icon_font_subset.py`, `make_scan_fixture.py`), plus `scripts/gcp/` (`gcp_queue.py`, `colab_cli_bridge.py`), `scripts/unite-live/`, `scripts/unite-tools-service/`, and `scripts/global/` (`build_global_data.py` refreshes the fleet snapshot the `/global` pages read; `unite_factory.py` runs the Dark Software Factory cycle; `unite_factory_helpers.py` holds its pure helpers; `unite_gallery.py`, `unite_pipeline.py`, `remove_model.py`).
 - `infra/`: Bicep (`main.bicep`, `main.bicepparam`, `modules/`), applied by hand.
 - `docs/`: architecture and testing notes, the Google Cloud training runbook ([docs/gcp-training.md](docs/gcp-training.md)), the GitHub Pages site (privacy pages linked from app stores), and the UNITE prefabs and rules in `unite/`.
 
@@ -79,7 +79,7 @@ their dependency versions are not necessarily compatible with this one.
   report/summary/sign-in APIs, Azure mutation APIs, and `/hubs/refresh` require Microsoft sign-in.
   The GLOBAL/RL pages moved into this app on 2026-11-27 and sit behind the same boundary
   (`/global` and `/api/global/*`).
-- `/global/home` (UNITE Home) is the whole UNITE workflow on one page and the only place to add a model, mesh or behaviour (supporting the Unitree R1, skinned meshes like `grandma`/`kim`, and programmatic agents like worms and spiders), watch brains in 3D, mark versions Complete, and export packages; `/global/factory` shows the training queue, active runs, Colab/GCP compute backends, and factory verdicts; `/global/benchmarks` compares speed and hardware benchmarks across backends; `/playground` is the interactive 3D sandbox. The 3D player runs a picked brain on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v4 pin, + onnxruntime-web in a worker, three.js on the page) and checks it against the trainer's own trajectory before it plays. Brains stream from the private store through `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`); they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain. A "Test conditions" panel puts the body in any of the 10 envelope eval corners (or a custom mix of friction, payload, motor strength, latency, slope, pushes, rough ground, sensor noise), applied as `unite_eval.py` does.
+- `/global/home` (UNITE Home) is the whole UNITE workflow on one page and the only place to add a model, mesh or behaviour (supporting the Unitree R1, skinned meshes like `grandma`/`kim`, and programmatic agents like worms and spiders), watch brains in 3D, mark versions Complete, and export packages; `/global/factory` shows the training queue, active runs, Colab/GCP compute backends, and factory verdicts; `/playground` is the interactive 3D sandbox. The 3D player runs a picked brain on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v4 pin, + onnxruntime-web in a worker, three.js on the page) and checks it against the trainer's own trajectory before it plays. Brains stream from the private store through `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`); they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain. A "Test conditions" panel puts the body in any of the 10 envelope eval corners (or a custom mix of friction, payload, motor strength, latency, slope, pushes, rough ground, sensor noise), applied as `unite_eval.py` does.
 - Sign-in is owner-only: only the account in `MicrosoftAuth:OwnerEmail` can complete it,
   and only then does the header show Azure, Users and Fleet. Set it up once with
   `pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail <owner address>`.
@@ -99,7 +99,7 @@ their dependency versions are not necessarily compatible with this one.
 - The client dashboard consumes the shared Azure report models generated by the server and infrastructure layers.
 - Every page shows the build date (YYMMDD) in the lower-right corner, from the client assembly's `BuildVersion` metadata; it links to `/diag`.
 - Theme, density, sound and details are fixed for everyone (since 2026-11-17): the theme follows the device, the layout is compact, there is no sound, and every detail shows. There is no settings page (deleted 2026-11-28) and no decorative animation layer.
-- `/global` is the fleet and UNITE section: UNITE Home (`/global/home`), Factory (`/global/factory`), Benchmarks (`/global/benchmarks`), and The Playground (`/playground`), plus the owner-only Fleet health section on `/`. Its data is a committed snapshot (`src/PoPunkouterSoftware.Api/App_Data/global`, written by `scripts/global/build_global_data.py`) read by `/api/global/*`; nothing under `App_Data` is ever served statically.
+- `/global` is the fleet and UNITE section: UNITE Home (`/global/home`), Factory (`/global/factory`), and The Playground (`/playground`), plus the owner-only Fleet health section on `/`. Its data is a committed snapshot (`src/PoPunkouterSoftware.Api/App_Data/global`, written by `scripts/global/build_global_data.py`) read by `/api/global/*`; nothing under `App_Data` is ever served statically.
 
 ## Configuration
 

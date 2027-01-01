@@ -122,6 +122,7 @@ function buildScene(p, geoms, homeZ, posture = "standing") {
   }
   p.homeZ = homeZ || 0.8;
   p.follow.set(0, 0, 0);
+  p.followInitialized = false;
   if (p.stand) {
     world.remove(p.stand);
     disposeObjectTree(p.stand);
@@ -250,8 +251,37 @@ function applyView(p) {
   for (const obj of p.objects.values()) {
     if (obj.userData.plane) continue;
     obj.visible = geomsOn;
-    obj.material.wireframe = skinOn;
-    obj.castShadow = !skinOn;
+    const mat = obj.material;
+    if (!mat) continue;
+    const overlay = skinOn && p.view.physics;
+    if (overlay) {
+      if (!obj.userData._origColor && mat.color) obj.userData._origColor = mat.color.clone();
+      if (obj.userData._origOpacity === undefined) obj.userData._origOpacity = mat.opacity;
+      if (obj.userData._origTransparent === undefined) obj.userData._origTransparent = mat.transparent;
+      mat.wireframe = true;
+      mat.depthTest = false;
+      mat.transparent = true;
+      mat.opacity = 0.85;
+      if (mat.emissive) {
+        mat.emissive.setHex(0x38bdf8);
+        mat.emissiveIntensity = 0.9;
+      }
+      obj.renderOrder = 20;
+      obj.castShadow = false;
+    } else {
+      mat.wireframe = false;
+      mat.depthTest = true;
+      if (obj.userData._origColor && mat.color) mat.color.copy(obj.userData._origColor);
+      if (obj.userData._origOpacity !== undefined) mat.opacity = obj.userData._origOpacity;
+      if (obj.userData._origTransparent !== undefined) mat.transparent = obj.userData._origTransparent;
+      if (mat.emissive) {
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+      }
+      obj.renderOrder = 0;
+      obj.castShadow = !skinOn;
+    }
+    mat.needsUpdate = true;
   }
 }
 
@@ -262,12 +292,16 @@ function applyFrameData(p, f) {
   }
   if (f.bxpos && f.bxpos.length >= 6) {
     tmpV.set(f.bxpos[3], f.bxpos[4], f.bxpos[5]).applyQuaternion(p.world.quaternion);
-    const dx = tmpV.x - p.follow.x, dy = tmpV.y - p.follow.y;
-    p.follow.set(tmpV.x, tmpV.y, 0);
-    p.camera.position.x += dx; p.camera.position.y += dy;
-    p.controls.target.x += dx; p.controls.target.y += dy;
-    p.sun.position.set(p.follow.x + 3.5, p.follow.y - 4.0, 6.5);
-    p.sun.target.position.set(p.follow.x, p.follow.y, 0.5);
+    // Keep camera locked directly to the creature's world-space pelvis while preserving the user's OrbitControls
+    // viewing angle and zoom distance — completely immune to slope Z-drift and reset/in-flight frame races.
+    const ox = p.camera.position.x - p.controls.target.x;
+    const oy = p.camera.position.y - p.controls.target.y;
+    const oz = p.camera.position.z - p.controls.target.z;
+    p.follow.copy(tmpV);
+    p.controls.target.copy(tmpV);
+    p.camera.position.set(tmpV.x + ox, tmpV.y + oy, tmpV.z + oz);
+    p.sun.position.set(tmpV.x + 3.5, tmpV.y - 4.0, tmpV.z + 6.0);
+    p.sun.target.position.set(tmpV.x, tmpV.y, tmpV.z);
   }
   applySkin(p, f.bxpos, f.bxmat);
   updateTerrain(p, f.bxpos);
@@ -312,7 +346,7 @@ export function start(canvas, opts, dotnet) {
   const id = nextId++;
   const p = {
     id, canvas, renderer, scene, world, camera, controls, sun, worker,
-    floorMat: null, terrain: null, stand: null, mat: null, objects: new Map(), follow: new THREE.Vector3(),
+    floorMat: null, terrain: null, stand: null, mat: null, objects: new Map(), follow: new THREE.Vector3(), followInitialized: false,
     raf: 0, loop: null, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
     playing: false, interacting: false, dampingFrames: 0, contextLost: false, wasPlayingBeforeLoss: false,
     skin: null, view: { skin: opts.view?.skin ?? true, physics: opts.view?.physics ?? false },

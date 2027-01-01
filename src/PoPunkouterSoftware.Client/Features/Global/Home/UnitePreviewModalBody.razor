@@ -1,0 +1,24 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+
+@* Enlarged animated model preview modal body extracted from GlobalUniteHome. *@
+@if (Model is not null && !string.IsNullOrWhiteSpace(PreviewUrl))
+{
+    <div class="app-page global-page app-modal__body unite-preview-modal">
+        <img class="unite-preview-modal__img" src="@PreviewUrl" alt="@($"Animated preview of {Model.Name}")"
+             width="280" height="210" />
+        <div class="unite-preview-modal__meta">
+            <strong>@Model.Name</strong>
+            <span class="global-mono global-note">@Model.Id</span>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Model.Details))
+        {
+            <p class="global-note unite-preview-modal__details">@Model.Model.Details</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public HomeModelRow? Model { get; set; }
+    [Parameter] public string? PreviewUrl { get; set; }
+}

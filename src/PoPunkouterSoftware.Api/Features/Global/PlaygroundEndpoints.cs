@@ -26,6 +26,16 @@ internal static partial class PlaygroundEndpoints
             .WithName("SyncPlaygroundCopies")
             .RequireSameOrigin();
 
+        group.MapDelete("", async (PlaygroundStore store, UniteHistoryService history, CancellationToken ct) =>
+            {
+                var result = await store.ClearAllAsync(ct);
+                if (result.Ok)
+                    await history.RecordAsync(HistoryKinds.Delete, "playground:all", "Deleted all models and behaviors from The Playground", ct);
+                return Results.Ok(result);
+            })
+            .WithName("ClearPlayground")
+            .RequireSameOrigin();
+
         group.MapPost("/export/{name}", async (string name, PlaygroundStore store, UniteHistoryService history, CancellationToken ct) =>
             {
                 var result = await store.ExportBrainAsync(name, ct);

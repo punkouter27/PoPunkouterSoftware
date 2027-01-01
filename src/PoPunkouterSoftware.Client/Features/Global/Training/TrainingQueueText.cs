@@ -136,13 +136,14 @@ public static partial class TrainingQueueText
     /// or <c>Hardening · 62%</c> when already passing all checks), while queued/waiting rows show their best score (<c>Next · 8/10</c>).
     /// </summary>
     public static string StatusLabel(FactoryQueueDto q, IReadOnlyDictionary<string, FactoryQueueDto> byId, bool isNext,
-        int? trainingPercent = null, string? scoreText = null)
+        int? trainingPercent = null, string? scoreText = null, bool isLiveTraining = false)
     {
+        var isTraining = isLiveTraining || q.Status == "training";
         var label = q switch
         {
             { Status: "building" } => "Building",
-            { Status: "training" } when IsFullScore(scoreText) => "Hardening",
-            { Status: "training" } => "Training now",
+            _ when isTraining && IsFullScore(scoreText) => "Hardening",
+            _ when isTraining => "Training now",
             _ when IsModel(q) => isNext ? "Next to create" : "Needs model",
             { WaitingFor: { } parent } => byId.TryGetValue(parent, out var p) ? $"Waits for {Behaviour(p)}" : "Waits for another item",
             _ when isNext => "Next",
@@ -150,14 +151,15 @@ public static partial class TrainingQueueText
         };
         if (IsModel(q))
             return label;
-        if (q.Status == "training")
+        if (isTraining)
             return trainingPercent is { } pct ? $"{label} · {pct}%" : $"{label} · starting";
         return !string.IsNullOrWhiteSpace(scoreText) ? $"{label} · {scoreText}" : label;
     }
 
-    public static StatusTone Tone(FactoryQueueDto q, bool isNext) => q switch
+    public static StatusTone Tone(FactoryQueueDto q, bool isNext, bool isLiveTraining = false) => q switch
     {
         { Status: "building" or "training" } => StatusTone.Info,
+        _ when isLiveTraining => StatusTone.Info,
         _ when IsModel(q) => isNext ? StatusTone.Good : StatusTone.Warn,
         { WaitingFor: not null } => StatusTone.Muted,
         _ when isNext => StatusTone.Good,
@@ -167,13 +169,13 @@ public static partial class TrainingQueueText
     /// <summary>The Starts column: when and where, or why there is no time.</summary>
     public static string Starts(FactoryQueueDto q, IReadOnlyList<FactoryLaneDto> lanes, IReadOnlyDictionary<string, FactoryQueueDto> byId,
         DateTimeOffset now, bool paused = false, DateTimeOffset? nextCycleAt = null, DateTimeOffset? estimatedEnd = null,
-        string? previousName = null)
+        string? previousName = null, bool isLiveTraining = false)
     {
         if (q.Status == "building")
             return "building now";
         if (IsModel(q))
             return "create model";
-        if (q.Status == "training")
+        if (isLiveTraining || q.Status == "training")
         {
             var end = estimatedEnd ?? lanes.FirstOrDefault(l => l.Creature == q.Creature && l.Skill == q.Skill && l.BusyUntil is not null)?.BusyUntil;
             if (end is not { } finish)

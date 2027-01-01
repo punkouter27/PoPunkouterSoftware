@@ -56,19 +56,26 @@ async function fetchOk(url, as = "json") {
 }
 
 function isLocomotionSkill(s) {
-  return s === "walk" || s === "walk_slow" || s === "run" || s === "trot"
-    || s === "sprint" || s === "move_forward" || s === "crawl"
-    || s === "crawl_patrol" || s === "footwork";
+  return s === "walk" || s === "walk_slow" || s === "base_walk" || s === "run" || s === "trot"
+    || s === "trotting_pace" || s === "sprint" || s === "race_sprint" || s === "move_forward"
+    || s === "crawl" || s === "crawl_patrol" || s === "footwork" || s === "scuttle";
+}
+
+function isLowPostureSkill(s) {
+  return typeof s === "string" && (
+    s.includes("crouch") || s.includes("bow") || s.includes("sit") || s.includes("lie")
+    || s.includes("getup") || s.includes("get_up") || s.includes("prone")
+  );
 }
 
 function defaultCommandFor(s) {
   if (POSTURE_COMMANDS[s]?.default) return POSTURE_COMMANDS[s].default.slice();
   if (s === "walk_slow") return [0.2, 0, 0];
-  if (s === "crawl" || s === "crawl_patrol") return [0.12, 0, 0];
+  if (s === "crawl" || s === "crawl_patrol" || s === "scuttle") return [0.18, 0, 0];
   if (s === "footwork") return [0.2, 0, 0];
   if (s === "move_forward") return [0.35, 0, 0];
-  if (s === "walk" || s === "trot") return [0.55, 0, 0];
-  if (s === "run" || s === "sprint") return [0.9, 0, 0];
+  if (s === "walk" || s === "base_walk" || s === "trot" || s === "trotting_pace") return [0.55, 0, 0];
+  if (s === "run" || s === "sprint" || s === "race_sprint") return [0.9, 0, 0];
   return [0, 0, 0];
 }
 
@@ -221,6 +228,29 @@ function loadPlaygroundModel(mj, cid, files, modelPosture = "standing", rootBody
     if (gid >= 0) playgroundGeomIds.add(gid);
   }
 
+  // Inherit contact bitmasks/solver properties from the creature's own "floor" geom onto every injected
+  // Playground geom (ramps, stairs, bumpy heightfield, hurdles, crates, balls) so creatures with custom
+  // foot contype/conaffinity physically collide with all terrain zones and props.
+  const floorGid = mj.mj_name2id(model, mj.mjtObj.mjOBJ_GEOM.value, "floor");
+  if (floorGid >= 0) {
+    const copyFromFloor = (field, width) => {
+      const arr = model[field];
+      if (!arr) return;
+      for (const gid of playgroundGeomIds) {
+        if (gid === floorGid) continue;
+        for (let k = 0; k < width; k++) arr[gid * width + k] = arr[floorGid * width + k];
+      }
+    };
+    copyFromFloor("geom_contype", 1);
+    copyFromFloor("geom_conaffinity", 1);
+    copyFromFloor("geom_condim", 1);
+    copyFromFloor("geom_priority", 1);
+    copyFromFloor("geom_solref", 2);
+    copyFromFloor("geom_solimp", 5);
+    copyFromFloor("geom_margin", 1);
+    copyFromFloor("geom_gap", 1);
+  }
+
   // Locate pooled dynamic prop bodies
   const propInfos = [];
   for (const p of propSpecs) {
@@ -305,7 +335,7 @@ function placeAtSpawn(ag, pos, yaw, preserveCrates = true) {
     : (ag.sim.homeZ > 0.05 ? ag.sim.homeZ : 0.08);
   const baseZ = isGantry
     ? gz + (ag.sim.homeZ > 0.05 ? ag.sim.homeZ : 0.91)
-    : gz + keyframeZ + 0.004;
+    : gz > 0.001 ? gz + keyframeZ + 0.004 : keyframeZ;
   if (ag.sim.model.nq >= 7) {
     d.qpos[0] = pos[0];
     d.qpos[1] = pos[1];
@@ -420,10 +450,21 @@ function applyEnvironment(ag, nextEnv) {
   m.opt.gravity[1] = 0;
   m.opt.gravity[2] = -9.81 * Math.max(0.2, Math.min(2.0, ag.envState.gravityScale));
 
-  // Friction on floor + bumpy hfield + ramps/stairs/obstacles
-  const fric = Math.max(0.15, Math.min(2.5, ag.envState.friction));
-  for (const gid of ag.playgroundGeomIds) {
-    m.geom_friction[gid * 3] = fric;
+  // Friction across ALL geoms (MuJoCo uses max(geom1.friction, geom2.friction) by default, so changing
+  // only the floor while robot feet stay at 1.0 produces zero slipping!).
+  const fric = Math.max(0.10, Math.min(2.5, ag.envState.friction));
+  const baseFric = ag.sim.base?.friction;
+  if (Math.abs(fric - 1.0) < 0.001 && baseFric) {
+    m.geom_friction.set(baseFric);
+  } else {
+    for (let g = 0; g < m.ngeom; g++) {
+      m.geom_friction[g * 3] = fric;
+    }
+  }
+
+  // Trigger wind gust promptly when Wind gusts preset is enabled
+  if (ag.envState.windMps > 0.05) {
+    ag.nextGustTime = Math.min(ag.nextGustTime, ag.sim.time + 0.35);
   }
 
   // Motor strength scale + sensor noise via UniteSim conditions (without resetting position!)
@@ -439,6 +480,7 @@ function applyEnvironment(ag, nextEnv) {
     ag.sim.cond.motorScale = ag.envState.motorScale;
     ag.sim.cond.friction = fric;
   }
+  mujoco.mj_forward(m, ag.sim.data);
 }
 
 function dropProp(ag, kind) {
@@ -461,34 +503,54 @@ function dropProp(ag, kind) {
   const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0, rz = d.qpos[2] ?? 0.5;
   const w = d.qpos[3] ?? 1, x = d.qpos[4] ?? 0, y = d.qpos[5] ?? 0, z = d.qpos[6] ?? 0;
   const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
-  const dist = kind === "sphere" ? 1.8 : 1.15;
-  const jitterX = kind === "box" ? (Math.random() - 0.5) * 0.18 : 0;
-  const jitterY = kind === "box" ? (Math.random() - 0.5) * 0.18 : 0;
+  const dist = kind === "sphere" ? 1.55 : 0.95;
+  const jitterX = kind === "box" ? (Math.random() - 0.5) * 0.14 : 0;
+  const jitterY = kind === "box" ? (Math.random() - 0.5) * 0.14 : 0;
   const px = rx + Math.cos(yaw) * dist + jitterX;
   const py = ry + Math.sin(yaw) * dist + jitterY;
   const gz = groundHeightAt(px, py);
   p.active = true;
   d.qpos[p.qposAdr] = px;
   d.qpos[p.qposAdr + 1] = py;
-  d.qpos[p.qposAdr + 2] = Math.max(gz, rz) + (kind === "box" ? 0.95 : 0.35);
+  d.qpos[p.qposAdr + 2] = Math.max(gz, rz) + (kind === "box" ? 0.45 : 0.28);
   d.qpos[p.qposAdr + 3] = 1;
   d.qpos[p.qposAdr + 4] = 0;
   d.qpos[p.qposAdr + 5] = 0;
   d.qpos[p.qposAdr + 6] = 0;
   for (let k = 0; k < 6; k++) d.qvel[p.qvelAdr + k] = 0;
   if (kind === "sphere") {
-    d.qvel[p.qvelAdr] = -Math.cos(yaw) * 2.2;
-    d.qvel[p.qvelAdr + 1] = -Math.sin(yaw) * 2.2;
+    d.qvel[p.qvelAdr] = -Math.cos(yaw) * 2.6;
+    d.qvel[p.qvelAdr + 1] = -Math.sin(yaw) * 2.6;
   }
   mujoco.mj_forward(ag.sim.model, ag.sim.data);
 }
 
-function obstacleRepulsion(rx, ry, yaw) {
-  const lookX = rx + Math.cos(yaw) * 1.35;
-  const lookY = ry + Math.sin(yaw) * 1.35;
+function obstacleRepulsion(ag, rx, ry, yaw) {
+  const lookX = rx + Math.cos(yaw) * 1.25;
+  const lookY = ry + Math.sin(yaw) * 1.25;
+  // 1. Dynamic props (dropped crates & rolling balls): steer plausibly around them
+  if (ag.sim && ag.propInfos?.length) {
+    const d = ag.sim.data;
+    for (const p of ag.propInfos) {
+      if (!p.active) continue;
+      const px = d.qpos[p.qposAdr], py = d.qpos[p.qposAdr + 1], pz = d.qpos[p.qposAdr + 2];
+      if (pz < -1.0) continue;
+      const dist = Math.hypot(px - rx, py - ry);
+      if (dist > 1.8 || dist < 0.05) continue;
+      const toProp = Math.atan2(py - ry, px - rx);
+      let rel = toProp - yaw;
+      while (rel > Math.PI) rel -= 2 * Math.PI;
+      while (rel < -Math.PI) rel += 2 * Math.PI;
+      if (Math.abs(rel) < 0.85) {
+        return rel >= 0 ? -0.78 : 0.78;
+      }
+    }
+  }
+  // 2. Static pillars/hurdles
   for (const b of PLAYGROUND_BOXES) {
-    // Avoid tall pillars, hurdles, and steep ramp side walls
-    if (b.size[2] < 0.03) continue;
+    // Avoid tall pillars, hurdles, and steep ramp side walls (not walkable steps/ramps)
+    if (b.size[2] < 0.20) continue;
+    if (b.name.startsWith("pg_ramp")) continue;
     const pad = 0.55;
     const dx = Math.abs(lookX - b.pos[0]) - (b.size[0] + pad);
     const dy = Math.abs(lookY - b.pos[1]) - (b.size[1] + pad);
@@ -497,7 +559,7 @@ function obstacleRepulsion(rx, ry, yaw) {
       let err = away - yaw;
       while (err > Math.PI) err -= 2 * Math.PI;
       while (err < -Math.PI) err += 2 * Math.PI;
-      return err >= 0 ? 0.62 : -0.62;
+      return err >= 0 ? 0.65 : -0.65;
     }
   }
   return 0;
@@ -510,6 +572,18 @@ function updateArenaSteering(ag) {
     return;
   }
   if (ag.manualCommand) {
+    // Even under Walk forward / Sprint, gently dodge dropped crates directly ahead
+    if (ag.manualCommand[0] > 0.2 && Math.abs(ag.manualCommand[2]) < 0.05) {
+      const d = ag.sim.data;
+      const rx = d.qpos[0] ?? 0, ry = d.qpos[1] ?? 0;
+      const w = d.qpos[3] ?? 1, x = d.qpos[4] ?? 0, y = d.qpos[5] ?? 0, z = d.qpos[6] ?? 0;
+      const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+      const avoid = obstacleRepulsion(ag, rx, ry, yaw);
+      if (avoid !== 0) {
+        ag.sim.setCommand(ag.manualCommand[0] * 0.72, ag.manualCommand[1], avoid);
+        return;
+      }
+    }
     ag.sim.setCommand(ag.manualCommand[0], ag.manualCommand[1], ag.manualCommand[2]);
     return;
   }
@@ -531,7 +605,7 @@ function updateArenaSteering(ag) {
     ag.sim.setCommand(vx, 0, wz);
     return;
   }
-  const avoidWz = obstacleRepulsion(rx, ry, yaw);
+  const avoidWz = obstacleRepulsion(ag, rx, ry, yaw);
   if (avoidWz !== 0) {
     ag.sim.setCommand(baseCmd[0] * 0.65, 0, avoidWz);
   } else {
@@ -591,17 +665,22 @@ function stopTicking() {
 
 async function tick() {
   if (!tickActive) return;
+  const tickStart = performance.now();
   let resolveStep;
   stepInFlight = new Promise((r) => { resolveStep = r; });
   try {
+    const list = Array.from(agents.values());
+    const maxStepsPerAgent = list.length >= 3 ? 1 : 2;
     const now = performance.now();
-    for (const ag of Array.from(agents.values())) {
+    for (const ag of list) {
+      if (!tickActive) break;
       if (!ag.playing || !ag.sim) continue;
       try {
-        ag.budget = Math.min(ag.budget + ((now - ag.lastWall) / 1000) * ag.timeScale, ag.sim.controlDt * 2);
+        ag.budget = Math.min(ag.budget + ((now - ag.lastWall) / 1000) * ag.timeScale, ag.sim.controlDt * maxStepsPerAgent);
         ag.lastWall = now;
         let stepped = false;
-        while (ag.budget >= ag.sim.controlDt) {
+        let nSteps = 0;
+        while (tickActive && ag.budget >= ag.sim.controlDt && nSteps < maxStepsPerAgent) {
           if (ag.sim.fellAtStep !== null) {
             ag.sim.setCommand(0, 0, 0);
           } else {
@@ -609,14 +688,24 @@ async function tick() {
             if (ag.posture === "standing" && ag.envState.windMps > 0.05 && ag.sim.time >= ag.nextGustTime) {
               const ang = (ag.sim.time * 1.7) % (Math.PI * 2);
               ag.sim.push(Math.cos(ang) * ag.envState.windMps, Math.sin(ang) * ag.envState.windMps);
-              ag.nextGustTime = ag.sim.time + 4.2;
+              ag.nextGustTime = ag.sim.time + 2.4;
             }
           }
           await ag.sim.step();
+          // Give newly spawned standing creatures a brief 15-step settle grace so keyframe drop bounces
+          // or intentional low crouch postures never falsely latch "Fell" on frame 1.
+          if (ag.sim.steps <= 15 && ag.sim.fellAtStep !== null) {
+            ag.sim.fellAtStep = null;
+          }
           ag.budget -= ag.sim.controlDt;
           stepped = true;
+          nSteps += 1;
         }
-        if (stepped && agents.get(ag.agentId) === ag) emitFrame(ag);
+        const emitNow = performance.now();
+        if (stepped && agents.get(ag.agentId) === ag && (emitNow - (ag.lastEmitMs || 0) >= 32)) {
+          ag.lastEmitMs = emitNow;
+          emitFrame(ag);
+        }
       } catch (err) {
         ag.playing = false;
         post({ type: "error", agentId: ag.agentId, text: String(err?.message ?? err) });
@@ -626,7 +715,10 @@ async function tick() {
     resolveStep();
   }
   if (tickActive && anyAgentPlaying()) {
-    timer = setTimeout(tick, 1000 / 45);
+    const elapsed = performance.now() - tickStart;
+    // Always yield at least 12ms so onmessage (despawn/clear/init) never starves under heavy multi-agent load.
+    const delay = Math.max(12, Math.round(28 - elapsed));
+    timer = setTimeout(tick, delay);
   } else {
     tickActive = false;
     timer = 0;
@@ -701,11 +793,14 @@ async function initAgent(msg) {
       mj, creatureId, bundle.files, posture, bundle.rootBody, DEFAULT_CRATE_COUNT,
     );
     const initialCmd = defaultCommandFor(skill);
+    const effectiveTerm = isLowPostureSkill(skill)
+      ? { ...(msg.model.termination ?? {}), fallHeightFrac: 0.25, fallUprightMin: 0.35 }
+      : msg.model.termination;
     const sim = new UniteSim({
       mujoco: mj, model, contract: bundle.contract, runtime: bundle.runtime, policy,
       posture,
       command: initialCmd,
-      termination: msg.model.termination,
+      termination: effectiveTerm,
     });
 
     const ag = {

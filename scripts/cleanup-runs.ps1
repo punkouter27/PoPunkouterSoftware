@@ -39,8 +39,9 @@ function Remove-OldItems {
     }
 }
 
-# 1. Local ML run outputs & pulled cloud tarballs
+# 1. Local ML run outputs, factory seeds & pulled cloud tarballs
 Remove-OldItems 'unite/cloud_runs'
+Remove-OldItems 'unite/factory_seeds'
 Remove-OldItems 'scripts/gcp/runs'
 Remove-OldItems 'unite/behaviour_runs'
 Remove-OldItems 'unite/accept_runs'

@@ -8,11 +8,11 @@ import { GLTFLoader } from "../../lib/unite/three/GLTFLoader.js";
 import { PLAYGROUND_ZONES } from "./unite-playground-terrain.js";
 import {
   applyAgentFrame, attachAgentSkin, buildPlaygroundLandscape, geometryFor,
-  makeAgentLabel, rebuildPcgHeightfield, removeAgentVisuals, updateAgentMat, updateAgentStand,
+  makeAgentLabel, removeAgentVisuals, updateAgentMat, updateAgentStand,
 } from "./unite-playground-scene.js";
 import {
-  applyStudioLighting, createContactHeatmap, createForceVisualizer, createInstancedPerimeter,
-  createParticleSystem, createSoftMat, createWaterPuddle, hasWebGpuSupport, setMeshShaderMode,
+  applyStudioLighting, createContactHeatmap, createForceVisualizer,
+  createParticleSystem, hasWebGpuSupport, setMeshShaderMode,
 } from "./unite-vfx.js";
 import { UniteAudioEngine } from "./unite-audio.js";
 
@@ -27,21 +27,23 @@ const tmpPos = new THREE.Vector3();
 export function createPlayground(canvas, dotNetRef) {
   const id = nextInstanceId++;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.12;
 
+  const STUDIO_BG = 0x1a2232;
+  const XRAY_BG = 0x090d16;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc8dcf0);
-  scene.fog = new THREE.Fog(0xc8dcf0, 38, 85);
+  scene.background = new THREE.Color(STUDIO_BG);
+  scene.fog = new THREE.Fog(STUDIO_BG, 36, 82);
 
-  // Outdoor daylight lighting
-  const hemi = new THREE.HemisphereLight(0xf0f7ff, 0x6b7280, 0.95);
+  // Studio high-contrast lighting (matches 3D Inspector so white/silver robots and shadows pop cleanly)
+  const hemi = new THREE.HemisphereLight(0xe2ecff, 0x334155, 1.05);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfffbeb, 1.55);
-  sun.position.set(18, 28, 16);
+  const sun = new THREE.DirectionalLight(0xfffbeb, 1.85);
+  sun.position.set(16, 26, 15);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 2;
@@ -50,10 +52,10 @@ export function createPlayground(canvas, dotNetRef) {
   sun.shadow.camera.right = 24;
   sun.shadow.camera.top = 24;
   sun.shadow.camera.bottom = -24;
-  sun.shadow.bias = -0.0005;
+  sun.shadow.bias = -0.0003;
   // Shadow acne (owner, 2026-12-11: "lots of small holes" on the R1): a 48 m frustum on 2048 px is ~2.3 cm a texel, so
   // curved meshes shadow themselves in specks. Offsetting along the normal by about one texel clears it.
-  sun.shadow.normalBias = 0.03;
+  sun.shadow.normalBias = 0.02;
   scene.add(sun);
 
   // World group rotated -90° on X so MuJoCo Z-up maps directly to Three Y-up
@@ -64,20 +66,13 @@ export function createPlayground(canvas, dotNetRef) {
   buildPlaygroundLandscape(world);
 
   // Studio PBR + procedural HDR IBL reflections (Item 1)
-  applyStudioLighting(renderer, scene, { outdoor: true });
+  applyStudioLighting(renderer, scene, { outdoor: false });
 
-  // Water puddle/ripple shader zone (Item 3), GPU particles (Item 4), contact heatmap (Item 8),
-  // deformable soft-mat <flexcomp> (Item 9), instanced perimeter bollards (Item 7), force vectors (Item 10)
-  const waterPuddle = createWaterPuddle({ x: 5.2, y: -3.8, radius: 2.6 });
-  world.add(waterPuddle.mesh);
+  // Core telemetry VFX: dust particles, contact heatmap, force vectors, and procedural spatial audio
   const particles = createParticleSystem(260);
   world.add(particles.points);
   const heatmap = createContactHeatmap({ halfExtent: 16.0, size: 128 });
   world.add(heatmap.mesh);
-  const softMat = createSoftMat({ x: -5.5, y: -3.8, width: 4.2, depth: 3.2, segs: 22 });
-  world.add(softMat.mesh);
-  const perimeter = createInstancedPerimeter({ radius: 17.5, count: 24 });
-  world.add(perimeter.mesh);
   const forces = createForceVisualizer(16);
   world.add(forces.group);
   const audio = new UniteAudioEngine();
@@ -95,8 +90,8 @@ export function createPlayground(canvas, dotNetRef) {
   shoveArrow.visible = false;
   scene.add(shoveArrow);
 
-  const camera = new THREE.PerspectiveCamera(48, 16 / 10, 0.1, 140);
-  camera.position.set(18.5, 16.5, 22.5);
+  const camera = new THREE.PerspectiveCamera(46, 16 / 10, 0.1, 140);
+  camera.position.set(11.5, 9.8, 13.5);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -104,11 +99,12 @@ export function createPlayground(canvas, dotNetRef) {
   controls.maxPolarAngle = Math.PI * 0.485;
   controls.minDistance = 0.25; // close enough for Zoom in to fill the view with a small creature
   controls.maxDistance = 56;
-  controls.target.set(0, 0.4, 0);
+  controls.target.set(0, 0.5, -0.8);
   controls.update();
 
   const pg = {
     id, canvas, dotNetRef, renderer, scene, world, camera, controls,
+    studioBg: STUDIO_BG, xrayBg: XRAY_BG,
     selectRing, shoveArrow, shoveHideAt: 0,
     agents: new Map(), // agentId -> { workerEntry, objects, skin, propMeshes, badge, rootPos, ... }
     workerPool: [], // [{ worker, agentIds: Set }]
@@ -122,7 +118,7 @@ export function createPlayground(canvas, dotNetRef) {
     contextLost: false,
     wasPlayingBeforeLoss: false,
     env: { gravityScale: 1.0, friction: 1.0, windMps: 0.0, noiseScale: 0.0, motorScale: 1.0 },
-    waterPuddle, particles, heatmap, softMat, perimeter, forces, audio,
+    particles, heatmap, forces, audio,
     shaderMode: "pbr",
     lastFrameMs: performance.now(),
     prevAgentPos: new Map(),
@@ -139,7 +135,7 @@ export function createPlayground(canvas, dotNetRef) {
     if (pg.disposed) return;
     const w = Math.max(1, Math.round(canvas.clientWidth || canvas.parentElement?.clientWidth || 800));
     const h = Math.max(1, Math.round(canvas.clientHeight || canvas.parentElement?.clientHeight || 560));
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -257,7 +253,6 @@ export function createPlayground(canvas, dotNetRef) {
 
     const dt = Math.min(0.05, Math.max(0.001, (now - (pg.lastFrameMs || now)) * 0.001));
     pg.lastFrameMs = now;
-    const tSec = now * 0.001;
     const agentSnapshots = [];
     for (const [aid, ag] of pg.agents) {
       if (!ag.ready) continue;
@@ -269,18 +264,14 @@ export function createPlayground(canvas, dotNetRef) {
         agentId: aid, x: ag.rootPos.x, y: ag.rootPos.y, z: ag.rootPos.z,
         vx, vy, speed: ag.speed || 0, fell: !!ag.fell,
       });
-      if (ag.speed > 0.25 && Math.random() < Math.min(0.28, ag.speed * 0.14)) {
-        const hitWater = pg.waterPuddle.inject(ag.rootPos.x, ag.rootPos.y, 0.35 + ag.speed * 0.45, tSec);
-        if (hitWater) {
-          pg.particles.emit(ag.rootPos.x, ag.rootPos.y, 0.06, 3, { color: [0.76, 0.92, 1.0], speed: 0.9, lift: 1.1, pSize: 0.22 });
-          pg.audio.playFootstep(aid, { surface: "water", speed: ag.speed, x: ag.rootPos.x, y: ag.rootPos.y, z: 0.05 });
-        } else {
+      if (ag.speed > 0.08 && Math.random() < Math.min(0.42, 0.15 + ag.speed * 0.22)) {
+        if (ag.speed > 0.22) {
           pg.particles.emit(ag.rootPos.x, ag.rootPos.y, 0.04, 1, { color: [0.80, 0.76, 0.70], speed: 0.45, lift: 0.45, pSize: 0.26 });
           const surf = ag.zone?.toLowerCase().includes("bumpy") ? "rocky"
             : ag.zone?.toLowerCase().includes("stair") ? "stairs" : "concrete";
           pg.audio.playFootstep(aid, { surface: surf, speed: ag.speed, x: ag.rootPos.x, y: ag.rootPos.y, z: 0.05 });
         }
-        pg.heatmap.stamp(ag.rootPos.x, ag.rootPos.y, Math.min(1.0, ag.speed * 0.65));
+        pg.heatmap.stamp(ag.rootPos.x, ag.rootPos.y, Math.min(1.0, 0.45 + ag.speed * 0.75));
       }
       if (ag.fell && !ag._vocalFell) {
         ag._vocalFell = true;
@@ -296,17 +287,15 @@ export function createPlayground(canvas, dotNetRef) {
         }
       }
     }
-    pg.waterPuddle.update(tSec);
     pg.particles.update(dt);
     pg.heatmap.update();
-    pg.softMat.update(dt, agentSnapshots);
     pg.forces.update(agentSnapshots);
     pg.audio.setListener(camera.position.x, -camera.position.z, camera.position.y);
 
     controls.update();
     renderer.render(scene, camera);
 
-    if (pg.playing && now - pg.lastTelemetryPush > 350) {
+    if (pg.playing && now - pg.lastTelemetryPush > 500) {
       pushTelemetry(pg, false);
     }
   };
@@ -494,14 +483,22 @@ export function despawnAgent(instanceId, agentId) {
   if (!pg) return;
   const ag = pg.agents.get(agentId);
   if (!ag) return;
-  ag.workerEntry.agentIds.delete(agentId);
-  try { ag.workerEntry.worker.postMessage({ type: "despawn", agentId }); } catch { /* ignore */ }
+  const entry = ag.workerEntry;
+  entry.agentIds.delete(agentId);
+  try { entry.worker.postMessage({ type: "despawn", agentId }); } catch { /* ignore */ }
   removeAgentVisuals(pg, ag);
   pg.agents.delete(agentId);
+  pg.prevAgentPos.delete(agentId);
   if (pg.selectedAgentId === agentId) {
     pg.selectedAgentId = pg.agents.keys().next().value ?? null;
   }
-  // If all agents are gone, terminate workers immediately to return 100% of WASM linear memory to the browser!
+  // Reclaim empty worker WASM heaps immediately (even if other workers still host agents) so FPS recovers right away.
+  if (entry.agentIds.size === 0) {
+    const idx = pg.workerPool.indexOf(entry);
+    if (idx >= 0) pg.workerPool.splice(idx, 1);
+    try { entry.worker.postMessage({ type: "dispose" }); } catch { /* ignore */ }
+    try { entry.worker.terminate(); } catch { /* ignore */ }
+  }
   if (pg.agents.size === 0) {
     terminateAllWorkers(pg);
   }
@@ -620,11 +617,11 @@ export function setCameraMode(instanceId, mode) {
   pg.cameraMode = mode;
   pg.followOffset.set(0, 0, 0);
   if (mode === "overview") {
-    pg.camera.position.set(18.5, 16.5, 22.5);
-    pg.controls.target.set(0, 0.4, 0);
+    pg.camera.position.set(11.5, 9.8, 13.5);
+    pg.controls.target.set(0, 0.5, -0.8);
     pg.controls.update();
   } else if (mode === "lineup") {
-    pg.camera.position.set(0.0, 5.2, 8.8);
+    pg.camera.position.set(0.0, 4.4, 7.6);
     pg.controls.target.set(0, 0.45, 0);
     pg.controls.update();
   }
@@ -741,11 +738,8 @@ export function disposePlayground(instanceId) {
   }
   pg.workerPool.length = 0;
   pg.skinBufferCache.clear();
-  pg.waterPuddle?.dispose?.();
   pg.particles?.dispose?.();
   pg.heatmap?.dispose?.();
-  pg.softMat?.dispose?.();
-  pg.perimeter?.dispose?.();
   pg.forces?.dispose?.();
   pg.audio?.dispose?.();
   pg.controls?.dispose();
@@ -758,6 +752,9 @@ export function setShaderMode(instanceId, mode = "pbr") {
   const pg = instances.get(instanceId);
   if (!pg) return;
   pg.shaderMode = mode;
+  const bgHex = mode === "xray" ? pg.xrayBg : pg.studioBg;
+  pg.scene.background?.setHex?.(bgHex);
+  if (pg.scene.fog) pg.scene.fog.color.setHex(bgHex);
   for (const ag of pg.agents.values()) {
     for (const obj of ag.objects.values()) setMeshShaderMode(obj, mode);
     if (ag.skin?.root) setMeshShaderMode(ag.skin.root, mode);
@@ -789,29 +786,4 @@ export function getCapabilities(instanceId) {
     shaderMode: pg?.shaderMode ?? "pbr",
     audioEnabled: pg?.audio?.enabled ?? false,
   };
-}
-
-/** Item 20: Live PCG heightfield arena swap driven by GET /api/global/playground/pcg. */
-export function applyPcgArena(instanceId, payload) {
-  return rebuildPcgHeightfield(instances.get(instanceId), payload);
-}
-
-/** Item 17: One-shot browser Web Speech API voice command capture (graceful fallback when unsupported). */
-export function listenVoiceCommand() {
-  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Rec) {
-    return Promise.resolve({ ok: false, transcript: "", error: "Speech recognition is not supported in this browser (try Edge or Chrome)." });
-  }
-  return new Promise((resolve) => {
-    const rec = new Rec();
-    rec.lang = "en-US";
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    let done = false;
-    const finish = (res) => { if (!done) { done = true; resolve(res); } };
-    rec.onresult = (e) => finish({ ok: true, transcript: e.results?.[0]?.[0]?.transcript ?? "", error: "" });
-    rec.onerror = (e) => finish({ ok: false, transcript: "", error: `Voice error: ${e.error ?? "unknown"}` });
-    rec.onend = () => finish({ ok: false, transcript: "", error: "No speech heard." });
-    try { rec.start(); } catch (err) { finish({ ok: false, transcript: "", error: String(err?.message ?? err) }); }
-  });
 }

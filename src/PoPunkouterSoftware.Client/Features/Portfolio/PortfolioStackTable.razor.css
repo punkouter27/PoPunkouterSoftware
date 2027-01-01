@@ -27,11 +27,11 @@
 
 .portfolio-stack__table th,
 .portfolio-stack__table td {
-    padding: var(--app-space-sm) var(--app-space-xs);
+    padding: 6px var(--app-space-xs);
     border-bottom: 1px solid var(--app-border);
     text-align: left;
     vertical-align: top;
-    line-height: 1.4;
+    line-height: 1.35;
 }
 
 .portfolio-stack__table th:first-child { padding-left: var(--app-space-md); }
@@ -183,8 +183,8 @@
 }
 
 /* Tech stack */
-.portfolio-stack__tech { display: grid; gap: var(--app-space-3xs); margin: 0; }
-.portfolio-stack__tech > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--app-space-2xs); align-items: baseline; }
+.portfolio-stack__tech { display: grid; gap: 2px; margin: 0; }
+.portfolio-stack__tech > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--app-space-2xs); align-items: baseline; }
 .portfolio-stack__tech dt {
     color: var(--app-text-soft);
     font-size: var(--app-step--2);
@@ -197,8 +197,8 @@
 /* AI column */
 .portfolio-stack__table td.is-wide {
     white-space: normal;
-    min-width: 11.5rem;
-    max-width: 15.5rem;
+    min-width: 13.5rem;
+    max-width: 19rem;
 }
 
 .portfolio-stack__ai,
@@ -386,6 +386,10 @@
     .portfolio-stack__table td.is-empty { display: none; }
     .portfolio-stack__table th.is-secondary,
     .portfolio-stack__table td.is-secondary { display: none; }
+    /* Collapse verbose tech stack / AI / extras details on narrow phones — tap "Details" for the full drawer. */
+    .portfolio-stack__table td[data-label="Tech stack"],
+    .portfolio-stack__table td[data-label="Extras"],
+    .portfolio-stack__table td[data-label="AI"] { display: none; }
     .portfolio-stack__tech > div { grid-template-columns: 1fr; gap: 0.1rem; }
     .is-phone-only { display: inline-flex; }
     .is-desktop-only { display: none; }

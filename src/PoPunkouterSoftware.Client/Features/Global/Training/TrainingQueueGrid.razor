@@ -164,17 +164,22 @@
                             </div>
                         }
                     }
+                    @{ var liveRunning = live is { IsRunning: true }; }
                     <span class="is-phone-only training-queue__phone">
-                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q)) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: live?.EstimatedEnd, previousName: PreviousQueueNameOf(q))
+                        @TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q), isLiveTraining: liveRunning) · @TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: live?.EstimatedEnd, previousName: PreviousQueueNameOf(q), isLiveTraining: liveRunning)
                     </span>
                 </div>
             </Template>
         </RadzenDataGridColumn>
         <RadzenDataGridColumn Title="Status" Width="175px" CssClass="is-secondary" HeaderCssClass="is-secondary">
             <Template Context="q">
+                @{
+                    var live = LiveOf(q);
+                    var liveRunning = live is { IsRunning: true };
+                }
                 <div class="training-queue__status-cell">
-                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q))" />
-                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: LiveOf(q)?.EstimatedEnd, previousName: PreviousQueueNameOf(q))</span>
+                    <SeverityBadge Tone="@TrainingQueueText.Tone(q, q == NextRow, isLiveTraining: liveRunning)" Text="@TrainingQueueText.StatusLabel(q, ById, q == NextRow, StatusPercentOf(q), StatusScoreOf(q), isLiveTraining: liveRunning)" />
+                    <span class="app-note training-queue__starts">@TrainingQueueText.Starts(q, Lanes, ById, DateTimeOffset.UtcNow, Paused, NextCycleAt, estimatedEnd: live?.EstimatedEnd, previousName: PreviousQueueNameOf(q), isLiveTraining: liveRunning)</span>
                 </div>
             </Template>
         </RadzenDataGridColumn>
@@ -453,7 +458,10 @@
     }
 
     /// <summary>The row that starts next: the first one waiting with nothing in its way.</summary>
-    private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q => q.Status is null or "" or "queued" && q.WaitingFor is null);
+    private FactoryQueueDto? NextRow => Rows.FirstOrDefault(q =>
+        q.Status is null or "" or "queued"
+        && q.WaitingFor is null
+        && LiveOf(q) is not { IsRunning: true });
 
     /// <summary>Behaviours added on Home/Factory, plus open model requests (<c>request:*</c>), can be deleted from the queue UI.</summary>
     private bool CanRemove(FactoryQueueDto q) =>
