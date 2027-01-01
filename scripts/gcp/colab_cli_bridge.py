@@ -1168,8 +1168,8 @@ def supervise_run(meta_path: Path) -> int:
             lf.write(clean + "\n")
 
     try:
-        # 1. Provision optimal Colab GPU (L4 -> A100 -> T4 fallback; fast fail so 503 capacity moves on quickly).
-        gpus = meta.get("gpu_order") or ["L4", "A100", "T4"]
+        # 1. Provision optimal Colab GPU (A100 -> L4 -> T4 fallback; fast fail so 503 capacity moves on quickly).
+        gpus = meta.get("gpu_order") or ["A100", "L4", "T4"]
         prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
         for gpu in gpus:
             log_line(f"[colab] Requesting {gpu} runtime ({session_name})...")
@@ -1194,7 +1194,7 @@ def supervise_run(meta_path: Path) -> int:
             log_line(f"[colab] {gpu} unavailable ({err}); trying next...")
 
         if not allocated_gpu:
-            raise RuntimeError("Could not allocate a Colab L4, A100, or T4 GPU runtime.")
+            raise RuntimeError("Could not allocate a Colab A100, L4, or T4 GPU runtime.")
 
         # 2. Upload optional warm-start checkpoint & generated skill files.
         seed_local = meta.get("seed_local")
@@ -1672,7 +1672,7 @@ def launch_detached_run(
         "warp_iters": warp_iters,
         "num_envs": 4096,
         "steps": 24,
-        "gpu_order": gpu_order or ["L4", "A100", "T4"],
+        "gpu_order": gpu_order or ["A100", "L4", "T4"],
         "tool_files": kept,
     }
     meta_path = run_dir / "colab_meta.json"
@@ -1812,7 +1812,7 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
 '''
     try:
         prov_env = {**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "35"}
-        for gpu in gpu_order or ["L4", "A100", "T4"]:
+        for gpu in gpu_order or ["A100", "L4", "T4"]:
             r = subprocess.run(
                 [*base, "new", "-s", session_name, "--gpu", gpu],
                 stdin=subprocess.DEVNULL,
@@ -1829,7 +1829,7 @@ print(f"BENCH_RESULT:{{iters}}|{{steps}}|{{elapsed:.2f}}", flush=True)
             return {
                 "status": "failed",
                 "hardware": "Google Colab GPU",
-                "note": "Could not allocate a Colab L4, A100, or T4 runtime.",
+                "note": "Could not allocate a Colab A100, L4, or T4 runtime.",
             }
         if allocated == "T4":
             probe_script = probe_script.replace("--num-envs 4096", "--num-envs 2048").replace(
