@@ -192,7 +192,7 @@ internal static partial class GlobalBehaviourEndpoints
                         || data.LoadBrains().Skills.Any(s =>
                             string.Equals(UniteCreatures.OrDefault(s.Creature), creature, StringComparison.OrdinalIgnoreCase)
                             && string.Equals(s.Skill, autoParent, StringComparison.OrdinalIgnoreCase)
-                            && s.Brains.Any(br => br.InStore)));
+                            && (s.StoreBrains > 0 || s.Best?.InStore == true)));
                     parentSkill = hasPublishedParent ? autoParent : BehaviourInheritance.ScratchParent;
                 }
 
