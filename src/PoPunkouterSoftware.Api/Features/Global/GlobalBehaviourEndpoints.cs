@@ -180,9 +180,21 @@ internal static partial class GlobalBehaviourEndpoints
                     : BehaviourSkills.Label(skill, dynamicSkills);
                 if (requirements.Length > UniteBehaviourEditRequestValidator.MaxRequirements)
                     requirements = requirements[..UniteBehaviourEditRequestValidator.MaxRequirements];
-                var parentSkill = request.ParentSkill is null
-                    ? BehaviourInheritance.ScratchParent
-                    : BehaviourInheritance.NormaliseParent(request.ParentSkill);
+                var parentSkill = BehaviourInheritance.NormaliseParent(request.ParentSkill);
+                if (parentSkill is null)
+                {
+                    var autoParent = BehaviourInheritance.ResolveDirectParent(skill);
+                    var hasPublishedParent = !string.IsNullOrWhiteSpace(autoParent) && (
+                        existingById.Values.Any(b =>
+                            string.Equals(UniteCreatures.OrDefault(b.Creature), creature, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(b.Skill, autoParent, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(b.Status, BehaviourStatuses.Complete, StringComparison.OrdinalIgnoreCase))
+                        || data.LoadBrains().Skills.Any(s =>
+                            string.Equals(UniteCreatures.OrDefault(s.Creature), creature, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(s.Skill, autoParent, StringComparison.OrdinalIgnoreCase)
+                            && s.Brains.Any(br => br.InStore)));
+                    parentSkill = hasPublishedParent ? autoParent : BehaviourInheritance.ScratchParent;
+                }
 
                 var planned = UniteRlMatrix.Combos
                     .Select(combo => (Combo: combo, Id: UniteRlMatrix.MakeBehaviourId(creature, baseTitle, combo.Slug)))

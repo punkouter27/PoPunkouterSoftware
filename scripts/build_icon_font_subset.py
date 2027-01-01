@@ -101,6 +101,16 @@ APP_ICONS = [
     "stop",
     "bolt",
     "delete_forever",
+    # RL Matrix, Playground, code/reward editor, and export/notifications icons.
+    "cloud_download",
+    "code",
+    "grid_view",
+    "notifications_active",
+    "replay",
+    "rocket_launch",
+    "sports_esports",
+    "undo",
+    "view_in_ar",
 ]
 
 # Emitted by Radzen.Blazor's own components. Not greppable from this repo — they live in the

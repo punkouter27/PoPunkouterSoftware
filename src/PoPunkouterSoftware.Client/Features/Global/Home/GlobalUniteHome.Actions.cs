@@ -278,11 +278,14 @@ public partial class GlobalUniteHome
         {
             var bodyType = _unite?.Creatures.FirstOrDefault(c => string.Equals(c.Id, model.Id, StringComparison.OrdinalIgnoreCase))?.Kind;
             var defaultSkill = UniteRlMatrix.DefaultSkillForBodyType(bodyType, _behavioursList?.Skills);
+            var defaultParent = BehaviourInheritance.ResolveDirectParent(defaultSkill);
+            var hasCompleteParent = !string.IsNullOrWhiteSpace(defaultParent)
+                && model.CompleteBehaviours.Any(b => string.Equals(b.Skill, defaultParent, StringComparison.OrdinalIgnoreCase));
             var (result, problem) = await Api.CreateRlMatrixAsync(new CreateRlMatrixRequest
             {
                 Creature = model.Id,
                 Skill = defaultSkill,
-                ParentSkill = BehaviourInheritance.ScratchParent,
+                ParentSkill = hasCompleteParent ? defaultParent : BehaviourInheritance.ScratchParent,
                 Queued = true,
             });
             if (_disposed)

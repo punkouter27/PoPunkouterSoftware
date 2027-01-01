@@ -614,7 +614,7 @@ public sealed class CreateRlMatrixRequest
     public string? Skill { get; set; }
     public string? BaseTitle { get; set; }
     public string? Requirements { get; set; }
-    public string? ParentSkill { get; set; } = BehaviourInheritance.ScratchParent;
+    public string? ParentSkill { get; set; }
     public double? MinTrainingHours { get; set; }
     public bool Queued { get; set; } = true;
 }

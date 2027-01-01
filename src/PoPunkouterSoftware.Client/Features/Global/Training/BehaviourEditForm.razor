@@ -601,7 +601,7 @@
                 Skill = chosenSkill,
                 BaseTitle = string.IsNullOrWhiteSpace(Request.Title) ? null : Request.Title.Trim(),
                 Requirements = string.IsNullOrWhiteSpace(Request.Requirements) ? null : Request.Requirements.Trim(),
-                ParentSkill = string.IsNullOrWhiteSpace(Request.ParentSkill) ? BehaviourInheritance.ScratchParent : Request.ParentSkill,
+                ParentSkill = string.IsNullOrWhiteSpace(Request.ParentSkill) ? null : Request.ParentSkill,
                 MinTrainingHours = Request.MinTrainingHours,
                 Queued = Request.Queued,
             };

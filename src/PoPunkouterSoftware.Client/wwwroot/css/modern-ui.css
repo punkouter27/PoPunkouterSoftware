@@ -1371,6 +1371,32 @@ a.global-chip { text-decoration: none; color: inherit; }
     color: var(--po-text);
 }
 
+@media (prefers-color-scheme: dark) {
+    :root {
+        /* software-dark.css sets alternating DataGrid rows to mid-slate #505f65, which drops
+           muted text (#a1a8bd) to 2.8:1. Keep zebra striping subtle on dark surfaces. */
+        --rz-grid-stripe-background-color: var(--po-surface-2);
+        --rz-grid-background-color: var(--po-surface);
+        --rz-grid-hover-background-color: var(--po-accent-soft);
+    }
+
+    /* modern-ui.css maps --rz-danger to --po-badge-danger (#b0393f) for filled white-text
+       badges, which drops outlined danger buttons to ~3.0:1 on dark surfaces (#171a23).
+       Match Radzen's 4-class .rz-shade-* specificity so outlined/text danger buttons use
+       the bright dark-mode --po-danger token (#ff7b7b, >6.5:1). */
+    .rz-button.rz-variant-outlined.rz-danger,
+    .rz-button.rz-variant-outlined.rz-danger[class*="rz-shade-"] {
+        color: var(--po-danger);
+        border-color: var(--po-danger);
+        box-shadow: inset 0 0 0 1px var(--po-danger);
+    }
+
+    .rz-button.rz-variant-text.rz-danger,
+    .rz-button.rz-variant-text.rz-danger[class*="rz-shade-"] {
+        color: var(--po-danger);
+    }
+}
+
 /* Header Settings disclosure (<details> in static SSR PoHeader). */
 .po-header__settings-wrap {
     position: relative;
