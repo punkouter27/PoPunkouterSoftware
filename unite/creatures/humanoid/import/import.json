@@ -14,11 +14,11 @@
   "height_m": 1.395,
   "length_m": 0.245,
   "width_m": 0.41,
-  "mass_kg": 50.438,
+  "mass_kg": 50.638,
   "assumptions": [
     "Adjusted root height by +0.023 m so the model rests on z = 0.",
     "frame: MuJoCo Z-up, metres, resting on z = 0 under real-Earth gravity",
     "no rig and no skinned mesh: the MuJoCo shapes are its only visuals (owner, 2026-12-05)"
   ],
-  "notes": "Made by tools/unite_primitive.py (creature, humanoid): 19 bodies, 18 joints, 18 actuators, 50.44 kg, 0.24x0.41x1.40 m. No skin.glb: its MuJoCo shapes are its only visuals."
+  "notes": "Made by tools/unite_primitive.py (creature, humanoid): 21 bodies, 20 joints, 20 actuators, 50.64 kg, 0.24x0.41x1.40 m. No skin.glb: its MuJoCo shapes are its only visuals."
 }

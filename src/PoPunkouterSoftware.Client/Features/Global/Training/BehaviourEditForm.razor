@@ -150,21 +150,21 @@
     </details>
 
     <div class="behaviour-field" role="group" aria-label="RL training power-ups">
-        <RadzenLabel Text="3. RL training power-ups" />
+        <RadzenLabel Text="3. Optional RL add-ons (plain PPO recommended from scratch)" />
         <div class="tp-quick">
             <RadzenCheckBox TValue="bool" Name="bf-supermimic" @bind-Value="Request.UseSuperMimic"
                             Disabled="@_saving" AriaLabel="Enable SuperMimic world-model imagination" />
-            <RadzenLabel Component="bf-supermimic" Text="SuperMimic (imagination world model — pure RL)" />
+            <RadzenLabel Component="bf-supermimic" Text="SuperMimic (world-model imagination — optional)" />
         </div>
         <div class="tp-quick">
             <RadzenCheckBox TValue="bool" Name="bf-lora-peft" @bind-Value="Request.UseLoRaPeft"
                             Disabled="@_saving" AriaLabel="Enable LoRA PEFT adapters" />
-            <RadzenLabel Component="bf-lora-peft" Text="LoRA PEFT (sticky-note rank-8 fine-tune — merges to plain MLP)" />
+            <RadzenLabel Component="bf-lora-peft" Text="LoRA PEFT (rank-8 fine-tune — best on existing brains, off from scratch)" />
         </div>
         <div class="tp-quick">
             <RadzenCheckBox TValue="bool" Name="bf-amp-style" @bind-Value="Request.UseAmpStyle"
                             Disabled="@_saving" AriaLabel="Enable AMP style judge" />
-            <RadzenLabel Component="bf-amp-style" Text="AMP Style (smooth-motion judge — uses reference clips or auto)" />
+            <RadzenLabel Component="bf-amp-style" Text="AMP Style (lively gait judge — best after learning Stand first)" />
         </div>
     </div>
 
@@ -511,9 +511,10 @@
         if (IsNew)
         {
             Request.Queued = true;
-            Request.UseSuperMimic = true;
-            Request.UseLoRaPeft = true;
-            Request.UseAmpStyle = true;
+            // Plain PPO won our 8-way Colab GPU ablation from scratch; leave optional add-ons off by default.
+            Request.UseSuperMimic = false;
+            Request.UseLoRaPeft = false;
+            Request.UseAmpStyle = false;
         }
     }
 

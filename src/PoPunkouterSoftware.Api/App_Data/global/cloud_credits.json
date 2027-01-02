@@ -1,14 +1,14 @@
 {
-  "fetchedAt": "2027-01-01T12:15:01Z",
+  "fetchedAt": "2027-01-02T12:15:02Z",
   "source": "BigQuery (po-rl-training-7106.billing_export.gcp_billing_export_v1_0121DC_FCCB0C_F66FB2)",
   "billingAccountId": "0121DC-FCCB0C-F66FB2",
   "bigQueryDataset": "po-rl-training-7106.billing_export",
   "currency": "USD",
   "planName": "Google AI Ultra (30 TB)",
   "planMonthlyUsd": 199.99,
-  "monthLabel": "Dec 2026",
-  "monthGrossUsd": 19.79,
-  "monthCreditsAppliedUsd": 19.79,
+  "monthLabel": "Jan 2027",
+  "monthGrossUsd": 0.97,
+  "monthCreditsAppliedUsd": 0.97,
   "monthNetUsd": 0.0,
   "previousMonthLabel": "Dec 2026",
   "previousMonthInvoiceUsd": 0.0,
@@ -31,6 +31,6 @@
     }
   ],
   "colabPlan": "Google AI Plans (bundled)",
-  "colabSnapshotBalanceCu": 2868.09,
+  "colabSnapshotBalanceCu": 2862.1,
   "colabExpiryNote": "Compute units expire after 90 days"
 }

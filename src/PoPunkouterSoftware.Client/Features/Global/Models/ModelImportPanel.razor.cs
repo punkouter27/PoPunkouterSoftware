@@ -71,7 +71,7 @@ public partial class ModelImportPanel
 
     private static readonly Choice[] PrimitiveKinds =
     [
-        new(ModelPrimitives.Humanoid, "Humanoid (bipedal, 18 motors)"),
+        new(ModelPrimitives.Humanoid, "Humanoid (bipedal, 20 motors)"),
         new(ModelPrimitives.Worm, "Worm (capsule segments)"),
         new(ModelPrimitives.Spider, "Spider (articulated legs)"),
         new(ModelPrimitives.Chair, "Chair (jointed legs, 8 motors)"),

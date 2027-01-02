@@ -14,11 +14,13 @@
     "left_hip_yaw": "hip_yaw_l",
     "left_hip_pitch": "hip_pitch_l",
     "left_knee": "knee_l",
-    "left_ankle": null,
+    "left_ankle_pitch": "ankle_pitch_l",
+    "left_ankle_roll": "ankle_roll_l",
     "right_hip_roll": "hip_roll_r",
     "right_hip_yaw": "hip_yaw_r",
     "right_hip_pitch": "hip_pitch_r",
     "right_knee": "knee_r",
-    "right_ankle": null
+    "right_ankle_pitch": "ankle_pitch_r",
+    "right_ankle_roll": "ankle_roll_r"
   }
 }

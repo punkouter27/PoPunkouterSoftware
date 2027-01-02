@@ -558,21 +558,21 @@ def cabinet_xml(cid: str, doors: int = 2, actuated: bool = True) -> str:
 
 
 def humanoid_xml(cid: str) -> str:
-    """Bipedal 18-DOF humanoid preset in an athletic bent-knee stance grounded cleanly on z = 0.
+    """Bipedal 20-DOF humanoid preset in an athletic bent-knee stance grounded cleanly on z = 0.
 
-    Every joint starts well away from its hard limit stops (matching Unitree R1's hip=-0.15 / knee=0.30 / ankle=-0.15
-    stance and generous stop margins) so RL never gets trapped in joint-stop penalties on step 1.
+    Includes 2-axis ankles (ankle_pitch + ankle_roll, matching Unitree R1) so the feet conform cleanly to 5-deg
+    side slopes, generous stop margins, and zero self-collisions at rest.
     """
-    # Joint order (18):
+    # Joint order (20):
     #   waist_yaw, waist_pitch, head_yaw, head_pitch,
     #   left_shoulder, left_elbow, right_shoulder, right_elbow,
-    #   left_hip_roll, left_hip_yaw, left_hip_pitch, left_knee, left_ankle,
-    #   right_hip_roll, right_hip_yaw, right_hip_pitch, right_knee, right_ankle
+    #   left_hip_roll, left_hip_yaw, left_hip_pitch, left_knee, left_ankle_pitch, left_ankle_roll,
+    #   right_hip_roll, right_hip_yaw, right_hip_pitch, right_knee, right_ankle_pitch, right_ankle_roll
     home_joints = [
         0.0, 0.0, 0.0, 0.0,
         0.0, 0.25, 0.0, 0.25,
-        0.0, 0.0, -0.15, 0.30, -0.15,
-        0.0, 0.0, -0.15, 0.30, -0.15,
+        0.0, 0.0, -0.15, 0.30, -0.15, 0.0,
+        0.0, 0.0, -0.15, 0.30, -0.15, 0.0,
     ]
     qpos = " ".join(["0 0 0.794 1 0 0 0"] + [_f(v) for v in home_joints])
     return "\n".join(
@@ -649,11 +649,15 @@ def humanoid_xml(cid: str) -> str:
             '              <joint name="left_knee" type="hinge" axis="0 1 0" range="-0.25 2.0" damping="1.0" armature="0.02"/>',
             '              <inertial pos="0 0 -0.17" mass="2.4" diaginertia="0.030 0.030 0.008"/>',
             '              <geom name="left_shin" type="capsule" fromto="0 0 -0.04 0 0 -0.32" size="0.04" rgba="0.30 0.34 0.40 1"/>',
-            '              <body name="left_ankle_link" pos="0 0 -0.34">',
-            '                <joint name="left_ankle" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
-            '                <inertial pos="0.03 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
-            '                <geom name="left_foot" type="box" pos="0.03 0 -0.035" size="0.10 0.052 0.025" rgba="0.12 0.12 0.14 1"/>',
-            '                <geom name="left_toe_cap" type="sphere" pos="0.12 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
+            '              <body name="left_ankle_pitch_link" pos="0 0 -0.34">',
+            '                <joint name="left_ankle_pitch" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
+            '                <inertial pos="0 0 -0.01" mass="0.2" diaginertia="0.001 0.001 0.001"/>',
+            '                <body name="left_ankle_roll_link" pos="0 0 0">',
+            '                  <joint name="left_ankle_roll" type="hinge" axis="1 0 0" range="-0.38 0.38" damping="0.8" armature="0.01"/>',
+            '                  <inertial pos="0.03 0 -0.035" mass="0.8" diaginertia="0.006 0.010 0.008"/>',
+            '                  <geom name="left_foot" type="box" pos="0.03 0 -0.035" size="0.10 0.052 0.025" rgba="0.12 0.12 0.14 1"/>',
+            '                  <geom name="left_toe_cap" type="sphere" pos="0.12 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
+            "                </body>",
             "              </body>",
             "            </body>",
             "          </body>",
@@ -673,11 +677,15 @@ def humanoid_xml(cid: str) -> str:
             '              <joint name="right_knee" type="hinge" axis="0 1 0" range="-0.25 2.0" damping="1.0" armature="0.02"/>',
             '              <inertial pos="0 0 -0.17" mass="2.4" diaginertia="0.030 0.030 0.008"/>',
             '              <geom name="right_shin" type="capsule" fromto="0 0 -0.04 0 0 -0.32" size="0.04" rgba="0.30 0.34 0.40 1"/>',
-            '              <body name="right_ankle_link" pos="0 0 -0.34">',
-            '                <joint name="right_ankle" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
-            '                <inertial pos="0.03 0 -0.035" mass="0.9" diaginertia="0.006 0.010 0.008"/>',
-            '                <geom name="right_foot" type="box" pos="0.03 0 -0.035" size="0.10 0.052 0.025" rgba="0.12 0.12 0.14 1"/>',
-            '                <geom name="right_toe_cap" type="sphere" pos="0.12 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
+            '              <body name="right_ankle_pitch_link" pos="0 0 -0.34">',
+            '                <joint name="right_ankle_pitch" type="hinge" axis="0 1 0" range="-0.80 0.65" damping="0.8" armature="0.01"/>',
+            '                <inertial pos="0 0 -0.01" mass="0.2" diaginertia="0.001 0.001 0.001"/>',
+            '                <body name="right_ankle_roll_link" pos="0 0 0">',
+            '                  <joint name="right_ankle_roll" type="hinge" axis="1 0 0" range="-0.38 0.38" damping="0.8" armature="0.01"/>',
+            '                  <inertial pos="0.03 0 -0.035" mass="0.8" diaginertia="0.006 0.010 0.008"/>',
+            '                  <geom name="right_foot" type="box" pos="0.03 0 -0.035" size="0.10 0.052 0.025" rgba="0.12 0.12 0.14 1"/>',
+            '                  <geom name="right_toe_cap" type="sphere" pos="0.12 0 -0.035" size="0.025" rgba="0.12 0.12 0.14 1"/>',
+            "                </body>",
             "              </body>",
             "            </body>",
             "          </body>",
@@ -690,6 +698,8 @@ def humanoid_xml(cid: str) -> str:
             '    <exclude body1="humanoid" body2="torso_pitch_link"/>',
             '    <exclude body1="humanoid" body2="left_thigh_link"/>',
             '    <exclude body1="humanoid" body2="right_thigh_link"/>',
+            '    <exclude body1="left_shin_link" body2="left_ankle_roll_link"/>',
+            '    <exclude body1="right_shin_link" body2="right_ankle_roll_link"/>',
             "  </contact>",
             "",
             "  <actuator>",
@@ -705,12 +715,14 @@ def humanoid_xml(cid: str) -> str:
             '    <position name="left_hip_yaw_act" joint="left_hip_yaw" ctrlrange="-0.75 0.75" kp="100" kv="10" forcerange="-180 180"/>',
             '    <position name="left_hip_pitch_act" joint="left_hip_pitch" ctrlrange="-1.5 1.2" kp="120" kv="12" forcerange="-220 220"/>',
             '    <position name="left_knee_act" joint="left_knee" ctrlrange="-0.25 2.0" kp="120" kv="12" forcerange="-220 220"/>',
-            '    <position name="left_ankle_act" joint="left_ankle" ctrlrange="-0.80 0.65" kp="60" kv="6" forcerange="-120 120"/>',
+            '    <position name="left_ankle_pitch_act" joint="left_ankle_pitch" ctrlrange="-0.80 0.65" kp="60" kv="6" forcerange="-120 120"/>',
+            '    <position name="left_ankle_roll_act" joint="left_ankle_roll" ctrlrange="-0.38 0.38" kp="45" kv="5" forcerange="-90 90"/>',
             '    <position name="right_hip_roll_act" joint="right_hip_roll" ctrlrange="-0.65 0.65" kp="100" kv="10" forcerange="-180 180"/>',
             '    <position name="right_hip_yaw_act" joint="right_hip_yaw" ctrlrange="-0.75 0.75" kp="100" kv="10" forcerange="-180 180"/>',
             '    <position name="right_hip_pitch_act" joint="right_hip_pitch" ctrlrange="-1.5 1.2" kp="120" kv="12" forcerange="-220 220"/>',
             '    <position name="right_knee_act" joint="right_knee" ctrlrange="-0.25 2.0" kp="120" kv="12" forcerange="-220 220"/>',
-            '    <position name="right_ankle_act" joint="right_ankle" ctrlrange="-0.80 0.65" kp="60" kv="6" forcerange="-120 120"/>',
+            '    <position name="right_ankle_pitch_act" joint="right_ankle_pitch" ctrlrange="-0.80 0.65" kp="60" kv="6" forcerange="-120 120"/>',
+            '    <position name="right_ankle_roll_act" joint="right_ankle_roll" ctrlrange="-0.38 0.38" kp="45" kv="5" forcerange="-90 90"/>',
             "  </actuator>",
             "",
             "  <keyframe>",

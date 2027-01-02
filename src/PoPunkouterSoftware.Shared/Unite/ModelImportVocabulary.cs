@@ -34,8 +34,8 @@ public static class ModelPrimitives
     /// <summary>Each spider leg has coxa, femur and tibia motors.</summary>
     public static int SpiderMotors(int legs) => 3 * legs;
 
-    /// <summary>A bipedal humanoid preset has 18 articulated torso, head, arm, and leg motors.</summary>
-    public const int HumanoidMotors = 18;
+    /// <summary>A bipedal humanoid preset has 20 articulated torso, head, arm, leg, and 2-axis ankle motors.</summary>
+    public const int HumanoidMotors = 20;
 
     /// <summary>A jointed chair has hip and knee pitch motors on each of its 4 legs.</summary>
     public const int ChairMotors = 8;

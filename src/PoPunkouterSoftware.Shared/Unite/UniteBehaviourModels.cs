@@ -395,14 +395,14 @@ public sealed class UniteBehaviourEditRequest
     /// </summary>
     public bool HardenExtraTime { get; set; } = true;
 
-    /// <summary>Default on for new behaviors: enables SuperMimic differentiable world-model RL (<c>--algo supermimic</c>).</summary>
-    public bool UseSuperMimic { get; set; } = true;
+    /// <summary>Optional: enables SuperMimic differentiable world-model RL (<c>--algo supermimic</c>). Default off for from-scratch PPO (8-way ablation showed plain PPO wins from scratch).</summary>
+    public bool UseSuperMimic { get; set; }
 
-    /// <summary>Default on for new behaviors: injects rank-8 LoRA PEFT adapters (<c>--peft-rank 8</c>; merged before ONNX export).</summary>
-    public bool UseLoRaPeft { get; set; } = true;
+    /// <summary>Optional: injects rank-8 LoRA PEFT adapters (<c>--peft-rank 8</c>; merged before ONNX export). Default off for from-scratch training (best for fine-tuning existing brains).</summary>
+    public bool UseLoRaPeft { get; set; }
 
-    /// <summary>Default on for new behaviors: enables AMP style discriminator reward (<c>--amp-motions auto</c>).</summary>
-    public bool UseAmpStyle { get; set; } = true;
+    /// <summary>Optional: enables AMP style discriminator reward (<c>--amp-motions auto</c>). Default off from scratch (best after a Stand base).</summary>
+    public bool UseAmpStyle { get; set; }
 
     /// <summary>
     /// When creating a behaviour: false (default) keeps it off the Software Factory queue until the owner clicks Start.
